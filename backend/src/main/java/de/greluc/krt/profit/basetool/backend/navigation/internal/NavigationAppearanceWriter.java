@@ -157,7 +157,7 @@ public class NavigationAppearanceWriter {
         version);
   }
 
-  private static void requireEntryKey(String entryKey) {
+  private static void requireEntryKey(@Nullable String entryKey) {
     if (entryKey != null
         && (entryKey.length() > NavigationLimits.MAX_ENTRY_KEY_LENGTH
             || !entryKey.matches(NavigationLimits.ENTRY_KEY_PATTERN))) {

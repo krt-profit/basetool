@@ -3098,6 +3098,10 @@ what it guards:
   methods and controllers of beans under `de.greluc.krt.profit.basetool`, and the
   `SecurityFilterChain` beans, and asserts today's exact numbers (`test-support`'s `ContextShape`).
   A module that leaves the component scan changes a count.
+- **NullAway covers the backend by its root package.** The `basetool { nullAwayPackages }` of
+  `backend/build.gradle.kts` holds `de.greluc.krt.profit.basetool.backend` alone. NullAway reads an
+  annotated package as a prefix, so every package below the root, a module package added later
+  included, is checked from its first commit, and there is no list to keep in step (ADR-0237).
 
 **Acceptance**
 
@@ -3108,11 +3112,14 @@ what it guards:
   renamed one, and reports a stale list entry; the real pairing holds at least 267 mirrors.
 - [x] `ContextShape` counts a fixture context exactly (a repeated schedule once) and only inside its
   package prefix.
+- [x] A planted `return null` from a method without `@Nullable` in a `supply` class, a module the
+  former package list missed, fails `:backend:compileJava`.
 
 **Enforced by:** `scripts/check-gradle-input-paths.py` (`repo-lint.yml`) ·
 `frontend/…/i18n/I18nDictionaryCoverageTest` · `frontend/…/template/TemplateCommentHygieneTest` ·
 `frontend/…/DtoMirrorConsistencyTest` · `*/…/architecture/ContextShapeTest` ·
-`test-support/…/context/ContextShape` · **Related:** REQ-OPS-037
+`test-support/…/context/ContextShape` · `backend/build.gradle.kts` (`basetool { nullAwayPackages }`)
+· `build-logic/…/basetool.errorprone-conventions.gradle.kts` · **Related:** REQ-OPS-037
 
 ### REQ-OPS-039 — The build sets the test profile once; no test repeats it
 

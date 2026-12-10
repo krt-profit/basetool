@@ -30,6 +30,7 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The „Darstellung" values of one member (REQ-UI-032); the row exists once the member chose, and
@@ -55,9 +56,11 @@ public class NavigationAppearance {
   @Column(name = "shortcuts_enabled", nullable = false)
   private boolean shortcutsEnabled = true;
 
+  @Nullable
   @Column(name = "start_page_member", length = NavigationLimits.MAX_ENTRY_KEY_LENGTH)
   private String startPageMember;
 
+  @Nullable
   @Column(name = "start_page_admin", length = NavigationLimits.MAX_ENTRY_KEY_LENGTH)
   private String startPageAdmin;
 
@@ -81,7 +84,7 @@ public class NavigationAppearance {
    * @param mode the navigation mode
    * @return the entry key, or {@code null} for the dashboard
    */
-  public String startPageOf(NavigationMode mode) {
+  public @Nullable String startPageOf(NavigationMode mode) {
     return mode == NavigationMode.MEMBER ? startPageMember : startPageAdmin;
   }
 
@@ -91,7 +94,7 @@ public class NavigationAppearance {
    * @param mode the navigation mode
    * @param entryKey the entry key, or {@code null} for the dashboard
    */
-  public void setStartPage(NavigationMode mode, String entryKey) {
+  public void setStartPage(NavigationMode mode, @Nullable String entryKey) {
     if (mode == NavigationMode.MEMBER) {
       startPageMember = entryKey;
     } else {

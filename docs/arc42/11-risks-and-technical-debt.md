@@ -62,9 +62,12 @@ noticed.
 **Closing it** is decided: Error Prone with NullAway checks the annotations at compile time,
 starting with the module `api` packages and widening package by package
 ([ADR-0237](../adr/0237-error-prone-and-nullaway-check-the-nullness-annotations-at-compile-time.md),
-2026-10-01). Until a package is covered, this entry holds for it. Since 2026-10-10 the backend's `compileJava` runs Error Prone
-2.50.0 with NullAway 0.14.2 over the 18 module `api` packages and their sub-packages and, since 2026-10-12, over the
-whole tree of every module, `kernel` included, with NullAway findings as errors.
+2026-10-01). Until a package is covered, this entry holds for it. The backend's `compileJava` runs Error Prone with NullAway
+over the whole backend tree, with NullAway findings as errors: `NullAway:AnnotatedPackages` names the root package
+`de.greluc.krt.profit.basetool.backend`, so a module package added later is covered from its first commit
+(REQ-OPS-038). A list of module packages had left four modules added after it (`navigation`, `patchchange`,
+`purchasing`, `supply`) unchecked until 2026-12-10. The frontend, `ingest` and the libraries are not covered; for
+them this entry still holds.
 
 ## 11.5 One host, no failover
 
