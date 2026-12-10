@@ -368,7 +368,7 @@ tasks.named<Test>("test") {
       fileTree(layout.settingsDirectory.dir("keycloak-theme")),
       fileTree(layout.settingsDirectory.dir("docker/maintenance")),
       layout.settingsDirectory.file("docker/app/Dockerfile"),
-      layout.settingsDirectory.file("docker/sandbox/keycloak/Dockerfile"),
+      layout.settingsDirectory.file("docker/keycloak-server/Dockerfile"),
       file("oss-bundled-components.json"),
     )
     .withPropertyName("ossBundledComponentSources")

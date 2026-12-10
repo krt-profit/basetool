@@ -2614,8 +2614,8 @@ admin suspension), `ExchangeSyncE2eTest` (corpus round trip, confirmed mass chan
 - [x] The public sandbox images, their publishing pipeline and secret scan.
       *`.github/workflows/sandbox-images.yml` builds `basetool-sandbox-{backend,frontend,ingest}`
       from the unchanged `docker/app/Dockerfile` plus the marker `docker/sandbox/SANDBOX`
-      (`docker/sandbox/app.Dockerfile`) and `basetool-sandbox-keycloak` from
-      `docker/sandbox/keycloak/Dockerfile`, all four through `docker buildx bake` on
+      (`docker/sandbox/app.Dockerfile`) and `basetool-sandbox-keycloak` from the `sandbox` target
+      of `docker/keycloak-server/Dockerfile` (REQ-OPS-070), all four through `docker buildx bake` on
       `docker-compose.sandbox-build.yml`, for `linux/amd64` and `linux/arm64`, each natively on
       its own runner. Before publishing it proves, on each platform's image, that an application
       image refuses the `prod` profile (`SandboxProfileGuard`, which fails the start of any image

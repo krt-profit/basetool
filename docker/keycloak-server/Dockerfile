@@ -1,3 +1,34 @@
+FROM quay.io/keycloak/keycloak:26.8@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 AS dist
+
+FROM eclipse-temurin:25-jre-ubi10-minimal@sha256:c45dfd851f8f65f3e5841f5113989d9e25402c6c20fa5e983396bea7feff0bdb AS jre
+
+FROM registry.access.redhat.com/ubi10-micro:10.3@sha256:ac15ee06158c6e68d17dafba8725ffd865d06fa7f809e3ff62d87342d16709c5 AS micro
+
+FROM registry.access.redhat.com/ubi10:10.3@sha256:895f4775d73b4d6f7c58f8643b2d67a5000c035726247afbca09e8b3259b2446 AS rootfs
+COPY --from=micro / /mnt/rootfs/
+# kc.sh calls grep, sed and xargs, which UBI micro lacks; the micro rpm database lets dnf add only those.
+# glibc-langpack-en must match the micro root's glibc, so dnf resolves the versions against that root.
+# hadolint ignore=DL3041
+RUN set -eu; \
+    dnf install -y --installroot /mnt/rootfs --releasever 10 --setopt install_weak_deps=false --nodocs \
+        grep sed findutils glibc-langpack-en; \
+    dnf --installroot /mnt/rootfs clean all; \
+    rm -rf /mnt/rootfs/var/cache/* /mnt/rootfs/var/log/dnf* /mnt/rootfs/var/log/hawkey.log; \
+    echo "keycloak:x:0:root" >> /mnt/rootfs/etc/group; \
+    echo "keycloak:x:1000:0:keycloak user:/opt/keycloak:/sbin/nologin" >> /mnt/rootfs/etc/passwd
+
+FROM scratch AS keycloak
+COPY --from=rootfs /mnt/rootfs/ /
+COPY --from=jre /opt/java/openjdk /opt/java/openjdk
+COPY --from=dist --chown=1000:0 /opt/keycloak /opt/keycloak
+ENV JAVA_HOME=/opt/java/openjdk \
+    PATH=/opt/java/openjdk/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    LANG=en_US.UTF-8 \
+    KC_RUN_IN_CONTAINER=true
+USER 1000
+EXPOSE 8080 8443 9000
+ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
+
 FROM eclipse-temurin:27-jdk-alpine@sha256:3ce6707ba035480069ff65d12265a8806d74fe9fd761987d183dd86362def451 AS spi
 WORKDIR /app
 COPY --chmod=755 gradlew .
@@ -26,10 +57,13 @@ RUN set -eu; \
     [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Expected exactly one keycloak-spi-*.jar, got $#: '$*'" >&2; exit 1; }; \
     cp "$1" /app/keycloak-spi.jar
 
-FROM quay.io/keycloak/keycloak:26.8@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3
+FROM keycloak AS sandbox
 COPY --from=spi /app/keycloak-spi.jar /opt/keycloak/providers/keycloak-spi.jar
 COPY keycloak-theme/krt-theme/ /opt/keycloak/themes/krt-theme/
 COPY docker/sandbox/keycloak/realm-basetool.json /opt/keycloak/data/import/realm-basetool.json
 COPY --chmod=755 docker/sandbox/keycloak/entrypoint.sh /opt/keycloak/bin/sandbox-entrypoint.sh
 ENTRYPOINT ["/opt/keycloak/bin/sandbox-entrypoint.sh"]
 CMD ["start-dev", "--import-realm", "--cache=local"]
+
+# The last stage is the default target: the production image.
+FROM keycloak AS runtime
