@@ -45,7 +45,8 @@ even though they are style rules on paper:
   the ADR or the runbook.
   Nothing gates this beyond review.
 - **Google Java Style**, applied by Spotless and checked by Checkstyle; SpotBugs runs on `main`.
-  The backend's `compileJava` runs Error Prone, whose NullAway and chosen checks fail the build
+  The backend's `compileJava` runs Error Prone, whose NullAway and chosen checks fail the build,
+  and with `-Werror` every other javac or Error Prone warning fails it too
   ([ADR-0237](../adr/0237-error-prone-and-nullaway-check-the-nullness-annotations-at-compile-time.md),
   [ADR-0444](../adr/0444-chosen-error-prone-checks-fail-the-build.md)).
 - **One format for every file a formatter owns.** `./gradlew spotlessApply` runs google-java-format,

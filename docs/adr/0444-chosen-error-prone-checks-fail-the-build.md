@@ -1,6 +1,6 @@
 # ADR-0444 — Chosen Error Prone checks fail the build
 
-- **Status:** Accepted
+- **Status:** Accepted — Amendment 1 turns on `-Werror`
 - **Date:** 2026-12-10
 - **Deciders:** Repository owner (@greluc) — point 2 of the review of build-enforced rules for
   agent-written Java, taken over 2026-12-10
@@ -48,7 +48,8 @@ matched no material or location carries `null`, and a write requires the value.
    carries, so the check adds no nullness guarantee, and its only findings are the constraint pairs
    above.
 5. **`-Werror` stays off** while the `RestTemplate` warning stands. A follow-up issue moves the
-   JWK-set decoder off `RestTemplate` and then turns every compile warning into an error.
+   JWK-set decoder off `RestTemplate` and then turns every compile warning into an error. Carried
+   out by Amendment 1.
 
 ## Consequences
 
@@ -89,3 +90,38 @@ matched no material or location carries `null`, and a write requires the value.
   A planted class with `toLowerCase()`, `counter++` on a `volatile` field and `remove` inside a
   for-each loop fails `:backend:compileJava` with `StringCaseLocaleUsage`,
   `NonAtomicVolatileUpdate` and `ModifyCollectionInEnhancedForLoop` as errors.
+
+## Amendment 1 (2026-12-10) — every warning of the backend's `compileJava` fails the build
+
+Decision 5 is carried out: `basetool.errorprone-conventions` passes `-Werror` to the backend's
+`compileJava`.
+
+The JWK-set decoder no longer takes a `RestTemplate`. `SecurityConfig.buildDecoder` hands
+`NimbusJwtDecoder.withJwkSource` a `RestClientJwkSetSource`: a Nimbus `JWKSetSource` that fetches
+the set with one `GET` through a `RestClient` on the same pinned `keycloak-trust` request factory
+(REQ-SEC-024, REQ-SEC-093). Nimbus's `JWKSourceBuilder` wraps it as Spring Security's own
+JWK-set-URI builder wraps its source (cache on, no refresh ahead, no rate limit), so the cache
+lifetime and the refetch on an unknown key id stay Nimbus's and only the fetch is ours. Spring
+Security has no `RestClient` successor for its builder yet
+([spring-security#19027](https://github.com/spring-projects/spring-security/issues/19027)); once it
+ships, the decoder moves to it and the class goes.
+
+- **`-Werror` covers every warning of the main sources**: javac's `deprecation`, `removal` and
+  `unchecked` lint and every Error Prone check still at warning severity. A deprecated API is
+  replaced, not suppressed (`docs/agents/lint-and-push.md`); `-Xlint:-removal` stays rejected.
+- **The list of decision 1 stays.** A check named there stays an error if a later decision drops
+  `-Werror`, and a check joins it as before.
+- **The test source sets and the other modules are unchanged**: Error Prone does not run on them,
+  and their warnings do not fail the build.
+
+Consequences: a framework bump that deprecates an API the backend calls fails `:backend:compileJava`
+until the call moves, and a new Error Prone release that adds a warning-level finding blocks its bump
+as an error-level one does.
+
+Implementation: `:backend:compileJava --rerun` prints no warning. A planted `new RestTemplate()`
+fails it with `[removal]`, a planted `==` between two `String`s with `[ReferenceEquality]`, each
+reported as "warnings found and -Werror specified". `SecurityConfigInternalJwksDecoderTest` proves
+through `buildDecoder` that the pinned decoder fetches the keys once over mutual TLS 1.3 and HTTP/2,
+that an upstream `503` surfaces as a key-source failure carrying the `HttpServerErrorException`
+(which `IdentityProviderUnavailableFilter` answers with `503`), and that a Keycloak outside the pin
+is refused before any request.
