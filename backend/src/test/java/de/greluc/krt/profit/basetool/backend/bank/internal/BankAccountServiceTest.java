@@ -84,6 +84,7 @@ class BankAccountServiceTest {
             null,
             Instant.parse("2026-11-01T10:00:00Z"),
             null,
+            null,
             BigDecimal.ZERO,
             null,
             null,

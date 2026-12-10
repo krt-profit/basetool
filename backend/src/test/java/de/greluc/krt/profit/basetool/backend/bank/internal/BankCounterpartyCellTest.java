@@ -83,6 +83,7 @@ class BankCounterpartyCellTest {
         null,
         Instant.EPOCH,
         null,
+        null,
         BigDecimal.ZERO,
         handle,
         orgUnit,

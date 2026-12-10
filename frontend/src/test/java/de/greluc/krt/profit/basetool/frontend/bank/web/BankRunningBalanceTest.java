@@ -64,6 +64,7 @@ class BankRunningBalanceTest {
         null,
         null,
         null,
+        null,
         false,
         BigDecimal.ZERO,
         null,

@@ -382,6 +382,7 @@ public class OrgUnitBankAccessService {
         null,
         booking.createdAt(),
         booking.reversedTransactionId(),
+        booking.reversedByTransactionId(),
         booking.counterAccountNo(),
         booking.counterAccountName(),
         null,
