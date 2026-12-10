@@ -1,0 +1,53 @@
+name: Fail Before
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  fail-before:
+    name: Regression test fails before the fix
+    if: ${{ github.event.action != 'edited' || github.event.changes.title != null }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: fail-before-${{ github.ref }}
+      cancel-in-progress: true
+
+    steps:
+      - name: Checkout with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+
+      - name: Decide whether the pull request is a fix
+        id: detect
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: >-
+          python3 scripts/ci-fail-before.py --detect
+          --base "$BASE_SHA" --head "$HEAD_SHA" --title "$PR_TITLE"
+
+      - name: Set up JDK 27 and Gradle
+        if: ${{ steps.detect.outputs.fix == 'true' }}
+        uses: ./.github/actions/setup-jdk-gradle
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+
+      - name: Run the fix's tests at the head and on the code before the fix
+        if: ${{ steps.detect.outputs.fix == 'true' }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: >-
+          python3 scripts/ci-fail-before.py
+          --base "$BASE_SHA" --head "$HEAD_SHA" --title "$PR_TITLE"

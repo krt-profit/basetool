@@ -4699,6 +4699,42 @@ short and the test flakes, on an idle one it wastes the time. On 2026-12-10 the 
 **Enforced by:** `scripts/check-test-sleeps.py` (`repo-lint.yml`, `Repository gates` →
 `test-sleeps / …`) · `config/test-sleeps.txt` · **Related:** REQ-OPS-038
 
+### REQ-OPS-073 — A fix's regression test fails before the fix
+
+**Status:** Accepted
+
+A regression test that passes with and without the fix proves nothing. Every fix ships with a test
+that fails on the code before the fix, and CI says on the pull request whether it does.
+
+- **A fix** is a pull request whose title is a Conventional Commit of type `fix` or that adds a
+  `changelog.d` fragment under `### Fixed`.
+- **`fail-before.yml`** runs the fix's added or changed concrete test classes of `src/test/java` at
+  the head, then in a scratch worktree where every file the pull request changed outside the test
+  source sets is reset to the merge base and every file it added there is removed. At least one
+  class that passes at the head must fail there.
+- **The verdict** — `fails-before`, `passes-before`, `inconclusive`, `no-test` or `not-a-fix` — is
+  written to the job summary; `passes-before` and `no-test` raise a warning annotation. The job
+  stays green until a decision makes it blocking.
+- **Classes that start a Spring Boot context or a container**, on the class or a superclass, are
+  listed and not run; a class that fails at the head or does not compile before the fix is
+  inconclusive, never a pass. A class without a result before the fix runs once more alone, with
+  the other selected classes of its module set back to the merge base.
+
+**Acceptance**
+
+- [x] The self-test proves the fix detection by title and fragment, the class selection, the
+  context markers through superclasses, the revert of changed, deleted and added files and the
+  setting aside of test classes in a real scratch worktree, and every verdict.
+- [x] Run on historical fixes, the check reports `fails-before` for #3916 and #3918, both only
+  through the single-class rerun, and `inconclusive` for #3935, whose tests call methods the fix
+  changed from `void` to `boolean`.
+- [ ] After a period of informative runs, a decision makes `passes-before` fail the job.
+
+**Enforced by:** `scripts/ci-fail-before.py` (`fail-before.yml`; self-test in `repo-lint.yml`,
+`Repository gates` → `fail-before / …`) · **Decision:**
+[ADR-0445](../adr/0445-a-fix-is-checked-against-the-code-before-the-fix.md) · **Related:**
+REQ-OPS-037
+
 ## Open questions
 
 - Deepening the infra health gate beyond `redis-cli ping` / `pg_isready` (which do not
