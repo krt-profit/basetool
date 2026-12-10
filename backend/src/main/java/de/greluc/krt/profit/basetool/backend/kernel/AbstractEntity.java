@@ -31,6 +31,7 @@ import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.proxy.HibernateProxy;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Persistable;
 
@@ -57,33 +58,31 @@ public abstract class AbstractEntity<K extends Serializable> implements Persista
   }
 
   @Override
-  @SuppressWarnings("EqualsGetClass")
   public boolean equals(Object o) {
     if (this == o) {
       return true;
     }
-    if (o == null) {
+    if (!(o instanceof AbstractEntity<?> that) || persistentClassOf(this) != persistentClassOf(o)) {
       return false;
     }
-    Class<?> otherEffectiveClass =
-        o instanceof HibernateProxy otherProxy
-            ? otherProxy.getHibernateLazyInitializer().getPersistentClass()
-            : o.getClass();
-    Class<?> thisEffectiveClass =
-        this instanceof HibernateProxy thisProxy
-            ? thisProxy.getHibernateLazyInitializer().getPersistentClass()
-            : this.getClass();
-    if (thisEffectiveClass != otherEffectiveClass) {
-      return false;
-    }
-    AbstractEntity<?> that = (AbstractEntity<?>) o;
     return getId() != null && Objects.equals(getId(), that.getId());
   }
 
   @Override
   public int hashCode() {
-    return this instanceof HibernateProxy proxy
-        ? proxy.getHibernateLazyInitializer().getPersistentClass().hashCode()
-        : getClass().hashCode();
+    return persistentClassOf(this).hashCode();
+  }
+
+  /**
+   * Returns the entity class an instance stands for: a Hibernate proxy's persistent class, read
+   * without initialising the proxy, or the instance's own class.
+   *
+   * @param entity an entity or a Hibernate proxy of one
+   * @return the class that equality and the hash code are keyed on
+   */
+  private static @NotNull Class<?> persistentClassOf(@NotNull Object entity) {
+    return entity instanceof HibernateProxy proxy
+        ? proxy.getHibernateLazyInitializer().getPersistentClass()
+        : entity.getClass();
   }
 }

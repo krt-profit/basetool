@@ -4509,6 +4509,39 @@ million rule evaluations, the step took 10 to 18 minutes and a run was cancelled
 [ADR-0434](../adr/0434-the-alert-rule-unit-tests-are-held-to-a-counted-cost-budget.md) ·
 **Related:** REQ-OPS-044, REQ-OPS-066
 
+### REQ-OPS-071 — Chosen Error Prone checks fail the build
+
+**Status:** Accepted
+
+Error Prone runs on the backend's `compileJava` (ADR-0237). A warning does not fail the build, so a
+finding in agent-written code passes CI unnoticed. Checks whose findings are always worth fixing
+and that the code base is free of fail the build instead (ADR-0444).
+
+- **The listed checks are errors.** `basetool.errorprone-conventions` sets `ExposedPrivateType`,
+  `InvalidParam`, `JdkObsolete`, `MissingCasesInEnumSwitch`, `ModifyCollectionInEnhancedForLoop`,
+  `NonAtomicVolatileUpdate`, `StringCaseLocaleUsage` and `StringSplitter` to `ERROR`, beside
+  NullAway.
+- **The list only grows.** A check joins once the code base has no finding of it; it leaves only by
+  a new decision.
+- **No Error Prone or NullAway check is suppressed in the code.** A check that is wrong for the code
+  base is switched off in the build script with its reason in an ADR (ADR-0237 decision 3);
+  `MultipleNullnessAnnotations` is, because it reads Bean Validation's `@NotNull` as a nullness
+  annotation.
+
+**Acceptance**
+
+- [x] A full recompile of the backend (`--rerun`) reports no Error Prone finding; the one remaining
+  compile warning is javac's deprecation for removal of `RestTemplate` in `SecurityConfig`.
+- [x] A planted class with `toLowerCase()`, `counter++` on a `volatile` field and `remove` inside a
+  for-each loop over the same list fails `:backend:compileJava` with three errors.
+- [x] No `@SuppressWarnings` in `backend/src/main` names an Error Prone or NullAway check.
+- [ ] `-Werror` for the backend once the JWK-set decoder no longer needs `RestTemplate`.
+
+**Enforced by:** `build-logic/src/main/kotlin/basetool.errorprone-conventions.gradle.kts`
+(`errorChecks`) · **Decision:**
+[ADR-0444](../adr/0444-chosen-error-prone-checks-fail-the-build.md) · **Related:** REQ-OPS-038,
+REQ-OPS-046
+
 ## Open questions
 
 - Deepening the infra health gate beyond `redis-cli ping` / `pg_isready` (which do not

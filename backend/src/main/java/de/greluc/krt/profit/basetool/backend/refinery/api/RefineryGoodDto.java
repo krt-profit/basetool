@@ -32,11 +32,12 @@ import org.jetbrains.annotations.Nullable;
  * <p>An {@code inputQuantity} of {@code 0} means the input amount was not entered
  * (REQ-REFINERY-025). {@code yieldBonusPercent} is a read-only UEX enrichment: the refinery's bonus
  * (positive) or malus (negative) for {@code inputMaterial}, or {@code null} when unknown. Ignored
- * on write.
+ * on write. {@code inputMaterial} is {@code null} only in an import draft whose scan matched no
+ * material; a write requires it.
  */
 public record RefineryGoodDto(
     @Nullable UUID id,
-    @SuppressWarnings("MultipleNullnessAnnotations") @Nullable @NotNull MaterialDto inputMaterial,
+    @Nullable @NotNull MaterialDto inputMaterial,
     @NotNull @Min(0) Integer inputQuantity,
     @Nullable MaterialDto outputMaterial,
     @NotNull @Min(1) Integer outputQuantity,

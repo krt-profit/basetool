@@ -35,7 +35,10 @@ label, for exhaustiveness: a missing enum constant is a compile error. Checkstyl
 5. Switches over enums the project does not own (JDK, Spring, Jackson) keep their `default`, because
    a new constant there arrives with a dependency bump the project does not control.
 6. The rule is a line in the root `CLAUDE.md` Java conventions; `MissingSwitchDefault` stays on for
-   plain switch statements.
+   plain switch statements. Error Prone's `MissingCasesInEnumSwitch` fails the build on a switch
+   that misses a constant and has no `default`; `UnnecessaryDefaultInEnumSwitch` stays off, because
+   it would fail the `default` of decision 5
+   ([ADR-0444](0444-chosen-error-prone-checks-fail-the-build.md)).
 
 ## Consequences
 

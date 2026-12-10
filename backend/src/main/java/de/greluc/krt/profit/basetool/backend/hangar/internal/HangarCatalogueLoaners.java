@@ -35,8 +35,8 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableSet;
 import java.util.Set;
-import java.util.SortedSet;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -188,16 +188,17 @@ public class HangarCatalogueLoaners implements LoanerGrantsObserver {
   private static final class Notice {
 
     /** The member's types that became concept ships. */
-    private final SortedSet<String> conceptShips = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    private final NavigableSet<String> conceptShips = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
     /** The member's types that became flight ready. */
-    private final SortedSet<String> flightReady = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    private final NavigableSet<String> flightReady = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
     /** The loaner types the member newly holds. */
-    private final SortedSet<String> loanersAdded = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    private final NavigableSet<String> loanersAdded = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
     /** The loaner types the member no longer holds. */
-    private final SortedSet<String> loanersRemoved = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    private final NavigableSet<String> loanersRemoved =
+        new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
     /**
      * Notes a moved type the member holds.
