@@ -163,7 +163,8 @@ public record JobOrderDto(
    *
    * @param manageAssignees the caller's assignee-management flag
    * @param seeBlueprintOwners whether the caller may read the order's blueprint coverage
-   * @return a copy differing only in {@code canManageAssignees} and {@code canSeeBlueprintOwners}
+   * @return a copy differing only in {@link #canManageAssignees()} and {@link
+   *     #canSeeBlueprintOwners()}
    */
   @NotNull
   public JobOrderDto withDetailFlags(Boolean manageAssignees, Boolean seeBlueprintOwners) {
