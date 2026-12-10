@@ -788,7 +788,7 @@ No tick has found the stack at target and healthy for over an hour (or the heart
 
 ### DeployConfigBlocked
 
-A deploy was blocked on a stateful-infra guard. `{app="ops-deploy"} \|~ "CARVE-OUT"` names the image pin that tripped it. Run the documented stateful-infra upgrade ([`docs/deployment.md`](../docs/deployment.md)), then re-run `deploy.sh --force`.
+A deploy was blocked on a stateful-infra guard. `{app="ops-deploy"} \|~ "CARVE-OUT"` names the image pin or the Keycloak line that tripped it, with the old and the new value. Run the documented stateful-infra upgrade ([`docs/deployment.md`](../docs/deployment.md) → *Stateful-infra upgrades*; the move onto the project's Keycloak image is *Moving Keycloak onto the project's image*), then re-run `deploy.sh --force`.
 
 ### GhcrPullTokenExpired / GhcrPullTokenExpiring
 

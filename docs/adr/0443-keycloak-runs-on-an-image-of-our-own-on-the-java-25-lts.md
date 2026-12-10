@@ -32,9 +32,10 @@ applications' runtime, is not a release Keycloak supports.
    unchanged from the pinned official image and runs it on the JRE of the pinned
    `eclipse-temurin:25-jre-ubi10-minimal`. The JRE stays on the Java 25 LTS until Keycloak supports
    a later one; Dependabot proposes no Temurin major there.
-2. **The operating system is UBI 10 Micro**, plus only what `kc.sh` calls beyond it (`grep`,
-   `sed`, `findutils`) and the English locale, installed from the pinned UBI 10 image into the micro
-   root. The runtime holds no package manager and no download tool, as the official image does not.
+2. **The operating system is UBI 10 Micro**, upgraded to the UBI 10 repositories' current packages
+   at build time, plus only what `kc.sh` calls beyond it (`grep`, `sed`, `findutils`) and the
+   English locale, installed from the pinned UBI 10 image into the micro root. The runtime holds no
+   package manager and no download tool, as the official image does not.
 3. **The image runs like the official one**: user 1000 with group 0, upstream's owners and modes,
    `KC_RUN_IN_CONTAINER=true`, `kc.sh` as entrypoint, the same ports. The service's mounts, flags,
    health probes and the provider JAR mounted from its own artifact (ADR-0055) stay as they are.
@@ -81,8 +82,9 @@ the E2E stack onto it.
 
 - The project maintains a Keycloak image. Each Keycloak, Temurin and UBI update arrives as a
   Dependabot pull request on `docker/keycloak-server`, proven by `keycloak-image.yml` and E2E.
-- The four packages of the micro root come from the UBI 10 repositories at build time; their
-  versions follow that repository, not a digest.
+- The packages of the micro root come from the UBI 10 repositories at build time; their versions
+  follow that repository, not a digest, so an image is as patched as its build day, which the
+  seven-day rebuild and the promotion's scan (REQ-OPS-024) rely on.
 - Keycloak restarts with every release that rebuilds its image, so at least once in seven days.
 - Keycloak trusts public TLS servers, such as Discord's, through Temurin's `cacerts` instead of
   RHEL's CA bundle; that list moves with each Temurin update.

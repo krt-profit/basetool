@@ -32,6 +32,7 @@ import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -64,7 +65,7 @@ final class WipeGroupTypes {
    * @return its types; none for {@link WipeGroup#OTHER_ITEMS}, which takes what no group claims
    */
   static @NotNull @Unmodifiable List<WipeGroupType> typesOf(@NotNull WipeGroup group) {
-    return TYPES.get(group);
+    return Objects.requireNonNull(TYPES.get(group));
   }
 
   /**
@@ -107,7 +108,7 @@ final class WipeGroupTypes {
    * @return the claiming group, or {@code null}
    */
   private static @Nullable WipeGroup exact(@NotNull Source source, @Nullable String key) {
-    return key == null ? null : GROUP_BY_KEY.get(source).get(key);
+    return key == null ? null : keysOf(source).get(key);
   }
 
   /**
@@ -121,11 +122,21 @@ final class WipeGroupTypes {
     if (value == null) {
       return null;
     }
-    return GROUP_BY_KEY.get(source).entrySet().stream()
+    return keysOf(source).entrySet().stream()
         .filter(entry -> value.startsWith(entry.getKey()))
         .max(Comparator.comparingInt(entry -> entry.getKey().length()))
         .map(Map.Entry::getValue)
         .orElse(null);
+  }
+
+  /**
+   * Returns the group of every key of one source; every source is indexed.
+   *
+   * @param source the catalogue fact
+   * @return the group by key
+   */
+  private static @NotNull Map<String, WipeGroup> keysOf(@NotNull Source source) {
+    return Objects.requireNonNull(GROUP_BY_KEY.get(source));
   }
 
   /**

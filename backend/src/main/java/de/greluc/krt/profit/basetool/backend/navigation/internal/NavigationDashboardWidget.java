@@ -30,6 +30,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.DynamicUpdate;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * One widget instance of a dashboard layout: its type, column, position and options (REQ-UI-034).
@@ -64,15 +65,19 @@ public class NavigationDashboardWidget {
   @Column(name = "options_version", nullable = false, insertable = false, updatable = false)
   private long optionsVersion;
 
+  @Nullable
   @Column(name = "org_unit_id")
   private UUID orgUnitId;
 
+  @Nullable
   @Column(name = "range_days")
   private Integer days;
 
+  @Nullable
   @Column(name = "row_count")
   private Integer rows;
 
+  @Nullable
   @Enumerated(EnumType.STRING)
   @Column(name = "status_filter", length = 16)
   private DashboardStatus status;

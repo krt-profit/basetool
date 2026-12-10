@@ -283,7 +283,7 @@ public class LoanerMatrixParser {
 
     private static @NotNull List<String> loaners(@NotNull String cellText) {
       List<String> items = new ArrayList<>();
-      for (String item : LOANER_SEPARATOR.split(cellText)) {
+      for (String item : LOANER_SEPARATOR.split(cellText, -1)) {
         String text = plain(item);
         if (!text.isEmpty()) {
           items.add(text);

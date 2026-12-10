@@ -30,6 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -87,7 +88,7 @@ public class SupplyAccessPolicy {
    * @param caller the calling user
    * @return {@code true} when the caller is the donor or an admin
    */
-  public boolean canWithdrawPledge(UUID donorUserId, @NotNull UUID caller) {
+  public boolean canWithdrawPledge(@Nullable UUID donorUserId, @NotNull UUID caller) {
     return caller.equals(donorUserId) || isAdmin();
   }
 

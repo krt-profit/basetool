@@ -139,6 +139,11 @@ docker compose -p basetool-smoke-01 --env-file .env.test -f docker-compose.yml \
 Compose publishes the frontend on `18081`, backend on `11261`, ingest on `11262`, Keycloak on
 `18080`, the two databases on `15432` and `15433`, and shared/session Redis on `6379`/`6380`.
 
+Keycloak runs the project's own image `ghcr.io/krt-profit/basetool-keycloak` (ADR-0443), whose
+package needs a GHCR login with read access. Without one, add `-f docker-compose.build.yml` after
+`docker-compose.yml` and `--build` to step 1: Compose then builds the image from
+`docker/keycloak-server/Dockerfile` as `:local`.
+
 A host JVM needs its own environment. Point `KEYCLOAK_ISSUER_URI` at the issuer advertised by
 the local realm (`http://localhost:18080/auth/realms/basetool` with the dependency command and `.env.test` below).
 For the backend, set `KEYCLOAK_ADMIN_URL=http://localhost:18080/auth`. Set each JVM's

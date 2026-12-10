@@ -37,8 +37,6 @@ updates:
       day: monday
     open-pull-requests-limit: 5
     ignore:
-      - dependency-name: "keycloak/keycloak"
-      - dependency-name: "quay.io/keycloak/keycloak"
       # Keycloak's JRE stays on the Java 25 LTS (ADR-0443); the SPI build stage's major moves with docker/app.
       - dependency-name: "eclipse-temurin"
         update-types: ["version-update:semver-major"]

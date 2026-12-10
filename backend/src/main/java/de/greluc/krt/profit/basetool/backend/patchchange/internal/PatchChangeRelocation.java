@@ -90,10 +90,10 @@ public class PatchChangeRelocation {
 
     private static final long serialVersionUID = 1L;
 
-    /** The patch change. */
-    private UUID patchChangeId;
+    /** The patch change; {@code null} only while JPA fills a key it created empty. */
+    @Nullable private UUID patchChangeId;
 
-    /** The member. */
-    private UUID userId;
+    /** The member; {@code null} only while JPA fills a key it created empty. */
+    @Nullable private UUID userId;
   }
 }

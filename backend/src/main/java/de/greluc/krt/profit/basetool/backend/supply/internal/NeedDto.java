@@ -36,8 +36,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param id the need
  * @param orgUnitId the raising unit
- * @param orgUnitName the raising unit's name
- * @param orgUnitShorthand the raising unit's shorthand
+ * @param orgUnitName the raising unit's name, or {@code null} when the page context lacks the unit
+ * @param orgUnitShorthand the raising unit's shorthand, or {@code null} when the page context lacks
+ *     the unit
  * @param material the material, or {@code null} for a game-item need
  * @param gameItem the game item with a component's type, size, grade and class (REQ-SUP-022), or
  *     {@code null} for a material need
@@ -64,8 +65,8 @@ import org.jetbrains.annotations.Nullable;
 public record NeedDto(
     UUID id,
     UUID orgUnitId,
-    String orgUnitName,
-    String orgUnitShorthand,
+    @Nullable String orgUnitName,
+    @Nullable String orgUnitShorthand,
     @Nullable SupplyRefDto material,
     @Nullable GameItemReferenceDto gameItem,
     String quantityType,

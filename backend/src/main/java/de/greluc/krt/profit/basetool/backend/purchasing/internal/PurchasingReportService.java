@@ -36,6 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -117,7 +118,7 @@ public class PurchasingReportService {
           .append(CSV_FIELD_SEPARATOR)
           .append(month(deal))
           .append(CSV_FIELD_SEPARATOR)
-          .append(csvCell(entryName(deal)))
+          .append(csvCell(deal.entryName()))
           .append(CSV_FIELD_SEPARATOR)
           .append(PurchasingTrancheService.amountText(deal.getAmount()))
           .append(CSV_FIELD_SEPARATOR)
@@ -224,7 +225,6 @@ public class PurchasingReportService {
     List<Figures> figures = new ArrayList<>();
     for (PurchasingDeal deal : deals) {
       PurchasingDealSettlement settlement = settlements.get(deal.getId());
-      boolean settled = settlement != null && settlement.getSettledAt() != null;
       boolean overdue =
           (deal.getStatus() == DealStatus.DELIVERED || deal.getStatus() == DealStatus.FAILED)
               && deal.getSettlementDueAt() != null
@@ -234,7 +234,9 @@ public class PurchasingReportService {
               deal,
               accepted.getOrDefault(deal.getId(), 0.0),
               funded.getOrDefault(deal.getId(), 0L),
-              settled ? settlement.getRemainder() : 0L,
+              settlement != null && settlement.getSettledAt() != null
+                  ? settlement.getRemainder()
+                  : 0L,
               settlement == null ? 0L : settlement.getLossAmount(),
               overdue));
     }
@@ -259,7 +261,7 @@ public class PurchasingReportService {
     long loss = 0;
     for (Figures f : figures) {
       PurchasingDeal deal = f.deal();
-      long[] row = months.get(month(deal));
+      long[] row = Objects.requireNonNull(months.get(month(deal)));
       row[0]++;
       row[1] += f.funded();
       row[2] += f.returned();
@@ -272,16 +274,14 @@ public class PurchasingReportService {
       settledCount += deal.getStatus() == DealStatus.SETTLED ? 1 : 0;
       failedCount += deal.getStatus() == DealStatus.FAILED ? 1 : 0;
       overdueCount += f.overdue() ? 1 : 0;
-      UUID catalogueId =
-          deal.getMaterial() != null ? deal.getMaterial().getId() : deal.getGameItem().getId();
       materials
           .computeIfAbsent(
-              catalogueId,
+              deal.entryId(),
               id ->
                   new MaterialAcc(
                       id,
-                      entryName(deal),
-                      entryNameDe(deal),
+                      deal.entryName(),
+                      deal.entryNameDe(),
                       deal.getMaterial() == null ? null : deal.getMaterial().getPriceBuy()))
           .add(deal, f.accepted());
       needs.computeIfAbsent(deal.getNeedId(), NeedAcc::new).add(f.accepted());
@@ -362,16 +362,6 @@ public class PurchasingReportService {
     return YearMonth.from(deal.getCreatedAt().atOffset(ZoneOffset.UTC)).toString();
   }
 
-  private static @NotNull String entryName(@NotNull PurchasingDeal deal) {
-    return deal.getMaterial() != null ? deal.getMaterial().getName() : deal.getGameItem().getName();
-  }
-
-  private static @Nullable String entryNameDe(@NotNull PurchasingDeal deal) {
-    return deal.getMaterial() != null
-        ? deal.getMaterial().getNameDe()
-        : deal.getGameItem().getNameDe();
-  }
-
   /**
    * Encodes one field per RFC 4180 2.6–2.7: a field holding the separator, a double quote, CR or LF
    * is quoted with its inner quotes doubled; any other field stays as it is.
@@ -412,14 +402,14 @@ public class PurchasingReportService {
   private static final class MaterialAcc {
     private final UUID id;
     private final String name;
-    private final String nameDe;
-    private final Double uex;
+    @Nullable private final String nameDe;
+    @Nullable private final Double uex;
     private int deals;
     private double bought;
     private double weightedPrice;
     private double weight;
 
-    MaterialAcc(UUID id, String name, String nameDe, Double uex) {
+    MaterialAcc(UUID id, String name, @Nullable String nameDe, @Nullable Double uex) {
       this.id = id;
       this.name = name;
       this.nameDe = nameDe;

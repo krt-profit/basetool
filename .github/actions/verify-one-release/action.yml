@@ -1,7 +1,7 @@
 name: Verify one release
 
 description: >
-  Requires the five artifacts of a promotion to be one release: some commit C among their revision
+  Requires the six artifacts of a promotion to be one release: some commit C among their revision
   labels exists such that each artifact is built from C or carries a signature of the
   release-images.yml run of C, which signs every digest it tags, re-tagged ones included
   (REQ-OPS-036, ADR-0440). The caller logs in to the registry and verifies each digest's signature
@@ -10,8 +10,8 @@ description: >
 inputs:
   digests:
     description: >-
-      JSON object mapping backend, frontend, ingest, config and keycloak-spi to the manifest digests
-      the run resolved once.
+      JSON object mapping backend, frontend, ingest, keycloak, config and keycloak-spi to the
+      manifest digests the run resolved once.
     required: true
   registry:
     description: The registry host.
@@ -35,7 +35,7 @@ runs:
       with:
         cosign-release: v3.1.6
 
-    - name: Require one release across all five artifacts
+    - name: Require one release across all six artifacts
       id: check
       shell: bash
       env:

@@ -38,6 +38,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -45,6 +46,7 @@ import lombok.Setter;
 import lombok.ToString;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -149,4 +151,36 @@ public class PurchasingDeal extends AbstractEntity<UUID> {
   @Nullable
   @Column(name = "overdue_notified_at")
   private Instant overdueNotifiedAt;
+
+  /**
+   * Returns the id of the catalogue entry the deal buys: its material or, failing that, its game
+   * item, as the table holds exactly one of them.
+   *
+   * @return the material's or the game item's id
+   */
+  public @NotNull UUID entryId() {
+    return material != null ? material.getId() : requireGameItem().getId();
+  }
+
+  /**
+   * Returns the name of the catalogue entry the deal buys.
+   *
+   * @return the material's or the game item's name
+   */
+  public @NotNull String entryName() {
+    return material != null ? material.getName() : requireGameItem().getName();
+  }
+
+  /**
+   * Returns the German name of the catalogue entry the deal buys.
+   *
+   * @return the material's or the game item's German name, or {@code null} when it has none
+   */
+  public @Nullable String entryNameDe() {
+    return material != null ? material.getNameDe() : requireGameItem().getNameDe();
+  }
+
+  private @NotNull GameItem requireGameItem() {
+    return Objects.requireNonNull(gameItem);
+  }
 }

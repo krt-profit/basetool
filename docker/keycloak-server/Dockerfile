@@ -6,10 +6,13 @@ FROM registry.access.redhat.com/ubi10-micro:10.3@sha256:ac15ee06158c6e68d17dafba
 
 FROM registry.access.redhat.com/ubi10:10.3@sha256:895f4775d73b4d6f7c58f8643b2d67a5000c035726247afbca09e8b3259b2446 AS rootfs
 COPY --from=micro / /mnt/rootfs/
+# The upgrade brings the micro root to the UBI 10 repositories' current packages; the pinned digest is only
+# the starting point, so an image is as patched as its build day.
 # kc.sh calls grep, sed and xargs, which UBI micro lacks; the micro rpm database lets dnf add only those.
 # glibc-langpack-en must match the micro root's glibc, so dnf resolves the versions against that root.
 # hadolint ignore=DL3041
 RUN set -eu; \
+    dnf upgrade -y --installroot /mnt/rootfs --releasever 10 --setopt install_weak_deps=false --nodocs; \
     dnf install -y --installroot /mnt/rootfs --releasever 10 --setopt install_weak_deps=false --nodocs \
         grep sed findutils glibc-langpack-en; \
     dnf --installroot /mnt/rootfs clean all; \
