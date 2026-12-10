@@ -135,6 +135,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: python3 scripts/check-final-java-only.py
 
+      - name: test-sleeps / Self-test the fixed-wait checker
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check-test-sleeps.py --selftest
+
+      - name: test-sleeps / Check that tests wait for conditions, not for time
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check-test-sleeps.py
+
       - name: pid1-reaping / Self-test the detector
         if: ${{ !cancelled() }}
         run: python3 .github/scripts/check_pid1_reaping.py --selftest

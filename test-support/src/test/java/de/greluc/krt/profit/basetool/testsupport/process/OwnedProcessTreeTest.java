@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.testsupport.process;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -172,23 +173,23 @@ class OwnedProcessTreeTest {
   }
 
   /**
-   * Waits for {@code <pidDir>/pid-<depth>} and returns the live handle it names.
+   * Waits for {@code <pidDir>/pid-<depth>} and returns the live handle it names; fails the test
+   * when the file does not appear within {@link #STARTUP}.
    *
    * @param pidDir the directory the fixture writes into
    * @param depth the generation to wait for
    * @return the handle, registered for cleanup after the test
    * @throws IOException if the PID file cannot be read
-   * @throws InterruptedException if the wait is interrupted
    * @throws NumberFormatException if the PID file does not hold a {@code long}
    */
   private @NotNull ProcessHandle awaitPid(@NotNull Path pidDir, int depth)
-      throws IOException, InterruptedException, NumberFormatException {
+      throws IOException, NumberFormatException {
     Path pidFile = pidDir.resolve("pid-" + depth);
-    long deadline = System.nanoTime() + STARTUP.toNanos();
-    while (!Files.exists(pidFile)) {
-      assertThat(System.nanoTime()).as("%s appears in time", pidFile).isLessThan(deadline);
-      Thread.sleep(POLL);
-    }
+    await(pidFile + " appears in time")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(POLL)
+        .atMost(STARTUP)
+        .until(() -> Files.exists(pidFile));
     ProcessHandle handle =
         ProcessHandle.of(Long.parseLong(Files.readString(pidFile).trim())).orElseThrow();
     started.add(handle);

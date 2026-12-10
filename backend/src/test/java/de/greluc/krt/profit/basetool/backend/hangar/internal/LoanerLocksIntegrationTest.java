@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.HangarMetricNames;
@@ -127,9 +128,10 @@ class LoanerLocksIntegrationTest {
               transactions.executeWithoutResult(_ -> memberLoaners.lockWaiting(UUID.randomUUID()));
               return null;
             });
-    Thread.sleep(LoanerLocks.GRANTS_WAIT_BOUND.plusMillis(500).toMillis());
-
-    assertThat(repair.isDone()).as("the repair run still waits past the bound").isFalse();
+    await("the repair run still waits past the bound")
+        .during(LoanerLocks.GRANTS_WAIT_BOUND.plusMillis(500))
+        .atMost(LoanerLocks.GRANTS_WAIT_BOUND.plusSeconds(2))
+        .until(() -> !repair.isDone());
     trigger.commit();
     LockRace.finish(repair);
   }

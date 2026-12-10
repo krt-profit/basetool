@@ -44,6 +44,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -177,21 +178,18 @@ class ItemReconciliationConcurrencyIntegrationTest {
   }
 
   private void awaitForeignKeyWait(int waitingPid, int blockingPid) {
-    long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
-    while (System.nanoTime() < deadline) {
-      if (Boolean.TRUE.equals(
-          jdbc.queryForObject(
-              "SELECT ? = ANY(pg_blocking_pids(?))", Boolean.class, blockingPid, waitingPid))) {
-        return;
-      }
-      try {
-        TimeUnit.MILLISECONDS.sleep(10);
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new AssertionError("Interrupted before observing the foreign-key wait", e);
-      }
-    }
-    throw new AssertionError("Stock INSERT did not wait on the catalogue row lock");
+    Awaitility.await("Stock INSERT did not wait on the catalogue row lock")
+        .pollInSameThread()
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(10))
+        .atMost(Duration.ofSeconds(10))
+        .until(() ->
+            Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                    "SELECT ? = ANY(pg_blocking_pids(?))",
+                    Boolean.class,
+                    blockingPid,
+                    waitingPid)));
   }
 
   private static void await(CountDownLatch latch) {

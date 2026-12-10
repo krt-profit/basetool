@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
@@ -158,11 +159,11 @@ class HangarShipBulkOrgUnitConcurrencyIntegrationTest {
     return count == null ? 0 : count;
   }
 
-  private void awaitLockWaiters(int expected) throws InterruptedException {
-    Instant deadline = Instant.now().plus(Duration.ofSeconds(30));
-    while (lockWaiters() < expected && Instant.now().isBefore(deadline)) {
-      Thread.sleep(20);
-    }
-    assertThat(lockWaiters()).isGreaterThanOrEqualTo(expected);
+  private void awaitLockWaiters(int expected) {
+    await("lock waiters")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(20))
+        .atMost(Duration.ofSeconds(30))
+        .until(this::lockWaiters, waiters -> waiters >= expected);
   }
 }

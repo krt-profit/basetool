@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.bank.internal;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -35,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.support.PdfConformance;
 import de.greluc.krt.profit.basetool.backend.support.TaggedStructure;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -118,12 +120,12 @@ class BankReportServiceTest {
   }
 
   @Test
-  void statement_appliesPeriodFilterToBothDirections() throws IOException, InterruptedException {
+  void statement_appliesPeriodFilterToBothDirections() throws IOException {
     Instant start = Instant.now().minus(1, ChronoUnit.HOURS);
     deposit("500");
-    Thread.sleep(75);
+    awaitClockPast(Instant.now());
     Instant mid = Instant.now();
-    Thread.sleep(75);
+    awaitClockPast(mid);
     withdraw("200");
     Instant end = Instant.now().plus(1, ChronoUnit.HOURS);
 
@@ -405,6 +407,21 @@ class BankReportServiceTest {
                 new BankWithdrawalRequest(
                     account.getId(), holder.getId(), new BigDecimal(amount), null))
             .id());
+  }
+
+  /**
+   * Waits until the clock is more than a millisecond past the given instant, so that a booking or
+   * an instant taken afterwards is strictly later even once PostgreSQL rounds both to microseconds.
+   *
+   * @param instant the instant the clock must pass
+   */
+  private static void awaitClockPast(Instant instant) {
+    Instant threshold = instant.plusMillis(1);
+    await("the clock passes " + threshold)
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(1))
+        .atMost(Duration.ofSeconds(1))
+        .until(() -> Instant.now().isAfter(threshold));
   }
 
   /** Creates a minimal persisted tool user; its username doubles as the effective-name handle. */

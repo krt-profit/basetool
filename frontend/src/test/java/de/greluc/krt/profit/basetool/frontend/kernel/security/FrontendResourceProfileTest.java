@@ -47,6 +47,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Supplier;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.cache.support.NoOpCacheManager;
@@ -277,11 +278,14 @@ class FrontendResourceProfileTest {
     }
     collect();
     long expiringRetained = heapUsed() - beforeExpiring;
-    long deadline = System.nanoTime() + Duration.ofSeconds(12).toNanos();
-    while (System.nanoTime() < deadline && live(expiringReferences) > 0) {
-      Thread.sleep(250);
-      collect();
-    }
+    Awaitility.await("the expired clients are collected")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(250))
+        .atMost(Duration.ofSeconds(12))
+        .until(() -> {
+          collect();
+          return live(expiringReferences) == 0;
+        });
     long remaining = live(expiringReferences);
     assertThat(remaining).isZero();
     assertThat(live(baselineReferences)).isEqualTo(OAUTH_CLIENTS);

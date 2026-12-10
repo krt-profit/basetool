@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend;
 
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.*;
 
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -28,7 +29,6 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.locks.LockSupport;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -267,13 +267,11 @@ class WebClientResilienceTest {
    * @param expected the request count to reach
    */
   private static void awaitRequestCount(String method, String path, int expected) {
-    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-    while (requestCount(method, path) < expected) {
-      if (System.nanoTime() > deadline) {
-        fail("A " + method + " request should have reached the backend");
-      }
-      LockSupport.parkNanos(Duration.ofMillis(5).toNanos());
-    }
+    await("A " + method + " request should have reached the backend")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(5))
+        .atMost(Duration.ofSeconds(5))
+        .until(() -> requestCount(method, path) >= expected);
   }
 
   /**

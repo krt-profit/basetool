@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -34,8 +35,8 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.LoadState;
 import com.microsoft.playwright.options.WaitForSelectorState;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 /**
@@ -82,6 +83,9 @@ final class ExchangeE2eSupport {
 
   /** How long the gateway may take to see a registry change through its mirror. */
   static final Duration MIRROR_WAIT = Duration.ofSeconds(90);
+
+  /** How often a gateway call is repeated while the mirror catches up. */
+  private static final Duration MIRROR_POLL = Duration.ofSeconds(2);
 
   private ExchangeE2eSupport() {}
 
@@ -289,29 +293,32 @@ final class ExchangeE2eSupport {
 
   /**
    * Repeats a gateway call until its answer matches, for a change the gateway sees through its
-   * registry mirror.
+   * registry mirror, and fails the test with the last answer when none matches within {@link
+   * #MIRROR_WAIT}.
    *
    * @param client the exchange client
    * @param method the HTTP method
    * @param path the gateway path
    * @param done the condition the answer must meet
    * @return the matching answer
-   * @throws Exception if a call cannot be sent or no answer matches within {@link #MIRROR_WAIT}
    */
   static ExchangeTestClient.Answer awaitAnswer(
       ExchangeTestClient client,
       String method,
       String path,
-      Predicate<ExchangeTestClient.Answer> done)
-      throws Exception {
-    Instant deadline = Instant.now().plus(MIRROR_WAIT);
-    ExchangeTestClient.Answer answer = client.call(method, path, null);
-    while (!done.test(answer) && Instant.now().isBefore(deadline)) {
-      Thread.sleep(2_000);
-      answer = client.call(method, path, null);
-    }
-    assertTrue(done.test(answer), method + " " + path + " never answered as expected: " + answer);
-    return answer;
+      Predicate<ExchangeTestClient.Answer> done) {
+    AtomicReference<ExchangeTestClient.Answer> answer = new AtomicReference<>();
+    await(method + " " + path + " answers as expected")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(MIRROR_POLL)
+        .atMost(MIRROR_WAIT)
+        .untilAsserted(() -> {
+          answer.set(client.call(method, path, null));
+          assertTrue(
+              done.test(answer.get()),
+              method + " " + path + " never answered as expected: " + answer.get());
+        });
+    return answer.get();
   }
 
   /**

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.doAnswer;
@@ -39,6 +40,8 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -258,29 +261,36 @@ class ExchangeStockWriteConcurrencyIntegrationTest {
   }
 
   /**
-   * Blocks until another session waits for a lot's advisory lock or row lock, or for at most 15
-   * seconds.
-   *
-   * @throws Exception when the database cannot be read
+   * Blocks until another session waits for a lot's advisory lock or row lock, and fails when none
+   * does within 15 seconds.
    */
-  private void awaitAnotherWaiter() throws Exception {
-    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(15);
-    while (System.nanoTime() < deadline) {
-      try (Connection connection = dataSource.getConnection();
-          PreparedStatement query =
-              connection.prepareStatement(
-                  """
-                  SELECT count(*) FROM pg_stat_activity
-                  WHERE wait_event_type = 'Lock' AND pid <> pg_backend_pid()
-                    AND (query LIKE '%pg_advisory_xact_lock%' OR query LIKE '%inventory_item%')
-                  """);
-          ResultSet rows = query.executeQuery()) {
-        rows.next();
-        if (rows.getLong(1) > 0) {
-          return;
-        }
-      }
-      TimeUnit.MILLISECONDS.sleep(50);
+  private void awaitAnotherWaiter() {
+    await("another session waits for a lot's lock")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(50))
+        .atMost(Duration.ofSeconds(15))
+        .until(this::anotherSessionWaitsForALotLock);
+  }
+
+  /**
+   * Reads on a connection of its own whether another session waits for a lot's advisory lock or row
+   * lock.
+   *
+   * @return {@code true} when at least one other session waits for such a lock
+   * @throws SQLException when the database cannot be read
+   */
+  private boolean anotherSessionWaitsForALotLock() throws SQLException {
+    try (Connection connection = dataSource.getConnection();
+        PreparedStatement query =
+            connection.prepareStatement(
+                """
+                SELECT count(*) FROM pg_stat_activity
+                WHERE wait_event_type = 'Lock' AND pid <> pg_backend_pid()
+                  AND (query LIKE '%pg_advisory_xact_lock%' OR query LIKE '%inventory_item%')
+                """);
+        ResultSet rows = query.executeQuery()) {
+      rows.next();
+      return rows.getLong(1) > 0;
     }
   }
 

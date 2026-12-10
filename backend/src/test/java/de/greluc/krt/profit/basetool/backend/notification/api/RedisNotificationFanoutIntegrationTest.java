@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.notification.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -27,7 +28,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
+import de.greluc.krt.profit.basetool.testsupport.redis.RedisSubscriptions;
+import io.lettuce.core.RedisURI;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -108,7 +112,8 @@ class RedisNotificationFanoutIntegrationTest {
 
     listenerContainer.addMessageListener(instanceB, new ChannelTopic(CHANNEL));
     listenerContainer.addMessageListener(instanceA, new ChannelTopic(CHANNEL));
-    Thread.sleep(300);
+    RedisSubscriptions.awaitLive(
+        RedisURI.create(REDIS.getHost(), REDIS.getMappedPort(6379)), List.of(CHANNEL), 0);
 
     instanceA.publish(List.of(user));
 
@@ -116,7 +121,9 @@ class RedisNotificationFanoutIntegrationTest {
         .as("peer instance B delivered the push to its emitters")
         .isTrue();
     assertThat(peerRecipients).containsExactly(List.of(user));
-    Thread.sleep(300);
-    verify(streamA, times(1)).publish(List.of(user));
+    await("instance A delivers its own push only once")
+        .during(Duration.ofMillis(300))
+        .atMost(Duration.ofMillis(1_300))
+        .untilAsserted(() -> verify(streamA, times(1)).publish(List.of(user)));
   }
 }

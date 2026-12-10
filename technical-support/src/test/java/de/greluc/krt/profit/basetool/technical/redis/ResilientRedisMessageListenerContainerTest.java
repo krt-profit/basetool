@@ -22,9 +22,11 @@ package de.greluc.krt.profit.basetool.technical.redis;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,8 +40,8 @@ import org.springframework.data.redis.listener.ChannelTopic;
  */
 class ResilientRedisMessageListenerContainerTest {
 
-  /** How long a bounded poll waits for the retry thread to act, in milliseconds. */
-  private static final long POLL_TIMEOUT_MILLIS = 5_000L;
+  /** How long a bounded poll waits for the retry thread to act. */
+  private static final Duration POLL_TIMEOUT = Duration.ofSeconds(5);
 
   /**
    * Builds a container wired to a connection factory that always refuses, counting the attempts.
@@ -68,23 +70,19 @@ class ResilientRedisMessageListenerContainerTest {
   }
 
   /**
-   * Waits until the attempt counter reaches {@code target}, or the poll times out.
+   * Waits until the attempt counter reaches {@code target}, and fails the test with the last
+   * observed count when it does not within {@link #POLL_TIMEOUT}.
    *
    * @param attempts the counter the connection factory increments.
    * @param target the value being waited for.
-   * @return {@code true} if the target was reached in time.
-   * @throws InterruptedException if the waiting thread is interrupted.
    */
-  private static boolean awaitAttempts(AtomicInteger attempts, int target)
-      throws InterruptedException {
-    long deadline = System.nanoTime() + POLL_TIMEOUT_MILLIS * 1_000_000L;
-    while (System.nanoTime() < deadline) {
-      if (attempts.get() >= target) {
-        return true;
-      }
-      Thread.sleep(20L);
-    }
-    return false;
+  private static void awaitAttempts(AtomicInteger attempts, int target) {
+    await("the retry must keep attempting")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(20))
+        .atMost(POLL_TIMEOUT)
+        .untilAsserted(() ->
+            assertThat(attempts.get()).as("connection attempts").isGreaterThanOrEqualTo(target));
   }
 
   @Test
@@ -122,15 +120,13 @@ class ResilientRedisMessageListenerContainerTest {
 
   @Test
   @DisplayName("The subscription is retried after the configured interval")
-  void subscriptionIsRetried() throws InterruptedException {
+  void subscriptionIsRetried() {
     AtomicInteger attempts = new AtomicInteger();
     ResilientRedisMessageListenerContainer container = refusingContainer(attempts, 50L);
     try {
       container.start();
 
-      assertThat(awaitAttempts(attempts, 3))
-          .as("the retry must keep attempting; observed %d attempt(s)", attempts.get())
-          .isTrue();
+      awaitAttempts(attempts, 3);
     } finally {
       container.stop();
     }
@@ -138,19 +134,22 @@ class ResilientRedisMessageListenerContainerTest {
 
   @Test
   @DisplayName("stop() abandons the retry instead of leaving a thread attempting forever")
-  void stopAbandonsTheRetry() throws InterruptedException {
+  void stopAbandonsTheRetry() {
     AtomicInteger attempts = new AtomicInteger();
     ResilientRedisMessageListenerContainer container = refusingContainer(attempts, 50L);
     container.start();
-    assertThat(awaitAttempts(attempts, 2)).isTrue();
+    awaitAttempts(attempts, 2);
 
     container.stop();
     int afterStop = attempts.get();
-    Thread.sleep(300L);
 
-    assertThat(attempts.get())
-        .as("a stopped container must not keep reconnecting: the retry thread is released")
-        .isEqualTo(afterStop);
+    await("the attempt count stays put after stop()")
+        .during(Duration.ofMillis(300))
+        .atMost(Duration.ofMillis(1_300))
+        .untilAsserted(() ->
+            assertThat(attempts.get())
+                .as("a stopped container must not keep reconnecting: the retry thread is released")
+                .isEqualTo(afterStop));
   }
 
   @Test
