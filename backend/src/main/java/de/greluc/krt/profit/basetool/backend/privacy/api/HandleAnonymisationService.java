@@ -72,7 +72,7 @@ public class HandleAnonymisationService {
    * @param orderMoneyRecipients rows rewritten in {@code job_order_money_recipient}
    * @param orderMoneyHolderChanges rows rewritten in {@code job_order_money_holder_change}
    * @param orderLinkedMoneyAttempts rows rewritten in {@code job_order_linked_money_attempt}
-   * @param notifications rows rewritten in {@code notification}
+   * @param notifications rows rewritten in the notification table
    */
   public record AnonymisationResult(
       int activityAudit,

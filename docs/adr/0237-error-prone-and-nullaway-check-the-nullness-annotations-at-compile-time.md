@@ -28,6 +28,8 @@ simple name; Spring Framework builds itself with the same pair.
    and widens package by package from there; a package joins only when it compiles clean.
 3. **NullAway findings are errors**; Error Prone's own checks run at their default severities, and
    any check switched off is switched off in the build script, never by a suppression in the code.
+   Amended by [ADR-0444](0444-chosen-error-prone-checks-fail-the-build.md): the Error Prone checks
+   it lists run as errors.
 4. **The Lombok interplay is proven on one module first**, with the generated null-checks of
    `lombok.addNullAnnotations = jetbrains` in place, before the gate widens.
 5. **JSpecify stays out** for now (ADR-0192); the gate reads the annotations the code already

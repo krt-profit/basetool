@@ -174,7 +174,7 @@ class P4kSeededShipRetirement {
    * @param row the ship type
    * @param record the catalogue record of its GUID
    */
-  private record Candidate(@NotNull ShipType row, @NotNull P4kShipDto record) {}
+  record Candidate(@NotNull ShipType row, @NotNull P4kShipDto record) {}
 
   /**
    * The seeded ship types a run retires, in the order {@link #retire} handles them.

@@ -12,6 +12,22 @@ plugins {
 val basetool = the<BasetoolExtension>()
 val catalog = project.catalog()
 
+/**
+ * The Error Prone checks that fail the build instead of warning (ADR-0444). A check joins once the
+ * code base has no finding of it; none leaves.
+ */
+val errorChecks =
+  listOf(
+    "ExposedPrivateType",
+    "InvalidParam",
+    "JdkObsolete",
+    "MissingCasesInEnumSwitch",
+    "ModifyCollectionInEnhancedForLoop",
+    "NonAtomicVolatileUpdate",
+    "StringCaseLocaleUsage",
+    "StringSplitter",
+  )
+
 dependencies {
   errorprone(catalog.requiredLibrary("errorprone-core"))
   errorprone(catalog.requiredLibrary("nullaway"))
@@ -22,6 +38,9 @@ tasks.named<JavaCompile>("compileJava") {
   options.errorprone {
     disableWarningsInGeneratedCode.set(true)
     check("NullAway", CheckSeverity.ERROR)
+    errorChecks.forEach { check(it, CheckSeverity.ERROR) }
+    // Reads Bean Validation's @NotNull constraint as a nullness annotation (ADR-0444).
+    disable("MultipleNullnessAnnotations")
     disable("StringConcatToTextBlock")
     disable("UnrecognisedJavadocTag")
     option("NullAway:AnnotatedPackages", basetool.nullAwayPackages.map { it.joinToString(",") })
