@@ -361,7 +361,8 @@ and trips `JvmStartupCacheRejected` (REQ-OPS-030,
 The entrypoint is `java` itself, in exec form — no shell between the runtime and the JVM.
 
 **Keycloak runs an image of the project's own** (`docker/keycloak-server/Dockerfile`, ADR-0443): the
-upstream distribution, unchanged, on the Temurin 25 JRE and UBI 10 Micro, so its TLS handshakes
+upstream distribution, with a bundled library replaced only while it has a fixed finding upstream
+has not taken up (REQ-OPS-070), on the Temurin 25 JRE and UBI 10 Micro, so its TLS handshakes
 prefer the hybrid post-quantum group like the other internal hops (REQ-SEC-093). It rides the
 release train as a fourth image: built, scanned, signed, promoted and pinned by digest with the app
 images, rebuilt only when its Dockerfile or the pipeline changes, on a release commit or after

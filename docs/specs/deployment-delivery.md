@@ -4566,9 +4566,14 @@ connection with Keycloak stays classical while the other internal hops prefer `X
 (ADR-0443).
 
 - **The distribution is upstream's, the runtime the project's.** The image copies `/opt/keycloak`
-  unchanged from the `quay.io/keycloak/keycloak:<tag>@sha256:…` it pins, which REQ-OPS-040 holds to
+  from the `quay.io/keycloak/keycloak:<tag>@sha256:…` it pins, which REQ-OPS-040 holds to
   the catalog, and runs it on the JRE of a pinned `eclipse-temurin:25-jre-ubi10-minimal`. The JRE
   stays on the Java 25 LTS that Keycloak supports; the applications run Java 27 (ADR-0398).
+- **A bundled library with a fixed finding is replaced.** When the newest Keycloak release bundles a
+  library with a fixed HIGH or CRITICAL finding, the image replaces that jar with a fixed release of
+  the same package set from Maven Central, pinned by SHA-256 and under the shipped file name, and the
+  build fails once the distribution ships another file there (ADR-0443 Amendment 1). Today that is
+  Guava (`lib/lib/main/com.google.guava.guava-33.6.0-jre.jar` holds Guava 33.8.0).
 - **The operating system is UBI 10 Micro** (`registry.access.redhat.com/ubi10-micro`, pinned) plus
   only what `kc.sh` calls beyond it: `grep`, `sed`, `findutils` and `glibc-langpack-en`, installed
   from the pinned UBI 10 image into the micro root after that root is upgraded to the UBI 10
@@ -4623,6 +4628,9 @@ connection with Keycloak stays classical while the other internal hops prefer `X
   (`scenario_keycloak_*`).*
 - [x] `check-keycloak-version.py` fails when the compose file or the unit runs anything but
   `basetool-keycloak`. *`--selftest`, rule E.*
+- [x] The runtime image carries Guava 33.8.0 under the shipped Guava file name, Trivy reports no
+  HIGH or CRITICAL finding for it while it reports CVE-2026-102554 for the official image, and the
+  image still passes `scripts/check-keycloak-image.sh`. *Built and scanned on 2026-12-10.*
 
 **Enforced by:** `docker/keycloak-server/Dockerfile` · `scripts/check-keycloak-image.sh`
 (`.github/workflows/keycloak-image.yml`) · `.github/dependabot.yml` (`/docker/keycloak-server`) ·
