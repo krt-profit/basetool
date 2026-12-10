@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -76,7 +77,7 @@ class NotificationBurstIntegrationTest {
   }
 
   @Test
-  void everyNoticeOfAnEventBurstInOneTransactionIsCreated() throws InterruptedException {
+  void everyNoticeOfAnEventBurstInOneTransactionIsCreated() {
     double rejectedBefore =
         meterRegistry.counter(MetricNames.NOTIFICATION_EXECUTOR_REJECTED).count();
 
@@ -88,12 +89,14 @@ class NotificationBurstIntegrationTest {
           }
         });
 
-    long deadline = System.nanoTime() + Duration.ofSeconds(120).toNanos();
-    long created = notificationRepository.countByRecipientUserIdAndReadFalse(OWNER);
-    while (created < BURST && System.nanoTime() < deadline) {
-      Thread.sleep(200);
-      created = notificationRepository.countByRecipientUserIdAndReadFalse(OWNER);
-    }
+    long created =
+        await("every notice of the burst")
+            .pollDelay(Duration.ZERO)
+            .pollInterval(Duration.ofMillis(200))
+            .atMost(Duration.ofSeconds(120))
+            .until(
+                () -> notificationRepository.countByRecipientUserIdAndReadFalse(OWNER),
+                count -> count >= BURST);
 
     assertThat(created).isEqualTo(BURST);
     assertThat(meterRegistry.counter(MetricNames.NOTIFICATION_EXECUTOR_REJECTED).count())

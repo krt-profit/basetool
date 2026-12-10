@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 import static de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyFixtures.persistedProfitArea;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
@@ -31,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitReferenceDto;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -58,8 +60,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest
 class InventoryPoolChangeIntegrationTest {
 
-  private static final long WAIT_MILLIS = 20_000;
-  private static final long POLL_MILLIS = 100;
+  private static final Duration NOTIFICATION_WAIT = Duration.ofSeconds(20);
+  private static final Duration NOTIFICATION_POLL = Duration.ofMillis(100);
 
   @Autowired private InventoryPoolChangeService poolChangeService;
   @Autowired private TransactionTemplate transactionTemplate;
@@ -184,15 +186,17 @@ class InventoryPoolChangeIntegrationTest {
   }
 
   @Test
-  void theHolderMovingTheirOwnRowIsNotTold() throws InterruptedException {
+  void theHolderMovingTheirOwnRowIsNotTold() {
     actsAs(holder, alpha, bravo);
     UUID row = stock(material(), location(), 5, alpha);
 
     move(row, bravo, null);
 
     assertThat(column(row, "owning_org_unit_id")).isEqualTo(bravo);
-    Thread.sleep(1_000);
-    assertThat(notifications(holder)).isEmpty();
+    await("no notification of the holder")
+        .during(Duration.ofSeconds(1))
+        .atMost(Duration.ofSeconds(2))
+        .until(() -> notifications(holder).isEmpty());
   }
 
   @Test
@@ -250,25 +254,17 @@ class InventoryPoolChangeIntegrationTest {
   }
 
   /**
-   * Waits until the member has a notification.
+   * Waits until the member has a notification, and fails the test when none arrives in time.
    *
    * @param recipient the member
-   * @return the member's notifications
+   * @return the member's notifications, at least one
    */
   private List<Map<String, Object>> awaitNotifications(@NotNull UUID recipient) {
-    long deadline = System.currentTimeMillis() + WAIT_MILLIS;
-    List<Map<String, Object>> found = notifications(recipient);
-    while (found.isEmpty() && System.currentTimeMillis() < deadline) {
-      try {
-        Thread.sleep(POLL_MILLIS);
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new AssertionError("Interrupted while waiting for notifications", e);
-      }
-      found = notifications(recipient);
-    }
-    assertThat(found).as("notifications of %s", recipient).isNotEmpty();
-    return found;
+    return await("notifications of " + recipient)
+        .pollDelay(Duration.ZERO)
+        .pollInterval(NOTIFICATION_POLL)
+        .atMost(NOTIFICATION_WAIT)
+        .until(() -> notifications(recipient), found -> !found.isEmpty());
   }
 
   /**

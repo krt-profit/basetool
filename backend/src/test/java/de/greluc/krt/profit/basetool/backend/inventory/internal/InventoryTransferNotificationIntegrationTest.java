@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.inventory.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
@@ -31,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantityType;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -52,8 +54,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 @WithMockUser(roles = "ADMIN")
 class InventoryTransferNotificationIntegrationTest {
 
-  private static final long WAIT_MILLIS = 20_000;
-  private static final long POLL_MILLIS = 100;
+  private static final Duration NOTIFICATION_WAIT = Duration.ofSeconds(20);
+  private static final Duration NOTIFICATION_POLL = Duration.ofMillis(100);
 
   @Autowired private InventoryCheckoutService checkoutService;
 
@@ -190,27 +192,19 @@ class InventoryTransferNotificationIntegrationTest {
   }
 
   /**
-   * Waits until the member has at least {@code expected} notifications.
+   * Waits until the member has at least {@code expected} notifications, and fails the test when
+   * they do not arrive in time.
    *
    * @param recipient the member
    * @param expected the minimum number of notifications
    * @return the member's notifications
-   * @throws AssertionError when they do not arrive in time
    */
   private List<Map<String, Object>> awaitNotifications(UUID recipient, int expected) {
-    long deadline = System.currentTimeMillis() + WAIT_MILLIS;
-    List<Map<String, Object>> found = notifications(recipient);
-    while (found.size() < expected && System.currentTimeMillis() < deadline) {
-      try {
-        Thread.sleep(POLL_MILLIS);
-      } catch (InterruptedException e) {
-        Thread.currentThread().interrupt();
-        throw new AssertionError("Interrupted while waiting for notifications", e);
-      }
-      found = notifications(recipient);
-    }
-    assertThat(found).as("notifications of %s", recipient).hasSizeGreaterThanOrEqualTo(expected);
-    return found;
+    return await("notifications of " + recipient)
+        .pollDelay(Duration.ZERO)
+        .pollInterval(NOTIFICATION_POLL)
+        .atMost(NOTIFICATION_WAIT)
+        .until(() -> notifications(recipient), found -> found.size() >= expected);
   }
 
   /**

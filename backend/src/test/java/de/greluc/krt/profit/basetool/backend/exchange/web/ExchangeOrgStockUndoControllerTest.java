@@ -943,29 +943,28 @@ class ExchangeOrgStockUndoControllerTest {
   }
 
   /**
-   * Polls an admin's bulk undo run until it has ended.
+   * Polls an admin's bulk undo run until it has ended, and fails the test when it does not end
+   * within 30 seconds or a poll is not answered with 200.
    *
    * @param runId the run
    * @param admin the admin
    * @return the run's detail
-   * @throws Exception if a request fails or the run does not end within 30 seconds
    */
-  private @NotNull String awaitEnd(@NotNull String runId, @NotNull UUID admin) throws Exception {
-    long deadline = System.nanoTime() + 30_000_000_000L;
-    while (System.nanoTime() < deadline) {
-      String body =
-          mockMvc
-              .perform(get("/api/v1/connected-apps/admin/undo-runs/" + runId).with(asAdmin(admin)))
-              .andExpect(status().isOk())
-              .andReturn()
-              .getResponse()
-              .getContentAsString();
-      if (!"RUNNING".equals(JsonPath.read(body, "$.run.status"))) {
-        return body;
-      }
-      Thread.sleep(100);
-    }
-    throw new AssertionError("The bulk undo run did not end in time");
+  private @NotNull String awaitEnd(@NotNull String runId, @NotNull UUID admin) {
+    return await("The bulk undo run did not end in time")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(100))
+        .atMost(Duration.ofSeconds(30))
+        .until(
+            () ->
+                mockMvc
+                    .perform(
+                        get("/api/v1/connected-apps/admin/undo-runs/" + runId).with(asAdmin(admin)))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString(),
+            body -> !"RUNNING".equals(JsonPath.read(body, "$.run.status")));
   }
 
   private static @NotNull Instant hourAgo() {

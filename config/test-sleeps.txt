@@ -1,0 +1,13 @@
+# Fixed-time waits in test sources that are the behaviour under test (REQ-OPS-072).
+# One line per file: <path> <number of sleeps> <reason>. Read by scripts/check-test-sleeps.py.
+backend/src/test/java/de/greluc/krt/profit/basetool/backend/catalogue/internal/ExternalClientConcurrencyLimitTest.java 1 the stub server answers slowly so that requests overlap and the concurrency peak is measured
+backend/src/test/java/de/greluc/krt/profit/basetool/backend/exchange/web/ConnectedAppsControllerTest.java 1 aligns the test to the start of a wall-clock second, the boundary under test
+backend/src/test/java/de/greluc/krt/profit/basetool/backend/platform/internal/CacheBudgetMeasurement.java 2 lets the collector settle between the System.gc() calls of a heap measurement
+frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/E2eStackExtension.java 1 backoff between attempts to start the E2E stack
+frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/ExchangeTestClient.java 1 the device-flow poll interval between token requests (RFC 8628)
+frontend/src/test/java/de/greluc/krt/profit/basetool/frontend/kernel/backend/WebClientHttp2IdleConnectionTest.java 1 keeps the connection idle past the read timeout, the behaviour under test
+frontend/src/test/java/de/greluc/krt/profit/basetool/frontend/kernel/security/FrontendResourceProfileTest.java 1 lets the collector settle after a garbage collection of a heap profile
+keycloak-spi/src/test/java/de/greluc/krt/profit/basetool/keycloak/spi/discord/DiscordGuildNicknameReaderTest.java 1 the stub server answers after the client timeout under test
+keycloak-spi/src/test/java/de/greluc/krt/profit/basetool/keycloak/spi/gate/BackendAccountCheckerTest.java 1 the stub server answers after the client timeout under test
+keycloak-spi/src/test/java/de/greluc/krt/profit/basetool/keycloak/spi/gate/DiscordMembershipCheckerTest.java 1 the stub server answers after the client timeout under test
+test-support/src/test/java/de/greluc/krt/profit/basetool/testsupport/process/ProcessTreeFixture.java 1 the fixture process idles until the test kills its process tree

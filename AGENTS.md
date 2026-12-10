@@ -172,6 +172,9 @@ multi-step transaction**. The frontend half is in [`frontend/AGENTS.md`](fronten
   Use `.env.test`, the committed throwaway TLS material in `docker/test-tls/` (ADR-0139), a
   stripped realm and `docker-compose.test.yml`; start a stack with `--env-file .env.test` and tear
   it down with `down --volumes`. Full rule: [`docs/agents/testing.md`](docs/agents/testing.md).
+- **A test waits for a condition with Awaitility, never for a fixed time.** `repo-lint.yml` fails a
+  `Thread.sleep` / `TimeUnit.*.sleep` / `LockSupport.park*` in test sources unless its file is in
+  `config/test-sleeps.txt` with a reason (REQ-OPS-072).
 
 ## Code conventions
 

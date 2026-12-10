@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.kernel.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.netty.buffer.PooledByteBufAllocator;
@@ -121,13 +122,13 @@ class BackendPooledTransferTest {
         BackendCallPolicyFixture.create(budget));
   }
 
-  private static void assertReleased(List<NettyDataBuffer> buffers) throws InterruptedException {
-    long deadline = System.nanoTime() + RELEASE_WAIT.toNanos();
-    while (buffers.stream().anyMatch(buffer -> buffer.getNativeBuffer().refCnt() != 0)
-        && System.nanoTime() < deadline) {
-      Thread.sleep(5);
-    }
-    assertThat(buffers)
-        .allSatisfy(buffer -> assertThat(buffer.getNativeBuffer().refCnt()).isZero());
+  private static void assertReleased(List<NettyDataBuffer> buffers) {
+    await("every pooled buffer is released")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(5))
+        .atMost(RELEASE_WAIT)
+        .untilAsserted(() ->
+            assertThat(buffers)
+                .allSatisfy(buffer -> assertThat(buffer.getNativeBuffer().refCnt()).isZero()));
   }
 }

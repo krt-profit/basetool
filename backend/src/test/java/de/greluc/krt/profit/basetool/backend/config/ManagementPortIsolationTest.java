@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.io.IOException;
 import java.net.URI;
@@ -27,6 +28,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.concurrent.Executor;
 import org.apache.tomcat.util.threads.VirtualThreadExecutor;
@@ -126,25 +128,21 @@ class ManagementPortIsolationTest {
   }
 
   /**
-   * Scrapes the management port until the latency timer has recorded a request, for at most five
-   * seconds, and returns the last scrape.
+   * Scrapes the management port until the latency timer has recorded a request and returns that
+   * scrape, failing the test when none holds a latency bucket within five seconds.
    *
    * <p>Tomcat stops the {@code http.server.requests} timer after the response has been sent, so a
    * scrape issued right after the client received it can precede the recording.
    *
-   * @return the last scrape body.
-   * @throws IOException if a scrape fails to send.
-   * @throws InterruptedException if a scrape or the wait between scrapes is interrupted.
+   * @return the first scrape body that carries a latency bucket.
    */
-  private String scrapeOnceTheLatencyTimerRecorded() throws IOException, InterruptedException {
-    long deadline = System.nanoTime() + 5_000_000_000L;
-    String scrape = scrape().body();
-    while (!scrape.contains("http_server_requests_seconds_bucket{")
-        && System.nanoTime() < deadline) {
-      Thread.sleep(50);
-      scrape = scrape().body();
-    }
-    return scrape;
+  private String scrapeOnceTheLatencyTimerRecorded() {
+    return await("a scrape with a latency bucket")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(50))
+        .atMost(Duration.ofSeconds(5))
+        .until(
+            () -> scrape().body(), body -> body.contains("http_server_requests_seconds_bucket{"));
   }
 
   /**

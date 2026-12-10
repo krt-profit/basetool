@@ -33,9 +33,10 @@ import de.greluc.krt.profit.basetool.backend.notification.api.NotificationStream
 import de.greluc.krt.profit.basetool.backend.notification.api.RedisNotificationFanout;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
 import de.greluc.krt.profit.basetool.testsupport.redis.RedisAclTemplate;
+import de.greluc.krt.profit.basetool.testsupport.redis.RedisSubscriptions;
+import io.lettuce.core.RedisURI;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
-import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -139,7 +140,7 @@ class RedisAclBackendIntegrationTest {
             NOTIFY_CHANNEL,
             "backend-A");
     listenerContainer.addMessageListener(peer, new ChannelTopic(NOTIFY_CHANNEL));
-    waitUntilListening();
+    waitUntilListening(NOTIFY_CHANNEL);
 
     origin.publish(List.of(UUID.fromString("5f1d2c3b-0000-0000-0000-000000000042")));
 
@@ -151,7 +152,7 @@ class RedisAclBackendIntegrationTest {
     CountDownLatch received = new CountDownLatch(1);
     listenerContainer.addMessageListener(
         (message, pattern) -> received.countDown(), new ChannelTopic(LIVESYNC_CHANNEL));
-    waitUntilListening();
+    waitUntilListening(LIVESYNC_CHANNEL);
 
     template.convertAndSend(LIVESYNC_CHANNEL, "{}");
 
@@ -211,17 +212,20 @@ class RedisAclBackendIntegrationTest {
   }
 
   /**
-   * Waits until the listener container's subscriptions are live.
+   * Waits until the server counts a subscriber on the channel, and fails the test when that takes
+   * longer than five seconds. The backend user may not run {@code PUBSUB}, so the server is asked
+   * as the operator user.
    *
-   * @throws InterruptedException when interrupted while waiting.
+   * @param channel the channel the listener container subscribed.
    */
-  private void waitUntilListening() throws InterruptedException {
-    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-    while (!listenerContainer.isListening() && System.nanoTime() < deadline) {
-      Thread.sleep(50);
-    }
-    assertThat(listenerContainer.isListening()).isTrue();
-    Thread.sleep(300);
+  private static void waitUntilListening(String channel) {
+    RedisSubscriptions.awaitLive(
+        RedisURI.Builder.redis(REDIS.getHost(), REDIS.getMappedPort(6379))
+            .withAuthentication(
+                RedisAclTemplate.ADMIN_USER, RedisAclTemplate.E2E_PASSWORDS.get("REDIS_PASSWORD"))
+            .build(),
+        List.of(channel),
+        0);
   }
 
   /**

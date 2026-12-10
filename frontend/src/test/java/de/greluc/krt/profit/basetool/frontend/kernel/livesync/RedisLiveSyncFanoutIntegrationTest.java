@@ -29,6 +29,8 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
 import de.greluc.krt.profit.basetool.testsupport.containers.TestImages;
+import de.greluc.krt.profit.basetool.testsupport.redis.RedisSubscriptions;
+import io.lettuce.core.RedisURI;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import java.util.Map;
@@ -107,7 +109,7 @@ class RedisLiveSyncFanoutIntegrationTest {
 
     listenerContainer.addMessageListener(instanceB, new ChannelTopic(CHANNEL));
     listenerContainer.addMessageListener(instanceA, new ChannelTopic(CHANNEL));
-    Thread.sleep(300);
+    awaitSubscriber(CHANNEL);
 
     instanceA.publish(topic, List.of("crew", "mgmt"));
 
@@ -148,7 +150,7 @@ class RedisLiveSyncFanoutIntegrationTest {
 
     listenerContainer.addMessageListener(instanceB, new ChannelTopic(PRESENCE_CHANNEL));
     listenerContainer.addMessageListener(instanceA, new ChannelTopic(PRESENCE_CHANNEL));
-    Thread.sleep(300);
+    awaitSubscriber(PRESENCE_CHANNEL);
 
     instanceA.publishPresence(
         topic,
@@ -165,6 +167,17 @@ class RedisLiveSyncFanoutIntegrationTest {
     assertThat(ownMirrored.await(1, TimeUnit.SECONDS))
         .as("origin instance A skipped its own gossip")
         .isFalse();
+  }
+
+  /**
+   * Waits until the server counts a subscriber on the channel, and fails the test when that takes
+   * longer than five seconds.
+   *
+   * @param channel the channel the listener container subscribed
+   */
+  private static void awaitSubscriber(String channel) {
+    RedisSubscriptions.awaitLive(
+        RedisURI.create(REDIS.getHost(), REDIS.getMappedPort(6379)), List.of(channel), 0);
   }
 
   @SuppressWarnings("unchecked")

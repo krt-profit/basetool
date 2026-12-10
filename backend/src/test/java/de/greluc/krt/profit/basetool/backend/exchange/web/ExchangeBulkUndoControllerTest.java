@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -47,6 +48,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -391,42 +393,41 @@ class ExchangeBulkUndoControllerTest {
   }
 
   /**
-   * Polls a run until it has ended.
+   * Polls a run until it has ended, and fails the test when it does not end within 30 seconds or a
+   * poll is not answered with 200.
    *
    * @param runId the run
    * @return the run's detail
-   * @throws Exception if a request fails or the run does not end within 30 seconds
    */
-  private @NotNull String awaitEnd(@NotNull String runId) throws Exception {
-    long deadline = System.nanoTime() + 30_000_000_000L;
-    while (System.nanoTime() < deadline) {
-      String body =
-          mockMvc
-              .perform(get("/api/v1/connected-apps/admin/undo-runs/" + runId).with(asAdmin()))
-              .andExpect(status().isOk())
-              .andReturn()
-              .getResponse()
-              .getContentAsString();
-      if (!"RUNNING".equals(JsonPath.read(body, "$.run.status"))) {
-        return body;
-      }
-      Thread.sleep(100);
-    }
-    throw new AssertionError("The bulk undo run did not end in time");
+  private @NotNull String awaitEnd(@NotNull String runId) {
+    return await("The bulk undo run did not end in time")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(100))
+        .atMost(Duration.ofSeconds(30))
+        .until(
+            () ->
+                mockMvc
+                    .perform(get("/api/v1/connected-apps/admin/undo-runs/" + runId).with(asAdmin()))
+                    .andExpect(status().isOk())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString(),
+            body -> !"RUNNING".equals(JsonPath.read(body, "$.run.status")));
   }
 
   /**
-   * Polls until a member has the expected number of bulk undo notifications.
+   * Polls for at most ten seconds until a member has at least the expected number of bulk undo
+   * notifications, then asserts that the member has exactly that number.
    *
    * @param member the member
    * @param expected the number
-   * @throws InterruptedException if interrupted while waiting
    */
-  private void awaitNotifications(@NotNull UUID member, int expected) throws InterruptedException {
-    long deadline = System.nanoTime() + 10_000_000_000L;
-    while (System.nanoTime() < deadline && notifications(member) < expected) {
-      Thread.sleep(100);
-    }
+  private void awaitNotifications(@NotNull UUID member, int expected) {
+    await("bulk undo notifications")
+        .pollDelay(Duration.ZERO)
+        .pollInterval(Duration.ofMillis(100))
+        .atMost(Duration.ofSeconds(10))
+        .until(() -> notifications(member), count -> count >= expected);
     assertThat(notifications(member)).isEqualTo(expected);
   }
 
