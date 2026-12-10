@@ -38,6 +38,7 @@ import {
     showMovementField,
 } from '/js/joborder/orders-money-movement-parties.js';
 import { bindReassignmentDestination } from '/js/joborder/orders-money-reassignment.js';
+import { showShortfallNotice } from '/js/joborder/orders-money-shortfall.js';
 import {
     readAttributionChoice,
     refreshAttributionChoices,
@@ -138,13 +139,15 @@ export function bindMoneyMovement(root, recovery) {
     const commitment = form.elements.namedItem('commitmentId');
     const fields = form.querySelector('fieldset');
     const changed = form.querySelector('[data-money-basis-changed]');
+    const blocked = form.querySelector('[data-preview-blocked]');
     if (
         !(kind instanceof HTMLSelectElement) ||
         !(amount instanceof HTMLInputElement) ||
         !(topUp instanceof HTMLInputElement) ||
         !(commitment instanceof HTMLSelectElement) ||
         !(fields instanceof HTMLFieldSetElement) ||
-        !(changed instanceof HTMLElement)
+        !(changed instanceof HTMLElement) ||
+        !(blocked instanceof HTMLElement)
     ) {
         throw new Error('The order movement controls are missing');
     }
@@ -357,7 +360,10 @@ export function bindMoneyMovement(root, recovery) {
                 hasDestination,
                 root.dataset.nameUnavailable || '',
             );
-            if (draft.command === 'movements/reassignment') return draft;
+            if (draft.command === 'movements/reassignment') {
+                showShortfallNotice(blocked, { blocked: false, offered: false, personal: [] });
+                return draft;
+            }
             if (!('rate' in result) || typeof result.rate !== 'string') return undefined;
 
             const { rate, shortfall, fee } = result;
@@ -377,6 +383,11 @@ export function bindMoneyMovement(root, recovery) {
             showPreviewAmounts(form, { offer: offered });
             topUp.closest('label')?.toggleAttribute('hidden', !offered);
             showAttribution();
+            showShortfallNotice(blocked, {
+                blocked: unfunded,
+                offered: !!offered,
+                personal: account.active() ? fundedHolders().map(({ label }) => label) : [],
+            });
             if (unfunded) return null;
             return draft.command === 'movements'
                 ? { command: draft.command, terms: { ...draft.terms, rate } }
