@@ -73,10 +73,10 @@
       ]
     },
     {
-      "name": "Red Hat build of OpenJDK",
-      "version": "21 (java-21-openjdk-headless in quay.io/keycloak/keycloak:26.8)",
-      "title": "Java runtime of the public exchange-sandbox Keycloak image",
-      "url": "https://openjdk.org/projects/jdk/21/",
+      "name": "Eclipse Temurin JRE",
+      "version": "25 (eclipse-temurin:25-jre-ubi10-minimal)",
+      "title": "Java runtime of the public exchange-sandbox Keycloak image; its legal notices are in /opt/java/openjdk/legal inside the image",
+      "url": "https://github.com/adoptium/temurin-build",
       "modules": [
         "sandbox-keycloak"
       ],
@@ -89,9 +89,9 @@
       ]
     },
     {
-      "name": "Red Hat Universal Base Image 9 Micro",
-      "version": "base layer of quay.io/keycloak/keycloak:26.8",
-      "title": "Operating-system layer of the public exchange-sandbox Keycloak image; the licence text of each package is in /usr/share/licenses inside the image",
+      "name": "Red Hat Universal Base Image 10 Micro",
+      "version": "10.3 (registry.access.redhat.com/ubi10-micro:10.3)",
+      "title": "Operating-system layer of the public exchange-sandbox Keycloak image, with grep, sed, findutils and glibc-langpack-en from the UBI 10 repositories; the licence text of each package is in /usr/share/licenses inside the image",
       "url": "https://catalog.redhat.com/software/base-images",
       "modules": [
         "sandbox-keycloak"

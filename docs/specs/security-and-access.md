@@ -7307,8 +7307,9 @@ and exporters included:
 - **The hybrid post-quantum key exchange first.** Every internal handshake offers and prefers
   `X25519MLKEM768` and keeps X25519 as fallback (ADR-0442). The applications' connectors and
   clients, nginx, Redis and the monitoring plane use their libraries' defaults (Java 27, OpenSSL 3.5,
-  Go), which lead with it; PostgreSQL names it first in `ssl_groups`. Keycloak, on OpenJDK 21,
-  negotiates X25519 until it runs on a JDK with the hybrid groups (#3978).
+  Go), which lead with it; PostgreSQL names it first in `ssl_groups`. The production Keycloak, on
+  the official image's OpenJDK 21, negotiates X25519 until it runs the project's own image
+  (REQ-OPS-070), which the sandbox and the E2E stack already run.
 - **HTTP/2 on every internal HTTP hop:** the applications' connectors and clients, the edge's
   upstreams (`proxy_http_version 2`), the scrape, push, query and alert hops of the monitoring plane.
 - **Both ends authenticate.** Every leaf carries `serverAuth` and `clientAuth`; every server requires
@@ -7369,6 +7370,9 @@ and exporters included:
 - [x] The internal client context offers TLS 1.3 alone and HTTP/2, and the health probe verifies the
   server and presents its own leaf. *`InternalTlsTest` (`tls-support`, `keycloak-spi`),
   `HealthProbeTest`, `ManagementHealthProbeTest`.*
+- [x] Keycloak in the project's own image (REQ-OPS-070) negotiates `X25519MLKEM768` on its HTTPS and
+  its management port with a client that offers that group alone, and X25519 with one that offers
+  only X25519. *`scripts/check-keycloak-image.sh`.*
 - [x] Each application's OTLP span exporter starts with the `prod` profile and tracing on and exports
   over HTTP/2 and TLS 1.3 with its own leaf, through an SSL bundle without options; a collector
   offering TLS 1.2 alone receives nothing. *`ProdOtlpExportTest` (backend, frontend, ingest),

@@ -1,0 +1,54 @@
+name: Keycloak Image
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - docker/keycloak-server/**
+      - docker/test-tls/basetool-test-keycloak.p12
+      - docker/test-tls/basetool-test-ca.crt
+      - scripts/check-keycloak-image.sh
+      - .github/actions/setup-buildx/**
+      - .github/workflows/keycloak-image.yml
+  pull_request:
+    paths:
+      - docker/keycloak-server/**
+      - docker/test-tls/basetool-test-keycloak.p12
+      - docker/test-tls/basetool-test-ca.crt
+      - scripts/check-keycloak-image.sh
+      - .github/actions/setup-buildx/**
+      - .github/workflows/keycloak-image.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: keycloak-image-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Check the Keycloak image (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: ./.github/actions/setup-buildx
+
+      - name: Build the runtime image and prove its JDK and key exchange (REQ-OPS-070, REQ-SEC-093)
+        run: scripts/check-keycloak-image.sh

@@ -25,6 +25,7 @@ on:
       - lombok.config
       - .dockerignore
       - docker/app/**
+      - docker/keycloak-server/**
       - docker/sandbox/**
       - docker-compose.sandbox-build.yml
       - scripts/build-sandbox-realm.py
@@ -35,6 +36,7 @@ on:
     paths:
       - build-logic/src/main/kotlin/de/greluc/krt/profit/basetool/conventions/GenerateWireRecords.kt
       - frontend/build.gradle.kts
+      - docker/keycloak-server/**
       - docker/sandbox/**
       - docker-compose.sandbox-build.yml
       - scripts/build-sandbox-realm.py
