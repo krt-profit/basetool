@@ -19,11 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.app.api;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.RemoteKeySourceException;
 import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.jwk.Curve;
 import com.nimbusds.jose.jwk.ECKey;
@@ -31,63 +33,150 @@ import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.gen.ECKeyGenerator;
 import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
+import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakTrustSupport;
+import de.greluc.krt.profit.basetool.testsupport.tls.MutualTlsServer;
+import de.greluc.krt.profit.basetool.tls.InternalTls;
+import java.security.KeyStore;
 import java.time.Instant;
 import java.util.Date;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.ssl.DefaultSslBundleRegistry;
-import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.boot.ssl.SslBundle;
+import org.springframework.boot.ssl.SslStoreBundle;
+import org.springframework.security.oauth2.jwt.BadJwtException;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 
 /**
- * Asserts the opt-in internal-JWKS decoder accepts every asymmetric JWS algorithm, not only RS256
- * (REQ-SEC-024), by decoding an ES256 token against an EC JWKS.
+ * Asserts the opt-in internal-JWKS decoder (REQ-SEC-024): it accepts every asymmetric JWS
+ * algorithm, not only RS256, and with a {@code keycloak-trust} bundle it fetches and caches its
+ * keys over the pinned mutual-TLS client (REQ-SEC-093), reporting a failed fetch as a key-source
+ * failure with its transport or status cause rather than as a rejected token.
  */
 class SecurityConfigInternalJwksDecoderTest {
 
-  private MockWebServer server;
+  private static final String ISSUER = "https://keycloak.example/realms/basetool";
+
+  private static final String JWKS_PATH = "/realms/basetool/protocol/openid-connect/certs";
+
+  private static final String JWK_SET_TYPE = "application/jwk-set+json";
+
+  private static final String SUBJECT = "caller-sub";
+
+  private static final String SERVICE = "backend";
+
   private ECKey ecJwk;
 
   @BeforeEach
-  void setUp() throws Exception {
+  void setUp() throws JOSEException {
     ecJwk = new ECKeyGenerator(Curve.P_256).keyID("k1").generate();
-    server = new MockWebServer();
-    server.enqueue(
-        new MockResponse()
-            .setHeader("Content-Type", "application/json")
-            .setBody(new JWKSet(ecJwk.toPublicJWK()).toString()));
-    server.start();
-  }
-
-  @AfterEach
-  void tearDown() throws Exception {
-    server.shutdown();
   }
 
   @Test
   void internalJwksDecoder_acceptsEs256Token_notJustRs256() throws Exception {
-    String jwkSetUri = server.url("/realms/basetool/protocol/openid-connect/certs").toString();
+    MockWebServer server = new MockWebServer();
+    server.enqueue(
+        new MockResponse().setHeader("Content-Type", "application/json").setBody(publicJwks()));
+    server.start();
+    try {
+      NimbusJwtDecoder decoder =
+          SecurityConfig.buildDecoder(
+              ISSUER, server.url(JWKS_PATH).toString(), new DefaultSslBundleRegistry());
+
+      assertThat(decoder.decode(signedToken()).getSubject()).isEqualTo(SUBJECT);
+    } finally {
+      server.shutdown();
+    }
+  }
+
+  @Test
+  void pinnedDecoder_fetchesTheKeysOnceOverMutualTls13AndHttp2() throws Exception {
+    try (MutualTlsServer keycloak = MutualTlsServer.requiringClients(null)) {
+      keycloak.serve(JWKS_PATH, JWK_SET_TYPE, publicJwks());
+      NimbusJwtDecoder decoder =
+          SecurityConfig.buildDecoder(
+              ISSUER,
+              keycloak.uri(JWKS_PATH).toString(),
+              pinnedTo(MutualTlsServer.clientBundle(SERVICE)));
+
+      assertThat(decoder.decode(signedToken()).getSubject()).isEqualTo(SUBJECT);
+      assertThat(decoder.decode(signedToken()).getSubject()).isEqualTo(SUBJECT);
+      assertThat(keycloak.received())
+          .containsExactly(
+              new MutualTlsServer.Received(
+                  "GET", JWKS_PATH, "HTTP/2.0", InternalTls.PROTOCOL, SERVICE));
+    }
+  }
+
+  @Test
+  void pinnedDecoder_reportsAnUpstream5xxAsAKeySourceFailure() throws Exception {
+    try (MutualTlsServer keycloak = MutualTlsServer.requiringClients(null)) {
+      NimbusJwtDecoder decoder =
+          SecurityConfig.buildDecoder(
+              ISSUER,
+              keycloak.uri(MutualTlsServer.DOWN).toString(),
+              pinnedTo(MutualTlsServer.clientBundle(SERVICE)));
+
+      assertKeySourceFailure(decoder, HttpServerErrorException.class);
+    }
+  }
+
+  @Test
+  void pinnedDecoder_refusesAKeycloakOutsideThePin() throws Exception {
+    KeyStore emptyTruststore = KeyStore.getInstance("PKCS12");
+    emptyTruststore.load(null, null);
+    try (MutualTlsServer keycloak = MutualTlsServer.requiringClients(null)) {
+      keycloak.serve(JWKS_PATH, JWK_SET_TYPE, publicJwks());
+      NimbusJwtDecoder decoder =
+          SecurityConfig.buildDecoder(
+              ISSUER,
+              keycloak.uri(JWKS_PATH).toString(),
+              pinnedTo(SslBundle.of(SslStoreBundle.of(null, null, emptyTruststore))));
+
+      assertKeySourceFailure(decoder, ResourceAccessException.class);
+      assertThat(keycloak.received()).isEmpty();
+    }
+  }
+
+  private static DefaultSslBundleRegistry pinnedTo(SslBundle bundle) {
+    DefaultSslBundleRegistry registry = new DefaultSslBundleRegistry();
+    registry.registerBundle(KeycloakTrustSupport.KEYCLOAK_TRUST_BUNDLE, bundle);
+    return registry;
+  }
+
+  private void assertKeySourceFailure(
+      NimbusJwtDecoder decoder, Class<? extends Exception> fetchFailure) throws JOSEException {
+    String token = signedToken();
+    assertThatThrownBy(() -> decoder.decode(token))
+        .isInstanceOf(JwtException.class)
+        .isNotInstanceOf(BadJwtException.class)
+        .cause()
+        .isInstanceOf(RemoteKeySourceException.class)
+        .cause()
+        .isInstanceOf(fetchFailure);
+  }
+
+  private String publicJwks() {
+    return new JWKSet(ecJwk.toPublicJWK()).toString();
+  }
+
+  private String signedToken() throws JOSEException {
     Instant now = Instant.now();
     SignedJWT signedJwt =
         new SignedJWT(
-            new JWSHeader.Builder(JWSAlgorithm.ES256).keyID("k1").build(),
+            new JWSHeader.Builder(JWSAlgorithm.ES256).keyID(ecJwk.getKeyID()).build(),
             new JWTClaimsSet.Builder()
-                .subject("caller-sub")
-                .issuer("https://keycloak.example/realms/basetool")
+                .subject(SUBJECT)
+                .issuer(ISSUER)
                 .issueTime(Date.from(now))
                 .expirationTime(Date.from(now.plusSeconds(3600)))
                 .build());
     signedJwt.sign(new ECDSASigner(ecJwk));
-    String token = signedJwt.serialize();
-
-    NimbusJwtDecoder decoder =
-        SecurityConfig.buildDecoder(
-            "https://keycloak.example/realms/basetool", jwkSetUri, new DefaultSslBundleRegistry());
-
-    Jwt decoded = assertDoesNotThrow(() -> decoder.decode(token));
-    assertEquals("caller-sub", decoded.getSubject());
+    return signedJwt.serialize();
   }
 }

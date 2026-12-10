@@ -41,6 +41,7 @@ class BackendApplication app composition root (plan 5.1 rank 14)
 class BusinessMetricsCollector app composition root (plan 5.1 rank 14)
 class DataInitializer app composition root (plan 5.1 rank 14)
 class SecurityConfig app composition root (plan 5.1 rank 14)
+class RestClientJwkSetSource app composition root: the pinned JWK-set fetch of SecurityConfig's decoder
 class UserDeletionService privacy GDPR orchestration, transitional module (plan 5.1 rank 13, 7.6)
 class HandleAnonymisationService privacy GDPR orchestration, transitional module (plan 5.1 rank 13, 7.6)
 class UserAccountMergeService privacy GDPR orchestration, transitional module (plan 5.1 rank 13, 7.6)

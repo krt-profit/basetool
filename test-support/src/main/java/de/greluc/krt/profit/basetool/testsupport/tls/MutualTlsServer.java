@@ -30,11 +30,14 @@ import java.io.Serial;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -74,10 +77,23 @@ public final class MutualTlsServer implements AutoCloseable {
   /** The requests the server answered, oldest first. */
   private final Queue<Received> received;
 
-  private MutualTlsServer(WebServer server, Queue<Received> received) {
+  /** The bodies the server answers with, by path. */
+  private final Map<String, Content> contents;
+
+  private MutualTlsServer(
+      WebServer server, Queue<Received> received, Map<String, Content> contents) {
     this.server = server;
     this.received = received;
+    this.contents = contents;
   }
+
+  /**
+   * A body the server answers a path with.
+   *
+   * @param type the {@code Content-Type} of the body
+   * @param body the body, written as UTF-8
+   */
+  private record Content(String type, String body) {}
 
   /**
    * A request the server answered, with the transport it arrived over.
@@ -159,16 +175,17 @@ public final class MutualTlsServer implements AutoCloseable {
       ServiceAllowListSslImplementation.installing(implementation).customize(factory);
     }
     Queue<Received> received = new ConcurrentLinkedQueue<>();
+    Map<String, Content> contents = new ConcurrentHashMap<>();
     WebServer server =
-        factory.getWebServer(
-            context -> context.addServlet("status", new StatusServlet(received)).addMapping("/*"));
+        factory.getWebServer(context ->
+            context.addServlet("status", new StatusServlet(received, contents)).addMapping("/*"));
     try {
       server.start();
     } catch (RuntimeException e) {
       server.stop();
       throw e;
     }
-    return new MutualTlsServer(server, received);
+    return new MutualTlsServer(server, received, contents);
   }
 
   /**
@@ -223,6 +240,17 @@ public final class MutualTlsServer implements AutoCloseable {
   }
 
   /**
+   * Answers every later request for a path with {@code 200} and the given body.
+   *
+   * @param path the absolute path, other than {@link #DOWN}
+   * @param contentType the {@code Content-Type} of the body
+   * @param body the body, written as UTF-8
+   */
+  public void serve(@NotNull String path, @NotNull String contentType, @NotNull String body) {
+    contents.put(path, new Content(contentType, body));
+  }
+
+  /**
    * Returns the requests the server has answered so far.
    *
    * @return a snapshot, oldest first
@@ -247,7 +275,7 @@ public final class MutualTlsServer implements AutoCloseable {
 
   /**
    * Records every request and answers {@code 503} on {@link #DOWN} and {@code 200} on every other
-   * path, whatever the method.
+   * path, whatever the method, with the body {@link #serve} set for the path.
    */
   private static final class StatusServlet extends HttpServlet {
 
@@ -256,8 +284,12 @@ public final class MutualTlsServer implements AutoCloseable {
     /** The server's record of answered requests. */
     private final transient Queue<Received> received;
 
-    StatusServlet(Queue<Received> received) {
+    /** The bodies the server answers with, by path. */
+    private final transient Map<String, Content> contents;
+
+    StatusServlet(Queue<Received> received, Map<String, Content> contents) {
       this.received = received;
+      this.contents = contents;
     }
 
     @Override
@@ -271,10 +303,16 @@ public final class MutualTlsServer implements AutoCloseable {
               request.getProtocol(),
               (String) request.getAttribute(SSLSupport.SECURE_PROTOCOL_KEY),
               clientService(request)));
-      response.setStatus(
-          DOWN.equals(request.getRequestURI())
-              ? HttpURLConnection.HTTP_UNAVAILABLE
-              : HttpURLConnection.HTTP_OK);
+      if (DOWN.equals(request.getRequestURI())) {
+        response.setStatus(HttpURLConnection.HTTP_UNAVAILABLE);
+        return;
+      }
+      response.setStatus(HttpURLConnection.HTTP_OK);
+      Content content = contents.get(request.getRequestURI());
+      if (content != null) {
+        response.setContentType(content.type());
+        response.getOutputStream().write(content.body().getBytes(StandardCharsets.UTF_8));
+      }
     }
 
     private static @Nullable String clientService(HttpServletRequest request) {
