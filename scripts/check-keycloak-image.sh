@@ -78,13 +78,16 @@ docker cp "${CA}" "${CLIENT}:/tmp/ca.crt"
 request() {
   local port="$1" path="$2"
   shift 2
-  docker exec "${CLIENT}" curl -sSv --tlsv1.3 --cacert /tmp/ca.crt --max-time 20 \
+  # The verbose log goes to a file and follows the status line, so the two streams cannot interleave.
+  # shellcheck disable=SC2016
+  docker exec "${CLIENT}" sh -c 'curl "$@" 2>/tmp/curl.log; rc=$?; cat /tmp/curl.log; exit "${rc}"' curl \
+    -sSv --tlsv1.3 --cacert /tmp/ca.crt --max-time 20 \
     --connect-to "localhost:${port}:${KC}:${port}" -o /dev/null -w 'HTTP %{http_code}\n' \
     "$@" "https://localhost:${port}${path}" 2>&1
 }
 
 deadline=$((SECONDS + READY_TIMEOUT_SECONDS))
-until request 9000 /health/ready | grep -qx 'HTTP 200'; do
+until grep -qx 'HTTP 200' <<<"$(request 9000 /health/ready)"; do
   if ((SECONDS > deadline)) || [[ "$(docker inspect -f '{{.State.Running}}' "${KC}")" != "true" ]]; then
     docker logs "${KC}" 2>&1 | tail -40
     fail "Keycloak did not report ready on its management port within ${READY_TIMEOUT_SECONDS}s"
