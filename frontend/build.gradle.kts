@@ -1198,6 +1198,21 @@ val testOrdersMoneyAccountMovementJs =
     )
   }
 
+val testOrdersMoneyShortfallJs =
+  registerNodeScriptTest(
+    "testOrdersMoneyShortfallJs",
+    "Regression tests for the movement preview's blocked-save notice: a source short of the order's money says why saving is blocked, points at an offered top-up and, for an Order account position, names the personal holders.",
+    "scripts/orders-money-shortfall.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/joborder/orders-money-shortfall.js",
+      ),
+    )
+  }
+
 val testBankConfirmModalJs =
   registerNodeScriptTest(
     "testBankConfirmModalJs",
@@ -1680,6 +1695,7 @@ tasks.named("check").configure {
     testOrdersMoneyBankJs,
     testOrdersMoneyPlayerBankJs,
     testOrdersMoneyAccountMovementJs,
+    testOrdersMoneyShortfallJs,
     testOrderMoneyRecoveryJs,
     testSearchJs,
     testNumberFormatJs,

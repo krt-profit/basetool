@@ -152,6 +152,10 @@
                 </div>
                 <th:block th:replace="~{joborder/fragments/order-money-bank :: preview}"></th:block>
             </dl>
+            <p class="alert alert-warning" data-preview-blocked data-testid="order-money-movement-blocked" hidden
+               th:data-source="#{orders.money.movement.blocked}"
+               th:data-top-up="#{orders.money.movement.blocked.topUp}"
+               th:data-personal="#{orders.money.movement.blocked.personal('{0}')}"></p>
             <p th:replace="~{joborder/fragments/order-money-bank :: disposition}"></p>
             <p data-preview-completes hidden th:text="#{orders.money.movement.completes}"></p>
             <p data-preview-reopens hidden th:text="#{orders.money.movement.reopens}"></p>

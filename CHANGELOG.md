@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [v1.29.1](https://github.com/krt-profit/basetool/releases/tag/v1.29.1) - 2026-12-10
+
+### Changed
+
+- **Aufträge – Geld bewegen.** Hält die gewählte Herkunft zu wenig Auftragsgeld, erklärt der Dialog,
+  warum Speichern gesperrt ist, und nennt bei einer Auszahlung vom Bankkonto die persönlichen
+  Geldhalter des Auftrags.
+
+### Security
+
+- Keycloak-Image: Die von Keycloak 26.8 mitgelieferte Guava 33.6.0 (CVE-2026-102554, Denial of Service bei der Deserialisierung) wird im eigenen Image durch Guava 33.8.0 ersetzt, bis Keycloak selbst nachzieht.
+
 ## [v1.29.0](https://github.com/krt-profit/basetool/releases/tag/v1.29.0) - 2026-12-10
 
 ### Added
