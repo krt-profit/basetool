@@ -116,13 +116,6 @@
     }
 
     @media (width <= 768px) {
-        .bank-bookings-table td.cell-status {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            gap: var(--space-1);
-        }
-
         .bank-bookings-table td.bank-booking-party {
             order: 3;
             flex: 1 1 100%;

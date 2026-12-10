@@ -212,6 +212,7 @@ public final class BankReportSpool implements AutoCloseable {
    *
    * @param createdAt posting time
    * @param type booking kind
+   * @param reversed whether a reversal booked by the period end corrects this booking
    * @param amount signed account amount
    * @param note booking note
    * @param justification movement justification
@@ -222,6 +223,7 @@ public final class BankReportSpool implements AutoCloseable {
   public record Line(
       Instant createdAt,
       BankTransactionType type,
+      boolean reversed,
       BigDecimal amount,
       @Nullable String note,
       @Nullable String justification,

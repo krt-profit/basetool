@@ -94832,6 +94832,10 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "reversedByTransactionId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
           "reversedTransactionId" : {
             "type" : "string",
             "format" : "uuid"

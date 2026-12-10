@@ -180,13 +180,18 @@ SQL sum of its `bank_posting` rows and a holder's global balance the SQL sum of 
   negated mirror of the reversed transaction's legs on **both** ledgers.
 - [x] A reversal stores a FK to the reversed transaction; reversing twice is rejected.
 - [x] Reversing a `WIPE_RESET` or a `REVERSAL` is rejected (409 `BANK_NOT_REVERSIBLE`).
-- [x] An account's booking history names, on each row of a reversed transaction, the reversal that
-  corrects it (`reversedByTransactionId`, read in the history query itself, no statement per row).
-  Both account-detail pages mark that row with a muted „Storniert" chip beside its type chip (under
-  it on a phone, where the row stacks) and offer no „Stornieren" on it, so the Bankleitung is never offered a reversal that would answer
-  409 `BANK_ALREADY_REVERSED`.
+- [x] An account's booking history and a holder's custody history name, on each row of a reversed
+  transaction, the reversal that corrects it (`reversedByTransactionId`, read in the history query
+  itself, no statement per row). Both account-detail pages and the holder detail page mark that row
+  with a muted „Storniert" chip beside its type chip (under it on a phone, where the row stacks);
+  the account-detail pages offer no „Stornieren" on it, so the Bankleitung is never offered a
+  reversal that would answer 409 `BANK_ALREADY_REVERSED`.
+- [x] The account statement and the three-month report (REQ-BANK-014/-015) print the type of a
+  reversed booking as „Einzahlung (storniert)" (and likewise for the other types) when its reversal
+  is booked by the period end. A reversal booked later leaves the statement of a closed period
+  unchanged, so every marked row has its Storno row in the same document.
 
-**Enforced by:** `BankLedgerServiceTest` (append-only, two-ledger legs, reversal mirror, non-reversible targets), `ArchitectureTest` (`bankLedgerRepositoriesMustStayInsertOnly`), `BankBookingReversalMarkTest` (reversal named on the original row, statement count independent of reversed rows), `BankAccountDetailPatternRenderTest` (the „Storniert" chip and no „Stornieren" on a reversed row) · **Code:** `bank/internal/BankTransaction`, `bank/internal/BankPosting`, `bank/internal/BankHolderPosting`, `bank/internal/BankLedgerService`, `bank/internal/BankPostingRepository` (`findBookings`), `templates/bank/fragments/bank-account-detail.html` (`bookingsTable`), `db/migration/V153`, `db/migration/V180` · **ADR:** [ADR-0039](../adr/0039-bank-holder-ledger-decoupled-from-accounts.md) · **Issues:** #556
+**Enforced by:** `BankLedgerServiceTest` (append-only, two-ledger legs, reversal mirror, non-reversible targets), `ArchitectureTest` (`bankLedgerRepositoriesMustStayInsertOnly`), `BankBookingReversalMarkTest` (reversal named on the original row of both histories, statement count independent of reversed rows), `BankAccountDetailPatternRenderTest` (the „Storniert" chip and no „Stornieren" on a reversed row), `BankHolderDetailFragmentMvcTest` (the chip on the custody history), `BankReportServiceTest` (the PDF mark, bounded by the period end) · **Code:** `bank/internal/BankTransaction`, `bank/internal/BankPosting`, `bank/internal/BankHolderPosting`, `bank/internal/BankLedgerService`, `bank/internal/BankPostingRepository` (`findBookings`, `findStatementChunk`), `bank/internal/BankHolderPostingRepository` (`findHolderBookings`), `bank/internal/BankReportRenderer`, `templates/bank/fragments/bank-account-detail.html` (`bookingsTable`), `templates/bank/bank-holder-detail.html`, `db/migration/V153`, `db/migration/V180` · **ADR:** [ADR-0039](../adr/0039-bank-holder-ledger-decoupled-from-accounts.md) · **Issues:** #556
 
 ### REQ-BANK-005 — Whole-aUEC amounts
 
@@ -564,8 +569,10 @@ retained as a permanent export.
 - [x] Statement access follows REQ-BANK-010 (employee: granted accounts only).
 - [x] PDF uses embedded Lato and the KRT page background; no PII beyond the account's
   own data; **no** per-account holder distribution section.
+- [x] A booking whose reversal is booked by the period end shows its type with „(storniert)"; a
+  reversal booked later leaves the statement of a closed period unchanged (REQ-BANK-004).
 
-**Enforced by:** `BankReportServiceTest` (statement balances, period filter, distribution, one audit event) · **Code:** `bank/internal/BankStatementReportService`, `bank/web/BankAccountController#downloadStatement` · **Issues:** #556
+**Enforced by:** `BankReportServiceTest` (statement balances, period filter, distribution, one audit event, reversal mark) · **Code:** `bank/internal/BankStatementReportService`, `bank/web/BankAccountController#downloadStatement` · **Issues:** #556
 
 ### REQ-BANK-015 — Management export: all accounts, last three months (PDF)
 
@@ -1597,6 +1604,8 @@ bank owes them, so their own money exceeds the entered balance.
 - [x] The balance-split calculator shows, for an entered current balance, the bank-reserved amount
   (= the custody total) and the own private money (= balance − custody total) live and client-side;
   nothing is persisted.
+- [x] A leg of a reversed transaction carries the muted „Storniert" chip beside its type chip
+  (REQ-BANK-004).
 
 The holder detail uses the shared page head (eyebrow
 „Verwaltung" linking back to the holder tab, the holder's name as title, chips for active/inactive and

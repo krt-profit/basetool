@@ -164,7 +164,8 @@ public interface BankPostingRepository extends JpaRepository<BankPosting, UUID> 
       Pageable limit);
 
   /**
-   * An account's booking rows inside a period, oldest first — the statement body (REQ-BANK-014).
+   * An account's booking rows inside a period, oldest first — the statement body (REQ-BANK-014). A
+   * row names its reversal only when that reversal is booked by the period end.
    *
    * @param accountId the account
    * @param from period start (inclusive)
@@ -177,7 +178,7 @@ public interface BankPostingRepository extends JpaRepository<BankPosting, UUID> 
       rv.id, t.transferFee, t.counterpartyHandle, t.counterpartyOrgUnitName, t.counterpartyUserId)
       FROM BankPosting p JOIN p.transaction t
       LEFT JOIN t.reversedTransaction rt
-      LEFT JOIN BankTransaction rv ON rv.reversedTransaction = t
+      LEFT JOIN BankTransaction rv ON rv.reversedTransaction = t AND rv.createdAt <= :to
       WHERE p.account.id = :accountId AND p.createdAt >= :from AND p.createdAt <= :to
       ORDER BY p.createdAt ASC, p.id ASC
       """)
@@ -185,7 +186,9 @@ public interface BankPostingRepository extends JpaRepository<BankPosting, UUID> 
       @Param("accountId") UUID accountId, @Param("from") Instant from, @Param("to") Instant to);
 
   /**
-   * Reads a chronological keyset chunk of a statement within a fixed transaction snapshot.
+   * Reads a chronological keyset chunk of a statement within a fixed transaction snapshot. A row
+   * names its reversal only when that reversal is booked by the period end, so a statement of a
+   * closed period reads the same on every export (REQ-BANK-014).
    *
    * @param accountId the account
    * @param from inclusive period start
@@ -201,7 +204,7 @@ public interface BankPostingRepository extends JpaRepository<BankPosting, UUID> 
       p.id, t.id, t.type, p.amount, t.note, t.justification, t.staffNote, p.createdAt, rt.id,
       rv.id, t.transferFee, t.counterpartyHandle, t.counterpartyOrgUnitName, t.counterpartyUserId)
       FROM BankPosting p JOIN p.transaction t LEFT JOIN t.reversedTransaction rt
-      LEFT JOIN BankTransaction rv ON rv.reversedTransaction = t
+      LEFT JOIN BankTransaction rv ON rv.reversedTransaction = t AND rv.createdAt <= :to
       WHERE p.account.id = :accountId AND p.createdAt >= :from AND p.createdAt <= :to
         AND (CAST(:afterAt AS timestamp) IS NULL OR p.createdAt > :afterAt
           OR (p.createdAt = :afterAt AND p.id > :afterId))

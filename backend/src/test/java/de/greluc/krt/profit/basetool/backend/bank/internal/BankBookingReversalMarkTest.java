@@ -38,9 +38,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 
 /**
- * Verifies against real Postgres that an account's booking history names the reversal of each
- * reversed transaction on the original row, read in the history query itself (REQ-BANK-004,
- * REQ-BANK-018, REQ-DATA-003).
+ * Verifies against real Postgres that an account's booking history and a holder's custody history
+ * name the reversal of each reversed transaction on the original row, read in the history query
+ * itself (REQ-BANK-004, REQ-BANK-018, REQ-BANK-032, REQ-DATA-003).
  */
 @SpringBootTest
 class BankBookingReversalMarkTest {
@@ -52,6 +52,7 @@ class BankBookingReversalMarkTest {
   private static final PageRequest FIRST_PAGE = PageRequest.of(0, 50);
 
   @Autowired private BankAccountService bankAccountService;
+  @Autowired private BankHolderService bankHolderService;
   @Autowired private BankLedgerService bankLedgerService;
   @Autowired private BankAccountRepository accountRepository;
   @Autowired private BankHolderRepository holderRepository;
@@ -91,6 +92,33 @@ class BankBookingReversalMarkTest {
   }
 
   @Test
+  void holderHistoryNamesTheReversalOnTheReversedLegOnly() {
+    BankHolder holder = newHolder();
+    BankAccount account = newAccount();
+    UUID original = deposit(account, holder);
+    UUID reversal = reverse(original);
+    UUID standing = deposit(account, holder);
+
+    Page<BankHolderBookingDto> history =
+        bankHolderService.getHolderBookings(holder.getId(), FIRST_PAGE);
+
+    assertEquals(3, history.getTotalElements(), "the reversal join adds no custody row");
+    Map<UUID, BankHolderBookingDto> byTransaction =
+        history.getContent().stream()
+            .collect(Collectors.toMap(BankHolderBookingDto::transactionId, Function.identity()));
+    assertEquals(
+        reversal,
+        byTransaction.get(original).reversedByTransactionId(),
+        "the reversed deposit's custody leg names the reversal that corrects it");
+    assertNull(
+        byTransaction.get(reversal).reversedByTransactionId(),
+        "a reversal's custody leg is itself never reversed");
+    assertNull(
+        byTransaction.get(standing).reversedByTransactionId(),
+        "a deposit nobody reversed carries no reversal on its custody leg");
+  }
+
+  @Test
   void reversalMarkCostsNoStatementPerReversedRow() throws Exception {
     BankHolder holder = newHolder();
     BankAccount single = newAccount();
@@ -114,6 +142,34 @@ class BankBookingReversalMarkTest {
                 + " reversed deposits cost "
                 + severalStatements
                 + " statements against "
+                + singleStatements
+                + " for one (suspected N+1)");
+  }
+
+  @Test
+  void holderReversalMarkCostsNoStatementPerReversedRow() throws Exception {
+    BankAccount account = newAccount();
+    BankHolder single = newHolder();
+    reverse(deposit(account, single));
+    BankHolder several = newHolder();
+    for (int i = 0; i < REVERSED_DEPOSITS; i++) {
+      reverse(deposit(account, several));
+    }
+
+    long singleStatements =
+        preparedBy(() -> bankHolderService.getHolderBookings(single.getId(), FIRST_PAGE));
+    long severalStatements =
+        preparedBy(() -> bankHolderService.getHolderBookings(several.getId(), FIRST_PAGE));
+
+    assertTrue(singleStatements > 0, "the custody history read issued no statement");
+    assertEquals(
+        singleStatements,
+        severalStatements,
+        () ->
+            REVERSED_DEPOSITS
+                + " reversed deposits cost "
+                + severalStatements
+                + " custody statements against "
                 + singleStatements
                 + " for one (suspected N+1)");
   }

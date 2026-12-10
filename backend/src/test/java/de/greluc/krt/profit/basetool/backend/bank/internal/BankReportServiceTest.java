@@ -41,6 +41,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -55,6 +56,9 @@ import org.springframework.boot.test.context.SpringBootTest;
  */
 @SpringBootTest
 class BankReportServiceTest {
+
+  /** The suffix the PDF appends to the type of a reversed booking. */
+  private static final String REVERSED_MARK = "(storniert)";
 
   @Autowired private BankStatementReportService statementService;
   @Autowired private BankManagementReportService managementReportService;
@@ -144,6 +148,38 @@ class BankReportServiceTest {
     assertFalse(secondHalf.contains("+500"), "deposit outside second period");
     assertTrue(secondHalf.contains("-201"), "withdrawal gross inside second period");
     assertTrue(secondHalf.contains("299 aUEC"), "closing 299 in second period");
+  }
+
+  @Test
+  void statement_marksABookingReversedByThePeriodEndOnly() throws IOException {
+    Instant start = Instant.now().minus(1, ChronoUnit.HOURS);
+    reverse(deposit("500"));
+    UUID reversedLater = deposit("300");
+    awaitClockPast(Instant.now());
+    Instant cut = Instant.now();
+    awaitClockPast(cut);
+    reverse(reversedLater);
+    Instant end = Instant.now().plus(1, ChronoUnit.HOURS);
+
+    String closed =
+        extractText(
+            BankExportTestSupport.read(
+                statementService.generateStatement(account.getId(), start, cut, null)));
+    String open =
+        extractText(
+            BankExportTestSupport.read(
+                statementService.generateStatement(account.getId(), start, end, null)));
+
+    assertTrue(closed.contains("-500"), "the reversal inside the period is listed");
+    assertFalse(closed.contains("-300"), "the reversal after the period end is not listed");
+    assertEquals(
+        1,
+        occurrences(closed, REVERSED_MARK),
+        "only the deposit whose reversal falls inside the period is marked");
+    assertEquals(
+        2,
+        occurrences(open, REVERSED_MARK),
+        "both deposits are marked once both reversals fall in");
   }
 
   @Test
@@ -391,13 +427,39 @@ class BankReportServiceTest {
     }
   }
 
-  private void deposit(String amount) {
-    committed.bankTransaction(
+  /**
+   * Counts the non-overlapping occurrences of a token in an extracted PDF text.
+   *
+   * @param text the extracted text
+   * @param token the text to count
+   * @return how often the token occurs
+   */
+  private static int occurrences(String text, String token) {
+    return text.split(Pattern.quote(token), -1).length - 1;
+  }
+
+  /**
+   * Books and records a deposit on the fixture account.
+   *
+   * @param amount the deposited amount
+   * @return the deposit's transaction id
+   */
+  private UUID deposit(String amount) {
+    return committed.bankTransaction(
         bankLedgerService
             .bookDeposit(
                 new BankDepositRequest(
                     account.getId(), holder.getId(), new BigDecimal(amount), null))
             .id());
+  }
+
+  /**
+   * Reverses a transaction and records the reversal.
+   *
+   * @param transactionId the transaction to reverse
+   */
+  private void reverse(UUID transactionId) {
+    committed.bankTransaction(bankLedgerService.reverseTransaction(transactionId, null).id());
   }
 
   private void withdraw(String amount) {

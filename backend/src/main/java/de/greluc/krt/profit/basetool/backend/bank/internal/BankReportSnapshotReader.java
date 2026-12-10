@@ -183,6 +183,7 @@ public class BankReportSnapshotReader {
               new BankReportSpool.Line(
                   row.createdAt(),
                   row.type(),
+                  row.reversedByTransactionId() != null,
                   row.amount(),
                   row.note(),
                   row.justification(),

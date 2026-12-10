@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatcher
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -39,6 +40,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,8 +75,13 @@ class BankHolderDetailFragmentMvcTest {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
   }
 
-  /** A deposit row annotated with the account it moved on (positive: received into the stash). */
-  private static BankHolderBookingDto depositRow() {
+  /**
+   * A deposit row annotated with the account it moved on (positive: received into the stash).
+   *
+   * @param reversedBy the reversal that corrects the deposit, or {@code null} while it stands
+   * @return the deposit row
+   */
+  private static BankHolderBookingDto depositRow(@Nullable UUID reversedBy) {
     return new BankHolderBookingDto(
         UUID.randomUUID(),
         UUID.randomUUID(),
@@ -83,6 +90,7 @@ class BankHolderDetailFragmentMvcTest {
         "Mission payout",
         Instant.parse("2026-06-10T18:30:00Z"),
         null,
+        reversedBy,
         "KB-0001",
         "Staffel ALPHA",
         null,
@@ -104,6 +112,7 @@ class BankHolderDetailFragmentMvcTest {
         null,
         null,
         null,
+        null,
         "carol",
         BigDecimal.ZERO);
   }
@@ -120,6 +129,7 @@ class BankHolderDetailFragmentMvcTest {
         new BigDecimal("-500"),
         "Auszahlung",
         Instant.parse("2026-06-12T18:30:00Z"),
+        null,
         null,
         "KB-0001",
         "Staffel ALPHA",
@@ -139,7 +149,12 @@ class BankHolderDetailFragmentMvcTest {
     when(backendApiClient.get(contains("/transactions"), anyTypeRef(), eq(holderId), eq(0)))
         .thenReturn(
             new PageResponse<>(
-                List.of(depositRow(), umbuchungRow(), withdrawalRow()), 0, 20, 3L, 1, List.of()));
+                List.of(depositRow(null), umbuchungRow(), withdrawalRow()),
+                0,
+                20,
+                3L,
+                1,
+                List.of()));
 
     String body =
         mockMvc
@@ -188,5 +203,36 @@ class BankHolderDetailFragmentMvcTest {
         .andExpect(content().string(not(containsString("id=\"bank-holder-bookings-results\""))))
         .andExpect(content().string(not(containsString("page-eyebrow"))))
         .andExpect(content().string(not(containsString("bank-holder-balance-calc"))));
+  }
+
+  @Test
+  @WithMockUser(roles = "BANK_EMPLOYEE")
+  void holderDetail_fragmentHolderBookings_marksOnlyTheReversedBooking() throws Exception {
+    UUID holderId = UUID.randomUUID();
+    BankHolderBookingDto reversed = depositRow(UUID.randomUUID());
+    when(backendApiClient.get(contains("/transactions"), anyTypeRef(), eq(holderId), eq(0)))
+        .thenReturn(
+            new PageResponse<>(
+                List.of(reversed, depositRow(null), umbuchungRow()), 0, 20, 3L, 1, List.of()));
+
+    String body =
+        mockMvc
+            .perform(get("/bank/holders/" + holderId).param("fragment", "holderBookings"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertEquals(
+        1,
+        StringUtils.countOccurrencesOf(body, "data-testid=\"bank-holder-booking-reversed\""),
+        "only the reversed deposit carries the Storniert chip");
+    String reversedRow =
+        body.substring(
+            body.indexOf("data-transaction-id=\"" + reversed.transactionId() + "\""),
+            body.indexOf("</tr>", body.indexOf(reversed.transactionId().toString())));
+    assertTrue(
+        reversedRow.contains("data-testid=\"bank-holder-booking-reversed\""),
+        "the chip sits on the reversed deposit's row");
   }
 }

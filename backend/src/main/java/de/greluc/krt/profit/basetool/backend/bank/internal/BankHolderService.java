@@ -161,6 +161,7 @@ public class BankHolderService {
         row.note(),
         row.createdAt(),
         row.reversedTransactionId(),
+        row.reversedByTransactionId(),
         counterAccountNo,
         counterAccountName,
         counterHolderHandle,

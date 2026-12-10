@@ -36,6 +36,8 @@ import org.jetbrains.annotations.Nullable;
  * @param createdAt the booking instant (UTC)
  * @param reversedTransactionId for {@code REVERSAL} rows the corrected transaction's id, else
  *     {@code null}
+ * @param reversedByTransactionId the id of the {@code REVERSAL} that corrects this row's
+ *     transaction, or {@code null} while it stands (REQ-BANK-004)
  * @param counterAccountNo the account number this leg moved on, {@code null} for a {@code
  *     HOLDER_TRANSFER} or {@code WIPE_RESET}
  * @param counterAccountName the matching account's name, like {@code counterAccountNo}
@@ -51,6 +53,7 @@ public record BankHolderBookingDto(
     @Nullable String note,
     Instant createdAt,
     @Nullable UUID reversedTransactionId,
+    @Nullable UUID reversedByTransactionId,
     @Nullable String counterAccountNo,
     @Nullable String counterAccountName,
     @Nullable String counterHolderHandle,
