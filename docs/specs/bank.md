@@ -2959,6 +2959,12 @@ the newest posting of the page with one single-instant read of the `balance-seri
 failed read leaves the column „–". Enforced by
 `BankRunningBalanceTest`, `BankAccountDetailPatternRenderTest`, `OrgUnitBankPageControllerMvcTest`.
 
+On the tablet class (769–1024 px, REQ-UI-009) the history table fits its box without scrolling
+sideways, „Stornieren" included: it takes the tighter cell padding (`--space-3`) of the bank request
+table and lets its headers and the booking date wrap, which the automatic table layout does only when
+the row would not fit otherwise. Enforced by `BankBookingE2eTest` (no sideways scroll at 769 and
+810 px) · **Code:** `static/css/bank/bank-account-detail.css`.
+
 ### REQ-BANK-052 — Chart and booking history side by side on ultra-wide screens
 
 > **Superseded 2026-10-03 (website overhaul phase 3):** the chart and the history no longer sit in a

@@ -104,6 +104,17 @@
         display: inline;
     }
 
+    @media (768px < width <= 1024px) {
+        .bank-bookings-table :is(th, td) {
+            padding-inline: var(--space-3);
+        }
+
+        .bank-bookings-table th,
+        .bank-bookings-table .bank-booking-date {
+            white-space: normal;
+        }
+    }
+
     @media (width <= 768px) {
         .bank-bookings-table td.cell-status {
             display: flex;
