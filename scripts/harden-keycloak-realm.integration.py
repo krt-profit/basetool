@@ -25,8 +25,8 @@ Needs Docker and a free port; touches nothing else. Run it locally:
 
     python scripts/harden-keycloak-realm.integration.py --image <sandbox keycloak image>
 
-The image is the one the E2E stack builds from docker/sandbox/keycloak/Dockerfile, with the realm
-of this checkout.
+The image is the one the E2E stack builds from the sandbox target of
+docker/keycloak-server/Dockerfile, with the realm of this checkout.
 """
 
 from __future__ import annotations

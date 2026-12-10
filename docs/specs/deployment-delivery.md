@@ -2905,11 +2905,12 @@ the result onto the Dependabot branch.
   `TestImages` class (Redis, PostgreSQL) is moved to the digest `docker-compose.yml` pins for the same
   `name:tag`, so `TestImagesTest` stays green on the bump; an image the compose file pins to two
   digests is left alone with a warning.
-- **The sandbox Keycloak Dockerfile follows the compose pin.** The `FROM quay.io/keycloak/keycloak:…`
-  line of `docker/sandbox/keycloak/Dockerfile` is moved to the tag and digest `docker-compose.yml`
-  pins, so a Keycloak bump lands in all three pins (compose, Quadlet unit, Dockerfile) on one branch;
-  Dependabot's `docker` entry for that directory ignores the image. A compose file that pins Keycloak
-  zero times, twice or to two digests leaves the Dockerfile alone with a warning.
+- **The Keycloak server Dockerfile follows the compose pin.** The `FROM quay.io/keycloak/keycloak:…`
+  line of `docker/keycloak-server/Dockerfile` (REQ-OPS-070) is moved to the tag and digest
+  `docker-compose.yml` pins, so a Keycloak bump lands in all three pins (compose, Quadlet unit,
+  Dockerfile) on one branch; Dependabot's `docker` entry for that directory ignores the image. A
+  compose file that pins Keycloak zero times, twice or to two digests leaves the Dockerfile alone
+  with a warning.
 - **No `pull_request_target` or `workflow_run` trigger** is used for it.
 - **A Keycloak image bump to another minor is not completed automatically.** The follow-up does not
   touch the version catalog, so `keycloak-version` (REQ-OPS-040) stays red until a human moves the
@@ -2925,12 +2926,12 @@ the result onto the Dependabot branch.
 - [ ] A Dependabot branch carrying a human commit or a merge commit is refused with an error naming
   the commit.
 - [x] `dependabot_compose_followup.py --selftest` passes in `repo-lint.yml` (`quadlet-drift`),
-  including the `sync-test-images` and `sync-sandbox-keycloak` cases and the checks that the real
-  `TestImages`, `docker-compose.yml` and sandbox Dockerfile still hold the pins they sync.
+  including the `sync-test-images` and `sync-keycloak-dockerfile` cases and the checks that the real
+  `TestImages`, `docker-compose.yml` and Keycloak server Dockerfile still hold the pins they sync.
 - [ ] A Redis or PostgreSQL digest bump's `basetool-release[bot]` commit also moves the matching
   `TestImages` constant.
-- [ ] A Keycloak digest bump's `basetool-release[bot]` commit also moves the sandbox Dockerfile's
-  `FROM` line, and `keycloak-version` (REQ-OPS-040) is green on the new head.
+- [ ] A Keycloak digest bump's `basetool-release[bot]` commit also moves the Keycloak server
+  Dockerfile's `FROM` line, and `keycloak-version` (REQ-OPS-040) is green on the new head.
 
 **Enforced by:** `.github/workflows/dependabot-compose.yml` ·
 `.github/scripts/dependabot_compose_followup.py` · `.github/scripts/create_signed_commit.py` ·
@@ -3043,7 +3044,7 @@ quietly be held to weaker floors than the code it came from (plan G-20).
 - **The file is a configuration-cache input** (`providers.fileContents`): an edit invalidates the
   cache entry, and the build stays configuration-cache clean.
 - **The image builds copy it** next to each module's `build.gradle.kts` (`docker/app/Dockerfile`,
-  `docker/sandbox/keycloak/Dockerfile`), so it is a shared image input for the release reuse plan.
+  `docker/keycloak-server/Dockerfile`), so it is a shared image input for the release reuse plan.
 - **PIT is judged by its completion**, not its exit code: `scripts/check-pit-result.sh` fails the
   weekly mutation run on a cut-off or empty `mutations.xml` (plan C-02).
 
@@ -3161,7 +3162,7 @@ properties, not by the profile; sharing them is REQ-OPS-041.
 `keycloak-spi` compiles against Keycloak's private SPIs at the catalog's `keycloak` version
 (`gradle/libs.versions.toml`) and is loaded by the image the stack pins as
 `quay.io/keycloak/keycloak:<tag>@sha256:…` in `docker-compose.yml`, `quadlet/systemd/keycloak.container`
-and `docker/sandbox/keycloak/Dockerfile`. Nothing else ties the two, and a provider that compiles
+and `docker/keycloak-server/Dockerfile` (REQ-OPS-070). Nothing else ties the two, and a provider that compiles
 but is not registered fails only at login, so both are checked at build time.
 
 - **One Keycloak line.** `scripts/check-keycloak-version.py` fails when an image tag differs from the
@@ -4508,6 +4509,60 @@ million rule evaluations, the step took 10 to 18 minutes and a run was cancelled
 (`evaluation_interval`, per-group `interval`) · **Decision:**
 [ADR-0434](../adr/0434-the-alert-rule-unit-tests-are-held-to-a-counted-cost-budget.md) ·
 **Related:** REQ-OPS-044, REQ-OPS-066
+
+### REQ-OPS-070 — Keycloak has an image of the project's own, on the Java 25 LTS
+
+**Status:** Accepted
+
+The official Keycloak image runs OpenJDK 21, which offers no hybrid post-quantum TLS group, so every
+connection with Keycloak stays classical while the other internal hops prefer `X25519MLKEM768`
+(REQ-SEC-093). Keycloak supports OpenJDK 25 as a runtime, and Temurin 25.0.5 offers
+`X25519MLKEM768` first. `docker/keycloak-server/Dockerfile` builds the image that runs Keycloak there
+(ADR-0443).
+
+- **The distribution is upstream's, the runtime the project's.** The image copies `/opt/keycloak`
+  unchanged from the `quay.io/keycloak/keycloak:<tag>@sha256:…` it pins, which REQ-OPS-040 holds to
+  the catalog, and runs it on the JRE of a pinned `eclipse-temurin:25-jre-ubi10-minimal`. The JRE
+  stays on the Java 25 LTS that Keycloak supports; the applications run Java 27 (ADR-0398).
+- **The operating system is UBI 10 Micro** (`registry.access.redhat.com/ubi10-micro`, pinned) plus
+  only what `kc.sh` calls beyond it: `grep`, `sed`, `findutils` and `glibc-langpack-en`, installed
+  from the pinned UBI 10 image into the micro root. The image carries no package manager and no
+  download tool (`microdnf`, `dnf`, `yum`, `rpm`, `curl`, `wget`, `openssl`).
+- **It runs like the official image**: user `1000` with group `0`, `/opt/keycloak` with upstream's
+  owners and modes, `LANG=en_US.UTF-8`, `KC_RUN_IN_CONTAINER=true` (so `kc.sh` sizes the heap from
+  the container's limit), entrypoint `/opt/keycloak/bin/kc.sh` and ports 8080, 8443 and 9000. The
+  mounts, flags and health probes of the Keycloak service apply unchanged.
+- **One Dockerfile, two targets.** `runtime`, the last stage and so the default, is the server
+  image. `sandbox` builds on it and adds the provider JAR built from source, the theme, the sandbox
+  realm and the start-dev guard; it is `basetool-sandbox-keycloak` (REQ-XCH-029) and the E2E stack's
+  Keycloak, so E2E runs every sign-in flow on the server image's runtime.
+- **Every change to the image is proven.** `scripts/check-keycloak-image.sh` builds the runtime
+  target and fails when it does not run `kc.sh` as `1000:0` with `KC_RUN_IN_CONTAINER=true`, runs a
+  JDK older than 25.0.5, carries one of the tools above, does not negotiate `X25519MLKEM768` with a
+  client that offers that group alone on its HTTPS and its management port, or does not fall back
+  to X25519 for a client without it. `keycloak-image.yml` runs it on `linux/amd64` and `linux/arm64`
+  for every change to the Dockerfile, the check or its TLS material.
+- **Dependabot proposes the base updates** of that directory: digest and patch updates of the
+  Temurin, UBI 10 and UBI 10 Micro pins, but no Temurin major. The Keycloak pin follows the compose
+  file (REQ-OPS-035).
+
+**Acceptance**
+
+- [x] The runtime image runs Temurin 25.0.5.1 as `1000:0` on UBI 10 Micro with four packages added
+  and none of the listed tools, and its `/opt/keycloak` matches the owners and modes of
+  `quay.io/keycloak/keycloak:26.8`. *`scripts/check-keycloak-image.sh`; compared on 2026-12-09.*
+- [x] Keycloak in the image negotiates `X25519MLKEM768` on ports 8443 and 9000 with a client that
+  offers it alone and falls back to X25519; the same proof against the official image fails,
+  because it refuses a client that offers `X25519MLKEM768` alone. *`scripts/check-keycloak-image.sh`,
+  run against both on 2026-12-09.*
+- [ ] The E2E suite passes on the `sandbox` target.
+- [ ] `release-images.yml` publishes and signs the image, and the production Keycloak service runs
+  it from the compose file and the Quadlet unit.
+
+**Enforced by:** `docker/keycloak-server/Dockerfile` · `scripts/check-keycloak-image.sh`
+(`.github/workflows/keycloak-image.yml`) · `.github/dependabot.yml` (`/docker/keycloak-server`) ·
+**Decision:** [ADR-0443](../adr/0443-keycloak-runs-on-an-image-of-our-own-on-the-java-25-lts.md) ·
+**Related:** REQ-SEC-093, REQ-OPS-035, REQ-OPS-040, REQ-UI-021, REQ-XCH-029
 
 ### REQ-OPS-071 — Chosen Error Prone checks fail the build
 

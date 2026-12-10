@@ -38,7 +38,7 @@ build() {
 echo "cache: ${CACHE_REPO} (write: ${CACHE_WRITE})"
 (
   build docker/app/Dockerfile "$INGEST_IMAGE" ingest --build-arg MODULE=ingest
-  build docker/sandbox/keycloak/Dockerfile "$KEYCLOAK_IMAGE" keycloak
+  build docker/keycloak-server/Dockerfile "$KEYCLOAK_IMAGE" keycloak --target sandbox
 ) >side-builds.log 2>&1 &
 side=$!
 status=0

@@ -19,8 +19,8 @@ REQ-OPS-035):
     ``docker-compose.yml`` pins for the same ``name:tag`` (REQ-OPS-035). An image the compose file
     does not pin is left alone; one it pins to more than one digest is left alone with a warning.
 
-``sync-sandbox-keycloak``
-    Moves the ``FROM quay.io/keycloak/keycloak:…`` pin of the sandbox Keycloak Dockerfile to the tag
+``sync-keycloak-dockerfile``
+    Moves the ``FROM quay.io/keycloak/keycloak:…`` pin of the Keycloak server Dockerfile to the tag
     and digest ``docker-compose.yml`` pins for that image. Left alone with a warning when the
     compose file pins the image zero times, more than once, or to more than one digest.
 
@@ -30,7 +30,7 @@ Usage:
     dependabot_compose_followup.py guard --base <sha>
     dependabot_compose_followup.py refresh-digests --base <sha>
     dependabot_compose_followup.py sync-test-images
-    dependabot_compose_followup.py sync-sandbox-keycloak
+    dependabot_compose_followup.py sync-keycloak-dockerfile
     dependabot_compose_followup.py --selftest
 """
 
@@ -72,7 +72,7 @@ JAVA_IMAGE_LITERAL = re.compile(
 )
 
 
-SANDBOX_KEYCLOAK_DOCKERFILE = Path("docker/sandbox/keycloak/Dockerfile")
+KEYCLOAK_DOCKERFILE = Path("docker/keycloak-server/Dockerfile")
 
 KEYCLOAK_IMAGE = "quay.io/keycloak/keycloak"
 
@@ -273,7 +273,7 @@ def sync_keycloak_from(dockerfile: str, pins: dict[str, set[str]]) -> tuple[str,
     """Return ``dockerfile`` with its Keycloak ``FROM`` line moved to the compose file's single pin.
 
     Args:
-        dockerfile: text of the sandbox Keycloak Dockerfile.
+        dockerfile: text of the Keycloak server Dockerfile.
         pins: the compose file's ``name:tag`` to digests map, as :func:`compose_pins` builds it.
 
     Returns:
@@ -286,7 +286,7 @@ def sync_keycloak_from(dockerfile: str, pins: dict[str, set[str]]) -> tuple[str,
             (
                 f"::warning title=dependabot-compose-followup::{TEST_IMAGES_COMPOSE} pins "
                 f"{KEYCLOAK_IMAGE} {len(refs)} time(s) to {len(digests)} digest(s); "
-                f"leaving {SANDBOX_KEYCLOAK_DOCKERFILE}"
+                f"leaving {KEYCLOAK_DOCKERFILE}"
             )
         ]
     (ref,) = refs
@@ -299,7 +299,7 @@ def sync_keycloak_from(dockerfile: str, pins: dict[str, set[str]]) -> tuple[str,
         match = KEYCLOAK_FROM_LINE.match(body)
         if match and (match["tag"], match["digest"]) != (tag, digest):
             notes.append(
-                f"{SANDBOX_KEYCLOAK_DOCKERFILE.name}: {match['tag']}@{match['digest'][:19]} "
+                f"{KEYCLOAK_DOCKERFILE.name}: {match['tag']}@{match['digest'][:19]} "
                 f"moved to {tag}@{digest[:19]}"
             )
             line = f"{match['lead']}{ref}@{digest}{match['tail']}{line[len(body) :]}"
@@ -307,10 +307,10 @@ def sync_keycloak_from(dockerfile: str, pins: dict[str, set[str]]) -> tuple[str,
     return "".join(lines), notes
 
 
-def sync_sandbox_keycloak(root: Path = REPO) -> int:
-    """Move the sandbox Keycloak Dockerfile's image pin to the one ``docker-compose.yml`` pins."""
+def sync_keycloak_dockerfile(root: Path = REPO) -> int:
+    """Move the Keycloak server Dockerfile's image pin to the one ``docker-compose.yml`` pins."""
     pins = compose_pins((root / TEST_IMAGES_COMPOSE).read_bytes().decode("utf-8"))
-    path = root / SANDBOX_KEYCLOAK_DOCKERFILE
+    path = root / KEYCLOAK_DOCKERFILE
     original = path.read_bytes().decode("utf-8")
     text, notes = sync_keycloak_from(original, pins)
     for note in notes:
@@ -318,7 +318,7 @@ def sync_sandbox_keycloak(root: Path = REPO) -> int:
     if text != original:
         path.write_bytes(text.encode("utf-8"))
     elif not notes:
-        print(f"{SANDBOX_KEYCLOAK_DOCKERFILE.name}: already matches {TEST_IMAGES_COMPOSE}")
+        print(f"{KEYCLOAK_DOCKERFILE.name}: already matches {TEST_IMAGES_COMPOSE}")
     return 0
 
 
@@ -432,7 +432,7 @@ def selftest() -> int:
     dockerfile = (
         f"FROM eclipse-temurin:25-jdk-alpine@{old} AS spi\nRUN true\nFROM {kc_old}\nCOPY a b\n"
     )
-    real_dockerfile = (REPO / SANDBOX_KEYCLOAK_DOCKERFILE).read_bytes().decode("utf-8")
+    real_dockerfile = (REPO / KEYCLOAK_DOCKERFILE).read_bytes().decode("utf-8")
     cases += [
         (
             "a moved compose pin moves only the Keycloak FROM line",
@@ -459,7 +459,7 @@ def selftest() -> int:
             sync_keycloak_from(dockerfile, {f"{KEYCLOAK_IMAGE}:26.9": {old, new}})[0] == dockerfile,
         ),
         (
-            "the real sandbox Dockerfile holds one Keycloak FROM line",
+            "the real Keycloak server Dockerfile holds one Keycloak FROM line",
             sum(1 for line in real_dockerfile.splitlines() if KEYCLOAK_FROM_LINE.match(line)) == 1,
         ),
         (
@@ -483,7 +483,8 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
-        "command", choices=["guard", "refresh-digests", "sync-test-images", "sync-sandbox-keycloak"]
+        "command",
+        choices=["guard", "refresh-digests", "sync-test-images", "sync-keycloak-dockerfile"],
     )
     parser.add_argument(
         "--base", help="The PR's base commit; required by guard and refresh-digests."
@@ -491,8 +492,8 @@ def main() -> int:
     args = parser.parse_args()
     if args.command == "sync-test-images":
         return sync_test_images()
-    if args.command == "sync-sandbox-keycloak":
-        return sync_sandbox_keycloak()
+    if args.command == "sync-keycloak-dockerfile":
+        return sync_keycloak_dockerfile()
     if not args.base:
         parser.error(f"{args.command} requires --base")
     if args.command == "guard":

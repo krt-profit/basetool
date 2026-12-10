@@ -1222,7 +1222,7 @@ that follows [the major-upgrade runbook](postgres-major-upgrade.md) in a release
 | `Mint a basetool-release App token` failed | The Dependabot copy of the key is stale or malformed — see below. |
 | A warning `could not resolve the tag` | The registry could not be read; the digest is Dependabot's. Re-resolve it by hand before merging: `docker buildx imagetools inspect <repo>:<tag> --format '{{json .Manifest}}'`. |
 | A warning `pins … to 2 digests; leaving the TestImages constant` | `docker-compose.yml` pins one image to two digests; make them agree, then the constant follows on the next run. |
-| No run at all | The PR touches no `docker-compose*.yml`, or it is not Dependabot's. Regenerate by hand: `python .github/scripts/dependabot_compose_followup.py sync-test-images && python .github/scripts/dependabot_compose_followup.py sync-sandbox-keycloak && python scripts/generate-quadlet.py && scripts/check-monitoring-image-pins.sh --fix`, commit, push. |
+| No run at all | The PR touches no `docker-compose*.yml`, or it is not Dependabot's. Regenerate by hand: `python .github/scripts/dependabot_compose_followup.py sync-test-images && python .github/scripts/dependabot_compose_followup.py sync-keycloak-dockerfile && python scripts/generate-quadlet.py && scripts/check-monitoring-image-pins.sh --fix`, commit, push. |
 
 **The App key lives in two secret stores.** A Dependabot-triggered run reads Dependabot secrets only,
 so `RELEASE_APP_PRIVATE_KEY` is set both in the `release` environment (*Settings → Environments*,
