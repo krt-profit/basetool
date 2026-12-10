@@ -588,7 +588,11 @@ paying source. With Bank handling, the handover to the requester offers the orde
 position as the money's source beside the personal holders (REQ-ORDERS-069); the same-purpose
 handover stays a handover on the same account between personal holders. The additional-provision
 choice carries a help tip: the sender adds the shown amount as new provision to cover missing
-holdings or the fee.
+holdings or the fee. While the chosen source holds less of the order's money than the draft needs,
+the preview shows the funding shortfall and a notice that saving is blocked until the amount is
+lowered, the money is moved there first or an offered top-up is ticked. With the order's account
+position as the source, the notice names the personal holders of the order, whose money that
+account does not pay out.
 
 Before one save show net principal, source charge, fee and payer, recipient/purpose and important
 derived consequences. Additional provision is an explicit choice. Changed relevant basis/rate
@@ -645,12 +649,15 @@ every participant.
 - [ ] A holder at zero aUEC is absent from the holder list and every paying source, and remains selectable as a receiving holder or return destination.
 - [x] A linked holder's choice label is the plain name; an accountless holder's label carries the explicit mark.
 - [x] A refresh that leaves a Bank movement's basis unchanged shows no change notice and keeps its preview and save; a changed basis shows the notice and needs a fresh preview.
+- [x] A draft whose source is short of the order's money shows why saving is blocked; from the order's account position the notice names the personal holders.
 
 **Enforced by:** `JobOrderMoneyE2eTest` contains Bank-free recovery, live draft, holder maintenance,
 recipient correction and reassignment journeys. `testOrdersMoneyBankJs` pins the account suggestion
 across a refresh. `testOrdersMoneyPlayerBankJs` pins the kept account position during an account
 refresh, and `JobOrderBankMoneyE2eTest` pins one save click across an unchanged refresh and the
-notice with a second click after a changed target. `OrdersDetailPatternRenderTest` pins the holder labels. The Bank-default and coupled result cases belong
+notice with a second click after a changed target. `testOrdersMoneyShortfallJs` pins the
+blocked-save notice's texts, and `JobOrderBankMoneyE2eTest` shows it for a payout above the
+account position and hides it again below. `OrdersDetailPatternRenderTest` pins the holder labels. The Bank-default and coupled result cases belong
 to the Bank integration acceptance.
 
 The workspace exposes the minimal aUEC creation form, booked and available holdings, and the

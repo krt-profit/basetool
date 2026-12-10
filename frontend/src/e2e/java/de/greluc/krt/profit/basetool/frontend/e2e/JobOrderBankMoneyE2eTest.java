@@ -295,7 +295,10 @@ class JobOrderBankMoneyE2eTest {
     }
   }
 
-  /** Pays a named person out of an account position; Bank staff pick the paying custodian. */
+  /**
+   * Pays a named person out of an account position; Bank staff pick the paying custodian, and a
+   * payout above the position shows why saving is blocked.
+   */
   @Test
   void paysAPersonOutOfAnAccountPosition() {
     assumeTrue(STACK.managesStack(), "requires isolated Bank and Order fixtures");
@@ -347,8 +350,12 @@ class JobOrderBankMoneyE2eTest {
         assertThat(order.getByTestId("order-money-handover-recipient")).hasValue(payee);
         assertThat(order.getByTestId("order-money-account-payout-hint")).isVisible();
         assertThat(order.getByTestId("order-money-source-holder")).isHidden();
-        order.getByTestId("order-money-movement-amount").fill("300000");
         order.getByTestId("order-money-movement-bank-justification").fill("E2E payout");
+        order.getByTestId("order-money-movement-amount").fill("1500000");
+        assertThat(order.getByTestId("order-money-movement-blocked")).isVisible();
+        assertThat(order.getByTestId("order-money-movement-save")).isDisabled();
+        order.getByTestId("order-money-movement-amount").fill("300000");
+        assertThat(order.getByTestId("order-money-movement-blocked")).isHidden();
         var payout = move(order, money + "/movements");
         assertEquals("WAITING", payout.get("state").getAsString());
         assertEquals("HANDOVER", payout.get("kind").getAsString());
