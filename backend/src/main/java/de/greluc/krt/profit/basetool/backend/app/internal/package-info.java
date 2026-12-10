@@ -17,5 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-/** The composition root's internals: the data seeding (plan §5.2). */
+/**
+ * The composition root's internals: the data seeding (plan §5.2), the business metrics and the
+ * pinned JWK-set fetch of the resource-server decoder.
+ */
 package de.greluc.krt.profit.basetool.backend.app.internal;

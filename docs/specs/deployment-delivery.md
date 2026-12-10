@@ -4637,9 +4637,10 @@ connection with Keycloak stays classical while the other internal hops prefer `X
 
 **Status:** Accepted
 
-Error Prone runs on the backend's `compileJava` (ADR-0237). A warning does not fail the build, so a
-finding in agent-written code passes CI unnoticed. Checks whose findings are always worth fixing
-and that the code base is free of fail the build instead (ADR-0444).
+Error Prone runs on the backend's `compileJava` (ADR-0237). A warning that does not fail the build
+lets a finding in agent-written code pass CI unnoticed. Checks whose findings are always worth
+fixing and that the code base is free of fail the build as errors, and every remaining warning of
+the main sources fails it through `-Werror` (ADR-0444).
 
 - **The listed checks are errors.** `basetool.errorprone-conventions` sets `ExposedPrivateType`,
   `InvalidParam`, `JdkObsolete`, `MissingCasesInEnumSwitch`, `ModifyCollectionInEnhancedForLoop`,
@@ -4647,6 +4648,9 @@ and that the code base is free of fail the build instead (ADR-0444).
   NullAway.
 - **The list only grows.** A check joins once the code base has no finding of it; it leaves only by
   a new decision.
+- **Every other compile warning fails the build too.** The backend's `compileJava` runs with
+  `-Werror`: javac's `deprecation`, `removal` and `unchecked` warnings and every Error Prone check
+  at warning severity. A deprecated API is replaced, not suppressed.
 - **No Error Prone or NullAway check is suppressed in the code.** A check that is wrong for the code
   base is switched off in the build script with its reason in an ADR (ADR-0237 decision 3);
   `MultipleNullnessAnnotations` is, because it reads Bean Validation's `@NotNull` as a nullness
@@ -4654,15 +4658,17 @@ and that the code base is free of fail the build instead (ADR-0444).
 
 **Acceptance**
 
-- [x] A full recompile of the backend (`--rerun`) reports no Error Prone finding; the one remaining
-  compile warning is javac's deprecation for removal of `RestTemplate` in `SecurityConfig`.
+- [x] A full recompile of the backend (`--rerun`) reports no Error Prone finding and no javac
+  warning; the JWK-set decoder fetches through `RestClientJwkSetSource` instead of a `RestTemplate`.
 - [x] A planted class with `toLowerCase()`, `counter++` on a `volatile` field and `remove` inside a
   for-each loop over the same list fails `:backend:compileJava` with three errors.
 - [x] No `@SuppressWarnings` in `backend/src/main` names an Error Prone or NullAway check.
-- [ ] `-Werror` for the backend once the JWK-set decoder no longer needs `RestTemplate`.
+- [x] `-Werror` for the backend: a planted `new RestTemplate()` (`[removal]`) and a planted `==`
+  between two `String`s (Error Prone's `ReferenceEquality`, a warning) each fail
+  `:backend:compileJava`.
 
 **Enforced by:** `build-logic/src/main/kotlin/basetool.errorprone-conventions.gradle.kts`
-(`errorChecks`) · **Decision:**
+(`errorChecks`, `-Werror`) · **Decision:**
 [ADR-0444](../adr/0444-chosen-error-prone-checks-fail-the-build.md) · **Related:** REQ-OPS-038,
 REQ-OPS-046
 

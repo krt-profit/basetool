@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.app.api;
 
+import de.greluc.krt.profit.basetool.backend.app.internal.RestClientJwkSetSource;
 import de.greluc.krt.profit.basetool.backend.identity.api.KeycloakTrustSupport;
 import de.greluc.krt.profit.basetool.backend.identity.api.PendingApprovalAccessFilter;
 import de.greluc.krt.profit.basetool.backend.kernel.Permissions;
@@ -39,12 +40,14 @@ import de.greluc.krt.profit.basetool.backend.platform.api.SubjectRateLimitingFil
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.Filter;
+import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Value;
@@ -80,7 +83,6 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.util.StringUtils;
-import org.springframework.web.client.RestTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -151,9 +153,10 @@ public class SecurityConfig {
 
   /**
    * Builds the {@link NimbusJwtDecoder} for {@link #resourceServerJwtDecoder}: issuer-location
-   * discovery for a blank {@code jwkSetUri}, otherwise a lazy key fetch from that URL over a {@link
-   * KeycloakTrustSupport}-pinned client, falling back to the default client without a {@code
-   * keycloak-trust} bundle.
+   * discovery for a blank {@code jwkSetUri}, otherwise a lazy, cached key fetch from that URL over
+   * a {@link KeycloakTrustSupport}-pinned client ({@link RestClientJwkSetSource}), falling back to
+   * Spring Security's default client without a {@code keycloak-trust} bundle. Both JWKS decoders
+   * accept every asymmetric JWS algorithm.
    *
    * @param issuerUri the Keycloak issuer location
    * @param jwkSetUri the internal JWKS URL, or blank for issuer-location discovery
@@ -164,17 +167,27 @@ public class SecurityConfig {
     if (!StringUtils.hasText(jwkSetUri)) {
       return NimbusJwtDecoder.withIssuerLocation(issuerUri).build();
     }
-    NimbusJwtDecoder.JwkSetUriJwtDecoderBuilder builder =
-        NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
-            .jwsAlgorithms(
-                algorithms -> algorithms.addAll(EnumSet.allOf(SignatureAlgorithm.class)));
     ClientHttpRequestFactory trusted =
         KeycloakTrustSupport.trustedRequestFactory(
             sslBundles, KeycloakTrustSupport.KEYCLOAK_TRUST_BUNDLE);
-    if (trusted != null) {
-      builder.restOperations(new RestTemplate(trusted));
+    if (trusted == null) {
+      return NimbusJwtDecoder.withJwkSetUri(jwkSetUri)
+          .jwsAlgorithms(SecurityConfig::addEverySignatureAlgorithm)
+          .build();
     }
-    return builder.build();
+    return NimbusJwtDecoder.withJwkSource(
+            RestClientJwkSetSource.cached(trusted, URI.create(jwkSetUri)))
+        .jwsAlgorithms(SecurityConfig::addEverySignatureAlgorithm)
+        .build();
+  }
+
+  /**
+   * Widens a decoder's accepted JWS algorithms from the RS256 default to every asymmetric one.
+   *
+   * @param algorithms the decoder builder's algorithm set, changed in place
+   */
+  private static void addEverySignatureAlgorithm(@NotNull Set<SignatureAlgorithm> algorithms) {
+    algorithms.addAll(EnumSet.allOf(SignatureAlgorithm.class));
   }
 
   /**

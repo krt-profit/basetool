@@ -1650,7 +1650,9 @@ from masquerading as an application outage (the failure mode that drove the fron
   (`https://keycloak:18443/auth/realms/basetool/protocol/openid-connect/certs` — Keycloak is mounted under
   `/auth`, `KC_HTTP_RELATIVE_PATH`), reusing the `keycloak-trust`
   SSL bundle (REQ-SEC-014 — so the cert's SAN must carry `dns:keycloak`) instead of hairpinning
-  through the public edge. The `iss` claim is still validated against the **public** issuer
+  through the public edge. The backend fetches the set through `RestClientJwkSetSource`, a
+  `RestClient` on that bundle's request factory behind Nimbus's JWK cache, which refetches on an
+  unknown key id (ADR-0444 Amendment 1). The `iss` claim is still validated against the **public** issuer
   Keycloak stamps into tokens, so the split-horizon (public `iss`, internal key fetch) is
   transparent. Because `NimbusJwtDecoder.withJwkSetUri` defaults to **RS256-only** (unlike
   issuer-location discovery, which derives the accepted algorithms from the live JWKS), the
@@ -1729,7 +1731,7 @@ from masquerading as an application outage (the failure mode that drove the fron
   Keycloak-minted exchange token with `aud=basetool-ingest` through it.
 
 **Enforced by (both resource servers):** backend `SecurityConfig#resourceServerJwtDecoder` +
-`KeycloakTrustSupport` + `IdentityProviderUnavailableFilter` (tests:
+`KeycloakTrustSupport` + `RestClientJwkSetSource` + `IdentityProviderUnavailableFilter` (tests:
 `IdentityProviderUnavailableFilterTest`, `SecurityConfigInternalJwksDecoderTest`) ·
 `SecurityConfigAudienceValidatorTest` + `E2eAudienceEnforcementParityTest` (the `aud` knob) ·
 `JwtAudienceStartupCheck` + `JwtAudienceStartupCheckTest` (required under `prod`) ·

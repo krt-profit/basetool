@@ -35,6 +35,8 @@ dependencies {
 
 tasks.named<JavaCompile>("compileJava") {
   options.forkOptions.jvmArgs?.add("--sun-misc-unsafe-memory-access=allow")
+  // Every javac and Error Prone warning of the main sources fails the build (ADR-0444).
+  options.compilerArgs.add("-Werror")
   options.errorprone {
     disableWarningsInGeneratedCode.set(true)
     check("NullAway", CheckSeverity.ERROR)
