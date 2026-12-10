@@ -2,6 +2,38 @@
 
 ## [Unreleased]
 
+## [v1.29.0](https://github.com/krt-profit/basetool/releases/tag/v1.29.0) - 2026-12-10
+
+### Added
+
+- **Monitoring: quantensicherer Schlüsselaustausch an der Edge sichtbar.** Das Zugriffsprotokoll der
+  Edge nennt die ausgehandelte Schlüsselaustauschgruppe. Das Edge-Dashboard zeigt den Anteil der
+  Anfragen mit hybridem Post-Quanten-Schlüsselaustausch je Host, und ein Alarm meldet, wenn die Edge
+  ihn nicht mehr anbietet.
+
+### Changed
+
+- **Exchange-Sandbox.** Das Keycloak-Image der Sandbox läuft jetzt auf Java 25 und handelt TLS
+  bevorzugt mit dem hybriden Post-Quanten-Schlüsseltausch `X25519MLKEM768` aus.
+
+### Fixed
+
+- **Monitoring: Tracing startet wieder.** Backend, Frontend und Ingest starten mit
+  `MONITORING_TRACING_ENABLED=true` wieder, statt am TLS-Bundle des OTLP-Exporters abzubrechen; die
+  Spans gehen weiter per mutual TLS 1.3 an Alloy.
+
+### Security
+
+- **Quantensicherer Schlüsselaustausch.** Die Verbindungen zur Datenbank handeln jetzt den hybriden
+  Post-Quanten-Schlüsselaustausch X25519MLKEM768 aus, wie es die Anwendungen, Redis und der
+  öffentliche Zugang bereits tun. Heute mitgeschnittener Verkehr bleibt so auch gegen künftige
+  Quantenrechner geschützt.
+
+- **Keycloak.** Der Anmeldeserver läuft auf einem eigenen Image (`basetool-keycloak`) mit Java 25
+  und handelt TLS bevorzugt mit dem hybriden Post-Quanten-Schlüsseltausch `X25519MLKEM768` aus. Das
+  Image wird mit jedem Release signiert, geprüft und ausgeliefert; die Umstellung und jede neue
+  Keycloak-Linie wendet der Betreiber einmal mit `deploy.sh --force` an.
+
 ## [v1.28.0](https://github.com/krt-profit/basetool/releases/tag/v1.28.0) - 2026-12-07
 
 ### Added
