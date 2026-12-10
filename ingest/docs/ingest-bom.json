@@ -1,10 +1,10 @@
 {
   "bomFormat" : "CycloneDX",
   "specVersion" : "1.6",
-  "serialNumber" : "urn:uuid:61f58c4d-035f-4c25-8ed3-3a582cafebec",
+  "serialNumber" : "urn:uuid:a924dafa-f653-48d2-9097-90de424f154c",
   "version" : 1,
   "metadata" : {
-    "timestamp" : "2026-12-10T11:29:33Z",
+    "timestamp" : "2026-12-10T12:42:59Z",
     "tools" : {
       "components" : [
         {
@@ -17,16 +17,16 @@
     },
     "component" : {
       "type" : "application",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/ingest@1.29.0?project_path=%3Aingest",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/ingest@1.29.1?project_path=%3Aingest",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "ingest",
-      "version" : "1.29.0",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/ingest@1.29.0?project_path=%3Aingest",
+      "version" : "1.29.1",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/ingest@1.29.1?project_path=%3Aingest",
       "modified" : false,
       "externalReferences" : [
         {
           "type" : "build-system",
-          "url" : "https://github.com/krt-profit/basetool/actions/runs/48535583093"
+          "url" : "https://github.com/krt-profit/basetool/actions/runs/48547979134"
         },
         {
           "type" : "vcs",
@@ -826,11 +826,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.0?project_path=%3Alogging-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "logging-support",
-      "version" : "1.29.0",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.0?project_path=%3Alogging-support",
+      "version" : "1.29.1",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
       "modified" : false,
       "properties" : [
         {
@@ -841,11 +841,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.0?project_path=%3Atechnical-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "technical-support",
-      "version" : "1.29.0",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.0?project_path=%3Atechnical-support",
+      "version" : "1.29.1",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
       "modified" : false,
       "properties" : [
         {
@@ -856,11 +856,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.0?project_path=%3Atls-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "tls-support",
-      "version" : "1.29.0",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.0?project_path=%3Atls-support",
+      "version" : "1.29.1",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
       "modified" : false,
       "properties" : [
         {
@@ -9811,13 +9811,13 @@
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/ingest@1.29.0?project_path=%3Aingest",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/ingest@1.29.1?project_path=%3Aingest",
       "dependsOn" : [
         "pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar",
         "pkg:maven/com.networknt/json-schema-validator@3.0.9?type=jar",
-        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.0?project_path=%3Alogging-support",
-        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.0?project_path=%3Atechnical-support",
-        "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.0?project_path=%3Atls-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
         "pkg:maven/io.github.resilience4j/resilience4j-spring-boot3@2.4.0?type=jar",
         "pkg:maven/io.micrometer/micrometer-registry-prometheus@1.18.0?type=jar",
         "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
@@ -9833,7 +9833,7 @@
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.0?project_path=%3Alogging-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
       "dependsOn" : [
         "pkg:maven/ch.qos.logback/logback-classic@1.6.6?type=jar",
         "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
@@ -9841,13 +9841,13 @@
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.0?project_path=%3Atechnical-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
       "dependsOn" : [
         "pkg:maven/io.micrometer/micrometer-observation@1.18.0?type=jar"
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.0?project_path=%3Atls-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
       "dependsOn" : [ ]
     },
     {
