@@ -95728,6 +95728,35 @@
           }
         }
       },
+      "BlueprintWeaponModeDto" : {
+        "type" : "object",
+        "properties" : {
+          "ammunitionRole" : {
+            "type" : "string",
+            "enum" : [ "PRIMARY", "SECONDARY" ]
+          },
+          "damagePerPellet" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "fireRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "modeIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "modeKind" : {
+            "type" : "string",
+            "enum" : [ "SINGLE", "RAPID", "BURST", "CHARGED", "BEAM", "SEQUENCE", "PARALLEL", "CONDITIONAL", "OTHER" ]
+          },
+          "pellets" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "BookInDto" : {
         "type" : "object",
         "properties" : {
@@ -109919,6 +109948,12 @@
           "variantCount" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "weaponModes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BlueprintWeaponModeDto"
+            }
           },
           "wikiMetadata" : {
             "$ref" : "#/components/schemas/BlueprintCatalogueMetadata"

@@ -1937,6 +1937,13 @@ reports.
   from stat blocks of the P4K catalogue and of the Wiki item payload, so a renamed block or field
   empties them while the import or sync keeps succeeding; the gauge is what makes that visible.
   Backs `ScWikiItemStatsMissing` (the maximum over both sources == 0 for 48h, warning).
+- `basetool_catalogue_weapons_with_fire_modes` gauge (untagged, `CatalogueStatBusinessGauges`),
+  the number of weapons with a row in `game_item_weapon_mode`, their damage and fire rate per
+  fire mode and ammunition (REQ-P4K-030, ADR-0449), registered at zero when the backend starts
+  and sampled on the business-metrics interval. Only the P4K import writes the rows, from the
+  reduced catalogue's `projections.weaponCombatBases`, so a changed model there empties them
+  while the import keeps succeeding. Backs `P4kWeaponFireModesMissing` (== 0 while
+  `basetool_catalogue_items_with_stats{source="P4K"}` > 0, for 48h, warning).
 - `basetool_redis_fanout_subscribed{fanout}` gauge (the backend's `NotificationRedisConfig`, the
   frontend's `LiveSyncRedisConfig`), 1 while the cross-instance pub/sub container is listening on
   `redis-shared` and 0 while it is not; `fanout` is the two-valued literal `livesync` (frontend,
@@ -4809,6 +4816,9 @@ These meters show where that precedence meets values it cannot place:
   stored blueprint stat base value per source, `source` being the bounded `P4K` / `SCWIKI` of
   `game_item_stat.source`.
 - **Stats missing.** `ScWikiItemStatsMissing` fires only for items neither source covers.
+- **Fire modes.** `basetool_catalogue_weapons_with_fire_modes` (untagged) counts the weapons
+  with values per fire mode and ammunition (ADR-0449); `P4kWeaponFireModesMissing` fires when
+  none has any for 48h while P4K stat base values exist.
 
 **Acceptance**
 
@@ -4817,10 +4827,13 @@ These meters show where that precedence meets values it cannot place:
 - [x] `basetool_catalogue_items_with_stats` carries `source` with exactly `P4K` and `SCWIKI`.
 - [x] `ScWikiItemStatsMissing` stays silent while the P4K source covers the items and fires when
   neither source does (promtool rule test).
+- [x] `P4kWeaponFireModesMissing` stays silent while weapons carry fire modes or no P4K value
+  exists, and fires when P4K values exist but no weapon has fire modes (promtool rule test).
 
 **Enforced by:** `P4kItemPrecedenceTest`, `ScWikiItemFieldWriterTest` (unknown class and grade);
 `CatalogueStatBusinessGaugesTest`, `BusinessMetricsCollectorTest`,
-`monitoring/prometheus/tests/scwiki_item_stats_missing_test.yml` (stat sources) · **Related:** REQ-OBS-011, REQ-OBS-022 · **Issues:** #2889, #2927, #3040
+`monitoring/prometheus/tests/scwiki_item_stats_missing_test.yml` (stat sources);
+`monitoring/prometheus/tests/p4k_weapon_fire_modes_missing_test.yml` (fire modes) · **Related:** REQ-OBS-011, REQ-OBS-022 · **Issues:** #2889, #2927, #3040
 
 ### REQ-OBS-024 — The bank on the exchange is measured and alerted
 
