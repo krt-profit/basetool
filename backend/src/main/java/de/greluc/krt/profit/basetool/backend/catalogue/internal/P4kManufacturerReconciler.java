@@ -24,12 +24,16 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -96,7 +100,7 @@ public class P4kManufacturerReconciler {
             _ -> false,
             new P4kManufacturerRules(families, stored, rows::byP4kUuid));
     matcher.forEachMovesFirst(
-        manufacturers,
+        siblingsLast(manufacturers, families),
         stored,
         context,
         manufacturerRepository::flush,
@@ -118,13 +122,36 @@ public class P4kManufacturerReconciler {
           }
           reconcileCanonical(manufacturer, guid, families, matcher, rows, context);
         });
+    context
+        .heldManufacturers()
+        .releaseSiblingsOfUnheldBrands()
+        .forEach(sibling -> context.getReport().unmatched(P4kKind.MANUFACTURER, sibling));
     auxiliaryGuids.removeAll(canonicalGuids);
     context.indexAuxiliaryManufacturers(auxiliaryGuids);
   }
 
   /**
-   * Matches one canonical record that no reviewed alias resolves: a borrower never by name, and an
-   * unmatched record of its own brand is held for seeding (REQ-P4K-021, REQ-P4K-058).
+   * Orders the records so that the brands' siblings follow every other record: a sibling's name
+   * step then finds the row its primary took in the run, and never takes that row itself
+   * (REQ-P4K-058).
+   *
+   * @param records the catalogue's manufacturers, in catalogue order
+   * @param families the catalogue's brands
+   * @return the records without siblings, then the siblings, each in catalogue order
+   */
+  @NotNull
+  private static List<P4kManufacturerDto> siblingsLast(
+      @NotNull List<P4kManufacturerDto> records, @NotNull P4kManufacturerFamilies families) {
+    return Stream.concat(
+            records.stream().filter(record -> !families.isSibling(record.parsedGuid())),
+            records.stream().filter(record -> families.isSibling(record.parsedGuid())))
+        .toList();
+  }
+
+  /**
+   * Matches one canonical record that no reviewed alias resolves: a borrower never by name, an
+   * unmatched record of its own brand is held for seeding, and an unmatched sibling is held with
+   * its brand (REQ-P4K-021, REQ-P4K-058).
    *
    * @param manufacturer the record
    * @param guid the record's GUID, or {@code null}
@@ -154,10 +181,17 @@ public class P4kManufacturerReconciler {
           return write(row, manufacturer, matchedGuid, borrower, context);
         },
         unmatchedGuid -> {
-          if (unmatchedGuid == null || !ownBrand) {
+          if (unmatchedGuid == null || borrower) {
             context.getReport().unmatched(P4kKind.MANUFACTURER, manufacturer);
+          } else if (ownBrand) {
+            context.heldManufacturers().hold(unmatchedGuid, manufacturer);
           } else {
-            context.holdUnmatchedManufacturer(unmatchedGuid, manufacturer);
+            context
+                .heldManufacturers()
+                .holdSibling(
+                    unmatchedGuid,
+                    Objects.requireNonNull(families.primaryOf(unmatchedGuid)),
+                    manufacturer);
           }
         },
         (row, coveredGuid) -> context.indexManufacturer(coveredGuid, row));
@@ -185,26 +219,31 @@ public class P4kManufacturerReconciler {
   /**
    * Creates the held unmatched manufacturer an item or ship the run seeds references, on first use
    * (REQ-P4K-021), and indexes it so {@link P4kImportContext#manufacturer} returns it; a preview
-   * only reports the creation. A matched or unknown GUID changes nothing.
+   * only reports the creation. A reference to a held sibling creates its brand, and the brand's
+   * held siblings resolve to the new row (REQ-P4K-058). A matched or unknown GUID changes nothing.
    *
    * @param guid the referenced manufacturer GUID text, or {@code null}
    * @param context the run
    */
   public void seed(@Nullable String guid, @NotNull P4kImportContext context) {
-    P4kManufacturerDto held = context.takeUnmatchedManufacturer(guid);
-    if (held == null) {
+    P4kHeldManufacturers.Brand brand = context.heldManufacturers().take(guid);
+    if (brand == null) {
       return;
     }
-    UUID parsed = held.parsedGuid();
+    P4kManufacturerDto held = brand.primary().record();
+    UUID parsed = brand.primary().guid();
     String name = stripped(held.nameEn());
-    if (parsed == null || name == null) {
+    if (name == null) {
       context.getReport().unmatched(P4kKind.MANUFACTURER, held);
+      reportSiblings(brand, context.getReport()::unmatched);
       return;
     }
     if (nameTaken(name, held, parsed, context)) {
+      reportSiblings(brand, context.getReport()::unmatched);
       return;
     }
     context.getReport().added(P4kKind.MANUFACTURER, held);
+    reportSiblings(brand, context.getReport()::covered);
     if (!context.isApply()) {
       context.claimManufacturerName(name, null);
       return;
@@ -222,6 +261,19 @@ public class P4kManufacturerReconciler {
     context.claimManufacturerName(name, saved.getId());
     context.manufacturerRows().add(saved);
     context.indexManufacturer(parsed, saved);
+    brand.siblings().forEach(sibling -> context.indexManufacturer(sibling.guid(), saved));
+  }
+
+  /**
+   * Reports the held siblings of a taken brand.
+   *
+   * @param brand the brand
+   * @param report records one sibling: {@code COVERED} once the run creates the brand's row, else
+   *     {@code UNMATCHED}
+   */
+  private static void reportSiblings(
+      @NotNull P4kHeldManufacturers.Brand brand, @NotNull BiConsumer<P4kKind, P4kRecord> report) {
+    brand.siblings().forEach(sibling -> report.accept(P4kKind.MANUFACTURER, sibling.record()));
   }
 
   /**
@@ -257,16 +309,17 @@ public class P4kManufacturerReconciler {
   }
 
   /**
-   * Reports the unmatched manufacturers no seeded item or ship took and, on an APPLY, settles the
-   * manufacturer cases the run no longer raises (REQ-P4K-016); runs after items and ships, whose
-   * seeding raises name conflicts.
+   * Reports the unmatched manufacturers and siblings no seeded item or ship took and, on an APPLY,
+   * settles the manufacturer cases the run no longer raises (REQ-P4K-016); runs after items and
+   * ships, whose seeding raises name conflicts.
    *
    * @param catalogue the catalogue
    * @param context the run
    */
   public void finish(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     context
-        .heldUnmatchedManufacturers()
+        .heldManufacturers()
+        .remaining()
         .forEach(held -> context.getReport().unmatched(P4kKind.MANUFACTURER, held));
     if (context.isApply()) {
       resolvedCases.settleRun(

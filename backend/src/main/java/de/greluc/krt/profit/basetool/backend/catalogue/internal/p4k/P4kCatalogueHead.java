@@ -26,23 +26,30 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The head of a catalogue: {@code schemaVersion}, {@code source} and {@code completeness}.
+ * The head of a catalogue: its format, {@code source}, the completeness per kind and whether the
+ * export read everything it needed.
  *
- * @param schemaVersion the shape version, or {@code null} when the file names none
+ * @param format the format the file is in, or {@code null} when it is none the import reads
  * @param source the source block, or {@code null} when the file has none
- * @param completeness the completeness per catalogue field name; empty when the file has none
+ * @param completeness the completeness per catalogue field name of the version-2 shape ({@link
+ *     P4kKind#getCatalogueField()}, {@link P4kCatalogue#PAINTS}, …); empty when the file states
+ *     none
+ * @param exportComplete whether the export read every entry it asked for: always {@code true} for
+ *     {@link P4kCatalogueFormat#CATALOGUE_V2}, which states no export health
  */
 public record P4kCatalogueHead(
-    @Nullable Integer schemaVersion,
+    @Nullable P4kCatalogueFormat format,
     @Nullable P4kSource source,
-    @NotNull @Unmodifiable Map<String, P4kKindCompleteness> completeness) {
+    @NotNull @Unmodifiable Map<String, P4kKindCompleteness> completeness,
+    boolean exportComplete) {
 
   /**
    * Copies the completeness map without its {@code null} entries.
    *
-   * @param schemaVersion the shape version
+   * @param format the format the file is in
    * @param source the source block
    * @param completeness the completeness per catalogue field name
+   * @param exportComplete whether the export read every entry it asked for
    */
   public P4kCatalogueHead {
     completeness =

@@ -64,6 +64,7 @@ class P4kEnumCheckConstraintTest {
           "p4k_review_case",
           "shop",
           "starmap_object",
+          "ship_type",
           "ship_type_loadout_port");
 
   /** Columns that must be found, so a mapping change cannot make the test pass on nothing. */
@@ -75,7 +76,8 @@ class P4kEnumCheckConstraintTest {
           "p4k_review_case.kind",
           "p4k_review_case.reason",
           "p4k_review_case.status",
-          "p4k_review_case.resolution");
+          "p4k_review_case.resolution",
+          "ship_type.vehicle_kind");
 
   /**
    * The definitions of the single-column check constraints on one column; a multi-column check such

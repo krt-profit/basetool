@@ -33,26 +33,29 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * Stores the catalogue's ship loadouts as port trees (REQ-P4K-040): an APPLY replaces the tree of
- * every listed ship type, and a complete loadouts kind also removes the trees of ship types it no
- * longer lists; an empty one removes nothing. Item loadouts are not stored. The loadouts are
- * streamed one at a time and each tree leaves the persistence context once written, so the kind
- * never sits in memory as a whole.
+ * Stores the catalogue's ship loadouts as port trees (REQ-P4K-040): an APPLY stores the tree of
+ * every listed ship type, rewriting it only when its digest differs from the stored one or none is
+ * stored, and a complete loadouts kind also removes the trees of ship types it no longer lists; an
+ * empty one removes nothing. Item loadouts are not stored. The loadouts are streamed one at a time
+ * and each tree leaves the persistence context once written, so the kind never sits in memory as a
+ * whole.
  */
+@Slf4j
 @Component
 @RequiredArgsConstructor
 class P4kLoadoutReconciler {
@@ -67,6 +70,7 @@ class P4kLoadoutReconciler {
   private static final int WRITE_BATCH = 25;
 
   private final ShipTypeLoadoutPortRepository portRepository;
+  private final ShipTypeLoadoutDigestRepository digestRepository;
   private final EntityManager entityManager;
 
   /**
@@ -87,7 +91,7 @@ class P4kLoadoutReconciler {
 
   /**
    * Stores the ship loadouts of a run; items and ships must be reconciled first. A preview reports
-   * the loadouts and writes nothing.
+   * the loadouts and writes nothing; an APPLY writes only the trees whose digest changed.
    *
    * @param loadouts the catalogue's loadouts
    * @param catalogue the catalogue, for the ships' identifiers and the kind's completeness
@@ -102,14 +106,35 @@ class P4kLoadoutReconciler {
             P4kRowIds.load(entityManager, P4kKind.SHIP, context),
             P4kRowIds.load(entityManager, P4kKind.ITEM, context),
             shipsByGuid(catalogue.ships()),
-            context);
+            context,
+            context.isApply() ? storedDigests() : Map.of());
     loadouts.forEach(run::accept);
     run.writePending();
-    if (context.isApply()
-        && catalogue.head().isComplete(P4kCatalogue.LOADOUTS)
-        && !run.written.isEmpty()) {
-      portRepository.deleteTreesExcept(run.written);
+    if (!context.isApply()) {
+      return;
     }
+    if (catalogue.head().isComplete(P4kCatalogue.LOADOUTS) && !run.stored.isEmpty()) {
+      portRepository.deleteTreesExcept(run.stored);
+      digestRepository.deleteDigestsExcept(run.stored);
+    }
+    log.info(
+        "P4K loadouts stored: {} port trees rewritten, {} unchanged",
+        run.rewritten,
+        run.stored.size() - run.rewritten);
+  }
+
+  /**
+   * Reads the stored digest of every ship type's tree.
+   *
+   * @return the digests by ship type
+   */
+  @NotNull
+  private Map<UUID, byte[]> storedDigests() {
+    Map<UUID, byte[]> byShipType = new HashMap<>();
+    for (ShipTypeLoadoutDigestRepository.StoredDigest stored : digestRepository.findAllDigests()) {
+      byShipType.put(stored.getShipTypeId(), stored.getDigest());
+    }
+    return byShipType;
   }
 
   /**
@@ -158,11 +183,20 @@ class P4kLoadoutReconciler {
     /** The run. */
     private final P4kImportContext context;
 
-    /** The ship types whose tree the run wrote. */
-    private final Set<UUID> written = new HashSet<>();
+    /** The stored digests by ship type, empty for a preview. */
+    private final Map<UUID, byte[]> storedDigests;
 
-    /** The trees read but not yet written, by ship type. */
-    private final Map<UUID, List<ShipTypeLoadoutPort>> pending = new LinkedHashMap<>();
+    /** The ship types whose tree the run stores, whether it rewrote the tree or kept it. */
+    private final Set<UUID> stored = new HashSet<>();
+
+    /** The ports of the trees to rewrite that are not written yet, in write order. */
+    private final List<ShipTypeLoadoutPort> pendingPorts = new ArrayList<>();
+
+    /** The new digests of the trees to rewrite that are not written yet, one per ship type. */
+    private final List<ShipTypeLoadoutDigest> pendingDigests = new ArrayList<>();
+
+    /** The trees the run rewrote. */
+    private int rewritten;
 
     /**
      * Stores one loadout when it belongs to a ship type the run knows.
@@ -171,7 +205,7 @@ class P4kLoadoutReconciler {
      */
     private void accept(@NotNull P4kLoadoutDto loadout) {
       UUID shipId = loadout.isShip() ? ships.id(loadout.entityGuid()) : null;
-      if (shipId == null || !written.add(shipId)) {
+      if (shipId == null || !stored.add(shipId)) {
         return;
       }
       P4kRecord ship = shipRecord(loadout.entityGuid());
@@ -183,26 +217,49 @@ class P4kLoadoutReconciler {
       }
       context.getReport().loadoutWritten(tree.ports.size());
       if (context.isApply()) {
-        pending.put(shipId, tree.ports);
-        if (pending.size() >= WRITE_BATCH) {
-          writePending();
-        }
+        rewriteIfChanged(shipId, tree.ports);
       }
     }
 
     /**
-     * Replaces the pending ships' trees: one delete for their old ports, then their new ports in
-     * one flush, detached afterwards so the persistence context stays small.
+     * Queues a tree for rewriting when its digest differs from the stored one or none is stored.
+     *
+     * @param shipId the ship type
+     * @param ports the tree's ports in write order
      */
-    private void writePending() {
-      if (pending.isEmpty()) {
+    private void rewriteIfChanged(@NotNull UUID shipId, @NotNull List<ShipTypeLoadoutPort> ports) {
+      byte[] digest = LoadoutTreeDigest.of(ports);
+      if (Arrays.equals(digest, storedDigests.get(shipId))) {
         return;
       }
-      portRepository.deleteTrees(pending.keySet());
-      pending.values().forEach(ports -> ports.forEach(entityManager::persist));
+      pendingPorts.addAll(ports);
+      pendingDigests.add(new ShipTypeLoadoutDigest(shipId, digest));
+      if (pendingDigests.size() >= WRITE_BATCH) {
+        writePending();
+      }
+    }
+
+    /**
+     * Replaces the pending ships' trees and digests: one delete each for their old ports and
+     * digests, then the new ones in one flush, detached afterwards so the persistence context stays
+     * small.
+     */
+    private void writePending() {
+      if (pendingDigests.isEmpty()) {
+        return;
+      }
+      List<UUID> shipIds =
+          pendingDigests.stream().map(ShipTypeLoadoutDigest::getShipTypeId).toList();
+      portRepository.deleteTrees(shipIds);
+      digestRepository.deleteDigests(shipIds);
+      pendingPorts.forEach(entityManager::persist);
+      pendingDigests.forEach(entityManager::persist);
       entityManager.flush();
-      pending.values().forEach(ports -> ports.forEach(entityManager::detach));
-      pending.clear();
+      pendingPorts.forEach(entityManager::detach);
+      pendingDigests.forEach(entityManager::detach);
+      rewritten += pendingDigests.size();
+      pendingPorts.clear();
+      pendingDigests.clear();
     }
 
     /**

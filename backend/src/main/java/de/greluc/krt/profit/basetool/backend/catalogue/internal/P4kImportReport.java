@@ -363,7 +363,7 @@ public final class P4kImportReport {
   }
 
   /**
-   * Counts a ship whose port tree the run wrote, or would write.
+   * Counts a ship whose port tree the run stores, rewritten or found unchanged, or would store.
    *
    * @param ports the ports of the tree, nested ones included
    */

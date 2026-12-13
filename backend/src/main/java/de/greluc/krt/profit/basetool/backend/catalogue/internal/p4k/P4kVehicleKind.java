@@ -31,7 +31,10 @@ public enum P4kVehicleKind implements P4kClosedSet {
   SPACESHIP("spaceship"),
 
   /** A ground vehicle. */
-  GROUND_VEHICLE("groundVehicle");
+  GROUND_VEHICLE("groundVehicle"),
+
+  /** A player-controllable exosuit such as the ATLS. */
+  EXOSUIT("exosuit");
 
   /** The value as the catalogue writes it. */
   @NotNull private final String wireValue;
@@ -57,6 +60,7 @@ public enum P4kVehicleKind implements P4kClosedSet {
     return switch (this) {
       case SPACESHIP -> ShipVehicleKind.SPACESHIP;
       case GROUND_VEHICLE -> ShipVehicleKind.GROUND_VEHICLE;
+      case EXOSUIT -> ShipVehicleKind.EXOSUIT;
     };
   }
 }
