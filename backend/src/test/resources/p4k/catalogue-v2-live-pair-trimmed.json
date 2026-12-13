@@ -12,7 +12,7 @@
   "archiveSize": 162665238528,
   "archiveModified": "2026-12-02T14:50:13Z",
   "toolVersion": "0.4.2",
-  "exportedAt": "2026-12-13T09:51:43Z"
+  "exportedAt": "2026-12-13T15:59:54Z"
  },
  "completeness": {
   "manufacturers": {
@@ -303,6 +303,22 @@
     "key": "@manufacturer_DescGRIN",
     "en": "A trusted manufacturer of industrial tools since 2337, the company’s extensive line of industrial equipment and armor make it one of the most respected brand names around. Greycat has remained a UEE staple for centuries thanks to their streamlined-yet-inventive designs, exacting safety standards, and a diverse product line.",
     "de": "Mit seinem umfangreichen Angebot an Industrie-Equipment und -Rüstungen, ist Greycat seit 2337 ein zuverlässiger Hersteller für Industriewerkzeuge und einer der angesehensten Markennamen überhaupt. Greycat ist seit Jahrhunderten ein fester Bestandteil des UEE, dank seiner schnittigen, aber innovativen Designs, hohen Sicherheitsstandards und vielfältigen Produktpalette."
+   }
+  },
+  {
+   "guid": "e2787f3b-b892-4276-bb2e-eb2b4dc9666b",
+   "className": "VOLT",
+   "recordPath": "libs/foundry/records/scitemmanufacturer/personalweapons/volt",
+   "code": "",
+   "name": {
+    "key": "@LOC_PLACEHOLDER",
+    "en": null,
+    "de": null
+   },
+   "description": {
+    "key": "@LOC_PLACEHOLDER",
+    "en": null,
+    "de": null
    }
   }
  ],
@@ -788,6 +804,153 @@
      "salvage": {
       "radiusMultiplier": 1.0,
       "salvageSpeedMultiplier": 1.0,
+      "extractionEfficiency": 1.0
+     },
+     "tractor": {
+      "forceMultiplier": 1.0,
+      "fullStrengthDistMultiplier": 1.0,
+      "maxDistMultiplier": 1.0,
+      "maxVolumeMultiplier": 1.0
+     }
+    },
+    "miningLaser": null,
+    "miningModifier": null,
+    "health": null,
+    "resourceStates": []
+   }
+  },
+  {
+   "guid": "7dd1988f-77cf-40f0-a29e-dac5e2186aad",
+   "className": "volt_shotgun_energy_01",
+   "recordPath": "libs/foundry/records/entities/scitem/weapons/fps_weapons/volt_shotgun_energy_01",
+   "name": {
+    "key": "@item_Namevolt_shotgun_energy_01",
+    "en": "Prism Laser Shotgun",
+    "de": "! GERMAN_(GERMANY) TRANSLATION NOT FOUND FOR LOCID: item_Namevolt_shotgun_energy_01 !"
+   },
+   "description": {
+    "key": "@item_Descvolt_shotgun_energy_01",
+    "en": "Manufacturer: Verified Offworld Laser Technologies\nItem Type: Shotgun\nClass: Energy (Laser)\n \nBattery Size: 20\nRate of Fire: 200 - 450 rpm\nEffective Range: 10m\n \nAttachments: Optics (S2), Underbarrel (S2)\n \nFiring powerful shortrange bursts of energy, engineers at Verified Offworld Laser Technologies have developed the Prism laser shotgun so that as the weapon's heat-levels rise, the pellets begin fusing together into slug-like projectiles that inflict higher damage on targets.",
+    "de": "! GERMAN_(GERMANY) TRANSLATION NOT FOUND FOR LOCID: item_Descvolt_shotgun_energy_01 !"
+   },
+   "type": "WeaponPersonal",
+   "subType": "Medium",
+   "size": 3,
+   "grade": 1,
+   "mass": 2.15,
+   "manufacturerGuid": "e2787f3b-b892-4276-bb2e-eb2b4dc9666b",
+   "tags": [
+    "stocked",
+    "volt_shotgun_energy_01",
+    "shotgun"
+   ],
+   "displayType": {
+    "key": "@item_displayType_Shotgun",
+    "en": "Shotgun",
+    "de": "Flinte"
+   },
+   "itemClass": null,
+   "playability": "player",
+   "variantOf": null,
+   "stats": {
+    "weapon": {
+     "fireActions": [
+      {
+       "kind": "SWeaponActionDynamicConditionParams",
+       "name": "RapidBeam",
+       "fireRate": null,
+       "pellets": null,
+       "ammoCost": null,
+       "heatPerShot": null,
+       "chargeTime": null,
+       "overchargeTime": null,
+       "cooldownTime": null,
+       "hitType": null,
+       "fullDamageRange": null,
+       "zeroDamageRange": null,
+       "damagePerSecond": null,
+       "spread": null
+      }
+     ],
+     "ammoCapacity": 20,
+     "ammo": {
+      "speed": 300.0,
+      "lifetime": 2.0,
+      "damage": {
+       "physical": 0.0,
+       "energy": 5.75,
+       "distortion": 0.0,
+       "thermal": 0.0,
+       "biochemical": 0.0,
+       "stun": 0.0
+      },
+      "detonationDamage": null,
+      "detonationMinRadius": null,
+      "detonationMaxRadius": null
+     }
+    },
+    "shield": null,
+    "quantumDrive": null,
+    "powerPlant": null,
+    "cooler": null,
+    "missile": null,
+    "armor": null,
+    "clothing": null,
+    "radar": null,
+    "tractorBeam": null,
+    "weaponModifier": null,
+    "miningLaser": null,
+    "miningModifier": null,
+    "health": null,
+    "resourceStates": []
+   }
+  },
+  {
+   "guid": "81d7c828-42b2-46e8-b2e3-6798bdc32c23",
+   "className": "Salvage_Modifier_Scraper_Small",
+   "recordPath": "libs/foundry/records/entities/scitem/ships/utility/salvage/salvagemodifiers/salvage_modifier_scraper_small",
+   "name": {
+    "key": "@item_scraper_GRIN_Small_Name",
+    "en": "Cinch Scraper Module",
+    "de": "Cinch-Schabermodul"
+   },
+   "description": {
+    "key": "@item_scraper_GRIN_Small_Desc",
+    "en": "Manufacturer: Greycat Industrial\nItem Type: Scraper Module\nExtraction Speed: 0.6\nRadius: 1.5m\nExtraction Efficiency: 100%\n\nThe Cinch is a precision scraper module that produces a small, focused beam perfect for extracting resources from every nook and cranny on a hull. While the beam's relatively small size requires more time to remove Recycled Material Composite (RMC), its excellent extraction rate will make the added effort worth it.",
+    "de": "Hersteller: Greycat Industrial\nGegenstand: Schabermodul\nDurchmesser: ???\nAbbaurate: ???\n\nDas Cinch ist ein Präzisions-Schabermodul, das einen kleinen, fokussierten Strahl zum Extrahieren von Ressourcen aus jedem noch so kleinen Winkel einer Schiffshülle produziert. Durch die geringe Größe des Strahls dauert es länger, recycelte Verbundmaterialien (RVM) zu entfernen, doch seine exzellente Extraktionsrate macht den zusätzlichen Aufwand wieder wett."
+   },
+   "type": "SalvageModifier",
+   "subType": "UNDEFINED",
+   "size": 1,
+   "grade": 1,
+   "mass": 0.1,
+   "manufacturerGuid": "819545f4-18af-49a6-814e-ca4fd08f56e5",
+   "tags": [
+    "salvageMount"
+   ],
+   "displayType": {
+    "key": "@item_SubTypeScraperBeam",
+    "en": "Scraper Beam",
+    "de": "Schaberstrahl"
+   },
+   "itemClass": null,
+   "playability": "player",
+   "variantOf": null,
+   "stats": {
+    "weapon": null,
+    "shield": null,
+    "quantumDrive": null,
+    "powerPlant": null,
+    "cooler": null,
+    "missile": null,
+    "armor": null,
+    "clothing": null,
+    "radar": null,
+    "tractorBeam": null,
+    "weaponModifier": {
+     "salvage": {
+      "radiusMultiplier": 1.5,
+      "salvageSpeedMultiplier": 0.6,
       "extractionEfficiency": 1.0
      },
      "tractor": {
@@ -1445,6 +1608,136 @@
         "resource": "Coolant",
         "amount": 0.0,
         "unit": "SStandardResourceUnit"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "guid": "f8aabcb1-83b9-4b08-8846-acc77082cd4d",
+   "className": "Salvage_Head_standard",
+   "recordPath": "libs/foundry/records/entities/scitem/ships/utility/salvage/salvagehead/salvage_head_standard",
+   "name": {
+    "key": "@item_salvageHead_GRIN_Standard_Name",
+    "en": "Baler Salvage Head",
+    "de": "Baler-Bergungskopf"
+   },
+   "description": {
+    "key": "@item_salvageHead_GRIN_Standard_Desc",
+    "en": "Manufacturer: Greycat Industrial\nItem Type: Salvage Head\nSize: 2\n\nModule Capacity: 3\n\nGreycat Industrial has spent centuries refining the Baler salvage head into its current form that's both durable and precise even under the harshest of conditions. Designed to swap between three modules, the Baler will be ready to rip apart whatever hull you find. Experience why it's the standard salvage head for countless personal and large-scale industrial operations across the universe.",
+    "de": "Hersteller: Greycat Industrial\nGegenstand: Bergungskopf\nGröße: 2\n\nModulkapazität: 3\nAufhängungsbereich: ???\n\nGreycat Industrial hat Jahrhunderte damit verbracht, den Baler-Bergungskopf in seine aktuelle Form zu bringen. Diese ist auch unter den widrigsten Bedingungen nicht nur robust, sondern auch präzise. Der Baler kann drei verschiedene Module einsetzen und dadurch jeden Schiffskörper aufreißen. Überzeuge dich selbst, warum er der Standard-Bergungskopf sowohl für kleine private als auch große industrielle Unternehmen im ganzen Universum ist."
+   },
+   "type": "SalvageHead",
+   "subType": "UNDEFINED",
+   "size": 2,
+   "grade": 1,
+   "mass": 5.0,
+   "manufacturerGuid": "819545f4-18af-49a6-814e-ca4fd08f56e5",
+   "tags": [
+    "flightReady",
+    "salvageMount"
+   ],
+   "displayType": {
+    "key": "@item_TypeSalvageHead",
+    "en": "Salvage Beam",
+    "de": "Bergungsstrahl"
+   },
+   "itemClass": null,
+   "playability": "player",
+   "variantOf": null,
+   "stats": {
+    "weapon": {
+     "fireActions": [
+      {
+       "kind": "SWeaponActionFireSalvageRepairParams",
+       "name": "Beam",
+       "fireRate": null,
+       "pellets": null,
+       "ammoCost": null,
+       "heatPerShot": null,
+       "chargeTime": null,
+       "overchargeTime": null,
+       "cooldownTime": null,
+       "hitType": "ElectricArc",
+       "fullDamageRange": null,
+       "zeroDamageRange": null,
+       "damagePerSecond": null,
+       "spread": null
+      },
+      {
+       "kind": "SWeaponActionFireTractorBeamParams",
+       "name": "TractorBeam",
+       "fireRate": null,
+       "pellets": null,
+       "ammoCost": null,
+       "heatPerShot": null,
+       "chargeTime": null,
+       "overchargeTime": null,
+       "cooldownTime": null,
+       "hitType": "ElectricArc",
+       "fullDamageRange": null,
+       "zeroDamageRange": null,
+       "damagePerSecond": null,
+       "spread": null
+      }
+     ],
+     "ammoCapacity": 2147483647,
+     "ammo": {
+      "speed": 1200.0,
+      "lifetime": 4.0,
+      "damage": {
+       "physical": 0.0,
+       "energy": 21.0,
+       "distortion": 0.0,
+       "thermal": 0.0,
+       "biochemical": 0.0,
+       "stun": 0.0
+      },
+      "detonationDamage": null,
+      "detonationMinRadius": null,
+      "detonationMaxRadius": null
+     }
+    },
+    "shield": null,
+    "quantumDrive": null,
+    "powerPlant": null,
+    "cooler": null,
+    "missile": null,
+    "armor": null,
+    "clothing": null,
+    "radar": null,
+    "tractorBeam": {
+     "minForce": 0.0,
+     "maxForce": 1200000.0,
+     "minDistance": 0.5,
+     "maxDistance": 150.0,
+     "fullStrengthDistance": 75.0,
+     "maxVolume": 300000.0,
+     "maxAngle": 60.0
+    },
+    "weaponModifier": null,
+    "miningLaser": null,
+    "miningModifier": null,
+    "health": 5000.0,
+    "resourceStates": [
+     {
+      "name": "Online",
+      "emSignature": {
+       "nominal": 0.0,
+       "decayRate": 0.15
+      },
+      "irSignature": {
+       "nominal": 0.0,
+       "decayRate": 0.15
+      },
+      "flows": [
+       {
+        "kind": "ItemResourceDeltaConsumption",
+        "direction": "consumption",
+        "resource": "Power",
+        "amount": 1.0,
+        "unit": "SPowerSegmentResourceUnit"
        }
       ]
      }

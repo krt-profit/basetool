@@ -35,15 +35,18 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The upload gate reads the head of a reduced p4kx Basetool catalogue and accepts only a complete
- * LIVE export of format 1 (REQ-P4K-001, REQ-P4K-002).
+ * LIVE export of format 1 in the profile of p4kx 0.5.1 or later (REQ-P4K-001, REQ-P4K-002).
  */
 class P4kReducedUploadGateTest {
 
   /** A held limit the reduced fixture stays below. */
   private static final long HELD_LIMIT = 256_000_000L;
 
-  /** A loadout row limit far above the reduced fixture's largest loadout row of 27,330 bytes. */
+  /** A loadout row limit far above the reduced fixture's largest loadout row. */
   private static final int ROW_LIMIT = 100_000;
+
+  /** The dataset of the p4kx 0.5.1 profile whose path in {@code exportHealth.scope} marks it. */
+  private static final String PROFILE_DATASET = "placements.locationInventories";
 
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
@@ -129,6 +132,27 @@ class P4kReducedUploadGateTest {
   void anotherSchemaVersionInsideTheEnvelope_isRefusedAsSchemaVersion() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     catalog(root).put("schemaVersion", 4);
+
+    assertRefused(root, P4kRejectionReason.SCHEMA_VERSION);
+  }
+
+  @Test
+  void anExportOfAProfileBeforeP4kx051_isRefusedAsSchemaVersion() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ArrayNode scope = (ArrayNode) catalog(root).get("exportHealth").get("scope");
+    for (int index = scope.size() - 1; index >= 0; index--) {
+      if (PROFILE_DATASET.equals(scope.get(index).asString())) {
+        scope.remove(index);
+      }
+    }
+
+    assertRefused(root, P4kRejectionReason.SCHEMA_VERSION);
+  }
+
+  @Test
+  void anExportHealthWithoutScope_isRefusedAsSchemaVersion() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) catalog(root).get("exportHealth")).remove("scope");
 
     assertRefused(root, P4kRejectionReason.SCHEMA_VERSION);
   }

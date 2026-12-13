@@ -55,10 +55,11 @@ class P4kReducedCatalogueReaderTest {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
-  /**
-   * The fixture's countermeasure launcher, the one weapon that selects the fixture's ammunition.
-   */
+  /** The fixture's countermeasure launcher. */
   private static final String CHAFF_LAUNCHER = "8eed19d9-064d-4f69-b985-919fbf84f2b0";
+
+  /** The record index of the ammunition the countermeasure launcher selects. */
+  private static final long CHAFF_AMMUNITION = 79_764L;
 
   /** The text a padded head field holds until {@link #padded} replaces it. */
   private static final String PADDING_MARK = "padding-mark";
@@ -170,7 +171,13 @@ class P4kReducedCatalogueReaderTest {
   void aRepeatedAmmunitionRow_keepsTheDamageOfTheFirst() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     ArrayNode rows = rows(root, "definitions.ammoDefinitions");
-    ObjectNode first = ((ObjectNode) rows.get(0)).set("projectileParams", bullet(10));
+    ObjectNode first = null;
+    for (JsonNode row : rows) {
+      if (row.path("recordIndex").path("value").asLong() == CHAFF_AMMUNITION) {
+        first = ((ObjectNode) row).set("projectileParams", bullet(10));
+      }
+    }
+    assertThat(first).isNotNull();
     rows.add(first.deepCopy().set("projectileParams", bullet(99)));
 
     P4kItemStats.Weapon weapon =
