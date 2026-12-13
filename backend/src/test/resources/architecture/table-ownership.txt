@@ -190,6 +190,7 @@ ship_type_loadout_digest catalogue
 ship_type_loadout_port catalogue
 ship_type_p4k_variant catalogue
 ship_type_paint catalogue
+ship_type_rsi_identity catalogue
 ship_type_redirect catalogue
 ship_type_uex_alias catalogue
 shop catalogue

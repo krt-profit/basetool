@@ -87,11 +87,8 @@ class P4kImportRunTest {
         .allSatisfy(k ->
             assertThat(k.getCompleteness())
                 .as(k.getKind().name())
-                .isEqualTo(
-                    k.getKind() == P4kKind.SHIP_PLEDGE
-                        ? P4kCompleteness.PARTIAL
-                        : P4kCompleteness.COMPLETE));
-    assertThat(run.hasPledgeStamp()).isFalse();
+                .isEqualTo(P4kCompleteness.COMPLETE));
+    assertThat(run.hasPledgeStamp()).isTrue();
     P4kImportRunKind ships =
         run.getKinds().stream().filter(k -> k.getKind() == P4kKind.SHIP).findFirst().orElseThrow();
     assertThat(ships.getMatched()).isEqualTo(applied.ships().matched());
