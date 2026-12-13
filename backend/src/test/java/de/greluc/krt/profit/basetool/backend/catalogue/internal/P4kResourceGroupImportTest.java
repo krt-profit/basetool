@@ -33,7 +33,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** The resource groups are the commodity categories (REQ-P4K-025, ADR-0339). */
@@ -65,22 +64,8 @@ class P4kResourceGroupImportTest {
     runs = new P4kImportRuns(service, jobRepository);
   }
 
-  private static ObjectNode group(
-      ObjectNode root, UUID guid, String className, String en, String de, UUID parent) {
-    ObjectNode group = ((ArrayNode) root.get("resourceGroups")).addObject();
-    group.put("guid", guid.toString());
-    group.put("className", className);
-    group.put("recordPath", "libs/foundry/records/resourcetypedatabase/resourcetypedatabase");
-    ObjectNode name = group.putObject("name");
-    name.put("key", en == null ? "@LOC_PLACEHOLDER" : "@items_commodities_type_" + className);
-    name.put("en", en);
-    name.put("de", de);
-    group.put("parentGuid", parent == null ? null : parent.toString());
-    return group;
-  }
-
   private static void typeOfBorase(ObjectNode root, UUID group) {
-    P4kTestCatalogues.record(root, "commodities", BORASE).put("typeGuid", group.toString());
+    P4kReducedRecords.commodityPresentation(root, BORASE).put("typeGuid", group.toString());
   }
 
   private Material borase() {
@@ -93,8 +78,8 @@ class P4kResourceGroupImportTest {
   @Test
   void aPlaceholderGroupShowsItsClassName_andItsReferencedAncestorIsCreatedWithIt() {
     ObjectNode root = P4kTestCatalogues.tree();
-    group(root, METAL, "Metal", "Metal", "Metall", null);
-    group(root, UNREFINED_ORES, "UnrefinedOres", null, null, METAL);
+    P4kCommodityFixtures.resourceGroup(root, METAL, "Metal", "Metal", "Metall", null);
+    P4kCommodityFixtures.resourceGroup(root, UNREFINED_ORES, "UnrefinedOres", null, null, METAL);
     typeOfBorase(root, UNREFINED_ORES);
     Material borase = borase();
 
@@ -120,8 +105,8 @@ class P4kResourceGroupImportTest {
   @Test
   void twoGroupsListingEachOther_areImportedWithoutACycle() {
     ObjectNode root = P4kTestCatalogues.tree();
-    group(root, LOOP_A, "LoopA", "Loop A", null, LOOP_B);
-    group(root, LOOP_B, "LoopB", "Loop B", null, LOOP_A);
+    P4kCommodityFixtures.resourceGroup(root, LOOP_A, "LoopA", "Loop A", null, LOOP_B);
+    P4kCommodityFixtures.resourceGroup(root, LOOP_B, "LoopB", "Loop B", null, LOOP_A);
     typeOfBorase(root, LOOP_A);
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
@@ -140,7 +125,7 @@ class P4kResourceGroupImportTest {
     Material borase = borase();
     borase.setCategory(admin);
     ObjectNode root = P4kTestCatalogues.tree();
-    group(root, METAL, "Metal", "Metal", "Metall", null);
+    P4kCommodityFixtures.resourceGroup(root, METAL, "Metal", "Metal", "Metall", null);
     typeOfBorase(root, METAL);
 
     P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), false);
@@ -155,13 +140,13 @@ class P4kResourceGroupImportTest {
   @Test
   void aGroupThatVanishesFromACompleteKind_isStamped() {
     ObjectNode root = P4kTestCatalogues.tree();
-    group(root, METAL, "Metal", "Metal", "Metall", null);
+    P4kCommodityFixtures.resourceGroup(root, METAL, "Metal", "Metal", "Metall", null);
     typeOfBorase(root, METAL);
     runs.apply(P4kTestCatalogues.bytes(root), false);
     MaterialCategory metal = categoryRepository.findByP4kUuid(METAL).orElseThrow();
     ObjectNode later = P4kTestCatalogues.tree();
-    group(later, LOOP_A, "Other", "Other", null, null);
-    P4kTestCatalogues.record(later, "commodities", BORASE).put("typeGuid", LOOP_A.toString());
+    P4kCommodityFixtures.resourceGroup(later, LOOP_A, "Other", "Other", null, null);
+    typeOfBorase(later, LOOP_A);
 
     runs.apply(P4kTestCatalogues.bytes(later), false, true);
 

@@ -121,7 +121,8 @@ class P4kShopTerminalLinkTest {
             P4kStarmapFixtures.object(AREA18, "LandingZone", CITY, ARCCORP),
             P4kStarmapFixtures.object(PLAZA, "Manmade", "Krt Plaza", AREA18),
             outpost);
-    ArrayNode list = root.putArray("shops");
+    ArrayNode list = P4kShopFixtures.shops(root);
+    list.removeAll();
     for (ObjectNode shop : shops) {
       list.add(shop);
     }

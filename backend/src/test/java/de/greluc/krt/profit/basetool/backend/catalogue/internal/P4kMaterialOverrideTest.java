@@ -28,16 +28,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -68,29 +64,12 @@ class P4kMaterialOverrideTest {
     runs = new P4kImportRuns(service, jobRepository);
   }
 
-  private static void addGroup(
-      @NotNull ObjectNode root, @NotNull UUID guid, @NotNull String name, @Nullable UUID parent) {
-    ObjectNode group = ((ArrayNode) root.get("resourceGroups")).addObject();
-    group.put("guid", guid.toString());
-    group.put("className", name);
-    group.put("recordPath", "libs/foundry/records/resourcetypedatabase/resourcetypedatabase");
-    ObjectNode text = group.putObject("name");
-    text.put("key", "@items_commodities_type_" + name.toLowerCase(Locale.ROOT));
-    text.put("en", name);
-    text.put("de", name);
-    if (parent == null) {
-      group.putNull("parentGuid");
-    } else {
-      group.put("parentGuid", parent.toString());
-    }
-  }
-
   /** The fixture with Borase in the group Mineral, a child of Metal. */
   private static byte[] withGroups() {
     ObjectNode root = P4kTestCatalogues.tree();
-    addGroup(root, METAL, "Metal", null);
-    addGroup(root, MINERAL, "Mineral", METAL);
-    P4kTestCatalogues.record(root, "commodities", BORASE).put("typeGuid", MINERAL.toString());
+    P4kCommodityFixtures.resourceGroup(root, METAL, "Metal", "Metal", "Metal");
+    P4kCommodityFixtures.resourceGroup(root, MINERAL, "Mineral", "Mineral", "Mineral", METAL);
+    P4kReducedRecords.commodityPresentation(root, BORASE).put("typeGuid", MINERAL.toString());
     return P4kTestCatalogues.bytes(root);
   }
 
@@ -165,7 +144,7 @@ class P4kMaterialOverrideTest {
   @Test
   void anOverriddenRefinedMaterial_survivesTheApply_andTheRunReportsTheP4kLink() {
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "commodities", BORASE)
+    P4kReducedRecords.commodityPresentation(root, BORASE)
         .put("refinedSubtypeGuid", P4kTestCatalogues.ASLARITE.toString());
     Material borase = material("Borase", null);
     Material aslarite = material("Aslarite", null);

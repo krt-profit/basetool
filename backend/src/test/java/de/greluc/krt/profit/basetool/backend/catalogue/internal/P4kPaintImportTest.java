@@ -112,13 +112,13 @@ class P4kPaintImportTest {
    */
   private static @NotNull ObjectNode threeShipsAndALonePaint() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ArrayNode paints = (ArrayNode) root.get("paints");
-    ArrayNode ships = (ArrayNode) paints.get(0).get("shipGuids");
-    ships.removeAll();
+    ArrayNode ships =
+        P4kReducedRecords.row(root, P4kReducedRecords.PAINTS, "itemGuid", PAINT.toString())
+            .putArray("shipGuids");
     ships.add(P4kTestCatalogues.AI_SHIP.toString());
     ships.add(P4kTestCatalogues.PLAYER_SHIP.toString());
     ships.add(P4kTestCatalogues.SPECIAL_SHIP.toString());
-    ObjectNode lone = paints.addObject();
+    ObjectNode lone = P4kReducedRecords.rows(root, P4kReducedRecords.PAINTS).addObject();
     lone.put("itemGuid", LONE_PAINT.toString());
     lone.putArray("shipGuids");
     return root;
@@ -176,7 +176,7 @@ class P4kPaintImportTest {
     GameItem lone = paint(LONE_PAINT, "Lone Paint");
     paintRepository.save(new ShipTypePaint(javelin.getId(), lone.getId()));
     ObjectNode partial = P4kTestCatalogues.tree();
-    ((ObjectNode) partial.get("completeness").get("paints")).put("status", "partial");
+    P4kReducedRecords.partial(partial, P4kReducedRecords.PAINTS);
 
     runs.apply(P4kTestCatalogues.bytes(partial), false);
 

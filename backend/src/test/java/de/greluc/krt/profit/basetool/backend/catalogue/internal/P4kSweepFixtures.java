@@ -27,7 +27,6 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -39,6 +38,12 @@ import tools.jackson.databind.node.ObjectNode;
  * @param ships the ship-type repository
  */
 record P4kSweepFixtures(@NotNull GameItemRepository items, @NotNull ShipTypeRepository ships) {
+
+  /** The class-name prefix of every sweep record. */
+  private static final String SWEEP_CLASS = "TEST_SWEEP_";
+
+  /** The English-name prefix of every listed sweep record. */
+  private static final String SWEEP_NAME = "Sweep ";
 
   /**
    * Makes fresh GUIDs.
@@ -52,27 +57,66 @@ record P4kSweepFixtures(@NotNull GameItemRepository items, @NotNull ShipTypeRepo
   }
 
   /**
-   * Replaces a kind's records with copies of one fixture record, one per GUID, each under a class
+   * Replaces the fixture's items with copies of one of them, one per GUID, each under a class name
+   * and a name of its own.
+   *
+   * @param root the catalogue tree
+   * @param template the GUID of the fixture item to copy
+   * @param listed the GUIDs the catalogue lists
+   */
+  static void listOnlyItems(
+      @NotNull ObjectNode root, @NotNull UUID template, @NotNull List<UUID> listed) {
+    for (UUID guid : listed) {
+      P4kReducedRecords.copyItem(root, template, guid, SWEEP_CLASS + guid);
+      P4kReducedRecords.itemName(root, guid, SWEEP_NAME + guid);
+    }
+    for (UUID guid : P4kReducedRecords.keys(root, P4kReducedRecords.ITEMS, "guid")) {
+      if (!listed.contains(guid)) {
+        P4kReducedRecords.removeItem(root, guid);
+      }
+    }
+  }
+
+  /**
+   * Replaces the fixture's ships with copies of one of them, one per GUID, each under a class name
+   * and a name of its own.
+   *
+   * @param root the catalogue tree
+   * @param template the GUID of the fixture ship to copy
+   * @param listed the GUIDs the catalogue lists
+   */
+  static void listOnlyShips(
+      @NotNull ObjectNode root, @NotNull UUID template, @NotNull List<UUID> listed) {
+    for (UUID guid : listed) {
+      ObjectNode ship = P4kReducedRecords.copyShip(root, template, guid, SWEEP_CLASS + guid);
+      P4kReducedRecords.translate(root, ship, "name", "en", SWEEP_NAME + guid);
+    }
+    for (UUID guid : P4kReducedRecords.keys(root, P4kReducedRecords.SHIPS, "guid")) {
+      if (!listed.contains(guid)) {
+        P4kReducedRecords.removeShip(root, guid);
+      }
+    }
+  }
+
+  /**
+   * Replaces the fixture's commodities with copies of one of them, one per GUID, each under a class
    * name and a name of its own.
    *
    * @param root the catalogue tree
-   * @param kindField the kind's field, e.g. {@code items}
-   * @param template the GUID of the fixture record to copy
-   * @param listed the GUIDs the kind lists
+   * @param template the GUID of the fixture commodity to copy
+   * @param listed the GUIDs the catalogue lists
    */
-  static void listOnly(
-      @NotNull ObjectNode root,
-      @NotNull String kindField,
-      @NotNull UUID template,
-      @NotNull List<UUID> listed) {
-    ObjectNode original = P4kTestCatalogues.record(root, kindField, template).deepCopy();
-    ArrayNode records = root.putArray(kindField);
+  static void listOnlyCommodities(
+      @NotNull ObjectNode root, @NotNull UUID template, @NotNull List<UUID> listed) {
     for (UUID guid : listed) {
-      ObjectNode copy = original.deepCopy();
-      copy.put("guid", guid.toString());
-      copy.put("className", "TEST_SWEEP_" + guid);
-      ((ObjectNode) copy.get("name")).put("en", "Sweep " + guid);
-      records.add(copy);
+      ObjectNode presentation =
+          P4kReducedRecords.copyCommodity(root, template, guid, SWEEP_CLASS + guid);
+      P4kReducedRecords.translate(root, presentation, "name", "en", SWEEP_NAME + guid);
+    }
+    for (UUID guid : P4kReducedRecords.keys(root, P4kReducedRecords.COMMODITIES, "guid")) {
+      if (!listed.contains(guid)) {
+        P4kReducedRecords.removeCommodity(root, guid);
+      }
     }
   }
 
@@ -97,7 +141,7 @@ record P4kSweepFixtures(@NotNull GameItemRepository items, @NotNull ShipTypeRepo
   GameItem knownItem(@NotNull UUID guid) {
     GameItem item = new GameItem();
     item.setName("Known item " + guid);
-    item.setClassName("TEST_SWEEP_" + guid);
+    item.setClassName(SWEEP_CLASS + guid);
     item.setP4kUuid(guid);
     return items.save(item);
   }
@@ -123,7 +167,7 @@ record P4kSweepFixtures(@NotNull GameItemRepository items, @NotNull ShipTypeRepo
   ShipType knownShip(@NotNull UUID guid) {
     ShipType ship = new ShipType();
     ship.setName("Known ship " + guid);
-    ship.setClassName("TEST_SWEEP_" + guid);
+    ship.setClassName(SWEEP_CLASS + guid);
     ship.setP4kUuid(guid);
     return ships.save(ship);
   }

@@ -78,7 +78,8 @@ class P4kImportServiceMatchOnlyTest {
 
   private static byte[] withoutIngredients() {
     ObjectNode root = P4kTestCatalogues.tree();
-    root.get("blueprints").forEach(blueprint -> ((ObjectNode) blueprint).remove("ingredients"));
+    P4kReducedRecords.rows(root, P4kReducedRecords.BLUEPRINT_PRESENTATION)
+        .forEach(presentation -> ((ObjectNode) presentation).remove("ingredients"));
     return P4kTestCatalogues.bytes(root);
   }
 

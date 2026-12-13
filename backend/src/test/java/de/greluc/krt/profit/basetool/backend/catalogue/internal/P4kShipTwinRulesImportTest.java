@@ -385,8 +385,8 @@ class P4kShipTwinRulesImportTest {
   /** Builds the fixture whose edition carries a name of its own. */
   private static byte[] namedEditionCatalogue() {
     ObjectNode root = P4kTestCatalogues.withEdition(BASE, BASE_CLASS, EDITION, EDITION_CLASS, NAME);
-    ObjectNode edition = P4kTestCatalogues.record(root, "ships", EDITION);
-    ((ObjectNode) edition.get("name")).put("en", "Rules Test Ship Edition");
+    P4kReducedRecords.translate(
+        root, P4kReducedRecords.ship(root, EDITION), "name", "en", "Rules Test Ship Edition");
     return P4kTestCatalogues.bytes(root);
   }
 }
