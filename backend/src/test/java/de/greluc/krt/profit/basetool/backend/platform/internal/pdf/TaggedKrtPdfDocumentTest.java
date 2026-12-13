@@ -44,6 +44,7 @@ import org.junit.jupiter.api.Test;
 import org.openpdf.text.Document;
 import org.openpdf.text.Paragraph;
 import org.openpdf.text.pdf.PdfReader;
+import org.openpdf.text.pdf.PdfStructureNamespace;
 import org.openpdf.text.pdf.PdfWriter;
 import org.openpdf.text.pdf.parser.PdfTextExtractor;
 import org.verapdf.pdfa.flavours.PDFAFlavour;
@@ -130,10 +131,9 @@ class TaggedKrtPdfDocumentTest {
     try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
       Document plain = new Document();
       PdfWriter writer = PdfWriter.getInstance(plain, out);
-      writer.setTagged();
-      PdfConformanceProfile.beforeOpen(writer);
+      PdfConformanceProfile.beforeOpen(plain, writer, "UNGETAGGT", Instant.now());
       plain.open();
-      PdfConformanceProfile.afterOpen(writer, "UNGETAGGT", Instant.now());
+      PdfConformanceProfile.afterOpen(writer);
       plain.add(new Paragraph("Ohne Tag", KrtPdfTheme.regular(10, KrtPdfTheme.COLOR_WHITE)));
       plain.close();
       untagged = out.toByteArray();
@@ -153,9 +153,9 @@ class TaggedKrtPdfDocumentTest {
         .allSatisfy(element ->
             assertThat(element.namespace())
                 .as("namespace of %s", element.type())
-                .isEqualTo(PdfStructureTree.PDF_2_0_NAMESPACE));
+                .isEqualTo(PdfStructureNamespace.PDF_2_0));
     assertThat(TaggedStructure.declaredNamespaces(pdf))
-        .containsExactly(PdfStructureTree.PDF_2_0_NAMESPACE);
+        .containsExactly(PdfStructureNamespace.PDF_2_0);
   }
 
   @Test

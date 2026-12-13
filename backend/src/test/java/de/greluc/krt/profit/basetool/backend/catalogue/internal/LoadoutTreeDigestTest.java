@@ -23,6 +23,7 @@ import static java.util.Map.entry;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
@@ -41,8 +42,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * The digest of a loadout port tree covers every stored value of every port and its place in the
- * tree, and nothing the import draws at random (REQ-P4K-040).
+ * The digest of a loadout port tree covers every stored value of every port, its origin and its
+ * place in the tree, and nothing the import draws at random (REQ-P4K-040, REQ-P4K-085).
  */
 class LoadoutTreeDigestTest {
 
@@ -66,7 +67,8 @@ class LoadoutTreeDigestTest {
           entry("displayNameKey", port -> port.setDisplayNameKey(null)),
           entry("source", port -> port.setSource(ShipLoadoutPortSource.LOADOUT)),
           entry("itemGuid", port -> port.setItemGuid(null)),
-          entry("gameItemId", port -> port.setGameItemId(UUID.randomUUID())));
+          entry("gameItemId", port -> port.setGameItemId(UUID.randomUUID())),
+          entry("p4kValueOrigin", port -> port.setP4kValueOrigin(P4kValueOrigin.ENCRYPTED)));
 
   /** The default item of the nested port. */
   private static final UUID ITEM_GUID = UUID.fromString("df89e9ca-8a11-477c-8abd-f4837a277dbe");
@@ -116,6 +118,7 @@ class LoadoutTreeDigestTest {
     gun.setSource(ShipLoadoutPortSource.OVERRIDE);
     gun.setItemGuid(ITEM_GUID);
     gun.setGameItemId(ITEM_ROW);
+    gun.setP4kValueOrigin(P4kValueOrigin.UNENCRYPTED);
     change.accept(gun);
     return List.of(nose, gun);
   }

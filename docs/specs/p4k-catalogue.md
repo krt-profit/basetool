@@ -248,16 +248,25 @@ for a value outside a cell. A text takes the stricter origin of the record's tex
 text row; a value built from several cells takes the strictest of them, so an item's stats take
 the strictest of every stat row the item owns or links.
 
-An APPLY stores the origins of the item, blueprint stat and manufacturer values it states:
+An APPLY stores the origins of the item, blueprint stat, manufacturer, ship type and loadout port
+values it states:
 
-- **Items and manufacturers** keep, per column, the origin and a digest of the value it describes
-  in `p4k_value_origins` (`P4kValueOrigins`: the first 16 bytes of the value's SHA-256 under the
-  canonical encoding of ADR-0447, an entity by its id). After the run's writes, a column that holds
-  the value the record states is attested with that value's origin, and a column that holds
-  another loses its attestation. An item attests `class_name`, `name`, `name_de`,
+- **Items, manufacturers and ship types** keep, per column, the origin and a digest of the value it
+  describes in `p4k_value_origins` (`P4kValueOrigins`: the first 16 bytes of the value's SHA-256
+  under the canonical encoding of ADR-0447, an entity by its id). After the run's writes, a column
+  that holds the value the record states is attested with that value's origin, and a column that
+  holds another loses its attestation. An item attests `class_name`, `name`, `name_de`,
   `manufacturer_id`, `wiki_type`, `wiki_sub_type`, `size_class`, `grade` (from the grade and the
   type), `item_class`, `mass`, `description_en`, `description_de` and `name_key`; a manufacturer
   `abbreviation`, `name`, `name_de`, `description` and `description_de`.
+- **A ship type** attests `class_name`, `name`, `name_de`, `manufacturer_id`, `crew_max`, `role`,
+  `career`, `mass`, `health`, `size_class`, `vehicle_kind`, the five insurance facts,
+  `description_en`, `description_de`, `name_key` and `scu`. Its manufacturer (REQ-P4K-059) takes
+  the stricter origin of the ship's name, which decides between brand and GUID, and of the value
+  that names the manufacturer: the GUID, or every manufacturer name, code and class name that
+  carries the brand word. The insurance facts take the strictest origin of the insurance cell; a
+  record without insurance withdraws their attestations. `scu` is attested only while p4kx states
+  the cargo total complete (REQ-P4K-031).
 - **A column's origin holds only while the column holds the attested value.** A value UEX, the SC
   Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
 - **Blueprint stat base values** keep the origin of the item's stats in
@@ -266,8 +275,13 @@ An APPLY stores the origins of the item, blueprint stat and manufacturer values 
 - **A weapon's entries per fire mode and ammunition** (REQ-P4K-030) keep the same origin in
   `game_item_weapon_mode.p4k_value_origin`; only the P4K import writes them, so every entry has
   one, and an item merge that moves the entries moves their origin with them.
+- **Loadout ports** keep in `ship_type_loadout_port.p4k_value_origin` the strictest origin of the
+  cells the port stores (`name`, `minSize`, `maxSize`, `types`, `flags`, `requiredTags`,
+  `displayNameKey`, `itemGuid`), its nested ports left out; an empty port whose absent item p4kx
+  leaves unmarked is `ENCRYPTED`. The origin enters the tree digest of REQ-P4K-040, so a changed
+  origin rewrites the tree; a port stored before has none.
 
-A preview stores no origin. Ships, loadouts, an item's default mounts, the starmap with its storage
+A preview stores no origin. Ship variants, an item's default mounts, the starmap with its storage
 registrations, shops, commodities, blueprints and the other kinds store none yet; a value without
 a stored origin counts as `ENCRYPTED`.
 
@@ -285,13 +299,25 @@ a stored origin counts as `ENCRYPTED`.
   cell marked encrypted stores every entry of the weapon as `ENCRYPTED`.
 - [x] A name and a mass another writer stores have no origin; the next APPLY leads them back and
   attests them again.
+- [x] On the import fixture the Titan's identity, name, manufacturer, crew, size and insurance read
+  `UNENCRYPTED`, its mass, hull health and vehicle kind `ENCRYPTED`, and its cargo, whose marker
+  p4kx leaves `null`, `ENCRYPTED`; one encrypted insurance cell makes the whole insurance
+  `ENCRYPTED`.
+- [x] An APPLY attests every listed column of a matched and of a created ship type; a cargo no
+  longer stated complete and a missing insurance lose their attestations while the values stay.
+- [x] A ship's manufacturer takes the origin of the brand in its name over the GUID it beats; an
+  encrypted manufacturer name carrying the brand word makes it `ENCRYPTED`.
+- [x] Each loadout port stores the origin of its own cells, whatever its nested ports hold; a
+  changed origin rewrites the tree.
 - [x] A preview stores no origin.
 
 **Enforced by:** `P4kValueOriginsTest`, `P4kReducedCellsTest`, `P4kValueOriginReaderTest`,
 `P4kValueOriginImportTest`, `GameItemStatWriterTest`, `P4kWeaponModeImportTest`,
-`GameItemWeaponModeWriterTest` · **Code:** `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`,
-`P4kReducedCells`, `P4kItemReconciler`, `P4kManufacturerReconciler`, `GameItemStatWriter`,
-`GameItemWeaponModeWriter` · **ADR:**
+`GameItemWeaponModeWriterTest`, `P4kShipValueOriginImportTest`, `P4kLoadoutImportTest`,
+`LoadoutTreeDigestTest` · **Code:** `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`,
+`P4kReducedCells`, `P4kReducedShips`, `P4kReducedLoadouts`, `P4kItemReconciler`,
+`P4kManufacturerReconciler`, `GameItemStatWriter`, `GameItemWeaponModeWriter`, `P4kShipBaseData`,
+`P4kShipReconciler`, `P4kShipBrands`, `P4kLoadoutReconciler` · **ADR:**
 [ADR-0448](../adr/0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md) ·
 **Issues:** #3098, #4005
 
@@ -3071,8 +3097,8 @@ values; no exchange route serves them yet (#2821 decides).
 The tree is `ship_type_loadout_port` (`V353`): one row per port with its ship type, its parent, its
 place among its siblings, `types` as `Type` or `Type.SubType` per entry (the reduced catalogue
 also names the subtypes of vehicle ports), `item_guid` (the
-catalogue's GUID, kept for an entity without a row, a docked vehicle included) and `game_item_id`.
-An unknown `source` reads as `null` and counts as an `UNKNOWN_VALUE` (REQ-P4K-003); a negative
+catalogue's GUID, kept for an entity without a row, a docked vehicle included), `game_item_id` and
+`p4k_value_origin` (REQ-P4K-085). An unknown `source` reads as `null` and counts as an `UNKNOWN_VALUE` (REQ-P4K-003); a negative
 `minSize` or `maxSize`, which the contract declares unsigned, is stored as `null`. A ship loadout
 with `issues` or unresolved ports is one `LOADOUT_ISSUES` report row (`old_value` the issue codes,
 `new_value` the unresolved ports). A complete but empty kind removes nothing, as the sweep skips an

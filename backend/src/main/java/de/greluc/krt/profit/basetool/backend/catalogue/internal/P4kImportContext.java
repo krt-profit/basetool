@@ -25,12 +25,15 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -540,15 +543,24 @@ public final class P4kImportContext {
 
   /**
    * Returns a ship's manufacturer: the brand its English name begins with, else the one its
-   * manufacturer GUID resolves to (REQ-P4K-059).
+   * manufacturer GUID resolves to (REQ-P4K-059). Its origin is the stricter of the ship's name,
+   * which decides between the two, and the value that names the manufacturer (REQ-P4K-085).
    *
    * @param ship the ship record
-   * @return the manufacturer, or {@code null} when neither resolves
+   * @return the manufacturer with its origin, the absent value when neither resolves
    */
-  @Nullable
-  public Manufacturer shipManufacturer(@NotNull P4kShipDto ship) {
-    Manufacturer named = shipBrands == null ? null : shipBrands.named(ship.nameEn());
-    return named != null ? named : manufacturer(ship.manufacturerGuid());
+  @NotNull
+  public P4kSourced<Manufacturer> shipManufacturer(@NotNull P4kShipDto ship) {
+    P4kValueOrigin nameOrigin = P4kLocalisedText.originOf(ship.name());
+    P4kSourced<Manufacturer> named =
+        shipBrands == null ? P4kSourced.absent() : shipBrands.named(ship.nameEn());
+    if (named.value() != null) {
+      return new P4kSourced<>(named.value(), named.origin().and(nameOrigin));
+    }
+    Manufacturer byGuid = manufacturer(ship.manufacturerGuid().value());
+    return byGuid == null
+        ? P4kSourced.absent()
+        : new P4kSourced<>(byGuid, ship.manufacturerGuid().origin().and(nameOrigin));
   }
 
   /** Keeps the GUIDs whose source records represent paint logos or shops. */
