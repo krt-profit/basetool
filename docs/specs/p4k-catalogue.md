@@ -1867,22 +1867,25 @@ REQ-DATA-027) · **Issues:** #2927, #3040
 
 ## Ships
 
-### REQ-P4K-031 — the P4K leads a ship type's base data; cargo only where every grid was read
+### REQ-P4K-031 — the P4K leads a ship type's base data; cargo only where its total is complete
 
 - **The P4K leads** a matched `ship_type`'s identity (unique `p4k_uuid`), `class_name`,
   manufacturer (`manufacturerGuid`), `name`, `name_de`, `crewSize`, `role`, `career`, `mass`,
   `hullHealth`, `size`, `vehicleKind` and the `insurance` facts. The Wiki and UEX write these only on
   rows without a P4K GUID; disagreements go to `external_sync_report`.
-- **Cargo:** the P4K leads `cargoScu` only when `cargoGridsWithIssue` is 0. Above 0 the value is a
-  lower bound: the stored value stays, and a difference goes to `external_sync_report`.
+- **Cargo:** the P4K leads `cargoScu` only when the catalogue states the cargo total complete
+  (`projections.shipBaseFacts[].cargo.scuComplete` `true`). Otherwise the value is a lower bound or
+  unknown, also when every cargo grid was read: the stored value stays, and a difference goes to
+  `external_sync_report` with `cargoComplete` in its detail.
 - **UEX keeps** store URLs, purchasability and prices. `shipStoreSlugs` is curated, not extracted,
   and only cross-checks the UEX store URL into `external_sync_report`. Dimensions stay with the Wiki.
 - **Seeding** follows REQ-P4K-009.
 
 **Acceptance**
 
-- [x] A ship with `cargoGridsWithIssue` 0 takes the P4K `cargoScu`; one with 2 keeps the stored
-  value and reports a difference.
+- [x] A ship whose cargo total is complete takes the P4K `cargoScu`; one whose total is not
+  complete keeps the stored value and reports a difference, though no cargo grid has an issue.
+- [x] A ship whose catalogue does not say whether its cargo is complete keeps the stored value.
 - [x] A UEX sync leaves the P4K crew and role of a P4K-known ship.
 - [x] A store slug that maps to another ship than the UEX URL is reported, nothing is written.
 - [x] An exosuit of the reduced catalogue is stored with the vehicle kind `EXOSUIT`.
@@ -1891,7 +1894,7 @@ The columns: `crewSize` → `crew_max` (the game has no minimum crew, so `crew_m
 the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and `career` → `role` and `career` (the English label), `mass` → `mass`, `hullHealth` →
 `health`, `size` → `size_class`, `vehicleKind` → `vehicle_kind` (`SPACESHIP`, `GROUND_VEHICLE`,
 `EXOSUIT`; another value is an unknown closed-set value of REQ-P4K-003), `insurance` → `insurance_*`,
-`cargoScu` → `scu`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
+`cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`); `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
 name another ship type already holds is not taken (`name` is unique) and is reported instead. The
 Wiki and UEX write a led column on a P4K-known row only while it is empty (`P4kLedColumns`); every
@@ -1900,7 +1903,7 @@ disagreement is one `P4K_DISAGREEMENT` event of the writing source's run, its `d
 
 **Enforced by:** `P4kShipPrecedenceTest`, `UexVehicleServiceUuidMatchTest`,
 `ScWikiVehicleSyncServiceTest`, `P4kReducedImportTest`, `P4kEnumCheckConstraintTest` · **Code:**
-`P4kShipBaseData`, `P4kShipStoreSlugCheck`, `P4kLedColumns`, V484 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
+`P4kShipBaseData`, `P4kReducedShips`, `P4kShipStoreSlugCheck`, `P4kLedColumns`, V484 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
 
 ### REQ-P4K-032 — ship types match by GUID and class name first, by name last, and never pick a duplicate
 
