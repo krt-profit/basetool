@@ -25,6 +25,9 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.model;
  */
 public enum LoanerProposalSource {
 
+  /** A store name of the type's RSI identities (REQ-P4K-083). */
+  RSI_IDENTITY,
+
   /** The name matching of the hangar import (REQ-HANGAR-019). */
   NAME_MATCH
 }

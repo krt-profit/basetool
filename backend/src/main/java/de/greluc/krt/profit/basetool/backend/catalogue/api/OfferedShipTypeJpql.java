@@ -23,8 +23,9 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
  * The JPQL forms of {@link OfferedShipTypes#isOffered(ShipType)} and {@link
  * OfferedShipTypes#isHoldable(ShipType)} (REQ-P4K-080, REQ-P4K-081). The fragments are compile-time
  * constants, so a {@code @Query} concatenates them; they name the alias {@code s}. A type with a
- * P4K GUID is a concept ship only through the override {@link ConceptOverride#CONCEPT_SHIP}, since
- * the loaner matrix marks only types without one ({@link ConceptShips#sourcesMark(ShipType)});
+ * P4K GUID is a concept ship through the override {@link ConceptOverride#CONCEPT_SHIP} or the
+ * pledge dataset, since the loaner matrix marks only types without one ({@link
+ * ConceptShips#sourcesMark(ShipType)});
  * {@link ConceptShipJpql#CONCEPT_SHIP_TYPE_IDS} is the concept mark's own form.
  */
 public final class OfferedShipTypeJpql {
@@ -35,8 +36,11 @@ public final class OfferedShipTypeJpql {
    */
   public static final String OFFERED_SHIP =
       " s.hidden = false AND s.p4kUuid IS NOT NULL AND s.p4kDeletedAt IS NULL"
-          + " AND s.p4kHiddenAt IS NULL AND s.conceptOverride <>"
-          + " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.CONCEPT_SHIP ";
+          + " AND s.p4kHiddenAt IS NULL AND (s.conceptOverride ="
+          + " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.FLIGHT_READY"
+          + " OR (s.conceptOverride ="
+          + " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.AUTOMATIC"
+          + " AND s.rsiPledgeListed = false)) ";
 
   /**
    * The ship type aliased {@code s} is not hidden and is a concept ship, or listed by the P4K and
@@ -47,7 +51,7 @@ public final class OfferedShipTypeJpql {
           + " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.CONCEPT_SHIP"
           + " OR (s.conceptOverride ="
           + " de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.AUTOMATIC"
-          + " AND s.loanerMatrixGrants = true AND s.p4kUuid IS NULL)"
+          + " AND ((s.loanerMatrixGrants = true AND s.p4kUuid IS NULL) OR s.rsiPledgeListed = true))"
           + " OR (s.p4kUuid IS NOT NULL AND s.p4kDeletedAt IS NULL AND s.p4kHiddenAt IS NULL)) ";
 
   /** Non-instantiable constant holder. */

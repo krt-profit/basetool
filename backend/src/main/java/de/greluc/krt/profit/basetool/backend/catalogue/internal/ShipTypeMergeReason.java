@@ -67,7 +67,13 @@ enum ShipTypeMergeReason {
    * base by a suffix, and its name begins with the base's in-game name: a vanished edition of that
    * ship (REQ-P4K-053).
    */
-  EDITION_OF_BASE(true);
+  EDITION_OF_BASE(true),
+
+  /**
+   * The slug of the merged row's UEX store URL is the store slug of an RSI identity the surviving
+   * row holds (REQ-P4K-053, REQ-P4K-083).
+   */
+  RSI_SLUG_OF_IDENTITY(false);
 
   /** Whether the merged row may hold a P4K GUID, which then leaves the catalogue with it. */
   @Getter private final boolean mergingP4kRow;

@@ -41,12 +41,6 @@ final class P4kReducedCompleteness {
   /** The selection of a dataset that lists every record. */
   private static final String ALL = "all";
 
-  /** The status of a complete kind. */
-  private static final String COMPLETE = "complete";
-
-  /** The status of a partial kind. */
-  private static final String PARTIAL = "partial";
-
   /**
    * The restricted selections that still list every record a kind is built from: the loadouts of
    * ship and vehicle roots are every loadout the import stores, and the placements of bound starmap
@@ -139,7 +133,8 @@ final class P4kReducedCompleteness {
     SOURCES.forEach((field, paths) -> {
       boolean complete =
           exportComplete && paths.stream().allMatch(path -> isFull(path, selections.get(path)));
-      out.put(field, new P4kKindCompleteness(complete ? COMPLETE : PARTIAL, null));
+      out.put(field, new P4kKindCompleteness(
+              complete ? P4kKindCompleteness.COMPLETE : P4kKindCompleteness.PARTIAL, null));
     });
     return Map.copyOf(out);
   }

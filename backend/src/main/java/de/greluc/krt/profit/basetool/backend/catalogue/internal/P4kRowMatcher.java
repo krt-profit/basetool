@@ -39,7 +39,8 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Matches catalogue records to Basetool rows the same way for every kind (REQ-P4K-007): the P4K
- * GUID first, then the record's SC Wiki key (REQ-P4K-070), then a class name and a name that each
+ * GUID first, then the record's SC Wiki key (REQ-P4K-070), then the row holding an RSI identity the
+ * catalogue binds to the record (REQ-P4K-083), then a class name and a name that each
  * identify exactly one row and one record. The import never merges: a key that several rows or
  * records share, a row that already holds another GUID and a row two records claim each open a
  * {@code GUID_CONFLICT} review case and leave the rows as they are, unless the kind's {@link
@@ -298,7 +299,10 @@ public record P4kRowMatcher<T extends P4kKeyedRow>(
       return new Covered<>(holder.get());
     }
     Optional<T> found =
-        holder.or(() -> rules.follower(guid)).or(() -> byWikiUuid.apply(rules.wikiKey(guid)));
+        holder
+            .or(() -> rules.follower(guid))
+            .or(() -> byWikiUuid.apply(rules.wikiKey(guid)))
+            .or(() -> rules.rsiBound(guid));
     if (found.isPresent()) {
       return accept(record, guid, found.get(), creatable, context);
     }

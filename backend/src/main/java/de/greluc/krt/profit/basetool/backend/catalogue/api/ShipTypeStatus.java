@@ -29,8 +29,14 @@ public enum ShipTypeStatus {
   /** The game files list the type and it is no concept ship. */
   FLIGHT_READY,
 
-  /** The type is a concept ship. */
+  /** The type is a concept ship whose production stage the pledge dataset does not give. */
   CONCEPT_SHIP,
+
+  /** The type is a concept ship RSI shows as a concept (REQ-P4K-083). */
+  IN_CONCEPT,
+
+  /** The type is a concept ship RSI shows as in production (REQ-P4K-083). */
+  IN_PRODUCTION,
 
   /** The type holds no P4K GUID and is no concept ship. */
   NOT_IN_GAME;
@@ -38,11 +44,11 @@ public enum ShipTypeStatus {
   /**
    * Whether a type of this status is a concept ship, which members may hold but missions never fly.
    *
-   * @return {@code true} for {@link #CONCEPT_SHIP}
+   * @return {@code true} for {@link #CONCEPT_SHIP}, {@link #IN_CONCEPT} and {@link #IN_PRODUCTION}
    */
   public boolean isConceptShip() {
     return switch (this) {
-      case CONCEPT_SHIP -> true;
+      case CONCEPT_SHIP, IN_CONCEPT, IN_PRODUCTION -> true;
       case FLIGHT_READY, NOT_IN_GAME -> false;
     };
   }

@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import java.util.HashSet;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -49,6 +51,7 @@ final class P4kReducedParts {
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
   private final P4kReducedBlueprints blueprints = new P4kReducedBlueprints();
   private final P4kReducedListings listings = new P4kReducedListings();
+  private final P4kReducedPledges pledges = new P4kReducedPledges();
 
   /**
    * Whether a read holds the rows of a dataset.
@@ -83,21 +86,26 @@ final class P4kReducedParts {
       blueprints.accept(path, row);
     } else if (P4kReducedListings.PATHS.contains(path)) {
       listings.accept(path, row);
+    } else if (P4kReducedPledges.PATHS.contains(path)) {
+      pledges.accept(path, row);
     } else {
       throw new IllegalArgumentException("Not a held dataset: " + path);
     }
   }
 
   /**
-   * Assembles the catalogue.
+   * Assembles the catalogue; the head gains the completeness of the pledge dataset, which the file
+   * states in the dataset itself rather than in its completeness rows (REQ-P4K-083).
    *
    * @param head the head
    * @return the catalogue
    */
   @NotNull
   P4kCatalogue build(@NotNull P4kCatalogueHead head) {
+    P4kShipStorePledges shipStorePledges = pledges.build();
     return new P4kCatalogue(
-        head,
+        head.withCompleteness(
+            P4kKind.SHIP_PLEDGE, shipStorePledges.isComplete(head.exportComplete())),
         listings.manufacturers(texts),
         items.build(texts, stats),
         ships.build(texts),
@@ -106,6 +114,7 @@ final class P4kReducedParts {
         starmap.build(texts),
         listings.shops(),
         listings.storeSlugs(),
+        shipStorePledges,
         listings.paints(),
         resources.groups(texts),
         resources.types(texts),
@@ -124,6 +133,7 @@ final class P4kReducedParts {
     held.addAll(P4kReducedItems.PATHS);
     held.addAll(P4kReducedItemStats.PATHS);
     held.addAll(P4kReducedShips.PATHS);
+    held.addAll(P4kReducedPledges.PATHS);
     held.addAll(P4kReducedResources.PATHS);
     held.addAll(P4kReducedStarmap.PATHS);
     held.addAll(P4kReducedBlueprints.PATHS);

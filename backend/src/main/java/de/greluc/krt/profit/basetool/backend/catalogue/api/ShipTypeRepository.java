@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Lock;
@@ -189,6 +190,45 @@ public interface ShipTypeRepository
   @Modifying(flushAutomatically = true)
   @Query("UPDATE ShipType s SET s.loanerMatrixGrants = :grants WHERE s.id IN :ids")
   int changeLoanerMatrixGrants(@Param("ids") Collection<UUID> ids, @Param("grants") boolean grants);
+
+  /**
+   * Writes the pledge dataset's share of the concept mark and RSI's production stage (REQ-P4K-083),
+   * the only write of both columns.
+   *
+   * @param ids the ship types
+   * @param listed whether the dataset lists them
+   * @param status their production stage, {@code null} when unlisted or unknown
+   * @return how many rows changed
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      "UPDATE ShipType s SET s.rsiPledgeListed = :listed, s.rsiProductionStatus = :status"
+          + " WHERE s.id IN :ids")
+  int changeRsiPledge(
+      @Param("ids") Collection<UUID> ids,
+      @Param("listed") boolean listed,
+      @Param("status") @Nullable RsiProductionStatus status);
+
+  /**
+   * Lists the ship types the applied pledge dataset lists (REQ-P4K-083).
+   *
+   * @return the ids of every ship type whose {@code rsi_pledge_listed} is set
+   */
+  @Query("SELECT s.id FROM ShipType s WHERE s.rsiPledgeListed = true")
+  List<UUID> findIdsWithRsiPledgeListed();
+
+  /**
+   * Lists the ship types holding an RSI identity whose store name is one of the given lower-cased
+   * names (REQ-P4K-083, REQ-XCH-012).
+   *
+   * @param storeNames the lower-cased store names
+   * @return one pair per identity found, its lower-cased store name with its ship type
+   */
+  @Query(
+      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.RsiStoreNameMatch("
+          + " lower(i.storeName), s) FROM ShipTypeRsiIdentity i, ShipType s"
+          + " WHERE s.id = i.shipTypeId AND lower(i.storeName) IN :storeNames")
+  List<RsiStoreNameMatch> findByRsiStoreNames(@Param("storeNames") Collection<String> storeNames);
 
   /**
    * Resolution-chain step 1 (R2): match an inbound UEX vehicle DTO to an existing ship_type row via

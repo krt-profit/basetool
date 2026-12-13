@@ -54,6 +54,8 @@ import org.springframework.util.StringUtils;
  *   <li>{@code findByNameIgnoreCase} of {@code dto.name}, then of {@code dto.name_full}, each only
  *       while no other UEX vehicle carries it; a hit backfills {@code external_uuid} and {@code
  *       uex_vehicle_id} (REQ-DATA-041);
+ *   <li>the one ship type holding an RSI identity whose slug is the last path segment of {@code
+ *       dto.url_store} (REQ-P4K-083);
  *   <li>a new row stamped {@link GameItemSourceSystem#UEX_ONLY}.
  * </ol>
  *
@@ -93,6 +95,9 @@ public class UexVehicleService {
 
   /** Knows the UEX vehicle ids a ship-type merge left behind (REQ-DATA-043). */
   private final ShipTypeRedirectRepository shipTypeRedirects;
+
+  /** Finds a ship type by the RSI slug of a vehicle's store URL (REQ-P4K-083). */
+  private final ShipTypeRsiIdentityRepository rsiIdentities;
 
   private final ManufacturerRepository manufacturerRepository;
   private final ManufacturerUexCompanyRepository manufacturerAliasRepository;
@@ -215,6 +220,9 @@ public class UexVehicleService {
     }
     if (existingOpt.isEmpty()) {
       existingOpt = findByUniqueName(dto, census);
+    }
+    if (existingOpt.isEmpty()) {
+      existingOpt = findByRsiSlug(dto);
     }
     if (existingOpt.isEmpty()
         && (listings.isSecondary(dto, shipTypeRepository::findByNameIgnoreCase)
@@ -339,6 +347,22 @@ public class UexVehicleService {
       }
     }
     return Optional.empty();
+  }
+
+  /**
+   * Finds the one ship type holding an RSI identity whose slug is the vehicle's store slug
+   * (REQ-P4K-083).
+   *
+   * @param dto inbound UEX row
+   * @return the ship type, or empty when no identity or several types carry the slug
+   */
+  private Optional<ShipType> findByRsiSlug(UexVehicleDto dto) {
+    String slug = P4kShipStoreSlugCheck.storeSlug(dto.urlStore());
+    if (slug == null) {
+      return Optional.empty();
+    }
+    List<UUID> holders = rsiIdentities.findShipTypeIdsBySlug(slug);
+    return holders.size() == 1 ? shipTypeRepository.findById(holders.getFirst()) : Optional.empty();
   }
 
   /** Persistence outcome of one UEX vehicle. */

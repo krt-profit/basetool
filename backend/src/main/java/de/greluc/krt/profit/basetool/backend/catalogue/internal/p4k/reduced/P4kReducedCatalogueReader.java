@@ -59,7 +59,9 @@ import tools.jackson.databind.node.MissingNode;
  *
  * <p>The envelope is {@code {format, formatVersion, catalog}}; inside {@code catalog} a dataset is
  * an array of rows, either directly ({@code items}) or as a child of a family object ({@code
- * definitions.items}), where a child is an array or an object holding its {@code rows}.
+ * definitions.items}), where a child is an array or an object holding its {@code rows}. A top-level
+ * object holding {@code rows} itself is a dataset of its own ({@code shipStorePledges}), and an
+ * object child a part reads as a whole is one row ({@code shipStorePledges.snapshot}).
  */
 @Component
 @RequiredArgsConstructor
@@ -280,7 +282,8 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
   }
 
   /**
-   * Walks the child datasets of a family object.
+   * Walks the child datasets of a family object; a {@code rows} array is the family's own rows, and
+   * an object child the visitor reads is one row under {@code family.child}.
    *
    * @param parser the parser on the family's {@code START_OBJECT}
    * @param family the family's field name, e.g. {@code definitions}
@@ -293,10 +296,13 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
       @NotNull Visitor visitor,
       @Nullable P4kHeldBudget budget) {
     while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
-      String path = family + PATH_SEPARATOR + parser.currentName();
+      String child = parser.currentName();
+      String path = ROWS.equals(child) ? family : family + PATH_SEPARATOR + child;
       JsonToken token = parser.nextToken();
       if (token == JsonToken.START_ARRAY) {
         rows(parser, path, visitor, budget);
+      } else if (token == JsonToken.START_OBJECT && visitor.reads(path)) {
+        value(parser, path, visitor, budget);
       } else if (token == JsonToken.START_OBJECT) {
         while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
           boolean rows = ROWS.equals(parser.currentName());
@@ -341,6 +347,32 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
       }
     }
     if (counted != null) {
+      counted.close(parser);
+    }
+    visitor.finished(path);
+  }
+
+  /**
+   * Hands an object the visitor reads as a whole to it as one row, counting a held one against the
+   * budget.
+   *
+   * @param parser the parser on the object's {@code START_OBJECT}
+   * @param path the object's path
+   * @param visitor reads the object
+   * @param budget the budget of the held datasets, or {@code null}
+   */
+  private static void value(
+      @NotNull JsonParser parser,
+      @NotNull String path,
+      @NotNull Visitor visitor,
+      @Nullable P4kHeldBudget budget) {
+    P4kHeldBudget counted = budget != null && P4kReducedParts.isHeld(path) ? budget : null;
+    if (counted != null) {
+      counted.open(parser);
+    }
+    visitor.row(path, parser);
+    if (counted != null) {
+      counted.charge(parser);
       counted.close(parser);
     }
     visitor.finished(path);

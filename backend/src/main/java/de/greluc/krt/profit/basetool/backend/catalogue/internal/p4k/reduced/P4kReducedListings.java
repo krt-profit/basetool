@@ -75,7 +75,9 @@ final class P4kReducedListings {
       case STORE_SLUGS ->
           storeSlugs.add(
               new P4kShipStoreSlug(
+                  P4kReducedCells.integer(row.get("rsiId")),
                   P4kReducedCells.text(row.get("slug")),
+                  P4kReducedCells.text(row.get("storeName")),
                   P4kReducedCells.text(row.get("className")),
                   P4kReducedCells.text(row.get("shipGuid")),
                   P4kReducedCells.bool(row.get("retired"))));

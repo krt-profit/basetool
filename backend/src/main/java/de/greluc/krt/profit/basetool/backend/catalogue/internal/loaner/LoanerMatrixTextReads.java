@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeRsiIdentityRepository;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -51,6 +52,7 @@ public class LoanerMatrixTextReads {
   private final LoanerMatrixRevisionRepository revisions;
   private final LoanerMatrixRowRepository rows;
   private final ShipTypeRepository shipTypes;
+  private final ShipTypeRsiIdentityRepository rsiIdentities;
   private final LoanerPairsService pairs;
 
   /**
@@ -60,7 +62,7 @@ public class LoanerMatrixTextReads {
    */
   @Transactional(readOnly = true)
   public @NotNull LoanerMatrixTextsDto texts() {
-    LoanerTextView view = LoanerTextView.of(shipTypes.findAll());
+    LoanerTextView view = LoanerTextView.of(shipTypes.findAll(), rsiIdentities.findAll());
     List<LoanerMatrixTextDto> all =
         texts.findAllWithShipTypes().stream()
             .sorted(LoanerTextView.TEXT_ORDER)
@@ -126,7 +128,7 @@ public class LoanerMatrixTextReads {
     if (ordered.isEmpty()) {
       return List.of();
     }
-    LoanerTextView view = LoanerTextView.of(shipTypes.findAll());
+    LoanerTextView view = LoanerTextView.of(shipTypes.findAll(), rsiIdentities.findAll());
     return ordered.stream().map(view::toDto).toList();
   }
 

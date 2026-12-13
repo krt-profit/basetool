@@ -248,7 +248,7 @@ class P4kLoanerSettlementIntegrationTest {
     OrgUnit unit = erinsHullDInAUnitWithHerLoanerOutsideIt();
     LoanerCatalogueSnapshot before = settlement.beforeApply();
     inTransaction(() ->
-        assertThat(pendingRepository.note(hullC.getId(), true, UUID.randomUUID(), Instant.now()))
+        assertThat(pendingRepository.note(hullC.getId(), true, false, UUID.randomUUID(), Instant.now()))
             .isEqualTo(1));
     clearInvocations(publisher);
 
@@ -285,7 +285,7 @@ class P4kLoanerSettlementIntegrationTest {
   private UUID applyGivingHullDItsGuid() {
     UUID run = UUID.randomUUID();
     inTransaction(() -> {
-      P4kConceptMarks.GuidHolders before = conceptMarks.holders();
+      P4kConceptMarks.MarkHolders before = conceptMarks.holders();
       jdbc.update(
           "UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), hullD.getId());
       assertThat(conceptMarks.notePending(before, run, Instant.now())).isEqualTo(1);

@@ -32,7 +32,10 @@ import org.jetbrains.annotations.Nullable;
 public record P4kKindCompleteness(@Nullable String status, @Nullable String filter) {
 
   /** The status of a kind that lists every Record. */
-  private static final String COMPLETE = "complete";
+  public static final String COMPLETE = "complete";
+
+  /** The status of a kind that lists only some Records. */
+  public static final String PARTIAL = "partial";
 
   /**
    * Whether the kind is complete; any status other than {@code complete} reads as partial.

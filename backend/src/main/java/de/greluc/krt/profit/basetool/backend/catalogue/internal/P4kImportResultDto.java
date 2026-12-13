@@ -44,6 +44,8 @@ import org.jetbrains.annotations.Nullable;
  * @param resourceGroups the resource-group counts
  * @param blueprintCategories the blueprint-category counts; {@code null} in a result stored before
  *     the categories were imported
+ * @param shipPledges the pledge-dataset counts (REQ-P4K-083); {@code null} in a result stored before
+ *     the dataset was read
  * @param ingredientsResolved blueprint ingredient lines whose material or item the run resolved:
  *     the lines of the recipes the P4K delivers, and the newly linked lines of a recipe the Wiki
  *     wrote
@@ -67,6 +69,7 @@ public record P4kImportResultDto(
     @Nullable Counts shops,
     Counts resourceGroups,
     @Nullable Counts blueprintCategories,
+    @Nullable Counts shipPledges,
     int ingredientsResolved,
     @Nullable UUID runId,
     @Nullable List<Sweep> sweeps,

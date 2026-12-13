@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeRsiIdentity;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -61,12 +63,14 @@ final class LoanerTextView {
    * Reads against a snapshot of the ship types.
    *
    * @param shipTypes every ship type, manufacturers reachable
+   * @param identities the RSI identities of the ship types
    * @return the view over that snapshot
    */
-  static @NotNull LoanerTextView of(@NotNull List<ShipType> shipTypes) {
+  static @NotNull LoanerTextView of(
+      @NotNull List<ShipType> shipTypes, @NotNull Collection<ShipTypeRsiIdentity> identities) {
     return new LoanerTextView(
         shipTypes.stream().collect(Collectors.toMap(ShipType::getId, Function.identity())),
-        LoanerTextProposals.of(shipTypes));
+        LoanerTextProposals.of(shipTypes, identities));
   }
 
   /**
@@ -99,6 +103,18 @@ final class LoanerTextView {
    */
   @Nullable
   ShipType proposal(@NotNull LoanerMatrixText text) {
+    LoanerTextProposals.Proposal proposal = proposalOf(text);
+    return proposal == null ? null : proposal.shipType();
+  }
+
+  /**
+   * Proposes the ship type of an open text with where the proposal comes from.
+   *
+   * @param text the stored text; only an open one gets a proposal
+   * @return the proposal, or {@code null} for a text that is not open or finds none
+   */
+  @Nullable
+  private LoanerTextProposals.Proposal proposalOf(@NotNull LoanerMatrixText text) {
     return text.getResolution() == LoanerTextResolution.OPEN
         ? proposals.proposal(text.getKind(), text.getText())
         : null;
@@ -123,7 +139,8 @@ final class LoanerTextView {
    */
   @NotNull
   LoanerMatrixTextDto toDto(@NotNull LoanerMatrixText text) {
-    ShipType proposal = proposal(text);
+    LoanerTextProposals.Proposal found = proposalOf(text);
+    ShipType proposal = found == null ? null : found.shipType();
     List<LoanerMappedShipTypeDto> mapped =
         text.getShipTypeIds().stream()
             .map(id -> mapped(text.getKind(), id))
@@ -138,7 +155,7 @@ final class LoanerTextView {
         status(text),
         mapped,
         proposal == null ? null : mapped(text.getKind(), proposal.getId()),
-        proposal == null ? null : LoanerProposalSource.NAME_MATCH,
+        found == null ? null : found.source(),
         LoanerTextForms.flag(text, proposal));
   }
 

@@ -31,6 +31,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,15 +43,16 @@ import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
 /**
- * Makes a P4K write of ship-type GUIDs a catalogue trigger (REQ-P4K-081, REQ-HANGAR-036): a GUID
- * arriving on a ship type the loaner matrix marks makes it flight ready, one leaving makes it a
- * concept ship again, and a GUID decides whether a type may be lent. Every type whose concept mark
+ * Makes a P4K write of ship-type GUIDs and pledge-dataset marks a catalogue trigger (REQ-P4K-081,
+ * REQ-P4K-083, REQ-HANGAR-036): a GUID arriving on a ship type the loaner matrix marks makes it
+ * flight ready, one leaving makes it a concept ship again, the pledge dataset listing a type or no
+ * longer listing it moves its mark, and a GUID decides whether a type may be lent. Every type whose concept mark
  * the GUIDs moved goes to the status observers as {@link ConceptMarkCause#P4K}, and the trigger to
  * the loaner observers ({@link CatalogueTriggerEffects}).
  *
  * <p>A review resolution that attaches a GUID settles in its own transaction: {@link #before()}
  * takes the loaner-grants lock before its first ship-type write and {@link #settle} settles at its
- * end. An APPLY takes no lock for this: it notes the GUID holders at its start ({@link #holders()})
+ * end. An APPLY takes no lock for this: it notes the GUID holders and listed types at its start ({@link #holders()})
  * and the moved marks at its end ({@link #notePending}), and after its commit a follow-up takes the
  * lock and settles them ({@link #settlePending()}, {@link P4kLoanerSettlement}), so the members'
  * hangar writes never wait for the APPLY.
@@ -66,54 +68,58 @@ class P4kConceptMarks {
   private final EntityManager entityManager;
 
   /**
-   * Takes the loaner-grants lock and notes which ship types hold a P4K GUID, before a review
-   * resolution's first ship-type write.
+   * Takes the loaner-grants lock and notes which ship types hold a P4K GUID or a pledge mark, before
+   * a review resolution's first ship-type write.
    *
-   * @return the ids of the types holding one
+   * @return the types holding each
    */
   @NotNull
-  GuidHolders before() {
+  MarkHolders before() {
     grantsLock.lock();
     return holders();
   }
 
   /**
-   * Notes which ship types hold a P4K GUID, without a lock: the start of an APPLY.
+   * Notes which ship types hold a P4K GUID or a pledge mark, without a lock: the start of an APPLY.
    *
-   * @return the ids of the types holding one
+   * @return the types holding each
    */
   @NotNull
-  GuidHolders holders() {
-    return new GuidHolders(Set.copyOf(shipTypes.findIdsWithP4kUuid()));
+  MarkHolders holders() {
+    return new MarkHolders(
+        Set.copyOf(shipTypes.findIdsWithP4kUuid()),
+        Set.copyOf(shipTypes.findIdsWithRsiPledgeListed()));
   }
 
   /**
    * Settles a review resolution at its end, under the loaner-grants lock {@link #before()} took:
-   * finds the types whose concept mark the GUIDs moved and hands the trigger on.
+   * finds the types whose concept mark the write moved and hands the trigger on.
    *
-   * @param before the types that held a GUID before the write
+   * @param before the types that held a GUID or a pledge mark before the write
    * @return what the write did to the members' loaners
    */
   @NotNull
-  LoanerGrantOutcome settle(@NotNull GuidHolders before) {
+  LoanerGrantOutcome settle(@NotNull MarkHolders before) {
     return triggerEffects.settle(
         LoanerGrantTrigger.CONCEPT_MARK, ConceptMarkCause.P4K, moved(flippedSince(before)));
   }
 
   /**
-   * Notes at the end of an APPLY every type whose concept mark the APPLY's GUIDs moved, for the
-   * follow-up after its commit. A type already pending keeps the state before the earlier APPLY.
+   * Notes at the end of an APPLY every type whose concept mark the APPLY's GUIDs and pledge marks
+   * moved, for the follow-up after its commit. A type already pending keeps the state before the
+   * earlier APPLY.
    *
-   * @param before the types that held a GUID at the APPLY's start
+   * @param before the types that held a GUID or a pledge mark at the APPLY's start
    * @param runId the APPLY's run
    * @param now the APPLY's time
    * @return how many types the APPLY noted
    */
-  int notePending(@NotNull GuidHolders before, @NotNull UUID runId, @NotNull Instant now) {
+  int notePending(@NotNull MarkHolders before, @NotNull UUID runId, @NotNull Instant now) {
     int noted = 0;
     for (MovedMark mark : moved(flippedSince(before))) {
       UUID id = mark.shipType().getId();
-      noted += pending.note(id, before.ids().contains(id), runId, now);
+      Held held = before.of(id);
+      noted += pending.note(id, held.guid(), held.pledgeMark(), runId, now);
     }
     return noted;
   }
@@ -129,8 +135,11 @@ class P4kConceptMarks {
   @NotNull
   Settled settlePending() {
     List<P4kPendingConceptMark> marks = pending.findAllNewestFirst();
-    Map<UUID, Boolean> heldBefore = new HashMap<>();
-    marks.forEach(mark -> heldBefore.put(mark.getShipTypeId(), mark.isHeldP4kGuid()));
+    Map<UUID, Held> heldBefore = new HashMap<>();
+    marks.forEach(
+        mark ->
+            heldBefore.put(
+                mark.getShipTypeId(), new Held(mark.isHeldP4kGuid(), mark.isHeldPledgeMark())));
     List<MovedMark> moved = moved(heldBefore);
     if (!heldBefore.isEmpty()) {
       pending.deleteSettled(heldBefore.keySet());
@@ -141,35 +150,36 @@ class P4kConceptMarks {
   }
 
   /**
-   * Finds the types whose GUID a write gave or took, each with whether it held one before.
+   * Finds the types whose GUID or pledge mark a write gave or took, each with what it held before.
    *
-   * @param before the types that held a GUID before the write
-   * @return whether each flipped type held a GUID before, by type
+   * @param before the types that held a GUID or a pledge mark before the write
+   * @return what each flipped type held before, by type
    */
   @NotNull
-  private Map<UUID, Boolean> flippedSince(@NotNull GuidHolders before) {
+  private Map<UUID, Held> flippedSince(@NotNull MarkHolders before) {
     entityManager.flush();
-    Set<UUID> now = Set.copyOf(shipTypes.findIdsWithP4kUuid());
-    Map<UUID, Boolean> flipped = new HashMap<>();
-    now.stream().filter(id -> !before.ids().contains(id)).forEach(id -> flipped.put(id, false));
-    before.ids().stream().filter(id -> !now.contains(id)).forEach(id -> flipped.put(id, true));
+    MarkHolders now = holders();
+    Map<UUID, Held> flipped = new HashMap<>();
+    for (UUID id : before.differences(now)) {
+      flipped.put(id, before.of(id));
+    }
     return flipped;
   }
 
   /**
-   * Picks the types whose concept mark differs from the one they had with their earlier GUID, read
-   * fresh, in name order.
+   * Picks the types whose concept mark differs from the one they had with their earlier GUID and
+   * pledge mark, read fresh, in name order.
    *
-   * @param heldBefore whether each type held a GUID before, by type
+   * @param heldBefore what each type held before, by type
    * @return the moved marks
    */
   @NotNull
-  private List<MovedMark> moved(@NotNull Map<UUID, Boolean> heldBefore) {
+  private List<MovedMark> moved(@NotNull Map<UUID, Held> heldBefore) {
     List<MovedMark> moved = new ArrayList<>();
     for (ShipType shipType : shipTypes.findAllById(heldBefore.keySet())) {
       entityManager.refresh(shipType);
       ShipTypeStatus from =
-          statusWithGuid(shipType, Boolean.TRUE.equals(heldBefore.get(shipType.getId())));
+          statusBefore(shipType, heldBefore.getOrDefault(shipType.getId(), Held.NONE));
       if (from.isConceptShip() != ConceptShips.isConceptShip(shipType)) {
         moved.add(new MovedMark(shipType, from));
       }
@@ -180,38 +190,95 @@ class P4kConceptMarks {
   }
 
   /**
-   * Returns the status a ship type had while it held a GUID or not, its override and matrix mark as
-   * they stand.
+   * Returns the status a ship type had with what it held before, its override, matrix mark and
+   * production stage as they stand.
    *
    * @param shipType the ship type, read fresh
-   * @param heldGuid whether it held a GUID
+   * @param held what it held before
    * @return its status then
    */
   @NotNull
-  private static ShipTypeStatus statusWithGuid(@NotNull ShipType shipType, boolean heldGuid) {
+  private static ShipTypeStatus statusBefore(@NotNull ShipType shipType, @NotNull Held held) {
     boolean concept =
-        shipType.getConceptOverride().resolve(shipType.isLoanerMatrixGrants() && !heldGuid);
+        shipType
+            .getConceptOverride()
+            .resolve(
+                ConceptShips.markOf(shipType.isLoanerMatrixGrants(), held.guid(), held.pledgeMark()));
     if (concept) {
-      return ShipTypeStatus.CONCEPT_SHIP;
+      return ConceptShips.conceptStatus(held.pledgeMark(), shipType.getRsiProductionStatus());
     }
-    return heldGuid ? ShipTypeStatus.FLIGHT_READY : ShipTypeStatus.NOT_IN_GAME;
+    return held.guid() ? ShipTypeStatus.FLIGHT_READY : ShipTypeStatus.NOT_IN_GAME;
   }
 
   /**
-   * The ship types that held a P4K GUID before a write.
+   * The ship types that held a P4K GUID or a pledge mark before a write.
    *
-   * @param ids their ids
+   * @param guids the types holding a P4K GUID
+   * @param pledgeMarks the types the pledge dataset listed
    */
-  record GuidHolders(@NotNull @Unmodifiable Set<UUID> ids) {
+  record MarkHolders(
+      @NotNull @Unmodifiable Set<UUID> guids, @NotNull @Unmodifiable Set<UUID> pledgeMarks) {
 
     /**
      * Copies the ids so the note stays immutable.
      *
-     * @param ids their ids
+     * @param guids the types holding a P4K GUID
+     * @param pledgeMarks the types the pledge dataset listed
      */
-    GuidHolders {
-      ids = Set.copyOf(ids);
+    MarkHolders {
+      guids = Set.copyOf(guids);
+      pledgeMarks = Set.copyOf(pledgeMarks);
     }
+
+    /**
+     * Returns what one type held.
+     *
+     * @param id the type
+     * @return its GUID and pledge mark
+     */
+    @NotNull
+    Held of(@NotNull UUID id) {
+      return new Held(guids.contains(id), pledgeMarks.contains(id));
+    }
+
+    /**
+     * Returns the types whose GUID or pledge mark differs between this note and a later one.
+     *
+     * @param later the later note
+     * @return the ids of the flipped types
+     */
+    @NotNull
+    Set<UUID> differences(@NotNull MarkHolders later) {
+      Set<UUID> flipped = new HashSet<>();
+      symmetricDifference(guids, later.guids(), flipped);
+      symmetricDifference(pledgeMarks, later.pledgeMarks(), flipped);
+      return flipped;
+    }
+
+    /**
+     * Adds the members of exactly one of two sets.
+     *
+     * @param first one set
+     * @param second the other
+     * @param into receives the members
+     */
+    private static void symmetricDifference(
+        @NotNull Set<UUID> first, @NotNull Set<UUID> second, @NotNull Set<UUID> into) {
+      first.stream().filter(id -> !second.contains(id)).forEach(into::add);
+      second.stream().filter(id -> !first.contains(id)).forEach(into::add);
+    }
+  }
+
+  /**
+   * What one ship type held before a write.
+   *
+   * @param guid whether it held a P4K GUID
+   * @param pledgeMark whether the pledge dataset listed it
+   */
+  record Held(boolean guid, boolean pledgeMark) {
+
+    /** A type that held neither. */
+    static final Held NONE = new Held(false, false);
   }
 
   /**

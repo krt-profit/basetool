@@ -78,6 +78,7 @@ public class P4kShipReconciler {
   private final P4kRunResolvedCases resolvedCases;
   private final P4kSeededShipRetirement seededRetirement;
   private final P4kShipTwins twins;
+  private final ShipTypeRsiIdentityRepository rsiIdentities;
 
   /**
    * Reconciles every ship, then the variant groups and the store slugs; the manufacturers must be
@@ -132,7 +133,12 @@ public class P4kShipReconciler {
     if (!repairRows.isEmpty()) {
       aliased.replaceAll((_, matches) -> withoutRows(matches, repairRows));
     }
-    P4kShipCoverage coverage = P4kShipCoverage.of(catalogue.ships(), p4kUuid, name);
+    P4kShipCoverage coverage =
+        P4kShipCoverage.of(
+            catalogue.ships(),
+            p4kUuid,
+            name,
+            P4kShipRsiBinding.of(catalogue.shipStoreSlugs(), rsiIdentities.findAll(), stored));
     P4kRowMatcher<ShipType> matcher =
         new P4kRowMatcher<>(
             P4kKind.SHIP,
@@ -142,7 +148,7 @@ public class P4kShipReconciler {
             "external_uuid",
             className -> P4kShipClassAliases.classMatches(rows, aliased, className),
             rows::byName,
-            row -> row.getSourceSystems() == GameItemSourceSystem.P4K,
+            ShipType::isP4kSeeded,
             coverage);
     Set<UUID> bases =
         repairs.stream()

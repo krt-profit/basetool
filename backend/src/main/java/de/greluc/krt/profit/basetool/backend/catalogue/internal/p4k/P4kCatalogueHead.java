@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
@@ -56,6 +57,24 @@ public record P4kCatalogueHead(
         completeness.entrySet().stream()
             .filter(e -> e.getKey() != null && e.getValue() != null)
             .collect(Collectors.toUnmodifiableMap(Map.Entry::getKey, Map.Entry::getValue));
+  }
+
+  /**
+   * Returns this head with the completeness of one more kind, which the file states in its own
+   * dataset rather than in its completeness rows.
+   *
+   * @param kind the kind
+   * @param complete whether the kind is complete
+   * @return the head with the kind's entry set
+   */
+  @NotNull
+  public P4kCatalogueHead withCompleteness(@NotNull P4kKind kind, boolean complete) {
+    Map<String, P4kKindCompleteness> entries = new HashMap<>(completeness);
+    entries.put(
+        kind.getCatalogueField(),
+        new P4kKindCompleteness(
+            complete ? P4kKindCompleteness.COMPLETE : P4kKindCompleteness.PARTIAL, null));
+    return new P4kCatalogueHead(format, source, entries, exportComplete);
   }
 
   /**

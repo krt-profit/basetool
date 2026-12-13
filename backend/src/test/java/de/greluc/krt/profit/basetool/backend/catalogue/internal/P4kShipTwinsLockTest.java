@@ -43,12 +43,13 @@ class P4kShipTwinsLockTest {
 
   @Mock private ShipTypeMergeService merges;
   @Mock private LoanerGrantsLock grantsLock;
+  @Mock private ShipTypeRsiIdentityRepository rsiIdentities;
 
   private P4kShipTwins twins;
 
   @BeforeEach
   void setUp() {
-    twins = new P4kShipTwins(merges, grantsLock);
+    twins = new P4kShipTwins(merges, grantsLock, rsiIdentities);
   }
 
   @Test

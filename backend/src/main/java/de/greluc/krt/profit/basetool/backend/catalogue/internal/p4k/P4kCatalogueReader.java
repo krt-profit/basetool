@@ -172,6 +172,7 @@ public class P4kCatalogueReader implements P4kCatalogueFormatReader {
           listOf(kinds, P4kKind.STARMAP_OBJECT, P4kStarmapObjectDto.class),
           listOf(kinds, P4kKind.SHOP, P4kShopDto.class),
           storeSlugs,
+          P4kShipStorePledges.ABSENT,
           paints,
           listOf(kinds, P4kKind.RESOURCE_GROUP, P4kResourceGroupDto.class),
           resourceTypes,
@@ -289,15 +290,15 @@ public class P4kCatalogueReader implements P4kCatalogueFormatReader {
   }
 
   /**
-   * Returns the kind a top-level field holds.
+   * Returns the kind a top-level field holds; this format carries no pledge dataset.
    *
    * @param field the field name
-   * @return the kind, or {@code null} for a kind the import does not read
+   * @return the kind, or {@code null} for a kind the import does not read from this format
    */
   @Nullable
   private static P4kKind kindOf(@Nullable String field) {
     for (P4kKind kind : P4kKind.values()) {
-      if (kind.getCatalogueField().equals(field)) {
+      if (kind != P4kKind.SHIP_PLEDGE && kind.getCatalogueField().equals(field)) {
         return kind;
       }
     }
@@ -338,6 +339,7 @@ public class P4kCatalogueReader implements P4kCatalogueFormatReader {
       case SHOP -> P4kShopDto.class;
       case RESOURCE_GROUP -> P4kResourceGroupDto.class;
       case BLUEPRINT_CATEGORY -> P4kBlueprintCategoryDto.class;
+      case SHIP_PLEDGE -> P4kShipStorePledge.class;
     };
   }
 

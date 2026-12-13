@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -41,7 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * Decides whether a stored ship type already stands for a catalogue ship of another GUID
  * (REQ-P4K-050): both carry the same in-game name, and the ship is either a variant of the group
  * the stored ship type's GUID belongs to, or a ship no player owns. Such a ship needs neither a row
- * of its own nor a review case.
+ * of its own nor a review case. It also gives the match the row an RSI identity bound to a record's
+ * GUID names (REQ-P4K-083).
  */
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class P4kShipCoverage implements P4kMatchRules<ShipType> {
@@ -59,19 +61,24 @@ final class P4kShipCoverage implements P4kMatchRules<ShipType> {
   /** Reads the name a ship type holds within the run. */
   @NotNull private final Function<ShipType, String> name;
 
+  /** The rows the RSI identities bound to a GUID name. */
+  @NotNull private final P4kShipRsiBinding rsiBinding;
+
   /**
    * Indexes the catalogue's ships.
    *
    * @param ships the catalogue's ships
    * @param p4kUuid reads the P4K GUID a ship type holds within the run
    * @param name reads the name a ship type holds within the run
+   * @param rsiBinding the rows the RSI identities bound to a GUID name
    * @return the coverage rule over them
    */
   @NotNull
   static P4kShipCoverage of(
       @NotNull List<P4kShipDto> ships,
       @NotNull Function<ShipType, UUID> p4kUuid,
-      @NotNull Function<ShipType, String> name) {
+      @NotNull Function<ShipType, String> name,
+      @NotNull P4kShipRsiBinding rsiBinding) {
     Map<UUID, P4kShipDto> records = new HashMap<>();
     for (P4kShipDto ship : ships) {
       UUID guid = ship.parsedGuid();
@@ -79,7 +86,13 @@ final class P4kShipCoverage implements P4kMatchRules<ShipType> {
         records.putIfAbsent(guid, ship);
       }
     }
-    return new P4kShipCoverage(records, p4kUuid, name);
+    return new P4kShipCoverage(records, p4kUuid, name, rsiBinding);
+  }
+
+  @Override
+  @NotNull
+  public Optional<ShipType> rsiBound(@NotNull UUID guid) {
+    return rsiBinding.rowBoundTo(guid);
   }
 
   /**

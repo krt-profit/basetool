@@ -62,6 +62,9 @@ public final class P4kImportReport {
   /** The ship links of the listed paints. */
   private int paintLinks;
 
+  /** The field a pledge mark's report row names (REQ-P4K-083). */
+  static final String PLEDGE_LISTED_FIELD = "rsiPledgeListed";
+
   /** The report rows, in the order the run found them. */
   private final List<P4kImportChange> changes = new ArrayList<>();
 
@@ -327,6 +330,45 @@ public final class P4kImportReport {
     add(change);
   }
 
+  /**
+   * Records a write of the pledge dataset or a {@code shipStoreSlugs} binding onto a ship type
+   * (REQ-P4K-083), with the key a dataset entry found the row by.
+   *
+   * @param entry the entry or binding, as a pledge record
+   * @param key the key that found the row, {@code null} for a binding or a created row
+   * @param field the fact written
+   * @param oldValue the value before the run, or {@code null}
+   * @param newValue the value written, or {@code null}
+   */
+  public void pledgeChanged(
+      @NotNull P4kRecord entry,
+      @Nullable P4kPledgeMatchKey key,
+      @NotNull String field,
+      @Nullable String oldValue,
+      @Nullable String newValue) {
+    P4kImportChange change = row(P4kKind.SHIP_PLEDGE, entry, P4kChangeType.CHANGED);
+    change.setMatchKey(key);
+    change.setFieldName(field);
+    change.setOldValue(shorten(oldValue));
+    change.setNewValue(shorten(newValue));
+    add(change);
+  }
+
+  /**
+   * Records a ship type the complete pledge dataset no longer lists (REQ-P4K-083): {@code VANISHED}
+   * once for a type the dataset created that no source lists any more, else the mark's removal.
+   *
+   * @param entry the type's RSI identity, as a pledge record
+   * @param vanished whether no source lists the type any more
+   */
+  public void pledgeLeft(@NotNull P4kRecord entry, boolean vanished) {
+    if (vanished) {
+      tally(P4kKind.SHIP_PLEDGE).vanished++;
+      add(row(P4kKind.SHIP_PLEDGE, entry, P4kChangeType.VANISHED));
+    } else {
+      pledgeChanged(entry, null, PLEDGE_LISTED_FIELD, "true", "false");
+    }
+  }
   /**
    * Records a ship loadout that was not read in full (REQ-P4K-040).
    *
