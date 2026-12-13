@@ -119,6 +119,31 @@ public class StarmapObject extends AbstractEntity<UUID> implements P4kKeyedRow {
   @GameText
   private String nameDe;
 
+  /** How many storage slots the game registers for the object (REQ-P4K-083), or {@code null}. */
+  @Column(name = "storage_slots")
+  @Nullable
+  private Integer storageSlots;
+
+  /** Whether the game lists the registered storage to the player, {@code null} when unstated. */
+  @Column(name = "storage_visible_to_player")
+  @Nullable
+  private Boolean storageVisibleToPlayer;
+
+  /** Whether the registered storage is a lawful one, {@code null} when unstated. */
+  @Column(name = "storage_lawful")
+  @Nullable
+  private Boolean storageLawful;
+
+  /** Whether the registered storage holds impounded goods, {@code null} when unstated. */
+  @Column(name = "storage_impound_location")
+  @Nullable
+  private Boolean storageImpoundLocation;
+
+  /** The object whose storage this one uses (REQ-P4K-083), or {@code null}. */
+  @Column(name = "storage_inventory_id")
+  @Nullable
+  private UUID storageInventoryId;
+
   /** An admin's explicit visibility, winning over the rule (REQ-P4K-038), or {@code null}. */
   @Enumerated(EnumType.STRING)
   @Column(name = "visibility_override", length = 8)

@@ -111,7 +111,9 @@ class AdminStarmapControllerMvcTest {
         override,
         !"HIDDEN".equals(override),
         false,
-        storagePlaceId);
+        storagePlaceId,
+        null,
+        null);
   }
 
   @Test

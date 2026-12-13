@@ -113078,6 +113078,12 @@
           "starSystem" : {
             "type" : "string"
           },
+          "storage" : {
+            "$ref" : "#/components/schemas/StarmapStorageDto"
+          },
+          "storageInventory" : {
+            "$ref" : "#/components/schemas/StarmapObjectRefDto"
+          },
           "storagePlaceId" : {
             "type" : "string",
             "format" : "uuid"
@@ -113095,6 +113101,24 @@
           },
           "visible" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "StarmapObjectRefDto" : {
+        "type" : "object",
+        "properties" : {
+          "className" : {
+            "type" : "string"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
           }
         }
       },
@@ -113128,6 +113152,24 @@
           "starmapObjectId" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }
+      },
+      "StarmapStorageDto" : {
+        "type" : "object",
+        "properties" : {
+          "impoundLocation" : {
+            "type" : "boolean"
+          },
+          "lawful" : {
+            "type" : "boolean"
+          },
+          "slots" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "visibleToPlayer" : {
+            "type" : "boolean"
           }
         }
       },

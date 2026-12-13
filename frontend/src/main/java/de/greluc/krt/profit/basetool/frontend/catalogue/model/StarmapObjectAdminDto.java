@@ -43,6 +43,8 @@ import java.util.UUID;
  * @param visible whether the object is visible after rule and override
  * @param retired whether the last import no longer carried the object
  * @param storagePlaceId the storage place created on the object, or {@code null}
+ * @param storage the player storage the game registers for the object, or {@code null} for none
+ * @param storageInventory the object whose storage this one uses, or {@code null}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror
@@ -61,4 +63,6 @@ public record StarmapObjectAdminDto(
     @BackendEnumAsString String visibilityOverride,
     boolean visible,
     boolean retired,
-    UUID storagePlaceId) {}
+    UUID storagePlaceId,
+    StarmapStorageDto storage,
+    StarmapObjectRefDto storageInventory) {}

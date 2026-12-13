@@ -38,8 +38,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The synchronous upload gate accepts only a complete LIVE export of the reduced Basetool catalogue
- * of p4kx 0.5.1 or later that names its Build, within the two size limits (REQ-P4K-001,
- * REQ-P4K-002).
+ * of p4kx 0.5.1 or later that names its Build, within its size limits and the loadout row limit
+ * (REQ-P4K-001, REQ-P4K-002).
  */
 class P4kUploadGateTest {
 
@@ -48,6 +48,9 @@ class P4kUploadGateTest {
 
   /** A held limit the fixtures stay below. */
   private static final long HELD_LIMIT = 256_000_000L;
+
+  /** A loadout row limit far above the reduced fixture's largest loadout row. */
+  private static final int ROW_LIMIT = 100_000;
 
   /** The dataset of the p4kx 0.5.1 profile whose path in {@code exportHealth.scope} marks it. */
   private static final String PROFILE_DATASET = "placements.locationInventories";
@@ -62,11 +65,16 @@ class P4kUploadGateTest {
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
   @NotNull
-  private P4kUploadGate gate(long decompressedLimit, long heldLimit) {
+  private P4kUploadGate gate(long decompressedLimit, long heldLimit, long loadoutRowLimit) {
     return new P4kUploadGate(
         P4kTestCatalogues.reader(),
-        new P4kImportProperties(decompressedLimit, heldLimit),
+        new P4kImportProperties(decompressedLimit, heldLimit, loadoutRowLimit),
         new P4kRejections(meters));
+  }
+
+  @NotNull
+  private P4kUploadGate gate(long decompressedLimit, long heldLimit) {
+    return gate(decompressedLimit, heldLimit, P4kTestCatalogues.LOADOUT_ROW_LIMIT);
   }
 
   @NotNull
@@ -107,6 +115,11 @@ class P4kUploadGateTest {
   @NotNull
   private static ObjectNode exportHealth(@NotNull ObjectNode root) {
     return (ObjectNode) P4kReducedRecords.catalog(root).get("exportHealth");
+  }
+
+  @NotNull
+  private static ArrayNode loadouts(@NotNull ObjectNode root) {
+    return (ArrayNode) P4kReducedRecords.catalog(root).get("loadouts");
   }
 
   @Test
@@ -306,5 +319,51 @@ class P4kUploadGateTest {
                 .check(P4kTestCatalogues.bytes(root))
                 .getUploadedBytes())
         .isGreaterThan(tailLength);
+  }
+
+  @Test
+  void aLoadoutRowAboveTheRowLimit_isRefusedAsTooLarge() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) loadouts(root).get(0)).put("padding", "L".repeat(ROW_LIMIT));
+    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.bytes(root));
+
+    assertRefused(
+        gate(DECOMPRESSED_LIMIT, HELD_LIMIT, ROW_LIMIT), zstd, P4kRejectionReason.TOO_LARGE);
+  }
+
+  @Test
+  void aStringAsTheLastLoadoutRow_countsInFull() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    loadouts(root).add("L".repeat(ROW_LIMIT));
+
+    assertRefused(
+        gate(DECOMPRESSED_LIMIT, HELD_LIMIT, ROW_LIMIT),
+        P4kTestCatalogues.bytes(root),
+        P4kRejectionReason.TOO_LARGE);
+  }
+
+  @Test
+  void loadoutRowsBelowTheRowLimit_passTheGate_whateverTheirTotal() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ArrayNode loadouts = loadouts(root);
+    ObjectNode row = ((ObjectNode) loadouts.get(0).deepCopy()).put("padding", "L".repeat(50_000));
+    for (int copy = 0; copy < 50; copy++) {
+      loadouts.add(row.deepCopy());
+    }
+    byte[] plain = P4kTestCatalogues.bytes(root);
+
+    assertThat(plain.length).isGreaterThan(20 * ROW_LIMIT);
+    assertThat(gate(DECOMPRESSED_LIMIT, HELD_LIMIT, ROW_LIMIT).check(plain).getUploadedBytes())
+        .isEqualTo(plain.length);
+  }
+
+  @Test
+  void aLoadoutRowAsLargeAsTheLargestOfTheLiveExport_passesTheDefaultLimit() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) loadouts(root).get(0))
+        .put("padding", "L".repeat(P4kTestCatalogues.LARGEST_LIVE_LOADOUT_ROW_BYTES));
+    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.bytes(root));
+
+    assertThat(gate().check(zstd).getUploadedBytes()).isEqualTo(zstd.length);
   }
 }
