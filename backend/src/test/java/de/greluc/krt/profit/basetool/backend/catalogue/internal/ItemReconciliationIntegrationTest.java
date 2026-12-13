@@ -81,6 +81,60 @@ class ItemReconciliationIntegrationTest {
   }
 
   @Test
+  void theRetiredItemsFireModes_moveToASurvivorWithoutAny_withTheirOrigin_andAreArchived() {
+    Pair pair = pair();
+    UUID first = mode(pair.retired(), 0, 385);
+    UUID second = mode(pair.retired(), 1, 200);
+
+    GameItem canonical = items.findById(pair.canonical()).orElseThrow();
+    reconciliation.mergeExisting(canonical, pair.retired(), UUID.randomUUID(), evidence());
+    entityManager.clear();
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT id FROM game_item_weapon_mode WHERE game_item_id = ? ORDER BY position",
+                UUID.class,
+                pair.canonical()))
+        .containsExactly(first, second);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT p4k_value_origin FROM game_item_weapon_mode WHERE game_item_id = ?",
+                String.class,
+                pair.canonical()))
+        .containsOnly("UNENCRYPTED");
+    JsonNode archive = archive(pair.retired());
+    assertThat(archive.path("retiredWeaponModes")).hasSize(2);
+    assertThat(archive.path("retiredWeaponModes").get(0).path("fire_rate").asDouble())
+        .isEqualTo(385d);
+    assertThat(archive.path("survivingWeaponModes").isArray()).isTrue();
+    assertThat(archive.path("survivingWeaponModes")).isEmpty();
+  }
+
+  @Test
+  void aSurvivorWithFireModes_keepsItsOwn_andTheRetiredOnesAreArchivedOnly() {
+    Pair pair = pair();
+    mode(pair.retired(), 0, 385);
+    UUID kept = mode(pair.canonical(), 0, 600);
+
+    GameItem canonical = items.findById(pair.canonical()).orElseThrow();
+    reconciliation.mergeExisting(canonical, pair.retired(), UUID.randomUUID(), evidence());
+    entityManager.clear();
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT id FROM game_item_weapon_mode WHERE game_item_id IN (?, ?)",
+                UUID.class,
+                pair.canonical(),
+                pair.retired()))
+        .containsExactly(kept);
+    JsonNode archive = archive(pair.retired());
+    assertThat(archive.path("retiredWeaponModes").get(0).path("fire_rate").asDouble())
+        .isEqualTo(385d);
+    assertThat(archive.path("survivingWeaponModes").get(0).path("fire_rate").asDouble())
+        .isEqualTo(600d);
+  }
+
+  @Test
   void everyReferenceSurvivesAndBothSourceStatesRemainArchived() {
     Pair pair = pair();
     jdbc.update(
@@ -643,6 +697,7 @@ class ItemReconciliationIntegrationTest {
             "game_item_price.game_item_id",
             "game_item_stat.game_item_id",
             "game_item_default_mount.game_item_id",
+            "game_item_weapon_mode.game_item_id",
             "personal_blueprint.output_item_id",
             "default_blueprint.output_item_id",
             "blueprint_external_alias.output_item_id",
@@ -763,6 +818,24 @@ class ItemReconciliationIntegrationTest {
         item,
         value,
         source);
+  }
+
+  private UUID mode(UUID item, int position, double fireRate) {
+    return insert(
+        "INSERT INTO game_item_weapon_mode (id, game_item_id, position, mode_index, mode_kind,"
+            + " ammunition_role, pellets, damage_per_pellet, fire_rate, p4k_value_origin)"
+            + " VALUES (?, ?, ?, 0, 'CONDITIONAL', 'PRIMARY', 1, 50, ?, 'UNENCRYPTED')",
+        item,
+        position,
+        fireRate);
+  }
+
+  private JsonNode archive(UUID retired) {
+    return mapper.readTree(
+        jdbc.queryForObject(
+            "SELECT retired_snapshot::text FROM game_item_redirect WHERE id = ?",
+            String.class,
+            retired));
   }
 
   private UUID insert(String sql, Object... values) {

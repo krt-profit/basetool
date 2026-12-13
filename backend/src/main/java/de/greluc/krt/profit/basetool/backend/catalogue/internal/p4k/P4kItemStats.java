@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import java.util.List;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -74,10 +76,35 @@ public record P4kItemStats(
   /**
    * The weapon block.
    *
-   * @param fireActions the fire modes in stored order
+   * @param fireActions the fire actions of the fire modes in stored order, a composite mode's
+   *     children in its place
    * @param ammo the ammunition the magazine links to
+   * @param fireModes the base values per fire mode and ammunition in list order (ADR-0449), or
+   *     {@code null} when the catalogue holds no fire mode
    */
-  public record Weapon(@Nullable List<FireAction> fireActions, @Nullable Ammo ammo) {}
+  public record Weapon(
+      @Nullable List<FireAction> fireActions,
+      @Nullable Ammo ammo,
+      @Nullable List<FireMode> fireModes) {}
+
+  /**
+   * The base values of one fire mode and ammunition.
+   *
+   * @param modeIndex the fire mode's slot in the weapon's fire actions, counted from zero
+   * @param kind the kind of the fire mode
+   * @param ammunitionRole the role of the ammunition, or {@code null} when none is named
+   * @param pellets the projectiles one discharge fires, or {@code null} when unstated
+   * @param damagePerPellet the damage of one projectile summed over its damage types, or {@code
+   *     null} when unstated
+   * @param fireRate the discharges per minute, or {@code null} when unstated
+   */
+  public record FireMode(
+      int modeIndex,
+      @NotNull WeaponFireModeKind kind,
+      @Nullable WeaponAmmunitionRole ammunitionRole,
+      @Nullable Integer pellets,
+      @Nullable Double damagePerPellet,
+      @Nullable Double fireRate) {}
 
   /**
    * One fire mode.
