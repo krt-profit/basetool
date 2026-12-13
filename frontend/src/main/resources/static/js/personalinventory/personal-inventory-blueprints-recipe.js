@@ -12,6 +12,11 @@ import {
     indexBaseStats,
     isAdditive,
 } from '/js/personalinventory/personal-inventory-blueprint-stats.js';
+import {
+    modeStatOf,
+    modesStateValue,
+    renderWeaponModeLines,
+} from '/js/personalinventory/personal-inventory-blueprint-weapon-modes.js';
 
 /** @type {HTMLElement | null} */
 let mdEl = null;
@@ -70,6 +75,18 @@ let activeRow = null;
  * @property {HTMLElement} out the value output
  * @property {BpStatBase | null} base the crafted item's base value of the stat, null when unknown
  * @property {HTMLElement | null} factorOut the factor beside the value, null without a base value
+ */
+
+/**
+ * @typedef {object} StatBasis
+ * @property {Map<string, BpStatBase>} byKey the crafted item's stat base values per property key
+ * @property {ApiDto<'BlueprintWeaponModeDto'>[]} modes the crafted weapon's fire-mode entries
+ */
+
+/**
+ * @typedef {object} ModeDriver
+ * @property {'damage' | 'fireRate'} stat the fire-mode value the modifier scales
+ * @property {BpRecipeModifier} modifier the modifier
  */
 
 const recipeCache = new Map();
@@ -451,13 +468,17 @@ function renderRecipe(recipe) {
 
     if (groups.length > 0) {
         const pane = recipeEl;
-        const baseByKey = indexBaseStats(recipe.baseStats);
+        /** @type {StatBasis} */
+        const basis = {
+            byKey: indexBaseStats(recipe.baseStats),
+            modes: recipe.weaponModes || [],
+        };
         const recipeModifiers = recipe.recipeModifiers || [];
         if (recipeModifiers.length > 0) {
-            pane.appendChild(renderRecipeWideBlock(recipeModifiers, baseByKey));
+            pane.appendChild(renderRecipeWideBlock(recipeModifiers, basis));
         }
         groups.forEach((g, idx) => {
-            pane.appendChild(renderQualityBlock(g, idx, baseByKey));
+            pane.appendChild(renderQualityBlock(g, idx, basis));
         });
     } else {
         const block = el('div', 'quality-block');
@@ -476,10 +497,10 @@ function renderRecipe(recipe) {
  *
  * @param {BpRecipeGroup} group the requirement group
  * @param {number} groupIndex the group's position, matching the craftability groups
- * @param {Map<string, BpStatBase>} baseByKey the crafted item's stat base values per property key
+ * @param {StatBasis} basis the crafted item's base values
  * @returns {HTMLElement} the quality block
  */
-function renderQualityBlock(group, groupIndex, baseByKey) {
+function renderQualityBlock(group, groupIndex, basis) {
     const block = el('div', 'quality-block');
     const slot = group.name || group.groupKey;
     if (slot) {
@@ -505,7 +526,7 @@ function renderQualityBlock(group, groupIndex, baseByKey) {
         slotQuality(groupIndex),
         krtI18nText(i18n().qualityAria, 'krtBlueprintsRecipeI18n.qualityAria') +
             (firstIngredientName ? ` ${firstIngredientName}` : ''),
-        baseByKey,
+        basis,
     );
     return block;
 }
@@ -515,10 +536,10 @@ function renderQualityBlock(group, groupIndex, baseByKey) {
  * slider; no slot's craftability quality presets it.
  *
  * @param {BpRecipeModifier[]} modifiers the recipe-wide modifiers
- * @param {Map<string, BpStatBase>} baseByKey the crafted item's stat base values per property key
+ * @param {StatBasis} basis the crafted item's base values
  * @returns {HTMLElement} the quality block
  */
-function renderRecipeWideBlock(modifiers, baseByKey) {
+function renderRecipeWideBlock(modifiers, basis) {
     const block = el('div', 'quality-block');
     block.setAttribute('data-testid', 'bp-recipe-wide');
     const label = krtI18nText(i18n().recipeWide, 'krtBlueprintsRecipeI18n.recipeWide');
@@ -537,7 +558,7 @@ function renderRecipeWideBlock(modifiers, baseByKey) {
         modifiers,
         null,
         `${krtI18nText(i18n().qualityAria, 'krtBlueprintsRecipeI18n.qualityAria')} ${label}`,
-        baseByKey,
+        basis,
     );
     return block;
 }
@@ -559,17 +580,18 @@ function slotQuality(groupIndex) {
 }
 
 /**
- * Appends a block's stat chips and, for modifiers with a quality band, the quality slider that
- * drives them.
+ * Appends a block's stat chips, for modifiers with a quality band the quality slider that drives
+ * them, and for a weapon's damage or fire rate stated per fire mode the lines of its entries
+ * (REQ-INV-069): their chip then shows the change alone.
  *
  * @param {HTMLElement} block the quality block
  * @param {BpRecipeModifier[]} mods the modifiers
  * @param {number | null} quality the slider's preset quality, null for the band's top
  * @param {string} ariaLabel the slider's accessible name
- * @param {Map<string, BpStatBase>} baseByKey the crafted item's stat base values per property key
+ * @param {StatBasis} basis the crafted item's base values
  * @returns {void}
  */
-function appendModifierAffects(block, mods, quality, ariaLabel, baseByKey) {
+function appendModifierAffects(block, mods, quality, ariaLabel, basis) {
     const banded = mods.filter((m) => {
         return (
             m.effectiveQualityMin != null &&
@@ -589,12 +611,19 @@ function appendModifierAffects(block, mods, quality, ariaLabel, baseByKey) {
 
     /** @type {StatChip[]} */
     const chips = [];
+    /** @type {ModeDriver[]} */
+    const drivers = [];
     mods.forEach((m) => {
         const chip = el('span', 'chip');
         chip.appendChild(el('span', null, `${m.label || m.propertyKey || ''} `));
         const valueOut = el('output', null, '?');
         chip.appendChild(valueOut);
-        const base = (m.propertyKey && baseByKey.get(m.propertyKey)) || null;
+        const stat = modeStatOf(m.propertyKey);
+        const perMode = stat != null && modesStateValue(basis.modes, stat);
+        if (stat != null && perMode && !drivers.some((d) => d.stat === stat)) {
+            drivers.push({ stat, modifier: m });
+        }
+        const base = (!perMode && m.propertyKey && basis.byKey.get(m.propertyKey)) || null;
         /** @type {HTMLElement | null} */
         let factorOut = null;
         if (base) {
@@ -625,6 +654,32 @@ function appendModifierAffects(block, mods, quality, ariaLabel, baseByKey) {
         chips.push({ modifier: m, out: valueOut, base, factorOut });
         affects.appendChild(chip);
     });
+
+    const modeLines =
+        drivers.length > 0
+            ? renderWeaponModeLines(
+                  basis.modes,
+                  /** @type {const} */ (['damage', 'fireRate']).filter((stat) =>
+                      drivers.some((d) => d.stat === stat),
+                  ),
+                  i18n(),
+                  document.documentElement.lang,
+                  statUnitLabels().ROUNDS_PER_MINUTE,
+              )
+            : null;
+    /**
+     * Writes the fire-mode entries' values at each driving modifier's value.
+     *
+     * @param {(m: BpRecipeModifier) => number | null | undefined} factorOf the modifier value
+     * @returns {void}
+     */
+    const showModes = (factorOf) => {
+        if (modeLines) {
+            drivers.forEach((d) => {
+                modeLines.show(d.stat, factorOf(d.modifier), isAdditive(d.modifier));
+            });
+        }
+    };
 
     if (banded.length > 0) {
         const qmin = Math.min.apply(
@@ -687,6 +742,7 @@ function appendModifierAffects(block, mods, quality, ariaLabel, baseByKey) {
             chips.forEach((c) => {
                 showChipValue(c, computeModifierValue(c.modifier, q), '?');
             });
+            showModes((m) => computeModifierValue(m, q));
         }
         range.addEventListener('input', compute);
         compute();
@@ -694,9 +750,13 @@ function appendModifierAffects(block, mods, quality, ariaLabel, baseByKey) {
         chips.forEach((c) => {
             showChipValue(c, c.modifier.modifierAtMaxQuality, '–');
         });
+        showModes((m) => m.modifierAtMaxQuality);
     }
 
     block.appendChild(affects);
+    if (modeLines) {
+        block.appendChild(modeLines.element);
+    }
 }
 
 /**
