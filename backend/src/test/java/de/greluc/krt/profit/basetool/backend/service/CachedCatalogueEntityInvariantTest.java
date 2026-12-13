@@ -117,7 +117,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.repository.CrudRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.ClassUtils;
 
 /**
@@ -181,6 +183,7 @@ class CachedCatalogueEntityInvariantTest {
   @Autowired private ApplicationContext context;
   @Autowired private CacheManager cacheManager;
   @Autowired private DataSource dataSource;
+  @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private CityService cityService;
   @Autowired private FrequencyTypeService frequencyTypeService;
   @Autowired private JobTypeService jobTypeService;
@@ -538,6 +541,18 @@ class CachedCatalogueEntityInvariantTest {
           UUID id = location();
           return new Case(
               () -> locationService.getLocation(id), () -> locationService.deleteLocation(id));
+        });
+    cases.put(
+        "LocationService#hidePlacesOnStarmapObject",
+        () -> {
+          Location place = newLocation();
+          UUID node = place.getStarmapObjectId();
+          UUID id = trackLocation(locationService.createLocation(place)).getId();
+          return new Case(
+              () -> locationService.getLocation(id),
+              () ->
+                  new TransactionTemplate(transactionManager)
+                      .executeWithoutResult(_ -> locationService.hidePlacesOnStarmapObject(node)));
         });
   }
 
