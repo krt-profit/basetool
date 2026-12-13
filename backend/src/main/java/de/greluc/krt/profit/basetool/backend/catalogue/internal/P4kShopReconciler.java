@@ -19,11 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import jakarta.persistence.EntityManager;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -42,8 +45,8 @@ import org.springframework.stereotype.Component;
  * with a key is matched by that key or added, the P4K's columns are mirrored onto it, its starmap
  * object is resolved by GUID, and the items of a known item list replace the shop's item rows. A
  * {@code null} list is unknown, so the shop keeps no item rows. An APPLY attests the origin of each
- * value it stores in {@code shop} (REQ-P4K-085); a preview reports the same and writes nothing. The
- * terminal link is {@link P4kShopLinker}'s.
+ * value it stores in {@code shop}, and each item row keeps the origin of its GUID (REQ-P4K-085); a
+ * preview reports the same and writes nothing. The terminal link is {@link P4kShopLinker}'s.
  */
 @Component
 @RequiredArgsConstructor
@@ -102,8 +105,9 @@ public class P4kShopReconciler {
     shopRepository.findAll().forEach(s -> byGuid.put(s.getP4kUuid(), s));
     P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
     P4kRowIds objects = P4kRowIds.load(entityManager, P4kKind.STARMAP_OBJECT, context);
-    Map<UUID, Set<UUID>> storedItems = context.isApply() ? storedItems() : Map.of();
+    Map<UUID, Map<UUID, P4kValueOrigin>> storedItems = context.isApply() ? storedItems() : Map.of();
     Map<UUID, Set<UUID>> gone = new LinkedHashMap<>();
+    Map<UUID, Map<P4kValueOrigin, Set<UUID>>> reorigined = new LinkedHashMap<>();
     Map<UUID, Reconciled> run = new LinkedHashMap<>();
     for (P4kShopDto record : records) {
       String key = record.key();
@@ -121,17 +125,28 @@ public class P4kShopReconciler {
       run.put(guid, new Reconciled(record, row));
       if (context.isApply()) {
         attest(record, row, objectId);
-        P4kLinkDiff<UUID> diff =
-            P4kLinkDiff.of(itemIds(record, items), storedItems.getOrDefault(row.getId(), Set.of()));
+        Map<UUID, P4kValueOrigin> wanted = itemOrigins(record, items);
+        Map<UUID, P4kValueOrigin> current = storedItems.getOrDefault(row.getId(), Map.of());
+        P4kLinkDiff<UUID> diff = P4kLinkDiff.of(wanted.keySet(), current.keySet());
         if (!diff.removed().isEmpty()) {
           gone.put(row.getId(), diff.removed());
         }
-        diff.added().forEach(itemId -> entityManager.persist(new ShopItem(row.getId(), itemId)));
+        diff.added()
+            .forEach(itemId ->
+                entityManager.persist(new ShopItem(row.getId(), itemId, wanted.get(itemId))));
+        Map<P4kValueOrigin, Set<UUID>> changed = changedOrigins(wanted, current);
+        if (!changed.isEmpty()) {
+          reorigined.put(row.getId(), changed);
+        }
       }
     }
     gone.forEach((shopId, itemIds) ->
-        P4kLinkDiff.deleteInChunks(
+        P4kLinkDiff.inChunks(
             List.copyOf(itemIds), chunk -> itemRepository.deleteLinks(shopId, chunk)));
+    reorigined.forEach((shopId, byOrigin) ->
+        byOrigin.forEach((origin, itemIds) ->
+            P4kLinkDiff.inChunks(
+                List.copyOf(itemIds), chunk -> itemRepository.setOrigin(shopId, origin, chunk))));
     return List.copyOf(run.values());
   }
 
@@ -283,36 +298,59 @@ public class P4kShopReconciler {
   }
 
   /**
-   * Resolves the items of a record's item list; a GUID without a {@code game_item} row is skipped.
+   * Resolves the items of a record's item list with the origin of each GUID; a GUID without a
+   * {@code game_item} row is skipped, and an item two GUIDs name takes the stricter origin.
    *
    * @param record the record
    * @param items the items by GUID
-   * @return the item ids, empty for an unknown or empty list
+   * @return the origin per item id, empty for an unknown or empty list
    */
   @NotNull
-  private static Set<UUID> itemIds(@NotNull P4kShopDto record, @NotNull P4kRowIds items) {
-    Set<UUID> ids = new HashSet<>();
+  private static Map<UUID, P4kValueOrigin> itemOrigins(
+      @NotNull P4kShopDto record, @NotNull P4kRowIds items) {
+    Map<UUID, P4kValueOrigin> origins = new HashMap<>();
     if (record.itemGuids() != null) {
-      for (String guid : record.itemGuids()) {
-        UUID id = items.id(guid);
+      for (P4kSourced<String> guid : record.itemGuids()) {
+        UUID id = items.id(guid.value());
         if (id != null) {
-          ids.add(id);
+          origins.merge(id, guid.origin(), P4kValueOrigin::and);
         }
       }
     }
-    return ids;
+    return origins;
   }
 
   /**
-   * Reads the stored item links as ids, grouped by shop.
+   * Groups the kept links whose stored origin differs from the wanted one by the wanted origin.
    *
-   * @return the linked item ids per shop
+   * @param wanted the origin per item the list names
+   * @param current the stored origin per linked item, {@code null} for an unattested link
+   * @return the items to update per origin, empty when every kept link holds its origin
    */
   @NotNull
-  private Map<UUID, Set<UUID>> storedItems() {
-    Map<UUID, Set<UUID>> stored = new HashMap<>();
+  private static Map<P4kValueOrigin, Set<UUID>> changedOrigins(
+      @NotNull Map<UUID, P4kValueOrigin> wanted, @NotNull Map<UUID, P4kValueOrigin> current) {
+    Map<P4kValueOrigin, Set<UUID>> changed = new EnumMap<>(P4kValueOrigin.class);
+    wanted.forEach((itemId, origin) -> {
+      if (current.containsKey(itemId) && current.get(itemId) != origin) {
+        changed.computeIfAbsent(origin, _ -> new HashSet<>()).add(itemId);
+      }
+    });
+    return changed;
+  }
+
+  /**
+   * Reads the stored item links with their origins, grouped by shop.
+   *
+   * @return the origin per linked item id per shop, {@code null} for an unattested link
+   */
+  @NotNull
+  private Map<UUID, Map<UUID, P4kValueOrigin>> storedItems() {
+    Map<UUID, Map<UUID, P4kValueOrigin>> stored = new HashMap<>();
     for (ShopItemRepository.ShopItemLink link : itemRepository.findAllLinks()) {
-      stored.computeIfAbsent(link.getShopId(), _ -> new HashSet<>()).add(link.getGameItemId());
+      stored
+          .computeIfAbsent(link.getShopId(), _ -> new HashMap<>())
+          .put(link.getGameItemId(), link.getP4kValueOrigin());
     }
     return stored;
   }

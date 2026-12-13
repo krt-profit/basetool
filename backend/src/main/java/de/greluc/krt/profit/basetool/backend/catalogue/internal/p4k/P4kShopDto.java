@@ -46,7 +46,8 @@ import org.jetbrains.annotations.Nullable;
  * @param brand the brand folder
  * @param commodityExchange whether the shop is a commodity exchange or terminal
  * @param inventory the stem of the inventory file, absent while the item list is unknown
- * @param itemGuids the item GUIDs of the inventory file, {@code null} exactly when unknown
+ * @param itemGuids the item GUIDs of the inventory file, each with the origin of its own cell;
+ *     {@code null} exactly when unknown
  * @param containers the names of the containers from the system root down to the one holding the
  *     shop, or {@code null}
  */
@@ -63,7 +64,7 @@ public record P4kShopDto(
     @NotNull P4kSourced<String> brand,
     @NotNull P4kSourced<Boolean> commodityExchange,
     @NotNull P4kSourced<String> inventory,
-    @Nullable List<String> itemGuids,
+    @Nullable List<P4kSourced<String>> itemGuids,
     @Nullable List<String> containers)
     implements P4kRecord {
 

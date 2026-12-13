@@ -46,6 +46,9 @@ final class P4kReducedCells {
   /** The field telling whether a sourced cell's value came from an encrypted entry. */
   private static final String ENCRYPTED = "containsEncryptedSource";
 
+  /** The map of a plain row that states each field's marker by JSON Pointer. */
+  private static final String FIELD_ORIGINS = "fieldOrigins";
+
   /** The field holding a typed float's value, {@code null} for a non-finite one. */
   private static final String FINITE = "finite";
 
@@ -210,6 +213,39 @@ final class P4kReducedCells {
   @NotNull
   static P4kSourced<Integer> sourcedInteger(@Nullable JsonNode node) {
     return sourced(integer(node), node);
+  }
+
+  /**
+   * Reads the origin a row's {@code fieldOrigins} map states for one field, the form p4kx writes
+   * for a row whose values are plain JSON.
+   *
+   * @param row the row
+   * @param pointer the JSON Pointer of the field, e.g. {@code /itemGuid}
+   * @return {@link P4kValueOrigin#UNENCRYPTED} when the entry states {@code
+   *     containsEncryptedSource: false}; {@link P4kValueOrigin#ENCRYPTED} for any other marker and
+   *     for a field without an entry
+   */
+  @NotNull
+  static P4kValueOrigin fieldOrigin(@NotNull JsonNode row, @NotNull String pointer) {
+    JsonNode marker = row.path(FIELD_ORIGINS).path(pointer).path(ENCRYPTED);
+    return P4kValueOrigin.ofMarker(marker.isBoolean() ? marker.booleanValue() : null);
+  }
+
+  /**
+   * Reads an array of texts, each element with the origin of its own cell.
+   *
+   * @param node the node, or {@code null}
+   * @return the texts in stored order, a non-text element read as the absent value; {@code null}
+   *     when the value is no array
+   */
+  @Nullable
+  static List<P4kSourced<String>> sourcedTexts(@Nullable JsonNode node) {
+    if (!value(node).isArray()) {
+      return null;
+    }
+    List<P4kSourced<String>> out = new ArrayList<>();
+    elements(node).forEach(element -> out.add(sourcedText(element)));
+    return out;
   }
 
   /**

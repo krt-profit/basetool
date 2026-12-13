@@ -19,10 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -39,8 +41,8 @@ public interface GameItemDefaultMountRepository
    */
   @Query(
       "SELECT m.gameItemId AS gameItemId, m.vehicleGuid AS vehicleGuid,"
-          + " m.editableMounts AS editableMounts, m.fixedMounts AS fixedMounts"
-          + " FROM GameItemDefaultMount m")
+          + " m.editableMounts AS editableMounts, m.fixedMounts AS fixedMounts,"
+          + " m.p4kValueOrigin AS p4kValueOrigin FROM GameItemDefaultMount m")
   @NotNull
   List<StoredMount> findAllMounts();
 
@@ -84,5 +86,13 @@ public interface GameItemDefaultMountRepository
      * @return the count
      */
     int getFixedMounts();
+
+    /**
+     * Returns the origin of the counts.
+     *
+     * @return the origin, {@code null} for a row no APPLY attested
+     */
+    @Nullable
+    P4kValueOrigin getP4kValueOrigin();
   }
 }

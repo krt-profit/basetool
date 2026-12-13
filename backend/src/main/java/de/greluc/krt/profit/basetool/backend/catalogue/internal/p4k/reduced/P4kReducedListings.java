@@ -69,11 +69,7 @@ final class P4kReducedListings {
     switch (path) {
       case MANUFACTURERS -> manufacturers.add(manufacturer(row));
       case SHOPS -> shops.add(shop(row));
-      case PAINTS ->
-          paints.add(
-              new P4kPaintDto(
-                  P4kReducedCells.text(row.get("itemGuid")),
-                  P4kReducedCells.texts(row.get("shipGuids"))));
+      case PAINTS -> paints.add(paint(row));
       case STORE_SLUGS ->
           storeSlugs.add(
               new P4kShipStoreSlug(
@@ -156,6 +152,32 @@ final class P4kReducedListings {
   }
 
   /**
+   * Reads a paint row, whose values are plain JSON with their markers in {@code fieldOrigins}.
+   *
+   * @param row the row
+   * @return the paint
+   */
+  @NotNull
+  private static P4kPaintDto paint(@NotNull JsonNode row) {
+    List<String> shipGuids = P4kReducedCells.texts(row.get("shipGuids"));
+    List<P4kSourced<String>> sourced = null;
+    if (shipGuids != null) {
+      sourced = new ArrayList<>(shipGuids.size());
+      for (int index = 0; index < shipGuids.size(); index++) {
+        String guid = shipGuids.get(index);
+        sourced.add(
+            guid == null
+                ? P4kSourced.absent()
+                : new P4kSourced<>(guid, P4kReducedCells.fieldOrigin(row, "/shipGuids/" + index)));
+      }
+    }
+    return new P4kPaintDto(
+        P4kReducedCells.text(row.get("itemGuid")),
+        P4kReducedCells.fieldOrigin(row, "/itemGuid"),
+        sourced);
+  }
+
+  /**
    * Reads a shop row.
    *
    * @param row the row
@@ -176,7 +198,7 @@ final class P4kReducedListings {
         P4kReducedCells.sourcedText(row.get("brand")),
         P4kReducedCells.sourcedBool(row.get("commodityExchange")),
         P4kReducedCells.sourcedText(row.get("inventory")),
-        P4kReducedCells.texts(row.get("itemGuids")),
+        P4kReducedCells.sourcedTexts(row.get("itemGuids")),
         P4kReducedCells.texts(row.get("containers")));
   }
 }
