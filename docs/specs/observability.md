@@ -4777,7 +4777,7 @@ alerts never carry `source="P4K"`.
   key or with encrypted entries unread; `P4kImportRunningStuck` (REQ-OBS-011), a job RUNNING for
   more than 3 h.
 - **Dashboard.** The Grafana dashboard "P4K catalogue" (`12-p4k-catalogue.json`, uid
-  `basetool-p4k-catalogue`) shows the panels above; panel 27 „Pledge dataset held" stands beside
+  `basetool-p4k-catalogue`) shows the panels above; panel 29 „Pledge dataset held" stands beside
   the unknown values in the row „Last APPLY run", and the row „Loaner" gathers the loaner and
   concept-ship panels, the contradicted overrides first. They do not go into
   `07-basetool-operations.json`.
