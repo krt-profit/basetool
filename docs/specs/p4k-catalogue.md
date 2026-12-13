@@ -2571,11 +2571,16 @@ The P4K is the only source. The `loadouts` kind is stored as a port tree per `sh
 (`entityKind = ship`): port `name`, `minSize`, `maxSize`, `types`, `flags`, `requiredTags`, the
 default item (`itemGuid`, a nullable reference to `game_item`), `source`, and nested ports through a
 parent reference. Item loadouts (`entityKind = item`) are not stored. `displayNameKey` is kept as a
-key only. APPLY replaces the tree of every ship the `loadouts` kind lists; a `partial` kind leaves
+key only. APPLY stores the tree of every ship the `loadouts` kind lists; a `partial` kind leaves
 the trees of unlisted ships as they are, a `complete` kind also removes the trees of ships it no
-longer lists. Ports with `issues` and
-`unresolved` ports are counted in the change report. `ship.fitted` stays as it is: the tree
-describes the type's default, not a member's ship. Ports, sizes, flags and the default item are fact
+longer lists. APPLY rewrites a tree only when it changed: `ship_type_loadout_digest` (`V485`) keeps
+the SHA-256 digest of every stored value of the tree's ports in write order (each parent by its
+place in that order, the resolved item row included, the random row ids and the ship type left
+out), and a tree whose digest equals the stored one keeps its rows; a missing digest rewrites the
+tree. A `complete` kind removes the digests of the trees it removes, and an item merge that
+repoints a tree's ports removes that tree's digest. Ports with `issues` and `unresolved` ports are
+counted in the change report, which counts every listed tree whether it was rewritten or not.
+`ship.fitted` stays as it is: the tree describes the type's default, not a member's ship. Ports, sizes, flags and the default item are fact
 values; no exchange route serves them yet (#2821 decides).
 
 The tree is `ship_type_loadout_port` (`V353`): one row per port with its ship type, its parent, its
@@ -2592,8 +2597,11 @@ because it is most of the file. An item merge moves the default item of a port o
 
 - [x] A ship's tree is stored with nested ports and default items; a second APPLY replaces it.
 - [x] An `itemGuid` without a `game_item` row stores the port with a `null` item reference.
+- [x] An unchanged APPLY rewrites no tree; a changed port rewrites only its ship's tree, and a
+  missing digest rewrites the tree.
+- [x] The digest covers every stored value of a port and its place in the tree, not the row ids.
 
-**Enforced by:** `P4kLoadoutImportTest` · **Issues:** #3027, #3045
+**Enforced by:** `P4kLoadoutImportTest`, `LoadoutTreeDigestTest` · **Issues:** #3027, #3045
 
 ### REQ-P4K-041 — a paint is an item, and its ships are a link table
 
