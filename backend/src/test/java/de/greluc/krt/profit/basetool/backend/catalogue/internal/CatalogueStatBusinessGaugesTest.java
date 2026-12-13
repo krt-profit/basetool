@@ -26,6 +26,7 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.Map;
@@ -34,7 +35,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@code basetool_catalogue_items_with_stats} carries {@code source} with exactly {@code P4K} and
- * {@code SCWIKI} (REQ-OBS-023).
+ * {@code SCWIKI}, and {@code basetool_catalogue_weapons_with_fire_modes} counts the weapons with
+ * stored fire modes (REQ-OBS-023).
  */
 class CatalogueStatBusinessGaugesTest {
 
@@ -44,13 +46,33 @@ class CatalogueStatBusinessGaugesTest {
     when(repository.countItemsWithStatsBySource(GameItemStatSource.P4K)).thenReturn(1537L);
     when(repository.countItemsWithStatsBySource(GameItemStatSource.SCWIKI)).thenReturn(80L);
     SimpleMeterRegistry registry = new SimpleMeterRegistry();
-    CatalogueStatBusinessGauges gauges = new CatalogueStatBusinessGauges(repository);
+    CatalogueStatBusinessGauges gauges =
+        new CatalogueStatBusinessGauges(repository, mock(GameItemWeaponModeRepository.class));
 
     gauges.register(registry);
     assertThat(values(registry)).isEqualTo(Map.of("P4K", 0.0, "SCWIKI", 0.0));
 
     gauges.sample();
     assertThat(values(registry)).isEqualTo(Map.of("P4K", 1537.0, "SCWIKI", 80.0));
+  }
+
+  @Test
+  void weaponsWithFireModes_isZeroBeforeAndTheCountAfterASample() {
+    GameItemWeaponModeRepository modes = mock(GameItemWeaponModeRepository.class);
+    when(modes.countWeapons()).thenReturn(612L);
+    SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    CatalogueStatBusinessGauges gauges =
+        new CatalogueStatBusinessGauges(mock(GameItemStatRepository.class), modes);
+
+    gauges.register(registry);
+    assertThat(weapons(registry)).isZero();
+
+    gauges.sample();
+    assertThat(weapons(registry)).isEqualTo(612.0);
+  }
+
+  private static double weapons(SimpleMeterRegistry registry) {
+    return registry.get(CatalogueMetricNames.CATALOGUE_WEAPONS_WITH_FIRE_MODES).gauge().value();
   }
 
   private static Map<String, Double> values(SimpleMeterRegistry registry) {

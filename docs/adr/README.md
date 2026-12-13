@@ -514,3 +514,4 @@ either end.
 | [0445](0445-a-fix-is-checked-against-the-code-before-the-fix.md) | A fix is checked against the code before the fix: its new tests must fail there (informative) | Accepted |
 | [0446](0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) | The P4K import reads the reduced Basetool catalogue of p4kx 0.5 | Accepted |
 | [0447](0447-stored-change-digests-share-one-canonical-encoding-in-the-kernel.md) | Stored change digests share one canonical encoding in the kernel | Accepted |
+| [0448](0448-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) | A weapon's damage and fire rate are stored per fire mode and ammunition | Accepted |

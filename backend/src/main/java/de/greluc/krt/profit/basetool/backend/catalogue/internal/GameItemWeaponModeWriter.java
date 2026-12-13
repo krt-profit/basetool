@@ -1,0 +1,117 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Objects;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Stores a weapon's base values per fire mode and ammunition in {@code game_item_weapon_mode}
+ * (REQ-P4K-030, ADR-0448). The catalogue's list replaces the stored one entry by entry in list
+ * order, so a position is never held twice within one flush.
+ */
+@Component
+@RequiredArgsConstructor
+public class GameItemWeaponModeWriter {
+
+  private final GameItemWeaponModeRepository repository;
+
+  /**
+   * Writes the catalogue's entries of a weapon, inside the caller's transaction. An empty list
+   * removes the stored entries only when {@code removeMissing} holds.
+   *
+   * @param item the persisted game item
+   * @param modes the catalogue's entries in list order
+   * @param stored the item's stored entries, read by the caller
+   * @param removeMissing whether the catalogue's items are complete, so a missing list is a fact
+   * @return {@code true} when a row changed
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public boolean write(
+      @NotNull GameItem item,
+      @NotNull List<P4kItemStats.FireMode> modes,
+      @NotNull List<GameItemWeaponMode> stored,
+      boolean removeMissing) {
+    if (modes.isEmpty() && !removeMissing) {
+      return false;
+    }
+    List<GameItemWeaponMode> current =
+        stored.stream().sorted(Comparator.comparingInt(GameItemWeaponMode::getPosition)).toList();
+    boolean changed = false;
+    for (int position = 0; position < modes.size(); position++) {
+      P4kItemStats.FireMode mode = modes.get(position);
+      if (position < current.size()) {
+        changed |= update(current.get(position), position, mode);
+      } else {
+        GameItemWeaponMode row = new GameItemWeaponMode();
+        row.setGameItem(item);
+        update(row, position, mode);
+        repository.save(row);
+        changed = true;
+      }
+    }
+    for (int position = modes.size(); position < current.size(); position++) {
+      repository.delete(current.get(position));
+      changed = true;
+    }
+    return changed;
+  }
+
+  /**
+   * Sets an entry's fields to the catalogue's values.
+   *
+   * @param row the entry
+   * @param position the entry's place in the list
+   * @param mode the catalogue's values
+   * @return {@code true} when a field changed
+   */
+  private static boolean update(
+      @NotNull GameItemWeaponMode row, int position, @NotNull P4kItemStats.FireMode mode) {
+    boolean same =
+        row.getPosition() == position
+            && row.getModeIndex() == mode.modeIndex()
+            && row.getModeKind() == mode.kind()
+            && row.getAmmunitionRole() == mode.ammunitionRole()
+            && Objects.equals(row.getPellets(), mode.pellets())
+            && Objects.equals(row.getDamagePerPellet(), mode.damagePerPellet())
+            && Objects.equals(row.getFireRate(), mode.fireRate());
+    if (same) {
+      return false;
+    }
+    row.setPosition(position);
+    row.setModeIndex(mode.modeIndex());
+    row.setModeKind(mode.kind());
+    row.setAmmunitionRole(mode.ammunitionRole());
+    row.setPellets(mode.pellets());
+    row.setDamagePerPellet(mode.damagePerPellet());
+    row.setFireRate(mode.fireRate());
+    return true;
+  }
+}

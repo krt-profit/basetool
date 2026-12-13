@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import java.util.List;
@@ -101,6 +102,27 @@ class P4kReducedWeaponActionsTest {
     assertThat(read.fireActions())
         .extracting(P4kItemStats.FireAction::fireRate)
         .containsExactly(FIRE_RATE);
+  }
+
+  @Test
+  void eachFireModeSlot_takesTheKindOfItsRootNode() {
+    P4kReducedWeaponActions.Read read =
+        P4kReducedWeaponActions.read(
+            row(
+                null,
+                List.of(0, 2, 3, 4),
+                parallel(1),
+                single(),
+                node("charged", MAPPER.createObjectNode()),
+                node("dynamicConditional", MAPPER.createObjectNode()),
+                tractorBeam(5)));
+
+    assertThat(read.modeKinds())
+        .containsExactly(
+            WeaponFireModeKind.PARALLEL,
+            WeaponFireModeKind.CHARGED,
+            WeaponFireModeKind.CONDITIONAL,
+            WeaponFireModeKind.OTHER);
   }
 
   @Test

@@ -1,0 +1,168 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+/**
+ * {@link GameItemWeaponModeWriter}: the catalogue's entries replace the stored ones position by
+ * position (REQ-P4K-030, ADR-0448).
+ */
+@ExtendWith(MockitoExtension.class)
+class GameItemWeaponModeWriterTest {
+
+  private static final FireMode PLASMA =
+      new FireMode(0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 385.0);
+
+  private static final FireMode SLUG =
+      new FireMode(
+          0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.SECONDARY, 1, 50.0, 200.0);
+
+  private static final FireMode CHARGED =
+      new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null);
+
+  @Mock private GameItemWeaponModeRepository repository;
+
+  private GameItemWeaponModeWriter writer;
+  private GameItem item;
+
+  @BeforeEach
+  void setUp() {
+    writer = new GameItemWeaponModeWriter(repository);
+    item = new GameItem();
+    item.setId(UUID.randomUUID());
+  }
+
+  private GameItemWeaponMode stored(int position, FireMode mode) {
+    GameItemWeaponMode row = new GameItemWeaponMode();
+    row.setGameItem(item);
+    row.setPosition(position);
+    row.setModeIndex(mode.modeIndex());
+    row.setModeKind(mode.kind());
+    row.setAmmunitionRole(mode.ammunitionRole());
+    row.setPellets(mode.pellets());
+    row.setDamagePerPellet(mode.damagePerPellet());
+    row.setFireRate(mode.fireRate());
+    return row;
+  }
+
+  @Test
+  void aNewWeapon_insertsEveryEntryInListOrder() {
+    boolean changed = writer.write(item, List.of(PLASMA, SLUG, CHARGED), List.of(), false);
+
+    assertThat(changed).isTrue();
+    ArgumentCaptor<GameItemWeaponMode> saved = ArgumentCaptor.forClass(GameItemWeaponMode.class);
+    verify(repository, times(3)).save(saved.capture());
+    assertThat(saved.getAllValues())
+        .extracting(
+            GameItemWeaponMode::getGameItem,
+            GameItemWeaponMode::getPosition,
+            GameItemWeaponMode::getModeKind,
+            GameItemWeaponMode::getAmmunitionRole,
+            GameItemWeaponMode::getPellets,
+            GameItemWeaponMode::getDamagePerPellet,
+            GameItemWeaponMode::getFireRate)
+        .containsExactly(
+            tuple(
+                item,
+                0,
+                WeaponFireModeKind.CONDITIONAL,
+                WeaponAmmunitionRole.PRIMARY,
+                8,
+                5.75,
+                385.0),
+            tuple(
+                item,
+                1,
+                WeaponFireModeKind.CONDITIONAL,
+                WeaponAmmunitionRole.SECONDARY,
+                1,
+                50.0,
+                200.0),
+            tuple(item, 2, WeaponFireModeKind.CHARGED, null, null, null, null));
+  }
+
+  @Test
+  void anUnchangedList_changesNothing() {
+    List<GameItemWeaponMode> rows = List.of(stored(1, SLUG), stored(0, PLASMA));
+
+    boolean changed = writer.write(item, List.of(PLASMA, SLUG), rows, true);
+
+    assertThat(changed).isFalse();
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  void aChangedEntry_isUpdatedInPlace() {
+    GameItemWeaponMode plasma = stored(0, PLASMA);
+    FireMode faster =
+        new FireMode(
+            0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 400.0);
+
+    boolean changed = writer.write(item, List.of(faster), List.of(plasma), false);
+
+    assertThat(changed).isTrue();
+    assertThat(plasma.getFireRate()).isEqualTo(400.0);
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  void aShorterList_deletesTheSurplusEntries() {
+    GameItemWeaponMode plasma = stored(0, PLASMA);
+    GameItemWeaponMode slug = stored(1, SLUG);
+
+    boolean changed = writer.write(item, List.of(PLASMA), List.of(slug, plasma), false);
+
+    assertThat(changed).isTrue();
+    verify(repository).delete(slug);
+    verifyNoMoreInteractions(repository);
+  }
+
+  @Test
+  void anEmptyList_removesTheStoredEntriesOnlyWhenTheItemsAreComplete() {
+    GameItemWeaponMode plasma = stored(0, PLASMA);
+
+    assertThat(writer.write(item, List.of(), List.of(plasma), false)).isFalse();
+    verifyNoInteractions(repository);
+
+    assertThat(writer.write(item, List.of(), List.of(plasma), true)).isTrue();
+    verify(repository).delete(plasma);
+  }
+}

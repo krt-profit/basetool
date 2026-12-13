@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,10 +29,10 @@ import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Reads one row of {@code configurations.weaponActions}: the fire modes and the tractor beam of a
- * weapon. Its {@code actionNodes} form a graph by index: a {@code sequence} or {@code parallel}
- * node stands for its children, a {@code charged} or {@code wrapped} node fires its one child. Each
- * walk over the graph is bounded by a {@link P4kReducedGraphWalk}.
+ * Reads one row of {@code configurations.weaponActions}: the fire modes, their kinds and the
+ * tractor beam of a weapon. Its {@code actionNodes} form a graph by index: a {@code sequence} or
+ * {@code parallel} node stands for its children, a {@code charged} or {@code wrapped} node fires
+ * its one child. Each walk over the graph is bounded by a {@link P4kReducedGraphWalk}.
  */
 final class P4kReducedWeaponActions {
 
@@ -80,10 +81,12 @@ final class P4kReducedWeaponActions {
    *
    * @param fireActions the fire modes in stored order
    * @param tractorBeam the first tractor beam the aim and fire actions reach, or {@code null}
+   * @param modeKinds the kind of each slot of {@code fireActions}, by slot
    */
   record Read(
       @NotNull List<P4kItemStats.FireAction> fireActions,
-      @Nullable P4kItemStats.TractorBeam tractorBeam) {}
+      @Nullable P4kItemStats.TractorBeam tractorBeam,
+      @NotNull List<WeaponFireModeKind> modeKinds) {}
 
   /**
    * Reads the fire modes and the tractor beam of a row.
@@ -107,7 +110,10 @@ final class P4kReducedWeaponActions {
     P4kReducedGraphWalk<Integer> reach = new P4kReducedGraphWalk<>(GRAPH);
     actions.walk(P4kReducedCells.integer(row.get("aimAction")), reach, order);
     fireRoots.forEach(root -> actions.walk(root, reach, order));
-    return new Read(List.copyOf(fireActions), actions.firstTractorBeam(order));
+    List<WeaponFireModeKind> modeKinds = new ArrayList<>(fireRoots.size());
+    fireRoots.forEach(root -> modeKinds.add(actions.modeKind(root)));
+    return new Read(
+        List.copyOf(fireActions), actions.firstTractorBeam(order), List.copyOf(modeKinds));
   }
 
   /**
@@ -223,6 +229,18 @@ final class P4kReducedWeaponActions {
       }
     }
     return null;
+  }
+
+  /**
+   * Returns the kind of the fire mode a slot of {@code fireActions} points at.
+   *
+   * @param index the node index, or {@code null}
+   * @return the node's kind, {@link WeaponFireModeKind#OTHER} for no readable node
+   */
+  @NotNull
+  private WeaponFireModeKind modeKind(@Nullable Integer index) {
+    JsonNode kind = kind(index);
+    return WeaponFireModeKind.ofAction(kind == null ? null : type(kind));
   }
 
   /**

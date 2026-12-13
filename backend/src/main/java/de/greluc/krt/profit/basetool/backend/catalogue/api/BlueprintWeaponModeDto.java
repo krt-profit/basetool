@@ -1,0 +1,61 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
+
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * The base values of one fire mode and ammunition of a blueprint's crafted weapon, before
+ * ingredient quality applies (REQ-P4K-030, ADR-0448): the {@code weapon_damage} modifier scales
+ * {@code damagePerPellet}, the {@code weapon_firerate} modifier scales {@code fireRate}.
+ *
+ * @param modeIndex the fire mode's slot in the weapon, counted from zero
+ * @param modeKind the kind of the fire mode
+ * @param ammunitionRole the role of the ammunition, or {@code null} when the catalogue names none
+ * @param pellets the projectiles one discharge fires, or {@code null} when unstated
+ * @param damagePerPellet the damage of one projectile, or {@code null} when unstated
+ * @param fireRate the discharges per minute, or {@code null} when unstated
+ */
+public record BlueprintWeaponModeDto(
+    int modeIndex,
+    @NotNull WeaponFireModeKind modeKind,
+    @Nullable WeaponAmmunitionRole ammunitionRole,
+    @Nullable Integer pellets,
+    @Nullable Double damagePerPellet,
+    @Nullable Double fireRate) {
+
+  /**
+   * Maps a stored entry to its DTO.
+   *
+   * @param mode the stored entry
+   * @return the DTO carrying the entry's mode, ammunition role and values
+   */
+  @NotNull
+  public static BlueprintWeaponModeDto of(@NotNull GameItemWeaponMode mode) {
+    return new BlueprintWeaponModeDto(
+        mode.getModeIndex(),
+        mode.getModeKind(),
+        mode.getAmmunitionRole(),
+        mode.getPellets(),
+        mode.getDamagePerPellet(),
+        mode.getFireRate());
+  }
+}

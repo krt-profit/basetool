@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockCommands;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockCommands.StockBookInScope;
@@ -64,6 +65,7 @@ class ItemReconciliationConcurrencyIntegrationTest {
   @Autowired private CatalogueItemReassignmentRepository recipes;
   @Autowired private GameItemPriceRepository prices;
   @Autowired private GameItemStatRepository stats;
+  @Autowired private GameItemWeaponModeRepository weaponModes;
   @Autowired private List<GameItemReassignmentParticipant> participants;
   @Autowired private SyncReportService reports;
   @Autowired private P4kMergeConflictRecorder p4kConflicts;
@@ -94,6 +96,7 @@ class ItemReconciliationConcurrencyIntegrationTest {
             recipes,
             prices,
             stats,
+            weaponModes,
             observed,
             reports,
             p4kConflicts,

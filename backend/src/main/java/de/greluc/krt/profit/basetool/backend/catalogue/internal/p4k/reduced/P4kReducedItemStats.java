@@ -44,6 +44,7 @@ final class P4kReducedItemStats {
       Set.of(
           Paths.WEAPON_ACTIONS,
           Paths.AMMO_SELECTIONS,
+          Paths.COMBAT_BASES,
           Paths.AMMO_DEFINITIONS,
           Paths.SHIELDS,
           Paths.QUANTUM_DRIVES,
@@ -113,6 +114,7 @@ final class P4kReducedItemStats {
   private final Map<String, P4kItemStats.Radar> radars = new HashMap<>();
   private final Map<String, Modifier> modifiers = new HashMap<>();
   private final Map<String, Double> health = new HashMap<>();
+  private final P4kReducedWeaponModes weaponModes = new P4kReducedWeaponModes();
 
   /** The dataset paths of the stat sources. */
   static final class Paths {
@@ -122,6 +124,9 @@ final class P4kReducedItemStats {
 
     /** The ammunition each projectile action fires. */
     static final String AMMO_SELECTIONS = "projections.weaponProjectileAmmoSelections";
+
+    /** The base values of each fire mode and ammunition. */
+    static final String COMBAT_BASES = "projections.weaponCombatBases";
 
     /** The ammunition records. */
     static final String AMMO_DEFINITIONS = "definitions.ammoDefinitions";
@@ -243,6 +248,11 @@ final class P4kReducedItemStats {
     }
     if (Paths.AMMO_SELECTIONS.equals(path)) {
       acceptAmmoSelection(owner, row);
+      weaponModes.acceptSelection(owner, row);
+      return;
+    }
+    if (Paths.COMBAT_BASES.equals(path)) {
+      weaponModes.acceptBase(owner, row);
       return;
     }
     switch (path) {
@@ -291,7 +301,9 @@ final class P4kReducedItemStats {
           selection == null || selection.ammoRecordIndex() == null
               ? null
               : ammoDefinitions.get(selection.ammoRecordIndex());
-      weapon = new P4kItemStats.Weapon(actions.fireActions(), ammo);
+      weapon =
+          new P4kItemStats.Weapon(
+              actions.fireActions(), ammo, weaponModes.build(guid, actions.modeKinds()));
       if (ammo == null
           && !MINING_LASER.equalsIgnoreCase(itemType)
           && mayFireAmmunition(selection)) {

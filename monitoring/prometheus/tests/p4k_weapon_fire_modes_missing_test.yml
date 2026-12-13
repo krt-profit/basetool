@@ -1,0 +1,68 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1h
+
+tests:
+  - name: silent - weapons carry their values per fire mode
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapons_with_fire_modes{job="basetool-backend"}'
+        values: "259x4320"
+      - series: 'basetool_catalogue_items_with_stats{job="basetool-backend",source="P4K"}'
+        values: "1500x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kWeaponFireModesMissing
+        exp_alerts: []
+
+  - name: silent - no P4K stat base value either, which ScWikiItemStatsMissing covers
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapons_with_fire_modes{job="basetool-backend"}'
+        values: "0x4320"
+      - series: 'basetool_catalogue_items_with_stats{job="basetool-backend",source="P4K"}'
+        values: "0x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kWeaponFireModesMissing
+        exp_alerts: []
+
+  - name: silent - zero for less than two days, as before the first APPLY after a deploy
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapons_with_fire_modes{job="basetool-backend"}'
+        values: "0x1440 259x2880"
+      - series: 'basetool_catalogue_items_with_stats{job="basetool-backend",source="P4K"}'
+        values: "1500x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kWeaponFireModesMissing
+        exp_alerts: []
+
+  - name: fires - P4K stat base values but no weapon with fire modes for two days
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapons_with_fire_modes{job="basetool-backend"}'
+        values: "0x4320"
+      - series: 'basetool_catalogue_items_with_stats{job="basetool-backend",source="P4K"}'
+        values: "1500x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kWeaponFireModesMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "No weapon carries its values per fire mode"
+              description: "For two days game items carry P4K stat base values but no weapon has a row in game_item_weapon_mode, so the blueprint recipe view falls back to one damage and one fire rate per weapon (REQ-P4K-030, REQ-OBS-023, ADR-0448). The P4K import writes the rows from the reduced catalogue's projections.weaponCombatBases. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that the export's weaponCombatBases rows of model nominalBullet carry values and that P4kReducedWeaponModes reads them."
+
+  - name: silent - the series is absent (no scrape)
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_items_with_stats{job="basetool-backend",source="P4K"}'
+        values: "1500x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kWeaponFireModesMissing
+        exp_alerts: []

@@ -1841,12 +1841,25 @@ column (`P4K`, `SCWIKI`):
   is the sum of a gun's `weapon.ammo.damage` types, else of the mining beam's (`hitType`
   `ElectricArc`) `damagePerSecond`, which never stands in for an unstated ammunition damage; `GPP_Weapon_FireRate` is the first fire mode that states a
   `fireRate`; `GPP_Armor_DamageMitigation` reads `physical.multiplier`, as the SC Wiki does;
+- a weapon's damage and fire rate are also stored per fire mode and ammunition in
+  `game_item_weapon_mode` (ADR-0448), written by the P4K import only, from
+  `projections.weaponCombatBases`: one entry per ammunition a mode fires, the primary first, with
+  the mode's slot and kind, the ammunition's role, the projectiles per discharge, the damage of one
+  projectile (its stated damage types times the launcher multiplier) and the discharges per minute.
+  A charged mode and a mode without a bullet model list one entry without values; a weapon none of
+  whose modes states a value lists none. A weapon whose ammunition is unstated keeps its stored
+  entries, and a list the weapon no longer carries is removed while `items` are `complete`.
+  `GPP_Weapon_Damage` and `GPP_Weapon_FireRate` stay the single value beside it, the one the SC Wiki
+  is compared with; a duplicate merge moves the retired item's entries to a survivor without any
+  and archives both lists. The recipe response carries the list as `weaponModes`;
 - the catalogue carries the raw damage multiplier; the `1 − multiplier` mitigation conversion stays
   in the Basetool for both sources;
 - the recipe view shows every value as REQ-INV-069 says, and its tooltip names the source (P4K or SC
   Wiki); no Build stamp is shown;
 - `basetool_catalogue_items_with_stats` gains a bounded `source` label, and the
-  `ScWikiItemStatsMissing` alert fires only for items neither source covers.
+  `ScWikiItemStatsMissing` alert fires only for items neither source covers;
+  `basetool_catalogue_weapons_with_fire_modes` counts the weapons with a list, and
+  `P4kWeaponFireModesMissing` fires when none has one while P4K values exist.
 
 **Acceptance**
 
@@ -1857,13 +1870,19 @@ column (`P4K`, `SCWIKI`):
 - [x] Every `className` of the contract's table maps to a `BlueprintStatProperty`, or to none
   where the table names no stat field.
 - [x] A stored P4K weapon damage stays when the reduced catalogue lacks the weapon's ammunition.
+- [x] A shotgun's mode lists each ammunition, the primary first, with its projectiles per discharge,
+  damage per projectile and fire rate; a charged mode lists one entry without values.
+- [x] An unchanged catalogue keeps the same entries; an unstated ammunition keeps the stored ones; a
+  list the weapon no longer carries is removed only from a complete catalogue.
 
 **Enforced by:** `P4kItemStatImportTest`, `P4kItemStatExtractorTest`, `BlueprintStatPropertyTest`,
 `GameItemStatWriterTest`, `ScWikiItemStatExtractorTest`, `ItemReconciliationIntegrationTest`,
-`P4kReducedImportTest` ·
+`P4kReducedImportTest`, `P4kReducedWeaponModesTest`, `P4kReducedLiveCatalogueTest`,
+`GameItemWeaponModeWriterTest`, `P4kWeaponModeImportTest`, `BlueprintProductServiceTest` ·
 **Code:** `GameItemStatSource`, `P4kItemStatExtractor`, `P4kItemStatReconciler`,
-`GameItemStatWriter`, V356 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
-REQ-DATA-027) · **Issues:** #2927, #3040
+`GameItemStatWriter`, `P4kReducedWeaponModes`, `GameItemWeaponModeWriter`, `GameItemWeaponMode`,
+V356, V489 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
+REQ-DATA-027), [ADR-0448](../adr/0448-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) · **Issues:** #2927, #3040, #4005
 
 ## Ships
 

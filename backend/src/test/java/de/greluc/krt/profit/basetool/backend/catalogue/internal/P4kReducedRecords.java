@@ -142,7 +142,8 @@ final class P4kReducedRecords {
           "configurations.itemRadars",
           "configurations.attachableModifiers",
           "configurations.durability",
-          "projections.weaponProjectileAmmoSelections");
+          "projections.weaponProjectileAmmoSelections",
+          "projections.weaponCombatBases");
 
   private P4kReducedRecords() {}
 
