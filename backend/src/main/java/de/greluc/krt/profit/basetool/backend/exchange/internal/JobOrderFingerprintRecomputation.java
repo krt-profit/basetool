@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderExchangeRead;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderExchangeRead.AuecProgress;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderExchangeReads;
+import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -122,7 +123,7 @@ public class JobOrderFingerprintRecomputation {
     Instant now = clock.instant();
     int changed = 0;
     for (Map.Entry<UUID, JobOrderExchangeRead> entry : current.entrySet()) {
-      byte[] fingerprint = JobOrderFingerprints.of(entry.getValue());
+      byte[] fingerprint = CanonicalDigest.of(entry.getValue());
       ExchangeJobOrderFingerprint previous = stored.get(entry.getKey());
       if (previous == null || !previous.holds(fingerprint)) {
         fingerprints.write(entry.getKey(), fingerprint, now, settlementOpen(entry.getValue()));

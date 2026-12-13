@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderExchangeRead.P
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderExchangeRead.Versions;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderType;
+import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HexFormat;
@@ -63,17 +64,17 @@ class JobOrderFingerprintsTest {
 
   @Test
   void aFingerprintIsTheSha256OfTheRead() {
-    assertThat(JobOrderFingerprints.of(material())).hasSize(32);
+    assertThat(CanonicalDigest.of(material())).hasSize(32);
   }
 
   /**
-   * Pins the stored fingerprint bytes: a changed encoding announces every order of the client set
-   * again (ADR-0406), so these values change only with a deliberate re-announcement.
+   * Pins the stored fingerprint bytes (ADR-0447): a changed encoding announces every order of the
+   * client set again (ADR-0406), so these values change only with a deliberate re-announcement.
    */
   @ParameterizedTest(name = "{argumentSetName}")
   @MethodSource("pinnedFingerprints")
   void theFingerprintBytesStayAsStored(JobOrderExchangeRead read, String sha256) {
-    assertThat(HexFormat.of().formatHex(JobOrderFingerprints.of(read))).isEqualTo(sha256);
+    assertThat(HexFormat.of().formatHex(CanonicalDigest.of(read))).isEqualTo(sha256);
   }
 
   static Stream<Arguments> pinnedFingerprints() {
@@ -131,7 +132,7 @@ class JobOrderFingerprintsTest {
             .build();
 
     assertThat(second).isEqualTo(first);
-    assertThat(JobOrderFingerprints.of(second)).isEqualTo(JobOrderFingerprints.of(first));
+    assertThat(CanonicalDigest.of(second)).isEqualTo(CanonicalDigest.of(first));
   }
 
   @Test
@@ -157,7 +158,7 @@ class JobOrderFingerprintsTest {
                     false))
             .build();
 
-    assertThat(JobOrderFingerprints.of(scaled)).isEqualTo(JobOrderFingerprints.of(plain));
+    assertThat(CanonicalDigest.of(scaled)).isEqualTo(CanonicalDigest.of(plain));
   }
 
   @Test
@@ -165,7 +166,7 @@ class JobOrderFingerprintsTest {
     JobOrderExchangeRead split = material().toBuilder().comment("ab").contact("c").build();
     JobOrderExchangeRead joined = material().toBuilder().comment("a").contact("bc").build();
 
-    assertThat(JobOrderFingerprints.of(split)).isNotEqualTo(JobOrderFingerprints.of(joined));
+    assertThat(CanonicalDigest.of(split)).isNotEqualTo(CanonicalDigest.of(joined));
   }
 
   @ParameterizedTest(name = "{argumentSetName}")
@@ -175,7 +176,7 @@ class JobOrderFingerprintsTest {
     JobOrderExchangeRead changed = change.apply(base);
 
     assertThat(changed).isNotEqualTo(base);
-    assertThat(JobOrderFingerprints.of(changed)).isNotEqualTo(JobOrderFingerprints.of(base));
+    assertThat(CanonicalDigest.of(changed)).isNotEqualTo(CanonicalDigest.of(base));
   }
 
   static Stream<Arguments> carriedFieldChanges() {

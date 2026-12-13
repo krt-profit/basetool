@@ -512,3 +512,4 @@ either end.
 | [0443](0443-keycloak-runs-on-an-image-of-our-own-on-the-java-25-lts.md) | Keycloak runs on an image of our own, on the Java 25 LTS | Accepted |
 | [0444](0444-chosen-error-prone-checks-fail-the-build.md) | Chosen Error Prone checks fail the build | Accepted |
 | [0445](0445-a-fix-is-checked-against-the-code-before-the-fix.md) | A fix is checked against the code before the fix: its new tests must fail there (informative) | Accepted |
+| [0447](0447-stored-change-digests-share-one-canonical-encoding-in-the-kernel.md) | Stored change digests share one canonical encoding in the kernel | Accepted |
