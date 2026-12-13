@@ -19,18 +19,25 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * A localised text of the catalogue: the localisation key and the resolved English and German
- * texts, each {@code null} while unknown. Escaped line breaks in {@code en} and {@code de} are
- * decoded on construction (REQ-P4K-045).
+ * texts, each {@code null} while unknown, with the origin of all three (REQ-P4K-085). Escaped line
+ * breaks in {@code en} and {@code de} are decoded on construction (REQ-P4K-045).
  *
  * @param key the localisation key, e.g. {@code @item_NameBEHR_LaserCannon_S2}
  * @param en the English text
  * @param de the German text
+ * @param origin the origin of the key and both texts: of the record's text id and of the text row
  */
-public record P4kLocalisedText(@Nullable String key, @Nullable String en, @Nullable String de) {
+public record P4kLocalisedText(
+    @Nullable String key,
+    @Nullable String en,
+    @Nullable String de,
+    @NotNull P4kValueOrigin origin) {
 
   /**
    * Decodes escaped line breaks in both texts.
@@ -38,10 +45,25 @@ public record P4kLocalisedText(@Nullable String key, @Nullable String en, @Nulla
    * @param key the localisation key
    * @param en the English text
    * @param de the German text
+   * @param origin the origin of the key and both texts
    */
   public P4kLocalisedText {
     en = P4kText.decodeLineBreaks(en);
     de = P4kText.decodeLineBreaks(de);
+  }
+
+  /**
+   * Creates a text no catalogue cell attests, e.g. one the Basetool stores.
+   *
+   * @param key the localisation key
+   * @param en the English text
+   * @param de the German text
+   * @return the text with the origin {@link P4kValueOrigin#ENCRYPTED}
+   */
+  @NotNull
+  public static P4kLocalisedText unattested(
+      @Nullable String key, @Nullable String en, @Nullable String de) {
+    return new P4kLocalisedText(key, en, de, P4kValueOrigin.ENCRYPTED);
   }
 
   /**
@@ -75,5 +97,16 @@ public record P4kLocalisedText(@Nullable String key, @Nullable String en, @Nulla
   @Nullable
   public static String keyOf(@Nullable P4kLocalisedText text) {
     return text == null ? null : text.key();
+  }
+
+  /**
+   * Returns the origin of a possibly absent localised text.
+   *
+   * @param text the localised text, or {@code null}
+   * @return its origin, {@link P4kValueOrigin#ENCRYPTED} when the text is absent
+   */
+  @NotNull
+  public static P4kValueOrigin originOf(@Nullable P4kLocalisedText text) {
+    return text == null ? P4kValueOrigin.ENCRYPTED : text.origin();
   }
 }

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
@@ -182,7 +183,11 @@ public class P4kManufacturerReconciler {
         rows,
         (row, matchedGuid) -> {
           context.indexManufacturer(matchedGuid, row);
-          return write(row, manufacturer, matchedGuid, borrower, context);
+          boolean changed = write(row, manufacturer, matchedGuid, borrower, context);
+          if (context.isApply()) {
+            attest(row, manufacturer);
+          }
+          return changed;
         },
         unmatchedGuid -> {
           if (unmatchedGuid == null || borrower) {
@@ -251,13 +256,16 @@ public class P4kManufacturerReconciler {
     reportSiblings(brand, context.getReport()::covered);
     Manufacturer row = new Manufacturer();
     row.setName(name);
-    String code = stripped(held.code());
+    String code = stripped(held.code().value());
     row.setAbbreviation(code == null ? name : code);
     row.setNameDe(P4kFields.germanName(held.name()));
     row.setDescription(StringNormalization.blankToNull(P4kLocalisedText.enOf(held.description())));
     row.setDescriptionDe(
         StringNormalization.blankToNull(P4kLocalisedText.deOf(held.description())));
     context.stamp(P4kKind.MANUFACTURER, held, row, parsed);
+    if (context.isApply()) {
+      attest(row, held);
+    }
     Manufacturer created = context.isApply() ? manufacturerRepository.save(row) : row;
     context.claimManufacturerName(name, created.getId());
     context.manufacturerRows().add(created);
@@ -351,7 +359,10 @@ public class P4kManufacturerReconciler {
       @NotNull P4kImportContext context) {
     P4kRowWriter writer = new P4kRowWriter(context, P4kKind.MANUFACTURER, manufacturer);
     writer.lead(
-        "abbreviation", row.getAbbreviation(), stripped(manufacturer.code()), row::setAbbreviation);
+        "abbreviation",
+        row.getAbbreviation(),
+        stripped(manufacturer.code().value()),
+        row::setAbbreviation);
     if (borrower) {
       return writer.isChanged();
     }
@@ -408,6 +419,40 @@ public class P4kManufacturerReconciler {
     }
     writer.leadKey(P4kRowKey.NAME, "name", row, Manufacturer::getName, name, row::setName);
     context.claimManufacturerName(name, row.getId());
+  }
+
+  /**
+   * Attests the origin of each column that holds the value the record states for it, and removes
+   * the attestation of each that holds another (REQ-P4K-085).
+   *
+   * @param row the manufacturer row after the run's writes
+   * @param record the record
+   */
+  private static void attest(@NotNull Manufacturer row, @NotNull P4kManufacturerDto record) {
+    P4kLocalisedText name = record.name();
+    P4kValueOrigin nameOrigin = P4kLocalisedText.originOf(name);
+    P4kLocalisedText description = record.description();
+    P4kValueOrigin descriptionOrigin = P4kLocalisedText.originOf(description);
+    row.setP4kValueOrigins(
+        row.getP4kValueOrigins()
+            .confirm(
+                "abbreviation",
+                row.getAbbreviation(),
+                stripped(record.code().value()),
+                record.code().origin())
+            .confirm("name", row.getName(), stripped(record.nameEn()), nameOrigin)
+            .confirm(
+                P4kReportColumns.NAME_DE, row.getNameDe(), P4kFields.germanName(name), nameOrigin)
+            .confirm(
+                "description",
+                row.getDescription(),
+                StringNormalization.blankToNull(P4kLocalisedText.enOf(description)),
+                descriptionOrigin)
+            .confirm(
+                "description_de",
+                row.getDescriptionDe(),
+                StringNormalization.blankToNull(P4kLocalisedText.deOf(description)),
+                descriptionOrigin));
   }
 
   /**

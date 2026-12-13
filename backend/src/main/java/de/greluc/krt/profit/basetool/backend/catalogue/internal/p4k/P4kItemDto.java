@@ -19,25 +19,28 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * An item of the catalogue, with the fields the import writes or decides on.
+ * An item of the catalogue, with the fields the import writes or decides on; each stored value
+ * carries its origin (REQ-P4K-085).
  *
  * @param guid the Record GUID
  * @param className the Record name
  * @param recordPath the record path without {@code .xml}
+ * @param identityOrigin the origin of the GUID, the class name and the record path
  * @param name the localised name
  * @param description the localised description, a game text
- * @param type the {@code AttachDef.Type}, e.g. {@code PowerPlant}, or {@code null}
- * @param subType the {@code AttachDef.SubType}, or {@code null}
- * @param size the {@code AttachDef.Size}, or {@code null}
- * @param grade the raw {@code AttachDef.Grade} integer, or {@code null}
+ * @param type the {@code AttachDef.Type}, e.g. {@code PowerPlant}
+ * @param subType the {@code AttachDef.SubType}
+ * @param size the {@code AttachDef.Size}
+ * @param grade the raw {@code AttachDef.Grade} integer
  * @param itemClass {@code Civilian}, {@code Competition}, {@code Industrial}, {@code Military},
- *     {@code Stealth}, another value or {@code null}; its null share per run is a monitoring gauge
- *     (REQ-OBS-022)
- * @param mass the mass in kilograms, or {@code null}
- * @param manufacturerGuid the GUID of the manufacturer, or {@code null}
+ *     {@code Stealth} or another value; its null share per run is a monitoring gauge (REQ-OBS-022)
+ * @param mass the mass in kilograms
+ * @param manufacturerGuid the GUID of the manufacturer
  * @param playability {@code player}, {@code mission}, {@code special}, another value or {@code
  *     null}; read through {@link P4kClosedSet#parse} as a {@link P4kItemPlayability}
  * @param stats the stat blocks the blueprint stat base values come from (REQ-P4K-030), or {@code
@@ -49,15 +52,16 @@ public record P4kItemDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
+    @NotNull P4kValueOrigin identityOrigin,
     @Nullable P4kLocalisedText name,
     @Nullable P4kLocalisedText description,
-    @Nullable String type,
-    @Nullable String subType,
-    @Nullable Integer size,
-    @Nullable Integer grade,
-    @Nullable String itemClass,
-    @Nullable Double mass,
-    @Nullable String manufacturerGuid,
+    @NotNull P4kSourced<String> type,
+    @NotNull P4kSourced<String> subType,
+    @NotNull P4kSourced<Integer> size,
+    @NotNull P4kSourced<Integer> grade,
+    @NotNull P4kSourced<String> itemClass,
+    @NotNull P4kSourced<Double> mass,
+    @NotNull P4kSourced<String> manufacturerGuid,
     @Nullable String playability,
     @Nullable P4kItemStats stats,
     @Nullable P4kDefaultMounts defaultMounts)

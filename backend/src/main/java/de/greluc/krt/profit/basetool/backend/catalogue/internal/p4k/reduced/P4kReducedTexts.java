@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
 import java.util.Map;
 import org.jetbrains.annotations.NotNull;
@@ -58,23 +60,32 @@ final class P4kReducedTexts {
         new P4kLocalisedText(
             P4kReducedCells.text(row.get("key")),
             display(translations, EN),
-            display(translations, DE)));
+            display(translations, DE),
+            P4kReducedCells.strictest(row)));
   }
 
   /**
-   * Resolves the text a record names.
+   * Resolves the text a record names; the text's origin is the stricter of the record's text id and
+   * the text row (REQ-P4K-085).
    *
-   * @param id the text id, or {@code null}
+   * @param id the text id with its origin
    * @return the text; {@code null} when the record names none, a text without key or translations
-   *     when the tables lack the id
+   *     of origin {@link P4kValueOrigin#ENCRYPTED} when the tables lack the id
    */
   @Nullable
-  P4kLocalisedText resolve(@Nullable String id) {
-    if (id == null) {
+  P4kLocalisedText resolve(@NotNull P4kSourced<String> id) {
+    String key = id.value();
+    if (key == null) {
       return null;
     }
-    P4kLocalisedText text = byId.get(id);
-    return text != null ? text : new P4kLocalisedText(null, null, null);
+    P4kLocalisedText text = byId.get(key);
+    if (text == null) {
+      return new P4kLocalisedText(null, null, null, P4kValueOrigin.ENCRYPTED);
+    }
+    P4kValueOrigin origin = text.origin().and(id.origin());
+    return origin == text.origin()
+        ? text
+        : new P4kLocalisedText(text.key(), text.en(), text.de(), origin);
   }
 
   /**

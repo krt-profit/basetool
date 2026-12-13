@@ -40,7 +40,7 @@ class P4kTextTest {
 
   @Test
   void localisedTexts_decodeBothLanguages() {
-    P4kLocalisedText text = new P4kLocalisedText("@key", "a\\nb", "c\\nd");
+    P4kLocalisedText text = P4kLocalisedText.unattested("@key", "a\\nb", "c\\nd");
 
     assertThat(text.en()).isEqualTo("a\nb");
     assertThat(text.de()).isEqualTo("c\nd");
@@ -49,7 +49,7 @@ class P4kTextTest {
 
   @Test
   void aVersion2TextThatAlreadyHoldsALineFeed_isStoredUnchanged() {
-    P4kLocalisedText text = new P4kLocalisedText(null, "NDR: 08\nEffect: Toxic", null);
+    P4kLocalisedText text = P4kLocalisedText.unattested(null, "NDR: 08\nEffect: Toxic", null);
 
     assertThat(text.en()).isEqualTo("NDR: 08\nEffect: Toxic");
     assertThat(text.de()).isNull();

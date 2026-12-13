@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -68,7 +69,7 @@ final class P4kReducedStarmap {
       @Nullable String guid,
       @Nullable String className,
       @Nullable String recordPath,
-      @Nullable String nameId,
+      @NotNull P4kSourced<String> nameId,
       @Nullable String typeGuid,
       @Nullable String parentGuid,
       @Nullable Boolean hideInStarmap) {}
@@ -97,7 +98,7 @@ final class P4kReducedStarmap {
                   P4kReducedCells.text(row.get("guid")),
                   P4kReducedCells.text(row.get("className")),
                   P4kReducedCells.text(row.get("recordPath")),
-                  P4kReducedCells.text(row.get("name")),
+                  P4kReducedCells.sourcedText(row.get("name")),
                   P4kReducedCells.link(row.get("type")),
                   P4kReducedCells.link(row.get("parent")),
                   P4kReducedCells.bool(row.get("hideInStarmap"))));

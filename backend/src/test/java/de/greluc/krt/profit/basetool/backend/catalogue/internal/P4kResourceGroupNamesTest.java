@@ -46,7 +46,7 @@ class P4kResourceGroupNamesTest {
         guid,
         className,
         DATABASE,
-        new P4kLocalisedText("@test", name, "Hergestellte Produkte"),
+        P4kLocalisedText.unattested("@test", name, "Hergestellte Produkte"),
         null);
   }
 

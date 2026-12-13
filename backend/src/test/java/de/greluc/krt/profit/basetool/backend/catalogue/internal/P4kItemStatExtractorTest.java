@@ -186,6 +186,7 @@ class P4kItemStatExtractorTest {
         stats.radar(),
         stats.tractorBeam(),
         stats.weaponModifier(),
-        Set.of(gaps));
+        Set.of(gaps),
+        stats.origin());
   }
 }

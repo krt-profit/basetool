@@ -71,7 +71,7 @@ final class P4kShipBrands {
       }
       String nameWord =
           families.lenderOf(record.parsedGuid()) == null ? firstWord(record.nameEn()) : "";
-      Stream.of(nameWord, fold(record.code()), fold(record.className()))
+      Stream.of(nameWord, fold(record.code().value()), fold(record.className()))
           .filter(word -> !word.isEmpty())
           .forEach(word -> byWord.computeIfAbsent(word, _ -> new HashSet<>()).add(row));
     }
