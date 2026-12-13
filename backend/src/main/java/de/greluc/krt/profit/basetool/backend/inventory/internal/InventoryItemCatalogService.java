@@ -66,7 +66,7 @@ public class InventoryItemCatalogService implements StockItemCatalogue {
         .findStockable(
             likeTerm(search),
             StockableItemGroup.TYPES,
-            StockableItemGroup.SHOP_LISTED_TYPES,
+            StockableItemGroup.SHOP_OR_MOUNT_TYPES,
             StockableItemGroup.EXCLUDED_TYPE_SUB_TYPES,
             pageable)
         .map(inventoryItemMapper::gameItemToReferenceDto);
@@ -88,7 +88,7 @@ public class InventoryItemCatalogService implements StockItemCatalogue {
         .findStockedWithoutBlueprint(
             likeTerm(search),
             StockableItemGroup.TYPES,
-            StockableItemGroup.SHOP_LISTED_TYPES,
+            StockableItemGroup.SHOP_OR_MOUNT_TYPES,
             StockableItemGroup.EXCLUDED_TYPE_SUB_TYPES,
             pageable)
         .map(inventoryItemMapper::gameItemToReferenceDto);
@@ -106,7 +106,7 @@ public class InventoryItemCatalogService implements StockItemCatalogue {
     return gameItemRepository.isStockedByGroup(
         item.getId(),
         StockableItemGroup.TYPES,
-        StockableItemGroup.SHOP_LISTED_TYPES,
+        StockableItemGroup.SHOP_OR_MOUNT_TYPES,
         StockableItemGroup.EXCLUDED_TYPE_SUB_TYPES);
   }
 

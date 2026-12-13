@@ -29,8 +29,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Pins the Lager's stocked item groups (REQ-INV-029): which P4K item types they book by type alone,
- * which only when a shop sells the item, and which sub-types of a booked type stay out as
- * consumables or materials.
+ * which only when a shop sells the item or a ship mounts it on an editable port, and which
+ * sub-types of a booked type stay out as consumables or materials.
  */
 class StockableItemGroupTest {
 
@@ -94,8 +94,8 @@ class StockableItemGroupTest {
   }
 
   @Test
-  void turretsAndUtilityTurretsAreBookedOnlyWhenAShopSellsThem() {
-    assertThat(StockableItemGroup.SHOP_LISTED_TYPES)
+  void turretsAndUtilityTurretsAreBookedOnlyWhenAShopSellsThemOrAShipMountsThemEditably() {
+    assertThat(StockableItemGroup.SHOP_OR_MOUNT_TYPES)
         .containsExactlyInAnyOrder(ShipComponentType.TURRET.getWikiType(), "UtilityTurret")
         .doesNotContainAnyElementsOf(StockableItemGroup.TYPES);
   }

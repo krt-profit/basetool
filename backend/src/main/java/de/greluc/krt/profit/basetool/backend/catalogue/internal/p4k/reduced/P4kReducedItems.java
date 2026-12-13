@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
@@ -33,9 +34,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Joins {@code items} with {@code definitions.items} by GUID into the catalogue's items: the item
- * row names the record, its attachment component the type, size, grade, manufacturer and texts, its
- * physics component the mass. Each value keeps the origin of the cell it is read from
- * (REQ-P4K-085).
+ * row names the record and its default mounts, its attachment component the type, size, grade,
+ * manufacturer and texts, its physics component the mass. Each value but the default mounts keeps
+ * the origin of the cell it is read from (REQ-P4K-085).
  */
 final class P4kReducedItems {
 
@@ -75,6 +76,7 @@ final class P4kReducedItems {
    * @param identityOrigin the origin of the GUID, the record name and the record path
    * @param itemClass the item class
    * @param playability the playability, or {@code null}
+   * @param defaultMounts the default mounts per vehicle, or {@code null}
    */
   private record Item(
       @Nullable String guid,
@@ -82,7 +84,8 @@ final class P4kReducedItems {
       @Nullable String recordPath,
       @NotNull P4kValueOrigin identityOrigin,
       @NotNull P4kSourced<String> itemClass,
-      @Nullable String playability) {}
+      @Nullable String playability,
+      @Nullable P4kDefaultMounts defaultMounts) {}
 
   /**
    * The parts of one item definition the catalogue's items carry.
@@ -121,7 +124,8 @@ final class P4kReducedItems {
               P4kReducedCells.text(row.get("recordPath")),
               P4kReducedCells.identityOrigin(row),
               P4kReducedCells.sourcedText(row.get("itemClass")),
-              P4kReducedCells.text(row.get("playability"))));
+              P4kReducedCells.text(row.get("playability")),
+              P4kReducedDefaultMounts.read(row.get(P4kDefaultMounts.FIELD))));
       return;
     }
     String guid = P4kReducedCells.text(row.get("guid"));
@@ -159,7 +163,8 @@ final class P4kReducedItems {
               definition.mass(),
               definition.manufacturerGuid(),
               item.playability(),
-              item.guid() == null ? null : stats.build(item.guid(), definition.type().value())));
+              item.guid() == null ? null : stats.build(item.guid(), definition.type().value()),
+              item.defaultMounts()));
     }
     return out;
   }

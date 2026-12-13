@@ -642,6 +642,7 @@ class ItemReconciliationIntegrationTest {
             "blueprint_ingredient.game_item_id",
             "game_item_price.game_item_id",
             "game_item_stat.game_item_id",
+            "game_item_default_mount.game_item_id",
             "personal_blueprint.output_item_id",
             "default_blueprint.output_item_id",
             "blueprint_external_alias.output_item_id",

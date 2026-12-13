@@ -39,6 +39,7 @@ class P4kReconcilers {
   private final P4kManufacturerReconciler manufacturerReconciler;
   private final P4kItemReconciler itemReconciler;
   private final P4kItemStatReconciler itemStatReconciler;
+  private final P4kDefaultMountReconciler defaultMountReconciler;
   private final P4kShipReconciler shipReconciler;
   private final P4kResourceGroupReconciler resourceGroupReconciler;
   private final P4kCommodityReconciler commodityReconciler;
@@ -54,10 +55,11 @@ class P4kReconcilers {
   private final P4kShopLinker shopLinker;
 
   /**
-   * Reconciles every kind of a catalogue: the base kinds, the resource groups and the blueprint
-   * categories, then the paints and the ship loadouts (REQ-P4K-040, REQ-P4K-041), the starmap tree
-   * and its UEX links when the catalogue lists starmap objects (REQ-P4K-034, REQ-P4K-035), and the
-   * shops with their item lists and terminal links when it lists shops (REQ-P4K-042…044).
+   * Reconciles every kind of a catalogue: the base kinds with the items' default mounts
+   * (REQ-P4K-084), the resource groups and the blueprint categories, then the paints and the ship
+   * loadouts (REQ-P4K-040, REQ-P4K-041), the starmap tree and its UEX links when the catalogue
+   * lists starmap objects (REQ-P4K-034, REQ-P4K-035), and the shops with their item lists and
+   * terminal links when it lists shops (REQ-P4K-042…044).
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts, which it does not hold in memory
@@ -71,6 +73,7 @@ class P4kReconcilers {
     manufacturerReconciler.reconcile(catalogue.manufacturers(), context);
     itemReconciler.reconcile(catalogue, context);
     itemStatReconciler.reconcile(catalogue, context);
+    defaultMountReconciler.reconcile(catalogue, context);
     final List<P4kShipBaseRepairs.Repair> shipRepairs =
         shipReconciler.reconcile(catalogue, loadouts, context);
     manufacturerReconciler.finish(catalogue, context);
@@ -87,7 +90,12 @@ class P4kReconcilers {
       shipRepairs.forEach(repair -> repair.finish(context.getNow()));
     }
     if (!catalogue.starmapObjects().isEmpty()) {
-      starmapLinker.link(starmapReconciler.reconcile(catalogue.starmapObjects(), context), context);
+      starmapLinker.link(
+          starmapReconciler.reconcile(
+              catalogue.starmapObjects(),
+              catalogue.head().isComplete(P4kCatalogue.STORAGE_REGISTRATIONS),
+              context),
+          context);
     }
     if (!catalogue.shops().isEmpty()) {
       shopLinker.link(

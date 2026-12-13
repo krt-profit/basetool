@@ -32,9 +32,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Builds the starmap objects: {@code definitions.starmapObjects} with the name of their linked
- * {@code definitions.starmapTypes} row and their placement from {@code
- * placements.starmapPlacements}. Of several type or placement rows for one GUID, the first counts;
- * a type row without a name leaves the name to a later row.
+ * {@code definitions.starmapTypes} row, their placement from {@code placements.starmapPlacements}
+ * and their storage registration from {@link P4kReducedStorage}. Of several type or placement rows
+ * for one GUID, the first counts; a type row without a name leaves the name to a later row.
  */
 final class P4kReducedStarmap {
 
@@ -128,10 +128,12 @@ final class P4kReducedStarmap {
    * Builds the starmap objects in the order of {@code definitions.starmapObjects}.
    *
    * @param texts the text tables
+   * @param storage the storage registrations
    * @return the starmap objects
    */
   @NotNull
-  List<P4kStarmapObjectDto> build(@NotNull P4kReducedTexts texts) {
+  List<P4kStarmapObjectDto> build(
+      @NotNull P4kReducedTexts texts, @NotNull P4kReducedStorage storage) {
     Placement none = new Placement(null, null, null);
     List<P4kStarmapObjectDto> out = new ArrayList<>(objects.size());
     for (StarmapObject object : objects) {
@@ -148,7 +150,9 @@ final class P4kReducedStarmap {
               object.hideInStarmap(),
               placement.system(),
               placement.position(),
-              placement.entityName()));
+              placement.entityName(),
+              storage.registration(object.guid()),
+              storage.inventoryOf(object.guid())));
     }
     return out;
   }

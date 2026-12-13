@@ -38,6 +38,9 @@ import org.jetbrains.annotations.Nullable;
  * @param position {@code [x, y, z]} in metres in the system's frame, or {@code null}
  * @param entityName the name of the entity that places the object, e.g. {@code
  *     jumppoint_stanton_pyro}, which a shop's containers name; {@code null} when unplaced
+ * @param storage the player storage the game registers for the object, or {@code null} for none;
+ *     only the reduced catalogue states it (REQ-P4K-083)
+ * @param storageInventoryGuid the GUID of the object whose storage this one uses, or {@code null}
  */
 public record P4kStarmapObjectDto(
     @Nullable String guid,
@@ -49,7 +52,9 @@ public record P4kStarmapObjectDto(
     @Nullable Boolean hideInStarmap,
     @Nullable String system,
     @Nullable List<Double> position,
-    @Nullable String entityName)
+    @Nullable String entityName,
+    @Nullable P4kStorageRegistration storage,
+    @Nullable String storageInventoryGuid)
     implements P4kRecord {
 
   /** The number of coordinates of a position. */
@@ -74,6 +79,17 @@ public record P4kStarmapObjectDto(
   @Nullable
   public UUID parsedParentGuid() {
     return P4kGuids.parse(parentGuid);
+  }
+
+  /**
+   * Parses {@link #storageInventoryGuid()}.
+   *
+   * @return the GUID of the object whose storage this one uses, or {@code null} when absent or not
+   *     a UUID
+   */
+  @Nullable
+  public UUID parsedStorageInventoryGuid() {
+    return P4kGuids.parse(storageInventoryGuid);
   }
 
   /**

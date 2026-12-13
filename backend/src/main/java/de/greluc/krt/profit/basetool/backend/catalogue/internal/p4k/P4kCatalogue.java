@@ -71,6 +71,19 @@ public record P4kCatalogue(
   public static final String LOADOUTS = "loadouts";
 
   /**
+   * The completeness key of the items' default mounts ({@link P4kItemDto#defaultMounts()}):
+   * complete when the counts cover every vehicle loadout, so a listed item's counts are its whole
+   * evidence (REQ-P4K-084). Only the reduced catalogue states it.
+   */
+  public static final String DEFAULT_MOUNTS = "defaultMounts";
+
+  /**
+   * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
+   * the reduced catalogue states.
+   */
+  public static final String STORAGE_REGISTRATIONS = "storageRegistrations";
+
+  /**
    * Copies every list.
    *
    * @param head the head

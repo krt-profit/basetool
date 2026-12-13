@@ -1350,7 +1350,7 @@ class TouchClassLayoutE2eTest {
             && !c.classList.contains('cell-status') && !c.classList.contains('cell-actions')
             && c.getClientRects().length > 0);
           cells.forEach((cell, i) => {
-            const next = cells[i + 1];
+            const next = cells.slice(i + 1).find((c) => !c.matches(':empty'));
             if (!next || !getComputedStyle(cell, '::after').content.includes('\\u00b7')) return;
             if (next.getBoundingClientRect().top < cell.getBoundingClientRect().bottom - 1) return;
             if (lineEndDots.length < maxListed) lineEndDots.push(label(cell));
