@@ -192,6 +192,8 @@
 /admin/starmap/objects/{id}/visibility POST -> AdminStarmapController#overrideVisibility gate=class:hasRole('ADMIN') layout=no
 /admin/starmap/places/{kind} GET -> AdminStarmapController#places gate=class:hasRole('ADMIN') layout=no
 /admin/starmap/places/{kind}/{id}/link POST -> AdminStarmapController#changeLink gate=class:hasRole('ADMIN') layout=no
+/admin/starmap/storage-proposals GET -> AdminStarmapController#storageProposals gate=class:hasRole('ADMIN') layout=no
+/admin/starmap/storage-proposals/{id}/dismissal POST -> AdminStarmapController#dismissStorageProposal gate=class:hasRole('ADMIN') layout=no
 /admin/supply GET -> SupplyPageController#adminSettings gate=method:hasRole('ADMIN') layout=yes
 /admin/sync-reports GET -> AdminSyncReportsPageController#combined gate=class:hasRole('ADMIN') layout=yes
 /admin/sync-reports/delete-old POST -> AdminSyncReportsPageController#deleteOld gate=class:hasRole('ADMIN') layout=yes

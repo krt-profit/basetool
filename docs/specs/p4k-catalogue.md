@@ -2720,6 +2720,52 @@ storage the row uses.
 `P4kStorageRegistration`, `P4kStarmapReconciler`, `StarmapAdminService`, `StarmapObject` (V487) ·
 **Issues:** #4020
 
+### REQ-P4K-086 — a registration proposes a storage place, which an admin confirms or dismisses for good
+
+The admin starmap page lists the **storage-place proposals**: every visible object (REQ-P4K-038)
+with a registration of its own (REQ-P4K-083) that players see (`visibleToPlayer` not `false`) and
+that holds no impounded goods (`impoundLocation` not `true`), that uses no other object's storage,
+carries no storage place, is linked by no city or space station and was not dismissed. An object
+whose storage a redirect hands to another is never proposed; the object holding the storage is,
+through its own registration, and its proposal names the objects that use it. The list is ordered
+by star system, then by English name, else class name.
+
+A proposal creates nothing. An admin confirms it through the storage-place dialog of REQ-P4K-036,
+typing the curated name; the created place settles the proposal. An admin dismisses a proposal for
+good, after a confirmation that says so: the dismissal is a row of
+`starmap_storage_proposal_dismissal` (V491), deleted only with its object, audited
+`CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` with the object's GUID, and there is no restore. The
+list is computed from the stored registrations, so a later APPLY that drops or changes a
+registration drops or changes the proposal, and it never deletes a confirmed place.
+
+`GET /api/v1/catalog/admin/starmap/storage-proposals` pages the list;
+`POST /api/v1/catalog/admin/starmap/storage-proposals/{id}/dismissal` dismisses one (`204`, `404`
+for an unknown object, `409` when the object carries no open proposal). Both are admin-only. A
+dismissal and a created place announce the admin room's `starmap` section, so a peer admin's page
+reloads the list (REQ-FE-010). The gauge `basetool_catalogue_storage_place_proposals_open` counts
+the open proposals.
+
+**Acceptance**
+
+- [x] A visible object with a registration of its own is proposed with it; one hidden from
+  players, an impound and an object without a registration are not.
+- [x] An object outside the live systems, hidden in the starmap or unplaced is not proposed unless
+  an admin sets it visible; a retired one never is.
+- [x] A redirect's target is proposed and names the objects that use it; the redirected object is
+  not.
+- [x] An object with a storage place, a linked city or a linked space station is not proposed.
+- [x] A dismissed proposal does not come back and is audited once; a second dismissal is a `409`.
+- [x] A later APPLY that drops the registration drops the proposal.
+- [x] A dismissal and a place created from a proposal update the list in place.
+
+**Enforced by:** `StarmapStorageProposalsTest`, `StarmapStorageProposalDismissalTest`,
+`P4kStorageRegistrationImportTest`, `StorageProposalBusinessGaugesTest`,
+`AdminStarmapControllerMvcTest`, `StarmapBackendClientTest`, `catalogue-admin.test.mjs` ·
+**Code:** `StarmapStorageProposals`, `StarmapObjectRepository`, `StorageProposalBusinessGauges`,
+`AdminStarmapController`, `starmap-proposals.js` (V491) · **ADR:**
+[ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md) ·
+**Issues:** #4020
+
 ### REQ-P4K-035 — the UEX locations link to the starmap tree; ambiguity goes to review, manual links win
 
 The nine UEX tables (`star_system`, `orbit`, `planet`, `moon`, `city`, `outpost`, `space_station`,
@@ -2807,8 +2853,8 @@ every APPLY leaves alone.
 `location` gains a nullable `starmap_object_id` beside `city_id` and `space_station_id`; at least one
 of the three is set. Cities and stations are still created by the UEX sync. Any other starmap node
 becomes a storage place only when an admin creates it on a visible object (REQ-P4K-038), as an audit
-event; the import never creates storage places. The refinery rule (REQ-REFINERY-020) and the
-exchange `uex` reference keep running through city and station.
+event; the import never creates storage places, it may propose them (REQ-P4K-086). The refinery
+rule (REQ-REFINERY-020) and the exchange `uex` reference keep running through city and station.
 
 **Acceptance**
 
@@ -2825,7 +2871,8 @@ without a city or a station the one city or station of exactly its name that has
 and stops with the ids of any location it cannot resolve.
 
 **Enforced by:** `LocationStarmapNodeTest`, `LocationServiceTest`, `P4kStarmapImportTest` · **Code:**
-`LocationService` · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044
+`LocationService` · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),
+[ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md) · **Issues:** #2896, #3044, #4020
 
 ### REQ-P4K-037 — a linked place shows its P4K name, and only the curated name reaches the exchange
 
@@ -3235,7 +3282,8 @@ The catalogue admin area is the audited area `AuditDomain.CATALOGUE` (REQ-AUDIT-
 spec that covers: a P4K preview enqueued (one event per job, with the Build) and an APPLY (one event
 per run, with Build, run id and counts per kind; actor the admin who enqueued it), each mass-guard override (REQ-P4K-012), each review resolution (REQ-P4K-016), each
 manual starmap link (REQ-P4K-035), shop link (REQ-P4K-043) and visibility override (REQ-P4K-038),
-each storage place an admin creates on a non-UEX node (REQ-P4K-036), each item an admin hides
+each storage place an admin creates on a non-UEX node (REQ-P4K-036), each storage-place proposal
+an admin dismisses (REQ-P4K-086), each item an admin hides
 as not obtainable or offers again (REQ-P4K-048), each concept-ship override an admin changes and
 each concept mark that moves with it (REQ-P4K-081), and each material an APPLY hides as sourceless
 (REQ-P4K-075) or retires as a leftover (REQ-P4K-076…078). `p4k_import_change` stays the
@@ -3251,8 +3299,9 @@ never-pruned detail record; the audit event carries no free text.
 
 The starmap's events are recorded: `CATALOGUE_STARMAP_LINK_SET`, `…_LINK_CLEARED` and
 `…_LINK_RELEASED` (subject the UEX row, details `kind`, `starmapObjectId`,
-`previousStarmapObjectId`), `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN` and
-`CATALOGUE_STORAGE_PLACE_CREATED`; the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and
+`previousStarmapObjectId`), `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`,
+`CATALOGUE_STORAGE_PLACE_CREATED` and `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the
+starmap object, details `guid`); the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and
 `…_LINK_RELEASED` (subject the shop, details `terminalId`, `previousTerminalId`); an item's hide
 and offer-again is `CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED` (subject the item, details
 `obtainable`); a ship type's concept-ship override is `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED`
