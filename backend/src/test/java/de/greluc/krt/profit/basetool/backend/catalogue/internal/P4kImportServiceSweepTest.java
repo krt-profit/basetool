@@ -76,7 +76,7 @@ class P4kImportServiceSweepTest {
    */
   private static ObjectNode itemsListing(List<UUID> listed) {
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kSweepFixtures.listOnly(root, "items", P4kTestCatalogues.SHIELD, listed);
+    P4kSweepFixtures.listOnlyItems(root, P4kTestCatalogues.SHIELD, listed);
     return root;
   }
 
@@ -176,8 +176,8 @@ class P4kImportServiceSweepTest {
     fixtures.knownShips(listedShips);
     ShipType goneShip = fixtures.knownShip(UUID.randomUUID());
     ObjectNode root = itemsListing(listedItems);
-    P4kSweepFixtures.listOnly(root, "ships", P4kTestCatalogues.PLAYER_SHIP, listedShips);
-    ((ObjectNode) root.get("completeness").get("items")).put("status", "partial");
+    P4kSweepFixtures.listOnlyShips(root, P4kTestCatalogues.PLAYER_SHIP, listedShips);
+    P4kReducedRecords.partial(root, P4kReducedRecords.ITEMS);
 
     P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), false);
 

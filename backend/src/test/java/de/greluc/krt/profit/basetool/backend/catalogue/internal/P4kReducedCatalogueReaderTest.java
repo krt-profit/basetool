@@ -87,7 +87,8 @@ class P4kReducedCatalogueReaderTest {
 
   @Test
   void eachFormat_goesToItsReader() {
-    assertThat(head(P4kTestCatalogues.tree()).format()).isEqualTo(P4kCatalogueFormat.CATALOGUE_V2);
+    assertThat(head(P4kTestCatalogues.v2Tree()).format())
+        .isEqualTo(P4kCatalogueFormat.CATALOGUE_V2);
     assertThat(head(P4kTestCatalogues.reducedTree()).format())
         .isEqualTo(P4kCatalogueFormat.REDUCED_V1);
   }

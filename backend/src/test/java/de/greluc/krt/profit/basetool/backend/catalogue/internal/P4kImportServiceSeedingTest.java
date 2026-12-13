@@ -40,7 +40,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -74,12 +73,11 @@ class P4kImportServiceSeedingTest {
 
   private static byte[] catalogueWithANullShip() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode copy = P4kTestCatalogues.record(root, "ships", P4kTestCatalogues.AI_SHIP).deepCopy();
-    copy.put("guid", NULL_SHIP.toString());
-    copy.put("className", "TEST_Null_Playability_Ship");
-    ((ObjectNode) copy.get("name")).put("en", "Null Playability Ship");
+    ObjectNode copy =
+        P4kReducedRecords.copyShip(
+            root, P4kTestCatalogues.AI_SHIP, NULL_SHIP, "TEST_Null_Playability_Ship");
+    P4kReducedRecords.translate(root, copy, "name", "en", "Null Playability Ship");
     copy.putNull("playability");
-    ((ArrayNode) root.get("ships")).add(copy);
     return P4kTestCatalogues.bytes(root);
   }
 
@@ -155,8 +153,7 @@ class P4kImportServiceSeedingTest {
   @Test
   void anUnknownPlayability_readsAsNull_andAnUnnamedItemIsOnlyCounted() {
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SPECIAL_ITEM)
-        .put("playability", "crew");
+    P4kReducedRecords.item(root, P4kTestCatalogues.SPECIAL_ITEM).put("playability", "crew");
 
     P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), true);
 
@@ -221,8 +218,8 @@ class P4kImportServiceSeedingTest {
     arms.setP4kUuid(ARMS_ITEM);
     gameItemRepository.save(arms);
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "blueprints", HEAVY_BLUEPRINT)
-        .put("producedItemGuid", "0f000000-0000-4000-8000-0000000b1e00");
+    P4kReducedRecords.blueprintPresentation(root, HEAVY_BLUEPRINT)
+        .put("producedItem", "0f000000-0000-4000-8000-0000000b1e00");
 
     P4kImportResultDto preview = runs.preview(P4kTestCatalogues.bytes(root));
     P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), true);

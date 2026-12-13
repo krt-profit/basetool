@@ -32,7 +32,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** A ship a stored ship type already stands for needs neither a row nor a case (REQ-P4K-050). */
@@ -122,14 +121,12 @@ class P4kShipCoverageImportTest {
    */
   private static ObjectNode hornetGroup() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode variant = P4kTestCatalogues.record(root, "ships", P4kTestCatalogues.AI_SHIP);
-    variant.put("playability", "player");
-    ObjectNode base = variant.deepCopy();
-    base.put("guid", HORNET_BASE.toString());
-    base.put("className", "ANVL_Hornet_F7C_Mk2");
+    P4kReducedRecords.ship(root, P4kTestCatalogues.AI_SHIP).put("playability", "player");
+    ObjectNode base =
+        P4kReducedRecords.copyShip(
+            root, P4kTestCatalogues.AI_SHIP, HORNET_BASE, "ANVL_Hornet_F7C_Mk2");
     base.put("recordPath", "libs/foundry/records/entities/spaceships/anvl_hornet_f7c_mk2");
     base.putNull("variantOf");
-    ((ArrayNode) root.get("ships")).add(base);
     return root;
   }
 

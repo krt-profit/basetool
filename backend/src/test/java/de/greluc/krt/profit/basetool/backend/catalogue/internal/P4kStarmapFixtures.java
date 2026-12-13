@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import java.util.Locale;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -45,23 +48,72 @@ record P4kStarmapFixtures(
   static final String SYSTEM = "Krtstanton";
 
   /**
-   * The fixture catalogue with exactly the given starmap objects.
+   * The fixture catalogue with exactly the given starmap objects: each object's record, its type
+   * and its placement.
    *
-   * @param objects the objects
+   * @param objects the objects, as {@link #object} builds them
    * @return the catalogue tree
    */
   @NotNull
   static ObjectNode catalogue(@NotNull ObjectNode... objects) {
     ObjectNode root = P4kTestCatalogues.tree();
-    ArrayNode list = root.putArray("starmapObjects");
+    ArrayNode records = P4kReducedRecords.rows(root, P4kReducedRecords.STARMAP_OBJECTS);
+    ArrayNode placements = P4kReducedRecords.rows(root, P4kReducedRecords.STARMAP_PLACEMENTS);
+    records.removeAll();
+    placements.removeAll();
     for (ObjectNode object : objects) {
-      list.add(object);
+      JsonNode name = object.get("name");
+      ObjectNode record =
+          records
+              .addObject()
+              .put("guid", object.get("guid").asString())
+              .put("className", object.get("className").asString())
+              .put("recordPath", object.get("recordPath").asString())
+              .put(
+                  "name",
+                  P4kReducedRecords.text(
+                      root,
+                      name.get("key").asString(),
+                      P4kReducedRecords.text(name, "en"),
+                      P4kReducedRecords.text(name, "de")))
+              .put("type", type(root, object.get("type").asString()))
+              .put("parent", P4kReducedRecords.text(object, "parentGuid"));
+      record.set("hideInStarmap", object.get("hideInStarmap"));
+      ObjectNode placement =
+          placements
+              .addObject()
+              .put("objectGuid", object.get("guid").asString())
+              .put("system", object.get("system").asString())
+              .put("entityName", P4kReducedRecords.text(object, "entityName"));
+      placement.set("position", object.get("position"));
     }
     return root;
   }
 
   /**
-   * A placed starmap object of the test star system, not hidden.
+   * Finds or adds the starmap type of a name.
+   *
+   * @param root the catalogue tree
+   * @param name the type's name, e.g. {@code Planet}
+   * @return the type's GUID
+   */
+  @NotNull
+  private static String type(@NotNull ObjectNode root, @NotNull String name) {
+    ArrayNode types = P4kReducedRecords.rows(root, P4kReducedRecords.STARMAP_TYPES);
+    for (JsonNode type : types) {
+      if (name.equals(P4kReducedRecords.text(type, "name"))) {
+        return P4kReducedRecords.text(type, "guid");
+      }
+    }
+    String guid = UUID.nameUUIDFromBytes(("starmap-type:" + name).getBytes(UTF_8)).toString();
+    types.addObject().put("guid", guid).put("name", name);
+    return guid;
+  }
+
+  /**
+   * A placed starmap object of the test star system, not hidden, as the fields {@link #catalogue}
+   * writes into the catalogue's starmap datasets; a test may vary {@code hideInStarmap}, {@code
+   * entityName}, {@code system} and {@code position} first.
    *
    * @param guid the GUID
    * @param type the type

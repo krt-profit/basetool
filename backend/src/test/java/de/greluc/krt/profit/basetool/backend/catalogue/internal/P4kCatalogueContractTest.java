@@ -58,7 +58,7 @@ class P4kCatalogueContractTest {
       assertThat(in).isNotNull();
       schema = new String(in.readAllBytes(), StandardCharsets.UTF_8);
     }
-    String fixture = new String(P4kTestCatalogues.fixtureBytes(), StandardCharsets.UTF_8);
+    String fixture = new String(P4kTestCatalogues.v2FixtureBytes(), StandardCharsets.UTF_8);
 
     List<Error> errors =
         SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
@@ -70,16 +70,17 @@ class P4kCatalogueContractTest {
 
   @Test
   void theFixtureHead_isALiveCatalogueOfVersion2() {
-    P4kCatalogue catalogue = read(P4kTestCatalogues.fixtureBytes());
+    P4kCatalogue catalogue = read(P4kTestCatalogues.v2FixtureBytes());
 
     assertThat(catalogue.head().format()).isEqualTo(P4kCatalogueFormat.CATALOGUE_V2);
     assertThat(catalogue.head().source().channel()).isEqualTo("LIVE");
-    assertThat(catalogue.head().build().changeNumber()).isEqualTo(P4kTestCatalogues.CHANGE_NUMBER);
+    assertThat(catalogue.head().build().changeNumber())
+        .isEqualTo(P4kTestCatalogues.V2_CHANGE_NUMBER);
   }
 
   @Test
   void anExtraKindAndExtraFieldsOnEveryEntity_readLikeWithout() {
-    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode root = P4kTestCatalogues.v2Tree();
     root.putArray("futureKind").addObject().put("guid", "x");
     ((ObjectNode) root.get("source")).put("futureField", 1);
     for (String kind : List.of("manufacturers", "items", "ships", "commodities", "blueprints")) {
@@ -90,7 +91,7 @@ class P4kCatalogueContractTest {
     }
 
     assertThat(read(P4kTestCatalogues.bytes(root)))
-        .isEqualTo(read(P4kTestCatalogues.fixtureBytes()));
+        .isEqualTo(read(P4kTestCatalogues.v2FixtureBytes()));
   }
 
   @Test
