@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
@@ -41,6 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * @param patchVersionOrigin where the patch version comes from, or {@code null}
  * @param createdBy the uploading admin's user id
  * @param kinds the completeness, counts and sweep outcome per kind, in the order of the kinds
+ * @param pledges the snapshot of the pledge dataset the run read (REQ-P4K-087), or {@code null}
+ *     without one
  */
 public record P4kImportRunDto(
     @NotNull UUID id,
@@ -52,7 +55,24 @@ public record P4kImportRunDto(
     @Nullable String patchVersion,
     @Nullable P4kPatchVersionOrigin patchVersionOrigin,
     @NotNull UUID createdBy,
-    @NotNull List<Kind> kinds) {
+    @NotNull List<Kind> kinds,
+    @Nullable Pledges pledges) {
+
+  /**
+   * The snapshot stamp of the pledge dataset a run read (REQ-P4K-087).
+   *
+   * @param source where p4kx took the dataset from, or {@code null}
+   * @param sourceRevision the source's revision, or {@code null}
+   * @param capturedOn the day p4kx captured it, or {@code null}
+   * @param reviewedOn the day p4kx reviewed it, or {@code null}
+   * @param revision the dataset's revision, or {@code null}
+   */
+  public record Pledges(
+      @Nullable String source,
+      @Nullable String sourceRevision,
+      @Nullable LocalDate capturedOn,
+      @Nullable LocalDate reviewedOn,
+      @Nullable Integer revision) {}
 
   /**
    * The counts of one kind in one run.
@@ -111,6 +131,14 @@ public record P4kImportRunDto(
         run.getPatchVersion(),
         run.getPatchVersionOrigin(),
         run.getCreatedBy(),
-        kinds);
+        kinds,
+        !run.hasPledgeStamp()
+            ? null
+            : new Pledges(
+                run.getPledgeSource(),
+                run.getPledgeSourceRevision(),
+                run.getPledgeCapturedOn(),
+                run.getPledgeReviewedOn(),
+                run.getPledgeRevision()));
   }
 }

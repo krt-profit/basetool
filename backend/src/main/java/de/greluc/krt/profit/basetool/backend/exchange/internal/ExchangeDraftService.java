@@ -221,6 +221,9 @@ public class ExchangeDraftService {
     if (ref.locKey() != null) {
       return ref.locKey();
     }
+    if (ref.rsiName() != null) {
+      return ref.rsiName();
+    }
     if (ref.scGuid() != null) {
       return ref.scGuid().toString();
     }

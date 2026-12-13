@@ -711,7 +711,8 @@ A `CHANGED` row names the column the import wrote (`class_name`, `manufacturer_i
 `name_key`, …); a game-text column (`description_en`, `description_de`, `description`) is logged
 by name with both values `null`. An item's rename shows as its `name` and its `name_key`.
 `position` keeps the order the run found its rows in, and `still_live_elsewhere` carries the
-"still live in UEX/Wiki" flag of a `VANISHED` row.
+"still live in UEX/Wiki" flag of a `VANISHED` row. A row of the pledge dataset names the step that
+found its ship type in `match_key` (`RSI_ID`, `SLUG`, `STORE_NAME`, REQ-P4K-087).
 
 **Enforced by:** `P4kChangeReportTest` · **Code:** `P4kImportReport`, `P4kRowWriter` · **ADR:** [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888
 
@@ -769,7 +770,9 @@ assign) is neither counted nor logged again, so the report and the open list agr
   several (REQ-P4K-024);
 - a material the game files know without a resource group after an APPLY, resolved by assigning
   a group (REQ-P4K-025, REQ-P4K-074);
-- a personal-blueprint row that resolves to no produced-item GUID or to several (REQ-P4K-029).
+- a personal-blueprint row that resolves to no produced-item GUID or to several (REQ-P4K-029);
+- a pledge-dataset entry that finds several rows, a row holding a playable ship's GUID or a retired
+  row, or that cannot create its type (REQ-P4K-087); such a case is resolved as keep only.
 
 An admin resolves a case as **keep** or **hide**. Hide works like the P4K stamp (REQ-P4K-013): the
 row leaves the pickers and its references stay. A hide is an admin decision a later match never
@@ -1953,8 +1956,9 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   (`projections.shipBaseFacts[].cargo.scuComplete` `true`). Otherwise the value is a lower bound or
   unknown, also when every cargo grid was read: the stored value stays, and a difference goes to
   `external_sync_report` with `cargoComplete` in its detail.
-- **UEX keeps** store URLs, purchasability and prices. `shipStoreSlugs` is curated, not extracted,
-  and only cross-checks the UEX store URL into `external_sync_report`. Dimensions stay with the Wiki.
+- **UEX keeps** store URLs, purchasability and prices. `shipStoreSlugs` is curated, not extracted:
+  it cross-checks the UEX store URL into `external_sync_report` and gives the row holding each
+  active binding's GUID its RSI identity (REQ-P4K-087). Dimensions stay with the Wiki.
 - **Seeding** follows REQ-P4K-009.
 
 **Acceptance**
@@ -1985,10 +1989,16 @@ disagreement is one `P4K_DISAGREEMENT` event of the writing source's run, its `d
 
 The hangar import (`ShipTypeMatcher`) and the exchange's `SHIP_TYPE` reference (REQ-XCH-012) match
 in this order: P4K GUID / class name, then the UEX id and the curated alias of [ADR-0307](../adr/0307-uex-vehicles-reach-their-ship-type-through-a-curated-class-name-alias.md)
-(REQ-DATA-026), then the name as the last step. A name that matches several ship types answers
+(REQ-DATA-026), then, for the exchange, the store name of an RSI identity (`rsiName`,
+REQ-P4K-087), then the name as the last step. A name that matches several ship types answers
 `ambiguous` with at most ten `{bt, name}` candidates, never the first duplicate. Every step asks the
 live ship types first; a retired one (REQ-P4K-013) answers only when no live one does, so it never
 ties with or shadows its live successor.
+
+The P4K import's own ship matching tries, after the GUID, follower and Wiki-UUID steps and before
+the class name, the single row holding the RSI ship id an active `shipStoreSlugs` binding ties to
+the record's GUID (REQ-P4K-087), so a type the pledge dataset created takes its GUID once the game
+files list the ship.
 
 **Variants:** a class name resolves to the `ship_type` that carries exactly that class name; if none
 does and the record has `variantOf`, it resolves to the ship type of the group's base. Variants are
@@ -2132,19 +2142,22 @@ is neither retired nor retiring. A row without a P4K GUID is a twin of, in this 
 
 1. the row whose GUID is its Wiki UUID — the Wiki files a vehicle under the UUID the game gives the
    record;
-2. else the single row holding a record of the same variant group and in-game name as its own
+2. else the single live row holding an RSI identity whose slug is the last path segment of its UEX
+   store URL (REQ-P4K-087, merge reason `RSI_SLUG_OF_IDENTITY`); a slug several rows hold names no
+   row;
+3. else the single row holding a record of the same variant group and in-game name as its own
    record, which its Wiki UUID or its class name names;
-3. else the single row whose name is its Wiki in-game name;
-4. else, for a row only UEX wrote, the single row whose name is its UEX full name. The row it is
+4. else the single row whose name is its Wiki in-game name;
+5. else, for a row only UEX wrote, the single row whose name is its UEX full name. The row it is
    merged into keeps its own UEX vehicle id when it has one; the UEX sync then settles which of the
    two listings it keeps (REQ-DATA-043);
-5. else the single row one of whose names, English or German, agrees with its name once each drops
+6. else the single row one of whose names, English or German, agrees with its name once each drops
    its leading manufacturer word (the words of REQ-HANGAR-019, compared folded to letters and
    digits): "Aurora CL" with "RSI Aurora Mk I CL", whose German name is "RSI Aurora CL";
    "Skylark" with "RSI Skylark". Rows whose names agree so are one ship to the hangar import too.
    A row whose name agrees with several rows stays.
 
-Rules 3 to 5 also find a row whose GUID left the catalogue and that moves to a successor no other
+Rules 4 to 6 also find a row whose GUID left the catalogue and that moves to a successor no other
 row holds.
 
 A row whose GUID left a complete catalogue is a twin of the row holding the record that succeeds it:
@@ -2185,6 +2198,8 @@ preview reports the merges, writes nothing, and matches without the merged rows 
   is a row's name. A row both sources wrote is no twin by its full name.
 - [x] A row whose name is a row's English or German name without its manufacturer word is merged
   into it, whatever source wrote it; one whose name agrees so with two rows stays.
+- [x] A row without a GUID whose UEX store URL ends in the slug of a single live row's RSI identity
+  is merged into that row; a slug two rows hold merges nothing.
 - [x] A row whose record left is merged into the row of its successor, with its hangar ships and its
   UEX vehicle id; also into the row of a variant of its name, and, as a vanished edition, into the
   row of its ship. A vanished row whose name is no ship's stays.
@@ -2335,17 +2350,18 @@ writes it.
 
 **Sources.** Three sources mark a type, behind the one rule:
 
-- p4kx's curated dataset of non-flight-ready pledges, read by the P4K import of p4kx 0.5.0; a
-  catalogue file never marks a record the game files list as `player`;
+- p4kx's curated dataset of non-flight-ready pledges, read by the P4K import from p4kx 0.5.1's
+  reduced catalogue (REQ-P4K-087); it never marks a row holding a record the game files list as
+  `player`;
 - the loaner matrix, for a type it lists as granting loaners that holds no P4K GUID
   ([`hangar-loaner-matrix.md`](hangar-loaner-matrix.md));
 - the administrator's **override** of the type.
 
 The applied matrix revision marks the types it lists as granting loaners that hold no GUID
 (`ship_type.loaner_matrix_grants`, REQ-HANGAR-032); before the first applied revision it marks
-none. The catalogue does not hold the dataset yet, so the Javelin, which holds a P4K GUID, is a
-concept ship only through the override; once the dataset is read, it marks the types it lists,
-and the Javelin's override agrees with it.
+none. The dataset marks the types it lists, with or without a GUID (`ship_type.rsi_pledge_listed`),
+so the Javelin, which holds a P4K GUID, is a concept ship through it, and an override on it agrees
+with it.
 
 **The override** has three states: *Automatic* (the sources decide), *Concept ship* (forced, also
 with a GUID) and *Flight ready* (never a concept ship, whatever the sources list). It takes the
@@ -2374,8 +2390,8 @@ sync report lists it too, and `basetool_catalogue_concept_overrides_contradicted
 
 **`/ship-data`.** Every member sees each type's chip beside its name. For administrators a chevron
 opens a row below the type with the setting „Automatisch · Konzeptschiff · Flugbereit", the sources
-line („Matrix: gewährt Loaner" while the applied matrix lists the type, „P4K-GUID: ja / nein";
-the dataset has no line while the catalogue does not hold it) and the chip
+line („Matrix: gewährt Loaner" while the applied matrix lists the type, „P4K-GUID: ja / nein",
+and what the pledge dataset says: listed or not, with its stage) and the chip
 „Widerspricht den Quellen" when the override disagrees with them. A change applies at once and
 updates the list in place with the open rows kept; it announces the global catalogue room
 (REQ-FE-010), so every open catalogue page and the frontend's ship-type caches follow without a
@@ -2383,7 +2399,7 @@ reload.
 
 **What a moved mark does.** Every catalogue trigger that moves the marks of types (the override,
 an applied matrix revision and a mapping edit of the applied one, a P4K GUID arriving on or leaving
-a type the matrix lists, a ship-type merge handing the merged type's matrix mark to the survivor,
+a type the matrix lists, the pledge dataset marking or unmarking a type, a ship-type merge handing the merged type's matrix mark to the survivor,
 REQ-HANGAR-041) hands them through `ConceptMarkRecorder`
 to every `ShipTypeStatusObserver` in one call (see *Observers* below), inside its own transaction
 and under the global loaner-grants lock (REQ-HANGAR-031), then the trigger to every
@@ -2421,8 +2437,8 @@ override's `from` and `to`, and, when the mark moves with it,
 and the counts `shipsSetToPledge` and `fittedCleared`; subject the ship type, no target user, the
 administrator as actor. A mark the loaner matrix moves records the same event with `cause=MATRIX`,
 the administrator as actor for a mapping edit and for a revision released past the half-rows
-threshold, `system` for a revision applied automatically (REQ-HANGAR-031). A mark a P4K GUID moves
-records it with `cause=P4K`, under the import's actor, the administrator who enqueued it, and in
+threshold, `system` for a revision applied automatically (REQ-HANGAR-031). A mark a P4K GUID or the
+pledge dataset moves records it with `cause=P4K`, under the import's actor, the administrator who enqueued it, and in
 the settlement's transaction, which records `CATALOGUE_P4K_LOANERS_SETTLED` (subject the run,
 label its Build version, details `settledBy` `APPLY` or `REPAIR`, `marks` and the loaner totals
 `members`, `loanersAdded` and `loanersRemoved`, REQ-HANGAR-036); `CATALOGUE_P4K_APPLIED` carries
@@ -2472,8 +2488,8 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
   loaner-grants lock for it; the settlement after its commit moves the mark with `cause=P4K` and
   records `CATALOGUE_P4K_LOANERS_SETTLED`, and a failed one leaves the mark pending for the daily
   loaner repair run.
-- [ ] The dataset marks the types it lists, never a `player` record, and the chips show RSI's
-  status.
+- [x] The dataset marks the types it lists, never a `player` record, and the chips show RSI's
+  status (REQ-P4K-087).
 
 **Enforced by:** `ConceptShipsTest`, `ShipTypeConceptOverrideControllerTest`,
 `ShipTypeConceptOverrideServiceTest`, `ShipRepositoryUnitOverviewTest`,
@@ -2491,6 +2507,114 @@ them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.
 `ShipTypeConceptOverrideRelayController`, `catalogue/ship-data.html`,
 `catalogue/fragments/type-status.html`, `catalogue/ship-data.js` ·
 **ADR:** [ADR-0420](../adr/0420-a-concept-ship-may-be-held-but-never-flown.md)
+
+### REQ-P4K-087 — ship types carry RSI identities, and p4kx's pledge dataset marks the concept ships
+
+p4kx 0.5.1 ships two curated sources about RSI's pledge store beside the game data, and the reduced
+catalogue (REQ-P4K-082) carries both: `shipStoreSlugs`, which ties a ship's P4K GUID to its RSI
+ship id, store slug and store name, and `shipStorePledges`, the dataset of the ships RSI sells that
+players cannot fly yet, each with its RSI ship id, slug, store name, manufacturer code and production
+stage (`in-concept`, `in-production`), stamped by a `snapshot` (source, source revision, capture
+date, review date, revision, scope). The import reads both in every run, preview and APPLY alike,
+after the orphan sweep and before the review of the materials (`P4kPledgeReconciler`).
+
+**RSI identities.** A ship type holds any number of RSI identities (`ship_type_rsi_identity`): the
+RSI ship id, unique across all types, its slug and store name, and its source (`PLEDGE_DATASET` or
+`STORE_SLUGS`). An active `shipStoreSlugs` binding gives the row holding its ship's GUID the
+binding's identity, moving it from another row when the binding now ties it to another GUID
+(report row `CHANGED`, field `rsiIdentity`, the old and the new type's name); a retired or vanished
+binding leaves its identity where it is. A ship-type merge moves the merged type's identities to the
+survivor (REQ-DATA-042). Nothing removes an identity.
+
+**Matching a dataset entry.** An entry finds its ship type by the first step with a hit: the type
+holding a stored identity of its RSI ship id (`RSI_ID`); else the type whose UEX store URL ends in
+its slug (`SLUG`); else the type whose name, with or without its manufacturer word (REQ-HANGAR-019),
+is its store name (`STORE_NAME`). An entry without an RSI ship id takes no part. The report rows of
+an entry carry its key, a GUID derived from its RSI ship id, so they and its review cases stay
+stable across runs, and the step that found the row (`p4k_import_change.match_key`).
+
+- **Several rows** on one step → review case `PLEDGE_AMBIGUOUS`, no mark. Two entries that reach one
+  row by RSI ship id or slug are both stored on it; one that reaches it by name only while another
+  reaches it too goes to review. A row several entries reach takes the earlier stage.
+- **A row holding the GUID of a record the game files list as `player`** → `PLEDGE_PLAYABLE_SHIP`,
+  never marked; **a retired row** (REQ-P4K-013) → `PLEDGE_RETIRED_ROW`, not marked. Neither stores
+  the entry's identity, and either loses a mark it carries. A row an admin hid from the pickers is
+  matched and marked and stays hidden.
+- **No row** → the entry creates its ship type only while the admin ticked "create items and ships"
+  (REQ-P4K-009): named by its store name, with the manufacturer whose abbreviation is its code, and
+  marked as created by the dataset (`ship_type.rsi_pledge_created`); such a type is no seeded type
+  of REQ-P4K-052. An unknown or ambiguous code, or a name a type already holds, →
+  `PLEDGE_NOT_CREATABLE`. Without the tick the entry is reported `UNMATCHED`.
+- A stage the import does not know is reported as an unknown value of REQ-P4K-003 (`productionStatus`)
+  and marks the type without a stage.
+
+A case of the dataset is resolved as keep only; hiding answers `400` (REQ-P4K-016).
+
+**Marks.** A found or created type is marked (`ship_type.rsi_pledge_listed`) with its stage
+(`ship_type.rsi_production_status`), the dataset's share of the concept-ship sources of
+REQ-P4K-081: a listed type is a concept ship, with or without a GUID, under the *Automatic*
+override, and the chips show its stage. Only a present and complete dataset (the export read every
+entry and the snapshot's scope is `reviewedCandidates`) removes the mark of a type it no longer
+lists; the identity stays. A type an entry in review names (`PLEDGE_AMBIGUOUS`) keeps its mark. A
+type the dataset created that no source lists any more (no GUID, no
+matrix mark, no live UEX or SC Wiki listing) keeps its row, is no longer holdable, shows „Nicht im
+Spiel" and is reported `VANISHED` once; any other type that loses its mark is reported `CHANGED`
+(`rsiPledgeListed`). The marks move through `P4kConceptMarks` like the marks a GUID moves
+(REQ-P4K-081): each settled change records `CATALOGUE_SHIP_TYPE_CONCEPT_MARK_CHANGED` with
+`cause=P4K`.
+
+**Mass guard.** The dataset part of a run is held as a whole when it would remove more than half of
+the marks in force, or newly mark more than five types holding a P4K GUID: it writes no identity
+and no mark, and the sweep result lists the kind `SHIP_PLEDGE` as `SKIPPED_MASS_GUARD`, which the
+preview shows. The admin's "apply anyway" of REQ-P4K-012 releases it and records
+`CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN` for the kind. An APPLY that held it raises
+`basetool_p4k_import_last_run_pledge_dataset_held` and the alert `P4kPledgeDatasetHeld`
+(REQ-OBS-022); its review cases count in `basetool_p4k_review_cases_open` and
+`P4kReviewCaseStale`.
+
+**Report and run.** The dataset is its own kind in the change report, the counts and the sweep
+result (`SHIP_PLEDGE`); the run stores the snapshot stamp (`p4k_import_run.pledge_*`), which the run
+list and the report header show. `/ship-data` shows administrators what the dataset says about a
+type (listed or not, its stage); members see only the chip.
+
+**Elsewhere.** The UEX vehicle sync finds the one type holding an identity whose slug is the last
+path segment of a vehicle's store URL (REQ-DATA-026); an APPLY merges a type without a GUID whose
+store URL ends in the slug of another single live type's identity into that type (REQ-P4K-053); the
+P4K ship matching tries, after the GUID steps and before the class name, the row holding the RSI
+ship id an active binding ties to the record's GUID (REQ-P4K-032); the loaner matrix proposes a type
+by its identities' store names before the name matching (REQ-HANGAR-028); and an Exchange
+`SHIP_TYPE` reference resolves by `rsiName` (REQ-XCH-012).
+
+**Acceptance**
+
+- [x] An entry found by RSI ship id, slug or store name marks its type with its stage and stores its
+  identity; the report row names the key.
+- [x] Two entries on one row by id or slug are both stored, the earlier stage wins; by name only,
+  both go to review.
+- [x] A row holding a `player` record's GUID and a retired row go to review and are not marked; a
+  hidden row is marked and stays hidden.
+- [x] An unmatched entry creates its type only with the tick and a known code; an unknown code or a
+  taken name goes to review.
+- [x] Only a present and complete dataset removes a mark, and never from a type an ambiguous entry
+  names; a type the dataset created that no source
+  lists any more is reported `VANISHED` and is no longer holdable.
+- [x] A binding gives its GUID's row the identity and moves it on a new GUID; a merge moves the
+  identities to the survivor.
+- [x] The mass guard holds the dataset part as a whole and the override releases it with its audit
+  event; a preview writes nothing and reports the same rows.
+- [x] A pledge case cannot be hidden.
+
+**Enforced by:** `P4kPledgeReconcilerIntegrationTest`, `P4kPledgeMatcherTest`,
+`P4kShipRsiBindingTest`, `P4kShipStorePledgesTest`, `P4kReducedPledgesTest`,
+`P4kReducedCatalogueReaderTest`, `P4kImportRunTest`, `P4kReviewServiceTest`, `ConceptShipsTest`,
+`RsiProductionStatusTest`, `ShipTypeP4kSeededTest`, `P4kShipTwinsRsiSlugTest`,
+`P4kRowMatcherRsiStepTest`, `P4kSeededShipRetirementImportTest`, `ShipTypeMergeServiceTest`,
+`UexVehicleServiceUuidMatchTest`, `LoanerTextProposalsTest`, `P4kCatalogueBusinessGaugesTest` ·
+**Code:** `P4kPledgeReconciler`, `P4kPledgeMatcher`,
+`P4kShipRsiBinding`, `ShipTypeRsiIdentity`, `P4kReducedPledges`, `P4kShipStorePledges`,
+`RsiProductionStatus`, `ConceptShips`, V492 · **ADR:**
+[ADR-0451](../adr/0451-ship-types-carry-rsi-identities-from-p4kxs-curated-sources.md) ·
+**Issues:** #3729
 
 ## Game texts
 

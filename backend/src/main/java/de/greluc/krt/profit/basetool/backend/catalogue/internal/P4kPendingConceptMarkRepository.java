@@ -37,6 +37,7 @@ interface P4kPendingConceptMarkRepository extends Repository<P4kPendingConceptMa
    *
    * @param shipTypeId the ship type
    * @param heldP4kGuid whether it held a P4K GUID before the APPLY
+   * @param heldPledgeMark whether the pledge dataset listed it before the APPLY
    * @param runId the APPLY's run
    * @param notedAt the APPLY's time
    * @return {@code 1} when noted, {@code 0} when one was pending already
@@ -44,13 +45,15 @@ interface P4kPendingConceptMarkRepository extends Repository<P4kPendingConceptMa
   @Modifying
   @Query(
       value =
-          "INSERT INTO p4k_concept_mark_pending (ship_type_id, held_p4k_guid, run_id, noted_at)"
-              + " VALUES (:shipTypeId, :heldP4kGuid, :runId, :notedAt)"
+          "INSERT INTO p4k_concept_mark_pending"
+              + " (ship_type_id, held_p4k_guid, held_pledge_mark, run_id, noted_at)"
+              + " VALUES (:shipTypeId, :heldP4kGuid, :heldPledgeMark, :runId, :notedAt)"
               + " ON CONFLICT (ship_type_id) DO NOTHING",
       nativeQuery = true)
   int note(
       @Param("shipTypeId") UUID shipTypeId,
       @Param("heldP4kGuid") boolean heldP4kGuid,
+      @Param("heldPledgeMark") boolean heldPledgeMark,
       @Param("runId") UUID runId,
       @Param("notedAt") Instant notedAt);
 

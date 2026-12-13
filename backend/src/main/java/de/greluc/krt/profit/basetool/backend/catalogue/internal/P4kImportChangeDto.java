@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Nullable;
  * @param nameEn the record's English short name, or {@code null}
  * @param recordPath the record's path in the archive, or {@code null}
  * @param stillLiveElsewhere whether a vanished row is still live in UEX or the SC Wiki
+ * @param matchKey the key a pledge-dataset entry found its row by (REQ-P4K-087), or {@code null}
  */
 public record P4kImportChangeDto(
     @NotNull P4kKind kind,
@@ -49,7 +50,8 @@ public record P4kImportChangeDto(
     @Nullable String className,
     @Nullable String nameEn,
     @Nullable String recordPath,
-    boolean stillLiveElsewhere) {
+    boolean stillLiveElsewhere,
+    @Nullable P4kPledgeMatchKey matchKey) {
 
   /**
    * Maps a report row.
@@ -69,7 +71,8 @@ public record P4kImportChangeDto(
         change.getClassName(),
         change.getNameEn(),
         change.getRecordPath(),
-        change.isStillLiveElsewhere());
+        change.isStillLiveElsewhere(),
+        change.getMatchKey());
   }
 
   /**

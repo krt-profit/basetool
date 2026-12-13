@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeReferenceParticipant;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
@@ -74,7 +73,7 @@ class P4kSeededShipRetirement {
     for (ShipType row : stored) {
       P4kShipDto record = row.getP4kUuid() == null ? null : records.get(row.getP4kUuid());
       if (record != null
-          && row.getSourceSystems() == GameItemSourceSystem.P4K
+          && row.isP4kSeeded()
           && !row.isP4kRetired()
           && P4kSeeding.forShip(P4kClosedSet.parse(P4kShipPlayability.class, record.playability()))
               == P4kSeeding.COUNT_ONLY) {

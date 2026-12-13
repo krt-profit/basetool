@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A ship type's concept-ship override as the catalogue admin edits it (REQ-P4K-081).
@@ -29,14 +30,19 @@ import org.jetbrains.annotations.NotNull;
  * @param contradictsSources whether the override forces a verdict the sources do not give
  * @param matrixGrantsLoaners whether the applied loaner matrix revision lists the type as granting
  *     loaners, the matrix's share of the sources (REQ-HANGAR-032)
+ * @param pledgeListed whether p4kx's pledge dataset lists the type, the dataset's share of the
+ *     sources (REQ-P4K-087)
+ * @param pledgeStage RSI's production stage the dataset names, or {@code null}
  */
 public record ConceptOverrideDto(
     @NotNull ConceptOverride state,
     long version,
     boolean contradictsSources,
-    boolean matrixGrantsLoaners) {
+    boolean matrixGrantsLoaners,
+    boolean pledgeListed,
+    @Nullable RsiProductionStatus pledgeStage) {
 
   /** The override of a type no administrator set. */
   public static final ConceptOverrideDto AUTOMATIC =
-      new ConceptOverrideDto(ConceptOverride.AUTOMATIC, 0L, false, false);
+      new ConceptOverrideDto(ConceptOverride.AUTOMATIC, 0L, false, false, false, null);
 }

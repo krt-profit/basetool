@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoanerGrantsLock;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeRsiIdentityRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import java.util.Collection;
@@ -67,6 +68,7 @@ public class LoanerTextMappings {
 
   private final LoanerMatrixTextRepository texts;
   private final ShipTypeRepository shipTypes;
+  private final ShipTypeRsiIdentityRepository rsiIdentities;
   private final LoanerGrantsLock grantsLock;
   private final AuditRecorder auditRecorder;
   private final CatalogueAdminLiveSync liveSync;
@@ -91,7 +93,7 @@ public class LoanerTextMappings {
     grantsLock.lock();
     LoanerMatrixText text = require(id);
     OptimisticLock.checkRequired(text.getVersion(), expectedVersion, LoanerMatrixText.class, id);
-    LoanerTextView view = LoanerTextView.of(shipTypes.findAll());
+    LoanerTextView view = LoanerTextView.of(shipTypes.findAll(), rsiIdentities.findAll());
     Set<UUID> mapped = validated(text.getKind(), shipTypeIds, view);
     LoanerTextResolution before = text.getResolution();
     Set<UUID> previous = Set.copyOf(text.getShipTypeIds());
@@ -129,7 +131,7 @@ public class LoanerTextMappings {
     grantsLock.lock();
     LoanerMatrixText text = require(id);
     OptimisticLock.checkRequired(text.getVersion(), expectedVersion, LoanerMatrixText.class, id);
-    LoanerTextView view = LoanerTextView.of(shipTypes.findAll());
+    LoanerTextView view = LoanerTextView.of(shipTypes.findAll(), rsiIdentities.findAll());
     if (text.getResolution() == LoanerTextResolution.IGNORED) {
       return view.toDto(text);
     }
@@ -169,7 +171,7 @@ public class LoanerTextMappings {
     Map<UUID, LoanerMatrixText> byId =
         texts.findByIdIn(choices.stream().map(LoanerTextChoice::id).toList()).stream()
             .collect(Collectors.toMap(LoanerMatrixText::getId, Function.identity()));
-    LoanerTextView view = LoanerTextView.of(shipTypes.findAll());
+    LoanerTextView view = LoanerTextView.of(shipTypes.findAll(), rsiIdentities.findAll());
     Map<LoanerMatrixText, Set<UUID>> selected = new LinkedHashMap<>();
     for (LoanerTextChoice choice : choices) {
       LoanerMatrixText text =

@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAlias
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAliasRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.RsiStoreNameMatch;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
@@ -55,6 +56,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResol
 import de.greluc.krt.profit.basetool.backend.kernel.FuzzyNameMatcher;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -142,7 +144,8 @@ class ExchangeResolveServiceTest {
         only(
             resolve(
                 ExchangeCatalogKind.BLUEPRINT,
-                new ExchangeItemRef(guid, null, null, null, null, null, "Gallant Rifle", null)));
+                new ExchangeItemRef(
+                    guid, null, null, null, null, null, null, "Gallant Rifle", null)));
 
     assertThat(result.status()).isEqualTo(Status.RESOLVED);
     assertThat(result.ref().guid()).isEqualTo(guid);
@@ -216,8 +219,10 @@ class ExchangeResolveServiceTest {
     ExchangeResolveResponse response =
         resolve(
             ExchangeCatalogKind.BLUEPRINT,
-            new ExchangeItemRef(null, "arclight pistol", null, null, null, "item_a", null, null),
-            new ExchangeItemRef(null, null, null, null, null, "item_b", "Arclight Pistol", "en"));
+            new ExchangeItemRef(
+                null, "arclight pistol", null, null, null, "item_a", null, null, null),
+            new ExchangeItemRef(
+                null, null, null, null, null, "item_b", null, "Arclight Pistol", "en"));
 
     assertThat(response.results()).allMatch(r -> r.status() == Status.RESOLVED);
     assertThat(response.warnings())
@@ -249,18 +254,19 @@ class ExchangeResolveServiceTest {
                 null,
                 null,
                 "VEHICLE_NameDRAK_Cutlass_Black",
+                null,
                 "Something Else",
                 null));
     ExchangeResolveResponse unknown =
         resolve(
             ExchangeCatalogKind.MATERIAL,
             new ExchangeItemRef(
-                null, null, null, null, null, "items_commodities_nope", "Agricium", null));
+                null, null, null, null, null, "items_commodities_nope", null, "Agricium", null));
     ExchangeResolveResponse known =
         resolve(
             ExchangeCatalogKind.MATERIAL,
             new ExchangeItemRef(
-                null, null, null, null, null, "items_commodities_agricium", null, null));
+                null, null, null, null, null, "items_commodities_agricium", null, null, null));
 
     assertThat(only(ship).ref().name()).isEqualTo("Cutlass Black");
     assertThat(ship.warnings()).isNull();
@@ -275,7 +281,7 @@ class ExchangeResolveServiceTest {
     products("arclight pistol", "Arclight Pistol");
     List<ExchangeItemRef> refs = new ArrayList<>();
     for (int i = 0; i < 60; i++) {
-      refs.add(new ExchangeItemRef(null, null, null, null, null, "item_" + i, null, null));
+      refs.add(new ExchangeItemRef(null, null, null, null, null, "item_" + i, null, null, null));
     }
 
     ExchangeResolveResponse response =
@@ -489,7 +495,8 @@ class ExchangeResolveServiceTest {
         only(
             resolve(
                 ExchangeCatalogKind.SHIP_TYPE,
-                new ExchangeItemRef(null, merged.toString(), null, null, null, null, null, null)));
+                new ExchangeItemRef(
+                    null, merged.toString(), null, null, null, null, null, null, null)));
 
     assertThat(result.ref().bt()).isEqualTo(survivor.getId().toString());
   }
@@ -542,9 +549,119 @@ class ExchangeResolveServiceTest {
             resolve(
                 ExchangeCatalogKind.SHIP_TYPE,
                 new ExchangeItemRef(
-                    null, null, null, titan.getP4kUuid(), null, null, "Cutlass Black", null)));
+                    null,
+                    null,
+                    null,
+                    titan.getP4kUuid(),
+                    null,
+                    null,
+                    null,
+                    "Cutlass Black",
+                    null)));
 
     assertThat(result.ref().bt()).isEqualTo(titan.getId().toString());
+  }
+
+  @Test
+  void anRsiNameResolvesAShipTypeByTheStoreNameOfItsRsiIdentityIgnoringCase() {
+    ShipType assault = shipType("Drake Ironclad Assault", "DRAK_Ironclad_Assault");
+    ShipType ironclad = shipType("Drake Ironclad", "DRAK_Ironclad");
+    when(shipTypeRepository.findAll()).thenReturn(List.of(assault, ironclad));
+    when(shipTypeRepository.findByRsiStoreNames(List.of("ironclad assault")))
+        .thenReturn(List.of(new RsiStoreNameMatch("ironclad assault", assault)));
+
+    Result result = only(resolve(ExchangeCatalogKind.SHIP_TYPE, rsiRef(null, "IRONCLAD Assault")));
+
+    assertThat(result.status()).isEqualTo(Status.RESOLVED);
+    assertThat(result.ref().bt()).isEqualTo(assault.getId().toString());
+  }
+
+  @Test
+  void aStoreNameTwoShipTypesHoldAnswersAmbiguousWithBoth() {
+    ShipType first = shipType("Anvil F7C Hornet", "ANVL_Hornet_F7C");
+    ShipType second = shipType("Anvil F7C Hornet Mk I", "ANVL_Hornet_F7C_Mk1");
+    when(shipTypeRepository.findAll()).thenReturn(List.of(first, second));
+    when(shipTypeRepository.findByRsiStoreNames(List.of("f7c hornet")))
+        .thenReturn(
+            List.of(
+                new RsiStoreNameMatch("f7c hornet", first),
+                new RsiStoreNameMatch("f7c hornet", second)));
+
+    Result result = only(resolve(ExchangeCatalogKind.SHIP_TYPE, rsiRef(null, "F7C Hornet")));
+
+    assertThat(result.status()).isEqualTo(Status.AMBIGUOUS);
+    assertThat(result.candidates())
+        .extracting("bt")
+        .containsExactlyInAnyOrder(first.getId().toString(), second.getId().toString());
+  }
+
+  @Test
+  void aRetiredShipTypeNeverMakesTheStoreNameOfALiveOneAmbiguous() {
+    ShipType live = shipType("Drake Cutlass Black", "DRAK_Cutlass_Black");
+    ShipType retired = shipType("Drake Cutlass Black", "DRAK_Cutlass_Black_Old");
+    retired.setP4kDeletedAt(Instant.now());
+    when(shipTypeRepository.findAll()).thenReturn(List.of(live, retired));
+    when(shipTypeRepository.findByRsiStoreNames(List.of("cutlass black", "cutlass classic")))
+        .thenReturn(
+            List.of(
+                new RsiStoreNameMatch("cutlass black", retired),
+                new RsiStoreNameMatch("cutlass black", live),
+                new RsiStoreNameMatch("cutlass classic", retired)));
+
+    ExchangeResolveResponse response =
+        resolve(
+            ExchangeCatalogKind.SHIP_TYPE,
+            rsiRef(null, "Cutlass Black"),
+            rsiRef(null, "Cutlass Classic"));
+
+    assertThat(response.results())
+        .extracting(Result::status)
+        .containsExactly(Status.RESOLVED, Status.RESOLVED);
+    assertThat(response.results().get(0).ref().bt()).isEqualTo(live.getId().toString());
+    assertThat(response.results().get(1).ref().bt()).isEqualTo(retired.getId().toString());
+  }
+
+  @Test
+  void aNameKeyWinsBeforeAnRsiNameAndAnUnknownOneFallsThroughToIt() {
+    ShipType byKey = shipType("Drake Cutlass Black", "DRAK_Cutlass_Black");
+    byKey.setNameKey("vehicle_NameDRAK_Cutlass_Black");
+    ShipType byStoreName = shipType("Drake Cutlass Red", "DRAK_Cutlass_Red");
+    when(shipTypeRepository.findAll()).thenReturn(List.of(byKey, byStoreName));
+    when(shipTypeRepository.findByRsiStoreNames(List.of("cutlass red")))
+        .thenReturn(List.of(new RsiStoreNameMatch("cutlass red", byStoreName)));
+
+    ExchangeResolveResponse response =
+        resolve(
+            ExchangeCatalogKind.SHIP_TYPE,
+            rsiRef("vehicle_NameDRAK_Cutlass_Black", "Cutlass Red"),
+            rsiRef("vehicle_NameDRAK_No_Such_Ship", "Cutlass Red"));
+
+    assertThat(response.results())
+        .extracting(r -> r.ref().bt())
+        .containsExactly(byKey.getId().toString(), byStoreName.getId().toString());
+    assertThat(response.warnings()).isNull();
+  }
+
+  @Test
+  void anRsiNameIsIgnoredOutsideShipTypes() {
+    Result result = only(resolve(ExchangeCatalogKind.ITEM, rsiRef(null, "Cutlass Black")));
+
+    assertThat(result.status()).isEqualTo(Status.UNMATCHED);
+    verifyNoInteractions(gameItemRepository, shipTypeRepository);
+  }
+
+  @Test
+  void aShipChangeSetTakesTheShipTypeItNamesByAnRsiName() {
+    ShipType assault = shipType("Drake Ironclad Assault", "DRAK_Ironclad_Assault");
+    when(shipTypeRepository.findAll()).thenReturn(List.of(assault));
+    when(shipTypeRepository.findByRsiStoreNames(List.of("ironclad assault")))
+        .thenReturn(List.of(new RsiStoreNameMatch("ironclad assault", assault)));
+
+    Map<Integer, ExchangeShipTypeResolution.Match> matches =
+        new ExchangeShipTypeResolution(service).resolve(List.of(rsiRef(null, "Ironclad Assault")));
+
+    assertThat(matches.get(0).shipTypeId()).isEqualTo(assault.getId());
+    assertThat(matches.get(0).result()).isNull();
   }
 
   @Test
@@ -604,7 +721,18 @@ class ExchangeResolveServiceTest {
    */
   private static @NotNull ExchangeItemRef ref(
       @Nullable String bt, @Nullable String scRecord, @Nullable String name) {
-    return new ExchangeItemRef(null, bt, scRecord, null, null, null, name, null);
+    return new ExchangeItemRef(null, bt, scRecord, null, null, null, null, name, null);
+  }
+
+  /**
+   * Builds a reference from a name key and an RSI store name.
+   *
+   * @param locKey the name key, or {@code null}
+   * @param rsiName the store name
+   * @return the reference
+   */
+  private static @NotNull ExchangeItemRef rsiRef(@Nullable String locKey, @NotNull String rsiName) {
+    return new ExchangeItemRef(null, null, null, null, null, locKey, rsiName, null, null);
   }
 
   /**

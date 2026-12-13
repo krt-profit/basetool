@@ -134,10 +134,11 @@ public record ShipTypeDto(
    * Whether the type is a concept ship: held, always pledged, never fitted and counted in no
    * readiness (REQ-P4K-081, REQ-HANGAR-017).
    *
-   * @return {@code true} when its status is {@link ShipTypeStatus#CONCEPT_SHIP}
+   * @return {@code true} when its status is one of a concept ship ({@link
+   *     ShipTypeStatus#isConceptShip()})
    */
   public boolean conceptShip() {
-    return typeStatus == ShipTypeStatus.CONCEPT_SHIP;
+    return typeStatus != null && typeStatus.isConceptShip();
   }
 
   /**

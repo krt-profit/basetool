@@ -123,6 +123,9 @@
                                     </div>
                                     <span class="cell-sub sd-concept__sources" data-testid="ship-type-concept-sources"><span th:text="#{shipdata.concept.sources}">Quellen</span>:
                                         <th:block th:if="${override.matrixGrantsLoaners}"><span data-testid="ship-type-concept-source-matrix" th:text="#{shipdata.concept.source.matrix}">Matrix: gew&auml;hrt Loaner</span> &middot;</th:block>
+                                        <span data-testid="ship-type-concept-source-pledge"
+                                              th:with="pledgeKey=${!override.pledgeListed ? 'notListed' : (override.pledgeStage == null ? 'listed' : override.pledgeStage.name())}"
+                                              th:text="${#messages.msg('shipdata.concept.source.pledge.' + pledgeKey)}">Pledge-Datensatz: nicht gelistet</span> &middot;
                                         <span th:text="${st.notInGame} ? #{shipdata.concept.source.p4kGuid.no} : #{shipdata.concept.source.p4kGuid.yes}">P4K-GUID: ja</span></span>
                                     <span th:if="${override.contradictsSources}" class="chip chip--warning" data-testid="ship-type-concept-contradicted"
                                           th:text="#{shipdata.concept.contradicted}">Widerspricht den Quellen</span>

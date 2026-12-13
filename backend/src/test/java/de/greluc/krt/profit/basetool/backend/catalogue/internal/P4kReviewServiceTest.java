@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -45,6 +46,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,7 +63,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * A review case is a lasting status, resolved as keep or hide by an admin, audited, and a hide
- * outlives every later match (REQ-P4K-016).
+ * outlives every later match (REQ-P4K-016); a pledge-dataset case is only kept (REQ-P4K-087).
  */
 @SpringBootTest
 @Transactional
@@ -374,6 +376,37 @@ class P4kReviewServiceTest {
             reviewService.resolve(
                 reviewCase.getId(), P4kReviewResolution.HIDE, null, null, kept.version(), ADMIN))
         .isInstanceOf(BadRequestException.class);
+  }
+
+  @Test
+  void aPledgeDatasetCase_refusesAHide_andIsResolvedAsKeep() {
+    UUID run = runs.apply(P4kTestCatalogues.fixtureBytes(), false).runId();
+    P4kReviewCase review = new P4kReviewCase();
+    review.setKind(P4kKind.SHIP_PLEDGE);
+    review.setGuid(
+        P4kShipStorePledge.keyGuid(ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE)));
+    review.setRowId(seeded.getId());
+    review.setReason(P4kReviewReason.PLEDGE_RETIRED_ROW);
+    review.setFirstRunId(run);
+    review.setLastRunId(run);
+    P4kReviewCase pledgeCase = caseRepository.saveAndFlush(review);
+    long version = pledgeCase.getVersion();
+
+    assertThatThrownBy(() ->
+            reviewService.resolve(
+                pledgeCase.getId(), P4kReviewResolution.HIDE, null, null, version, ADMIN))
+        .isInstanceOf(BadRequestException.class);
+    assertThat(pledgeCase.getStatus()).isEqualTo(P4kReviewStatus.OPEN);
+    assertThat(seeded.getP4kHiddenAt()).isNull();
+
+    P4kReviewCaseDto kept =
+        reviewService.resolve(
+            pledgeCase.getId(), P4kReviewResolution.KEEP, null, null, version, ADMIN);
+
+    assertThat(kept.status()).isEqualTo(P4kReviewStatus.REVIEWED);
+    assertThat(kept.resolution()).isEqualTo(P4kReviewResolution.KEEP);
+    assertThat(kept.rowName()).isEqualTo("Review seeded AI Hornet");
+    assertThat(seeded.getP4kHiddenAt()).isNull();
   }
 
   @Test

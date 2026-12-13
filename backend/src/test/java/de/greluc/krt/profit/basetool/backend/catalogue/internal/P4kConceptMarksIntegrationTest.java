@@ -90,7 +90,7 @@ class P4kConceptMarksIntegrationTest {
   @Test
   void aGuidArrivingOnAMarkedTypeEndsItsLoaners_withTheCauseP4k() {
     assertThat(loaners()).containsExactly(hullC.getId());
-    P4kConceptMarks.GuidHolders before = conceptMarks.before();
+    P4kConceptMarks.MarkHolders before = conceptMarks.before();
 
     jdbc.update("UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), hullD.getId());
     LoanerGrantOutcome outcome = conceptMarks.settle(before);
@@ -126,11 +126,11 @@ class P4kConceptMarksIntegrationTest {
 
   @Test
   void aGuidLeavingAMarkedTypeMakesItAConceptShipAgain_andItsLoanerReturns() {
-    P4kConceptMarks.GuidHolders arrival = conceptMarks.before();
+    P4kConceptMarks.MarkHolders arrival = conceptMarks.before();
     jdbc.update("UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), hullD.getId());
     conceptMarks.settle(arrival);
     assertThat(loaners()).isEmpty();
-    P4kConceptMarks.GuidHolders leaving = conceptMarks.before();
+    P4kConceptMarks.MarkHolders leaving = conceptMarks.before();
     events.clear();
 
     jdbc.update("UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?", hullD.getId());
@@ -149,7 +149,7 @@ class P4kConceptMarksIntegrationTest {
 
   @Test
   void anApplyNotesOnlyTheTypesWhoseMarkItsGuidsMoved_andChangesNoLoanerItself() {
-    P4kConceptMarks.GuidHolders before = conceptMarks.holders();
+    P4kConceptMarks.MarkHolders before = conceptMarks.holders();
     ShipType created = seed.shipType("Hull Z", true);
     UUID run = UUID.randomUUID();
 
@@ -167,10 +167,10 @@ class P4kConceptMarksIntegrationTest {
 
   @Test
   void aPendingMarkKeepsTheStateBeforeTheEarliestUnsettledApply_soTwoFlipsSettleToNothing() {
-    P4kConceptMarks.GuidHolders arrival = conceptMarks.holders();
+    P4kConceptMarks.MarkHolders arrival = conceptMarks.holders();
     jdbc.update("UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), hullD.getId());
     conceptMarks.notePending(arrival, UUID.randomUUID(), Instant.now());
-    P4kConceptMarks.GuidHolders leaving = conceptMarks.holders();
+    P4kConceptMarks.MarkHolders leaving = conceptMarks.holders();
     jdbc.update("UPDATE ship_type SET p4k_uuid = NULL WHERE id = ?", hullD.getId());
 
     assertThat(conceptMarks.notePending(leaving, UUID.randomUUID(), Instant.now())).isZero();

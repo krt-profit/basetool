@@ -610,8 +610,9 @@ await test('an answered read and an emptied target end the loading state of thei
  * Loads the P4K report module with a transport whose reads the test settles by URL.
  *
  * @param {Record<string, FakeElement>} [elements] the mounted review elements
+ * @param {string} [linkAdmin] the stand-in of the shared link-admin helpers
  */
-function p4kReport(elements = {}) {
+function p4kReport(elements = {}, linkAdmin = LINK_ADMIN_AS_IMPORTED) {
     const reads = [];
     const page = load(
         'catalogue/p4k-report.js',
@@ -622,7 +623,7 @@ function p4kReport(elements = {}) {
             return read.promise;
         },
         {
-            '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED,
+            '/js/catalogue/catalogue-link-admin.js': linkAdmin,
             '/js/catalogue/p4k-due.js':
                 'function refreshDueBanner() { __ui.banners = (__ui.banners || 0) + 1; }',
         },
@@ -804,6 +805,103 @@ await test('refreshing a review queue that shrank reloads its last page', async 
     assert.equal(pager.hidden, true);
 });
 
+await test('a pledge-dataset case offers KEEP but never HIDE', async () => {
+    const cases = new FakeElement('krt-p4k-cases');
+    const report = p4kReport({ [cases.id]: cases });
+    report.fn('refreshAfterApply')();
+    await report.answer('/resource-groups', []);
+    await report.answer('/materials', []);
+    await report.answer('/review-workspace?', {
+        content: [
+            {
+                count: 1,
+                representative: { id: 'c-pledge', kind: 'SHIP_PLEDGE', reason: 'PLEDGE_AMBIGUOUS' },
+            },
+            { count: 1, representative: { id: 'c-ship', kind: 'SHIP', reason: 'AMBIGUOUS' } },
+        ],
+        page: 0,
+        totalPages: 1,
+    });
+    const pledge = JSON.stringify(cases.markup[0]);
+    assert.match(pledge, /data-resolution=\\"KEEP\\"/);
+    assert.doesNotMatch(pledge, /data-resolution=\\"HIDE\\"/, 'the backend refuses HIDE');
+    assert.match(JSON.stringify(cases.markup[1]), /data-resolution=\\"HIDE\\"/);
+});
+
+/** The link-admin stand-ins with a dictionary that reads the page's labels. */
+const LINK_ADMIN_WITH_LABELS = LINK_ADMIN_AS_IMPORTED.replace(
+    'const dictionaryLabels = () => (key) => key;',
+    'const dictionaryLabels = (read) => (key) => (read() || {})[key] ?? key;',
+);
+
+await test('a run and its report stamp the pledge dataset it read and a report row names its match key', async () => {
+    const runs = new FakeElement('krt-p4k-runs');
+    const rows = new FakeElement('krt-p4k-report-rows');
+    const stamp = new FakeElement('krt-p4k-report-pledges');
+    stamp.hidden = true;
+    const report = p4kReport(
+        { [runs.id]: runs, [rows.id]: rows, [stamp.id]: stamp },
+        LINK_ADMIN_WITH_LABELS,
+    );
+    Object.assign(report.fn('window.krtP4kImportI18n'), {
+        'kind.SHIP_PLEDGE': 'Pledge-Datensatz',
+        pledgesSourceRevision: 'Quelle {0}',
+        pledgesCapturedOn: 'erfasst {0}',
+        pledgesReviewedOn: 'geprüft {0}',
+        pledgesRevision: 'Revision {0}',
+        'matchKey.RSI_ID': 'per RSI-ID',
+    });
+
+    report.fn('loadRuns')(0);
+    await report.answer('/runs?page=0', {
+        runs: {
+            content: [
+                {
+                    id: 'r-1',
+                    pledges: {
+                        source: 'p4kx',
+                        sourceRevision: '0123456789abcdef',
+                        capturedOn: '2026-10-28',
+                        reviewedOn: '2026-10-30',
+                        revision: 3,
+                    },
+                },
+                { id: 'r-0', pledges: null },
+            ],
+            page: 0,
+            totalPages: 1,
+        },
+        adminNames: {},
+    });
+    const text =
+        'Pledge-Datensatz: Quelle 0123456 · erfasst 28.10.2026 · geprüft 30.10.2026 · Revision 3';
+    const stamped = JSON.stringify(runs.markup[0]);
+    assert.match(stamped, /data-testid=\\"p4k-run-pledges\\"/);
+    assert.match(stamped, /"p4kx 0123456789abcdef"/, 'the title carries the full revision');
+    assert.ok(stamped.includes(JSON.stringify(text)), 'the row names the shortened stamp');
+    assert.doesNotMatch(JSON.stringify(runs.markup[1]), /p4k-run-pledges/);
+
+    report.fn('openReport')('runs', 'r-0', '4.3.0');
+    assert.equal(stamp.hidden, true, 'a run without a dataset shows no stamp');
+    report.fn('openReport')('jobs', 'r-1', 'catalogue.json.zst');
+    assert.equal(stamp.hidden, true, 'a preview shows no stamp');
+    report.fn('openReport')('runs', 'r-1', '4.4.0');
+    assert.equal(stamp.hidden, false);
+    assert.equal(stamp.textContent, text, 'the report heading repeats the stamp');
+    await report.answer('/runs/r-1/changes?', {
+        content: [
+            { kind: 'SHIP_PLEDGE', changeType: 'CHANGED', matchKey: 'RSI_ID' },
+            { kind: 'SHIP', changeType: 'CHANGED', matchKey: null },
+        ],
+        page: 0,
+        totalPages: 1,
+    });
+    const matched = JSON.stringify(rows.markup[0]);
+    assert.match(matched, /data-testid=\\"p4k-change-match-key\\"/);
+    assert.match(matched, /"per RSI-ID"/);
+    assert.doesNotMatch(JSON.stringify(rows.markup[1]), /p4k-change-match-key/);
+});
+
 /**
  * Loads the shops page with the shared link-admin stand-ins and a transport the test settles.
  */
@@ -965,6 +1063,19 @@ await test('a finished PREVIEW leaves the runs and cases alone; a finished APPLY
     assert.equal(page.ui.applied, undefined, 'the APPLY still runs');
     poll([{ id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED' }]);
     assert.equal(page.ui.applied, 1, 'the finished APPLY refreshes once');
+});
+
+await test('the pledge dataset counts towards the created rows and the would-be creations', () => {
+    const page = p4kImport();
+    const result = {
+        manufacturers: { created: 5 },
+        items: { created: 2 },
+        ships: { created: 1 },
+        shipPledges: { created: 3 },
+    };
+    assert.equal(page.fn('createdTotal')(result), 11);
+    assert.equal(page.fn('wouldCreate')(result), 6, 'the box also creates the concept ships');
+    assert.equal(page.fn('wouldCreate')({ ...result, shipPledges: null }), 3);
 });
 
 await test('an upload above the multipart limit names the size limit', async () => {

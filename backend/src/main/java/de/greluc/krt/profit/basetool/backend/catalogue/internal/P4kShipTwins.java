@@ -25,8 +25,10 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipPlayability;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -60,6 +62,7 @@ class P4kShipTwins {
 
   private final ShipTypeMergeService merges;
   private final LoanerGrantsLock grantsLock;
+  private final ShipTypeRsiIdentityRepository rsiIdentities;
 
   /**
    * Takes the loaner-grants lock when an APPLY will merge twins, before the run's first ship-type
@@ -94,11 +97,12 @@ class P4kShipTwins {
       @NotNull Set<UUID> retiring) {
     Catalogue catalogue = Catalogue.of(ships, shipsComplete);
     Holders holders = Holders.of(stored, retiring);
+    RsiSlugs rsiSlugs = RsiSlugs.of(stored, retiring, rsiIdentities.findAll());
     Map<UUID, Twin> byRow = new LinkedHashMap<>();
     for (ShipType row : stored) {
       Twin twin =
           row.getP4kUuid() == null
-              ? copyOf(row, catalogue, holders)
+              ? copyOf(row, catalogue, holders, rsiSlugs)
               : successorOf(row, catalogue, holders, retiring);
       if (twin != null) {
         byRow.put(Objects.requireNonNull(row.getId()), twin);
@@ -175,12 +179,19 @@ class P4kShipTwins {
    */
   @Nullable
   private static Twin copyOf(
-      @NotNull ShipType row, @NotNull Catalogue catalogue, @NotNull Holders holders) {
+      @NotNull ShipType row,
+      @NotNull Catalogue catalogue,
+      @NotNull Holders holders,
+      @NotNull RsiSlugs rsiSlugs) {
     UUID wikiUuid = row.getExternalUuid();
     P4kShipDto own = wikiUuid == null ? null : catalogue.record(wikiUuid);
     ShipType byGuid = wikiUuid == null ? null : holders.byGuid().get(wikiUuid);
     if (byGuid != null && own != null) {
       return new Twin(row, byGuid, own, ShipTypeMergeReason.WIKI_UUID_IS_P4K_GUID);
+    }
+    Twin byRsiSlug = rsiSlugs.twinOf(row);
+    if (byRsiSlug != null) {
+      return byRsiSlug;
     }
     if (own == null) {
       own = catalogue.byClass(row.getClassName());
@@ -490,14 +501,89 @@ class P4kShipTwins {
    *
    * @param row the twin
    * @param survivor the row it is merged into
-   * @param record the catalogue record the survivor holds
+   * @param record the catalogue record the survivor holds, or the RSI identity whose slug it holds
    * @param reason the evidence that both stand for the same game ship
    */
   record Twin(
       @NotNull ShipType row,
       @NotNull ShipType survivor,
-      @NotNull P4kShipDto record,
+      @NotNull P4kRecord record,
       @NotNull ShipTypeMergeReason reason) {}
+
+  /**
+   * The unretired ship types holding an RSI identity, by the identity's store slug (REQ-P4K-087).
+   *
+   * @param bySlug the single holder and its identity per lower-cased slug; a slug several types
+   *     hold is left out
+   */
+  private record RsiSlugs(@NotNull Map<String, RsiHolder> bySlug) {
+
+    /**
+     * Indexes the stored identities.
+     *
+     * @param stored the stored ship types
+     * @param retiring the ship types this run retires
+     * @param identities every stored RSI identity
+     * @return the index
+     */
+    @NotNull
+    static RsiSlugs of(
+        @NotNull List<ShipType> stored,
+        @NotNull Set<UUID> retiring,
+        @NotNull List<ShipTypeRsiIdentity> identities) {
+      Map<UUID, ShipType> live = new HashMap<>();
+      for (ShipType row : stored) {
+        if (!row.isP4kRetired() && !retiring.contains(row.getId())) {
+          live.put(row.getId(), row);
+        }
+      }
+      Map<String, RsiHolder> bySlug = new HashMap<>();
+      Set<String> shared = new HashSet<>();
+      for (ShipTypeRsiIdentity identity : identities) {
+        String slug = P4kShipStoreSlugCheck.storeSlug(identity.getSlug());
+        ShipType holder = live.get(identity.getShipTypeId());
+        if (slug == null || holder == null || shared.contains(slug)) {
+          continue;
+        }
+        RsiHolder earlier = bySlug.putIfAbsent(slug, new RsiHolder(holder, identity));
+        if (earlier != null && !earlier.row().equals(holder)) {
+          bySlug.remove(slug);
+          shared.add(slug);
+        }
+      }
+      return new RsiSlugs(bySlug);
+    }
+
+    /**
+     * Finds the row a ship type without a P4K GUID copies by the slug of its UEX store URL.
+     *
+     * @param row the ship type
+     * @return the twin, or {@code null} when no other single row holds an identity of that slug
+     */
+    @Nullable
+    Twin twinOf(@NotNull ShipType row) {
+      String slug = P4kShipStoreSlugCheck.storeSlug(row.getUrlStore());
+      RsiHolder holder = slug == null ? null : bySlug.get(slug);
+      if (holder == null || holder.row().equals(row)) {
+        return null;
+      }
+      ShipTypeRsiIdentity identity = holder.identity();
+      return new Twin(
+          row,
+          holder.row(),
+          new P4kShipStorePledge(
+              identity.getRsiId(), identity.getSlug(), identity.getStoreName(), null, null),
+          ShipTypeMergeReason.RSI_SLUG_OF_IDENTITY);
+    }
+  }
+
+  /**
+   * A ship type with the RSI identity it holds.
+   *
+   * @param row the ship type
+   * @param identity the identity
+   */
+  private record RsiHolder(@NotNull ShipType row, @NotNull ShipTypeRsiIdentity identity) {}
 
   /**
    * The catalogue's ships, indexed for the twin rules.
