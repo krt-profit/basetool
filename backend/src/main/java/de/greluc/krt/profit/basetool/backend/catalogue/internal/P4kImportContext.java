@@ -29,14 +29,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -86,10 +84,10 @@ public final class P4kImportContext {
   private final Map<UUID, BlueprintCategory> blueprintCategoryByGuid = new HashMap<>();
 
   /**
-   * The unmatched manufacturers by P4K GUID, held until the items and ships of the run decide
-   * whether a seeded row references them (REQ-P4K-021).
+   * The unmatched manufacturers, held until the items and ships of the run decide whether a seeded
+   * row references them (REQ-P4K-021).
    */
-  private final Map<UUID, P4kManufacturerDto> unmatchedManufacturers = new LinkedHashMap<>();
+  private final P4kHeldManufacturers heldManufacturers = new P4kHeldManufacturers();
 
   /**
    * The manufacturer names the run wrote or seeded, folded ({@code P4kMatchKeys}), with their
@@ -529,26 +527,13 @@ public final class P4kImportContext {
   }
 
   /**
-   * Holds an unmatched manufacturer until the items and ships of the run are reconciled.
+   * Returns the unmatched manufacturers the run holds until its items and ships are reconciled.
    *
-   * @param guid the manufacturer's GUID
-   * @param manufacturer the record
+   * @return the held manufacturers
    */
-  public void holdUnmatchedManufacturer(
-      @NotNull UUID guid, @NotNull P4kManufacturerDto manufacturer) {
-    unmatchedManufacturers.put(guid, manufacturer);
-  }
-
-  /**
-   * Takes a held unmatched manufacturer for a seeded item or ship that references it.
-   *
-   * @param guid the manufacturer's GUID text, or {@code null}
-   * @return the record, or {@code null} when none is held for the GUID
-   */
-  @Nullable
-  public P4kManufacturerDto takeUnmatchedManufacturer(@Nullable String guid) {
-    UUID parsed = P4kGuids.parse(guid);
-    return parsed == null ? null : unmatchedManufacturers.remove(parsed);
+  @NotNull
+  P4kHeldManufacturers heldManufacturers() {
+    return heldManufacturers;
   }
 
   /**
@@ -572,17 +557,6 @@ public final class P4kImportContext {
   @Nullable
   public NameClaim manufacturerNameClaim(@NotNull String name) {
     return manufacturerNames.get(P4kMatchKeys.fold(name));
-  }
-
-  /**
-   * Returns the unmatched manufacturers no seeded row took.
-   *
-   * @return the records in the order the run held them
-   */
-  @NotNull
-  @Unmodifiable
-  public List<P4kManufacturerDto> heldUnmatchedManufacturers() {
-    return List.copyOf(unmatchedManufacturers.values());
   }
 
   /**
