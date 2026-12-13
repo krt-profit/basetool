@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -108,12 +109,14 @@ public class P4kBlueprintReconciler {
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kResourceTypes types,
       @NotNull P4kImportContext context) {
+    Function<Blueprint, String> wikiKey =
+        context.keys(P4kKind.BLUEPRINT, P4kRowKey.CLASS_NAME, Blueprint::getScwikiKey);
     P4kRowIndex<Blueprint> stored =
         new P4kRowIndex<>(
             blueprintRepository.findAll(),
             context.p4kUuids(P4kKind.BLUEPRINT),
             Blueprint::getScwikiUuid,
-            Blueprint::getScwikiKey,
+            wikiKey,
             _ -> null);
     P4kRowMatcher<Blueprint> matcher =
         new P4kRowMatcher<>(
@@ -122,7 +125,7 @@ public class P4kBlueprintReconciler {
             stored::byWikiUuid,
             Blueprint::getScwikiUuid,
             "scwiki_uuid",
-            key -> ofKey(stored, key),
+            key -> ofKey(stored, wikiKey, key),
             _ -> List.of(),
             _ -> false);
     P4kRecipeLinks links =
@@ -161,13 +164,16 @@ public class P4kBlueprintReconciler {
    * matcher holds for review (REQ-P4K-007).
    *
    * @param stored the blueprint rows of the run
+   * @param wikiKey reads the SC Wiki key a blueprint holds within the run
    * @param key the record's key
    * @return every blueprint of that key
    */
   @NotNull
   private static List<Blueprint> ofKey(
-      @NotNull P4kRowIndex<Blueprint> stored, @NotNull String key) {
-    return stored.byClassName(key).stream().filter(row -> key.equals(row.getScwikiKey())).toList();
+      @NotNull P4kRowIndex<Blueprint> stored,
+      @NotNull Function<Blueprint, String> wikiKey,
+      @NotNull String key) {
+    return stored.byClassName(key).stream().filter(row -> key.equals(wikiKey.apply(row))).toList();
   }
 
   /**
@@ -212,7 +218,13 @@ public class P4kBlueprintReconciler {
       @NotNull Values values,
       @NotNull P4kImportContext context) {
     P4kRowWriter writer = new P4kRowWriter(context, P4kKind.BLUEPRINT, blueprint);
-    writer.fill("scwiki_key", row.getScwikiKey(), blueprint.key(), row::setScwikiKey);
+    writer.fillKey(
+        P4kRowKey.CLASS_NAME,
+        "scwiki_key",
+        row,
+        Blueprint::getScwikiKey,
+        blueprint.key(),
+        row::setScwikiKey);
     writer.lead(
         "output_item_id",
         row.getOutputItem(),
@@ -220,10 +232,13 @@ public class P4kBlueprintReconciler {
         row::setOutputItem,
         GameItem::getName);
     String formerName = row.getOutputName();
+    GameItem producedItem = values.producedItem();
     writer.lead(
         "output_name",
         formerName,
-        values.producedItem() == null ? null : values.producedItem().getName(),
+        producedItem == null
+            ? null
+            : context.key(P4kKind.ITEM, producedItem, P4kRowKey.NAME, GameItem::getName),
         row::setOutputName);
     if (context.isApply()) {
       keepFormerName(row, formerName);
