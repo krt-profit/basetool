@@ -86,4 +86,12 @@ class DefaultBlueprintProvisioningServiceTest {
             isNull(),
             any());
   }
+
+  @Test
+  void grantDefaultsToAllUsers_thatGrantedNothing_recordsNothing() {
+    when(repository.grantDefaultBlueprintsToAllUsers()).thenReturn(0);
+
+    assertEquals(0, service.grantDefaultsToAllUsers());
+    verifyNoInteractions(auditService);
+  }
 }
