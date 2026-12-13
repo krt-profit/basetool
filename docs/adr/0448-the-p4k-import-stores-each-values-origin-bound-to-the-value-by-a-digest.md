@@ -1,0 +1,62 @@
+# ADR-0448 — The P4K import stores each value's origin, bound to the value by a digest
+
+- **Status:** Accepted
+- **Date:** 2026-12-13
+- **Deciders:** Repository owner (@greluc)
+- **Related:** spec [`p4k-catalogue.md`](../specs/p4k-catalogue.md) (`REQ-P4K-085`) ·
+  [ADR-0446](0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) (the reduced
+  catalogue) · [ADR-0447](0447-stored-change-digests-share-one-canonical-encoding-in-the-kernel.md)
+  (the canonical encoding) · #3098 · #3109 · p4kx-org/p4kx#1207
+
+## Context
+
+The reduced catalogue of p4kx 0.5.1 marks every value with `containsEncryptedSource`: whether a
+source it was read from is an encrypted archive entry. Where a value may be shown outside the
+organisation depends on that (#3109), so the Basetool has to know it per stored value, not per
+run.
+
+Most catalogue columns have more than one writer. UEX, the SC Wiki, the material service and the
+administrator write `name`, `mass`, `description` and others beside the P4K import. An origin
+stored without its value would outlive the value: once another writer replaces a P4K value, the
+column would still claim an origin the new value does not have.
+
+## Decision
+
+1. **The reader keeps the marker per value, fail-closed.** A value is `UNENCRYPTED` only when the
+   innermost cell holding it states `false`; `true`, `null`, any other marker and a value outside a
+   cell read as `ENCRYPTED`. A value built from several cells takes the strictest of them.
+2. **A row stores, per column, the origin and a digest of the value it describes**
+   (`p4k_value_origins`, jsonb). The digest is the first 16 bytes of the value's SHA-256 under the
+   canonical encoding of ADR-0447; an entity counts by its id. A reader asks for the origin of the
+   value it holds; a different value has none.
+3. **The import attests after its writes.** At the end of each write path, matched or created, it
+   attests every column that holds the value the record states, with that value's origin, and
+   withdraws every other attestation of the columns it states. A value the P4K confirms keeps its
+   origin whichever writer stored it.
+4. **A stat value keeps its origin in a plain column.** Only the P4K writes a P4K stat value, so
+   `game_item_stat.p4k_value_origin` needs no digest; a database check keeps it beside the source
+   `P4K` only.
+5. **The kinds follow one at a time.** Items, their stats and manufacturers come first; ships and
+   loadouts next, then the starmap, shops, commodities, blueprints and the rest. A kind without
+   stored origins counts as `ENCRYPTED`.
+
+## Consequences
+
+- No writer besides the P4K import has to know about origins: its write invalidates the
+  attestation by changing the value.
+- An origin survives a value that changes back and forth only if the import confirms it again on
+  its next APPLY.
+- Each attested column costs about 60 bytes of jsonb per row.
+- p4kx leaves the marker `null` on every starmap placement and on shop and cargo facts
+  (p4kx-org/p4kx#1207); those values read `ENCRYPTED` until p4kx states them.
+
+## Alternatives considered
+
+- **An origin per column without a digest, cleared by every other writer.** Every writer of a
+  shared column would have to clear it; one forgotten writer leaves a false origin, and a missing
+  clear fails open.
+- **One origin per row or per run.** One encrypted value would hide the whole row, and an
+  unencrypted run would vouch for values other writers replaced.
+- **Copies of each value in `p4k_*` columns with their origin.** The P4K's own columns exist for
+  some item attributes only; extending them to every attested column duplicates the row for no
+  gain over the digest.

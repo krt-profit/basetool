@@ -40,7 +40,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The base damage and fire rate of one fire mode and ammunition of a weapon, before any ingredient
- * quality applies (REQ-P4K-030, ADR-0448). Written by the P4K import only; a value the catalogue
+ * quality applies (REQ-P4K-030, ADR-0449). Written by the P4K import only; a value the catalogue
  * does not state for the mode is {@code null}.
  */
 @Entity

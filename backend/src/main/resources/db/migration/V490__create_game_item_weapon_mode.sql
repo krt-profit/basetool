@@ -1,4 +1,4 @@
--- REQ-P4K-030, ADR-0448: a weapon's damage and fire rate per fire mode and ammunition, written by
+-- REQ-P4K-030, ADR-0449: a weapon's damage and fire rate per fire mode and ammunition, written by
 -- the P4K import only. A value is NULL where the catalogue states none for the mode.
 CREATE TABLE game_item_weapon_mode (
     id                UUID PRIMARY KEY,

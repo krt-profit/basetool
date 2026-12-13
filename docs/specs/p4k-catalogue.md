@@ -239,6 +239,56 @@ than 4,096 nodes makes the catalogue unreadable, so its PREVIEW or APPLY job fai
 **Code:** `P4kReducedCatalogueReader`, `P4kReducedParts`, `P4kReducedItemStats`,
 `P4kReducedCompleteness`, `P4kReducedGraphWalk` · **ADR:** [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md)
 
+### REQ-P4K-085 — every value the import stores keeps whether it comes from unencrypted files only
+
+p4kx marks every sourced cell with `containsEncryptedSource`. The reader carries the marker into
+the import's model as the value's origin (`P4kValueOrigin`): `UNENCRYPTED` when the innermost cell
+holding the value states `false`, `ENCRYPTED` when it states `true`, `null` or anything else, and
+for a value outside a cell. A text takes the stricter origin of the record's text id and of its
+text row; a value built from several cells takes the strictest of them, so an item's stats take
+the strictest of every stat row the item owns or links.
+
+An APPLY stores the origins of the item, blueprint stat and manufacturer values it states:
+
+- **Items and manufacturers** keep, per column, the origin and a digest of the value it describes
+  in `p4k_value_origins` (`P4kValueOrigins`: the first 16 bytes of the value's SHA-256 under the
+  canonical encoding of ADR-0447, an entity by its id). After the run's writes, a column that holds
+  the value the record states is attested with that value's origin, and a column that holds
+  another loses its attestation. An item attests `class_name`, `name`, `name_de`,
+  `manufacturer_id`, `wiki_type`, `wiki_sub_type`, `size_class`, `grade` (from the grade and the
+  type), `item_class`, `mass`, `description_en`, `description_de` and `name_key`; a manufacturer
+  `abbreviation`, `name`, `name_de`, `description` and `description_de`.
+- **A column's origin holds only while the column holds the attested value.** A value UEX, the SC
+  Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
+- **Blueprint stat base values** keep the origin of the item's stats in
+  `game_item_stat.p4k_value_origin`. Only a P4K value has one (a database check); an SC Wiki value
+  has none, and an item merge that moves a P4K value onto the survivor moves its origin with it.
+
+A preview stores no origin. Ships, loadouts, an item's default mounts, the starmap with its storage
+registrations, shops, commodities, blueprints and the other kinds store none yet; a value without
+a stored origin counts as `ENCRYPTED`.
+
+**Acceptance**
+
+- [x] A cell marked `false` reads `UNENCRYPTED`; `true`, `null`, another marker or none reads
+  `ENCRYPTED`; of nested cells the innermost decides.
+- [x] On the import fixture the AllStop shield and its manufacturer read `UNENCRYPTED` throughout;
+  a mass marked `true` reads `ENCRYPTED` and leaves the other values unencrypted; an encrypted text
+  row or text id makes the text `ENCRYPTED`; an encrypted stat row makes the item's stats
+  `ENCRYPTED`.
+- [x] An APPLY attests every listed column of a matched item and manufacturer and stores the
+  origin on each P4K stat value; a value marked encrypted is stored as `ENCRYPTED`.
+- [x] A name and a mass another writer stores have no origin; the next APPLY leads them back and
+  attests them again.
+- [x] A preview stores no origin.
+
+**Enforced by:** `P4kValueOriginsTest`, `P4kReducedCellsTest`, `P4kValueOriginReaderTest`,
+`P4kValueOriginImportTest`, `GameItemStatWriterTest` · **Code:** `P4kValueOrigin`,
+`P4kValueOrigins`, `P4kSourced`, `P4kReducedCells`, `P4kItemReconciler`,
+`P4kManufacturerReconciler`, `GameItemStatWriter` · **ADR:**
+[ADR-0448](../adr/0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md) ·
+**Issues:** #3098
+
 ### REQ-P4K-004 — an APPLY never rolls the catalogue back to an older Build
 
 APPLY refuses a catalogue whose `source.build.changeNumber`, compared as a number, is lower than
@@ -1842,7 +1892,7 @@ column (`P4K`, `SCWIKI`):
   `ElectricArc`) `damagePerSecond`, which never stands in for an unstated ammunition damage; `GPP_Weapon_FireRate` is the first fire mode that states a
   `fireRate`; `GPP_Armor_DamageMitigation` reads `physical.multiplier`, as the SC Wiki does;
 - a weapon's damage and fire rate are also stored per fire mode and ammunition in
-  `game_item_weapon_mode` (ADR-0448), written by the P4K import only, from
+  `game_item_weapon_mode` (ADR-0449), written by the P4K import only, from
   `projections.weaponCombatBases`: one entry per ammunition a mode fires, the primary first, with
   the mode's slot and kind, the ammunition's role, the projectiles per discharge, the damage of one
   projectile (its stated damage types times the launcher multiplier) and the discharges per minute.
@@ -1881,27 +1931,30 @@ column (`P4K`, `SCWIKI`):
 `GameItemWeaponModeWriterTest`, `P4kWeaponModeImportTest`, `BlueprintProductServiceTest` ·
 **Code:** `GameItemStatSource`, `P4kItemStatExtractor`, `P4kItemStatReconciler`,
 `GameItemStatWriter`, `P4kReducedWeaponModes`, `GameItemWeaponModeWriter`, `GameItemWeaponMode`,
-V356, V489 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
-REQ-DATA-027), [ADR-0448](../adr/0448-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) · **Issues:** #2927, #3040, #4005
+V356, V490 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
+REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) · **Issues:** #2927, #3040, #4005
 
 ## Ships
 
-### REQ-P4K-031 — the P4K leads a ship type's base data; cargo only where every grid was read
+### REQ-P4K-031 — the P4K leads a ship type's base data; cargo only where its total is complete
 
 - **The P4K leads** a matched `ship_type`'s identity (unique `p4k_uuid`), `class_name`,
   manufacturer (`manufacturerGuid`), `name`, `name_de`, `crewSize`, `role`, `career`, `mass`,
   `hullHealth`, `size`, `vehicleKind` and the `insurance` facts. The Wiki and UEX write these only on
   rows without a P4K GUID; disagreements go to `external_sync_report`.
-- **Cargo:** the P4K leads `cargoScu` only when `cargoGridsWithIssue` is 0. Above 0 the value is a
-  lower bound: the stored value stays, and a difference goes to `external_sync_report`.
+- **Cargo:** the P4K leads `cargoScu` only when the catalogue states the cargo total complete
+  (`projections.shipBaseFacts[].cargo.scuComplete` `true`). Otherwise the value is a lower bound or
+  unknown, also when every cargo grid was read: the stored value stays, and a difference goes to
+  `external_sync_report` with `cargoComplete` in its detail.
 - **UEX keeps** store URLs, purchasability and prices. `shipStoreSlugs` is curated, not extracted,
   and only cross-checks the UEX store URL into `external_sync_report`. Dimensions stay with the Wiki.
 - **Seeding** follows REQ-P4K-009.
 
 **Acceptance**
 
-- [x] A ship with `cargoGridsWithIssue` 0 takes the P4K `cargoScu`; one with 2 keeps the stored
-  value and reports a difference.
+- [x] A ship whose cargo total is complete takes the P4K `cargoScu`; one whose total is not
+  complete keeps the stored value and reports a difference, though no cargo grid has an issue.
+- [x] A ship whose catalogue does not say whether its cargo is complete keeps the stored value.
 - [x] A UEX sync leaves the P4K crew and role of a P4K-known ship.
 - [x] A store slug that maps to another ship than the UEX URL is reported, nothing is written.
 - [x] An exosuit of the reduced catalogue is stored with the vehicle kind `EXOSUIT`.
@@ -1910,7 +1963,7 @@ The columns: `crewSize` → `crew_max` (the game has no minimum crew, so `crew_m
 the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and `career` → `role` and `career` (the English label), `mass` → `mass`, `hullHealth` →
 `health`, `size` → `size_class`, `vehicleKind` → `vehicle_kind` (`SPACESHIP`, `GROUND_VEHICLE`,
 `EXOSUIT`; another value is an unknown closed-set value of REQ-P4K-003), `insurance` → `insurance_*`,
-`cargoScu` → `scu`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
+`cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`); `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
 name another ship type already holds is not taken (`name` is unique) and is reported instead. The
 Wiki and UEX write a led column on a P4K-known row only while it is empty (`P4kLedColumns`); every
@@ -1919,7 +1972,7 @@ disagreement is one `P4K_DISAGREEMENT` event of the writing source's run, its `d
 
 **Enforced by:** `P4kShipPrecedenceTest`, `UexVehicleServiceUuidMatchTest`,
 `ScWikiVehicleSyncServiceTest`, `P4kReducedImportTest`, `P4kEnumCheckConstraintTest` · **Code:**
-`P4kShipBaseData`, `P4kShipStoreSlugCheck`, `P4kLedColumns`, V484 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
+`P4kShipBaseData`, `P4kReducedShips`, `P4kShipStoreSlugCheck`, `P4kLedColumns`, V484 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
 
 ### REQ-P4K-032 — ship types match by GUID and class name first, by name last, and never pick a duplicate
 

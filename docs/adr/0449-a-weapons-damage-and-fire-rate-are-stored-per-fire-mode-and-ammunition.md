@@ -1,4 +1,4 @@
-# ADR-0448 — A weapon's damage and fire rate are stored per fire mode and ammunition
+# ADR-0449 — A weapon's damage and fire rate are stored per fire mode and ammunition
 
 - **Status:** Accepted
 - **Date:** 2026-12-13
@@ -31,7 +31,7 @@ a primary or secondary role. A charged root's children describe the uncharged sh
 
 ## Decision
 
-1. **A table of its own.** `game_item_weapon_mode` (V489) holds a weapon's list: one row per entry
+1. **A table of its own.** `game_item_weapon_mode` (V490) holds a weapon's list: one row per entry
    with its list position, the mode's slot (`mode_index`) and kind (`WeaponFireModeKind`), the
    ammunition's role (`WeaponAmmunitionRole`, or none), the projectiles per discharge, the damage of
    one projectile and the discharges per minute. A value is `NULL` where the catalogue states none.

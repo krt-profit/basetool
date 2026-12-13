@@ -34,7 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Stores a weapon's base values per fire mode and ammunition in {@code game_item_weapon_mode}
- * (REQ-P4K-030, ADR-0448). The catalogue's list replaces the stored one entry by entry in list
+ * (REQ-P4K-030, ADR-0449). The catalogue's list replaces the stored one entry by entry in list
  * order, so a position is never held twice within one flush.
  */
 @Component

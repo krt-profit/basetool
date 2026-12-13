@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiItemDto;
 import java.util.List;
 import java.util.Map;
@@ -59,6 +61,9 @@ class GameItemStatWriterTest {
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
   private static final String SHIELD = "{\"is_craftable\":true,\"shield\":{\"max_health\":%s}}";
+
+  /** The origin the catalogue states for the P4K values the tests write. */
+  private static final P4kValueOrigin ORIGIN = P4kValueOrigin.UNENCRYPTED;
 
   @Mock private GameItemStatRepository gameItemStatRepository;
   @Mock private SyncReportService syncReportService;
@@ -218,6 +223,7 @@ class GameItemStatWriterTest {
         writer.writeP4k(
             item,
             Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
+            ORIGIN,
             Set.of(),
             List.of(shield),
             true);
@@ -225,6 +231,43 @@ class GameItemStatWriterTest {
     assertTrue(changed);
     assertEquals(3168.0, shield.getBaseValue());
     assertEquals(GameItemStatSource.P4K, shield.getSource());
+    assertEquals(ORIGIN, shield.getP4kValueOrigin());
+  }
+
+  @Test
+  void aNewP4kValue_isInsertedWithItsOrigin_andANewWikiValueWithNone() {
+    writer.writeP4k(
+        item,
+        Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
+        P4kValueOrigin.ENCRYPTED,
+        Set.of(),
+        List.of(),
+        true);
+    when(gameItemStatRepository.findByGameItemId(item.getId())).thenReturn(List.of());
+    writer.write(item, dto("{\"is_craftable\":true,\"durability\":{\"health\":69}}"), runId);
+
+    ArgumentCaptor<GameItemStat> saved = ArgumentCaptor.forClass(GameItemStat.class);
+    verify(gameItemStatRepository, times(2)).save(saved.capture());
+    assertEquals(P4kValueOrigin.ENCRYPTED, saved.getAllValues().getFirst().getP4kValueOrigin());
+    assertEquals(GameItemStatSource.SCWIKI, saved.getAllValues().getLast().getSource());
+    assertNull(saved.getAllValues().getLast().getP4kValueOrigin());
+  }
+
+  @Test
+  void anUnchangedP4kValueOfAnotherOrigin_takesTheNewOriginWithoutCountingAsAChange() {
+    GameItemStat shield =
+        stored(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0, GameItemStatSource.P4K);
+    shield.setP4kValueOrigin(P4kValueOrigin.ENCRYPTED);
+
+    assertFalse(
+        writer.writeP4k(
+            item,
+            Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
+            ORIGIN,
+            Set.of(),
+            List.of(shield),
+            true));
+    assertEquals(ORIGIN, shield.getP4kValueOrigin());
   }
 
   @Test
@@ -234,7 +277,7 @@ class GameItemStatWriterTest {
     GameItemStat health =
         stored(BlueprintStatProperty.HEALTH_MAX_HEALTH, 210.0, GameItemStatSource.SCWIKI);
 
-    assertTrue(writer.writeP4k(item, Map.of(), Set.of(), List.of(shield, health), true));
+    assertTrue(writer.writeP4k(item, Map.of(), ORIGIN, Set.of(), List.of(shield, health), true));
 
     verify(gameItemStatRepository).delete(shield);
     verify(gameItemStatRepository, never()).delete(health);
@@ -245,7 +288,7 @@ class GameItemStatWriterTest {
     GameItemStat shield =
         stored(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0, GameItemStatSource.P4K);
 
-    assertFalse(writer.writeP4k(item, Map.of(), Set.of(), List.of(shield), false));
+    assertFalse(writer.writeP4k(item, Map.of(), ORIGIN, Set.of(), List.of(shield), false));
 
     verify(gameItemStatRepository, never()).delete(any());
   }
@@ -256,7 +299,12 @@ class GameItemStatWriterTest {
 
     assertFalse(
         writer.writeP4k(
-            item, Map.of(), Set.of(BlueprintStatProperty.WEAPON_DAMAGE), List.of(damage), true));
+            item,
+            Map.of(),
+            ORIGIN,
+            Set.of(BlueprintStatProperty.WEAPON_DAMAGE),
+            List.of(damage),
+            true));
 
     verify(gameItemStatRepository, never()).delete(any());
     assertEquals(30.0, damage.getBaseValue());
@@ -271,6 +319,7 @@ class GameItemStatWriterTest {
         writer.writeP4k(
             item,
             Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
+            ORIGIN,
             Set.of(),
             List.of(shield),
             true));

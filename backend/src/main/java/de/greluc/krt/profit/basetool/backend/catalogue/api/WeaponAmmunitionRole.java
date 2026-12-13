@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 /**
  * The role of the ammunition a weapon fire mode entry fires, from the catalogue's ammunition
- * selection of the mode's action (REQ-P4K-030, ADR-0448).
+ * selection of the mode's action (REQ-P4K-030, ADR-0449).
  */
 public enum WeaponAmmunitionRole {
   /** The weapon's primary ammunition, stated as such or declared primary. */

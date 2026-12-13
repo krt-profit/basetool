@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Frontend mirror of the backend fire-mode entry: a crafted weapon's base values for one fire mode
- * and ammunition before ingredient quality applies (REQ-P4K-030, ADR-0448).
+ * and ammunition before ingredient quality applies (REQ-P4K-030, ADR-0449).
  *
  * @param modeIndex the fire mode's slot, from 0
  * @param modeKind the mode's kind, e.g. {@code "RAPID"}, {@code "CHARGED"} or {@code "CONDITIONAL"}

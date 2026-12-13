@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import java.util.List;
@@ -44,6 +45,8 @@ import org.jetbrains.annotations.Nullable;
  * @param weaponModifier the attachable weapon modifier block
  * @param gaps the stat sources the item has whose values the catalogue does not carry; {@code null}
  *     or empty for none
+ * @param origin the origin of every value of the stats: the strictest marker of the stat rows they
+ *     are read from (REQ-P4K-085)
  */
 public record P4kItemStats(
     @Nullable Double health,
@@ -57,7 +60,8 @@ public record P4kItemStats(
     @Nullable Radar radar,
     @Nullable TractorBeam tractorBeam,
     @Nullable WeaponModifier weaponModifier,
-    @Nullable Set<P4kStatGap> gaps) {
+    @Nullable Set<P4kStatGap> gaps,
+    @NotNull P4kValueOrigin origin) {
 
   /**
    * Whether the catalogue lacks the values of one of the item's stat sources.
@@ -75,7 +79,7 @@ public record P4kItemStats(
    * @param fireActions the fire actions of the fire modes in stored order, a composite mode's
    *     children in its place
    * @param ammo the ammunition the magazine links to
-   * @param fireModes the base values per fire mode and ammunition in list order (ADR-0448), or
+   * @param fireModes the base values per fire mode and ammunition in list order (ADR-0449), or
    *     {@code null} when the catalogue holds no fire mode
    */
   public record Weapon(

@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiItemDto;
 import java.util.EnumSet;
 import java.util.List;
@@ -95,18 +96,19 @@ public class GameItemStatWriter {
         stat.setBaseValue(value);
       }
     }
-    insertMissing(item, values, handled, GameItemStatSource.SCWIKI);
+    insertMissing(item, values, handled, GameItemStatSource.SCWIKI, null);
     return true;
   }
 
   /**
-   * Writes the P4K catalogue's base values of an item, inside the caller's transaction: a value
-   * replaces the stored one of either source, and, when {@code removeMissing} holds, a stored P4K
-   * value the catalogue no longer carries is removed unless the catalogue leaves it unstated; an SC
-   * Wiki value the catalogue does not cover stays.
+   * Writes the P4K catalogue's base values of an item with their origin, inside the caller's
+   * transaction: a value replaces the stored one of either source, and, when {@code removeMissing}
+   * holds, a stored P4K value the catalogue no longer carries is removed unless the catalogue
+   * leaves it unstated; an SC Wiki value the catalogue does not cover stays.
    *
    * @param item the persisted game item
    * @param values the catalogue's base values of the item
+   * @param origin the origin of the values (REQ-P4K-085)
    * @param unstated the properties the catalogue knows the item has without carrying their values
    * @param stored the item's stored stat rows, read by the caller
    * @param removeMissing whether the catalogue's items are complete, so a missing value is a fact
@@ -116,6 +118,7 @@ public class GameItemStatWriter {
   public boolean writeP4k(
       @NotNull GameItem item,
       @NotNull Map<BlueprintStatProperty, Double> values,
+      @NotNull P4kValueOrigin origin,
       @NotNull Set<BlueprintStatProperty> unstated,
       @NotNull List<GameItemStat> stored,
       boolean removeMissing) {
@@ -136,10 +139,13 @@ public class GameItemStatWriter {
           || !Objects.equals(stat.getBaseValue(), value)) {
         stat.setBaseValue(value);
         stat.setSource(GameItemStatSource.P4K);
+        stat.setP4kValueOrigin(origin);
         changed = true;
+      } else if (stat.getP4kValueOrigin() != origin) {
+        stat.setP4kValueOrigin(origin);
       }
     }
-    return insertMissing(item, values, handled, GameItemStatSource.P4K) || changed;
+    return insertMissing(item, values, handled, GameItemStatSource.P4K, origin) || changed;
   }
 
   @NotNull
@@ -151,7 +157,8 @@ public class GameItemStatWriter {
       @NotNull GameItem item,
       @NotNull Map<BlueprintStatProperty, Double> values,
       @NotNull Set<BlueprintStatProperty> handled,
-      @NotNull GameItemStatSource source) {
+      @NotNull GameItemStatSource source,
+      @Nullable P4kValueOrigin origin) {
     boolean inserted = false;
     for (Map.Entry<BlueprintStatProperty, Double> entry : values.entrySet()) {
       if (!handled.contains(entry.getKey())) {
@@ -160,6 +167,7 @@ public class GameItemStatWriter {
         stat.setProperty(entry.getKey());
         stat.setBaseValue(entry.getValue());
         stat.setSource(source);
+        stat.setP4kValueOrigin(origin);
         gameItemStatRepository.save(stat);
         inserted = true;
       }

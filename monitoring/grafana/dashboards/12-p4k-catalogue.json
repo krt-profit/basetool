@@ -724,7 +724,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Weapons with a stored damage and fire rate per fire mode and ammunition from the P4K import. P4kWeaponFireModesMissing alerts when none has any for 48h while P4K stat base values exist. REQ-P4K-030, REQ-OBS-023, ADR-0448.",
+      "description": "Weapons with a stored damage and fire rate per fire mode and ammunition from the P4K import. P4kWeaponFireModesMissing alerts when none has any for 48h while P4K stat base values exist. REQ-P4K-030, REQ-OBS-023, ADR-0449.",
       "id": 27,
       "title": "Weapons with values per fire mode",
       "type": "stat",

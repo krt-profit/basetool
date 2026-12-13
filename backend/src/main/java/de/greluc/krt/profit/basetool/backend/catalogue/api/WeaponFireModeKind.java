@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The kind of a weapon's fire mode, read from the action the mode's slot of {@code
- * configurations.weaponActions.fireActions} points at (REQ-P4K-030, ADR-0448).
+ * configurations.weaponActions.fireActions} points at (REQ-P4K-030, ADR-0449).
  */
 public enum WeaponFireModeKind {
   /** One discharge per trigger pull. */

@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The base values of one fire mode and ammunition of a blueprint's crafted weapon, before
- * ingredient quality applies (REQ-P4K-030, ADR-0448): the {@code weapon_damage} modifier scales
+ * ingredient quality applies (REQ-P4K-030, ADR-0449): the {@code weapon_damage} modifier scales
  * {@code damagePerPellet}, the {@code weapon_firerate} modifier scales {@code fireRate}.
  *
  * @param modeIndex the fire mode's slot in the weapon, counted from zero

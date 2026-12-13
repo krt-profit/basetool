@@ -55,7 +55,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "No weapon carries its values per fire mode"
-              description: "For two days game items carry P4K stat base values but no weapon has a row in game_item_weapon_mode, so the blueprint recipe view falls back to one damage and one fire rate per weapon (REQ-P4K-030, REQ-OBS-023, ADR-0448). The P4K import writes the rows from the reduced catalogue's projections.weaponCombatBases. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that the export's weaponCombatBases rows of model nominalBullet carry values and that P4kReducedWeaponModes reads them."
+              description: "For two days game items carry P4K stat base values but no weapon has a row in game_item_weapon_mode, so the blueprint recipe view falls back to one damage and one fire rate per weapon (REQ-P4K-030, REQ-OBS-023, ADR-0449). The P4K import writes the rows from the reduced catalogue's projections.weaponCombatBases. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that the export's weaponCombatBases rows of model nominalBullet carry values and that P4kReducedWeaponModes reads them."
 
   - name: silent - the series is absent (no scrape)
     interval: 1m

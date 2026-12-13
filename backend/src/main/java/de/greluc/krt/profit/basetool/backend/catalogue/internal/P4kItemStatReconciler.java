@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
@@ -47,7 +48,7 @@ import org.springframework.stereotype.Component;
 /**
  * Writes the blueprint stat base values of every catalogue item the run matched or created from the
  * item's {@code stats} (REQ-P4K-030, ADR-0342), and a weapon's base values per fire mode and
- * ammunition (ADR-0448); runs after the items are reconciled and only on an APPLY. A GUID the
+ * ammunition (ADR-0449); runs after the items are reconciled and only on an APPLY. A GUID the
  * catalogue repeats is written from its first record. A stored P4K value the item no longer carries
  * is removed only when the catalogue's items are complete and the item's stats do not leave the
  * property unstated; a weapon whose ammunition the catalogue lacks keeps its stored fire modes.
@@ -94,11 +95,13 @@ public class P4kItemStatReconciler {
       if (guid == null || !(rows.get(guid) instanceof GameItem row) || !written.add(guid)) {
         continue;
       }
-      Map<BlueprintStatProperty, Double> values = P4kItemStatExtractor.extract(item.stats());
-      Set<BlueprintStatProperty> unstated = P4kItemStatExtractor.unstated(item.stats());
+      P4kItemStats stats = item.stats();
+      Map<BlueprintStatProperty, Double> values = P4kItemStatExtractor.extract(stats);
+      Set<BlueprintStatProperty> unstated = P4kItemStatExtractor.unstated(stats);
       List<GameItemStat> current = storedOf(stored, row);
       if (!values.isEmpty() || !current.isEmpty()) {
-        statWriter.writeP4k(row, values, unstated, current, removeMissing);
+        P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
+        statWriter.writeP4k(row, values, origin, unstated, current, removeMissing);
       }
       writeFireModes(row, item, storedOf(storedModes, row), removeMissing);
     }

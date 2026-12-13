@@ -18,7 +18,7 @@
  */
 
 /**
- * Regression tests for the blueprint recipe's fire-mode lines (REQ-INV-069, ADR-0448): which stat
+ * Regression tests for the blueprint recipe's fire-mode lines (REQ-INV-069, ADR-0449): which stat
  * the entries replace, each line's key, the values per projectile and per discharge at a quality,
  * and an entry without values.
  */

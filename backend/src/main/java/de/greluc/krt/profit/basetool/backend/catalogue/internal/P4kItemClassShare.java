@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -43,7 +44,9 @@ final class P4kItemClassShare {
       return null;
     }
     long withoutClass =
-        items.stream().filter(i -> i.itemClass() == null || i.itemClass().isBlank()).count();
+        items.stream()
+            .filter(i -> StringNormalization.blankToNull(i.itemClass().value()) == null)
+            .count();
     return (double) withoutClass / items.size();
   }
 }

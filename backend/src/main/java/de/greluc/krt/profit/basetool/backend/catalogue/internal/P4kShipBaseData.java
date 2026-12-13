@@ -327,7 +327,8 @@ class P4kShipBaseData {
   }
 
   /**
-   * Reports a catalogue cargo value the row keeps because some cargo grid was unreadable.
+   * Reports a catalogue cargo value the row keeps because the catalogue does not state its cargo
+   * total complete.
    *
    * @param row the matched ship
    * @param ship the record
@@ -348,8 +349,8 @@ class P4kShipBaseData {
         ship,
         context,
         P4kFields.disagreement("scu", stored.toPlainString(), cargo.toPlainString())
-            + ";cargoGridsWithIssue="
-            + ship.cargoGridsWithIssue());
+            + ";cargoComplete="
+            + ship.cargoComplete());
   }
 
   /**
@@ -378,14 +379,13 @@ class P4kShipBaseData {
   }
 
   /**
-   * Whether the catalogue read every cargo grid of a ship, so its cargo value is exact.
+   * Whether the catalogue states a ship's cargo total complete, so its cargo value is exact.
    *
    * @param ship the record
-   * @return {@code true} when {@code cargoGridsWithIssue} is 0
+   * @return {@code true} when {@code cargoComplete} is {@code true}
    */
   private static boolean cargoComplete(@NotNull P4kShipDto ship) {
-    Integer grids = ship.cargoGridsWithIssue();
-    return grids != null && grids == 0;
+    return Boolean.TRUE.equals(ship.cargoComplete());
   }
 
   /**

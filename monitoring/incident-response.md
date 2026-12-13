@@ -302,7 +302,7 @@ The SC-Wiki page walk came back INCOMPLETE on three consecutive daily runs. Sinc
 
 ### P4kWeaponFireModesMissing
 
-`max(basetool_catalogue_weapons_with_fire_modes) == 0` for 48h while P4K stat base values exist: no weapon has a row in `game_item_weapon_mode`, so the recipe view falls back to one damage and one fire rate per weapon. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `projections.weaponCombatBases` rows of model `nominalBullet` carry values and that `P4kReducedWeaponModes` reads them (REQ-P4K-030, REQ-OBS-023, ADR-0448).
+`max(basetool_catalogue_weapons_with_fire_modes) == 0` for 48h while P4K stat base values exist: no weapon has a row in `game_item_weapon_mode`, so the recipe view falls back to one damage and one fire rate per weapon. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `projections.weaponCombatBases` rows of model `nominalBullet` carry values and that `P4kReducedWeaponModes` reads them (REQ-P4K-030, REQ-OBS-023, ADR-0449).
 
 ### ScheduledJobStale
 

@@ -1939,7 +1939,7 @@ reports.
   Backs `ScWikiItemStatsMissing` (the maximum over both sources == 0 for 48h, warning).
 - `basetool_catalogue_weapons_with_fire_modes` gauge (untagged, `CatalogueStatBusinessGauges`),
   the number of weapons with a row in `game_item_weapon_mode`, their damage and fire rate per
-  fire mode and ammunition (REQ-P4K-030, ADR-0448), registered at zero when the backend starts
+  fire mode and ammunition (REQ-P4K-030, ADR-0449), registered at zero when the backend starts
   and sampled on the business-metrics interval. Only the P4K import writes the rows, from the
   reduced catalogue's `projections.weaponCombatBases`, so a changed model there empties them
   while the import keeps succeeding. Backs `P4kWeaponFireModesMissing` (== 0 while
@@ -4817,7 +4817,7 @@ These meters show where that precedence meets values it cannot place:
   `game_item_stat.source`.
 - **Stats missing.** `ScWikiItemStatsMissing` fires only for items neither source covers.
 - **Fire modes.** `basetool_catalogue_weapons_with_fire_modes` (untagged) counts the weapons
-  with values per fire mode and ammunition (ADR-0448); `P4kWeaponFireModesMissing` fires when
+  with values per fire mode and ammunition (ADR-0449); `P4kWeaponFireModesMissing` fires when
   none has any for 48h while P4K stat base values exist.
 
 **Acceptance**

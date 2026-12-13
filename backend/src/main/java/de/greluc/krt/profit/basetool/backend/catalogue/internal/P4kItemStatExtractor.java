@@ -97,7 +97,7 @@ final class P4kItemStatExtractor {
   }
 
   /**
-   * Reads a weapon's base values per fire mode and ammunition (ADR-0448).
+   * Reads a weapon's base values per fire mode and ammunition (ADR-0449).
    *
    * @param stats the item's {@code stats}, may be {@code null}
    * @return the entries in list order, empty when the stats hold no fire mode

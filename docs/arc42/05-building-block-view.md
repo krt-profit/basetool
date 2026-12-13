@@ -240,7 +240,7 @@ reports and the review list; its model of the catalogue is `catalogue.internal.p
 (REQ-P4K-001…016), and the streaming reader of p4kx's reduced Basetool catalogue, the one format
 the import reads, is `catalogue.internal.p4k.reduced` (REQ-P4K-082, ADR-0446). Beside the stat
 base values, `P4kItemStatReconciler` writes a weapon's values per fire mode and ammunition through
-`GameItemWeaponModeWriter` into `game_item_weapon_mode` (REQ-P4K-030, ADR-0448). The grouped review workspace and per-kind proposal providers are described in REQ-P4K-049. The starmap tree (`StarmapObject`) is imported by `P4kStarmapReconciler`,
+`GameItemWeaponModeWriter` into `game_item_weapon_mode` (REQ-P4K-030, ADR-0449). The grouped review workspace and per-kind proposal providers are described in REQ-P4K-049. The starmap tree (`StarmapObject`) is imported by `P4kStarmapReconciler`,
 with the player storage the game registers for each object (`P4kReducedStorage`, REQ-P4K-083),
 `P4kStarmapLinker` links the nine UEX location tables to it through `StarmapPlaceRows`, each row as
 `StarmapLinkRun` and `StarmapCandidates` decide (REQ-P4K-060 names the rows that open no case), and

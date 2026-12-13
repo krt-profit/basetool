@@ -37,7 +37,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Builds a weapon's base values per fire mode and ammunition from {@code
- * projections.weaponCombatBases} (REQ-P4K-030, ADR-0448). Only a row of model {@code nominalBullet}
+ * projections.weaponCombatBases} (REQ-P4K-030, ADR-0449). Only a row of model {@code nominalBullet}
  * carries values. A mode lists one entry per ammunition its rows fire, the primary one first;
  * identical rows of one ammunition are one entry, and those of a parallel mode fire together, so
  * their projectiles add up. A charged mode, whose rows describe the uncharged shot, and a mode

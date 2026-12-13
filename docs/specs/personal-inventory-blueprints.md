@@ -733,7 +733,7 @@ change alone.
   `MULTIPLIER` one carry factors.
 - **Fire modes.** The recipe endpoint also carries `weaponModes`: the crafted weapon's entries per
   fire mode and ammunition in list order (REQ-P4K-030,
-  [ADR-0448](../adr/0448-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md)),
+  [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md)),
   empty when none is stored. When an entry states a damage, the `weapon_damage` chip shows its
   change alone, and below the block's chips one labelled chip line per entry shows the values at
   the slider's quality; the same holds for `weapon_firerate` and the fire rate. The line's key
@@ -770,7 +770,7 @@ a base value comes from the P4K catalogue, or from the SC Wiki where the catalog
 **Code:** `BlueprintStatBaseDto`, `BlueprintWeaponModeDto`, `BlueprintProductService#resolveRecipe`,
 `personal-inventory-blueprint-stats.js`, `personal-inventory-blueprint-weapon-modes.js`,
 `personal-inventory-blueprints-recipe.js` `renderQualityBlock` / `appendModifierAffects` /
-`showChipValue` · **Decision:** ADR-0309, ADR-0342, ADR-0448 · **Issues:** #4005
+`showChipValue` · **Decision:** ADR-0309, ADR-0342, ADR-0449 · **Issues:** #4005
 
 ### REQ-INV-070 — A personal blueprint is keyed by its produced item's GUID
 

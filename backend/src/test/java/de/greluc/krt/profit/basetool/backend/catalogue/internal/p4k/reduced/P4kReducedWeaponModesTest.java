@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** A weapon's base values per fire mode and ammunition (REQ-P4K-030, ADR-0448). */
+/** A weapon's base values per fire mode and ammunition (REQ-P4K-030, ADR-0449). */
 class P4kReducedWeaponModesTest {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();

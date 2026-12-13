@@ -43,7 +43,7 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * An APPLY stores a weapon's base values per fire mode and ammunition, keeps them while the
  * catalogue leaves the weapon's ammunition unstated, and removes a list the weapon no longer
- * carries only from a complete catalogue (REQ-P4K-030, ADR-0448).
+ * carries only from a complete catalogue (REQ-P4K-030, ADR-0449).
  */
 @SpringBootTest
 @Transactional

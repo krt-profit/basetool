@@ -43,7 +43,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * {@link GameItemWeaponModeWriter}: the catalogue's entries replace the stored ones position by
- * position (REQ-P4K-030, ADR-0448).
+ * position (REQ-P4K-030, ADR-0449).
  */
 @ExtendWith(MockitoExtension.class)
 class GameItemWeaponModeWriterTest {
