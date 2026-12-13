@@ -371,6 +371,18 @@ written reason; it is empty.
 uncovered foreign key, its canary proves it reads the schema (more than a hundred foreign keys,
 `ship.owner_id` among them), and one `V245` index per shape is pinned by name and definition.
 
+**An index must be reachable from the predicate.** An `OR` across arms that need different
+indexes, or a cast on the indexed column, locks every index out. The restore path's
+quantity-evidence lookup (`InventoryRestoreQueries.findQuantityEvidenceRowIds`) is therefore a
+`UNION` of two arms. The first probes `idx_inventory_item_quantity_provenance` with one `@>` per
+wanted origin or journal reference. The second is a primary-key lookup for an empty-provenance row
+named by its own id, and an origin that is no UUID matches no row.
+
+**Acceptance** (`InventoryQuantityEvidenceLookupIntegrationTest`): with sequential scans off, the
+GIN index serves the origin and journal-reference arms, and the empty-row arm reads exactly one
+primary-key entry per wanted part. The lookup returns overlapping intervals only, keeps an empty
+row within its stored amount, and returns each id once, ordered by id.
+
 ### REQ-DATA-007 — Slow-changing global catalogues are served from the frontend per-domain caches
 
 A backend list that is **global** (no per-principal variance) and **slow-changing** is fetched through

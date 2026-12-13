@@ -103,36 +103,49 @@ interface InventoryRestoreQueries extends Repository<InventoryItem, UUID> {
   /**
    * Locates overlapping explicit proof and the value-only fallback of an actual current empty row.
    *
+   * <p>The explicit-proof arm probes {@code idx_inventory_item_quantity_provenance} once per wanted
+   * identity; the fallback arm is one primary-key probe per wanted part that matches an origin
+   * equal to the row id's text, and an origin that is no UUID matches no row instead of failing the
+   * cast. Its {@code LIMIT 1} on the unique id keeps the lateral subquery from being flattened into
+   * a join over the whole key.
+   *
    * @param parts exact complete evidence parts encoded as a JSON array
    * @return deterministic current row identities without granting mutation authority
    */
   @Query(
       value =
           """
-          SELECT DISTINCT i.id
-          FROM inventory_item i
-          CROSS JOIN jsonb_array_elements(CAST(:parts AS jsonb)) wanted
-          WHERE (
-            (
-              ((jsonb_exists(wanted, 'origin') AND i.quantity_provenance @>
-                jsonb_build_array(jsonb_build_object('origin', wanted->>'origin')))
-               OR (jsonb_exists(wanted, 'journalReference') AND i.quantity_provenance @>
-                jsonb_build_array(jsonb_build_object('journalReference', wanted->>'journalReference'))))
-              AND EXISTS (
-                SELECT 1 FROM jsonb_array_elements(i.quantity_provenance) actual
-                WHERE ((jsonb_exists(wanted, 'origin') AND actual->>'origin' = wanted->>'origin')
-                    OR (jsonb_exists(wanted, 'journalReference') AND
-                        actual->>'journalReference' = wanted->>'journalReference'))
-                  AND (actual->>'fromQuanta')::bigint < (wanted->>'toQuanta')::bigint
-                  AND (wanted->>'fromQuanta')::bigint < (actual->>'toQuanta')::bigint
-              )
-            )
-            OR (i.quantity_provenance = '[]'::jsonb AND jsonb_exists(wanted, 'origin')
-                AND CAST(i.id AS text) = wanted->>'origin'
-                AND (wanted->>'toQuanta')::bigint > 0
-                AND (wanted->>'fromQuanta')::bigint < round(CAST(i.amount AS numeric) * 1000))
+          WITH wanted AS (
+            SELECT part FROM jsonb_array_elements(CAST(:parts AS jsonb)) AS parts(part)
           )
-          ORDER BY i.id
+          SELECT i.id
+          FROM wanted w
+          CROSS JOIN (VALUES ('origin'), ('journalReference')) AS probe(key)
+          JOIN inventory_item i ON i.quantity_provenance @>
+            jsonb_build_array(jsonb_build_object(probe.key, w.part->>probe.key))
+          WHERE jsonb_exists(w.part, probe.key)
+            AND EXISTS (
+              SELECT 1 FROM jsonb_array_elements(i.quantity_provenance) actual
+              WHERE actual->>probe.key = w.part->>probe.key
+                AND (actual->>'fromQuanta')::bigint < (w.part->>'toQuanta')::bigint
+                AND (w.part->>'fromQuanta')::bigint < (actual->>'toQuanta')::bigint
+            )
+          UNION
+          SELECT named.id
+          FROM wanted w
+          CROSS JOIN LATERAL (
+            SELECT i.id FROM inventory_item i
+            WHERE i.id = CASE
+                WHEN pg_input_is_valid(w.part->>'origin', 'uuid')
+                THEN CAST(w.part->>'origin' AS uuid)
+              END
+              AND CAST(i.id AS text) = w.part->>'origin'
+              AND i.quantity_provenance = '[]'::jsonb
+              AND (w.part->>'toQuanta')::bigint > 0
+              AND (w.part->>'fromQuanta')::bigint < round(CAST(i.amount AS numeric) * 1000)
+            LIMIT 1
+          ) named
+          ORDER BY id
           """,
       nativeQuery = true)
   List<UUID> findQuantityEvidenceRowIds(@Param("parts") String parts);
