@@ -40,8 +40,9 @@ import org.springframework.stereotype.Component;
 /**
  * The synchronous upload gate (REQ-P4K-001, REQ-P4K-002, ADR-0335, ADR-0446): it accepts only a
  * complete LIVE catalogue in a format the import reads that names its Build, as plain, gzip or zstd
- * JSON within the size limits of the upload, its decompressed content, its held part and each of
- * its loadout rows. The Channel rule is hard-wired; no property or profile changes it.
+ * JSON within the size limits of the upload, its decompressed content, its held part and, in a
+ * reduced catalogue, each of its loadout rows. The Channel rule is hard-wired; no property or
+ * profile changes it.
  */
 @Component
 @RequiredArgsConstructor

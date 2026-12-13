@@ -96,10 +96,7 @@ public final class P4kTestCatalogues {
   /** The default of {@code krt.p4k-import.loadout-row-limit-bytes}. */
   public static final long LOADOUT_ROW_LIMIT = 16_000_000L;
 
-  /**
-   * The largest loadout row of the LIVE exports of change 13220821, the reduced catalogue's of p4kx
-   * 0.5.1; the version-2 catalogue's of p4kx 0.4.2 is 592,303 bytes.
-   */
+  /** The largest loadout row of the reduced LIVE export of change 13220821 by p4kx 0.5.1. */
   public static final int LARGEST_LIVE_LOADOUT_ROW_BYTES = 1_735_922;
 
   /** Shared mapper for building variants. */

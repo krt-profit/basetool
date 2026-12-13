@@ -56,7 +56,8 @@ public interface P4kCatalogueFormatReader {
 
   /**
    * Reads the content to its end without building a record, counting the bytes the part {@link
-   * #read} holds spans and measuring every loadout row {@link #readLoadouts} builds.
+   * #read} holds spans and, in a format whose reader measures them, every loadout row {@link
+   * #readLoadouts} builds.
    *
    * @param in the decompressed catalogue
    * @param heldLimitBytes the most bytes of catalogue JSON the held part may span together
@@ -64,14 +65,14 @@ public interface P4kCatalogueFormatReader {
    * @throws IOException when the stream cannot be read
    * @throws P4kCatalogueFormatException when the content is not catalogue JSON
    * @throws P4kContentTooLargeException when the content passes the decompressed limit, the held
-   *     part passes {@code heldLimitBytes}, or a loadout row passes {@code loadoutRows}
+   *     part passes {@code heldLimitBytes}, or a measured loadout row passes {@code loadoutRows}
    */
   void drain(@NotNull InputStream in, long heldLimitBytes, @NotNull P4kStreamedRowLimit loadoutRows)
       throws IOException;
 
   /**
    * Streams the loadouts one at a time, so they never sit in memory as a whole. Each row is built
-   * whole; only content that passed {@link #drain} has its rows bounded.
+   * whole; its size is bounded only where {@link #drain} measured it.
    *
    * @param in the decompressed catalogue
    * @param action receives each loadout in catalogue order

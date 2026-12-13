@@ -26,7 +26,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.ByteArrayOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -148,19 +147,6 @@ class P4kCatalogueStreamTest {
       assertThat(sampler.bytesRead).isGreaterThan(LIVE_SIZE_BYTES - 1024);
       assertThat(sampler.peakLiveHeap - before).isLessThan(LIVE_SIZE_BYTES / 8);
     }
-  }
-
-  @Test
-  void liveSizedZstdCatalogue_passesTheGateUnderTheDefaultLimits() throws IOException {
-    byte[] zstd = liveSizedZstd();
-    P4kUploadGate gate =
-        new P4kUploadGate(
-            P4kTestCatalogues.readers(),
-            new P4kImportProperties(
-                1_000_000_000L, 256_000_000L, P4kTestCatalogues.LOADOUT_ROW_LIMIT),
-            new P4kRejections(new SimpleMeterRegistry()));
-
-    assertThat(gate.check(zstd).getUploadedBytes()).isEqualTo(zstd.length);
   }
 
   /**

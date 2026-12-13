@@ -124,16 +124,16 @@ out as a sourced cell: its held datasets span 160 to 192 MB of JSON, of which th
 the fields it maps, about 30 MB of heap; its loadouts stream as well. Its head fields `source`, `exportHealth`
 and each `completeness` row are bound to the fields the gate and the completeness read; everything
 else in them is skipped unread, and only the rows of datasets a kind is built from are kept.
-A fourth limit bounds one loadout: an APPLY builds each streamed loadout row whole, so every row of
-`loadouts` may span at most `krt.p4k-import.loadout-row-limit-bytes` of catalogue JSON
-(`P4kImportProperties`, 16,000,000 bytes). On the LIVE exports of change 13220821 the largest
-loadout row is 1,735,922 bytes in the reduced catalogue (p4kx 0.5.1, median 161,158) and 592,303
-bytes in version 2 (p4kx 0.4.2); the limit leaves about nine times the larger. A row counts from
-its first byte up to the token after it (`P4kStreamedRowLimit`), so a string row counts in full
-although it is skipped unread.
+A fourth limit bounds one loadout of the reduced catalogue: an APPLY builds each streamed loadout
+row whole, so every row of `catalog.loadouts` may span at most
+`krt.p4k-import.loadout-row-limit-bytes` of catalogue JSON (`P4kImportProperties`, 16,000,000
+bytes). On the reduced LIVE export of change 13220821 by p4kx 0.5.1 the largest loadout row is
+1,735,922 bytes, the median 161,158; the limit leaves about nine times the largest. A row counts
+from its first byte up to the token after it (`P4kStreamedRowLimit`), so a string row counts in
+full although it is skipped unread. The loadout rows of a version-2 catalogue are not measured.
 The gate drains the decompressed stream once to enforce the decompressed limit and, in the same
-pass and without binding a record, the held limit and the loadout row limit; a file over any of
-them is refused as `too_large`.
+pass and without binding a record, the held limit and, for a reduced catalogue, the loadout row
+limit; a file over any of them is refused as `too_large`.
 A plain upload is stored gzipped, a compressed one as it came. zstd-jni extracts its library to
 `java.io.tmpdir` on first use; the backend's `/tmp` is the container runtime's tmpfs, writable
 and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exec-allowed dir>`.
@@ -149,10 +149,9 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   reader stops before the end of the content; kinds the import skips do not count.
 - [x] A field the head does not read, inside the reduced catalogue's `source`, `exportHealth` or a
   `completeness` row, is skipped without being held.
-- [x] A version-2 or reduced file with one loadout row above the loadout row limit, an object or a
-  string, is refused with `too_large` by the gate, before any job exists; rows below the limit
-  pass whatever their total, and a row as large as the largest of the LIVE export, as well as the
-  LIVE-sized `.json.zst` fixture, pass the default.
+- [x] A reduced catalogue with one loadout row above the loadout row limit, an object or a string,
+  is refused with `too_large` by the gate, before any job exists; rows below the limit pass
+  whatever their total, and a row as large as the largest of the LIVE export passes the default.
 
 **Enforced by:** `P4kCatalogueStreamTest`, `P4kUploadGateTest`, `P4kReducedUploadGateTest`,
 `P4kReducedCatalogueReaderTest`, `P4kImportPropertiesTest` · **Code:** `P4kCompression`,

@@ -33,8 +33,9 @@ import org.springframework.validation.annotation.Validated;
  * @param heldLimitBytes the most bytes of catalogue JSON the kinds the reader holds in memory may
  *     span together, 256,000,000 by default; it bounds the heap of a preview or APPLY where the
  *     decompressed limit alone would not
- * @param loadoutRowLimitBytes the most bytes of catalogue JSON one streamed loadout row may span,
- *     16,000,000 by default; it bounds the heap an APPLY takes to build one loadout
+ * @param loadoutRowLimitBytes the most bytes of catalogue JSON one streamed loadout row of a
+ *     reduced catalogue may span, 16,000,000 by default; it bounds the heap an APPLY takes to build
+ *     one loadout
  */
 @Validated
 @ConfigurationProperties(prefix = "krt.p4k-import")

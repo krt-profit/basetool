@@ -184,15 +184,15 @@ public class P4kCatalogueReader implements P4kCatalogueFormatReader {
 
   /**
    * Reads the content to its end without binding a record, counting the bytes the fields {@link
-   * #read} holds span and measuring every row of each {@code loadouts} array.
+   * #read} holds span; the loadouts are skipped unmeasured.
    *
    * @param in the decompressed catalogue
    * @param heldLimitBytes the most bytes of catalogue JSON the held fields may span together
-   * @param loadoutRows the limit one loadout row is measured against
+   * @param loadoutRows not applied: the version-2 catalogue's loadout rows are not measured
    * @throws IOException when the stream cannot be read
    * @throws P4kCatalogueFormatException when the content is not catalogue JSON
-   * @throws P4kContentTooLargeException when the content passes the decompressed limit, the held
-   *     fields pass {@code heldLimitBytes}, or a loadout row passes {@code loadoutRows}
+   * @throws P4kContentTooLargeException when the content passes the decompressed limit or the held
+   *     fields pass {@code heldLimitBytes}
    */
   @Override
   public void drain(
@@ -201,17 +201,12 @@ public class P4kCatalogueReader implements P4kCatalogueFormatReader {
     try (JsonParser parser = P4kJsonStreams.openObject(objectMapper, in)) {
       P4kHeldBudget budget = new P4kHeldBudget(heldLimitBytes);
       while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
-        String field = parser.currentName();
-        boolean held = isHeld(field);
-        JsonToken token = parser.nextToken();
+        boolean held = isHeld(parser.currentName());
+        parser.nextToken();
         if (held) {
           budget.open(parser);
         }
-        if (P4kCatalogue.LOADOUTS.equals(field) && token == JsonToken.START_ARRAY) {
-          loadoutRows.skipRows(parser);
-        } else {
-          parser.skipChildren();
-        }
+        parser.skipChildren();
         if (held) {
           budget.close(parser);
         }

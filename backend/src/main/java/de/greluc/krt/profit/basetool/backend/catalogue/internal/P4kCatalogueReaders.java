@@ -86,8 +86,8 @@ public class P4kCatalogueReaders implements P4kCatalogueFormatReader {
   }
 
   /**
-   * Drains the content with the reader of its format, counting the held part and measuring every
-   * loadout row.
+   * Drains the content with the reader of its format, counting the held part and, in a reduced
+   * catalogue, measuring every loadout row.
    *
    * @param in the decompressed catalogue
    * @param heldLimitBytes the most bytes of catalogue JSON the held part may span together
