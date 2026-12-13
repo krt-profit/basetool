@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -93,6 +94,7 @@ final class LoadoutTreeDigest {
    * @param source where its default item comes from, or {@code null}
    * @param itemGuid the default item's GUID, or {@code null}
    * @param gameItemId the default item's row, or {@code null}
+   * @param origin the origin of its values, or {@code null} when not attested
    */
   public record DigestedPort(
       int parentPlace,
@@ -106,7 +108,8 @@ final class LoadoutTreeDigest {
       @Nullable String displayNameKey,
       @Nullable ShipLoadoutPortSource source,
       @Nullable UUID itemGuid,
-      @Nullable UUID gameItemId) {
+      @Nullable UUID gameItemId,
+      @Nullable P4kValueOrigin origin) {
 
     /**
      * Takes the digested values of one port.
@@ -128,7 +131,8 @@ final class LoadoutTreeDigest {
           port.getDisplayNameKey(),
           port.getSource(),
           port.getItemGuid(),
-          port.getGameItemId());
+          port.getGameItemId(),
+          port.getP4kValueOrigin());
     }
   }
 }

@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
 import java.util.List;
@@ -117,24 +116,6 @@ class P4kShipCoverageTest {
   }
 
   private static P4kShipDto ship(UUID guid, String name, String playability, UUID variantOf) {
-    return new P4kShipDto(
-        guid.toString(),
-        "CLASS_" + guid,
-        null,
-        P4kLocalisedText.unattested(null, name, null),
-        null,
-        null,
-        playability,
-        variantOf == null ? null : variantOf.toString(),
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null);
+    return P4kTestShips.bare(guid, "CLASS_" + guid, name, playability, variantOf);
   }
 }

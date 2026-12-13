@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
@@ -44,9 +45,10 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The P4K import stores the default loadout of every listed ship type as its port tree, rewrites
- * only the trees whose digest changed on the next APPLY, keeps the trees of unlisted ships under a
- * partial kind and counts the ports it could not read in the change report (REQ-P4K-040).
+ * The P4K import stores the default loadout of every listed ship type as its port tree with each
+ * port's origin, rewrites only the trees whose digest changed on the next APPLY, keeps the trees of
+ * unlisted ships under a partial kind and counts the ports it could not read in the change report
+ * (REQ-P4K-040, REQ-P4K-085).
  */
 @SpringBootTest
 @Transactional
@@ -431,5 +433,37 @@ class P4kLoadoutImportTest {
     assertThat(port(ports(titan), "hardpoint_weapon_class2_nose", null).getGameItemId())
         .isEqualTo(retired.getId());
     assertThat(digestRepository.existsById(titan.getId())).isTrue();
+  }
+
+  @Test
+  void eachPortKeepsTheStrictestOriginOfItsOwnValues_whateverItsNestedPortsHold() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    List<ShipTypeLoadoutPort> ports = ports(titan);
+
+    ShipTypeLoadoutPort nose = port(ports, "hardpoint_weapon_class2_nose", null);
+    ShipTypeLoadoutPort gun = port(ports, "hardpoint_class_2", nose);
+    assertThat(nose.getP4kValueOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(gun.getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(port(ports, "BAR1", gun).getP4kValueOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void aPortWhoseOriginChanges_getsItsTreeRewritten() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode gun =
+        P4kReducedRecords.port(
+            titanPort(root, "hardpoint_weapon_class2_nose"), "hardpoint_class_2");
+    ((ObjectNode) gun.get("maxSize")).put("containsEncryptedSource", true);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    List<ShipTypeLoadoutPort> ports = ports(titan);
+
+    ShipTypeLoadoutPort nose = port(ports, "hardpoint_weapon_class2_nose", null);
+    assertThat(port(ports, "hardpoint_class_2", nose).getP4kValueOrigin())
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
   }
 }

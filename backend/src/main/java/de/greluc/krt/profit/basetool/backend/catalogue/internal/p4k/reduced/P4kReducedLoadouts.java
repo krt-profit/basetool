@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPortTypeDto;
@@ -34,7 +35,8 @@ import tools.jackson.databind.JsonNode;
  *
  * <p>A port's {@code displayNameKey} is kept only as a localisation key of its port definition: a
  * key beginning with {@code @}, not a {@code @LOC…} placeholder, and not taken from an encrypted
- * vehicle implementation, whose {@code display_name} attribute holds raw names as often as keys.
+ * vehicle implementation, whose {@code display_name} attribute holds raw names as often as keys. A
+ * port's origin is the strictest of the cells it stores (REQ-P4K-085).
  */
 final class P4kReducedLoadouts {
 
@@ -46,6 +48,18 @@ final class P4kReducedLoadouts {
 
   /** The field holding nested ports. */
   private static final String PORTS = "ports";
+
+  /** The port's sourced cells the import stores; {@code source} is no sourced cell. */
+  private static final List<String> STORED_CELLS =
+      List.of(
+          "name",
+          "minSize",
+          "maxSize",
+          "types",
+          "flags",
+          "requiredTags",
+          "displayNameKey",
+          "itemGuid");
 
   /** Non-instantiable holder of static helpers. */
   private P4kReducedLoadouts() {}
@@ -97,7 +111,24 @@ final class P4kReducedLoadouts {
         displayNameKey(port.get("displayNameKey")),
         P4kReducedCells.text(port.get("itemGuid")),
         P4kReducedCells.text(port.get("unresolved")),
-        ports(port.get(PORTS)));
+        ports(port.get(PORTS)),
+        origin(port));
+  }
+
+  /**
+   * Returns the origin of a port's own stored values.
+   *
+   * @param port the port object
+   * @return the strictest origin of its stored cells; {@link P4kValueOrigin#ENCRYPTED} when one is
+   *     missing
+   */
+  @NotNull
+  private static P4kValueOrigin origin(@NotNull JsonNode port) {
+    P4kValueOrigin origin = P4kValueOrigin.UNENCRYPTED;
+    for (String cell : STORED_CELLS) {
+      origin = origin.and(P4kReducedCells.strictest(port.get(cell)));
+    }
+    return origin;
   }
 
   /**

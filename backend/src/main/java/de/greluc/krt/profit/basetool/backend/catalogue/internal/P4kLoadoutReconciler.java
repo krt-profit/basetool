@@ -48,12 +48,12 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * Stores the catalogue's ship loadouts as port trees (REQ-P4K-040): an APPLY stores the tree of
- * every listed ship type, rewriting it only when its digest differs from the stored one or none is
- * stored, and a complete loadouts kind also removes the trees of ship types it no longer lists; an
- * empty one removes nothing. Item loadouts are not stored. The loadouts are streamed one at a time
- * and each tree leaves the persistence context once written, so the kind never sits in memory as a
- * whole.
+ * Stores the catalogue's ship loadouts as port trees (REQ-P4K-040), each port with its origin
+ * (REQ-P4K-085): an APPLY stores the tree of every listed ship type, rewriting it only when its
+ * digest differs from the stored one or none is stored, and a complete loadouts kind also removes
+ * the trees of ship types it no longer lists; an empty one removes nothing. Item loadouts are not
+ * stored. The loadouts are streamed one at a time and each tree leaves the persistence context once
+ * written, so the kind never sits in memory as a whole.
  */
 @Slf4j
 @Component
@@ -339,6 +339,7 @@ class P4kLoadoutReconciler {
         UUID itemGuid = P4kGuids.parse(dto.itemGuid());
         port.setItemGuid(itemGuid);
         port.setGameItemId(itemGuid == null ? null : items.id(dto.itemGuid()));
+        port.setP4kValueOrigin(dto.origin());
         return port;
       }
 

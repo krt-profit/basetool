@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -30,10 +32,12 @@ import org.jetbrains.annotations.Nullable;
  * @param baseWaitTimeMinutes the claim time in minutes
  * @param mandatoryWaitTimeMinutes the shortest claim time in minutes
  * @param expediteFee the expedite fee in aUEC
+ * @param origin the origin of every fact, the strictest of the insurance's cells (REQ-P4K-085)
  */
 public record P4kShipInsurance(
     @Nullable Boolean restoreOnClaim,
     @Nullable String shipEntityClassName,
     @Nullable Double baseWaitTimeMinutes,
     @Nullable Double mandatoryWaitTimeMinutes,
-    @Nullable Long expediteFee) {}
+    @Nullable Long expediteFee,
+    @NotNull P4kValueOrigin origin) {}
