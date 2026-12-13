@@ -1,0 +1,313 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
+import static org.assertj.core.api.Assertions.tuple;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * The P4K import stores the reduced catalogue's default mounts per item and vehicle while the
+ * counts cover every vehicle loadout, replaces them on the next APPLY and moves them on an item
+ * merge (REQ-P4K-084, ADR-0370 Amendment 3).
+ */
+@SpringBootTest
+@Transactional
+class P4kDefaultMountImportTest {
+
+  private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+  /** The version-2 export of the reduced fixture's records. */
+  private static final String VERSION_2 = "/p4k/catalogue-v2-live-pair-trimmed.json";
+
+  /** A {@code player} laser cannon of the reduced fixture with uneditable mounts only. */
+  private static final UUID LASER = UUID.fromString("00ab31a0-7de2-44f7-a567-7ff88fdbad49");
+
+  /** A {@code player} salvage head of the reduced fixture with editable and uneditable mounts. */
+  private static final UUID SALVAGE_HEAD = UUID.fromString("f8aabcb1-83b9-4b08-8846-acc77082cd4d");
+
+  /** A vehicle GUID. */
+  private static final UUID HORNET = UUID.fromString("e379e38c-459a-4705-be7d-49a5f5d7a928");
+
+  /** A second vehicle GUID. */
+  private static final UUID RELIANT = UUID.fromString("28f22bb8-9f1c-4a46-9a39-20bcb1e5000e");
+
+  /** A third vehicle GUID. */
+  private static final UUID IDRIS = UUID.fromString("db599a7a-7d25-4045-b770-c0c0ab3538e6");
+
+  @Autowired private P4kImportService service;
+  @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
+  @Autowired private GameItemRepository gameItemRepository;
+  @Autowired private GameItemDefaultMountRepository mountRepository;
+  @Autowired private CatalogueItemReassignmentRepository reassignments;
+
+  private P4kImportRuns runs;
+
+  @BeforeEach
+  void setUp() {
+    runs = new P4kImportRuns(service, jobRepository);
+  }
+
+  @Test
+  void anApply_storesTheMountsPerVehicle_summingARepeatedGuidAndSkippingUnflaggedMounts() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    mounts(
+        root,
+        LASER,
+        "{'byVehicle':["
+            + vehicle(HORNET, "'editable':2,'uneditable':0")
+            + ","
+            + vehicle(HORNET, "'editable':1,'uneditable':1")
+            + ","
+            + vehicle(RELIANT, "'editable':0,'uneditable':3")
+            + ","
+            + vehicle(IDRIS, "'presentUnmarked':4,'absentFlags':1")
+            + "]}");
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    assertThat(stored(LASER))
+        .containsOnly(entry(HORNET, List.of(3, 1)), entry(RELIANT, List.of(0, 3)));
+    assertThat(stored(SALVAGE_HEAD)).isNotEmpty();
+    assertThat(stored(SALVAGE_HEAD).values().stream().mapToInt(counts -> counts.get(0)).sum())
+        .isEqualTo(21);
+    assertThat(stored(SALVAGE_HEAD).values().stream().mapToInt(counts -> counts.get(1)).sum())
+        .isEqualTo(5);
+  }
+
+  @Test
+  void aSecondApply_replacesAnItemsMounts_andAnItemWhoseCellHoldsNoValueLosesThem() {
+    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+    assertThat(stored(LASER)).isNotEmpty();
+    assertThat(stored(SALVAGE_HEAD)).isNotEmpty();
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    mounts(root, LASER, "{'byVehicle':[" + vehicle(RELIANT, "'editable':1") + "]}");
+    row(root, SALVAGE_HEAD)
+        .set(
+            P4kDefaultMounts.FIELD,
+            json("{'state':'unreadable','value':null,'containsEncryptedSource':false}"));
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    assertThat(stored(LASER)).containsOnly(entry(RELIANT, List.of(1, 0)));
+    assertThat(stored(SALVAGE_HEAD)).isEmpty();
+  }
+
+  @Test
+  void aCompleteItemKind_dropsTheMountsOfAnItemItNoLongerLists() {
+    GameItem unlisted = item("Krt Unlisted Turret");
+    mountRepository.save(new GameItemDefaultMount(unlisted.getId(), HORNET, 1, 0));
+
+    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+
+    assertThat(storedById(unlisted.getId())).isEmpty();
+    assertThat(stored(LASER)).isNotEmpty();
+  }
+
+  @Test
+  void aPartialVehicleSurvey_andAVersion2Catalogue_keepTheStoredMounts() {
+    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+    Map<UUID, List<Integer>> laser = stored(LASER);
+    GameItem unlisted = item("Krt Unlisted Turret");
+    mountRepository.save(new GameItemDefaultMount(unlisted.getId(), HORNET, 1, 0));
+    ObjectNode partial = P4kTestCatalogues.reducedTree();
+    mounts(partial, LASER, "{'byVehicle':[" + vehicle(RELIANT, "'editable':1") + "]}");
+    for (JsonNode completeness : partial.get("catalog").get("completeness")) {
+      if (P4kCatalogue.LOADOUTS.equals(completeness.get("path").asString())) {
+        ((ObjectNode) completeness).put("selection", "selectedShips");
+      }
+    }
+
+    runs.apply(P4kTestCatalogues.bytes(partial), true);
+
+    assertThat(stored(LASER)).isEqualTo(laser);
+    assertThat(storedById(unlisted.getId())).containsOnly(entry(HORNET, List.of(1, 0)));
+
+    runs.apply(P4kTestCatalogues.resourceBytes(VERSION_2), true);
+
+    assertThat(stored(LASER)).isEqualTo(laser);
+    assertThat(storedById(unlisted.getId())).containsOnly(entry(HORNET, List.of(1, 0)));
+  }
+
+  @Test
+  void anUnknownState_isReportedOnTheItem_andAPreviewWritesNothing() {
+    runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
+    Map<UUID, List<Integer>> laser = stored(LASER);
+    int baseline =
+        runs.preview(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE))
+            .items()
+            .unknownValues();
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    mounts(
+        root,
+        LASER,
+        "{'editable':1,'lockedFlags':2,'byVehicle':[" + vehicle(HORNET, "'editable':1") + "]}");
+
+    P4kImportResultDto preview = runs.preview(P4kTestCatalogues.bytes(root));
+
+    assertThat(preview.items().unknownValues()).isEqualTo(baseline + 1);
+    assertThat(stored(LASER)).isEqualTo(laser);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
+
+    assertThat(P4kImportRuns.report(changeRepository, runId))
+        .filteredOn(change -> P4kDefaultMounts.FIELD.equals(change.getFieldName()))
+        .extracting(
+            P4kImportChange::getKind,
+            P4kImportChange::getChangeType,
+            P4kImportChange::getClassName,
+            P4kImportChange::getNewValue)
+        .containsExactly(
+            tuple(P4kKind.ITEM, P4kChangeType.UNKNOWN_VALUE, "VNCL_LaserCannon_S1", "lockedFlags"));
+    assertThat(stored(LASER)).containsOnly(entry(HORNET, List.of(1, 0)));
+  }
+
+  @Test
+  void anItemMerge_movesTheMountsOntoTheSurvivor_keepingTheSurvivorsRowOfASharedVehicle() {
+    GameItem retired = item("Krt Retired Turret");
+    GameItem survivor = item("Krt Surviving Turret");
+    mountRepository.save(new GameItemDefaultMount(retired.getId(), HORNET, 1, 0));
+    mountRepository.save(new GameItemDefaultMount(retired.getId(), RELIANT, 0, 2));
+    mountRepository.save(new GameItemDefaultMount(survivor.getId(), RELIANT, 0, 5));
+    mountRepository.flush();
+
+    int moved = reassignments.defaultMounts(retired.getId(), survivor.getId());
+
+    assertThat(moved).isEqualTo(1);
+    assertThat(storedById(survivor.getId()))
+        .containsOnly(entry(HORNET, List.of(1, 0)), entry(RELIANT, List.of(0, 5)));
+    assertThat(storedById(retired.getId())).containsOnly(entry(RELIANT, List.of(0, 2)));
+  }
+
+  /**
+   * Reads the stored mounts of a catalogue item.
+   *
+   * @param guid the item's P4K GUID
+   * @return the editable and fixed mounts per vehicle GUID
+   */
+  @NotNull
+  private Map<UUID, List<Integer>> stored(@NotNull UUID guid) {
+    return storedById(gameItemRepository.findByP4kUuid(guid).orElseThrow().getId());
+  }
+
+  /**
+   * Reads the stored mounts of an item row.
+   *
+   * @param itemId the item's id
+   * @return the editable and fixed mounts per vehicle GUID
+   */
+  @NotNull
+  private Map<UUID, List<Integer>> storedById(@NotNull UUID itemId) {
+    return mountRepository.findAllMounts().stream()
+        .filter(row -> itemId.equals(row.getGameItemId()))
+        .collect(
+            Collectors.toMap(
+                GameItemDefaultMountRepository.StoredMount::getVehicleGuid,
+                row -> List.of(row.getEditableMounts(), row.getFixedMounts())));
+  }
+
+  /**
+   * Saves an item no catalogue lists.
+   *
+   * @param name the name
+   * @return the saved item
+   */
+  @NotNull
+  private GameItem item(@NotNull String name) {
+    GameItem item = new GameItem();
+    item.setName(name);
+    return gameItemRepository.save(item);
+  }
+
+  /**
+   * Finds the {@code items} row of a GUID in a reduced tree.
+   *
+   * @param root the envelope
+   * @param guid the item's GUID
+   * @return the row
+   */
+  @NotNull
+  private static ObjectNode row(@NotNull ObjectNode root, @NotNull UUID guid) {
+    for (JsonNode row : root.get("catalog").get("items")) {
+      if (guid.toString().equals(row.get("guid").get("value").asString())) {
+        return (ObjectNode) row;
+      }
+    }
+    throw new IllegalArgumentException("No item " + guid);
+  }
+
+  /**
+   * Replaces an item's {@code defaultMountEditability} cell with a present one.
+   *
+   * @param root the envelope
+   * @param guid the item's GUID
+   * @param value the cell's value, with single quotes for double quotes
+   */
+  private static void mounts(@NotNull ObjectNode root, @NotNull UUID guid, @NotNull String value) {
+    row(root, guid)
+        .set(
+            P4kDefaultMounts.FIELD,
+            json("{'state':'present','value':" + value + ",'containsEncryptedSource':false}"));
+  }
+
+  /**
+   * Writes one {@code byVehicle[]} row.
+   *
+   * @param vehicle the vehicle GUID
+   * @param counts the count fields, with single quotes for double quotes
+   * @return the row's JSON with single quotes
+   */
+  @NotNull
+  private static String vehicle(@NotNull UUID vehicle, @NotNull String counts) {
+    return "{'vehicleRecordIndex':1,'vehicleGuid':'" + vehicle + "'," + counts + "}";
+  }
+
+  /**
+   * Parses JSON written with single quotes.
+   *
+   * @param text the JSON with single quotes for double quotes
+   * @return the tree
+   */
+  @NotNull
+  private static JsonNode json(@NotNull String text) {
+    return MAPPER.readTree(text.replace('\'', '"'));
+  }
+}

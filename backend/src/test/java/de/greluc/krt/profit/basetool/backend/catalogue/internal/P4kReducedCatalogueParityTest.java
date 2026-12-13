@@ -190,14 +190,15 @@ class P4kReducedCatalogueParityTest {
   }
 
   @Test
-  void theItems_areEqualApartFromTheirStats() throws IOException {
+  void theItems_areEqualApartFromTheirStatsAndDefaultMounts() throws IOException {
     Map<String, P4kItemDto> reduced = byGuid(read(REDUCED).items(), P4kItemDto::guid);
     List<P4kItemDto> version2 = read(VERSION_2).items();
 
     assertThat(version2).isNotEmpty();
     assertThat(reduced).hasSize(version2.size());
     for (P4kItemDto item : version2) {
-      assertThat(withoutStats(reduced.get(item.guid()))).isEqualTo(withoutStats(item));
+      assertThat(withoutStatsAndMounts(reduced.get(item.guid())))
+          .isEqualTo(withoutStatsAndMounts(item));
     }
   }
 
@@ -343,7 +344,7 @@ class P4kReducedCatalogueParityTest {
   }
 
   @NotNull
-  private static P4kItemDto withoutStats(@NotNull P4kItemDto item) {
+  private static P4kItemDto withoutStatsAndMounts(@NotNull P4kItemDto item) {
     return new P4kItemDto(
         item.guid(),
         item.className(),
@@ -358,6 +359,7 @@ class P4kReducedCatalogueParityTest {
         item.mass(),
         item.manufacturerGuid(),
         item.playability(),
+        null,
         null);
   }
 
