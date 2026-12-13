@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStreamedRowLimit;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import java.io.BufferedInputStream;
 import java.io.IOException;
@@ -85,16 +86,20 @@ public class P4kCatalogueReaders implements P4kCatalogueFormatReader {
   }
 
   /**
-   * Drains the content with the reader of its format, counting the held part.
+   * Drains the content with the reader of its format, counting the held part and measuring every
+   * loadout row.
    *
    * @param in the decompressed catalogue
    * @param heldLimitBytes the most bytes of catalogue JSON the held part may span together
+   * @param loadoutRows the limit one loadout row is measured against
    * @throws IOException when the stream cannot be read
    */
   @Override
-  public void drainCountingHeld(@NotNull InputStream in, long heldLimitBytes) throws IOException {
+  public void drain(
+      @NotNull InputStream in, long heldLimitBytes, @NotNull P4kStreamedRowLimit loadoutRows)
+      throws IOException {
     BufferedInputStream peeked = peekable(in);
-    readerOf(peeked).drainCountingHeld(peeked, heldLimitBytes);
+    readerOf(peeked).drain(peeked, heldLimitBytes, loadoutRows);
   }
 
   /**

@@ -33,22 +33,35 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** The synchronous upload gate (REQ-P4K-001, REQ-P4K-002). */
 class P4kUploadGateTest {
 
+  /** A loadout row limit far above the fixture's largest loadout row of 2,225 bytes. */
+  private static final int ROW_LIMIT = 10_000;
+
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
-  private P4kUploadGate gate(long decompressedLimit, long heldLimit) {
+  private P4kUploadGate gate(long decompressedLimit, long heldLimit, long loadoutRowLimit) {
     return new P4kUploadGate(
         P4kTestCatalogues.readers(),
-        new P4kImportProperties(decompressedLimit, heldLimit),
+        new P4kImportProperties(decompressedLimit, heldLimit, loadoutRowLimit),
         new P4kRejections(meters));
+  }
+
+  private P4kUploadGate gate(long decompressedLimit, long heldLimit) {
+    return gate(decompressedLimit, heldLimit, P4kTestCatalogues.LOADOUT_ROW_LIMIT);
   }
 
   private P4kUploadGate gate() {
     return gate(1_000_000_000L, 128_000_000L);
+  }
+
+  @NotNull
+  private static ArrayNode loadouts(@NotNull ObjectNode root) {
+    return (ArrayNode) root.get("loadouts");
   }
 
   private double rejected(@NotNull P4kRejectionReason reason) {
@@ -197,5 +210,55 @@ class P4kUploadGateTest {
         gate(1_000_000_000L, fixture.length).check(P4kTestCatalogues.bytes(root));
 
     assertThat(accepted.getUploadedBytes()).isGreaterThan(tailLength);
+  }
+
+  @Test
+  void aLoadoutRowAboveTheRowLimit_isRefusedAsTooLarge() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ((ObjectNode) loadouts(root).get(0)).put("padding", "L".repeat(ROW_LIMIT));
+    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.bytes(root));
+
+    assertThatThrownBy(() -> gate(1_000_000_000L, 128_000_000L, ROW_LIMIT).check(zstd))
+        .isInstanceOfSatisfying(
+            P4kUploadRejectedException.class,
+            e -> assertThat(e.getReason()).isEqualTo(P4kRejectionReason.TOO_LARGE));
+    assertThat(rejected(P4kRejectionReason.TOO_LARGE)).isEqualTo(1.0);
+  }
+
+  @Test
+  void aStringAsTheLastLoadoutRow_countsInFull() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    loadouts(root).add("L".repeat(ROW_LIMIT));
+    byte[] plain = P4kTestCatalogues.bytes(root);
+
+    assertThatThrownBy(() -> gate(1_000_000_000L, 128_000_000L, ROW_LIMIT).check(plain))
+        .isInstanceOfSatisfying(
+            P4kUploadRejectedException.class,
+            e -> assertThat(e.getReason()).isEqualTo(P4kRejectionReason.TOO_LARGE));
+  }
+
+  @Test
+  void loadoutRowsBelowTheRowLimit_passTheGate_whateverTheirTotal() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ArrayNode loadouts = loadouts(root);
+    ObjectNode row = ((ObjectNode) loadouts.get(0).deepCopy()).put("padding", "L".repeat(5_000));
+    for (int copy = 0; copy < 50; copy++) {
+      loadouts.add(row.deepCopy());
+    }
+    byte[] plain = P4kTestCatalogues.bytes(root);
+
+    assertThat(plain.length).isGreaterThan(20 * ROW_LIMIT);
+    assertThat(gate(1_000_000_000L, 128_000_000L, ROW_LIMIT).check(plain).getUploadedBytes())
+        .isEqualTo(plain.length);
+  }
+
+  @Test
+  void aLoadoutRowAsLargeAsTheLargestOfTheLiveExport_passesTheDefaultLimit() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ((ObjectNode) loadouts(root).get(0))
+        .put("padding", "L".repeat(P4kTestCatalogues.LARGEST_LIVE_LOADOUT_ROW_BYTES));
+    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.bytes(root));
+
+    assertThat(gate().check(zstd).getUploadedBytes()).isEqualTo(zstd.length);
   }
 }

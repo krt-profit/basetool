@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStreamedRowLimit;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -242,7 +243,8 @@ class P4kReducedCatalogueReaderTest {
   }
 
   private void drain(byte @NotNull [] content) throws IOException {
-    readers.drainCountingHeld(new ByteArrayInputStream(content), Long.MAX_VALUE);
+    readers.drain(
+        new ByteArrayInputStream(content), Long.MAX_VALUE, new P4kStreamedRowLimit(Long.MAX_VALUE));
   }
 
   /**

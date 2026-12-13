@@ -30,6 +30,7 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -41,14 +42,22 @@ class P4kReducedUploadGateTest {
   /** A held limit the reduced fixture stays below. */
   private static final long HELD_LIMIT = 256_000_000L;
 
+  /** A loadout row limit far above the reduced fixture's largest loadout row of 27,330 bytes. */
+  private static final int ROW_LIMIT = 100_000;
+
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
 
   @NotNull
-  private P4kUploadGate gate(long heldLimit) {
+  private P4kUploadGate gate(long heldLimit, long loadoutRowLimit) {
     return new P4kUploadGate(
         P4kTestCatalogues.readers(),
-        new P4kImportProperties(1_000_000_000L, heldLimit),
+        new P4kImportProperties(1_000_000_000L, heldLimit, loadoutRowLimit),
         new P4kRejections(meters));
+  }
+
+  @NotNull
+  private P4kUploadGate gate(long heldLimit) {
+    return gate(heldLimit, P4kTestCatalogues.LOADOUT_ROW_LIMIT);
   }
 
   private void assertRefused(@NotNull ObjectNode root, @NotNull P4kRejectionReason reason) {
@@ -57,7 +66,12 @@ class P4kReducedUploadGateTest {
 
   private void assertRefused(
       byte @NotNull [] upload, long heldLimit, @NotNull P4kRejectionReason reason) {
-    assertThatThrownBy(() -> gate(heldLimit).check(upload))
+    assertRefused(gate(heldLimit), upload, reason);
+  }
+
+  private void assertRefused(
+      @NotNull P4kUploadGate gate, byte @NotNull [] upload, @NotNull P4kRejectionReason reason) {
+    assertThatThrownBy(() -> gate.check(upload))
         .isInstanceOfSatisfying(
             P4kUploadRejectedException.class, e -> assertThat(e.getReason()).isEqualTo(reason));
     assertThat(
@@ -77,6 +91,11 @@ class P4kReducedUploadGateTest {
   @NotNull
   private static ObjectNode source(@NotNull ObjectNode root) {
     return (ObjectNode) catalog(root).get("source");
+  }
+
+  @NotNull
+  private static ArrayNode loadouts(@NotNull ObjectNode root) {
+    return (ArrayNode) catalog(root).get("loadouts");
   }
 
   @Test
@@ -174,5 +193,47 @@ class P4kReducedUploadGateTest {
 
     assertThat(gate(plain.length).check(P4kTestCatalogues.bytes(root)).getUploadedBytes())
         .isGreaterThan(tailLength);
+  }
+
+  @Test
+  void aLoadoutRowAboveTheRowLimit_isRefusedAsTooLarge() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) loadouts(root).get(0)).put("padding", "L".repeat(ROW_LIMIT));
+    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.bytes(root));
+
+    assertRefused(gate(HELD_LIMIT, ROW_LIMIT), zstd, P4kRejectionReason.TOO_LARGE);
+  }
+
+  @Test
+  void aStringAsTheLastLoadoutRow_countsInFull() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    loadouts(root).add("L".repeat(ROW_LIMIT));
+
+    assertRefused(
+        gate(HELD_LIMIT, ROW_LIMIT), P4kTestCatalogues.bytes(root), P4kRejectionReason.TOO_LARGE);
+  }
+
+  @Test
+  void loadoutRowsBelowTheRowLimit_passTheGate_whateverTheirTotal() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ArrayNode loadouts = loadouts(root);
+    ObjectNode row = ((ObjectNode) loadouts.get(0).deepCopy()).put("padding", "L".repeat(50_000));
+    for (int copy = 0; copy < 50; copy++) {
+      loadouts.add(row.deepCopy());
+    }
+    byte[] plain = P4kTestCatalogues.bytes(root);
+
+    assertThat(plain.length).isGreaterThan(20 * ROW_LIMIT);
+    assertThat(gate(HELD_LIMIT, ROW_LIMIT).check(plain).getUploadedBytes()).isEqualTo(plain.length);
+  }
+
+  @Test
+  void aLoadoutRowAsLargeAsTheLargestOfTheLiveExport_passesTheDefaultLimit() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) loadouts(root).get(0))
+        .put("padding", "L".repeat(P4kTestCatalogues.LARGEST_LIVE_LOADOUT_ROW_BYTES));
+    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.bytes(root));
+
+    assertThat(gate(HELD_LIMIT).check(zstd).getUploadedBytes()).isEqualTo(zstd.length);
   }
 }

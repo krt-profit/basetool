@@ -89,7 +89,7 @@ so a reduced catalogue whose envelope starts with another field is refused as `s
 `P4kReducedCatalogueReader`, `P4kRejections`, `P4kUploadRejectedException` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) ·
 **Issues:** #2885
 
-### REQ-P4K-002 — the upload accepts plain, gzip and zstd JSON within two size limits
+### REQ-P4K-002 — the upload accepts plain, gzip and zstd JSON within its size limits
 
 The upload accepts `.json`, `.json.gz` and `.json.zst`, recognised by their magic bytes, not by the
 file name. The 64 MB limit applies to the uploaded (compressed) file; the decompressed content is
@@ -119,8 +119,16 @@ cell: its held datasets span about 166 MB of JSON, of which the reader keeps onl
 maps, about 30 MB of heap; its loadouts stream as well. Its head fields `source`, `exportHealth`
 and each `completeness` row are bound to the fields the gate and the completeness read; everything
 else in them is skipped unread, and only the rows of datasets a kind is built from are kept.
+A fourth limit bounds one loadout: an APPLY builds each streamed loadout row whole, so every row of
+`loadouts` may span at most `krt.p4k-import.loadout-row-limit-bytes` of catalogue JSON
+(`P4kImportProperties`, 16,000,000 bytes). On the LIVE exports of change 13220821 the largest
+loadout row is 1,735,922 bytes in the reduced catalogue (p4kx 0.5.1, median 161,158) and 592,303
+bytes in version 2 (p4kx 0.4.2); the limit leaves about nine times the larger. A row counts from
+its first byte up to the token after it (`P4kStreamedRowLimit`), so a string row counts in full
+although it is skipped unread.
 The gate drains the decompressed stream once to enforce the decompressed limit and, in the same
-pass and without binding a record, the held limit; a file over either is refused as `too_large`.
+pass and without binding a record, the held limit and the loadout row limit; a file over any of
+them is refused as `too_large`.
 A plain upload is stored gzipped, a compressed one as it came. zstd-jni extracts its library to
 `java.io.tmpdir` on first use; the backend's `/tmp` is the container runtime's tmpfs, writable
 and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exec-allowed dir>`.
@@ -136,11 +144,16 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   reader stops before the end of the content; kinds the import skips do not count.
 - [x] A field the head does not read, inside the reduced catalogue's `source`, `exportHealth` or a
   `completeness` row, is skipped without being held.
+- [x] A version-2 or reduced file with one loadout row above the loadout row limit, an object or a
+  string, is refused with `too_large` by the gate, before any job exists; rows below the limit
+  pass whatever their total, and a row as large as the largest of the LIVE export, as well as the
+  LIVE-sized `.json.zst` fixture, pass the default.
 
-**Enforced by:** `P4kCatalogueStreamTest`, `P4kUploadGateTest`, `P4kReducedCatalogueReaderTest` ·
-**Code:** `P4kCompression`, `P4kCatalogueReader`, `P4kReducedCatalogueReader`,
+**Enforced by:** `P4kCatalogueStreamTest`, `P4kUploadGateTest`, `P4kReducedUploadGateTest`,
+`P4kReducedCatalogueReaderTest`, `P4kImportPropertiesTest` · **Code:** `P4kCompression`,
+`P4kCatalogueReader`, `P4kReducedCatalogueReader`, `P4kStreamedRowLimit`, `P4kUploadGate`,
 `P4kImportProperties` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) ·
-**Issues:** #2887
+**Issues:** #2887, #4009
 
 ### REQ-P4K-003 — the import reads the contracts' additive rules and nothing of the old format
 
