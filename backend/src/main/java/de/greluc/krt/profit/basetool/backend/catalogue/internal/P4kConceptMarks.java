@@ -44,18 +44,18 @@ import org.springframework.stereotype.Component;
 
 /**
  * Makes a P4K write of ship-type GUIDs and pledge-dataset marks a catalogue trigger (REQ-P4K-081,
- * REQ-P4K-083, REQ-HANGAR-036): a GUID arriving on a ship type the loaner matrix marks makes it
+ * REQ-P4K-085, REQ-HANGAR-036): a GUID arriving on a ship type the loaner matrix marks makes it
  * flight ready, one leaving makes it a concept ship again, the pledge dataset listing a type or no
- * longer listing it moves its mark, and a GUID decides whether a type may be lent. Every type whose concept mark
- * the GUIDs moved goes to the status observers as {@link ConceptMarkCause#P4K}, and the trigger to
- * the loaner observers ({@link CatalogueTriggerEffects}).
+ * longer listing it moves its mark, and a GUID decides whether a type may be lent. Every type whose
+ * concept mark the GUIDs moved goes to the status observers as {@link ConceptMarkCause#P4K}, and
+ * the trigger to the loaner observers ({@link CatalogueTriggerEffects}).
  *
  * <p>A review resolution that attaches a GUID settles in its own transaction: {@link #before()}
  * takes the loaner-grants lock before its first ship-type write and {@link #settle} settles at its
- * end. An APPLY takes no lock for this: it notes the GUID holders and listed types at its start ({@link #holders()})
- * and the moved marks at its end ({@link #notePending}), and after its commit a follow-up takes the
- * lock and settles them ({@link #settlePending()}, {@link P4kLoanerSettlement}), so the members'
- * hangar writes never wait for the APPLY.
+ * end. An APPLY takes no lock for this: it notes the GUID holders and listed types at its start
+ * ({@link #holders()}) and the moved marks at its end ({@link #notePending}), and after its commit
+ * a follow-up takes the lock and settles them ({@link #settlePending()}, {@link
+ * P4kLoanerSettlement}), so the members' hangar writes never wait for the APPLY.
  */
 @Component
 @RequiredArgsConstructor
@@ -68,8 +68,8 @@ class P4kConceptMarks {
   private final EntityManager entityManager;
 
   /**
-   * Takes the loaner-grants lock and notes which ship types hold a P4K GUID or a pledge mark, before
-   * a review resolution's first ship-type write.
+   * Takes the loaner-grants lock and notes which ship types hold a P4K GUID or a pledge mark,
+   * before a review resolution's first ship-type write.
    *
    * @return the types holding each
    */
@@ -136,10 +136,9 @@ class P4kConceptMarks {
   Settled settlePending() {
     List<P4kPendingConceptMark> marks = pending.findAllNewestFirst();
     Map<UUID, Held> heldBefore = new HashMap<>();
-    marks.forEach(
-        mark ->
-            heldBefore.put(
-                mark.getShipTypeId(), new Held(mark.isHeldP4kGuid(), mark.isHeldPledgeMark())));
+    marks.forEach(mark ->
+        heldBefore.put(
+            mark.getShipTypeId(), new Held(mark.isHeldP4kGuid(), mark.isHeldPledgeMark())));
     List<MovedMark> moved = moved(heldBefore);
     if (!heldBefore.isEmpty()) {
       pending.deleteSettled(heldBefore.keySet());
@@ -203,7 +202,8 @@ class P4kConceptMarks {
         shipType
             .getConceptOverride()
             .resolve(
-                ConceptShips.markOf(shipType.isLoanerMatrixGrants(), held.guid(), held.pledgeMark()));
+                ConceptShips.markOf(
+                    shipType.isLoanerMatrixGrants(), held.guid(), held.pledgeMark()));
     if (concept) {
       return ConceptShips.conceptStatus(held.pledgeMark(), shipType.getRsiProductionStatus());
     }

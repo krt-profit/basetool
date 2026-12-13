@@ -61,6 +61,9 @@ class P4kReducedImportTest {
   /** An exosuit, which only the reduced catalogue lists as a vehicle. */
   private static final UUID EXOSUIT = UUID.fromString("09c9fa95-5b5a-4200-9ff8-3b288df9925b");
 
+  /** The start of a report line of the pledge dataset. */
+  private static final String PLEDGE_ROW = "SHIP_PLEDGE ";
+
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
@@ -94,10 +97,27 @@ class P4kReducedImportTest {
             runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true)
                 .runId());
 
-    List<String> expected = new ArrayList<>(repeated);
+    List<String> expected = new ArrayList<>(withoutPledges(repeated));
     expected.add("SHIP ADDED ARGO_ATLS null null -> null");
     assertThat(repeated).isNotEmpty();
-    assertThat(reduced).containsExactlyInAnyOrderElementsOf(expected);
+    assertThat(withoutPledges(reduced)).containsExactlyInAnyOrderElementsOf(expected);
+    assertThat(repeated)
+        .filteredOn(line -> line.startsWith(PLEDGE_ROW))
+        .containsExactly("SHIP_PLEDGE SWEEP_SKIPPED null SKIPPED_EMPTY 0 -> 0");
+    assertThat(reduced)
+        .filteredOn(line -> line.startsWith(PLEDGE_ROW))
+        .contains("SHIP_PLEDGE CHANGED ATLS rsiIdentity null -> Argo ATLS");
+  }
+
+  /**
+   * Drops the rows of the pledge dataset, which only the reduced format carries.
+   *
+   * @param lines a run's report as {@link #report(UUID)} reads it
+   * @return the lines of every other kind, in their order
+   */
+  @NotNull
+  private static List<String> withoutPledges(@NotNull List<String> lines) {
+    return lines.stream().filter(line -> !line.startsWith(PLEDGE_ROW)).toList();
   }
 
   /**

@@ -25,9 +25,9 @@ import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * The parts of a catalogue the import holds in memory: the head, the five base kinds, the starmap
- * objects, the shops, the curated ship store slugs and pledges, the paints, the resource groups, the
- * resource types, the blueprint categories and the crafting records the blueprints refer to. The
- * loadouts are streamed in a pass of their own ({@link P4kCatalogueReader#readLoadouts}); every
+ * objects, the shops, the curated ship store slugs and pledges, the paints, the resource groups,
+ * the resource types, the blueprint categories and the crafting records the blueprints refer to.
+ * The loadouts are streamed in a pass of their own ({@link P4kCatalogueReader#readLoadouts}); every
  * other kind of the file is skipped while reading.
  *
  * @param head the head
@@ -39,8 +39,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param starmapObjects the starmap objects, empty when the file has none
  * @param shops the shops, empty when the file has none
  * @param shipStoreSlugs the curated ship store slugs, empty when the file has none
- * @param shipStorePledges the curated ships players cannot fly yet, {@link P4kShipStorePledges#ABSENT}
- *     when the file holds none
+ * @param shipStorePledges the curated ships players cannot fly yet, {@link
+ *     P4kShipStorePledges#ABSENT} when the file holds none
  * @param paints the paints, empty when the file has none
  * @param resourceGroups the resource groups, empty when the file has none
  * @param resourceTypes the resource types, empty when the file has none

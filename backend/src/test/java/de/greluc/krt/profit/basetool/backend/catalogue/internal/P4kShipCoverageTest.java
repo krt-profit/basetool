@@ -24,11 +24,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Pins which stored ship type stands for which catalogue ship (REQ-P4K-050). */
+/**
+ * Pins which stored ship type stands for which catalogue ship (REQ-P4K-050), and which row an RSI
+ * identity bound to a GUID names (REQ-P4K-085).
+ */
 class P4kShipCoverageTest {
 
   private static final UUID BASE = UUID.fromString("f6d606c9-b324-4efa-814f-15a59047a6a5");
@@ -37,6 +41,7 @@ class P4kShipCoverageTest {
   private static final UUID LONE_NPC = UUID.fromString("2c6403a5-0000-0000-0000-000000000002");
   private static final UUID UNCLEAR = UUID.fromString("2c6403a5-0000-0000-0000-000000000003");
   private static final String NAME = "Anvil Carrack";
+  private static final int RSI_ID = 4_242;
 
   private final P4kShipCoverage coverage =
       P4kShipCoverage.of(
@@ -75,6 +80,33 @@ class P4kShipCoverageTest {
     assertThat(coverage.covers(EDITION, row("Anvil Carrack Expedition", BASE))).isFalse();
     assertThat(coverage.covers(UNCLEAR, row(NAME, null))).isFalse();
     assertThat(coverage.covers(UUID.randomUUID(), row(NAME, BASE))).isFalse();
+  }
+
+  @Test
+  void anActiveBindingOfAnRsiIdGivesTheRowHoldingThatIdentity() {
+    ShipType pledged = row("Anvil Carrack Expedition", null);
+    pledged.setId(UUID.randomUUID());
+    P4kShipCoverage bound =
+        P4kShipCoverage.of(
+            List.of(ship(EDITION, NAME, "player", BASE)),
+            ShipType::getP4kUuid,
+            ShipType::getName,
+            P4kShipRsiBinding.of(
+                List.of(
+                    new P4kShipStoreSlug(
+                        RSI_ID, "carrack-expedition", null, null, EDITION.toString(), false)),
+                List.of(
+                    ShipTypeRsiIdentityFixtures.identity(
+                        pledged.getId(), RSI_ID, "carrack-expedition", "Carrack Expedition")),
+                List.of(pledged)));
+
+    assertThat(bound.rsiBound(EDITION)).containsSame(pledged);
+    assertThat(bound.rsiBound(BASE)).isEmpty();
+  }
+
+  @Test
+  void withoutABindingNoRowIsRsiBound() {
+    assertThat(coverage.rsiBound(EDITION)).isEmpty();
   }
 
   private static ShipType row(String name, UUID p4kUuid) {

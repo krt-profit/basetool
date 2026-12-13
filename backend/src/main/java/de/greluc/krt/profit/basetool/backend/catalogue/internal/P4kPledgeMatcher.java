@@ -33,9 +33,10 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Finds the ship type of a pledge-dataset entry (REQ-P4K-083). The first step with a hit decides: a
+ * Finds the ship type of a pledge-dataset entry (REQ-P4K-085). The first step with a hit decides: a
  * stored RSI identity of the entry's RSI ship id; else the rows whose UEX store URL ends in the
  * entry's slug; else the rows whose name, with or without its manufacturer word, is the entry's
  * short store name.
@@ -103,11 +104,11 @@ final class P4kPledgeMatcher {
       return new One(byId, P4kPledgeMatchKey.RSI_ID);
     }
     String slug = entry.slug() == null ? null : entry.slug().strip().toLowerCase(Locale.ROOT);
-    Found found = of(slug == null ? null : bySlug.get(slug), P4kPledgeMatchKey.SLUG);
+    Found found = step(slug == null ? null : bySlug.get(slug), P4kPledgeMatchKey.SLUG);
     if (found != null) {
       return found;
     }
-    found = of(byShortName.get(words.shortKey(entry.storeName())), P4kPledgeMatchKey.STORE_NAME);
+    found = step(byShortName.get(words.shortKey(entry.storeName())), P4kPledgeMatchKey.STORE_NAME);
     return found != null ? found : new None();
   }
 
@@ -119,11 +120,11 @@ final class P4kPledgeMatcher {
    * @return one row, several, or {@code null} when the step found none
    */
   @Nullable
-  private static Found of(@Nullable List<ShipType> rows, @NotNull P4kPledgeMatchKey key) {
+  private static Found step(@Nullable List<ShipType> rows, @NotNull P4kPledgeMatchKey key) {
     if (rows == null || rows.isEmpty()) {
       return null;
     }
-    return rows.size() == 1 ? new One(rows.getFirst(), key) : new Several(key);
+    return rows.size() == 1 ? new One(rows.getFirst(), key) : new Several(List.copyOf(rows), key);
   }
 
   /** What one entry found. */
@@ -140,9 +141,11 @@ final class P4kPledgeMatcher {
   /**
    * Several rows of one key.
    *
+   * @param rows the rows the key found
    * @param key the key that found them
    */
-  record Several(@NotNull P4kPledgeMatchKey key) implements Found {}
+  record Several(@NotNull @Unmodifiable List<ShipType> rows, @NotNull P4kPledgeMatchKey key)
+      implements Found {}
 
   /** No row. */
   record None() implements Found {}

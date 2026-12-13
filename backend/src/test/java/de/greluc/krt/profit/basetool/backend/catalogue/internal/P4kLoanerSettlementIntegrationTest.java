@@ -248,7 +248,9 @@ class P4kLoanerSettlementIntegrationTest {
     OrgUnit unit = erinsHullDInAUnitWithHerLoanerOutsideIt();
     LoanerCatalogueSnapshot before = settlement.beforeApply();
     inTransaction(() ->
-        assertThat(pendingRepository.note(hullC.getId(), true, false, UUID.randomUUID(), Instant.now()))
+        assertThat(
+                pendingRepository.note(
+                    hullC.getId(), true, false, UUID.randomUUID(), Instant.now()))
             .isEqualTo(1));
     clearInvocations(publisher);
 

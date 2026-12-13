@@ -64,6 +64,16 @@ final class P4kReducedParts {
   }
 
   /**
+   * Whether a part reads an object of the file as one row rather than as a dataset of rows.
+   *
+   * @param path the object's path, e.g. {@code shipStorePledges.snapshot}
+   * @return {@code true} for an object a part reads whole
+   */
+  static boolean isValue(@NotNull String path) {
+    return P4kReducedPledges.VALUES.contains(path);
+  }
+
+  /**
    * Hands one row of a held dataset to its part.
    *
    * @param path the dataset path, one {@link #isHeld} accepts
@@ -95,7 +105,7 @@ final class P4kReducedParts {
 
   /**
    * Assembles the catalogue; the head gains the completeness of the pledge dataset, which the file
-   * states in the dataset itself rather than in its completeness rows (REQ-P4K-083).
+   * states in the dataset itself rather than in its completeness rows (REQ-P4K-085).
    *
    * @param head the head
    * @return the catalogue

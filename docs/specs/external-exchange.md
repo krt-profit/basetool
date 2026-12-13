@@ -831,7 +831,7 @@ The formats are JSON Schema 2020-12 files. Their source is
 `ingest/src/main/resources/exchange/v1/schemas/`; the gateway serves each one anonymously at its
 permanent `$id`, `https://ingest.profit-base.online/exchange/v1/schemas/<name>.schema.json` (owner
 decision 2026-09-26), and a `$id` is never changed once published. The schemas are:
-`item-ref` (precedence `guid` › `bt` › `scRecord` › `scGuid` › `uexId` › `locKey` › `name` + `nameLocale`),
+`item-ref` (precedence `guid` › `bt` › `scRecord` › `scGuid` › `uexId` › `locKey` › `rsiName` › `name` + `nameLocale`),
 `quantity` (`{amount, unit: SCU|PIECE}`, PIECE whole; an SCU amount is not limited in its decimals — the backend rounds it half-up to three, and so does every comparison with `expectedQuantity`), `quality` (integer
 0–1000, stored as sent for every material), `location-ref`, `provenance` (`log|manual|import|default|other`,
 `observedAt`), `material-kind` (`RAW|REFINED|NO_REFINE` plus `commodity`, and the optional UEX
@@ -880,11 +880,14 @@ never through a second logic. `locKey` is compared case-insensitively with the c
 `name_key` — the `global.ini` name key without its `@`, which the P4K import stores for items,
 materials and ship types (migration `V250`; `LOC_` placeholders are not stored), and which a
 blueprint takes from its output item; a `locKey` that resolves to no single entry falls through to
-the name with a warning. Places resolve against the Lager's `location` table; a
-place without a row is `LOCATION_UNKNOWN`.
+the name with a warning. `rsiName` counts for `SHIP_TYPE` only: it is compared case-insensitively
+with the store names of the type's RSI identities (`ship_type_rsi_identity.store_name`,
+REQ-P4K-085), and a store name several ship types share resolves `ambiguous`; every other catalogue
+ignores it. Places resolve against the Lager's `location` table; a place without a row is
+`LOCATION_UNKNOWN`.
 
 A reference takes the first of its fields, in the order `guid`, `bt`, `scRecord`, `scGuid`,
-`uexId`, `locKey`, `name`, that resolves to exactly one entry; if none does, the first that resolved to
+`uexId`, `locKey`, `rsiName`, `name`, that resolves to exactly one entry; if none does, the first that resolved to
 several is the answer, so an ambiguous `scRecord` still yields to a name that resolves. `ambiguous`
 lists at most ten candidates as `{bt, name}`; fuzzy suggestions are always `ambiguous`, even when
 there is only one, because they are never taken without the member. `LOC_KEY_UNRESOLVED` points at
@@ -892,12 +895,12 @@ there is only one, because they are never taken without the member. `LOC_KEY_UNR
 not resolve; a response carries at most 50 warnings. The `name` of every entry, resolved or a
 candidate, is cut to the 200 characters `item-ref` allows (REQ-XCH-026). Per catalogue:
 
-| `kind` | `bt` | `scRecord` | `scGuid` | `uexId` | `locKey` | `name` |
-| --- | --- | --- | --- | --- | --- | --- |
-| `BLUEPRINT` | the product key (the produced item's GUID, else the normalized output name), or a name key a client stored before its product moved to the GUID (deprecated) | `blueprint.scwiki_key` | the blueprint's Wiki or game-file UUID, or its output item's | the output item's UEX id | the output item's `name_key` | the web import's chain: exact, alias, pack-tag strip, fuzzy |
-| `ITEM` | the item id, or the id of an item merged into it | `class_name` | Wiki or game-file UUID | UEX item id | `name_key` | exact, case-insensitive; listed items before retired ones; duplicates `ambiguous` |
-| `MATERIAL` | the material id, or the id of a material merged into it (REQ-DATA-046) | `scwiki_key` | Wiki or game-file UUID | UEX commodity id | `name_key` | exact, canonical (`MaterialNameCanonicalizer`), external alias, fuzzy — visible materials only |
-| `SHIP_TYPE` | the ship type id, or the id of a ship type merged into it (REQ-DATA-042) | `class_name`, else the `variantOf` group base | P4K GUID or Wiki UUID | UEX vehicle id, then the ADR-0307 alias | `name_key` | `ShipTypeMatcher#resolveName` on the full name, manufacturer word included: exact, normalised, token subsets; duplicates `ambiguous` |
+| `kind` | `bt` | `scRecord` | `scGuid` | `uexId` | `locKey` | `rsiName` | `name` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `BLUEPRINT` | the product key (the produced item's GUID, else the normalized output name), or a name key a client stored before its product moved to the GUID (deprecated) | `blueprint.scwiki_key` | the blueprint's Wiki or game-file UUID, or its output item's | the output item's UEX id | the output item's `name_key` | — | the web import's chain: exact, alias, pack-tag strip, fuzzy |
+| `ITEM` | the item id, or the id of an item merged into it | `class_name` | Wiki or game-file UUID | UEX item id | `name_key` | — | exact, case-insensitive; listed items before retired ones; duplicates `ambiguous` |
+| `MATERIAL` | the material id, or the id of a material merged into it (REQ-DATA-046) | `scwiki_key` | Wiki or game-file UUID | UEX commodity id | `name_key` | — | exact, canonical (`MaterialNameCanonicalizer`), external alias, fuzzy — visible materials only |
+| `SHIP_TYPE` | the ship type id, or the id of a ship type merged into it (REQ-DATA-042) | `class_name`, else the `variantOf` group base | P4K GUID or Wiki UUID | UEX vehicle id, then the ADR-0307 alias | `name_key` | `ship_type_rsi_identity.store_name`, case-insensitive; retired types only where no live type holds it; duplicates `ambiguous` | `ShipTypeMatcher#resolveName` on the full name, manufacturer word included: exact, normalised, token subsets; duplicates `ambiguous` |
 
 **A retired item counts only where no listed item matches.** Under every `ITEM` key but `bt` —
 `scRecord`, `scGuid`, `uexId`, `locKey` and `name` — an item the P4K import swept or hid
@@ -959,11 +962,17 @@ gateway reports unknown request fields as `UNKNOWN_FIELD` warnings (WP 3.2).
 - [x] The name step keeps the manufacturer word: a bare model name the hangar import resolves to one
   ship type stays `ambiguous` between the types whose names contain it.
   *`ShipTypeMatcherTest#theHangarImportMatchesACatalogueNameWithoutItsManufacturerWord`.*
+- [x] An `rsiName` resolves a ship type by the store name of its RSI identity ignoring case, in
+  `catalog/resolve` and in a ship change set; a store name two types hold is `ambiguous`, a retired
+  type never makes a live one's store name `ambiguous`, `locKey` is tried before it, and every other
+  kind ignores it.
+  *`ExchangeResolveServiceTest`, `SandboxSeedConceptShipTest`.*
 
 **Enforced by:** `ExchangeResolveCorpusTest`, `ExchangeResolveServiceTest`,
 `ExchangeResolveControllerTest`, `ExchangeStockWriteControllerTest`, `ShipTypeMatcherTest`,
-`ExchangeSchemasTest` · **Status:** backend built — WP 3.1 (#2083);
-served by the gateway with WP 3.2 (#2082); ship-type order of ADR-0341 built (#3042)
+`SandboxSeedConceptShipTest`, `ExchangeSchemasTest` · **Status:** backend built — WP 3.1 (#2083);
+served by the gateway with WP 3.2 (#2082); ship-type order of ADR-0341 built (#3042); `rsiName`
+built (#3729)
 
 ### REQ-XCH-013 — Each resource has a snapshot and a database-sequenced change feed
 

@@ -57,6 +57,12 @@ type and is in the feed again when that status changes; for a type the member ho
 `catalog/resolve` answers `typeStatus` and `holdable` on each ship type it returns. See
 [ships](resources/ships.md#a-ship) and [the catalogue](resources/catalog.md).
 
+Name the type of a ship you read from the RSI hangar by its store name, `rsiName`, beside the
+`name` and any key you hold. The Basetool keeps RSI's store names of the ship types its curated
+pledge dataset covers, concept ships no game file lists included, so such a type resolves without
+a guess from the display name; for a type without a store name the `name` still answers
+([catalogue](resources/catalog.md)).
+
 Before you create a ship or change its type, resolve the type: a change set takes exactly the types
 `catalog/resolve` answers `holdable: true` and refuses the others with `SHIP_TYPE_NOT_HOLDABLE`.
 Keep a refused ship local and resolve its type again on a later sync. Send `origin: PLEDGE`, or no

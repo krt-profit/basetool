@@ -23,6 +23,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import java.util.List;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Frontend mirror of the backend {@code P4kImportRunDto}: one applied P4K run of the admin run list
@@ -38,6 +39,8 @@ import java.util.List;
  * @param patchVersionOrigin {@code PUBLIC_PATCH}, {@code BRANCH_LOWER_BOUND} or {@code null}
  * @param createdBy the uploading admin's user id
  * @param kinds the counts per kind
+ * @param pledges the snapshot stamp of the pledge dataset the run read (REQ-P4K-085), or {@code
+ *     null} without one
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror
@@ -51,7 +54,25 @@ public record P4kImportRunDto(
     String patchVersion,
     @BackendEnumAsString String patchVersionOrigin,
     String createdBy,
-    List<Kind> kinds) {
+    List<Kind> kinds,
+    @Nullable Pledges pledges) {
+
+  /**
+   * The snapshot stamp of the pledge dataset a run read (REQ-P4K-085); the days are ISO-8601 dates.
+   *
+   * @param source where p4kx took the dataset from, or {@code null}
+   * @param sourceRevision the source's revision, or {@code null}
+   * @param capturedOn the day p4kx captured it, or {@code null}
+   * @param reviewedOn the day p4kx reviewed it, or {@code null}
+   * @param revision the dataset's revision, or {@code null}
+   */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  public record Pledges(
+      @Nullable String source,
+      @Nullable String sourceRevision,
+      @Nullable String capturedOn,
+      @Nullable String reviewedOn,
+      @Nullable Integer revision) {}
 
   /**
    * The counts of one kind in one run.

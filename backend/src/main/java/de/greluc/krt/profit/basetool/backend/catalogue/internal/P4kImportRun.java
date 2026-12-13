@@ -129,7 +129,7 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   @Nullable
   private Double itemClassNullShare;
 
-  /** The source of the pledge dataset the run read (REQ-P4K-083), or {@code null} without one. */
+  /** The source of the pledge dataset the run read (REQ-P4K-085), or {@code null} without one. */
   @Column(name = "pledge_source", length = 512)
   @Nullable
   private String pledgeSource;
@@ -154,8 +154,28 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   @Nullable
   private Integer pledgeRevision;
 
+  /** The completeness and counts per kind; read through {@link #getKinds()}. */
+  @ElementCollection(fetch = FetchType.EAGER)
+  @BatchSize(size = 50)
+  @CollectionTable(name = "p4k_import_run_kind", joinColumns = @JoinColumn(name = "run_id"))
+  @NotNull
+  @Getter(AccessLevel.NONE)
+  private List<P4kImportRunKind> kinds = new ArrayList<>();
+
   /**
-   * Stamps the snapshot of the pledge dataset the run read (REQ-P4K-083); a date that does not
+   * Returns the completeness and counts per kind; they are written as a whole through {@link
+   * #setKinds(List)}.
+   *
+   * @return an unmodifiable view of the counts per kind
+   */
+  @NotNull
+  @UnmodifiableView
+  public List<P4kImportRunKind> getKinds() {
+    return Collections.unmodifiableList(kinds);
+  }
+
+  /**
+   * Stamps the snapshot of the pledge dataset the run read (REQ-P4K-085); a date that does not
    * parse as an ISO day stays empty.
    *
    * @param snapshot the dataset's snapshot, or {@code null} without a dataset
@@ -174,7 +194,7 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   }
 
   /**
-   * Whether the run read a pledge dataset and stamped its snapshot (REQ-P4K-083).
+   * Whether the run read a pledge dataset and stamped its snapshot (REQ-P4K-085).
    *
    * @return {@code true} when any part of the stamp is set
    */
@@ -202,24 +222,5 @@ public class P4kImportRun extends AbstractEntity<UUID> {
     } catch (DateTimeParseException _) {
       return null;
     }
-  }
-  /** The completeness and counts per kind; read through {@link #getKinds()}. */
-  @ElementCollection(fetch = FetchType.EAGER)
-  @BatchSize(size = 50)
-  @CollectionTable(name = "p4k_import_run_kind", joinColumns = @JoinColumn(name = "run_id"))
-  @NotNull
-  @Getter(AccessLevel.NONE)
-  private List<P4kImportRunKind> kinds = new ArrayList<>();
-
-  /**
-   * Returns the completeness and counts per kind; they are written as a whole through {@link
-   * #setKinds(List)}.
-   *
-   * @return an unmodifiable view of the counts per kind
-   */
-  @NotNull
-  @UnmodifiableView
-  public List<P4kImportRunKind> getKinds() {
-    return Collections.unmodifiableList(kinds);
   }
 }

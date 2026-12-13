@@ -182,12 +182,14 @@ administrator has confirmed its mapping or set it to ignore; nothing is taken un
 
 ### REQ-HANGAR-028 — The matching proposes a type, and an administrator confirms the checked ones in one step
 
-- **Proposals.** For an open text the name matching of the hangar import (REQ-HANGAR-019,
-  `ShipTypeMatcher#resolveImport`) proposes the canonical row of the one ship the text finds: a ship
-  text among every ship type, a loaner text only among the flight-ready game types. A text that finds
-  no ship or several has no proposal. The proposal names its source (`NAME_MATCH`, „Vorschlag aus
-  dem Namensvergleich"), the only source of proposals while the catalogue holds no RSI identities
-  from p4kx's curated sources.
+- **Proposals.** For an open text the RSI identities propose first: the one type holding an
+  identity whose store name, with or without the manufacturer word, is the text (REQ-P4K-085,
+  `RSI_IDENTITY`, „Vorschlag aus der RSI-Identität"); a store name several types hold proposes
+  none. Failing that, the name matching of the hangar import (REQ-HANGAR-019,
+  `ShipTypeMatcher#resolveImport`) proposes the canonical row of the one ship the text finds
+  (`NAME_MATCH`, „Vorschlag aus dem Namensvergleich"). Both look at every ship type for a ship text
+  and only at the flight-ready game types for a loaner text. A text that finds no ship or several
+  has no proposal. The proposal names its source.
 - **Flagged texts.** A grouped form — a text with a comma, "+", "&", "/", or the word "and" or
   "Variants" („Hull D, E", „Pulse (+ LX)", „Idris-M & P", „600i Explorer and Executive",
   „G12 Variants") — and an open text without a proposal are *flagged* (`GROUPED`, `NO_PROPOSAL`)

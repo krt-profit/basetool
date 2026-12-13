@@ -86,6 +86,34 @@ tests:
         alertname: P4kReviewCaseStale
         exp_alerts: []
 
+  - name: a pledge dataset held for an hour alerts
+    interval: 1m
+    input_series:
+      - series: 'basetool_p4k_import_last_run_pledge_dataset_held{job="basetool-backend"}'
+        values: "1x90"
+    alert_rule_test:
+      - eval_time: 50m
+        alertname: P4kPledgeDatasetHeld
+        exp_alerts: []
+      - eval_time: 70m
+        alertname: P4kPledgeDatasetHeld
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Last P4K APPLY held the pledge dataset"
+              description: "The mass guard held the pledge dataset (shipStorePledges) in the last P4K APPLY: it would have removed more than half of the pledge marks in force or newly marked more than 5 ship types holding a P4K GUID, so the run wrote none of its RSI identities and marks and the marks in force stay. Open /admin/p4k-import, check the preview's sweep line for SHIP_PLEDGE, then import again with the mass-guard override ticked or fix the dataset in p4kx (REQ-OBS-022, REQ-P4K-085)."
+
+  - name: a pledge dataset the next APPLY applied stays silent
+    interval: 1m
+    input_series:
+      - series: 'basetool_p4k_import_last_run_pledge_dataset_held{job="basetool-backend"}'
+        values: "1x40 0x50"
+    alert_rule_test:
+      - eval_time: 70m
+        alertname: P4kPledgeDatasetHeld
+        exp_alerts: []
+
   - name: a job RUNNING for more than 3 hours alerts
     interval: 5m
     input_series:

@@ -71,7 +71,7 @@ enum ShipTypeMergeReason {
 
   /**
    * The slug of the merged row's UEX store URL is the store slug of an RSI identity the surviving
-   * row holds (REQ-P4K-053, REQ-P4K-083).
+   * row holds (REQ-P4K-053, REQ-P4K-085).
    */
   RSI_SLUG_OF_IDENTITY(false);
 

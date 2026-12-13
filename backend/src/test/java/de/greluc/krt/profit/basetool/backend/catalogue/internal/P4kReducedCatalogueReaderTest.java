@@ -28,6 +28,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -167,6 +170,78 @@ class P4kReducedCatalogueReaderTest {
   }
 
   @Test
+  void thePledgeDataset_isReadWithItsSnapshot_andCompleteForReviewedCandidates() {
+    P4kCatalogue catalogue = read(P4kTestCatalogues.reducedTree());
+
+    P4kShipStorePledges pledges = catalogue.shipStorePledges();
+    assertThat(pledges.snapshot())
+        .isEqualTo(
+            new P4kPledgeSnapshot(
+                "https://robertsspaceindustries.com/ship-matrix/index",
+                "ebd0549ca188d5c233b7cd82d79ccc8ebfc6f1bc7fd586b33a376780194a33d6",
+                "2026-10-28",
+                "2026-11-24",
+                1,
+                "reviewedCandidates"));
+    assertThat(pledges.rows())
+        .hasSize(27)
+        .startsWith(new P4kShipStorePledge(36, "Merchantman", "Merchantman", "BANU", "in-concept"))
+        .contains(new P4kShipStorePledge(86, "Hull-D", "Hull D", "MISC", "in-concept"));
+    assertThat(catalogue.records(P4kKind.SHIP_PLEDGE)).isEqualTo(pledges.rows());
+    assertThat(catalogue.head().isComplete(P4kKind.SHIP_PLEDGE)).isTrue();
+  }
+
+  @Test
+  void aSnapshotOfAnotherScope_leavesOnlyThePledgeDatasetPartial() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) pledgeDataset(root).get("snapshot")).put("scope", "sampledCandidates");
+
+    P4kCatalogue catalogue = read(root);
+
+    assertThat(catalogue.shipStorePledges().rows()).hasSize(27);
+    assertThat(catalogue.head().isComplete(P4kKind.SHIP_PLEDGE)).isFalse();
+    assertThat(Arrays.stream(P4kKind.values()).filter(kind -> kind != P4kKind.SHIP_PLEDGE))
+        .allSatisfy(kind -> assertThat(catalogue.head().isComplete(kind)).as(kind.name()).isTrue());
+  }
+
+  @Test
+  void aCatalogueWithoutThePledgeDataset_holdsNone_andItIsNotComplete() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) root.get("catalog")).remove("shipStorePledges");
+
+    P4kCatalogue catalogue = read(root);
+
+    assertThat(catalogue.shipStorePledges()).isSameAs(P4kShipStorePledges.ABSENT);
+    assertThat(catalogue.records(P4kKind.SHIP_PLEDGE)).isEmpty();
+    assertThat(catalogue.head().isComplete(P4kKind.SHIP_PLEDGE)).isFalse();
+    assertThat(catalogue.head().isComplete(P4kKind.SHIP)).isTrue();
+  }
+
+  @Test
+  void aPledgeDatasetWithoutSnapshot_isNoDataset() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    pledgeDataset(root).remove("snapshot");
+
+    P4kCatalogue catalogue = read(root);
+
+    assertThat(catalogue.shipStorePledges()).isSameAs(P4kShipStorePledges.ABSENT);
+    assertThat(catalogue.head().isComplete(P4kKind.SHIP_PLEDGE)).isFalse();
+  }
+
+  @Test
+  void thePledgeRowsBeforeTheSnapshot_readAlike() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ObjectNode dataset = pledgeDataset(root);
+    ObjectNode reordered = MAPPER.createObjectNode();
+    reordered.set("rows", dataset.get("rows"));
+    reordered.set("snapshot", dataset.get("snapshot"));
+    ((ObjectNode) root.get("catalog")).set("shipStorePledges", reordered);
+
+    assertThat(read(root).shipStorePledges())
+        .isEqualTo(read(P4kTestCatalogues.reducedTree()).shipStorePledges());
+  }
+
+  @Test
   void aRepeatedAmmunitionRow_keepsTheDamageOfTheFirst() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     ArrayNode rows = rows(root, "definitions.ammoDefinitions");
@@ -264,6 +339,17 @@ class P4kReducedCatalogueReaderTest {
     String[] parts = path.split("\\.", 2);
     JsonNode dataset = root.get("catalog").get(parts[0]).get(parts[1]);
     return (ArrayNode) (dataset.isArray() ? dataset : dataset.get("rows"));
+  }
+
+  /**
+   * Returns the pledge dataset of the reduced fixture.
+   *
+   * @param root the reduced fixture
+   * @return {@code catalog.shipStorePledges}, holding its {@code snapshot} and {@code rows}
+   */
+  @NotNull
+  private static ObjectNode pledgeDataset(@NotNull ObjectNode root) {
+    return (ObjectNode) root.get("catalog").get("shipStorePledges");
   }
 
   /**

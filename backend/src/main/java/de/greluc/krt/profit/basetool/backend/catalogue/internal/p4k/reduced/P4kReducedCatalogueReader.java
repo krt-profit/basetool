@@ -283,7 +283,7 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
 
   /**
    * Walks the child datasets of a family object; a {@code rows} array is the family's own rows, and
-   * an object child the visitor reads is one row under {@code family.child}.
+   * an object child a part reads whole is one row under {@code family.child}.
    *
    * @param parser the parser on the family's {@code START_OBJECT}
    * @param family the family's field name, e.g. {@code definitions}
@@ -301,7 +301,9 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
       JsonToken token = parser.nextToken();
       if (token == JsonToken.START_ARRAY) {
         rows(parser, path, visitor, budget);
-      } else if (token == JsonToken.START_OBJECT && visitor.reads(path)) {
+      } else if (token == JsonToken.START_OBJECT
+          && P4kReducedParts.isValue(path)
+          && visitor.reads(path)) {
         value(parser, path, visitor, budget);
       } else if (token == JsonToken.START_OBJECT) {
         while (parser.nextToken() == JsonToken.PROPERTY_NAME) {

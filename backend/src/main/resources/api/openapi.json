@@ -12258,7 +12258,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
           }
         }, {
           "in" : "query",
@@ -12900,7 +12900,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
           }
         }, {
           "in" : "query",
@@ -12908,7 +12908,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP" ]
+            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP", "PLEDGE_AMBIGUOUS", "PLEDGE_NOT_CREATABLE", "PLEDGE_PLAYABLE_SHIP", "PLEDGE_RETIRED_ROW" ]
           }
         }, {
           "in" : "query",
@@ -13705,7 +13705,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
           }
         }, {
           "in" : "query",
@@ -96189,6 +96189,13 @@
           "matrixGrantsLoaners" : {
             "type" : "boolean"
           },
+          "pledgeListed" : {
+            "type" : "boolean"
+          },
+          "pledgeStage" : {
+            "type" : "string",
+            "enum" : [ "IN_CONCEPT", "IN_PRODUCTION" ]
+          },
           "state" : {
             "type" : "string",
             "enum" : [ "AUTOMATIC", "CONCEPT_SHIP", "FLIGHT_READY" ]
@@ -101905,7 +101912,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
           },
           "matched" : {
             "type" : "integer",
@@ -102452,7 +102459,7 @@
           },
           "proposalSource" : {
             "type" : "string",
-            "enum" : [ "NAME_MATCH" ]
+            "enum" : [ "RSI_IDENTITY", "NAME_MATCH" ]
           },
           "shipTypes" : {
             "type" : "array",
@@ -102775,7 +102782,7 @@
           },
           "typeStatus" : {
             "type" : "string",
-            "enum" : [ "FLIGHT_READY", "CONCEPT_SHIP", "NOT_IN_GAME" ]
+            "enum" : [ "FLIGHT_READY", "CONCEPT_SHIP", "IN_CONCEPT", "IN_PRODUCTION", "NOT_IN_GAME" ]
           }
         }
       },
@@ -106785,7 +106792,11 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
+          },
+          "matchKey" : {
+            "type" : "string",
+            "enum" : [ "RSI_ID", "SLUG", "STORE_NAME" ]
           },
           "nameEn" : {
             "type" : "string"
@@ -106919,6 +106930,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "shipPledges" : {
+            "$ref" : "#/components/schemas/Counts"
+          },
           "ships" : {
             "$ref" : "#/components/schemas/Counts"
           },
@@ -106976,6 +106990,9 @@
           "patchVersionOrigin" : {
             "type" : "string",
             "enum" : [ "PUBLIC_PATCH", "BRANCH_LOWER_BOUND" ]
+          },
+          "pledges" : {
+            "$ref" : "#/components/schemas/Pledges"
           }
         }
       },
@@ -107110,7 +107127,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
           },
           "lastRunId" : {
             "type" : "string",
@@ -107125,7 +107142,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP" ]
+            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP", "PLEDGE_AMBIGUOUS", "PLEDGE_NOT_CREATABLE", "PLEDGE_PLAYABLE_SHIP", "PLEDGE_RETIRED_ROW" ]
           },
           "resolution" : {
             "type" : "string",
@@ -107171,7 +107188,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
           },
           "name" : {
             "type" : "string"
@@ -107182,7 +107199,7 @@
           },
           "reason" : {
             "type" : "string",
-            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP" ]
+            "enum" : [ "UNCLEAR_PLAYABILITY", "SEEDED_NOT_CREATABLE", "GUID_CONFLICT", "NAME_CONFLICT", "PRODUCT_KEY_UNRESOLVED", "PRODUCT_KEY_AMBIGUOUS", "STARMAP_LINK_AMBIGUOUS", "STARMAP_LINK_NOT_FOUND", "SHOP_LINK_AMBIGUOUS", "SHOP_LINK_NOT_FOUND", "RESOURCE_JOIN_NONE", "RESOURCE_JOIN_SEVERAL", "NO_RESOURCE_GROUP", "PLEDGE_AMBIGUOUS", "PLEDGE_NOT_CREATABLE", "PLEDGE_PLAYABLE_SHIP", "PLEDGE_RETIRED_ROW" ]
           },
           "representative" : {
             "$ref" : "#/components/schemas/P4kReviewCaseDto"
@@ -110149,6 +110166,29 @@
         },
         "required" : [ "amount" ]
       },
+      "Pledges" : {
+        "type" : "object",
+        "properties" : {
+          "capturedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "reviewedOn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "revision" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "sourceRevision" : {
+            "type" : "string"
+          }
+        }
+      },
       "PoiDto" : {
         "type" : "object",
         "properties" : {
@@ -112574,7 +112614,7 @@
           },
           "typeStatus" : {
             "type" : "string",
-            "enum" : [ "FLIGHT_READY", "CONCEPT_SHIP", "NOT_IN_GAME" ]
+            "enum" : [ "FLIGHT_READY", "CONCEPT_SHIP", "IN_CONCEPT", "IN_PRODUCTION", "NOT_IN_GAME" ]
           }
         }
       },
@@ -113411,7 +113451,7 @@
         "properties" : {
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
           },
           "known" : {
             "type" : "integer",

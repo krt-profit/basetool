@@ -32,10 +32,10 @@ public enum ShipTypeStatus {
   /** The type is a concept ship whose production stage the pledge dataset does not give. */
   CONCEPT_SHIP,
 
-  /** The type is a concept ship RSI shows as a concept (REQ-P4K-083). */
+  /** The type is a concept ship RSI shows as a concept (REQ-P4K-085). */
   IN_CONCEPT,
 
-  /** The type is a concept ship RSI shows as in production (REQ-P4K-083). */
+  /** The type is a concept ship RSI shows as in production (REQ-P4K-085). */
   IN_PRODUCTION,
 
   /** The type holds no P4K GUID and is no concept ship. */

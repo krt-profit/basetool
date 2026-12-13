@@ -122,6 +122,7 @@ class AdminLoanerMatrixTextsPageControllerMvcTest {
             "class=\"chip chip--data chip-picker__chip\"\\s+data-ship-type-id=\"" + POLARIS + "\"")
         .contains("class=\"chip-picker__remove\" data-trigger=\"loaner-picker-remove\"")
         .contains("Vorschlag aus dem Namensvergleich")
+        .contains("Vorschlag aus der RSI-Identität")
         .contains("Gruppierte Form · einzeln bestätigen")
         .contains("0 von 1 ausgewählt · nichts ist vorausgewählt")
         .contains("Ausgewählte bestätigen")
@@ -320,7 +321,7 @@ class AdminLoanerMatrixTextsPageControllerMvcTest {
         LoanerTextStatus.OPEN,
         List.of(),
         hullD,
-        LoanerProposalSource.NAME_MATCH,
+        LoanerProposalSource.RSI_IDENTITY,
         LoanerTextFlag.GROUPED);
   }
 

@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
  * (REQ-P4K-050): both carry the same in-game name, and the ship is either a variant of the group
  * the stored ship type's GUID belongs to, or a ship no player owns. Such a ship needs neither a row
  * of its own nor a review case. It also gives the match the row an RSI identity bound to a record's
- * GUID names (REQ-P4K-083).
+ * GUID names (REQ-P4K-085).
  */
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class P4kShipCoverage implements P4kMatchRules<ShipType> {

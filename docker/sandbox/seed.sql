@@ -130,6 +130,14 @@ VALUES ('5a4d0000-0000-4000-8000-000000001303', 0, now(), now(), 'Sandbox Concep
 ON CONFLICT (id) DO UPDATE SET concept_override = EXCLUDED.concept_override,
                                loaner_matrix_grants = EXCLUDED.loaner_matrix_grants;
 
+-- The concept type's RSI identity, whose store name resolves an Exchange rsiName (REQ-XCH-012,
+-- REQ-P4K-085).
+INSERT INTO ship_type_rsi_identity (id, ship_type_id, rsi_id, slug, store_name, source, created_at,
+                                    updated_at)
+VALUES ('5a4d0000-0000-4000-8000-000000001381', '5a4d0000-0000-4000-8000-000000001303', 990103,
+        'Sandbox-Cruiser', 'Sandbox Cruiser', 'PLEDGE_DATASET', now(), now())
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO material (id, version, created_at, updated_at, name, type, quantity_type, code,
                       id_commodity, refined_material_id, is_raw, is_refined, is_visible, scwiki_key)
 VALUES ('5a4d0000-0000-4000-8000-000000001402', 0, now(), now(), 'Sandbox Metal', 'REFINED', 'SCU',

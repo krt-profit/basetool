@@ -25,8 +25,8 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * p4kx's curated dataset of the ships RSI sells that players cannot fly yet, {@code
- * shipStorePledges} of the reduced catalogue (REQ-P4K-083).
+ * The curated p4kx dataset of the ships RSI sells that players cannot fly yet, {@code
+ * shipStorePledges} of the reduced catalogue (REQ-P4K-085).
  *
  * @param snapshot the dataset's stamp, or {@code null} when the file states none
  * @param rows the rows in catalogue order

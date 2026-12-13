@@ -107,7 +107,7 @@ class ExchangeItemKeyLookupPlanIntegrationTest {
   void aRecordNameResolvesWhateverItsCase() {
     ExchangeItemRef ref =
         new ExchangeItemRef(
-            null, null, className.toLowerCase(Locale.ROOT), null, null, null, null, null);
+            null, null, className.toLowerCase(Locale.ROOT), null, null, null, null, null, null);
 
     Result result =
         resolveService

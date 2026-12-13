@@ -511,7 +511,7 @@ class P4kShipTwins {
       @NotNull ShipTypeMergeReason reason) {}
 
   /**
-   * The unretired ship types holding an RSI identity, by the identity's store slug (REQ-P4K-083).
+   * The unretired ship types holding an RSI identity, by the identity's store slug (REQ-P4K-085).
    *
    * @param bySlug the single holder and its identity per lower-cased slug; a slug several types
    *     hold is left out

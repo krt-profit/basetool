@@ -4641,6 +4641,10 @@ alerts never carry `source="P4K"`.
     `p4k_import_run.item_class_null_share` (an unknown value is a value, not a `null`); `NaN` before
     the first run that recorded it. `basetool_p4k_import_last_run_item_class_null_ratio_change` is
     the last run's share minus the previous run's, `0` when either is unknown.
+  - `basetool_p4k_import_last_run_pledge_dataset_held`: `1` when the last run's sweep result lists
+    the pledge dataset (`kind` `SHIP_PLEDGE`) as `SKIPPED_MASS_GUARD`, so its mass guard held the
+    dataset part and the admin did not override it (REQ-P4K-085); `0` otherwise, before the first
+    run and for a run without that kind.
   - `basetool_p4k_catalogue_stamped_rows{kind}`: the P4K-known rows a sweep stamped as gone and no
     later run matched again.
   - `basetool_p4k_review_cases_open{kind}` and `basetool_p4k_review_case_open_oldest_age_seconds` count underlying open cases, including grouped cases and pending repairs (REQ-P4K-049).
@@ -4653,12 +4657,15 @@ alerts never carry `source="P4K"`.
   rows the shops the run left without a UEX terminal, and `basetool_p4k_review_cases_open` their
   open link reviews
   ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md)). The blueprint categories
-  are `kind="BLUEPRINT_CATEGORY"` (REQ-P4K-027). Labels are
-  the bounded enums `kind` and `outcome` only (REQ-OBS-006). The mass guard has no metric; the
-  change report records a skipped sweep. The run, stamp and case counts are read again only after
-  an APPLY or a review resolution (`P4kCatalogueRevision`) or at the latest after an hour, which
-  bounds what a Wiki or UEX merge of two P4K rows leaves stale; the due gauge and the oldest open
-  case's age are fresh on every sample.
+  are `kind="BLUEPRINT_CATEGORY"` (REQ-P4K-027). The pledge dataset is `kind="SHIP_PLEDGE"`
+  (REQ-P4K-085): its rows count the dataset's entries, `basetool_p4k_review_cases_open` its open
+  review cases (`PLEDGE_AMBIGUOUS`, `PLEDGE_NOT_CREATABLE`, `PLEDGE_PLAYABLE_SHIP`,
+  `PLEDGE_RETIRED_ROW`), and `basetool_p4k_catalogue_stamped_rows` reads 0 for it, since no sweep
+  stamps a row of it. Labels are the bounded enums `kind` and `outcome` only (REQ-OBS-006). The
+  orphan sweep's mass guard has no metric; the change report records a skipped sweep. The run,
+  stamp and case counts are read again only after an APPLY or a review resolution
+  (`P4kCatalogueRevision`) or at the latest after an hour, which bounds what a Wiki or UEX merge of
+  two P4K rows leaves stale; the due gauge and the oldest open case's age are fresh on every sample.
 - **Hidden items.** `basetool_catalogue_items_unobtainable` (untagged,
   `UnobtainableItemBusinessGauges`) counts the game items an admin hid as not obtainable in the game
   (REQ-P4K-048), read on every sample; the dashboard below shows it beside the stamped rows. It has
@@ -4746,13 +4753,16 @@ alerts never carry `source="P4K"`.
   `P4kImportUnknownValues`, unknown grade or class values in the last run greater than 0;
   `P4kImportItemClassNullShareRose`, the `itemClass` `null` share rose by more than 5 percentage
   points against the previous run; `P4kReviewCaseStale`, the oldest open review case is older than
-  30 days; `P4kImportChannelRejected`, a `reason="channel"` refusal within 24 h, which means a
+  30 days; `P4kPledgeDatasetHeld`, the last APPLY held the pledge dataset at its mass guard for an
+  hour, so an admin re-runs the import with the override or has the dataset fixed (REQ-P4K-085);
+  `P4kImportChannelRejected`, a `reason="channel"` refusal within 24 h, which means a
   test-Channel catalogue was uploaded to production; `P4kImportIncompleteExportRejected`, a
   `reason="incomplete_export"` refusal within 24 h, a catalogue p4kx exported without the archive
   key or with encrypted entries unread; `P4kImportRunningStuck` (REQ-OBS-011), a job RUNNING for
   more than 3 h.
 - **Dashboard.** The Grafana dashboard "P4K catalogue" (`12-p4k-catalogue.json`, uid
-  `basetool-p4k-catalogue`) shows the panels above; its row „Loaner" gathers the loaner and
+  `basetool-p4k-catalogue`) shows the panels above; panel 27 „Pledge dataset held" stands beside
+  the unknown values in the row „Last APPLY run", and the row „Loaner" gathers the loaner and
   concept-ship panels, the contradicted overrides first. They do not go into
   `07-basetool-operations.json`.
 
@@ -4784,7 +4794,7 @@ alerts never carry `source="P4K"`.
 `AdminP4kImportDueMvcTest` · `monitoring/prometheus/alerts/business.yml`,
 `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`,
 `monitoring/grafana/dashboards/12-p4k-catalogue.json` · **Related:** REQ-OBS-006, REQ-OBS-011,
-REQ-OBS-023 · **Issues:** #2895, #2896, #3034
+REQ-OBS-023, REQ-P4K-085 · **Issues:** #2895, #2896, #3034, #3729
 
 ### REQ-OBS-023 — The catalogue's precedence is visible: unknown grades and classes, stat sources
 

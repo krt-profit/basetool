@@ -644,7 +644,9 @@ The coverage list holds the **Katalog** area
     failed settlement, then naming the newest run it settles), `marks` (the concept marks it moved)
     and the loaner totals `members`, `loanersAdded` and `loanersRemoved`;
   - `CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN`, one event per kind whose sweep ran on the admin's "apply
-    marking anyway" override, with the kind, the rows to stamp and their share in percent; and the
+    marking anyway" override, with the kind, the rows to stamp and their share in percent (for the
+    pledge dataset `SHIP_PLEDGE`, the marks it removes and their share of the marks in force,
+    REQ-P4K-085); and the
     resolution of a review case, `CATALOGUE_P4K_REVIEW_KEPT`, `CATALOGUE_P4K_REVIEW_HIDDEN` or, for a
     material without a resource group, `CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED` (with `groupId`,
     REQ-P4K-025), or, for a resource that joins no single commodity,

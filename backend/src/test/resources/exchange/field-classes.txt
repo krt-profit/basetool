@@ -350,6 +350,7 @@ item-ref.schema.json#/properties/holdable FACT_VALUE
 item-ref.schema.json#/properties/locKey IDENTIFIER
 item-ref.schema.json#/properties/name SHORT_NAME
 item-ref.schema.json#/properties/nameLocale IDENTIFIER
+item-ref.schema.json#/properties/rsiName IDENTIFIER
 item-ref.schema.json#/properties/scGuid IDENTIFIER
 item-ref.schema.json#/properties/scRecord IDENTIFIER
 item-ref.schema.json#/properties/typeStatus FACT_VALUE

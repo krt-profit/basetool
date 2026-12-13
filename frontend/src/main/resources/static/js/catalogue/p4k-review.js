@@ -70,6 +70,9 @@ function rememberFilters() {
 const READINESS = ['ACTIONABLE', 'CHECK_REQUIRED', 'BLOCKED', 'WAITING_FOR_IMPORT'];
 const RESOURCE_JOIN_REASONS = ['RESOURCE_JOIN_NONE', 'RESOURCE_JOIN_SEVERAL'];
 
+/** The kinds whose cases only take KEEP; the backend refuses HIDE for them (REQ-P4K-085). */
+const KEEP_ONLY_KINDS = ['SHIP_PLEDGE'];
+
 /**
  * Manages the grouped queue, individual review cases and assignment choices.
  *
@@ -119,6 +122,7 @@ export function createReviewWorkspace({ pageUrl, readJson, t, sections, kinds, r
                 'pickMaterial',
             )}"><option value="">${t('pickMaterial')}</option>${materialOptions}</select> ${assign} ${keep}`;
         }
+        if (KEEP_ONLY_KINDS.includes(entry.kind || '')) return krtHtml`${compare} ${keep}`;
         return krtHtml`${compare} ${keep}
             <button type="button" class="btn btn-quiet-danger btn-xs" data-resolution="HIDE">${t(
                 'actionHide',

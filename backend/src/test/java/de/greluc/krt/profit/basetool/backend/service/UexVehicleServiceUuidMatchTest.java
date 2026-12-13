@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ManufacturerRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ManufacturerUexCompanyRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeRedirectRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShipTypeRsiIdentityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncChunkWriter;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncReportService;
@@ -50,6 +51,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -73,9 +75,16 @@ class UexVehicleServiceUuidMatchTest {
   /** The P4K GUID of the Phoenix's {@code _GS} record. */
   private static final UUID PHOENIX_GUID = UUID.fromString("1e26a179-45cf-4541-ade6-0f0daf7c372b");
 
+  /** UEX's listing of the Ironclad Assault. */
+  private static final int IRONCLAD_UEX_ID = 301;
+
+  /** The lower-cased last path segment of the Ironclad Assault's store URL. */
+  private static final String IRONCLAD_SLUG = "ironclad-assault";
+
   @Mock private UexClient uexClient;
   @Mock private ShipTypeRepository shipTypeRepository;
   @Mock private ShipTypeRedirectRepository shipTypeRedirects;
+  @Mock private ShipTypeRsiIdentityRepository rsiIdentities;
   @Mock private ManufacturerRepository manufacturerRepository;
   @Mock private ManufacturerUexCompanyRepository manufacturerAliasRepository;
   @Mock private SyncReportService syncReportService;
@@ -640,6 +649,79 @@ class UexVehicleServiceUuidMatchTest {
         .logUexEvent(any(), eq(SyncEventType.SOURCE_IDENTITY_CONFLICT), any(), any(), any(), any());
   }
 
+  @Test
+  void theStoreSlugFindsTheOneTypeHoldingItAsAnRsiIdentity_afterTheNameSteps() {
+    ShipType pledged = new ShipType();
+    pledged.setId(UUID.randomUUID());
+    pledged.setName("Drake Ironclad Assault");
+    List<ShipType> rows = inMemory(pledged);
+    when(rsiIdentities.findShipTypeIdsBySlug(IRONCLAD_SLUG)).thenReturn(List.of(pledged.getId()));
+    when(shipTypeRepository.findById(pledged.getId())).thenReturn(Optional.of(pledged));
+    when(uexClient.getVehicles()).thenReturn(fetched(List.of(ironcladListing())));
+    when(shipTypeRepository.markUexDeletedExcept(any(), any())).thenReturn(0);
+
+    service.syncVehicles();
+
+    assertEquals(1, rows.size());
+    assertEquals(IRONCLAD_UEX_ID, pledged.getUexVehicleId());
+    assertEquals("Drake Ironclad Assault", pledged.getName(), "the matched row keeps its name");
+    InOrder order = inOrder(shipTypeRepository, rsiIdentities);
+    order.verify(shipTypeRepository).findByNameIgnoreCase("Ironclad Assault Full");
+    order.verify(rsiIdentities).findShipTypeIdsBySlug(IRONCLAD_SLUG);
+  }
+
+  @Test
+  void aRowTheNameFindsIsTakenBeforeTheStoreSlugIsAsked() {
+    ShipType named = new ShipType();
+    named.setId(UUID.randomUUID());
+    named.setName("Ironclad Assault");
+    inMemory(named);
+    when(uexClient.getVehicles()).thenReturn(fetched(List.of(ironcladListing())));
+    when(shipTypeRepository.markUexDeletedExcept(any(), any())).thenReturn(0);
+
+    service.syncVehicles();
+
+    assertEquals(IRONCLAD_UEX_ID, named.getUexVehicleId());
+    verify(rsiIdentities, never()).findShipTypeIdsBySlug(any());
+  }
+
+  @Test
+  void aStoreSlugTwoTypesHoldFindsNone_andTheVehicleGetsARowOfItsOwn() {
+    ShipType first = new ShipType();
+    first.setId(UUID.randomUUID());
+    first.setName("Drake Ironclad Assault");
+    ShipType second = new ShipType();
+    second.setId(UUID.randomUUID());
+    second.setName("Drake Ironclad Assault Edition");
+    List<ShipType> rows = inMemory(first, second);
+    when(rsiIdentities.findShipTypeIdsBySlug(IRONCLAD_SLUG))
+        .thenReturn(List.of(first.getId(), second.getId()));
+    when(uexClient.getVehicles()).thenReturn(fetched(List.of(ironcladListing())));
+    when(shipTypeRepository.markUexDeletedExcept(any(), any())).thenReturn(0);
+
+    service.syncVehicles();
+
+    assertEquals(3, rows.size());
+    assertNull(first.getUexVehicleId());
+    assertNull(second.getUexVehicleId());
+    ShipType created = rows.getLast();
+    assertEquals(IRONCLAD_UEX_ID, created.getUexVehicleId());
+    assertEquals(GameItemSourceSystem.UEX_ONLY, created.getSourceSystems());
+    verify(shipTypeRepository, never()).findById(any());
+  }
+
+  /**
+   * Builds UEX's listing of the Ironclad Assault, whose store URL ends in a mixed-case slug.
+   *
+   * @return the listing
+   */
+  private UexVehicleDto ironcladListing() {
+    return storeListing(
+        IRONCLAD_UEX_ID,
+        "Ironclad Assault",
+        "https://robertsspaceindustries.com/pledge/ships/drake-ironclad/Ironclad-Assault/");
+  }
+
   /** Asserts the Phoenix listing's stale game UUID was reported as a disagreement, not refused. */
   private void assertStaleUuidReportedNotRefused() {
     ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
@@ -956,6 +1038,23 @@ class UexVehicleServiceUuidMatchTest {
   }
 
   private UexVehicleDto vehicleDto(int id, String uuid, String name, String nameFull, String crew) {
+    return storeListing(id, uuid, name, nameFull, crew, null);
+  }
+
+  /**
+   * Builds a UEX vehicle with a store URL.
+   *
+   * @param id the UEX vehicle id
+   * @param name the short name
+   * @param urlStore the pledge store URL
+   * @return the vehicle, with its full name and no game UUID
+   */
+  private UexVehicleDto storeListing(int id, String name, String urlStore) {
+    return storeListing(id, "", name, name + " Full", "1", urlStore);
+  }
+
+  private UexVehicleDto storeListing(
+      int id, String uuid, String name, String nameFull, String crew, String urlStore) {
     return new UexVehicleDto(
         id,
         uuid,
@@ -973,7 +1072,7 @@ class UexVehicleServiceUuidMatchTest {
         100.0,
         50.0,
         "1",
-        null,
+        urlStore,
         null,
         null,
         null,

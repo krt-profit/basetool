@@ -133,7 +133,9 @@ final class P4kReducedCompleteness {
     SOURCES.forEach((field, paths) -> {
       boolean complete =
           exportComplete && paths.stream().allMatch(path -> isFull(path, selections.get(path)));
-      out.put(field, new P4kKindCompleteness(
+      out.put(
+          field,
+          new P4kKindCompleteness(
               complete ? P4kKindCompleteness.COMPLETE : P4kKindCompleteness.PARTIAL, null));
     });
     return Map.copyOf(out);

@@ -40,10 +40,10 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Matches catalogue records to Basetool rows the same way for every kind (REQ-P4K-007): the P4K
  * GUID first, then the record's SC Wiki key (REQ-P4K-070), then the row holding an RSI identity the
- * catalogue binds to the record (REQ-P4K-083), then a class name and a name that each
- * identify exactly one row and one record. The import never merges: a key that several rows or
- * records share, a row that already holds another GUID and a row two records claim each open a
- * {@code GUID_CONFLICT} review case and leave the rows as they are, unless the kind's {@link
+ * catalogue binds to the record (REQ-P4K-085), then a class name and a name that each identify
+ * exactly one row and one record. The import never merges: a key that several rows or records
+ * share, a row that already holds another GUID and a row two records claim each open a {@code
+ * GUID_CONFLICT} review case and leave the rows as they are, unless the kind's {@link
  * P4kMatchRules} say a row the key found already stands for the record (REQ-P4K-050), which then
  * needs neither a row of its own nor a case, or leave the row out of the class-name and name steps
  * (REQ-P4K-054). A row whose own facts move it to another record gives its GUID up only once the

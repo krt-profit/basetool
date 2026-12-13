@@ -268,6 +268,13 @@ public final class CatalogueMetricNames {
       "basetool.p4k.import.last.run.item.class.null.ratio.change";
 
   /**
+   * Gauge {@code basetool_p4k_import_last_run_pledge_dataset_held}: {@code 1} when the mass guard
+   * held the pledge dataset in the last APPLY run, else {@code 0} (REQ-OBS-022, REQ-P4K-085).
+   */
+  public static final String P4K_IMPORT_LAST_RUN_PLEDGE_DATASET_HELD =
+      "basetool.p4k.import.last.run.pledge.dataset.held";
+
+  /**
    * Gauge {@code basetool_p4k_catalogue_stamped_rows} — tag {@code kind}: the rows a sweep stamped
    * as gone (REQ-OBS-022).
    */

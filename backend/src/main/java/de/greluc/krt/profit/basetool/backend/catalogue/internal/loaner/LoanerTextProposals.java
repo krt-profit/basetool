@@ -37,7 +37,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Proposes the ship type of an open text (REQ-HANGAR-028): first through the RSI identities, whose
- * store name, with or without the manufacturer word, is the text (REQ-P4K-083); then through the
+ * store name, with or without the manufacturer word, is the text (REQ-P4K-085); then through the
  * name matching of the hangar import (REQ-HANGAR-019). A ship text is matched against every ship
  * type, a loaner text only against the flight-ready game types; a text that finds no ship or
  * several proposes none.
@@ -111,7 +111,8 @@ final class LoanerTextProposals {
     if (byStoreName.size() > 1) {
       return null;
     }
-    ImportShipMatch match = ShipTypeMatcher.resolveImport(ship ? shipIndex : loanerIndex, text, null);
+    ImportShipMatch match =
+        ShipTypeMatcher.resolveImport(ship ? shipIndex : loanerIndex, text, null);
     ImportShipMatch.Candidate single = match.single();
     return single == null
         ? null
@@ -119,7 +120,9 @@ final class LoanerTextProposals {
   }
 
   /**
-   * Indexes the ship types of a population by the store-name keys of their RSI identities.
+   * Indexes the ship types of a population by the store-name keys of their RSI identities; under a
+   * key a type the P4K retired counts only when no live type holds the key, as in every {@link
+   * ShipTypeMatcher} step.
    *
    * @param identities the RSI identities
    * @param byId the ship types by id
@@ -141,6 +144,13 @@ final class LoanerTextProposals {
         index.computeIfAbsent(key, _ -> new LinkedHashSet<>()).add(shipType);
       }
     }
+    index
+        .values()
+        .forEach(holders -> {
+          if (!holders.stream().allMatch(ShipType::isP4kRetired)) {
+            holders.removeIf(ShipType::isP4kRetired);
+          }
+        });
     return index;
   }
 

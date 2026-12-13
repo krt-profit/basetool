@@ -25,7 +25,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** The RSI identities of the ship types (REQ-P4K-083). */
+/** The RSI identities of the ship types (REQ-P4K-085). */
 public interface ShipTypeRsiIdentityRepository extends JpaRepository<ShipTypeRsiIdentity, UUID> {
 
   /**
@@ -51,6 +51,7 @@ public interface ShipTypeRsiIdentityRepository extends JpaRepository<ShipTypeRsi
    * @param slug the store slug
    * @return the ids of the ship types, each once
    */
-  @Query("SELECT DISTINCT i.shipTypeId FROM ShipTypeRsiIdentity i WHERE lower(i.slug) = lower(:slug)")
+  @Query(
+      "SELECT DISTINCT i.shipTypeId FROM ShipTypeRsiIdentity i WHERE lower(i.slug) = lower(:slug)")
   List<UUID> findShipTypeIdsBySlug(@Param("slug") String slug);
 }

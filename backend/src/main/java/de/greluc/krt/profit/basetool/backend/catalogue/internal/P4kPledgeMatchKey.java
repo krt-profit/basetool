@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-/** The key a pledge-dataset entry found its ship type by (REQ-P4K-083), in matching order. */
+/** The key a pledge-dataset entry found its ship type by (REQ-P4K-085), in matching order. */
 public enum P4kPledgeMatchKey {
 
   /** A stored RSI identity of the entry's RSI ship id. */

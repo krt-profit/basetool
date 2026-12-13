@@ -54,7 +54,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * Reads p4kx's RSI identities into the catalogue (REQ-P4K-083): the active {@code shipStoreSlugs}
+ * Reads p4kx's RSI identities into the catalogue (REQ-P4K-085): the active {@code shipStoreSlugs}
  * bindings give the rows holding their GUID an identity, and the pledge dataset finds, marks or
  * creates the ship types players cannot fly yet ({@link P4kPledgeMatcher}). A row holding a
  * playable ship's GUID, a retired row and an entry several rows match go to review; only a present
@@ -113,7 +113,9 @@ class P4kPledgeReconciler {
     Set<UUID> removed = new HashSet<>(plan.conflicted());
     removed.retainAll(listed);
     if (complete) {
-      listed.stream().filter(id -> !plan.targets().containsKey(id)).forEach(removed::add);
+      listed.stream()
+          .filter(id -> !plan.targets().containsKey(id) && !plan.held().contains(id))
+          .forEach(removed::add);
     }
     boolean guarded =
         removesMoreThanHalf(listed.size(), removed.size())
@@ -163,8 +165,7 @@ class P4kPledgeReconciler {
         continue;
       }
       P4kShipStorePledge entry =
-          new P4kShipStorePledge(
-              binding.rsiId(), binding.slug(), binding.storeName(), null, null);
+          new P4kShipStorePledge(binding.rsiId(), binding.slug(), binding.storeName(), null, null);
       ShipTypeRsiIdentity identity = stored.get(binding.rsiId());
       if (identity == null || !identity.getShipTypeId().equals(row.getId())) {
         ShipType before = identity == null ? null : byId.get(identity.getShipTypeId());
@@ -192,7 +193,8 @@ class P4kPledgeReconciler {
    * @param stored the stored identities
    * @param ships the catalogue's ships, for the playability of a row's GUID
    * @param context the run
-   * @return the rows to mark, the rows to unmark for a conflict and the rows to create
+   * @return the rows to mark, the rows to unmark for a conflict, the rows a review case names and
+   *     the rows to create
    */
   @NotNull
   private Plan plan(
@@ -206,6 +208,7 @@ class P4kPledgeReconciler {
     Map<UUID, List<Reach>> reached = new LinkedHashMap<>();
     Map<UUID, ShipType> byId = new HashMap<>();
     List<P4kShipStorePledge> unmatched = new ArrayList<>();
+    Set<UUID> held = new HashSet<>();
     for (P4kShipStorePledge entry : entries) {
       UUID key = entry.parsedGuid();
       if (key == null) {
@@ -220,42 +223,43 @@ class P4kPledgeReconciler {
               .computeIfAbsent(row.getId(), _ -> new ArrayList<>())
               .add(new Reach(entry, matchKey, stage));
         }
-        case P4kPledgeMatcher.Several _ ->
-            report.review(P4kKind.SHIP_PLEDGE, entry, key, P4kReviewReason.PLEDGE_AMBIGUOUS, null);
+        case P4kPledgeMatcher.Several(List<ShipType> found, P4kPledgeMatchKey _) -> {
+          report.review(P4kKind.SHIP_PLEDGE, entry, key, P4kReviewReason.PLEDGE_AMBIGUOUS, null);
+          found.forEach(row -> held.add(row.getId()));
+        }
         case P4kPledgeMatcher.None _ -> unmatched.add(entry);
       }
     }
     Map<UUID, Target> targets = new LinkedHashMap<>();
     Set<UUID> conflicted = new HashSet<>();
     Map<UUID, P4kShipDto> records = recordsByGuid(ships);
-    reached.forEach(
-        (rowId, reaches) -> {
-          ShipType row = Objects.requireNonNull(byId.get(rowId));
-          List<Reach> kept = byIdentity(reaches, rowId, report);
-          P4kReviewReason conflict = conflict(row, records);
-          if (kept.isEmpty()) {
-            return;
-          }
-          if (conflict != null) {
-            kept.forEach(
-                reach ->
-                    report.review(
-                        P4kKind.SHIP_PLEDGE,
-                        reach.entry(),
-                        Objects.requireNonNull(reach.entry().parsedGuid()),
-                        conflict,
-                        rowId));
-            conflicted.add(rowId);
-            return;
-          }
-          targets.put(rowId, new Target(row, kept, earliest(kept)));
-        });
-    return new Plan(targets, conflicted, creations(unmatched, rows, context));
+    reached.forEach((rowId, reaches) -> {
+      ShipType row = Objects.requireNonNull(byId.get(rowId));
+      List<Reach> kept = byIdentity(reaches, rowId, report);
+      P4kReviewReason conflict = conflict(row, records);
+      if (kept.isEmpty()) {
+        held.add(rowId);
+        return;
+      }
+      if (conflict != null) {
+        kept.forEach(reach ->
+            report.review(
+                P4kKind.SHIP_PLEDGE,
+                reach.entry(),
+                Objects.requireNonNull(reach.entry().parsedGuid()),
+                conflict,
+                rowId));
+        conflicted.add(rowId);
+        return;
+      }
+      targets.put(rowId, new Target(row, kept, earliest(kept)));
+    });
+    return new Plan(targets, conflicted, held, creations(unmatched, rows, context));
   }
 
   /**
-   * Keeps the entries that reached a row by RSI id or slug; when several entries reach one row,
-   * the ones that reached it by name only go to review.
+   * Keeps the entries that reached a row by RSI id or slug; when several entries reach one row, the
+   * ones that reached it by name only go to review.
    *
    * @param reaches the entries that reached the row
    * @param rowId the row
@@ -364,33 +368,30 @@ class P4kPledgeReconciler {
       @NotNull Set<UUID> removed,
       @NotNull P4kImportContext context) {
     P4kImportReport report = context.getReport();
-    Map<UUID, Target> targets = new LinkedHashMap<>(plan.targets());
+    List<ShipType> touched = new ArrayList<>();
+    Map<RsiProductionStatus, List<UUID>> marked = new HashMap<>();
     for (Creation creation : plan.creations()) {
       report.added(P4kKind.SHIP_PLEDGE, creation.entry());
       if (context.isApply()) {
         ShipType row = create(creation);
-        targets.put(
-            row.getId(),
-            new Target(
-                row,
-                List.of(new Reach(creation.entry(), null, creation.stage())),
-                creation.stage()));
+        P4kShipStorePledge entry = creation.entry();
+        Integer rsiId = Objects.requireNonNull(entry.rsiId());
+        stored.put(
+            rsiId,
+            write(stored.get(rsiId), entry, row.getId(), RsiIdentitySource.PLEDGE_DATASET, true));
+        marked.computeIfAbsent(creation.stage(), _ -> new ArrayList<>()).add(row.getId());
+        touched.add(row);
       }
     }
     Map<UUID, ShipType> byId = new HashMap<>();
     rows.forEach(row -> byId.put(row.getId(), row));
-    List<ShipType> touched = new ArrayList<>();
-    for (Target target : targets.values()) {
+    for (Target target : plan.targets().values()) {
       ShipType row = target.row();
       boolean changed = identify(target, stored, byId, context);
       Reach first = target.reaches().getFirst();
       if (!row.isRsiPledgeListed()) {
         report.pledgeChanged(
-            first.entry(),
-            first.key(),
-            P4kImportReport.PLEDGE_LISTED_FIELD,
-            "false",
-            "true");
+            first.entry(), first.key(), P4kImportReport.PLEDGE_LISTED_FIELD, "false", "true");
         changed = true;
       }
       if (row.getRsiProductionStatus() != target.stage()) {
@@ -403,8 +404,8 @@ class P4kPledgeReconciler {
         changed = true;
       }
       report.matched(P4kKind.SHIP_PLEDGE, changed);
-      if (context.isApply() && changed) {
-        shipTypes.changeRsiPledge(List.of(row.getId()), true, target.stage());
+      if (changed) {
+        marked.computeIfAbsent(target.stage(), _ -> new ArrayList<>()).add(row.getId());
         touched.add(row);
       }
     }
@@ -414,6 +415,7 @@ class P4kPledgeReconciler {
       touched.add(row);
     }
     if (context.isApply()) {
+      marked.forEach((stage, ids) -> shipTypes.changeRsiPledge(ids, true, stage));
       if (!removed.isEmpty()) {
         shipTypes.changeRsiPledge(removed, false, null);
       }
@@ -479,8 +481,7 @@ class P4kPledgeReconciler {
       @NotNull UUID shipTypeId,
       @NotNull RsiIdentitySource source,
       boolean apply) {
-    ShipTypeRsiIdentity row =
-        identity == null || !apply ? new ShipTypeRsiIdentity() : identity;
+    ShipTypeRsiIdentity row = identity == null || !apply ? new ShipTypeRsiIdentity() : identity;
     row.setRsiId(Objects.requireNonNull(entry.rsiId()));
     row.setShipTypeId(shipTypeId);
     row.setSlug(StringNormalization.blankToNull(entry.slug()));
@@ -549,10 +550,9 @@ class P4kPledgeReconciler {
     return stored.values().stream()
         .filter(identity -> identity.getShipTypeId().equals(row.getId()))
         .min(Comparator.comparingInt(ShipTypeRsiIdentity::getRsiId))
-        .map(
-            identity ->
-                new P4kShipStorePledge(
-                    identity.getRsiId(), identity.getSlug(), row.getName(), null, null))
+        .map(identity ->
+            new P4kShipStorePledge(
+                identity.getRsiId(), identity.getSlug(), row.getName(), null, null))
         .orElseGet(() -> new P4kShipStorePledge(null, null, row.getName(), null, null));
   }
 
@@ -646,12 +646,12 @@ class P4kPledgeReconciler {
    * One entry that found a row.
    *
    * @param entry the entry
-   * @param key the key that found the row, {@code null} for a row the run creates
+   * @param key the key that found the row
    * @param stage the entry's stage, or {@code null}
    */
   private record Reach(
       @NotNull P4kShipStorePledge entry,
-      @Nullable P4kPledgeMatchKey key,
+      @NotNull P4kPledgeMatchKey key,
       @Nullable RsiProductionStatus stage) {}
 
   /**
@@ -683,10 +683,12 @@ class P4kPledgeReconciler {
    *
    * @param targets the rows it marks, by id
    * @param conflicted the rows found for an entry that may not carry the mark
+   * @param held the rows an entry that went to review names, which keep their mark meanwhile
    * @param creations the ship types it creates
    */
   private record Plan(
       @NotNull Map<UUID, Target> targets,
       @NotNull Set<UUID> conflicted,
+      @NotNull Set<UUID> held,
       @NotNull List<Creation> creations) {}
 }

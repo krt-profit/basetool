@@ -35,7 +35,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The P4K ship match's RSI step (REQ-P4K-083): an RSI ship id an active {@code shipStoreSlugs}
+ * The P4K ship match's RSI step (REQ-P4K-085): an RSI ship id an active {@code shipStoreSlugs}
  * binding ties to a record's GUID finds the stored ship type holding that RSI identity, so a ship
  * that becomes flight ready takes its GUID on the row the pledge dataset gave it.
  */

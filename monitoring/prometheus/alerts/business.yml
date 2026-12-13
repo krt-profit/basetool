@@ -832,6 +832,15 @@ groups:
           summary: "P4K review case open for more than 30 days"
           description: "The oldest open P4K review case is older than 30 days. Open /admin/p4k-import and review the oldest open group and its available source actions (REQ-OBS-022, REQ-P4K-049)."
 
+      - alert: P4kPledgeDatasetHeld
+        expr: max(basetool_p4k_import_last_run_pledge_dataset_held{job="basetool-backend"}) == 1
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Last P4K APPLY held the pledge dataset"
+          description: "The mass guard held the pledge dataset (shipStorePledges) in the last P4K APPLY: it would have removed more than half of the pledge marks in force or newly marked more than 5 ship types holding a P4K GUID, so the run wrote none of its RSI identities and marks and the marks in force stay. Open /admin/p4k-import, check the preview's sweep line for SHIP_PLEDGE, then import again with the mass-guard override ticked or fix the dataset in p4kx (REQ-OBS-022, REQ-P4K-085)."
+
       - alert: P4kImportChannelRejected
         expr: sum(increase(basetool_p4k_import_rejected_total{job="basetool-backend",reason="channel"}[24h])) > 0
         labels:
