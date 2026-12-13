@@ -371,6 +371,18 @@ written reason; it is empty.
 uncovered foreign key, its canary proves it reads the schema (more than a hundred foreign keys,
 `ship.owner_id` among them), and one `V245` index per shape is pinned by name and definition.
 
+**An index must be reachable from the predicate.** An `OR` across arms that need different
+indexes, or a cast on the indexed column, locks every index out. The restore path's
+quantity-evidence lookup (`InventoryRestoreQueries.findQuantityEvidenceRowIds`) is therefore a
+`UNION` of two arms. The first probes `idx_inventory_item_quantity_provenance` with one `@>` per
+wanted origin or journal reference. The second is a primary-key lookup for an empty-provenance row
+named by its own id, and an origin that is no UUID matches no row.
+
+**Acceptance** (`InventoryQuantityEvidenceLookupIntegrationTest`): with sequential scans off, the
+GIN index serves the origin and journal-reference arms, and the empty-row arm reads exactly one
+primary-key entry per wanted part. The lookup returns overlapping intervals only, keeps an empty
+row within its stored amount, and returns each id once, ordered by id.
+
 **A query must keep the index usable.** An index the query shape keeps the planner from using is as
 much a defect as a missing one. The alias-resolving batch lookups of the catalogue
 (`GameItemIdentityReferencesImpl`, `MaterialIdentityReferencesImpl`,
@@ -380,9 +392,10 @@ much a defect as a missing one. The alias-resolving batch lookups of the catalog
 column, which the planner answers with a hash join over a full read.
 
 **Acceptance** (`IdentityReferencesPrimaryKeyLookupTest`): on an analyzed fixture of 500 entity and
-500 redirect rows, with sequential scans disabled, each batch lookup and each single-id lookup of a game item or ship type scans the entity's and the
-redirect table's primary keys. It reads at most two rows of either table per requested id from the
-heap and every index together. It still resolves a retired id to its survivor.
+500 redirect rows, with sequential scans disabled, each batch lookup and each single-id lookup of
+a game item or ship type scans the entity's and the redirect table's primary keys. It reads at most
+two rows of either table per requested id from the heap and every index together. It still
+resolves a retired id to its survivor.
 
 ### REQ-DATA-007 — Slow-changing global catalogues are served from the frontend per-domain caches
 

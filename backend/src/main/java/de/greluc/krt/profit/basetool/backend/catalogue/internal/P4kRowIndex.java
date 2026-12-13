@@ -41,12 +41,14 @@ import org.jetbrains.annotations.Unmodifiable;
  * name, both ignoring case and surrounding blanks ({@code P4kMatchKeys}). A lookup answers what the
  * repository query of that key would answer on the rows' current values: an entry whose row has
  * since been given another key is skipped, and {@link #add} indexes a row under the keys it holds
- * after a write or on creation.
+ * after a write or on creation. A run reads the P4K GUID through {@link P4kImportContext#p4kUuid},
+ * so a preview finds a row under the GUID it stamped.
  *
  * @param <T> the row type
  */
 public final class P4kRowIndex<T extends P4kKeyedRow> {
 
+  private final Function<T, UUID> p4kUuid;
   private final Function<T, UUID> wikiUuid;
   private final Function<T, String> className;
   private final Function<T, String> name;
@@ -59,15 +61,18 @@ public final class P4kRowIndex<T extends P4kKeyedRow> {
    * Indexes the rows of a kind.
    *
    * @param rows every row of the kind
+   * @param p4kUuid reads a row's P4K GUID
    * @param wikiUuid reads a row's SC Wiki UUID
    * @param className reads a row's class name; {@code _ -> null} for a kind without one
    * @param name reads a row's name
    */
   public P4kRowIndex(
       @NotNull Collection<T> rows,
+      @NotNull Function<T, UUID> p4kUuid,
       @NotNull Function<T, UUID> wikiUuid,
       @NotNull Function<T, String> className,
       @NotNull Function<T, String> name) {
+    this.p4kUuid = p4kUuid;
     this.wikiUuid = wikiUuid;
     this.className = className;
     this.name = name;
@@ -81,7 +86,7 @@ public final class P4kRowIndex<T extends P4kKeyedRow> {
    * @param row the row
    */
   public void add(@NotNull T row) {
-    put(byP4kUuid, row.getP4kUuid(), row);
+    put(byP4kUuid, p4kUuid.apply(row), row);
     put(byWikiUuid, wikiUuid.apply(row), row);
     put(byClassName, P4kMatchKeys.fold(className.apply(row)), row);
     put(byName, P4kMatchKeys.fold(name.apply(row)), row);
@@ -95,7 +100,8 @@ public final class P4kRowIndex<T extends P4kKeyedRow> {
    */
   @NotNull
   public Optional<T> byP4kUuid(@NotNull UUID guid) {
-    return current(byP4kUuid.get(guid), row -> guid.equals(row.getP4kUuid())).stream().findFirst();
+    return current(byP4kUuid.get(guid), row -> guid.equals(p4kUuid.apply(row))).stream()
+        .findFirst();
   }
 
   /**

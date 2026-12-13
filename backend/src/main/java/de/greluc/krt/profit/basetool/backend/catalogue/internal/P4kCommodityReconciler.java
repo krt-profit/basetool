@@ -105,12 +105,16 @@ public class P4kCommodityReconciler {
     join.reviewUnresolved(context);
     context.indexRepeated(P4kKind.COMMODITY, join.commodities());
     List<Material> stored = retireLeftovers(materialRepository.findAll(), catalogue, join, context);
+    Function<Material, UUID> p4kUuid = context.p4kUuids(P4kKind.COMMODITY);
     P4kRowIndex<Material> materials =
-        new P4kRowIndex<>(stored, Material::getScwikiUuid, _ -> null, Material::getName);
+        new P4kRowIndex<>(stored, p4kUuid, Material::getScwikiUuid, _ -> null, Material::getName);
     context.indexCommodityRows(materials);
     Map<P4kCommodityDto, Reconciled> rows =
         match(
-            catalogue, join, P4kCommodityRules.of(catalogue.commodities(), join, stored), context);
+            catalogue,
+            join,
+            P4kCommodityRules.of(catalogue.commodities(), join, stored, p4kUuid),
+            context);
     link(rows, join, context);
     rows.values().stream()
         .map(Reconciled::writer)
@@ -145,7 +149,9 @@ public class P4kCommodityReconciler {
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kCommodityJoin join,
       @NotNull P4kImportContext context) {
-    P4kCommodityRules rules = P4kCommodityRules.of(catalogue.commodities(), join, loaded);
+    P4kCommodityRules rules =
+        P4kCommodityRules.of(
+            catalogue.commodities(), join, loaded, context.p4kUuids(P4kKind.COMMODITY));
     Set<Material> leaving = Collections.newSetFromMap(new IdentityHashMap<>());
     leaving.addAll(seededRetirement.retire(loaded, join, rules, context));
     leaving.addAll(twins.settle(without(loaded, leaving), rules, context));

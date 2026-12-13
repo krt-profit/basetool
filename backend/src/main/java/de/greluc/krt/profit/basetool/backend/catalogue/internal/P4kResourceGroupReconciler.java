@@ -79,9 +79,11 @@ public class P4kResourceGroupReconciler {
       @NotNull P4kImportContext context) {
     Set<UUID> referenced =
         referenced(catalogue, P4kMaterialTypeGroups.needed(materialRepository.findAll(), types));
+    Function<MaterialCategory, UUID> p4kUuid = context.p4kUuids(P4kKind.RESOURCE_GROUP);
     P4kRowIndex<MaterialCategory> stored =
         new P4kRowIndex<>(
             repository.findAll(),
+            p4kUuid,
             _ -> null,
             MaterialCategory::getClassName,
             MaterialCategory::getName);
@@ -95,7 +97,7 @@ public class P4kResourceGroupReconciler {
             stored::byClassName,
             stored::byName,
             _ -> false,
-            P4kListedGuidRules.of(catalogue.resourceGroups()));
+            P4kListedGuidRules.of(catalogue.resourceGroups(), p4kUuid));
     P4kResourceGroupNames names = P4kResourceGroupNames.of(catalogue.resourceGroups());
     Map<P4kResourceGroupDto, MaterialCategory> rows = new LinkedHashMap<>();
     for (P4kResourceGroupDto group : catalogue.resourceGroups()) {

@@ -42,6 +42,7 @@ final class P4kManufacturerRules implements P4kMatchRules<Manufacturer> {
 
   @NotNull private final P4kManufacturerFamilies families;
   @NotNull private final Function<UUID, Optional<Manufacturer>> byP4kUuid;
+  @NotNull private final Function<Manufacturer, UUID> p4kUuid;
   @NotNull private final Set<UUID> held;
 
   /**
@@ -50,13 +51,16 @@ final class P4kManufacturerRules implements P4kMatchRules<Manufacturer> {
    * @param families the catalogue's brands
    * @param rows the stored manufacturers
    * @param byP4kUuid finds the stored manufacturer holding a P4K GUID
+   * @param p4kUuid reads the P4K GUID a manufacturer holds within the run
    */
   P4kManufacturerRules(
       @NotNull P4kManufacturerFamilies families,
       @NotNull Collection<Manufacturer> rows,
-      @NotNull Function<UUID, Optional<Manufacturer>> byP4kUuid) {
+      @NotNull Function<UUID, Optional<Manufacturer>> byP4kUuid,
+      @NotNull Function<Manufacturer, UUID> p4kUuid) {
     this.families = families;
     this.byP4kUuid = byP4kUuid;
+    this.p4kUuid = p4kUuid;
     Set<UUID> guids = new HashSet<>();
     rows.forEach(row -> {
       if (row.getP4kUuid() != null) {
@@ -76,7 +80,7 @@ final class P4kManufacturerRules implements P4kMatchRules<Manufacturer> {
   @Override
   @Nullable
   public UUID followedGuid(@NotNull Manufacturer row) {
-    UUID guid = row.getP4kUuid();
+    UUID guid = p4kUuid.apply(row);
     if (families.isSibling(guid)) {
       UUID primary = Objects.requireNonNull(families.primaryOf(guid));
       return held.contains(primary) ? null : primary;
@@ -123,7 +127,7 @@ final class P4kManufacturerRules implements P4kMatchRules<Manufacturer> {
       return false;
     }
     UUID followed = followedGuid(row);
-    UUID own = followed != null ? followed : row.getP4kUuid();
+    UUID own = followed != null ? followed : p4kUuid.apply(row);
     UUID primary = families.primaryOf(guid);
     return primary != null && primary.equals(families.primaryOf(own));
   }

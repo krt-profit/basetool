@@ -111,6 +111,7 @@ public class P4kBlueprintReconciler {
     P4kRowIndex<Blueprint> stored =
         new P4kRowIndex<>(
             blueprintRepository.findAll(),
+            context.p4kUuids(P4kKind.BLUEPRINT),
             Blueprint::getScwikiUuid,
             Blueprint::getScwikiKey,
             _ -> null);

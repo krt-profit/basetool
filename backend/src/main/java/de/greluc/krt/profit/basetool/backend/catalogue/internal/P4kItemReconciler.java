@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -136,9 +137,10 @@ public class P4kItemReconciler {
   public void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
     List<P4kItemDto> items = catalogue.items();
     List<GameItem> stored = gameItemRepository.findAll();
+    Function<GameItem, UUID> p4kUuid = context.p4kUuids(P4kKind.ITEM);
     P4kRowIndex<GameItem> rows =
         new P4kRowIndex<>(
-            stored, GameItem::getExternalUuid, GameItem::getClassName, GameItem::getName);
+            stored, p4kUuid, GameItem::getExternalUuid, GameItem::getClassName, GameItem::getName);
     context.indexItemRows(rows);
     P4kRowMatcher<GameItem> matcher =
         new P4kRowMatcher<>(
@@ -150,7 +152,7 @@ public class P4kItemReconciler {
             rows::byClassName,
             rows::byName,
             row -> row.getSourceSystems() == GameItemSourceSystem.P4K,
-            P4kItemCoverage.of(items, stored));
+            P4kItemCoverage.of(items, stored, p4kUuid));
     Set<UUID> obtainable = obtainable(catalogue);
     seededRetirement.retire(stored, items, obtainable, context);
     matcher.forEachMovesFirst(

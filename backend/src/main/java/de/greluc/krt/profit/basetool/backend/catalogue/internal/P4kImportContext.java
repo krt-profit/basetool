@@ -35,6 +35,7 @@ import java.time.Instant;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -118,6 +119,12 @@ public final class P4kImportContext {
 
   /** The rows the run matched or created, per kind and P4K GUID. */
   private final Map<P4kKind, Map<UUID, P4kKeyedRow>> stamped = new EnumMap<>(P4kKind.class);
+
+  /**
+   * The GUID a preview stamped onto each row it matched, per kind and keyed by row identity; an
+   * APPLY writes the GUID onto the row instead.
+   */
+  private final Map<P4kKind, Map<P4kKeyedRow, UUID>> previewGuids = new EnumMap<>(P4kKind.class);
 
   /** The row ids by P4K GUID the cross-kind references of the run read, per kind. */
   private final Map<P4kKind, P4kRowIds> rowIds = new EnumMap<>(P4kKind.class);
@@ -262,7 +269,7 @@ public final class P4kImportContext {
   /**
    * Stamps a matched or created row with its GUID, the apply time and the run (REQ-P4K-005,
    * REQ-P4K-007), and clears the sweep's stamp of a row that reappeared (REQ-P4K-011); a preview
-   * only reports the reappearance and writes nothing.
+   * only reports the reappearance, writes nothing and keeps the GUID for {@link #p4kUuid}.
    *
    * @param kind the kind
    * @param record the record that matched the row
@@ -282,6 +289,7 @@ public final class P4kImportContext {
       }
     }
     if (!apply) {
+      previewGuids.computeIfAbsent(kind, _ -> new IdentityHashMap<>()).put(row, guid);
       return;
     }
     if (!Objects.equals(row.getP4kUuid(), guid)) {
@@ -292,16 +300,31 @@ public final class P4kImportContext {
   }
 
   /**
-   * Whether this run matched or created a row for a GUID; a preview records the match although it
-   * writes no GUID onto the row.
+   * Returns the P4K GUID a row holds within this run: the one {@link #stamp} gave it, else the
+   * stored one. Every match step reads a row's GUID here, so a preview, which writes no GUID onto a
+   * row, matches the later records of its run as the APPLY does (REQ-P4K-007).
    *
    * @param kind the kind
-   * @param guid the GUID, or {@code null}
    * @param row the row
-   * @return {@code true} when {@link #stamp} gave the row the GUID in this run
+   * @return the GUID, or {@code null} when the row holds none
    */
-  boolean isStampedWith(@NotNull P4kKind kind, @Nullable UUID guid, @NotNull P4kKeyedRow row) {
-    return guid != null && row.equals(stamped.getOrDefault(kind, Map.of()).get(guid));
+  @Nullable
+  public UUID p4kUuid(@NotNull P4kKind kind, @NotNull P4kKeyedRow row) {
+    UUID previewed = apply ? null : previewGuids.getOrDefault(kind, Map.of()).get(row);
+    return previewed != null ? previewed : row.getP4kUuid();
+  }
+
+  /**
+   * Returns the reader of the P4K GUID a row of a kind holds within this run, for the kind's row
+   * index and match rules.
+   *
+   * @param kind the kind
+   * @param <T> the row type
+   * @return reads a row's GUID as {@link #p4kUuid} does
+   */
+  @NotNull
+  public <T extends P4kKeyedRow> Function<T, UUID> p4kUuids(@NotNull P4kKind kind) {
+    return row -> p4kUuid(kind, row);
   }
 
   /**

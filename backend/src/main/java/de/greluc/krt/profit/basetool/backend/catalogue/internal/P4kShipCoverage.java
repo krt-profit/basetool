@@ -31,6 +31,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -40,6 +43,7 @@ import org.jetbrains.annotations.Nullable;
  * the stored ship type's GUID belongs to, or a ship no player owns. Such a ship needs neither a row
  * of its own nor a review case.
  */
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class P4kShipCoverage implements P4kMatchRules<ShipType> {
 
   /** The playabilities of the ships no player can own, buy or fit. */
@@ -49,18 +53,19 @@ final class P4kShipCoverage implements P4kMatchRules<ShipType> {
   /** The catalogue's ships by GUID; a repeated GUID keeps its first record. */
   @NotNull private final Map<UUID, P4kShipDto> records;
 
-  private P4kShipCoverage(@NotNull Map<UUID, P4kShipDto> records) {
-    this.records = records;
-  }
+  /** Reads the P4K GUID a ship type holds within the run. */
+  @NotNull private final Function<ShipType, UUID> p4kUuid;
 
   /**
    * Indexes the catalogue's ships.
    *
    * @param ships the catalogue's ships
+   * @param p4kUuid reads the P4K GUID a ship type holds within the run
    * @return the coverage rule over them
    */
   @NotNull
-  static P4kShipCoverage of(@NotNull List<P4kShipDto> ships) {
+  static P4kShipCoverage of(
+      @NotNull List<P4kShipDto> ships, @NotNull Function<ShipType, UUID> p4kUuid) {
     Map<UUID, P4kShipDto> records = new HashMap<>();
     for (P4kShipDto ship : ships) {
       UUID guid = ship.parsedGuid();
@@ -68,7 +73,7 @@ final class P4kShipCoverage implements P4kMatchRules<ShipType> {
         records.putIfAbsent(guid, ship);
       }
     }
-    return new P4kShipCoverage(records);
+    return new P4kShipCoverage(records, p4kUuid);
   }
 
   /**
@@ -87,7 +92,7 @@ final class P4kShipCoverage implements P4kMatchRules<ShipType> {
       return false;
     }
     UUID base = P4kGuids.parse(record.variantOf());
-    UUID held = row.getP4kUuid();
+    UUID held = p4kUuid.apply(row);
     if (base != null && held != null && base.equals(groupOf(held))) {
       return true;
     }

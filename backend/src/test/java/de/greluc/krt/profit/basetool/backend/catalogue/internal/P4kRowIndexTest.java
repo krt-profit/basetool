@@ -40,7 +40,11 @@ class P4kRowIndexTest {
 
   private static P4kRowIndex<GameItem> index(List<GameItem> rows) {
     return new P4kRowIndex<>(
-        rows, GameItem::getExternalUuid, GameItem::getClassName, GameItem::getName);
+        rows,
+        GameItem::getP4kUuid,
+        GameItem::getExternalUuid,
+        GameItem::getClassName,
+        GameItem::getName);
   }
 
   @Test
