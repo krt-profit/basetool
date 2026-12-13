@@ -102,11 +102,12 @@ public class GameItemStatWriter {
   /**
    * Writes the P4K catalogue's base values of an item, inside the caller's transaction: a value
    * replaces the stored one of either source, and, when {@code removeMissing} holds, a stored P4K
-   * value the catalogue no longer carries is removed; an SC Wiki value the catalogue does not cover
-   * stays.
+   * value the catalogue no longer carries is removed unless the catalogue leaves it unstated; an SC
+   * Wiki value the catalogue does not cover stays.
    *
    * @param item the persisted game item
    * @param values the catalogue's base values of the item
+   * @param unstated the properties the catalogue knows the item has without carrying their values
    * @param stored the item's stored stat rows, read by the caller
    * @param removeMissing whether the catalogue's items are complete, so a missing value is a fact
    * @return {@code true} when a row changed
@@ -115,6 +116,7 @@ public class GameItemStatWriter {
   public boolean writeP4k(
       @NotNull GameItem item,
       @NotNull Map<BlueprintStatProperty, Double> values,
+      @NotNull Set<BlueprintStatProperty> unstated,
       @NotNull List<GameItemStat> stored,
       boolean removeMissing) {
     boolean changed = false;
@@ -124,7 +126,9 @@ public class GameItemStatWriter {
       Double value = values.get(property);
       handled.add(property);
       if (value == null) {
-        if (removeMissing && stat.getSource() == GameItemStatSource.P4K) {
+        if (removeMissing
+            && stat.getSource() == GameItemStatSource.P4K
+            && !unstated.contains(property)) {
           gameItemStatRepository.delete(stat);
           changed = true;
         }
