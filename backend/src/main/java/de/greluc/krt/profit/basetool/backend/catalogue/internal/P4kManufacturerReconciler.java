@@ -66,9 +66,10 @@ public class P4kManufacturerReconciler {
       @NotNull List<P4kManufacturerDto> manufacturers, @NotNull P4kImportContext context) {
     List<Manufacturer> stored = manufacturerRepository.findAll();
     Function<Manufacturer, UUID> p4kUuid = context.p4kUuids(P4kKind.MANUFACTURER);
+    Function<Manufacturer, String> name =
+        context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName);
     P4kRowIndex<Manufacturer> rows =
-        new P4kRowIndex<>(
-            stored, p4kUuid, Manufacturer::getScwikiUuid, _ -> null, Manufacturer::getName);
+        new P4kRowIndex<>(stored, p4kUuid, Manufacturer::getScwikiUuid, _ -> null, name);
     context.indexManufacturerRows(rows);
     Set<UUID> aliasGuids = new HashSet<>();
     for (ManufacturerP4kAlias alias : p4kAliases.findLinkedAliases()) {
@@ -101,7 +102,7 @@ public class P4kManufacturerReconciler {
             _ -> List.of(),
             rows::byName,
             _ -> false,
-            new P4kManufacturerRules(families, stored, rows::byP4kUuid, p4kUuid));
+            new P4kManufacturerRules(families, stored, rows::byP4kUuid, p4kUuid, name));
     matcher.forEachMovesFirst(
         siblingsLast(manufacturers, families),
         stored,
@@ -393,7 +394,9 @@ public class P4kManufacturerReconciler {
       @NotNull P4kRowWriter writer,
       @NotNull P4kImportContext context) {
     String name = stripped(manufacturer.nameEn());
-    if (name == null || name.equals(row.getName())) {
+    if (name == null
+        || name.equals(
+            context.key(P4kKind.MANUFACTURER, row, P4kRowKey.NAME, Manufacturer::getName))) {
       return;
     }
     boolean held =
@@ -406,7 +409,7 @@ public class P4kManufacturerReconciler {
               P4kKind.MANUFACTURER, manufacturer, guid, P4kReviewReason.NAME_CONFLICT, row.getId());
       return;
     }
-    writer.lead("name", row.getName(), name, row::setName);
+    writer.leadKey(P4kRowKey.NAME, "name", row, Manufacturer::getName, name, row::setName);
     context.claimManufacturerName(name, row.getId());
   }
 
