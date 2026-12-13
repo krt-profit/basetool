@@ -159,7 +159,8 @@ An APPLY runs under the `SyncCoordinator` lock the Wiki and UEX syncs share, so 
 beside their duplicate merges (ADR-0349); it waits up to `krt.sync.coordinator.max-wait-ms`, and
 when that elapses the job fails with a message and writes nothing. A PREVIEW takes no lock.
 
-**Enforced by:** `P4kImportServiceBuildOrderTest`, `P4kImportJobRunnerTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #2885
+**Enforced by:** `P4kImportServiceBuildOrderTest`, `P4kImportJobRunnerTest`,
+`P4kManufacturerFamilyImportTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #2885
 
 ### REQ-P4K-005 — every successful APPLY is recorded as a run, and every matched row names it
 
@@ -984,9 +985,11 @@ first seeded row that references it creates it (`ADDED`, with its name, `code`, 
 descriptions), and the rest are reported `UNMATCHED` afterwards. A preview reports the same rows.
 A manufacturer to be created whose name a row already holds, or an earlier creation of the same
 run took (`name` is unique), is not created: it opens a `NAME_CONFLICT` review case about the row
-holding the name, and the seeded row that referenced it gets no manufacturer.
+holding the name, and the seeded row that referenced it gets no manufacturer. A seeded row naming a
+held brand's sibling references the brand (REQ-P4K-058).
 
-**Enforced by:** `P4kManufacturerPrecedenceTest` · **Code:** `P4kManufacturerReconciler` · **ADR:** [ADR-0338](../adr/0338-the-p4k-catalogue-leads-a-manufacturers-identity-name-and-description.md) · **Issues:** #2890, #3036
+**Enforced by:** `P4kManufacturerPrecedenceTest`, `P4kManufacturerFamilyImportTest` · **Code:**
+`P4kManufacturerReconciler`, `P4kHeldManufacturers` · **ADR:** [ADR-0338](../adr/0338-the-p4k-catalogue-leads-a-manufacturers-identity-name-and-description.md) · **Issues:** #2890, #3036
 
 ### REQ-P4K-022 — manufacturer logos are unmodified Fan Kit images mapped by P4K GUID
 
@@ -1029,6 +1032,10 @@ The catalogue lists some brands more than once, and some records carry another b
   shortest class name; the others are its **siblings**.
   - A sibling is covered by the brand's row: it needs no row and no case, the report logs it
     `COVERED`, and items and ships naming it resolve to that row.
+  - While the brand has no row, its unmatched sibling is held with the brand's primary: the first
+    item or ship the run seeds that names the brand or a sibling creates the brand's row
+    (REQ-P4K-021), and the siblings are logged `COVERED` and resolve to that row in the same run.
+    A sibling of a brand no seeded row names is logged `UNMATCHED`.
   - A row holding a sibling moves to the primary while no row holds the primary, reported as
     `CHANGED p4k_uuid`, and then leads the primary's name, code and description.
   - A brand's name repeats in no repetition count, so a sibling never turns its brand's name step
@@ -1041,7 +1048,8 @@ The catalogue lists some brands more than once, and some records carry another b
   (ArcCorp from `GHEX` to `ARCC`).
 - **Moves first.** As for items (REQ-P4K-055), the run matches the records a row moves to before the
   others and an APPLY writes those moves first, so a GUID never lands on a second row; a row whose
-  move does not happen keeps the GUID it holds.
+  move does not happen keeps the GUID it holds. A brand's siblings come after every other record,
+  whatever the catalogue order, so a sibling never takes the row its primary matches by name.
 - **Cases settle.** After items and ships, an APPLY closes the open manufacturer `GUID_CONFLICT`
   and `NAME_CONFLICT` cases it no longer raises and reopens those it raises again (REQ-P4K-016); a
   partial kind settles only the GUIDs it lists.
@@ -1050,12 +1058,17 @@ The catalogue lists some brands more than once, and some records carry another b
 
 - [x] A sibling is covered by the brand's row, and an item naming it gets the brand as
   manufacturer.
+- [x] Without a row of the brand, an item seeded in the run that names a sibling gets the brand the
+  same run creates, whether an earlier or a later seeded row creates it, and a second APPLY of the
+  unchanged catalogue writes nothing.
+- [x] A sibling listed before its primary is covered by the stored brand row the primary takes by
+  name, and a second APPLY writes nothing.
 - [x] A row holding a sibling moves to the free primary and takes its code.
 - [x] A record borrowing a brand's name keeps its own row's name and opens no name conflict.
 - [x] An APPLY closes a manufacturer case it no longer raises.
 
 **Enforced by:** `P4kManufacturerFamilyImportTest` · **Code:** `P4kManufacturerFamilies`,
-`P4kManufacturerRules`, `P4kManufacturerReconciler` · **ADR:**
+`P4kManufacturerRules`, `P4kManufacturerReconciler`, `P4kHeldManufacturers` · **ADR:**
 [ADR-0394](../adr/0394-the-p4k-import-resolves-manufacturer-families-and-borrowed-names-itself.md)
 
 ## Names
