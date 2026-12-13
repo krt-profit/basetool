@@ -108,7 +108,7 @@ final class P4kReducedParts {
 
   /**
    * Assembles the catalogue; the head gains the completeness of the pledge dataset, which the file
-   * states in the dataset itself rather than in its completeness rows (REQ-P4K-086).
+   * states in the dataset itself rather than in its completeness rows (REQ-P4K-087).
    *
    * @param head the head
    * @return the catalogue

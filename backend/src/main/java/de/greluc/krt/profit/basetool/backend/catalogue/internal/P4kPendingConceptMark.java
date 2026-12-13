@@ -49,7 +49,7 @@ class P4kPendingConceptMark {
   @Column(name = "held_p4k_guid", nullable = false, updatable = false)
   private boolean heldP4kGuid;
 
-  /** Whether the pledge dataset listed the type before that APPLY (REQ-P4K-086). */
+  /** Whether the pledge dataset listed the type before that APPLY (REQ-P4K-087). */
   @Column(name = "held_pledge_mark", nullable = false, updatable = false)
   private boolean heldPledgeMark;
 

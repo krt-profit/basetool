@@ -515,4 +515,4 @@ either end.
 | [0446](0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) | The P4K import reads the reduced Basetool catalogue of p4kx 0.5 | Accepted |
 | [0447](0447-stored-change-digests-share-one-canonical-encoding-in-the-kernel.md) | Stored change digests share one canonical encoding in the kernel | Accepted |
 | [0448](0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md) | The P4K import stores each value's origin, bound to the value by a digest | Accepted |
-| [0449](0449-ship-types-carry-rsi-identities-from-p4kxs-curated-sources.md) | Ship types carry RSI identities from p4kx's curated sources | Accepted |
+| [0451](0451-ship-types-carry-rsi-identities-from-p4kxs-curated-sources.md) | Ship types carry RSI identities from p4kx's curated sources | Accepted |

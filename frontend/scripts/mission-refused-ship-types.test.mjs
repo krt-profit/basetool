@@ -19,7 +19,7 @@
 
 /**
  * Regression tests for the template units of a ship type missions refuse (REQ-MISSION-035,
- * REQ-MISSION-037, REQ-P4K-080, REQ-P4K-086): the chip each refused type shows in the template
+ * REQ-MISSION-037, REQ-P4K-080, REQ-P4K-087): the chip each refused type shows in the template
  * editor, a concept ship's with RSI's stage included, and the create draft that takes such a unit without its type and with the hint
  * naming it.
  */

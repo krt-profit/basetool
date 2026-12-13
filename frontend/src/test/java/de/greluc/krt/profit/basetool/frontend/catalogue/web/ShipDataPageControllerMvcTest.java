@@ -610,7 +610,7 @@ class ShipDataPageControllerMvcTest {
   /**
    * A concept ship the pledge dataset lists in production carries the info chip of that stage, and
    * the administrator's sources line says what the dataset lists, also in the swapped results
-   * fragment (REQ-P4K-086).
+   * fragment (REQ-P4K-087).
    *
    * @throws Exception if a request fails
    */
@@ -643,7 +643,7 @@ class ShipDataPageControllerMvcTest {
   }
 
   /**
-   * A dataset listing without a stage says only that the dataset lists the type (REQ-P4K-086).
+   * A dataset listing without a stage says only that the dataset lists the type (REQ-P4K-087).
    *
    * @throws Exception if the request fails
    */
@@ -670,7 +670,7 @@ class ShipDataPageControllerMvcTest {
 
   /**
    * A member sees the warning chip of a concept ship RSI shows as a concept but not what the pledge
-   * dataset lists, which only the administrator's row shows (REQ-P4K-086).
+   * dataset lists, which only the administrator's row shows (REQ-P4K-087).
    *
    * @throws Exception if the request fails
    */

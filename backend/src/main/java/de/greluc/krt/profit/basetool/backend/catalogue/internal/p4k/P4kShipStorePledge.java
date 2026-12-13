@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * One row of p4kx's curated {@code shipStorePledges} dataset: a ship RSI sells that players cannot
- * fly yet (REQ-P4K-086). The row carries no GUID; {@link #guid()} is a name-based UUID of its RSI
+ * fly yet (REQ-P4K-087). The row carries no GUID; {@link #guid()} is a name-based UUID of its RSI
  * id, the key of its review cases and report rows.
  *
  * @param rsiId RSI's ship id

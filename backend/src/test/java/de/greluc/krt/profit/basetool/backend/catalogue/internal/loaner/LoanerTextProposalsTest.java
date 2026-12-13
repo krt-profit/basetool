@@ -39,7 +39,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * The proposal of an open loaner text: an RSI store name first, then the name matching
- * (REQ-HANGAR-028, REQ-P4K-086).
+ * (REQ-HANGAR-028, REQ-P4K-087).
  */
 class LoanerTextProposalsTest {
 

@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.model;
 
 /**
  * RSI's production stage of a ship type the pledge dataset of p4kx lists; the constant names are
- * the backend's (REQ-P4K-086).
+ * the backend's (REQ-P4K-087).
  */
 public enum RsiProductionStatus {
 

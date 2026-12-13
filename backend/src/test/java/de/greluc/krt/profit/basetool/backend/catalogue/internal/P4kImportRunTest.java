@@ -40,7 +40,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Every successful APPLY is a run, and every matched row names it (REQ-P4K-005, REQ-P4K-006); a run
- * stamps the snapshot of the pledge dataset it read (REQ-P4K-086).
+ * stamps the snapshot of the pledge dataset it read (REQ-P4K-087).
  */
 @SpringBootTest
 @Transactional

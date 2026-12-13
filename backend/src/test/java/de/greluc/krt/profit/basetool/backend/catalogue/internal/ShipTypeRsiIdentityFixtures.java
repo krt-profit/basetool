@@ -23,7 +23,7 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** Builds the RSI identities of ship types the catalogue tests hand to the code (REQ-P4K-086). */
+/** Builds the RSI identities of ship types the catalogue tests hand to the code (REQ-P4K-087). */
 public final class ShipTypeRsiIdentityFixtures {
 
   /** Non-instantiable static-helper holder. */

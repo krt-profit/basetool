@@ -23,7 +23,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * One entry of the curated {@code shipStoreSlugs} kind (contract, "Ship store slugs"), bound to the
- * fields the store-URL cross-check (REQ-P4K-031) and the RSI identities (REQ-P4K-086) read.
+ * fields the store-URL cross-check (REQ-P4K-031) and the RSI identities (REQ-P4K-087) read.
  *
  * @param rsiId RSI's ship id, or {@code null} when the entry states none
  * @param slug the last segment of the ship's RSI pledge URL

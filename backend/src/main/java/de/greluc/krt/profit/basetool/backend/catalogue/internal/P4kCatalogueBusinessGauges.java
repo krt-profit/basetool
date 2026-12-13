@@ -44,7 +44,7 @@ import org.springframework.stereotype.Component;
  * The P4K catalogue's business gauges (REQ-OBS-022): whether an import is due, what the last APPLY
  * run did per kind and outcome, its unknown grade and class values, its {@code itemClass} null
  * share and that share's change against the previous run, whether its mass guard held the pledge
- * dataset (REQ-P4K-086), the stamped rows and the open review cases. Tags are the bounded {@code
+ * dataset (REQ-P4K-087), the stamped rows and the open review cases. Tags are the bounded {@code
  * kind} and {@code outcome} only; the orphan sweep's mass guard has no gauge.
  */
 @Component

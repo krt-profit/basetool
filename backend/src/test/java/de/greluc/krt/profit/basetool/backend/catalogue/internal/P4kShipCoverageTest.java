@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Pins which stored ship type stands for which catalogue ship (REQ-P4K-050), and which row an RSI
- * identity bound to a GUID names (REQ-P4K-086).
+ * identity bound to a GUID names (REQ-P4K-087).
  */
 class P4kShipCoverageTest {
 

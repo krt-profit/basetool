@@ -38,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Two ship types of one game ship merge without breaking a reference, their RSI identities included
- * (REQ-DATA-042, REQ-P4K-086).
+ * (REQ-DATA-042, REQ-P4K-087).
  */
 @SpringBootTest
 @Transactional

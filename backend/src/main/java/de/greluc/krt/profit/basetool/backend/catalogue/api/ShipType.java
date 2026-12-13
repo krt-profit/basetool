@@ -563,7 +563,7 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
 
   /**
    * Whether the applied pledge dataset of p4kx lists the type, the dataset's share of the concept
-   * mark (REQ-P4K-086). Only {@link ShipTypeRepository#changeRsiPledge} writes it, so no other
+   * mark (REQ-P4K-087). Only {@link ShipTypeRepository#changeRsiPledge} writes it, so no other
    * write of the row carries a stale value back.
    */
   @Column(name = "rsi_pledge_listed", nullable = false, insertable = false, updatable = false)
@@ -572,7 +572,7 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
 
   /**
    * RSI's production stage of a type the pledge dataset lists, or {@code null} when it lists none
-   * or a stage the import does not know (REQ-P4K-086). Only {@link
+   * or a stage the import does not know (REQ-P4K-087). Only {@link
    * ShipTypeRepository#changeRsiPledge} writes it.
    */
   @Enumerated(EnumType.STRING)
@@ -581,13 +581,13 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Nullable
   private RsiProductionStatus rsiProductionStatus;
 
-  /** Whether the P4K import created the type from the pledge dataset (REQ-P4K-086). */
+  /** Whether the P4K import created the type from the pledge dataset (REQ-P4K-087). */
   @Column(name = "rsi_pledge_created", nullable = false)
   private boolean rsiPledgeCreated;
 
   /**
    * Whether the P4K ship seeding created the type from its record (REQ-P4K-052), as opposed to the
-   * pledge dataset (REQ-P4K-086); only a seeded type is held or retired by the seeding rules.
+   * pledge dataset (REQ-P4K-087); only a seeded type is held or retired by the seeding rules.
    *
    * @return {@code true} for a type the P4K import created from a ship record
    */

@@ -31,7 +31,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The part of the reduced reader that takes p4kx's {@code shipStorePledges} dataset (REQ-P4K-086):
+ * The part of the reduced reader that takes p4kx's {@code shipStorePledges} dataset (REQ-P4K-087):
  * its rows and its snapshot, in either order, and no dataset without a snapshot.
  */
 class P4kReducedPledgesTest {

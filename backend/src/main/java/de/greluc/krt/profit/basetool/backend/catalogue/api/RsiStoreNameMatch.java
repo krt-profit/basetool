@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A ship type found by the store name of one of its RSI identities (REQ-P4K-086, REQ-XCH-012).
+ * A ship type found by the store name of one of its RSI identities (REQ-P4K-087, REQ-XCH-012).
  *
  * @param storeName the identity's store name, lower-cased
  * @param shipType the ship type holding the identity

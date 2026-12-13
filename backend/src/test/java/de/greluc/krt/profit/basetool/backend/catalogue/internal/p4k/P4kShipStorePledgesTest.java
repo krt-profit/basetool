@@ -29,7 +29,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * The pledge dataset as the import holds it (REQ-P4K-086): the GUID that stands for an RSI ship id
+ * The pledge dataset as the import holds it (REQ-P4K-087): the GUID that stands for an RSI ship id
  * in review cases and report rows, and when the dataset is present and complete.
  */
 class P4kShipStorePledgesTest {

@@ -33,7 +33,7 @@ import { localisedName } from '/js/kernel/krt-localised-name.js';
  * The states of a ship type missions refuse that a chip names, each with its test, in the order a
  * unit shows the first that applies; the mission views show the same order. A concept ship's chip,
  * which names RSI's stage when the pledge dataset gives one, stands in place of „Nicht im Spiel"
- * (REQ-P4K-080, REQ-P4K-086).
+ * (REQ-P4K-080, REQ-P4K-087).
  */
 const REFUSALS = /** @type {const} */ ([
     ['noLongerInGame', (/** @type {ShipType} */ type) => type.noLongerInGame === true],

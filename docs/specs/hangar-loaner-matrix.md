@@ -183,7 +183,7 @@ administrator has confirmed its mapping or set it to ignore; nothing is taken un
 ### REQ-HANGAR-028 — The matching proposes a type, and an administrator confirms the checked ones in one step
 
 - **Proposals.** For an open text the RSI identities propose first: the one type holding an
-  identity whose store name, with or without the manufacturer word, is the text (REQ-P4K-086,
+  identity whose store name, with or without the manufacturer word, is the text (REQ-P4K-087,
   `RSI_IDENTITY`, „Vorschlag aus der RSI-Identität"); a store name several types hold proposes
   none. Failing that, the name matching of the hangar import (REQ-HANGAR-019,
   `ShipTypeMatcher#resolveImport`) proposes the canonical row of the one ship the text finds

@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
- * Which stored ship type a pledge-dataset entry finds (REQ-P4K-086): a stored RSI identity first,
+ * Which stored ship type a pledge-dataset entry finds (REQ-P4K-087): a stored RSI identity first,
  * then the slug of the UEX store URL, then the short store name; the first step with a hit decides.
  */
 class P4kPledgeMatcherTest {

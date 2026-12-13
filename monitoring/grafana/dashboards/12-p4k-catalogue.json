@@ -386,7 +386,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "1 when the mass guard held the pledge dataset (SHIP_PLEDGE) in the last APPLY run. P4kPledgeDatasetHeld alerts after 1 hour. REQ-OBS-022, REQ-P4K-086.",
+      "description": "1 when the mass guard held the pledge dataset (SHIP_PLEDGE) in the last APPLY run. P4kPledgeDatasetHeld alerts after 1 hour. REQ-OBS-022, REQ-P4K-087.",
       "id": 27,
       "title": "Pledge dataset held",
       "type": "stat",

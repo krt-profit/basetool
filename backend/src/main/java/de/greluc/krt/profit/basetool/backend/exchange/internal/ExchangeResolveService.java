@@ -562,7 +562,7 @@ public class ExchangeResolveService {
   /**
    * Builds the ship-type catalogue on the {@link ShipTypeMatcher} the hangar import uses
    * (REQ-P4K-032): class name else variant base, P4K GUID or Wiki UUID, UEX vehicle id else the
-   * curated alias, the store name of an RSI identity (REQ-P4K-086), and the name as the last step,
+   * curated alias, the store name of an RSI identity (REQ-P4K-087), and the name as the last step,
    * where a duplicate is ambiguous; the id of a merged ship type finds the one it was merged into
    * (REQ-DATA-042).
    *

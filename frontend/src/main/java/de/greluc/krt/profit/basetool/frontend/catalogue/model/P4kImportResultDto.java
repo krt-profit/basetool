@@ -46,7 +46,7 @@ import java.util.List;
  *     stored before they were imported
  * @param blueprintCategories per-kind tallies for the blueprint categories, or {@code null} in a
  *     result stored before they were imported
- * @param shipPledges per-kind tallies for the entries of the pledge dataset (REQ-P4K-086), or
+ * @param shipPledges per-kind tallies for the entries of the pledge dataset (REQ-P4K-087), or
  *     {@code null} in a result stored before the dataset was read
  * @param ingredientsResolved number of blueprint ingredient links repaired
  * @param runId id of the recorded import run, or {@code null} for a preview

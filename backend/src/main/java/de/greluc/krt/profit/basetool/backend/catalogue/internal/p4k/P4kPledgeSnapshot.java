@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The stamp of p4kx's curated {@code shipStorePledges} dataset (REQ-P4K-086): where its rows come
+ * The stamp of p4kx's curated {@code shipStorePledges} dataset (REQ-P4K-087): where its rows come
  * from, when they were captured and reviewed, and which revision of the curation they are.
  *
  * @param source the official source of the captured population, RSI's Ship Matrix

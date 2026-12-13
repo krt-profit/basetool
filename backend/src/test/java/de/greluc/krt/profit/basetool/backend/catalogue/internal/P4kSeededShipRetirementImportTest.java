@@ -36,7 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * A seeded NPC ship type nothing references retires itself (REQ-P4K-052); one the pledge dataset
- * created is no seeded type (REQ-P4K-086).
+ * created is no seeded type (REQ-P4K-087).
  */
 @SpringBootTest
 @Transactional

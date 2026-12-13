@@ -26,7 +26,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Which ship types the P4K ship seeding created (REQ-P4K-052): a type the pledge dataset created
- * carries the P4K's source too but is no seeded one (REQ-P4K-086).
+ * carries the P4K's source too but is no seeded one (REQ-P4K-087).
  */
 class ShipTypeP4kSeededTest {
 

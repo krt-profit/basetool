@@ -1,4 +1,4 @@
-# ADR-0449 — Ship types carry RSI identities from p4kx's curated sources
+# ADR-0451 — Ship types carry RSI identities from p4kx's curated sources
 
 - **Status:** Accepted
 - **Date:** 2026-12-13
@@ -7,7 +7,7 @@
   mark this dataset feeds) · [ADR-0446](0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md)
   (the reduced catalogue that carries both sources) ·
   [ADR-0392](0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md) (the ship twins) · spec
-  [`p4k-catalogue.md`](../specs/p4k-catalogue.md) (`REQ-P4K-086`, `REQ-P4K-081`, `REQ-P4K-053`) ·
+  [`p4k-catalogue.md`](../specs/p4k-catalogue.md) (`REQ-P4K-087`, `REQ-P4K-081`, `REQ-P4K-053`) ·
   [`external-exchange.md`](../specs/external-exchange.md) (`REQ-XCH-012`) · issue #3729
 
 ## Context

@@ -36,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Finds the ship type of a pledge-dataset entry (REQ-P4K-086). The first step with a hit decides: a
+ * Finds the ship type of a pledge-dataset entry (REQ-P4K-087). The first step with a hit decides: a
  * stored RSI identity of the entry's RSI ship id; else the rows whose UEX store URL ends in the
  * entry's slug; else the rows whose name, with or without its manufacturer word, is the entry's
  * short store name.

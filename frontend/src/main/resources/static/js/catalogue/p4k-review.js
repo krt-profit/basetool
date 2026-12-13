@@ -70,7 +70,7 @@ function rememberFilters() {
 const READINESS = ['ACTIONABLE', 'CHECK_REQUIRED', 'BLOCKED', 'WAITING_FOR_IMPORT'];
 const RESOURCE_JOIN_REASONS = ['RESOURCE_JOIN_NONE', 'RESOURCE_JOIN_SEVERAL'];
 
-/** The kinds whose cases only take KEEP; the backend refuses HIDE for them (REQ-P4K-086). */
+/** The kinds whose cases only take KEEP; the backend refuses HIDE for them (REQ-P4K-087). */
 const KEEP_ONLY_KINDS = ['SHIP_PLEDGE'];
 
 /**

@@ -62,7 +62,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The pledge dataset and the {@code shipStoreSlugs} bindings of a P4K run (REQ-P4K-086): what marks
+ * The pledge dataset and the {@code shipStoreSlugs} bindings of a P4K run (REQ-P4K-087): what marks
  * a ship type as listed, with which stage and RSI identity, what goes to review, what a run
  * creates, what a complete dataset removes, when the mass guard holds the dataset part, and that a
  * preview reports the rows of its APPLY and writes nothing.

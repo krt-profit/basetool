@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The concept-ship mark, the holdable ship types and the type status (REQ-P4K-080, REQ-P4K-081,
- * REQ-P4K-086): the override decides, a concept ship is held but never offered, and every type
+ * REQ-P4K-087): the override decides, a concept ship is held but never offered, and every type
  * carries one status.
  */
 class ConceptShipsTest {
