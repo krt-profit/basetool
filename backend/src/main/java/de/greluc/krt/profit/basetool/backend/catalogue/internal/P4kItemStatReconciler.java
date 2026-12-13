@@ -44,7 +44,8 @@ import org.springframework.stereotype.Component;
  * Writes the blueprint stat base values of every catalogue item the run matched or created from the
  * item's {@code stats} (REQ-P4K-030, ADR-0342); runs after the items are reconciled and only on an
  * APPLY. A GUID the catalogue repeats is written from its first record. A stored P4K value the item
- * no longer carries is removed only when the catalogue's items are complete.
+ * no longer carries is removed only when the catalogue's items are complete and the item's stats do
+ * not leave the property unstated.
  */
 @Component
 @RequiredArgsConstructor
@@ -79,10 +80,11 @@ public class P4kItemStatReconciler {
         continue;
       }
       Map<BlueprintStatProperty, Double> values = P4kItemStatExtractor.extract(item.stats());
+      Set<BlueprintStatProperty> unstated = P4kItemStatExtractor.unstated(item.stats());
       List<GameItemStat> current =
           row.getId() == null ? List.of() : stored.getOrDefault(row.getId(), List.of());
       if (!values.isEmpty() || !current.isEmpty()) {
-        statWriter.writeP4k(row, values, current, removeMissing);
+        statWriter.writeP4k(row, values, unstated, current, removeMissing);
       }
     }
   }

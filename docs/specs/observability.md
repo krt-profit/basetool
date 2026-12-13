@@ -4739,16 +4739,18 @@ alerts never carry `source="P4K"`.
   wait. **Enforced by:** `LoanerLocksIntegrationTest`, `tests/loaner_writes_refused_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, with `reason` one of `channel`, `schema_version`, `build_missing`,
-  `older_build` and `too_large`; every reason's series is registered at zero at start, so the first
-  refusal is an increase.
+  `incomplete_export`, `older_build` and `too_large`; every reason's series is registered at zero at
+  start, so the first refusal is an increase.
 - **Alerts.** All `severity: warning`, in `monitoring/prometheus/alerts/business.yml`, each with a
   rule test in `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`: `P4kImportDue` above;
   `P4kImportUnknownValues`, unknown grade or class values in the last run greater than 0;
   `P4kImportItemClassNullShareRose`, the `itemClass` `null` share rose by more than 5 percentage
   points against the previous run; `P4kReviewCaseStale`, the oldest open review case is older than
   30 days; `P4kImportChannelRejected`, a `reason="channel"` refusal within 24 h, which means a
-  test-Channel catalogue was uploaded to production; `P4kImportRunningStuck` (REQ-OBS-011), a job
-  RUNNING for more than 3 h.
+  test-Channel catalogue was uploaded to production; `P4kImportIncompleteExportRejected`, a
+  `reason="incomplete_export"` refusal within 24 h, a catalogue p4kx exported without the archive
+  key or with encrypted entries unread; `P4kImportRunningStuck` (REQ-OBS-011), a job RUNNING for
+  more than 3 h.
 - **Dashboard.** The Grafana dashboard "P4K catalogue" (`12-p4k-catalogue.json`, uid
   `basetool-p4k-catalogue`) shows the panels above; its row „Loaner" gathers the loaner and
   concept-ship panels, the contradicted overrides first. They do not go into

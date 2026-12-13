@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import com.github.luben.zstd.ZstdOutputStream;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -51,6 +53,12 @@ public final class P4kTestCatalogues {
 
   /** The fixture's change number. */
   public static final String CHANGE_NUMBER = "12913470";
+
+  /**
+   * The reduced fixture's classpath location: a trimmed reduced LIVE export of p4kx 0.5.0 that
+   * validates against {@code p4k/basetool-catalog-reduced.schema.json}.
+   */
+  public static final String REDUCED_FIXTURE = "/p4k/catalogue-reduced-live-trimmed.json";
 
   /** A {@code player} Shield of grade 3. */
   public static final UUID SHIELD = UUID.fromString("339bd641-8dfb-4bc1-b273-5ffc5f702fbb");
@@ -88,6 +96,17 @@ public final class P4kTestCatalogues {
   /** Shared mapper for building variants. */
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
+  /**
+   * Builds the format dispatcher the gate and the import read through, over both readers.
+   *
+   * @return the dispatcher
+   */
+  @NotNull
+  public static P4kCatalogueReaders readers() {
+    return new P4kCatalogueReaders(
+        new P4kCatalogueReader(MAPPER), new P4kReducedCatalogueReader(MAPPER), MAPPER);
+  }
+
   /** Non-instantiable holder of static helpers. */
   private P4kTestCatalogues() {}
 
@@ -97,9 +116,20 @@ public final class P4kTestCatalogues {
    * @return the plain JSON bytes
    */
   public static byte @NotNull [] fixtureBytes() {
-    try (InputStream in = P4kTestCatalogues.class.getResourceAsStream(FIXTURE)) {
+    return resourceBytes(FIXTURE);
+  }
+
+  /**
+   * Reads a test resource as it is committed.
+   *
+   * @param resource the classpath location
+   * @return the bytes
+   * @throws IllegalStateException when the resource is missing
+   */
+  public static byte @NotNull [] resourceBytes(@NotNull String resource) {
+    try (InputStream in = P4kTestCatalogues.class.getResourceAsStream(resource)) {
       if (in == null) {
-        throw new IllegalStateException("Missing " + FIXTURE);
+        throw new IllegalStateException("Missing " + resource);
       }
       return in.readAllBytes();
     } catch (IOException e) {
@@ -115,6 +145,16 @@ public final class P4kTestCatalogues {
   @NotNull
   public static ObjectNode tree() {
     return (ObjectNode) MAPPER.readTree(fixtureBytes());
+  }
+
+  /**
+   * Reads the reduced fixture as a mutable tree.
+   *
+   * @return the root object, the envelope around {@code catalog}
+   */
+  @NotNull
+  public static ObjectNode reducedTree() {
+    return (ObjectNode) MAPPER.readTree(resourceBytes(REDUCED_FIXTURE));
   }
 
   /**

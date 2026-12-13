@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -78,13 +79,71 @@ class P4kManufacturerFamilyImportTest {
     UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
 
     assertThat(openCase(AEGS_ENV)).isFalse();
-    assertThat(P4kImportRuns.report(changes, runId))
-        .anyMatch(change ->
-            change.getChangeType() == P4kChangeType.COVERED
-                && change.getKind() == P4kKind.MANUFACTURER
-                && AEGS_ENV.equals(change.getGuid()));
+    assertThat(reports(runId, P4kChangeType.COVERED, AEGS_ENV)).isTrue();
     assertThat(items.findByP4kUuid(BRACER))
         .hasValueSatisfying(bracer -> assertThat(bracer.getManufacturer()).isEqualTo(aegis));
+  }
+
+  @Test
+  void aSeededItemNamingASibling_getsTheBrandALaterShipSeeds() {
+    UUID runId = runs.apply(withSeededSiblingItem(), true).runId();
+
+    Manufacturer aegis = manufacturers.findByP4kUuid(AEGS).orElseThrow();
+    assertThat(items.findByP4kUuid(BRACER))
+        .hasValueSatisfying(bracer -> assertThat(bracer.getManufacturer()).isEqualTo(aegis));
+    assertThat(reports(runId, P4kChangeType.COVERED, AEGS_ENV)).isTrue();
+    assertThat(reports(runId, P4kChangeType.UNMATCHED, AEGS_ENV)).isFalse();
+  }
+
+  @Test
+  void aSecondApplyOfAnUnchangedCatalogue_writesNothing() {
+    byte[] catalogue = withSeededSiblingItem();
+    runs.apply(catalogue, true);
+
+    UUID second = runs.apply(catalogue, true).runId();
+
+    assertThat(writes(second)).isEmpty();
+  }
+
+  @Test
+  void aSiblingListedBeforeItsPrimary_isCoveredByTheStoredBrandRowThePrimaryTakes() {
+    Manufacturer aegis = manufacturers.saveAndFlush(manufacturer("Aegis Dynamics", null));
+    ObjectNode root = withSibling();
+    ArrayNode records = (ArrayNode) root.get("manufacturers");
+    records.insert(0, records.remove(records.size() - 1));
+    byte[] catalogue = P4kTestCatalogues.bytes(root);
+
+    UUID first = runs.apply(catalogue, false).runId();
+
+    assertThat(aegis.getP4kUuid()).isEqualTo(AEGS);
+    assertThat(openCase(AEGS)).isFalse();
+    assertThat(reports(first, P4kChangeType.COVERED, AEGS_ENV)).isTrue();
+    assertThat(writes(runs.apply(catalogue, false).runId())).isEmpty();
+  }
+
+  @Test
+  void aSeededItemNamingASibling_getsTheBrandAnEarlierItemSeeded() {
+    ObjectNode root = withSibling();
+    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD)
+        .put("manufacturerGuid", AEGS.toString());
+    P4kTestCatalogues.record(root, "items", BRACER).put("manufacturerGuid", AEGS_ENV.toString());
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    Manufacturer aegis = manufacturers.findByP4kUuid(AEGS).orElseThrow();
+    assertThat(items.findByP4kUuid(BRACER))
+        .hasValueSatisfying(bracer -> assertThat(bracer.getManufacturer()).isEqualTo(aegis));
+  }
+
+  @Test
+  void aSiblingOfABrandNoSeededRowNames_isReportedUnmatchedOnce() {
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(withSibling()), false).runId();
+
+    assertThat(manufacturers.findByP4kUuid(AEGS)).isEmpty();
+    assertThat(P4kImportRuns.report(changes, runId))
+        .filteredOn(change -> AEGS_ENV.equals(change.getGuid()))
+        .extracting(P4kImportChange::getChangeType)
+        .containsExactly(P4kChangeType.UNMATCHED);
   }
 
   @Test
@@ -147,6 +206,28 @@ class P4kManufacturerFamilyImportTest {
     assertThat(stale.getResolution()).isEqualTo(P4kReviewResolution.RESOLVED);
   }
 
+  private List<String> writes(UUID runId) {
+    return P4kImportRuns.report(changes, runId).stream()
+        .filter(change -> change.getChangeType().writesRow())
+        .map(change ->
+            change.getKind()
+                + " "
+                + change.getChangeType()
+                + " "
+                + change.getClassName()
+                + " "
+                + change.getFieldName())
+        .toList();
+  }
+
+  private boolean reports(UUID runId, P4kChangeType type, UUID guid) {
+    return P4kImportRuns.report(changes, runId).stream()
+        .anyMatch(change ->
+            change.getChangeType() == type
+                && change.getKind() == P4kKind.MANUFACTURER
+                && guid.equals(change.getGuid()));
+  }
+
   private boolean openCase(UUID guid) {
     return cases
         .findByKindAndGuidAndReason(P4kKind.MANUFACTURER, guid, P4kReviewReason.GUID_CONFLICT)
@@ -167,6 +248,18 @@ class P4kManufacturerFamilyImportTest {
     sibling.put("code", "");
     ((ArrayNode) root.get("manufacturers")).add(sibling);
     return root;
+  }
+
+  /**
+   * Builds the fixture with a sibling of Aegis Dynamics that the player item {@link #BRACER} names;
+   * on a database without Aegis, the item is seeded before the Aegis ship that seeds the brand.
+   *
+   * @return the catalogue bytes
+   */
+  private static byte[] withSeededSiblingItem() {
+    ObjectNode root = withSibling();
+    P4kTestCatalogues.record(root, "items", BRACER).put("manufacturerGuid", AEGS_ENV.toString());
+    return P4kTestCatalogues.bytes(root);
   }
 
   /**
