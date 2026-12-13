@@ -405,6 +405,20 @@ an index without a predicate; with sequential and plain index scans disabled, th
 lookup scans the index behind every one of its seven keys and still finds an item by its class name
 in any case.
 
+**A query must keep the index usable.** An index the query shape keeps the planner from using is as
+much a defect as a missing one. The alias-resolving batch lookups of the catalogue
+(`GameItemIdentityReferencesImpl`, `MaterialIdentityReferencesImpl`,
+`ShipTypeIdentityReferencesImpl`) take the requested ids and the redirect targets as one
+`IN (… UNION …)` over the primary key, without `DISTINCT`: the semi-join returns no entity twice. An
+`OR` between a plain `IN` and a sub-select scans the whole table. So does a `DISTINCT` over every
+column, which the planner answers with a hash join over a full read.
+
+**Acceptance** (`IdentityReferencesPrimaryKeyLookupTest`): on an analyzed fixture of 500 entity and
+500 redirect rows, with sequential scans disabled, each batch lookup and each single-id lookup of
+a game item or ship type scans the entity's and the redirect table's primary keys. It reads at most
+two rows of either table per requested id from the heap and every index together. It still
+resolves a retired id to its survivor.
+
 ### REQ-DATA-007 — Slow-changing global catalogues are served from the frontend per-domain caches
 
 A backend list that is **global** (no per-principal variance) and **slow-changing** is fetched through

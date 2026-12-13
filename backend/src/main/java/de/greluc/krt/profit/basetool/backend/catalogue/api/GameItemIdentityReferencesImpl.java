@@ -65,8 +65,10 @@ public class GameItemIdentityReferencesImpl implements GameItemIdentityReference
     }
     return entityManager
         .createQuery(
-            "SELECT DISTINCT g FROM GameItem g WHERE g.id IN :ids OR g.id IN"
-                + " (SELECT r.canonicalItem.id FROM GameItemRedirect r WHERE r.id IN :ids)",
+            // IN over a UNION is a key semi-join: no duplicate rows, so no DISTINCT sort.
+            "SELECT g FROM GameItem g WHERE g.id IN"
+                + " (SELECT l.id FROM GameItem l WHERE l.id IN :ids"
+                + " UNION SELECT r.canonicalItem.id FROM GameItemRedirect r WHERE r.id IN :ids)",
             GameItem.class)
         .setParameter("ids", canonicalIds)
         .getResultList();
