@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiItemDto;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -215,7 +216,11 @@ class GameItemStatWriterTest {
 
     boolean changed =
         writer.writeP4k(
-            item, Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0), List.of(shield), true);
+            item,
+            Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
+            Set.of(),
+            List.of(shield),
+            true);
 
     assertTrue(changed);
     assertEquals(3168.0, shield.getBaseValue());
@@ -229,7 +234,7 @@ class GameItemStatWriterTest {
     GameItemStat health =
         stored(BlueprintStatProperty.HEALTH_MAX_HEALTH, 210.0, GameItemStatSource.SCWIKI);
 
-    assertTrue(writer.writeP4k(item, Map.of(), List.of(shield, health), true));
+    assertTrue(writer.writeP4k(item, Map.of(), Set.of(), List.of(shield, health), true));
 
     verify(gameItemStatRepository).delete(shield);
     verify(gameItemStatRepository, never()).delete(health);
@@ -240,9 +245,21 @@ class GameItemStatWriterTest {
     GameItemStat shield =
         stored(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0, GameItemStatSource.P4K);
 
-    assertFalse(writer.writeP4k(item, Map.of(), List.of(shield), false));
+    assertFalse(writer.writeP4k(item, Map.of(), Set.of(), List.of(shield), false));
 
     verify(gameItemStatRepository, never()).delete(any());
+  }
+
+  @Test
+  void aP4kValueACompleteCatalogueLeavesUnstated_stays() {
+    GameItemStat damage = stored(BlueprintStatProperty.WEAPON_DAMAGE, 30.0, GameItemStatSource.P4K);
+
+    assertFalse(
+        writer.writeP4k(
+            item, Map.of(), Set.of(BlueprintStatProperty.WEAPON_DAMAGE), List.of(damage), true));
+
+    verify(gameItemStatRepository, never()).delete(any());
+    assertEquals(30.0, damage.getBaseValue());
   }
 
   @Test
@@ -252,7 +269,11 @@ class GameItemStatWriterTest {
 
     assertFalse(
         writer.writeP4k(
-            item, Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0), List.of(shield), true));
+            item,
+            Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
+            Set.of(),
+            List.of(shield),
+            true));
     verify(gameItemStatRepository, never()).save(any());
   }
 }

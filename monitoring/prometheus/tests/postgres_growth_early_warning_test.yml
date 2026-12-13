@@ -1,0 +1,104 @@
+rule_files:
+  - ../alerts/infrastructure.yml
+
+evaluation_interval: 5m
+
+tests:
+  - name: fires - a 15000-row table read at 1500 rows/s for over an hour, the Keycloak database ignored
+    interval: 5m
+    input_series:
+      - series: 'pg_stat_user_tables_seq_tup_read{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend",relname="game_item",schemaname="public"}'
+        values: "0+450000x30"
+      - series: 'pg_stat_user_tables_n_live_tup{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend",relname="game_item",schemaname="public"}'
+        values: "15000x30"
+      - series: 'pg_stat_user_tables_seq_tup_read{database="keycloak",datname="keycloak",instance="postgres-exporter-keycloak:9187",job="postgres-keycloak",relname="event_entity",schemaname="public"}'
+        values: "0+900000x30"
+      - series: 'pg_stat_user_tables_n_live_tup{database="keycloak",datname="keycloak",instance="postgres-exporter-keycloak:9187",job="postgres-keycloak",relname="event_entity",schemaname="public"}'
+        values: "50000x30"
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: PostgresTableSeqScanHeavy
+      - eval_time: 90m
+        alertname: PostgresTableSeqScanHeavy
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              database: basetool-backend
+              datname: basetool
+              instance: postgres-exporter-backend:9187
+              job: postgres-backend
+              relname: game_item
+              schemaname: public
+            exp_annotations:
+              summary: "PostgreSQL table read by sequential scans (public.game_item)"
+              description: "Sequential scans of public.game_item in basetool have read 1.5k rows/s for an hour, on a table of more than 2000 rows — a query on it likely lacks an index. Find the statement in pg_stat_statements and check its plan; the PostgreSQL dashboard's sequential-scan panel shows when it started."
+
+  - name: silent - the steady state, a per-minute full scan of game_item and a hot 270-row table
+    interval: 5m
+    input_series:
+      - series: 'pg_stat_user_tables_seq_tup_read{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend",relname="game_item",schemaname="public"}'
+        values: "0+73000x30"
+      - series: 'pg_stat_user_tables_n_live_tup{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend",relname="game_item",schemaname="public"}'
+        values: "14600x30"
+      - series: 'pg_stat_user_tables_seq_tup_read{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend",relname="refinery_order",schemaname="public"}'
+        values: "0+1500000x30"
+      - series: 'pg_stat_user_tables_n_live_tup{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend",relname="refinery_order",schemaname="public"}'
+        values: "270x30"
+    alert_rule_test:
+      - eval_time: 150m
+        alertname: PostgresTableSeqScanHeavy
+
+  - name: silent - a heavy scan that stops after twenty minutes
+    interval: 5m
+    input_series:
+      - series: 'pg_stat_user_tables_seq_tup_read{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend",relname="game_item",schemaname="public"}'
+        values: "0+3000000x4 12000000x26"
+      - series: 'pg_stat_user_tables_n_live_tup{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend",relname="game_item",schemaname="public"}'
+        values: "15000x30"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: PostgresTableSeqScanHeavy
+      - eval_time: 150m
+        alertname: PostgresTableSeqScanHeavy
+
+  - name: fires - the application database at 87.5 % of shared_buffers, the maintenance databases ignored
+    interval: 5m
+    input_series:
+      - series: 'pg_database_size_bytes{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "352321536x30"
+      - series: 'pg_database_size_bytes{database="basetool-backend",datname="postgres",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "7774735x30"
+      - series: 'pg_database_size_bytes{database="basetool-backend",datname="template1",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "7774735x30"
+      - series: 'pg_settings_shared_buffers_bytes{database="basetool-backend",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "402653184x30"
+      - series: 'pg_database_size_bytes{database="keycloak",datname="keycloak",instance="postgres-exporter-keycloak:9187",job="postgres-keycloak"}'
+        values: "402653184x30"
+      - series: 'pg_settings_shared_buffers_bytes{database="keycloak",instance="postgres-exporter-keycloak:9187",job="postgres-keycloak"}'
+        values: "134217728x30"
+    alert_rule_test:
+      - eval_time: 55m
+        alertname: PostgresDatabaseOutgrowsSharedBuffers
+      - eval_time: 65m
+        alertname: PostgresDatabaseOutgrowsSharedBuffers
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              database: basetool-backend
+              datname: basetool
+              instance: postgres-exporter-backend:9187
+              job: postgres-backend
+            exp_annotations:
+              summary: "PostgreSQL database above 80% of shared_buffers (basetool)"
+              description: "basetool on disk is 87.5% of shared_buffers — the fully-cached sizing of REQ-DATA-016 is running out. Find the growing tables, then decide between pruning data and raising shared_buffers together with the db-backend memory limit."
+
+  - name: silent - the application database at 285 MiB of 384 MiB
+    interval: 5m
+    input_series:
+      - series: 'pg_database_size_bytes{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "298844160x30"
+      - series: 'pg_settings_shared_buffers_bytes{database="basetool-backend",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "402653184x30"
+    alert_rule_test:
+      - eval_time: 150m
+        alertname: PostgresDatabaseOutgrowsSharedBuffers

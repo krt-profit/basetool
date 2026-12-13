@@ -27,6 +27,7 @@ import com.networknt.schema.InputFormat;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlayability;
@@ -71,7 +72,7 @@ class P4kCatalogueContractTest {
   void theFixtureHead_isALiveCatalogueOfVersion2() {
     P4kCatalogue catalogue = read(P4kTestCatalogues.fixtureBytes());
 
-    assertThat(catalogue.head().schemaVersion()).isEqualTo(2);
+    assertThat(catalogue.head().format()).isEqualTo(P4kCatalogueFormat.CATALOGUE_V2);
     assertThat(catalogue.head().source().channel()).isEqualTo("LIVE");
     assertThat(catalogue.head().build().changeNumber()).isEqualTo(P4kTestCatalogues.CHANGE_NUMBER);
   }

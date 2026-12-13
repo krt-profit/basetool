@@ -23,7 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -34,6 +36,15 @@ import tools.jackson.databind.json.JsonMapper;
 class P4kItemStatExtractorTest {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+  /** A gun whose only fire action is an electric-arc beam. */
+  private static final String ARC_GUN =
+      """
+      {"weapon":{"fireActions":[
+        {"kind":"SWeaponActionFireBeamParams","hitType":"ElectricArc",
+         "damagePerSecond":{"physical":0.0,"energy":18.0}}],
+       "ammo":null}}
+      """;
 
   private static Map<BlueprintStatProperty, Double> extract(String json) {
     return P4kItemStatExtractor.extract(MAPPER.readValue(json, P4kItemStats.class));
@@ -110,5 +121,71 @@ class P4kItemStatExtractorTest {
   void zeroAndAbsentValues_andNoStats_yieldNoEntry() {
     assertThat(extract("{\"shield\":{\"maxHealth\":0.0},\"health\":null}")).isEmpty();
     assertThat(P4kItemStatExtractor.extract(null)).isEmpty();
+  }
+
+  @Test
+  void aWeaponWhoseAmmunitionTheCatalogueLacks_leavesItsDamageUnstated_andTakesNoBeam() {
+    P4kItemStats stats = withGaps(stats(ARC_GUN), P4kStatGap.WEAPON_AMMO);
+
+    assertThat(P4kItemStatExtractor.extract(stats))
+        .doesNotContainKey(BlueprintStatProperty.WEAPON_DAMAGE);
+    assertThat(P4kItemStatExtractor.unstated(stats))
+        .containsExactly(BlueprintStatProperty.WEAPON_DAMAGE);
+  }
+
+  @Test
+  void aWeaponWithoutGap_takesItsBeam_andLeavesNothingUnstated() {
+    P4kItemStats stats = stats(ARC_GUN);
+
+    assertThat(P4kItemStatExtractor.extract(stats))
+        .containsEntry(BlueprintStatProperty.WEAPON_DAMAGE, 18.0);
+    assertThat(P4kItemStatExtractor.unstated(stats)).isEmpty();
+  }
+
+  @Test
+  void aGapWhosePropertyHasAValue_leavesNothingUnstated() {
+    P4kItemStats stats =
+        withGaps(
+            stats(
+                """
+                {"weapon":{"fireActions":[],"ammo":{"damage":{"energy":13.0}}}}
+                """),
+            P4kStatGap.WEAPON_AMMO);
+
+    assertThat(P4kItemStatExtractor.extract(stats))
+        .containsEntry(BlueprintStatProperty.WEAPON_DAMAGE, 13.0);
+    assertThat(P4kItemStatExtractor.unstated(stats)).isEmpty();
+  }
+
+  @Test
+  void aModifierWhoseValuesTheCatalogueLacks_leavesItsSalvageFieldsUnstated() {
+    P4kItemStats stats = withGaps(stats("{\"health\":40.0}"), P4kStatGap.WEAPON_MODIFIER);
+
+    assertThat(P4kItemStatExtractor.unstated(stats))
+        .containsExactlyInAnyOrder(
+            BlueprintStatProperty.HULL_SCRAPING_RADIUS,
+            BlueprintStatProperty.HULL_SCRAPING_SPEED,
+            BlueprintStatProperty.HULL_SCRAPING_EFFICIENCY);
+    assertThat(P4kItemStatExtractor.unstated(null)).isEmpty();
+  }
+
+  private static P4kItemStats stats(String json) {
+    return MAPPER.readValue(json, P4kItemStats.class);
+  }
+
+  private static P4kItemStats withGaps(P4kItemStats stats, P4kStatGap... gaps) {
+    return new P4kItemStats(
+        stats.health(),
+        stats.weapon(),
+        stats.shield(),
+        stats.quantumDrive(),
+        stats.powerPlant(),
+        stats.cooler(),
+        stats.armor(),
+        stats.clothing(),
+        stats.radar(),
+        stats.tractorBeam(),
+        stats.weaponModifier(),
+        Set.of(gaps));
   }
 }

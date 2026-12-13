@@ -1109,6 +1109,9 @@ The application database is **81 MB** with a **99.984 %** buffer cache hit ratio
 `shared_buffers`. It is resident in memory in its entirety. Every query is CPU work and none of it
 is I/O, and that single fact decides the server's tuning: storage-shaped settings are close to
 irrelevant here, while anything that adds CPU per query is paid in full, on every request.
+`PostgresDatabaseOutgrowsSharedBuffers` warns when the database passes 80 % of `shared_buffers`, and
+`PostgresTableSeqScanHeavy` when a table needs the index its size has so far made unnecessary
+(REQ-OBS-026).
 
 Three settings shipped at values that contradicted that, and are set explicitly on the `db-backend`
 `command:` line in `docker-compose.yml` — which `scripts/generate-quadlet.py` carries into the `Exec=`

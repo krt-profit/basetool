@@ -503,6 +503,33 @@ groups:
           summary: "PostgreSQL XID wraparound age critical ({{ $labels.datname }})"
           description: "The oldest un-frozen transaction-ID age for {{ $labels.datname }} exceeds 1.5 billion of the ~2.1 billion wraparound limit — autovacuum is not keeping up and PostgreSQL will refuse writes as it nears the limit. Investigate autovacuum and long-idle transactions urgently."
 
+      # 1000 rows/s is a full scan of a 15 000-row table every 15 s; tables under 2000 live rows
+      # are cheaper to scan than to index and never qualify.
+      - alert: PostgresTableSeqScanHeavy
+        expr: >-
+          rate(pg_stat_user_tables_seq_tup_read{database="basetool-backend"}[30m]) > 1000
+          and on (job, instance, datname, schemaname, relname)
+            pg_stat_user_tables_n_live_tup{database="basetool-backend"} > 2000
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "PostgreSQL table read by sequential scans ({{ $labels.schemaname }}.{{ $labels.relname }})"
+          description: "Sequential scans of {{ $labels.schemaname }}.{{ $labels.relname }} in {{ $labels.datname }} have read {{ $value | humanize }} rows/s for an hour, on a table of more than 2000 rows — a query on it likely lacks an index. Find the statement in pg_stat_statements and check its plan; the PostgreSQL dashboard's sequential-scan panel shows when it started."
+
+      - alert: PostgresDatabaseOutgrowsSharedBuffers
+        expr: >-
+          max by (job, instance, database, datname) (pg_database_size_bytes{database="basetool-backend", datname!~"template.*|postgres"})
+            / on (job, instance) group_left ()
+              pg_settings_shared_buffers_bytes{database="basetool-backend"}
+          > 0.8
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "PostgreSQL database above 80% of shared_buffers ({{ $labels.datname }})"
+          description: "{{ $labels.datname }} on disk is {{ $value | humanizePercentage }} of shared_buffers — the fully-cached sizing of REQ-DATA-016 is running out. Find the growing tables, then decide between pruning data and raising shared_buffers together with the db-backend memory limit."
+
       - alert: EdgeForceSslRedirectBroken
         expr: >-
           probe_success{job="blackbox-force-ssl"} == 0
