@@ -182,8 +182,8 @@ a drift between entity and column fails at start-up rather than at runtime. Seed
 common shapes of one: statement-count tests over the hot reads, Hibernate refusing a paged query it
 would have to page in memory, and a catalogue sweep that rejects any foreign key without a leading
 index. Every to-one association is `LAZY` (an ArchUnit rule refuses an eager one); a read fetches
-what it maps deliberately, and a cache holds the mapped record, never the entity
-(`REQ-DATA-003`, BE-PERF-11). The JSON columns are written and read by one Jackson 3 mapper the
+what it maps deliberately, a list load does not join the wide catalogue rows its lines repeat, and a
+cache holds the mapped record, never the entity (`REQ-DATA-003`, BE-PERF-11). The JSON columns are written and read by one Jackson 3 mapper the
 backend builds in code (`JsonColumnFormatConfig`), not by whichever mapper Hibernate finds on the
 class path; instants are stored as ISO-8601 strings (`REQ-DATA-049`, ADR-0417).
 
