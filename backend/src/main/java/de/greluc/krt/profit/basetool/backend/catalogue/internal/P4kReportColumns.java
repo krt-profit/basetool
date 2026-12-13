@@ -25,6 +25,9 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
  */
 final class P4kReportColumns {
 
+  /** The English name. */
+  static final String NAME = "name";
+
   /** The German name the P4K writes (REQ-P4K-023). */
   static final String NAME_DE = "name_de";
 

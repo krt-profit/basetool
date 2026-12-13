@@ -74,9 +74,6 @@ public class P4kCommodityReconciler {
   /** The {@code external_sync_report} aggregate of a commodity disagreement. */
   private static final String REPORT_AGGREGATE = "commodity";
 
-  /** The column of the name. */
-  private static final String NAME = "name";
-
   /** The column of the material type. */
   private static final String TYPE = "type";
 
@@ -352,7 +349,11 @@ public class P4kCommodityReconciler {
         refinements.refinedInto().getOrDefault(row, P4kSourced.absent());
     row.setP4kValueOrigins(
         row.getP4kValueOrigins()
-            .confirm(NAME, row.getName(), commodity.displayName(), commodity.displayNameOrigin())
+            .confirm(
+                P4kReportColumns.NAME,
+                row.getName(),
+                commodity.displayName(),
+                commodity.displayNameOrigin())
             .confirm(
                 P4kReportColumns.NAME_DE, row.getNameDe(), P4kFields.germanName(name), nameOrigin)
             .confirm(
@@ -470,7 +471,8 @@ public class P4kCommodityReconciler {
             .getReport()
             .review(P4kKind.COMMODITY, commodity, guid, P4kReviewReason.GUID_CONFLICT, row.getId());
       } else {
-        writer.leadKey(P4kRowKey.NAME, NAME, row, Material::getName, name, row::setName);
+        writer.leadKey(
+            P4kRowKey.NAME, P4kReportColumns.NAME, row, Material::getName, name, row::setName);
       }
     }
     MaterialCategory group = context.resourceGroup(commodity.typeGuid().value());

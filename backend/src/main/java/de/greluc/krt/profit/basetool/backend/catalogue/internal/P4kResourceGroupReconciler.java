@@ -63,9 +63,6 @@ public class P4kResourceGroupReconciler {
   private static final List<P4kReviewReason> SETTLED_REASONS =
       List.of(P4kReviewReason.GUID_CONFLICT);
 
-  /** The column of the English name. */
-  private static final String NAME = "name";
-
   private final MaterialCategoryRepository repository;
   private final MaterialRepository materialRepository;
   private final P4kRunResolvedCases resolvedCases;
@@ -164,7 +161,7 @@ public class P4kResourceGroupReconciler {
       @NotNull P4kResourceGroupNames names) {
     writer.leadKey(
         P4kRowKey.NAME,
-        NAME,
+        P4kReportColumns.NAME,
         row,
         MaterialCategory::getName,
         names.english(group).value(),
@@ -270,7 +267,7 @@ public class P4kResourceGroupReconciler {
     P4kSourced<String> parent = group.parentGuid();
     row.setP4kValueOrigins(
         row.getP4kValueOrigins()
-            .confirm(NAME, row.getName(), english.value(), english.origin())
+            .confirm(P4kReportColumns.NAME, row.getName(), english.value(), english.origin())
             .confirm(P4kReportColumns.NAME_DE, row.getNameDe(), german.value(), german.origin())
             .confirm(
                 P4kReportColumns.CLASS_NAME,

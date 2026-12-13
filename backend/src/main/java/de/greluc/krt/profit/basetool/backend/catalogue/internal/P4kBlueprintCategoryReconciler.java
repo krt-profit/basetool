@@ -42,9 +42,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class P4kBlueprintCategoryReconciler {
 
-  /** The column of the English name. */
-  private static final String NAME = "name";
-
   private final BlueprintCategoryRepository repository;
 
   /**
@@ -81,7 +78,12 @@ public class P4kBlueprintCategoryReconciler {
           category.className(),
           row::setClassName,
           Function.identity());
-      writer.lead(NAME, row.getName(), category.nameEn(), row::setName, Function.identity());
+      writer.lead(
+          P4kReportColumns.NAME,
+          row.getName(),
+          category.nameEn(),
+          row::setName,
+          Function.identity());
       writer.lead(
           P4kReportColumns.NAME_DE,
           row.getNameDe(),
@@ -143,7 +145,7 @@ public class P4kBlueprintCategoryReconciler {
                 row.getClassName(),
                 category.className(),
                 category.identityOrigin())
-            .confirm(NAME, row.getName(), category.nameEn(), name)
+            .confirm(P4kReportColumns.NAME, row.getName(), category.nameEn(), name)
             .confirm(
                 P4kReportColumns.NAME_DE,
                 row.getNameDe(),
