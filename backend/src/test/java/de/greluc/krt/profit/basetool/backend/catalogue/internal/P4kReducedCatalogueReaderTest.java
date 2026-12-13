@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -47,8 +48,8 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The format dispatcher and the head of the reduced catalogue: which reader a file goes to, and
- * which kinds a reduced export lists completely (REQ-P4K-001, REQ-P4K-003).
+ * The head of the reduced catalogue: which files it recognises, and which kinds a reduced export
+ * lists completely (REQ-P4K-001, REQ-P4K-003).
  */
 class P4kReducedCatalogueReaderTest {
 
@@ -66,16 +67,16 @@ class P4kReducedCatalogueReaderTest {
   /** The zeros of a padding array: 16 MiB of JSON, an array of eight million nodes as a tree. */
   private static final int PADDING_ELEMENTS = 8 * 1024 * 1024;
 
-  private final P4kCatalogueReaders readers = P4kTestCatalogues.readers();
+  private final P4kReducedCatalogueReader reader = P4kTestCatalogues.reader();
 
   @NotNull
   private P4kCatalogueHead head(@NotNull JsonNode root) {
-    return readers.readHead(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)));
+    return reader.readHead(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)));
   }
 
   @NotNull
   private P4kCatalogue read(@NotNull JsonNode root) {
-    return readers.read(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)), Long.MAX_VALUE);
+    return reader.read(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)), Long.MAX_VALUE);
   }
 
   /**
@@ -101,20 +102,14 @@ class P4kReducedCatalogueReaderTest {
   }
 
   @Test
-  void eachFormat_goesToItsReader() {
-    assertThat(head(P4kTestCatalogues.v2Tree()).format())
-        .isEqualTo(P4kCatalogueFormat.CATALOGUE_V2);
+  void aReducedExport_isRecognised_aVersion2CatalogueIsNot() {
+    ObjectNode version2 = MAPPER.createObjectNode().put("schemaVersion", 2);
+    version2.putObject("source").put("channel", "LIVE");
+    version2.putArray("items");
+
     assertThat(head(P4kTestCatalogues.reducedTree()).format())
         .isEqualTo(P4kCatalogueFormat.REDUCED_V1);
-  }
-
-  @Test
-  void anEnvelopeWhoseFormatIsNotItsFirstField_isNoCatalogue() {
-    ObjectNode root = P4kTestCatalogues.reducedTree();
-    JsonNode format = root.remove("format");
-    root.set("format", format);
-
-    assertThat(head(root).format()).isNull();
+    assertThat(head(version2).format()).isNull();
   }
 
   @Test
@@ -250,7 +245,7 @@ class P4kReducedCatalogueReaderTest {
   }
 
   private void drain(byte @NotNull [] content) throws IOException {
-    readers.drainCountingHeld(new ByteArrayInputStream(content), Long.MAX_VALUE);
+    reader.drainCountingHeld(new ByteArrayInputStream(content), Long.MAX_VALUE);
   }
 
   /**

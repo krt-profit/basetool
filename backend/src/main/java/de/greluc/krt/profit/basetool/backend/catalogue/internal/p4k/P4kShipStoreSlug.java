@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -31,7 +30,6 @@ import org.jetbrains.annotations.Nullable;
  * @param shipGuid the GUID of the mapped ship, {@code null} for a retired slug
  * @param retired whether the slug's ship no longer exists in the game data
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kShipStoreSlug(
     @Nullable String slug,
     @Nullable String className,

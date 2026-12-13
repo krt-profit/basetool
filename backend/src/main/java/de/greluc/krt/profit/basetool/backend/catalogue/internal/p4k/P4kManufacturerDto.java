@@ -19,11 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code manufacturers} in catalogue version 2.
+ * A manufacturer of the catalogue.
  *
  * @param guid the Record GUID
  * @param className the Record name, e.g. {@code ACAS}
@@ -32,7 +31,6 @@ import org.jetbrains.annotations.Nullable;
  * @param description the localised description, a game text
  * @param code the manufacturer code, e.g. {@code ACAS}
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kManufacturerDto(
     @Nullable String guid,
     @Nullable String className,

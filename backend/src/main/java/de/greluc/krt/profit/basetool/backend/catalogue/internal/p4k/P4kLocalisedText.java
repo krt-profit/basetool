@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -31,7 +30,6 @@ import org.jetbrains.annotations.Nullable;
  * @param en the English text
  * @param de the German text
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kLocalisedText(@Nullable String key, @Nullable String en, @Nullable String de) {
 
   /**

@@ -24,11 +24,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The parts of a version-2 catalogue the import holds in memory: the head, the five base kinds, the
- * starmap objects, the shops, the curated ship store slugs, the paints, the resource groups, the
- * resource types, the blueprint categories and the crafting records the blueprints refer to. The
- * loadouts are streamed in a pass of their own ({@link P4kCatalogueReader#readLoadouts}); every
- * other kind of the file is skipped while reading.
+ * The parts of a catalogue the import holds in memory: the head, the five base kinds, the starmap
+ * objects, the shops, the curated ship store slugs, the paints, the resource groups, the resource
+ * types, the blueprint categories and the crafting records the blueprints refer to. The loadouts
+ * are streamed in a pass of their own ({@link P4kCatalogueFormatReader#readLoadouts}); every other
+ * kind of the file is skipped while reading.
  *
  * @param head the head
  * @param manufacturers the manufacturers, empty when the file has none

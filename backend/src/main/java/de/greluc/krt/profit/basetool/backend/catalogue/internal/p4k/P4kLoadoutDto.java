@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
@@ -32,7 +31,6 @@ import org.jetbrains.annotations.Nullable;
  * @param issues the codes of what kept part of the Loadout from being read; empty when all was read
  * @param ports the top-level ports
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kLoadoutDto(
     @Nullable String entityGuid,
     @Nullable String entityKind,

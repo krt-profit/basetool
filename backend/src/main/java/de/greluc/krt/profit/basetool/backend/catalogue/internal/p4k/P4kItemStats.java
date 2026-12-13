@@ -19,17 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The {@code stats} of a catalogue item, bound to the fields the contract's table "From a gameplay
- * property to a stat field" names; every other field is skipped. Each value is the stored field in
- * the stored unit, {@code null} when the Archive does not state it.
+ * The stats of a catalogue item, the fields the contract's table "From a gameplay property to a
+ * stat field" names. Each value is the stored field in the stored unit, {@code null} when the
+ * Archive does not state it.
  *
  * @param health {@code SHealthComponentParams.Health}
  * @param weapon the weapon block
@@ -43,9 +41,8 @@ import org.jetbrains.annotations.Nullable;
  * @param tractorBeam the tractor beam block
  * @param weaponModifier the attachable weapon modifier block
  * @param gaps the stat sources the item has whose values the catalogue does not carry; {@code null}
- *     or empty for none, and always {@code null} in a version-2 catalogue
+ *     or empty for none
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kItemStats(
     @Nullable Double health,
     @Nullable Weapon weapon,
@@ -58,7 +55,7 @@ public record P4kItemStats(
     @Nullable Radar radar,
     @Nullable TractorBeam tractorBeam,
     @Nullable WeaponModifier weaponModifier,
-    @JsonIgnore @Nullable Set<P4kStatGap> gaps) {
+    @Nullable Set<P4kStatGap> gaps) {
 
   /**
    * Whether the catalogue lacks the values of one of the item's stat sources.
@@ -76,7 +73,6 @@ public record P4kItemStats(
    * @param fireActions the fire modes in stored order
    * @param ammo the ammunition the magazine links to
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Weapon(@Nullable List<FireAction> fireActions, @Nullable Ammo ammo) {}
 
   /**
@@ -87,7 +83,6 @@ public record P4kItemStats(
    *     {@code null}
    * @param damagePerSecond the beam's damage per second, the power of a mining laser
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record FireAction(
       @Nullable Double fireRate, @Nullable String hitType, @Nullable Damage damagePerSecond) {}
 
@@ -96,7 +91,6 @@ public record P4kItemStats(
    *
    * @param damage the damage of one projectile
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Ammo(@Nullable Damage damage) {}
 
   /**
@@ -109,7 +103,6 @@ public record P4kItemStats(
    * @param biochemical {@code DamageBiochemical}
    * @param stun {@code DamageStun}
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Damage(
       @Nullable Double physical,
       @Nullable Double energy,
@@ -123,7 +116,6 @@ public record P4kItemStats(
    *
    * @param maxHealth {@code MaxShieldHealth}
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Shield(@Nullable Double maxHealth) {}
 
   /**
@@ -132,7 +124,6 @@ public record P4kItemStats(
    * @param driveSpeed {@code params.driveSpeed}, metres per second
    * @param fuelRequirement {@code quantumFuelRequirement}
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record QuantumDrive(@Nullable Double driveSpeed, @Nullable Double fuelRequirement) {}
 
   /**
@@ -140,7 +131,6 @@ public record P4kItemStats(
    *
    * @param powerOutput the amount of the first {@code Power} generation flow
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record PowerPlant(@Nullable Double powerOutput) {}
 
   /**
@@ -148,7 +138,6 @@ public record P4kItemStats(
    *
    * @param coolingRate the amount of the first {@code Coolant} generation flow
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Cooler(@Nullable Double coolingRate) {}
 
   /**
@@ -156,7 +145,6 @@ public record P4kItemStats(
    *
    * @param damageResistance the linked {@code DamageResistanceMacro}, or {@code null}
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Armor(@Nullable DamageResistance damageResistance) {}
 
   /**
@@ -164,7 +152,6 @@ public record P4kItemStats(
    *
    * @param physical {@code PhysicalResistance}
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record DamageResistance(@Nullable Resistance physical) {}
 
   /**
@@ -172,7 +159,6 @@ public record P4kItemStats(
    *
    * @param multiplier the share of the damage that passes
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Resistance(@Nullable Double multiplier) {}
 
   /**
@@ -183,7 +169,6 @@ public record P4kItemStats(
    * @param radiationCapacity {@code RadiationResistance.MaximumRadiationCapacity}
    * @param radiationDissipationRate {@code RadiationResistance.RadiationDissipationRate}
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Clothing(
       @Nullable Double temperatureResistanceMin,
       @Nullable Double temperatureResistanceMax,
@@ -196,7 +181,6 @@ public record P4kItemStats(
    * @param aimAssistDistanceMin {@code aimAssist.distanceMinAssignment}, metres
    * @param aimAssistDistanceMax {@code aimAssist.distanceMaxAssignment}, metres
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Radar(
       @Nullable Double aimAssistDistanceMin, @Nullable Double aimAssistDistanceMax) {}
 
@@ -208,7 +192,6 @@ public record P4kItemStats(
    * @param fullStrengthDistance the full-strength distance, metres
    * @param maxVolume the maximum volume
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record TractorBeam(
       @Nullable Double maxForce,
       @Nullable Double maxDistance,
@@ -220,7 +203,6 @@ public record P4kItemStats(
    *
    * @param salvage the first {@code SSalvageModifier}, or {@code null}
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record WeaponModifier(@Nullable Salvage salvage) {}
 
   /**
@@ -230,7 +212,6 @@ public record P4kItemStats(
    * @param salvageSpeedMultiplier the scraper speed multiplier
    * @param extractionEfficiency the extraction efficiency, a fraction of one
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Salvage(
       @Nullable Double radiusMultiplier,
       @Nullable Double salvageSpeedMultiplier,
