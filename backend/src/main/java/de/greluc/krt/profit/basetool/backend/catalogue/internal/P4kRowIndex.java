@@ -41,8 +41,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * name, both ignoring case and surrounding blanks ({@code P4kMatchKeys}). A lookup answers what the
  * repository query of that key would answer on the rows' current values: an entry whose row has
  * since been given another key is skipped, and {@link #add} indexes a row under the keys it holds
- * after a write or on creation. A run reads the P4K GUID through {@link P4kImportContext#p4kUuid},
- * so a preview finds a row under the GUID it stamped.
+ * after a write or on creation. A run reads the P4K GUID through {@link P4kImportContext#p4kUuid}
+ * and the class name and name through {@link P4kImportContext#key}, so a preview finds a row under
+ * the GUID it stamped and the keys it wrote.
  *
  * @param <T> the row type
  */

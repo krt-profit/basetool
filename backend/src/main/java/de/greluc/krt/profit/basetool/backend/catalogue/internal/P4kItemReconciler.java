@@ -138,9 +138,15 @@ public class P4kItemReconciler {
     List<P4kItemDto> items = catalogue.items();
     List<GameItem> stored = gameItemRepository.findAll();
     Function<GameItem, UUID> p4kUuid = context.p4kUuids(P4kKind.ITEM);
+    Function<GameItem, String> className =
+        context.keys(P4kKind.ITEM, P4kRowKey.CLASS_NAME, GameItem::getClassName);
     P4kRowIndex<GameItem> rows =
         new P4kRowIndex<>(
-            stored, p4kUuid, GameItem::getExternalUuid, GameItem::getClassName, GameItem::getName);
+            stored,
+            p4kUuid,
+            GameItem::getExternalUuid,
+            className,
+            context.keys(P4kKind.ITEM, P4kRowKey.NAME, GameItem::getName));
     context.indexItemRows(rows);
     P4kRowMatcher<GameItem> matcher =
         new P4kRowMatcher<>(
@@ -152,7 +158,7 @@ public class P4kItemReconciler {
             rows::byClassName,
             rows::byName,
             row -> row.getSourceSystems() == GameItemSourceSystem.P4K,
-            P4kItemCoverage.of(items, stored, p4kUuid));
+            P4kItemCoverage.of(items, stored, p4kUuid, className));
     Set<UUID> obtainable = obtainable(catalogue);
     seededRetirement.retire(stored, items, obtainable, context);
     matcher.forEachMovesFirst(
@@ -293,9 +299,14 @@ public class P4kItemReconciler {
       @NotNull P4kItemValues values,
       @NotNull P4kImportContext context) {
     P4kRowWriter writer = new P4kRowWriter(context, P4kKind.ITEM, item);
-    writer.fill(
-        P4kReportColumns.CLASS_NAME, row.getClassName(), item.className(), row::setClassName);
-    writer.lead("name", row.getName(), values.name(), row::setName);
+    writer.fillKey(
+        P4kRowKey.CLASS_NAME,
+        P4kReportColumns.CLASS_NAME,
+        row,
+        GameItem::getClassName,
+        item.className(),
+        row::setClassName);
+    writer.leadKey(P4kRowKey.NAME, "name", row, GameItem::getName, values.name(), row::setName);
     writer.lead(
         "manufacturer_id",
         row.getManufacturer(),

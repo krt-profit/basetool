@@ -214,6 +214,10 @@ Job orders reach the exchange feed through a fingerprint of their carried read i
 worker recomputes from trigger-set dirty marks and a nightly window run ages out
 ([ADR-0406](../adr/0406-the-job-order-feed-moves-on-a-fingerprint-of-the-carried-read.md),
 [REQ-OXCH-003](../specs/orders-exchange.md#req-oxch-003--snapshot-and-feed-of-the-job-order-set)).
+That fingerprint and the P4K import's loadout tree digest are both the kernel's `CanonicalDigest`:
+one type-tagged encoding whose bytes never change, because each compares a fresh digest against
+one it stored
+([ADR-0447](../adr/0447-stored-change-digests-share-one-canonical-encoding-in-the-kernel.md)).
 
 Every table has exactly one owning module of the target cut, recorded in a table-ownership map that
 a test holds against the migrated schema; a trigger or native statement reaches another module's

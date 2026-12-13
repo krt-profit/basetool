@@ -35,7 +35,6 @@ import java.time.Instant;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -121,10 +120,10 @@ public final class P4kImportContext {
   private final Map<P4kKind, Map<UUID, P4kKeyedRow>> stamped = new EnumMap<>(P4kKind.class);
 
   /**
-   * The GUID a preview stamped onto each row it matched, per kind and keyed by row identity; an
-   * APPLY writes the GUID onto the row instead.
+   * The GUID, class name and name a preview gave each row; an APPLY writes them onto the row
+   * instead.
    */
-  private final Map<P4kKind, Map<P4kKeyedRow, UUID>> previewGuids = new EnumMap<>(P4kKind.class);
+  private final P4kPreviewKeys previewKeys = new P4kPreviewKeys();
 
   /** The row ids by P4K GUID the cross-kind references of the run read, per kind. */
   private final Map<P4kKind, P4kRowIds> rowIds = new EnumMap<>(P4kKind.class);
@@ -138,7 +137,7 @@ public final class P4kImportContext {
   /**
    * The run's claim on a manufacturer name (REQ-P4K-021).
    *
-   * @param rowId the row holding the name, {@code null} for a preview's seed, which creates no row
+   * @param rowId the row holding the name, {@code null} for a preview's seed, which saves no row
    */
   public record NameClaim(@Nullable UUID rowId) {}
 
@@ -289,7 +288,7 @@ public final class P4kImportContext {
       }
     }
     if (!apply) {
-      previewGuids.computeIfAbsent(kind, _ -> new IdentityHashMap<>()).put(row, guid);
+      previewKeys.stamp(kind, row, guid);
       return;
     }
     if (!Objects.equals(row.getP4kUuid(), guid)) {
@@ -310,7 +309,7 @@ public final class P4kImportContext {
    */
   @Nullable
   public UUID p4kUuid(@NotNull P4kKind kind, @NotNull P4kKeyedRow row) {
-    UUID previewed = apply ? null : previewGuids.getOrDefault(kind, Map.of()).get(row);
+    UUID previewed = apply ? null : previewKeys.stamped(kind, row);
     return previewed != null ? previewed : row.getP4kUuid();
   }
 
@@ -325,6 +324,64 @@ public final class P4kImportContext {
   @NotNull
   public <T extends P4kKeyedRow> Function<T, UUID> p4kUuids(@NotNull P4kKind kind) {
     return row -> p4kUuid(kind, row);
+  }
+
+  /**
+   * Records a class name or name the run writes onto a row: an APPLY has set it on the row, a
+   * preview keeps it for {@link #key}.
+   *
+   * @param kind the kind
+   * @param row the row
+   * @param key the key
+   * @param value the value written
+   */
+  public void writeKey(
+      @NotNull P4kKind kind,
+      @NotNull P4kKeyedRow row,
+      @NotNull P4kRowKey key,
+      @NotNull String value) {
+    if (!apply) {
+      previewKeys.write(kind, row, key, value);
+    }
+  }
+
+  /**
+   * Returns the class name or name a row holds within this run: the one {@link #writeKey} recorded
+   * in a preview, else the stored one. Every match step reads a row's class name and name here, so
+   * a preview, which writes neither onto a row, matches the later records of its run as the APPLY
+   * does (REQ-P4K-007).
+   *
+   * @param kind the kind
+   * @param row the row
+   * @param key the key
+   * @param stored reads the key off the row
+   * @param <T> the row type
+   * @return the value, or {@code null} when the row holds none
+   */
+  @Nullable
+  public <T extends P4kKeyedRow> String key(
+      @NotNull P4kKind kind,
+      @NotNull T row,
+      @NotNull P4kRowKey key,
+      @NotNull Function<T, String> stored) {
+    String previewed = apply ? null : previewKeys.written(kind, row, key);
+    return previewed != null ? previewed : stored.apply(row);
+  }
+
+  /**
+   * Returns the reader of a class name or name a row of a kind holds within this run, for the
+   * kind's row index and match rules.
+   *
+   * @param kind the kind
+   * @param key the key
+   * @param stored reads the key off the row
+   * @param <T> the row type
+   * @return reads the key as {@link #key} does
+   */
+  @NotNull
+  public <T extends P4kKeyedRow> Function<T, String> keys(
+      @NotNull P4kKind kind, @NotNull P4kRowKey key, @NotNull Function<T, String> stored) {
+    return row -> key(kind, row, key, stored);
   }
 
   /**
@@ -451,17 +508,17 @@ public final class P4kImportContext {
   }
 
   /**
-   * Indexes a matched manufacturer for the items and ships of the run.
+   * Indexes a matched or created manufacturer for the items and ships of the run.
    *
    * @param guid the manufacturer's GUID
-   * @param manufacturer the manufacturer
+   * @param manufacturer the manufacturer; a preview's created one is not saved and has no id
    */
   public void indexManufacturer(@NotNull UUID guid, @NotNull Manufacturer manufacturer) {
     manufacturerByGuid.put(guid, manufacturer);
   }
 
   /**
-   * Returns a manufacturer the run matched.
+   * Returns a manufacturer the run matched or created.
    *
    * @param guid the manufacturer's GUID text, or {@code null}
    * @return the manufacturer, or {@code null}

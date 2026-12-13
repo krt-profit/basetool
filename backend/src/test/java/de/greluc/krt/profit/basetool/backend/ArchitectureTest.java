@@ -509,6 +509,7 @@ class ArchitectureTest {
           NotificationParamsCodec.class,
           NotificationRetentionProperties.class,
           de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock.class,
+          de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest.class,
           OrgUnitContextualAuthority.class,
           OrgUnitLabels.class,
           Permissions.class,

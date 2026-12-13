@@ -66,9 +66,10 @@ public class P4kManufacturerReconciler {
       @NotNull List<P4kManufacturerDto> manufacturers, @NotNull P4kImportContext context) {
     List<Manufacturer> stored = manufacturerRepository.findAll();
     Function<Manufacturer, UUID> p4kUuid = context.p4kUuids(P4kKind.MANUFACTURER);
+    Function<Manufacturer, String> name =
+        context.keys(P4kKind.MANUFACTURER, P4kRowKey.NAME, Manufacturer::getName);
     P4kRowIndex<Manufacturer> rows =
-        new P4kRowIndex<>(
-            stored, p4kUuid, Manufacturer::getScwikiUuid, _ -> null, Manufacturer::getName);
+        new P4kRowIndex<>(stored, p4kUuid, Manufacturer::getScwikiUuid, _ -> null, name);
     context.indexManufacturerRows(rows);
     Set<UUID> aliasGuids = new HashSet<>();
     for (ManufacturerP4kAlias alias : p4kAliases.findLinkedAliases()) {
@@ -101,7 +102,7 @@ public class P4kManufacturerReconciler {
             _ -> List.of(),
             rows::byName,
             _ -> false,
-            new P4kManufacturerRules(families, stored, rows::byP4kUuid, p4kUuid));
+            new P4kManufacturerRules(families, stored, rows::byP4kUuid, p4kUuid, name));
     matcher.forEachMovesFirst(
         siblingsLast(manufacturers, families),
         stored,
@@ -222,8 +223,9 @@ public class P4kManufacturerReconciler {
   /**
    * Creates the held unmatched manufacturer an item or ship the run seeds references, on first use
    * (REQ-P4K-021), and indexes it so {@link P4kImportContext#manufacturer} returns it; a preview
-   * only reports the creation. A reference to a held sibling creates its brand, and the brand's
-   * held siblings resolve to the new row (REQ-P4K-058). A matched or unknown GUID changes nothing.
+   * builds the same row without saving it, so the later items and ships of its run resolve the
+   * brand as the APPLY's do. A reference to a held sibling creates its brand, and the brand's held
+   * siblings resolve to the new row (REQ-P4K-058). A matched or unknown GUID changes nothing.
    *
    * @param guid the referenced manufacturer GUID text, or {@code null}
    * @param context the run
@@ -247,10 +249,6 @@ public class P4kManufacturerReconciler {
     }
     context.getReport().added(P4kKind.MANUFACTURER, held);
     reportSiblings(brand, context.getReport()::covered);
-    if (!context.isApply()) {
-      context.claimManufacturerName(name, null);
-      return;
-    }
     Manufacturer row = new Manufacturer();
     row.setName(name);
     String code = stripped(held.code());
@@ -260,11 +258,11 @@ public class P4kManufacturerReconciler {
     row.setDescriptionDe(
         StringNormalization.blankToNull(P4kLocalisedText.deOf(held.description())));
     context.stamp(P4kKind.MANUFACTURER, held, row, parsed);
-    Manufacturer saved = manufacturerRepository.save(row);
-    context.claimManufacturerName(name, saved.getId());
-    context.manufacturerRows().add(saved);
-    context.indexManufacturer(parsed, saved);
-    brand.siblings().forEach(sibling -> context.indexManufacturer(sibling.guid(), saved));
+    Manufacturer created = context.isApply() ? manufacturerRepository.save(row) : row;
+    context.claimManufacturerName(name, created.getId());
+    context.manufacturerRows().add(created);
+    context.indexManufacturer(parsed, created);
+    brand.siblings().forEach(sibling -> context.indexManufacturer(sibling.guid(), created));
   }
 
   /**
@@ -393,7 +391,9 @@ public class P4kManufacturerReconciler {
       @NotNull P4kRowWriter writer,
       @NotNull P4kImportContext context) {
     String name = stripped(manufacturer.nameEn());
-    if (name == null || name.equals(row.getName())) {
+    if (name == null
+        || name.equals(
+            context.key(P4kKind.MANUFACTURER, row, P4kRowKey.NAME, Manufacturer::getName))) {
       return;
     }
     boolean held =
@@ -406,7 +406,7 @@ public class P4kManufacturerReconciler {
               P4kKind.MANUFACTURER, manufacturer, guid, P4kReviewReason.NAME_CONFLICT, row.getId());
       return;
     }
-    writer.lead("name", row.getName(), name, row::setName);
+    writer.leadKey(P4kRowKey.NAME, "name", row, Manufacturer::getName, name, row::setName);
     context.claimManufacturerName(name, row.getId());
   }
 

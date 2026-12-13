@@ -56,16 +56,22 @@ final class P4kShipCoverage implements P4kMatchRules<ShipType> {
   /** Reads the P4K GUID a ship type holds within the run. */
   @NotNull private final Function<ShipType, UUID> p4kUuid;
 
+  /** Reads the name a ship type holds within the run. */
+  @NotNull private final Function<ShipType, String> name;
+
   /**
    * Indexes the catalogue's ships.
    *
    * @param ships the catalogue's ships
    * @param p4kUuid reads the P4K GUID a ship type holds within the run
+   * @param name reads the name a ship type holds within the run
    * @return the coverage rule over them
    */
   @NotNull
   static P4kShipCoverage of(
-      @NotNull List<P4kShipDto> ships, @NotNull Function<ShipType, UUID> p4kUuid) {
+      @NotNull List<P4kShipDto> ships,
+      @NotNull Function<ShipType, UUID> p4kUuid,
+      @NotNull Function<ShipType, String> name) {
     Map<UUID, P4kShipDto> records = new HashMap<>();
     for (P4kShipDto ship : ships) {
       UUID guid = ship.parsedGuid();
@@ -73,7 +79,7 @@ final class P4kShipCoverage implements P4kMatchRules<ShipType> {
         records.putIfAbsent(guid, ship);
       }
     }
-    return new P4kShipCoverage(records, p4kUuid);
+    return new P4kShipCoverage(records, p4kUuid, name);
   }
 
   /**
@@ -88,7 +94,8 @@ final class P4kShipCoverage implements P4kMatchRules<ShipType> {
   public boolean covers(@NotNull UUID guid, @NotNull ShipType row) {
     P4kShipDto record = records.get(guid);
     if (record == null
-        || !Objects.equals(P4kMatchKeys.fold(record.nameEn()), P4kMatchKeys.fold(row.getName()))) {
+        || !Objects.equals(
+            P4kMatchKeys.fold(record.nameEn()), P4kMatchKeys.fold(name.apply(row)))) {
       return false;
     }
     UUID base = P4kGuids.parse(record.variantOf());

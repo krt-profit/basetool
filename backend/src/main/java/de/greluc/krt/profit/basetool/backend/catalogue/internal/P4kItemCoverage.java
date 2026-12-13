@@ -58,19 +58,24 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
   /** Reads the P4K GUID an item holds within the run. */
   @NotNull private final Function<GameItem, UUID> p4kUuid;
 
+  /** Reads the class name an item holds within the run. */
+  @NotNull private final Function<GameItem, String> className;
+
   /**
    * Indexes the catalogue's items and the GUIDs the stored items hold.
    *
    * @param items the catalogue's items
    * @param rows the stored items
    * @param p4kUuid reads the P4K GUID an item holds within the run
+   * @param className reads the class name an item holds within the run
    * @return the item rules over them
    */
   @NotNull
   static P4kItemCoverage of(
       @NotNull List<P4kItemDto> items,
       @NotNull Collection<GameItem> rows,
-      @NotNull Function<GameItem, UUID> p4kUuid) {
+      @NotNull Function<GameItem, UUID> p4kUuid,
+      @NotNull Function<GameItem, String> className) {
     Map<UUID, P4kItemDto> records = new HashMap<>();
     Map<String, List<P4kItemDto>> byClass = new HashMap<>();
     for (P4kItemDto item : items) {
@@ -78,9 +83,9 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
       if (guid != null) {
         records.putIfAbsent(guid, item);
       }
-      String className = P4kMatchKeys.fold(item.className());
-      if (className != null && !className.isEmpty()) {
-        byClass.computeIfAbsent(className, _ -> new ArrayList<>()).add(item);
+      String itemClass = P4kMatchKeys.fold(item.className());
+      if (itemClass != null && !itemClass.isEmpty()) {
+        byClass.computeIfAbsent(itemClass, _ -> new ArrayList<>()).add(item);
       }
     }
     Set<UUID> held = new HashSet<>();
@@ -89,7 +94,7 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
         held.add(row.getP4kUuid());
       }
     }
-    return new P4kItemCoverage(records, byClass, held, p4kUuid);
+    return new P4kItemCoverage(records, byClass, held, p4kUuid, className);
   }
 
   /**
@@ -181,9 +186,9 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
     if (byWiki != null) {
       return byWiki;
     }
-    String className = P4kMatchKeys.fold(row.getClassName());
+    String rowClass = P4kMatchKeys.fold(className.apply(row));
     List<P4kItemDto> sameClass =
-        className == null ? List.of() : byClass.getOrDefault(className, List.of());
+        rowClass == null ? List.of() : byClass.getOrDefault(rowClass, List.of());
     return sameClass.size() == 1 ? sameClass.getFirst() : null;
   }
 
@@ -194,11 +199,11 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
    * @param record a listed record
    * @return {@code true} when either fact is the record's
    */
-  private static boolean names(@NotNull GameItem row, @NotNull P4kItemDto record) {
-    String className = P4kMatchKeys.fold(row.getClassName());
+  private boolean names(@NotNull GameItem row, @NotNull P4kItemDto record) {
+    String rowClass = P4kMatchKeys.fold(className.apply(row));
     return Objects.equals(row.getExternalUuid(), record.parsedGuid())
-        || (className != null
-            && !className.isEmpty()
-            && className.equals(P4kMatchKeys.fold(record.className())));
+        || (rowClass != null
+            && !rowClass.isEmpty()
+            && rowClass.equals(P4kMatchKeys.fold(record.className())));
   }
 }
