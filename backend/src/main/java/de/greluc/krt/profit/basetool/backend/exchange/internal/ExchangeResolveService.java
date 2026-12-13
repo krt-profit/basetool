@@ -387,7 +387,7 @@ public class ExchangeResolveService {
   @NotNull
   private Catalog itemCatalog(@NotNull List<ExchangeItemRef> refs) {
     List<UUID> ids = present(refs, r -> parseUuid(r.bt()));
-    List<String> classNames = present(refs, r -> lower(r.scRecord()));
+    List<String> classNames = present(refs, r -> upper(r.scRecord()));
     List<UUID> guids = present(refs, ExchangeItemRef::scGuid);
     List<Integer> uexIds = present(refs, ExchangeItemRef::uexId);
     List<String> names = present(refs, r -> lower(r.name()));
@@ -792,6 +792,17 @@ public class ExchangeResolveService {
   @Nullable
   private static String lower(@Nullable String value) {
     return value == null ? null : value.toLowerCase(Locale.ROOT);
+  }
+
+  /**
+   * Upper-cases a text key, the case the item class-name index holds.
+   *
+   * @param value the text
+   * @return the upper-cased text, or {@code null} for {@code null}
+   */
+  @Nullable
+  private static String upper(@Nullable String value) {
+    return value == null ? null : value.toUpperCase(Locale.ROOT);
   }
 
   /**

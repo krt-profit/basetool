@@ -32,7 +32,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-/** Verifies that the indexes created by the Flyway migrations exist in the test database. */
+/**
+ * Verifies the indexes the Flyway migrations leave in the test database: the ones they create are
+ * present and the ones they drop are gone.
+ */
 @SpringBootTest
 class DatabaseIndexMigrationTest {
 
@@ -51,9 +54,8 @@ class DatabaseIndexMigrationTest {
     JdbcTemplate jdbc = new JdbcTemplate(dataSource);
 
     assertIndexExists(jdbc, "ship", "idx_ship_owner_id");
-    assertIndexExists(jdbc, "inventory_item", "idx_inventory_item_material_id");
+    assertIndexExists(jdbc, "inventory_item", "idx_inventory_item_location_id");
     assertIndexExists(jdbc, "mission", "idx_mission_name_trgm");
-    assertIndexExists(jdbc, "material", "idx_material_name_trgm");
     assertIndexExists(jdbc, "mission", "idx_mission_owner");
     assertIndexExists(jdbc, "personal_inventory_item", "idx_personal_inventory_item_owner_name");
     assertIndexExists(jdbc, "mission", "idx_mission_operation_id");
@@ -185,6 +187,85 @@ class DatabaseIndexMigrationTest {
         "idx_order_operation_account_holding",
         "(order_id, account_holding_id)");
     assertLoanerIndexes(jdbc);
+    assertCatalogueLookupIndexes(jdbc);
+  }
+
+  /**
+   * The indexes {@code V485} drops are gone, and the key of each redundant one still leads an index
+   * without a predicate on its table, so no lookup or foreign-key check loses its access path.
+   */
+  @Test
+  void redundantAndUnusableIndexesAreDropped() {
+    JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+    List<CoveredKey> redundant =
+        List.of(
+            new CoveredKey("idx_user_roles_user_id", "user_roles", "user_id"),
+            new CoveredKey("idx_mission_owning_org_unit_id", "mission", "owning_org_unit_id"),
+            new CoveredKey("idx_mission_managers_mission", "mission_managers", "mission_id"),
+            new CoveredKey(
+                "idx_mission_crew_participant_id", "mission_crew", "mission_participant_id"),
+            new CoveredKey(
+                "idx_mission_crew_job_types_crew_id", "mission_crew_job_types", "mission_crew_id"),
+            new CoveredKey("idx_inventory_item_material_id", "inventory_item", "material_id"),
+            new CoveredKey(
+                "idx_inv_job_order_alloc_item",
+                "inventory_item_job_order_allocation",
+                "inventory_item_id"),
+            new CoveredKey(
+                "idx_inv_mission_alloc_item",
+                "inventory_item_mission_allocation",
+                "inventory_item_id"),
+            new CoveredKey(
+                "idx_inv_donation_alloc_item",
+                "inventory_item_donation_allocation",
+                "inventory_item_id"),
+            new CoveredKey(
+                "idx_personal_inventory_item_owner", "personal_inventory_item", "owner_user_id"),
+            new CoveredKey("idx_personal_blueprint_owner", "personal_blueprint", "owner_user_id"),
+            new CoveredKey(
+                "idx_operation_payout_status_operation", "operation_payout_status", "operation_id"),
+            new CoveredKey(
+                "idx_job_order_money_commitment_order", "job_order_money_commitment", "order_id"),
+            new CoveredKey(
+                "idx_job_order_money_commitment_change_commitment",
+                "job_order_money_commitment_change",
+                "order_id, commitment_id"));
+    List<String> unusable =
+        List.of(
+            "idx_game_item_classification",
+            "idx_material_name_trgm",
+            "idx_blueprint_produced_item_guid",
+            "idx_material_exchange_offer_item_name",
+            "idx_material_exchange_request_item_name",
+            "idx_org_unit_kind");
+
+    for (CoveredKey covered : redundant) {
+      assertIndexAbsent(jdbc, covered.index());
+      assertKeyLeadsAnIndex(jdbc, covered.table(), covered.key());
+    }
+    for (String index : unusable) {
+      assertIndexAbsent(jdbc, index);
+    }
+  }
+
+  /**
+   * Pins the indexes of the catalogue's hot reads: the UEX game-version gauge, the stat-coverage
+   * gauge per source and the exchange's item lookup by display name.
+   *
+   * @param jdbc the template bound to the live Postgres test schema
+   */
+  private static void assertCatalogueLookupIndexes(JdbcTemplate jdbc) {
+    assertIndexDefContains(
+        jdbc,
+        "game_item",
+        "idx_game_item_uex_game_version_seen",
+        "(uex_game_version_seen)",
+        "where (uex_game_version_seen is not null)");
+    assertIndexDefContains(
+        jdbc, "game_item_stat", "idx_game_item_stat_source_item", "(source, game_item_id)");
+    assertIndexDefContains(jdbc, "game_item", "idx_game_item_name_lower", "(lower((name)::text))");
+    assertIndexDefContains(
+        jdbc, "game_item", "idx_game_item_class_name_upper", "(upper((class_name)::text))");
   }
 
   /**
@@ -265,4 +346,49 @@ class DatabaseIndexMigrationTest {
           .contains(fragment.toLowerCase(Locale.ROOT));
     }
   }
+
+  /**
+   * Asserts that no table of the test schema holds an index named {@code indexName}.
+   *
+   * @param jdbc the template bound to the live Postgres test schema
+   * @param indexName the dropped index
+   */
+  private static void assertIndexAbsent(JdbcTemplate jdbc, String indexName) {
+    assertThat(
+            jdbc.queryForList(
+                "SELECT tablename FROM pg_indexes WHERE indexname = ?", String.class, indexName))
+        .as("Expected index %s to be dropped", indexName)
+        .isEmpty();
+  }
+
+  /**
+   * Asserts that a B-tree index without a predicate on {@code table} starts with exactly the
+   * columns of {@code key}, so an equality lookup on that key still reads through an index.
+   *
+   * @param jdbc the template bound to the live Postgres test schema
+   * @param table the table owning the key
+   * @param key the leading columns, comma-separated as {@code pg_get_indexdef} prints them
+   */
+  private static void assertKeyLeadsAnIndex(JdbcTemplate jdbc, String table, String key) {
+    List<String> defs =
+        jdbc.queryForList(
+            "SELECT indexdef FROM pg_indexes WHERE tablename = ?", String.class, table);
+    assertThat(defs)
+        .as("Expected an index on %s led by (%s)", table, key)
+        .anyMatch(def -> {
+          String indexDef = def.toLowerCase(Locale.ROOT);
+          return !indexDef.contains(" where ")
+              && (indexDef.contains("using btree (" + key + ")")
+                  || indexDef.contains("using btree (" + key + ", "));
+        });
+  }
+
+  /**
+   * An index {@code V485} drops because another index of its table leads with the same key.
+   *
+   * @param index the dropped index
+   * @param table the table it was on
+   * @param key its columns, comma-separated as {@code pg_get_indexdef} prints them
+   */
+  private record CoveredKey(String index, String table, String key) {}
 }
