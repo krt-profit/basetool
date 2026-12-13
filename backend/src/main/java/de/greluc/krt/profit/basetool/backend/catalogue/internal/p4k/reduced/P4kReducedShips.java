@@ -55,9 +55,9 @@ final class P4kReducedShips {
    * The cargo facts of one ship.
    *
    * @param scu the cargo capacity in SCU
-   * @param gridsWithIssue the cargo grids the producer could not read
+   * @param complete whether the producer states the cargo total complete
    */
-  private record Cargo(@Nullable Double scu, @Nullable Integer gridsWithIssue) {}
+  private record Cargo(@Nullable Double scu, @Nullable Boolean complete) {}
 
   /**
    * What a ship row needs once every dataset is read.
@@ -82,7 +82,7 @@ final class P4kReducedShips {
             guid,
             new Cargo(
                 P4kReducedCells.number(facts.get("scu")),
-                P4kReducedCells.integer(facts.get("gridsWithIssue"))));
+                P4kReducedCells.bool(facts.get("scuComplete"))));
       }
       return;
     }
@@ -122,7 +122,7 @@ final class P4kReducedShips {
           size,
           vehicleKind,
           facts == null ? null : facts.scu(),
-          facts == null ? null : facts.gridsWithIssue(),
+          facts == null ? null : facts.complete(),
           insurance);
     });
   }

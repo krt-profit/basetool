@@ -1,6 +1,6 @@
 # ADR-0341 — The P4K catalogue leads a ship type's base data and ship types match by class name before name
 
-- **Status:** Accepted
+- **Status:** Accepted — Amendment 1 takes the cargo completeness from p4kx
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-031, REQ-P4K-032), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
@@ -70,3 +70,16 @@ resolves a `SHIP_TYPE` reference by `bt`, `scRecord` (`class_name`), `scGuid`, `
   with its own `ship_type` resolves to itself; the base is the fallback only.
 - **Take `cargoScu` whenever the catalogue has a number.** Rejected: above 0 grids with an issue
   the number is a lower bound and would understate the ship's cargo.
+
+## Amendment 1 (2026-12-13) — p4kx states whether the cargo total is complete
+
+The reduced Basetool catalogue of p4kx 0.5.1 (ADR-0446) states per ship whether its cargo
+total is complete: `projections.shipBaseFacts[].cargo.scuComplete`. On the LIVE Build of change
+13220821 it is `false` for 33 of 1,033 ships: 13 with a cargo grid p4kx could not read, and 20
+whose grids all read but whose loadout p4kx could not resolve, such as the Cyclone variants, the
+Nox, the Hornet F7A Mk1, the Centurion and the Spartan, at 0 or 1 SCU. A count of unreadable
+grids of 0 does not say that the total is complete. Decision 2 is replaced:
+
+2. **Cargo.** The P4K leads `cargoScu` only when the catalogue states the total complete
+   (`cargo.scuComplete` `true`). Otherwise, also when it says nothing, the stored value stays,
+   and a difference goes to `external_sync_report`.
