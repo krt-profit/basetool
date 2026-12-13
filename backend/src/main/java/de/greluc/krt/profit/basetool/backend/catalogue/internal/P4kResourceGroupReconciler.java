@@ -85,8 +85,9 @@ public class P4kResourceGroupReconciler {
             repository.findAll(),
             p4kUuid,
             _ -> null,
-            MaterialCategory::getClassName,
-            MaterialCategory::getName);
+            context.keys(
+                P4kKind.RESOURCE_GROUP, P4kRowKey.CLASS_NAME, MaterialCategory::getClassName),
+            context.keys(P4kKind.RESOURCE_GROUP, P4kRowKey.NAME, MaterialCategory::getName));
     P4kRowMatcher<MaterialCategory> matcher =
         new P4kRowMatcher<>(
             P4kKind.RESOURCE_GROUP,
@@ -154,19 +155,21 @@ public class P4kResourceGroupReconciler {
       @NotNull MaterialCategory row,
       @NotNull P4kResourceGroupDto group,
       @NotNull P4kResourceGroupNames names) {
-    writer.lead("name", row.getName(), names.english(group), row::setName, Function.identity());
+    writer.leadKey(
+        P4kRowKey.NAME, "name", row, MaterialCategory::getName, names.english(group), row::setName);
     writer.lead(
         P4kReportColumns.NAME_DE,
         row.getNameDe(),
         names.german(group),
         row::setNameDe,
         Function.identity());
-    writer.lead(
+    writer.leadKey(
+        P4kRowKey.CLASS_NAME,
         P4kReportColumns.CLASS_NAME,
-        row.getClassName(),
+        row,
+        MaterialCategory::getClassName,
         group.className(),
-        row::setClassName,
-        Function.identity());
+        row::setClassName);
   }
 
   /**

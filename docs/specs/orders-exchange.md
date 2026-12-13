@@ -211,9 +211,9 @@ read of REQ-OXCH-002.
 - Each page counts one `snapshot` read for its client (REQ-OBS-025).
 
 **The fingerprint.** Every job order carries the fingerprint of its member-independent exchange
-read in `exchange_job_order_fingerprint`: the SHA-256 of a canonical encoding of the projection
-`JobOrderExchangeReads` serves alike to the fingerprint and to the client read (ADR-0406). The
-projection holds:
+read in `exchange_job_order_fingerprint`: the kernel's canonical digest (`CanonicalDigest`, the
+SHA-256 of a type-tagged encoding, ADR-0447) of the projection `JobOrderExchangeReads` serves alike
+to the fingerprint and to the client read (ADR-0406). The projection holds:
 
 - the header: `id`, `number`, `kind`, `status`, `priority` (empty while terminal), `createdAt`, the
   requesting and the responsible unit by id, the actively supporting units by id, `comment`, the
@@ -330,6 +330,9 @@ alerts, and the window run's job are REQ-OBS-025.
 
 - [x] Every carried field moves the fingerprint, and one state gives one fingerprint whatever the
   list order (`JobOrderFingerprintsTest`).
+- [x] The fingerprints of fixed MATERIAL, ITEM and aUEC reads keep their stored bytes
+  (`JobOrderFingerprintsTest`), and every type tag of the encoding is spelled out byte by byte
+  (`CanonicalDigestTest`).
 - [x] The projection carries the header, the versions, active support and assignees by id and each
   kind's progress as the web shows it, with no contact on aUEC; a claim that leaves `open`
   unchanged or a contact change on an aUEC order leaves it equal
@@ -376,13 +379,13 @@ alerts, and the window run's job are REQ-OBS-025.
   (`ExchangeJobOrderFeedTest`).
 
 **Enforced by:** `JobOrderExchangeReads`, `JobOrderExchangeReadProjection` (job orders) ·
-`JobOrderFingerprints`, `JobOrderFingerprintRecomputation`, `JobOrderFingerprintTask`,
+`CanonicalDigest` (kernel) · `JobOrderFingerprintRecomputation`, `JobOrderFingerprintTask`,
 `ExchangeJobOrderMarkRepository`, `ExchangeJobOrderFingerprintRepository`, `ExchangeJobOrderReadService`,
 `ExchangeFeedReader#jobOrderChanges`, `ExchangeChangeRepository#findAnnouncedJobOrders`,
 `ExchangeJobOrderController`, `JobOrderWindowRun`, `JobOrderWindowTask` (exchange) ·
 `ExchangeJobOrderController` (gateway) · V445, V447, V449 · **Related:** REQ-XCH-013,
 REQ-ORDERS-054, REQ-ORDERS-055, REQ-OXCH-001, REQ-OXCH-002, REQ-OXCH-009, REQ-OXCH-010,
-REQ-OBS-025 · ADR-0224, ADR-0406, ADR-0407 · **Issues:** #3615, #3618, #3643, #3644, #3645, #3649
+REQ-OBS-025 · ADR-0224, ADR-0406, ADR-0407, ADR-0447 · **Issues:** #3615, #3618, #3643, #3644, #3645, #3649
 
 ### REQ-OXCH-004 — Create options and the create of an aUEC order
 

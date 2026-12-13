@@ -46,7 +46,8 @@ class P4kShipCoverageTest {
               ship(NPC, NAME, "ai", BASE),
               ship(LONE_NPC, "Anvil HM6 Centurion", "ai", null),
               ship(UNCLEAR, NAME, null, null)),
-          ShipType::getP4kUuid);
+          ShipType::getP4kUuid,
+          ShipType::getName);
 
   @Test
   void aVariantIsCoveredByTheShipTypeOfItsGroupBaseOfTheSameName() {
