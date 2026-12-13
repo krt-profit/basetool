@@ -69,6 +69,13 @@ public final class CatalogueMetricNames {
       "basetool.catalogue.concept.overrides.contradicted";
 
   /**
+   * Untagged gauge {@code basetool_catalogue_storage_place_proposals_open}: the storage-place
+   * proposals no admin has confirmed or dismissed yet (REQ-P4K-085).
+   */
+  public static final String CATALOGUE_STORAGE_PLACE_PROPOSALS_OPEN =
+      "basetool.catalogue.storage.place.proposals.open";
+
+  /**
    * Gauge {@code basetool_loaner_matrix_flags} — tag {@code kind}: the states of the loaner matrix
    * the page „Loaner-Matrix" flags, such as {@link #LOANER_FLAG_MAPPING_RESTING} (REQ-HANGAR-027).
    */

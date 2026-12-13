@@ -45,6 +45,10 @@ const STUBS = {
     '/js/kernel/toast.js': [
         'function showFrontendErrorToast(m) { __ui.errors.push(m); }',
         'function showFrontendSuccessToast(m) { __ui.successes.push(m); }',
+        'function showKrtConfirm(title, message, confirm) {',
+        '  __ui.confirms.push({ title, message, confirm });',
+        '  return Promise.resolve(__ui.confirmAnswer);',
+        '}',
     ].join('\n'),
     '/js/kernel/krt-modal.js':
         'const krtModal = { open(id) { __ui.opened.push(id); }, close(id) { __ui.closed.push(id); } };',
@@ -52,7 +56,7 @@ const STUBS = {
         'const krtFetch = {',
         '  get(url, opts) { return __net.read(url, opts || {}); },',
         '  getJson(url, opts) { return __net.read(url, opts || {}); },',
-        '  write(opts) { __net.writes.push(opts); return Promise.resolve({ ok: false }); },',
+        '  write(opts) { __net.writes.push(opts); return Promise.resolve(__net.writeResult || { ok: false }); },',
         '};',
     ].join('\n'),
     '/js/kernel/krt-html.js': [
@@ -90,6 +94,14 @@ const LINK_ADMIN_AS_IMPORTED = [
     '  return picker;',
     '};',
 ].join('\n');
+
+/**
+ * The starmap page's stand-ins: the shared helpers, and the transport their reader calls, which the
+ * real link-admin module would bring into the page's graph.
+ */
+const STARMAP_STUBS = {
+    '/js/catalogue/catalogue-link-admin.js': `${LINK_ADMIN_AS_IMPORTED}\n${STUBS['/js/kernel/krt-fetch.js']}`,
+};
 
 /** A fake element with the properties the page modules read and write. */
 class FakeElement {
@@ -151,7 +163,16 @@ class FakeForm extends FakeElement {
  * @param {Record<string, string>} [extraStubs] further modules to replace, keyed by path
  */
 function load(entry, elements, read = () => new Promise(() => {}), extraStubs = {}) {
-    const ui = { errors: [], successes: [], opened: [], closed: [], pickers: [], linkChanges: [] };
+    const ui = {
+        errors: [],
+        successes: [],
+        opened: [],
+        closed: [],
+        pickers: [],
+        linkChanges: [],
+        confirms: [],
+        confirmAnswer: true,
+    };
     const net = { read, writes: [] };
     const live = { sections: [] };
     const context = vm.createContext({
@@ -291,6 +312,195 @@ await test('the storage cell shows the registration, its noteworthy flags and th
         'an unregistered object leaves the cell empty',
     );
 });
+
+/**
+ * Loads the starmap page with the proposal list wired to a section seam whose writes the test
+ * answers, and records every read of the transport.
+ *
+ * @param {{ ok: boolean }} writeResult what each write of the seam answers
+ */
+function proposalPage(writeResult = { ok: true }) {
+    const reads = [];
+    const writes = [];
+    const created = [];
+    const elements = {
+        'starmap-proposals': new FakeElement('starmap-proposals'),
+        'starmap-proposals-empty': new FakeElement('starmap-proposals-empty'),
+    };
+    const page = load(
+        'catalogue/starmap.js',
+        elements,
+        (url) => {
+            reads.push(url);
+            return new Promise(() => {});
+        },
+        STARMAP_STUBS,
+    );
+    page.fn('bindProposals')({
+        sections: {
+            write(opts) {
+                writes.push(opts);
+                return Promise.resolve(writeResult);
+            },
+        },
+        createPlace(p) {
+            created.push(p);
+        },
+    });
+    return { page, reads, writes, created, elements };
+}
+
+/** Lets the confirm, the write and their continuations settle. */
+function settled() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+const PROPOSAL = {
+    id: 'o-7',
+    className: 'rest_stop',
+    name: 'Rest Stop',
+    nameDe: 'Rastplatz',
+    type: 'Outpost',
+    starSystem: 'stanton',
+    storage: { slots: 1, visibleToPlayer: true, lawful: true, impoundLocation: false },
+    sharedBy: [
+        { id: 'o-8', className: 'apron', name: 'Apron', nameDe: 'Vorfeld' },
+        { id: 'o-9', className: 'bay', name: null, nameDe: null },
+    ],
+};
+
+await test('a proposal row names its object, its registration, the objects sharing it and both actions', async () => {
+    const { page } = proposalPage();
+    const row = rendered(page.fn('proposalRow')(PROPOSAL));
+    assert.match(row, /data-proposal-id="o-7"/);
+    assert.match(row, /cell-title">Rest Stop</);
+    assert.match(row, /chip--info">storageRegistered</);
+    assert.match(row, /cell-sub">proposalSharedBy: Apron, bay</);
+    assert.match(row, /data-proposal-create>storageCreate</);
+    assert.match(row, /btn-quiet-danger btn-xs" data-proposal-dismiss>proposalDismiss</);
+
+    const alone = rendered(page.fn('proposalRow')({ ...PROPOSAL, sharedBy: [] }));
+    assert.doesNotMatch(alone, /proposalSharedBy/, 'a proposal nobody shares names no sharer');
+});
+
+await test('the proposal list renders its page and shows the empty state only without proposals', async () => {
+    const answers = [
+        { content: [PROPOSAL], page: 0, totalPages: 1 },
+        { content: [], page: 0, totalPages: 0 },
+    ];
+    const elements = {
+        'starmap-proposals': new FakeElement('starmap-proposals'),
+        'starmap-proposals-empty': new FakeElement('starmap-proposals-empty'),
+    };
+    const reads = [];
+    const page = load(
+        'catalogue/starmap.js',
+        elements,
+        (url) => {
+            reads.push(url);
+            return Promise.resolve(answers.shift());
+        },
+        STARMAP_STUBS,
+    );
+
+    page.fn('loadProposals')(0);
+    await settled();
+    assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
+    assert.equal(elements['starmap-proposals-empty'].hidden, true);
+    assert.equal(elements['starmap-proposals'].markup.length, 1);
+    assert.equal(elements['starmap-proposals'].attributes['aria-busy'], 'false');
+
+    page.fn('reloadProposals')();
+    await settled();
+    assert.equal(elements['starmap-proposals-empty'].hidden, false);
+    assert.deepEqual(elements['starmap-proposals'].markup, []);
+});
+
+await test('a confirmed dismissal posts once, toasts and reloads the proposals', async () => {
+    const { page, reads, writes } = proposalPage({ ok: true });
+    const button = new FakeElement('dismiss');
+
+    page.fn('dismissProposal')(PROPOSAL, button);
+    await settled();
+
+    assert.equal(page.ui.confirms.length, 1);
+    assert.equal(page.ui.confirms[0].message, 'proposalDismissText', 'the final warning is asked');
+    assert.equal(page.ui.confirms[0].confirm, 'proposalDismissConfirm');
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].method, 'POST');
+    assert.equal(writes[0].url, '/admin/starmap/storage-proposals/o-7/dismissal');
+    assert.equal(writes[0].submitter, button);
+    assert.deepEqual(page.ui.successes, ['toastDismissed']);
+    assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
+});
+
+await test('a cancelled dismissal sends nothing', async () => {
+    const { page, writes } = proposalPage();
+    page.ui.confirmAnswer = false;
+
+    page.fn('dismissProposal')(PROPOSAL, new FakeElement('dismiss'));
+    await settled();
+
+    assert.equal(page.ui.confirms.length, 1);
+    assert.deepEqual(writes, []);
+});
+
+await test('a proposal settled meanwhile reloads the list with the conflict toast', async () => {
+    const { page, reads, writes } = proposalPage({ ok: false });
+
+    page.fn('dismissProposal')(PROPOSAL, new FakeElement('dismiss'));
+    await settled();
+    assert.deepEqual(page.ui.successes, [], 'a refused dismissal is not reported as done');
+    assert.deepEqual(reads, []);
+
+    assert.equal(writes[0].onConflict(), true, 'the conflict replaces the generic confirm');
+    assert.deepEqual(page.ui.errors, ['conflict']);
+    assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
+});
+
+for (const [list, subject] of [
+    ['the proposal list', PROPOSAL],
+    [
+        'the object list',
+        { id: 'o-7', className: 'rest_stop', name: 'Rest Stop', nameDe: 'Rastplatz' },
+    ],
+]) {
+    await test(`a place created from ${list} reloads the proposals, so its proposal leaves`, async () => {
+        const name = new FakeInput('starmap-storage-name');
+        const elements = {
+            'starmap-storage-form': new FakeForm('starmap-storage-form', [name]),
+            'starmap-storage-object': new FakeElement('starmap-storage-object'),
+            'starmap-storage-name': name,
+        };
+        const reads = [];
+        const page = load(
+            'catalogue/starmap.js',
+            elements,
+            (url) => {
+                reads.push(url);
+                return new Promise(() => {});
+            },
+            STARMAP_STUBS,
+        );
+
+        page.fn('openStorageDialog')(subject);
+        assert.equal(name.value, '', 'the admin types the curated name');
+        assert.equal(elements['starmap-storage-object'].textContent, 'Rest Stop');
+        assert.deepEqual(page.ui.opened, ['starmap-storage-modal']);
+
+        name.value = ' Lager Rastplatz ';
+        page.net.writeResult = { ok: true, body: { id: 'loc-1' } };
+        page.fn('onStorageSubmit')({ preventDefault() {} });
+        await settled();
+
+        assert.equal(page.net.writes.length, 1);
+        assert.equal(page.net.writes[0].url, '/admin/starmap/objects/o-7/storage-place');
+        assert.equal(page.net.writes[0].payload.name, 'Lager Rastplatz');
+        assert.deepEqual(page.ui.successes, ['toastStorage']);
+        assert.deepEqual(page.ui.closed, ['starmap-storage-modal']);
+        assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
+    });
+}
 
 /**
  * A read the test settles by hand.

@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapLinkRequest
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectAdminDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStoragePlaceRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
@@ -51,12 +52,13 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * JSON proxy of the {@code /admin/starmap} page (REQ-P4K-034…038): the page reads both lists and
- * swaps every changed row in place through {@code krtFetch}. A backend refusal of a write, a stale
- * version or link included, is relayed as {@code application/problem+json} with its status.
+ * JSON proxy of the {@code /admin/starmap} page (REQ-P4K-034…038, REQ-P4K-085): the page reads its
+ * lists and swaps every changed row in place through {@code krtFetch}. A backend refusal of a
+ * write, a stale version or link included, is relayed as {@code application/problem+json} with its
+ * status.
  *
- * <p>Every successful write evicts {@link CacheDomain#LOCATION}, whose rows carry the P4K names and
- * storage places the write can change.
+ * <p>Every successful write that can change a location evicts {@link CacheDomain#LOCATION}, whose
+ * rows carry the P4K names and storage places; a dismissed proposal changes none.
  */
 @RestController
 @RequestMapping("/admin/starmap")
@@ -65,7 +67,7 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
 public class AdminStarmapController {
 
-  /** The page size of both lists and of the link picker. */
+  /** The page size of every list and of the link picker. */
   private static final int PAGE_SIZE = 25;
 
   /** Relays the starmap reads and writes. */
@@ -199,6 +201,38 @@ public class AdminStarmapController {
           StarmapPlaceLinkDto updated = starmapClient.changeLink(kind, id, request);
           cacheEviction.evict(CacheDomain.LOCATION);
           return ResponseEntity.ok(updated);
+        });
+  }
+
+  /**
+   * Lists one page of the open storage-place proposals.
+   *
+   * @param page zero-based page index
+   * @return the page of proposals
+   */
+  @GetMapping("/storage-proposals")
+  @Nullable
+  public PageResponse<StarmapStorageProposalDto> storageProposals(
+      @RequestParam(defaultValue = "0") int page) {
+    return withBackendStatus(() -> starmapClient.storageProposals(page, PAGE_SIZE));
+  }
+
+  /**
+   * Dismisses a storage-place proposal for good; a proposal dismissed, confirmed or withdrawn
+   * meanwhile is relayed as the backend's {@code 409}.
+   *
+   * @param id the starmap object the proposal is on
+   * @return {@code 204}, or the backend's refusal
+   */
+  @PostMapping("/storage-proposals/{id}/dismissal")
+  @NotNull
+  public ResponseEntity<Object> dismissStorageProposal(@PathVariable("id") @NotNull UUID id) {
+    return relay(
+        log,
+        "starmap storage proposal dismissal",
+        () -> {
+          starmapClient.dismissStorageProposal(id);
+          return ResponseEntity.noContent().build();
         });
   }
 }

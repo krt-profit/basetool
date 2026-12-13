@@ -27,11 +27,67 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** Reads and stores the P4K starmap objects (REQ-P4K-034). */
 public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UUID> {
+
+  /**
+   * The objects a storage place could be proposed on (REQ-P4K-085), visible or not: a registration
+   * of their own that players see and that holds no impounded goods, no other object's storage in
+   * use, no storage place, no city or space station linked to them, and no dismissal.
+   */
+  String STORAGE_PROPOSAL_CANDIDATES =
+      """
+      SELECT o.* FROM starmap_object o
+      WHERE o.storage_slots IS NOT NULL
+        AND o.storage_inventory_id IS NULL
+        AND o.storage_visible_to_player IS NOT FALSE
+        AND o.storage_impound_location IS NOT TRUE
+        AND NOT EXISTS (SELECT 1 FROM location l WHERE l.starmap_object_id = o.id)
+        AND NOT EXISTS (SELECT 1 FROM city c WHERE c.starmap_object_id = o.id)
+        AND NOT EXISTS (SELECT 1 FROM space_station s WHERE s.starmap_object_id = o.id)
+        AND NOT EXISTS (
+          SELECT 1 FROM starmap_storage_proposal_dismissal d WHERE d.starmap_object_id = o.id)
+      """;
+
+  /**
+   * Reads every object a storage place could be proposed on; the caller applies the visibility rule
+   * (REQ-P4K-038).
+   *
+   * @return the candidates, visible or not
+   */
+  @Query(value = STORAGE_PROPOSAL_CANDIDATES, nativeQuery = true)
+  List<StarmapObject> findStorageProposalCandidates();
+
+  /**
+   * Whether a storage place could be proposed on an object, visibility aside.
+   *
+   * @param id the object
+   * @return {@code true} when the object is one of {@link #findStorageProposalCandidates()}
+   */
+  @Query(
+      value = "SELECT EXISTS (" + STORAGE_PROPOSAL_CANDIDATES + " AND o.id = :id)",
+      nativeQuery = true)
+  boolean isStorageProposalCandidate(@Param("id") UUID id);
+
+  /**
+   * Records an admin's final dismissal of the storage-place proposal on an object (REQ-P4K-085).
+   *
+   * @param id the object
+   * @return {@code 1} when this call recorded it, {@code 0} when it was recorded already
+   */
+  @Modifying
+  @Query(
+      value =
+          """
+          INSERT INTO starmap_storage_proposal_dismissal (starmap_object_id) VALUES (:id)
+          ON CONFLICT (starmap_object_id) DO NOTHING
+          """,
+      nativeQuery = true)
+  int dismissStorageProposal(@Param("id") UUID id);
 
   /**
    * Finds an object by its P4K GUID.
@@ -48,6 +104,14 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
    * @return the objects found
    */
   List<StarmapObject> findByIdIn(Collection<UUID> ids);
+
+  /**
+   * Finds the objects whose storage one of a set of objects holds (REQ-P4K-083).
+   *
+   * @param inventoryIds the objects holding the storage
+   * @return the objects that use their storage
+   */
+  List<StarmapObject> findByStorageInventoryIdIn(Collection<UUID> inventoryIds);
 
   /**
    * Reads the P4K names of the starmap objects a set of locations is linked to: the place's own

@@ -659,7 +659,10 @@ The coverage list holds the **Katalog** area
     `starmapObjectId` and `previousStarmapObjectId`); `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`
     (subject the starmap object, label its class name, `visibility=VISIBLE|HIDDEN|RULE`); and
     `CATALOGUE_STORAGE_PLACE_CREATED` when an admin creates a storage place on a starmap object
-    (subject the location, details `starmapObjectId` and `hidden`);
+    (subject the location, details `starmapObjectId` and `hidden`), and
+    `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` when an admin dismisses a storage-place
+    proposal for good (subject the starmap object, label its class name, details `guid`,
+    REQ-P4K-085);
   - the shops ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md), REQ-P4K-043):
     `CATALOGUE_SHOP_LINK_SET`, `CATALOGUE_SHOP_LINK_CLEARED` and `CATALOGUE_SHOP_LINK_RELEASED` when
     an admin links, unlinks or hands back to the import the UEX terminal link of a shop (subject the

@@ -244,6 +244,8 @@ with the player storage the game registers for each object (`P4kReducedStorage`,
 `P4kStarmapLinker` links the nine UEX location tables to it through `StarmapPlaceRows`, each row as
 `StarmapLinkRun` and `StarmapCandidates` decide (REQ-P4K-060 names the rows that open no case), and
 `StarmapAdminService` serves the admin's visibility overrides and manual links (REQ-P4K-034…038).
+`StarmapStorageProposals` lists the storage places those registrations propose and records an
+admin's final dismissal; an admin confirms one by creating the place (REQ-P4K-085, ADR-0448).
 `GameItemAdminService` serves the admin's hide of a game item as not obtainable, a state of its own
 that the item pickers and `SelectableGameItems` read beside the P4K retirement (REQ-P4K-048,
 ADR-0373). `OfferedShipTypes` is the one rule which ship types the pickers offer (a P4K GUID, neither

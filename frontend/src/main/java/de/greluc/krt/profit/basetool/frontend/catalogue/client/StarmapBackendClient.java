@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapLinkRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectAdminDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
@@ -34,8 +35,9 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 
 /**
- * Typed backend client of the admin starmap (REQ-P4K-034…038): the starmap objects and their
- * visibility, the links of the UEX location rows, and a storage place created on an object.
+ * Typed backend client of the admin starmap (REQ-P4K-034…038, REQ-P4K-085): the starmap objects and
+ * their visibility, the links of the UEX location rows, the storage-place proposals, and a storage
+ * place created on an object.
  */
 @Service
 @RequiredArgsConstructor
@@ -49,6 +51,9 @@ public class StarmapBackendClient {
 
   private static final ParameterizedTypeReference<PageResponse<StarmapPlaceLinkDto>> PLACE_PAGE =
       new ParameterizedTypeReference<>() {};
+
+  private static final ParameterizedTypeReference<PageResponse<StarmapStorageProposalDto>>
+      PROPOSAL_PAGE = new ParameterizedTypeReference<>() {};
 
   private final BackendApiClient backendApiClient;
 
@@ -129,6 +134,29 @@ public class StarmapBackendClient {
       @NotNull String kind, @NotNull UUID id, @NotNull StarmapLinkRequest request) {
     return backendApiClient.put(
         BASE + "/places/{kind}/{id}/link", request, StarmapPlaceLinkDto.class, kind, id);
+  }
+
+  /**
+   * Reads one page of the open storage-place proposals, ordered by star system and name.
+   *
+   * @param page zero-based page index
+   * @param size page size
+   * @return the page, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public PageResponse<StarmapStorageProposalDto> storageProposals(int page, int size) {
+    QueryTemplate uri =
+        new QueryTemplate(BASE + "/storage-proposals").param("page", page).param("size", size);
+    return backendApiClient.get(uri.template(), PROPOSAL_PAGE, uri.variables());
+  }
+
+  /**
+   * Dismisses a storage-place proposal for good.
+   *
+   * @param objectId the starmap object the proposal is on
+   */
+  public void dismissStorageProposal(@NotNull UUID objectId) {
+    backendApiClient.post(BASE + "/storage-proposals/{id}/dismissal", null, Void.class, objectId);
   }
 
   /**
