@@ -39,8 +39,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class IdentityReferencesPrimaryKeyLookupTest {
 
-  /** Rows each fixture adds beyond its own, so a full read exceeds every bound below. */
-  private static final int FILLER_ROWS = 20;
+  /**
+   * Rows each fixture adds to the entity table and to its redirect table. At this size the planner
+   * chooses primary-key lookups, and a full read exceeds every bound below.
+   */
+  private static final int FILLER_ROWS = 500;
 
   /** Each requested id costs at most one entry from the id branch and one from the outer read. */
   private static final int ROWS_READ_PER_ID = 2;
@@ -69,7 +72,7 @@ class IdentityReferencesPrimaryKeyLookupTest {
 
   @Test
   void gameItemBatchLookupReadsThroughThePrimaryKey() {
-    filler(this::gameItem);
+    largeTables(this::gameItem, "game_item", "game_item_redirect");
     UUID live = gameItem();
     UUID survivor = gameItem();
     UUID retired = UUID.randomUUID();
@@ -84,7 +87,7 @@ class IdentityReferencesPrimaryKeyLookupTest {
 
   @Test
   void materialBatchLookupReadsThroughThePrimaryKey() {
-    filler(this::material);
+    largeTables(this::material, "material", "material_redirect");
     UUID live = material();
     UUID survivor = material();
     UUID retired = UUID.randomUUID();
@@ -99,7 +102,7 @@ class IdentityReferencesPrimaryKeyLookupTest {
 
   @Test
   void shipTypeBatchLookupReadsThroughThePrimaryKey() {
-    filler(this::shipType);
+    largeTables(this::shipType, "ship_type", "ship_type_redirect");
     UUID live = shipType();
     UUID survivor = shipType();
     UUID retired = UUID.randomUUID();
@@ -115,7 +118,7 @@ class IdentityReferencesPrimaryKeyLookupTest {
 
   @Test
   void gameItemSingleLookupResolvesARetiredIdThroughThePrimaryKey() {
-    filler(this::gameItem);
+    largeTables(this::gameItem, "game_item", "game_item_redirect");
     UUID survivor = gameItem();
     UUID retired = UUID.randomUUID();
     redirect("game_item_redirect", retired, survivor);
@@ -130,7 +133,7 @@ class IdentityReferencesPrimaryKeyLookupTest {
 
   @Test
   void shipTypeSingleLookupResolvesARetiredIdThroughThePrimaryKey() {
-    filler(this::shipType);
+    largeTables(this::shipType, "ship_type", "ship_type_redirect");
     UUID survivor = shipType();
     UUID retired = UUID.randomUUID();
     redirect("ship_type_redirect", retired, survivor);
@@ -189,10 +192,17 @@ class IdentityReferencesPrimaryKeyLookupTest {
     return value;
   }
 
-  private static void filler(Supplier<UUID> row) {
+  /**
+   * Fills the entity and its redirect table with {@link #FILLER_ROWS} rows each and analyzes both,
+   * so the planner costs the lookup on table statistics of a populated catalogue. On the near-empty
+   * statistics of a fresh test database it prefers a merge join that walks the whole primary key.
+   */
+  private void largeTables(Supplier<UUID> row, String table, String redirectTable) {
     for (int index = 0; index < FILLER_ROWS; index++) {
-      row.get();
+      redirect(redirectTable, UUID.randomUUID(), row.get());
     }
+    jdbc.execute("ANALYZE " + table);
+    jdbc.execute("ANALYZE " + redirectTable);
   }
 
   private UUID gameItem() {

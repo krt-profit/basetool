@@ -67,8 +67,8 @@ public class ShipTypeIdentityReferencesImpl implements ShipTypeIdentityReference
     }
     return entityManager
         .createQuery(
-            // One IN over a UNION keeps the primary-key lookup; an OR with the sub-select scans.
-            "SELECT DISTINCT s FROM ShipType s WHERE s.id IN"
+            // IN over a UNION is a key semi-join: no duplicate rows, so no DISTINCT sort.
+            "SELECT s FROM ShipType s WHERE s.id IN"
                 + " (SELECT l.id FROM ShipType l WHERE l.id IN :ids"
                 + " UNION SELECT r.canonicalShipType.id FROM ShipTypeRedirect r"
                 + " WHERE r.id IN :ids)",
