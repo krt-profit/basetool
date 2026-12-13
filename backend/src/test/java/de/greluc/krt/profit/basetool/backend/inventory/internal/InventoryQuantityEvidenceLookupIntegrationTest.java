@@ -48,6 +48,9 @@ class InventoryQuantityEvidenceLookupIntegrationTest {
   private static final String PROVENANCE_INDEX = "idx_inventory_item_quantity_provenance";
   private static final String PRIMARY_KEY = "inventory_item_pkey";
 
+  /** Rows that make a full read of the table cost more than any index probe of the lookup. */
+  private static final int FILLER_ROWS = 2000;
+
   @Autowired private InventoryItemRepository rows;
   @Autowired private UserRepository users;
   @Autowired private JdbcTemplate jdbc;
@@ -76,6 +79,32 @@ class InventoryQuantityEvidenceLookupIntegrationTest {
         "evidence-" + material);
     location = UUID.randomUUID();
     TestPlaces.insertLocation(jdbc, location, "evidence-" + location);
+    populatedTable();
+  }
+
+  /**
+   * Fills {@code inventory_item} with {@link #FILLER_ROWS} rows of the fixture's holder and
+   * analyzes it, so the planner costs the lookup on the statistics of a populated table. On the
+   * near-empty statistics of a fresh test database it prefers a full primary-key scan to every
+   * index probe.
+   */
+  private void populatedTable() {
+    jdbc.update(
+        """
+        INSERT INTO inventory_item (id, user_id, material_id, location_id, quality, amount,
+                                    personal, stolen, quantity_provenance)
+        SELECT gen_random_uuid(), ?, ?, ?, g % 1000, 3, true, false,
+               CASE g % 10
+                 WHEN 0 THEN '[]'::jsonb
+                 WHEN 1 THEN jsonb_build_array(jsonb_build_object(
+                   'journalReference', gen_random_uuid()::text, 'fromQuanta', 0, 'toQuanta', 3000))
+                 ELSE jsonb_build_array(jsonb_build_object(
+                   'origin', gen_random_uuid()::text, 'fromQuanta', 0, 'toQuanta', 3000))
+               END
+        FROM generate_series(1, ?) g
+        """,
+        holder, material, location, FILLER_ROWS);
+    jdbc.execute("ANALYZE inventory_item");
   }
 
   @Test
