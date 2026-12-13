@@ -8342,6 +8342,7 @@
                 .cell-actions,
                 .cell-block,
                 .stack-line-end,
+                :empty,
                 :has(> :is(div, p, ul, ol, table, form, .meter, [role='progressbar']))
             ):has(~ td:not(.cell-status, .cell-actions, .cell-block, :empty))::after {
             content: '\00b7';
