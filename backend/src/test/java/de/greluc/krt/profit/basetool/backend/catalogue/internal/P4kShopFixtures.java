@@ -28,10 +28,10 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The shops of the trimmed LIVE fixture (REQ-P4K-042…044) and ways to vary them. The fixture holds
- * four real shops: a Pyro rest-stop bar without a place or an item list, Cubby Blast and Dumper's
- * Depot of Area 18 with their item lists cut to the fixture's items, and the TDD commodity exchange
- * of New Babbage without an item list.
+ * The shops of the trimmed reduced LIVE fixture (REQ-P4K-042…044) and ways to vary them. The
+ * fixture holds four real shops: a Pyro rest-stop bar without a place or an item list, Cubby Blast
+ * and Dumper's Depot of Area 18 with their item lists cut to the fixture's items, and the TDD
+ * commodity exchange of New Babbage without an item list.
  */
 final class P4kShopFixtures {
 
@@ -56,29 +56,41 @@ final class P4kShopFixtures {
   /**
    * Returns the shops array of a tree.
    *
-   * @param root the root
-   * @return {@code shops}
+   * @param root the envelope
+   * @return the rows of {@code shops}
    */
   @NotNull
   static ArrayNode shops(@NotNull ObjectNode root) {
-    return (ArrayNode) root.get("shops");
+    return P4kReducedRecords.rows(root, P4kReducedRecords.SHOPS);
   }
 
   /**
    * Finds a shop of a tree by its registry name.
    *
-   * @param root the root
+   * @param root the envelope
    * @param registryName the registry name
    * @return the shop record
    */
   @NotNull
   static ObjectNode shop(@NotNull ObjectNode root, @NotNull String registryName) {
-    for (JsonNode node : shops(root)) {
-      if (registryName.equals(node.get("registryName").asString())) {
-        return (ObjectNode) node;
-      }
+    return P4kReducedRecords.row(root, P4kReducedRecords.SHOPS, "registryName", registryName);
+  }
+
+  /**
+   * Returns the item list of a shop of a tree.
+   *
+   * @param root the envelope
+   * @param registryName the registry name
+   * @return the mutable list of item GUIDs
+   * @throws IllegalArgumentException when the shop has no known item list
+   */
+  @NotNull
+  static ArrayNode itemGuids(@NotNull ObjectNode root, @NotNull String registryName) {
+    JsonNode list = P4kReducedRecords.value(shop(root, registryName).get("itemGuids"));
+    if (list == null || !list.isArray()) {
+      throw new IllegalArgumentException("No item list of shop " + registryName);
     }
-    throw new IllegalArgumentException("No shop " + registryName);
+    return (ArrayNode) list;
   }
 
   /**
@@ -90,11 +102,16 @@ final class P4kShopFixtures {
    */
   @NotNull
   static UUID guid(@NotNull ObjectNode root, @NotNull String registryName) {
-    return P4kShopDto.guidOf(shop(root, registryName).get("key").asString());
+    String key = P4kReducedRecords.text(shop(root, registryName), "key");
+    if (key == null) {
+      throw new IllegalArgumentException("No key of shop " + registryName);
+    }
+    return P4kShopDto.guidOf(key);
   }
 
   /**
-   * Builds a shop record at a starmap object, with an unknown item list.
+   * Builds a shop record at a starmap object, with an unknown item list, in the plain values the
+   * reader takes for sourced cells.
    *
    * @param key the key
    * @param registryName the registry name
@@ -109,9 +126,7 @@ final class P4kShopFixtures {
     node.put("system", "krtstanton");
     node.put("entityName", registryName);
     node.put("registryName", registryName);
-    node.putNull("defaultValue");
     node.putArray("containers").add("OOC_Krtstanton");
-    node.putNull("body");
     node.putNull("location");
     if (place == null) {
       node.putNull("starmapObjectGuid");

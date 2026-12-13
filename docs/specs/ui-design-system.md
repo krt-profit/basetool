@@ -868,8 +868,8 @@ a geometric check had no rule for:
 - **A separator stays with what it separates.** The `·` between the cells of a stacked table row
   sits in the gap after a cell, positioned against the cell rather than flowing as text, so it can
   never begin a line or wrap away on its own; a cell that holds a block (a progress bar, a list), an
-  empty cell and a `.cell-block` cell take no separator, and neither does a cell whose next cell
-  starts a new line (`stack-line-end`, measured on the page and again whenever a stacked table
+  empty cell and a `.cell-block` cell take no separator, and neither does a cell whose next
+  non-empty cell starts a new line (`stack-line-end`, measured on the page and again whenever a stacked table
   changes size, such as when a web font arrives after the rows). A page that loads its rows after the
   document (the profit calculation, both starmap lists and the run, report, review and group lists
   of the P4K import) marks each result region

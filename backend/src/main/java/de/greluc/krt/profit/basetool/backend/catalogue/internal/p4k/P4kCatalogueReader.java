@@ -185,17 +185,20 @@ public class P4kCatalogueReader implements P4kCatalogueFormatReader {
 
   /**
    * Reads the content to its end without binding a record, counting the bytes the fields {@link
-   * #read} holds span.
+   * #read} holds span; the loadouts are skipped unmeasured.
    *
    * @param in the decompressed catalogue
    * @param heldLimitBytes the most bytes of catalogue JSON the held fields may span together
+   * @param loadoutRows not applied: the version-2 catalogue's loadout rows are not measured
    * @throws IOException when the stream cannot be read
    * @throws P4kCatalogueFormatException when the content is not catalogue JSON
    * @throws P4kContentTooLargeException when the content passes the decompressed limit or the held
    *     fields pass {@code heldLimitBytes}
    */
   @Override
-  public void drainCountingHeld(@NotNull InputStream in, long heldLimitBytes) throws IOException {
+  public void drain(
+      @NotNull InputStream in, long heldLimitBytes, @NotNull P4kStreamedRowLimit loadoutRows)
+      throws IOException {
     try (JsonParser parser = P4kJsonStreams.openObject(objectMapper, in)) {
       P4kHeldBudget budget = new P4kHeldBudget(heldLimitBytes);
       while (parser.nextToken() == JsonToken.PROPERTY_NAME) {

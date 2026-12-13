@@ -22,8 +22,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -62,15 +60,12 @@ final class P4kCommodityFixtures {
       @NotNull String name,
       @NotNull UUID subtype,
       @Nullable UUID group) {
-    ObjectNode copy = P4kTestCatalogues.record(root, "commodities", BORASE).deepCopy();
-    copy.put("guid", guid.toString());
-    copy.put("className", className);
-    ((ObjectNode) copy.get("name")).put("en", name);
+    ObjectNode copy = P4kReducedRecords.copyCommodity(root, BORASE, guid, className);
+    P4kReducedRecords.translate(root, copy, "name", "en", name);
     copy.put("subtypeGuid", subtype.toString());
     if (group != null) {
       copy.put("typeGuid", group.toString());
     }
-    ((ArrayNode) root.get("commodities")).add(copy);
   }
 
   /**
@@ -104,16 +99,31 @@ final class P4kCommodityFixtures {
       @NotNull String className,
       @Nullable String name,
       @Nullable String nameDe) {
-    ObjectNode group = ((ArrayNode) root.get("resourceGroups")).addObject();
-    group.put("guid", guid.toString());
-    group.put("className", className);
-    group.put("recordPath", DATABASE);
-    name(group, name, nameDe);
-    group.putNull("parentGuid");
+    resourceGroup(root, guid, className, name, nameDe, null);
   }
 
   /**
-   * Adds a resource type, creating the {@code resourceTypes} kind the fixture lacks.
+   * Adds a resource group under a parent group.
+   *
+   * @param root the catalogue tree
+   * @param guid the GUID
+   * @param className the class name
+   * @param name the English name, or {@code null} for the placeholder name
+   * @param nameDe the German name, or {@code null}
+   * @param parent the parent group's GUID, or {@code null} for a top-level group
+   */
+  static void resourceGroup(
+      @NotNull ObjectNode root,
+      @NotNull UUID guid,
+      @NotNull String className,
+      @Nullable String name,
+      @Nullable String nameDe,
+      @Nullable UUID parent) {
+    P4kReducedRecords.addResourceGroup(root, guid, className, DATABASE, name, nameDe, parent);
+  }
+
+  /**
+   * Adds a resource type.
    *
    * @param root the catalogue tree
    * @param guid the GUID
@@ -127,31 +137,7 @@ final class P4kCommodityFixtures {
       @NotNull String className,
       @NotNull String name,
       @Nullable UUID group) {
-    JsonNode kind = root.get("resourceTypes");
-    ArrayNode types = kind == null ? root.putArray("resourceTypes") : (ArrayNode) kind;
-    ObjectNode type = types.addObject();
-    type.put("guid", guid.toString());
-    type.put("className", className);
-    type.put("recordPath", DATABASE);
-    name(type, name, null);
-    ArrayNode groups = type.putArray("groupGuids");
-    if (group != null) {
-      groups.add(group.toString());
-    }
-  }
-
-  /**
-   * Writes a localised name; an absent English name is the placeholder key.
-   *
-   * @param record the record
-   * @param name the English name, or {@code null}
-   * @param nameDe the German name, or {@code null}
-   */
-  private static void name(
-      @NotNull ObjectNode record, @Nullable String name, @Nullable String nameDe) {
-    ObjectNode text = record.putObject("name");
-    text.put("key", name == null ? "@LOC_PLACEHOLDER" : "@test_" + name.replace(' ', '_'));
-    text.put("en", name);
-    text.put("de", nameDe);
+    UUID[] groups = group == null ? new UUID[0] : new UUID[] {group};
+    P4kReducedRecords.addResourceType(root, guid, className, DATABASE, name, groups);
   }
 }

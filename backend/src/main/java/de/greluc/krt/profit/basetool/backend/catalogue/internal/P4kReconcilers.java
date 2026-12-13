@@ -87,7 +87,12 @@ class P4kReconcilers {
       shipRepairs.forEach(repair -> repair.finish(context.getNow()));
     }
     if (!catalogue.starmapObjects().isEmpty()) {
-      starmapLinker.link(starmapReconciler.reconcile(catalogue.starmapObjects(), context), context);
+      starmapLinker.link(
+          starmapReconciler.reconcile(
+              catalogue.starmapObjects(),
+              catalogue.head().isComplete(P4kCatalogue.STORAGE_REGISTRATIONS),
+              context),
+          context);
     }
     if (!catalogue.shops().isEmpty()) {
       shopLinker.link(

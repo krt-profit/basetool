@@ -74,6 +74,12 @@ public record P4kCatalogue(
   public static final String LOADOUTS = "loadouts";
 
   /**
+   * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
+   * the reduced catalogue states.
+   */
+  public static final String STORAGE_REGISTRATIONS = "storageRegistrations";
+
+  /**
    * Copies every list.
    *
    * @param head the head

@@ -114,7 +114,7 @@ class P4kStampedRowVisibilityTest {
     ShipType gone = fixtures.knownShip(UUID.randomUUID());
     gone.setUexVehicleId(987_656);
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kSweepFixtures.listOnly(root, "ships", P4kTestCatalogues.PLAYER_SHIP, listed);
+    P4kSweepFixtures.listOnlyShips(root, P4kTestCatalogues.PLAYER_SHIP, listed);
 
     P4kImportResultDto result =
         new P4kImportRuns(importService, jobRepository).apply(P4kTestCatalogues.bytes(root), false);

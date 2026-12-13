@@ -51,9 +51,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The admin side of the starmap (REQ-P4K-034…038, ADR-0345): lists the objects with their
- * visibility, sets or clears an object's visibility override, lists the UEX location rows with
- * their links, and sets, clears or releases a link by hand. Every mutation records one {@code
- * CATALOGUE} audit event (REQ-P4K-046) and pokes the admin room's {@code starmap} section.
+ * visibility and storage registration (REQ-P4K-083), sets or clears an object's visibility
+ * override, lists the UEX location rows with their links, and sets, clears or releases a link by
+ * hand. Every mutation records one {@code CATALOGUE} audit event (REQ-P4K-046) and pokes the admin
+ * room's {@code starmap} section.
  */
 @Service
 @RequiredArgsConstructor
@@ -68,7 +69,7 @@ public class StarmapAdminService {
   private final CatalogueAdminLiveSync adminLiveSync;
 
   /**
-   * Pages the starmap objects, each with its visibility and storage place.
+   * Pages the starmap objects, each with its visibility, storage place and storage registration.
    *
    * @param starSystem the star system folder to show, or {@code null} for all
    * @param type the type to show, or {@code null} for all
@@ -90,7 +91,8 @@ public class StarmapAdminService {
             pageable);
     Set<String> liveSystems = visibility.liveSystems();
     Map<UUID, UUID> places = storagePlaces(page.getContent());
-    return page.map(o -> toDto(o, liveSystems, places.get(o.getId())));
+    Map<UUID, StarmapObject> inventories = storageInventories(page.getContent());
+    return page.map(o -> toDto(o, liveSystems, places.get(o.getId()), inventoryOf(o, inventories)));
   }
 
   /**
@@ -124,7 +126,11 @@ public class StarmapAdminService {
       adminLiveSync.starmapChanged();
     }
     List<StarmapObject> one = List.of(object);
-    return toDto(object, visibility.liveSystems(), storagePlaces(one).get(object.getId()));
+    return toDto(
+        object,
+        visibility.liveSystems(),
+        storagePlaces(one).get(object.getId()),
+        inventoryOf(object, storageInventories(one)));
   }
 
   /**
@@ -275,6 +281,36 @@ public class StarmapAdminService {
   }
 
   /**
+   * Reads the objects whose storage a set of objects uses (REQ-P4K-083).
+   *
+   * @param objects the objects
+   * @return the storage inventories by id
+   */
+  @NotNull
+  private Map<UUID, StarmapObject> storageInventories(@NotNull List<StarmapObject> objects) {
+    return objectsById(
+        objects.stream()
+            .map(StarmapObject::getStorageInventoryId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .toList());
+  }
+
+  /**
+   * Picks the object whose storage an object uses.
+   *
+   * @param object the object
+   * @param inventories the storage inventories by id
+   * @return the storage inventory, or {@code null} when the object uses none
+   */
+  @Nullable
+  private static StarmapObject inventoryOf(
+      @NotNull StarmapObject object, @NotNull Map<UUID, StarmapObject> inventories) {
+    UUID inventoryId = object.getStorageInventoryId();
+    return inventoryId == null ? null : inventories.get(inventoryId);
+  }
+
+  /**
    * Reads the objects a page of rows links to.
    *
    * @param rows the rows
@@ -282,8 +318,18 @@ public class StarmapAdminService {
    */
   @NotNull
   private Map<UUID, StarmapObject> linkedObjects(@NotNull List<StarmapPlaceRow> rows) {
-    List<UUID> ids =
-        rows.stream().map(StarmapPlaceRow::starmapObjectId).filter(Objects::nonNull).toList();
+    return objectsById(
+        rows.stream().map(StarmapPlaceRow::starmapObjectId).filter(Objects::nonNull).toList());
+  }
+
+  /**
+   * Reads a set of objects in one query.
+   *
+   * @param ids the object ids
+   * @return the objects by id
+   */
+  @NotNull
+  private Map<UUID, StarmapObject> objectsById(@NotNull List<UUID> ids) {
     return ids.isEmpty()
         ? Map.of()
         : objectRepository.findByIdIn(ids).stream()
@@ -296,11 +342,16 @@ public class StarmapAdminService {
    * @param o the object
    * @param liveSystems the live star systems
    * @param storagePlaceId the storage place on it, or {@code null}
+   * @param inventory the object whose storage it uses, or {@code null}
    * @return its DTO
    */
   @NotNull
   private static StarmapObjectAdminDto toDto(
-      @NotNull StarmapObject o, @NotNull Set<String> liveSystems, @Nullable UUID storagePlaceId) {
+      @NotNull StarmapObject o,
+      @NotNull Set<String> liveSystems,
+      @Nullable UUID storagePlaceId,
+      @Nullable StarmapObject inventory) {
+    Integer slots = o.getStorageSlots();
     return new StarmapObjectAdminDto(
         o.getId(),
         Objects.requireNonNullElse(o.getVersion(), 0L),
@@ -316,7 +367,21 @@ public class StarmapAdminService {
         o.getVisibilityOverride(),
         StarmapVisibility.isVisible(o, liveSystems),
         o.isP4kRetired(),
-        storagePlaceId);
+        storagePlaceId,
+        slots == null
+            ? null
+            : new StarmapStorageDto(
+                slots,
+                o.getStorageVisibleToPlayer(),
+                o.getStorageLawful(),
+                o.getStorageImpoundLocation()),
+        inventory == null
+            ? null
+            : new StarmapObjectRefDto(
+                inventory.getId(),
+                inventory.getClassName(),
+                inventory.getName(),
+                inventory.getNameDe()));
   }
 
   /**

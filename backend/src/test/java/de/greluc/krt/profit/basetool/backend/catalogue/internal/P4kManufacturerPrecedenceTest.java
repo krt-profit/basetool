@@ -87,12 +87,33 @@ class P4kManufacturerPrecedenceTest {
     return manufacturerRepository.save(row);
   }
 
+  /**
+   * Gives a manufacturer another English and German name and keeps its name key.
+   *
+   * @param root the catalogue tree
+   * @param guid the manufacturer's GUID
+   * @param en the English name
+   * @param de the German name
+   * @return the manufacturer's record
+   */
   private static ObjectNode named(ObjectNode root, UUID guid, String en, String de) {
-    ObjectNode record = P4kTestCatalogues.record(root, "manufacturers", guid);
-    ObjectNode name = (ObjectNode) record.get("name");
-    name.put("en", en);
-    name.put("de", de);
-    return record;
+    translate(root, P4kReducedRecords.manufacturerLocalization(root, guid), "name", en, de);
+    return P4kReducedRecords.manufacturer(root, guid);
+  }
+
+  /**
+   * Changes both languages of a text field and keeps its key.
+   *
+   * @param root the catalogue tree
+   * @param holder the object holding the field
+   * @param field the text field
+   * @param en the English text
+   * @param de the German text
+   */
+  private static void translate(
+      ObjectNode root, ObjectNode holder, String field, String en, String de) {
+    P4kReducedRecords.translate(root, holder, field, "en", en);
+    P4kReducedRecords.translate(root, holder, field, "de", de);
   }
 
   @Test
@@ -100,11 +121,13 @@ class P4kManufacturerPrecedenceTest {
     Manufacturer row = manufacturer("Gorgon Old Name", "GOR");
     row.setP4kUuid(GORGON);
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode record =
-        named(root, GORGON, "Gorgon Defender Industries P4K", "Gorgon Verteidigung");
-    ObjectNode description = (ObjectNode) record.get("description");
-    description.put("en", "English text");
-    description.put("de", "Deutscher Text");
+    named(root, GORGON, "Gorgon Defender Industries P4K", "Gorgon Verteidigung");
+    translate(
+        root,
+        P4kReducedRecords.manufacturerLocalization(root, GORGON),
+        "description",
+        "English text",
+        "Deutscher Text");
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 
@@ -250,8 +273,7 @@ class P4kManufacturerPrecedenceTest {
     shield.setP4kManufacturer(gorgon);
     items.save(shield);
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD)
-        .put("manufacturerGuid", ANVIL.toString());
+    P4kReducedRecords.itemManufacturer(root, P4kTestCatalogues.SHIELD, ANVIL);
     named(root, GORGON, gorgon.getName(), gorgon.getName());
     named(root, AEGIS, gorgon.getName(), gorgon.getName())
         .put("recordPath", "libs/foundry/records/scitemmanufacturer/paintcolorlogos/known_logo");

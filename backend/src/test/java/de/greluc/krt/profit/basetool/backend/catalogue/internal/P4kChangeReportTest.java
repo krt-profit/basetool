@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -57,6 +58,9 @@ class P4kChangeReportTest {
 
   /** Stands in for the run's own time in a compared row. */
   private static final String RUN_TIME = "<the run's time>";
+
+  /** The fields of a record that name a description or a display type by its text id. */
+  private static final Set<String> GAME_TEXT_FIELDS = Set.of("description", "displayType");
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -186,20 +190,45 @@ class P4kChangeReportTest {
   }
 
   /**
-   * Collects every description and display-type text of the catalogue's records.
+   * Collects every description and display-type text of the catalogue's manufacturers, items,
+   * ships, commodities and blueprints.
    *
    * @param root the catalogue tree
    * @return the texts in English and German
    */
   private static List<String> gameTexts(ObjectNode root) {
-    return Stream.of("manufacturers", "items", "ships", "commodities", "blueprints")
-        .flatMap(kind -> root.get(kind).valueStream())
-        .flatMap(record -> Stream.of(record.get("description"), record.get("displayType")))
-        .filter(text -> text != null && text.isObject())
-        .flatMap(text -> Stream.of(text.get("en"), text.get("de")))
-        .filter(value -> value != null && value.isString())
-        .map(JsonNode::asString)
-        .filter(value -> !value.isBlank())
+    Set<String> ids = new HashSet<>();
+    Stream.of(
+            P4kReducedRecords.MANUFACTURERS,
+            P4kReducedRecords.ITEM_DEFINITIONS,
+            P4kReducedRecords.SHIPS,
+            P4kReducedRecords.COMMODITY_PRESENTATION,
+            P4kReducedRecords.BLUEPRINT_PRESENTATION)
+        .flatMap(path -> P4kReducedRecords.rows(root, path).valueStream())
+        .forEach(row -> collectTextIds(row, ids));
+    return Stream.of(P4kReducedRecords.PUBLIC_NAMES, P4kReducedRecords.GAME_TEXTS)
+        .flatMap(path -> P4kReducedRecords.rows(root, path).valueStream())
+        .filter(row -> ids.contains(P4kReducedRecords.text(row, "id")))
+        .flatMap(row ->
+            Stream.of(
+                P4kReducedRecords.displayText(row, "en"), P4kReducedRecords.displayText(row, "de")))
+        .filter(value -> value != null && !value.isBlank())
         .toList();
+  }
+
+  /**
+   * Adds the text ids the description and display-type fields of a node hold, at any depth.
+   *
+   * @param node a row or a part of one
+   * @param ids receives the text ids
+   */
+  private static void collectTextIds(JsonNode node, Set<String> ids) {
+    for (String field : GAME_TEXT_FIELDS) {
+      String id = P4kReducedRecords.text(node, field);
+      if (id != null) {
+        ids.add(id);
+      }
+    }
+    node.values().forEach(child -> collectTextIds(child, ids));
   }
 }

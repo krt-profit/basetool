@@ -41,7 +41,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -159,41 +158,15 @@ class P4kLoadoutImportTest {
   }
 
   /**
-   * Returns the fixture's loadout of a ship.
+   * Returns a top-level port of the Titan's loadout in a catalogue tree.
    *
    * @param root the catalogue tree
-   * @param guid the ship's GUID
-   * @return the loadout
+   * @param name the port name
+   * @return the port
    */
-  private static @NotNull ObjectNode loadout(@NotNull ObjectNode root, @NotNull UUID guid) {
-    return (ObjectNode) loadouts(root).get(loadoutIndex(root, guid));
-  }
-
-  /**
-   * Returns the fixture's loadouts.
-   *
-   * @param root the catalogue tree
-   * @return the {@code loadouts} array
-   */
-  private static @NotNull ArrayNode loadouts(@NotNull ObjectNode root) {
-    return (ArrayNode) root.get("loadouts");
-  }
-
-  /**
-   * Returns the place of a ship's loadout among the fixture's loadouts.
-   *
-   * @param root the catalogue tree
-   * @param guid the ship's GUID
-   * @return the index in {@code loadouts}
-   */
-  private static int loadoutIndex(@NotNull ObjectNode root, @NotNull UUID guid) {
-    ArrayNode loadouts = loadouts(root);
-    for (int index = 0; index < loadouts.size(); index++) {
-      if (guid.toString().equals(loadouts.get(index).get("entityGuid").asString())) {
-        return index;
-      }
-    }
-    throw new IllegalArgumentException("No loadout " + guid);
+  private static @NotNull ObjectNode titanPort(@NotNull ObjectNode root, @NotNull String name) {
+    return P4kReducedRecords.port(
+        P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP), name);
   }
 
   @Test
@@ -215,7 +188,7 @@ class P4kLoadoutImportTest {
     ShipTypeLoadoutPort nose = port(ports, "hardpoint_weapon_class2_nose", null);
     assertThat(nose.getMinSize()).isEqualTo(4);
     assertThat(nose.getMaxSize()).isEqualTo(4);
-    assertThat(nose.getTypes()).containsExactly("Turret", "WeaponGun");
+    assertThat(nose.getTypes()).containsExactly("Turret.Gun", "Turret.GunTurret", "WeaponGun.Gun");
     assertThat(nose.getSource()).isEqualTo(ShipLoadoutPortSource.LOADOUT);
     assertThat(nose.getItemGuid()).isEqualTo(GIMBAL);
     assertThat(nose.getGameItemId()).isEqualTo(gimbal.getId());
@@ -248,7 +221,16 @@ class P4kLoadoutImportTest {
 
   @Test
   void itemLoadoutsAndUnmatchedShipsStoreNothing() {
-    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.copy(
+            root,
+            P4kReducedRecords.LOADOUTS,
+            "entityGuid",
+            P4kTestCatalogues.PLAYER_SHIP.toString(),
+            P4kTestCatalogues.SHIELD.toString())
+        .put("entityKind", "item");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
     entityManager.flush();
 
     assertThat(portRepository.count()).isZero();
@@ -285,8 +267,7 @@ class P4kLoadoutImportTest {
     Set<UUID> titanBefore = portIds(titan);
     Set<UUID> javelinBefore = portIds(javelin);
     ObjectNode root = P4kTestCatalogues.tree();
-    ((ObjectNode) loadout(root, P4kTestCatalogues.PLAYER_SHIP).get("ports").get(2))
-        .put("maxSize", 5);
+    titanPort(root, "hardpoint_weapon_class2_nose").put("maxSize", 5);
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
     List<ShipTypeLoadoutPort> titanAfter = ports(titan);
@@ -306,7 +287,11 @@ class P4kLoadoutImportTest {
     ShipType javelin = ship("Javelin", "AEGS_Javelin");
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     ObjectNode withoutJavelin = P4kTestCatalogues.tree();
-    loadouts(withoutJavelin).remove(loadoutIndex(withoutJavelin, P4kTestCatalogues.SPECIAL_SHIP));
+    P4kReducedRecords.remove(
+        withoutJavelin,
+        P4kReducedRecords.LOADOUTS,
+        "entityGuid",
+        P4kTestCatalogues.SPECIAL_SHIP.toString());
 
     runs.apply(P4kTestCatalogues.bytes(withoutJavelin), false);
 
@@ -325,8 +310,8 @@ class P4kLoadoutImportTest {
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     List<UUID> first = ports(titan).stream().map(ShipTypeLoadoutPort::getId).toList();
     ObjectNode root = P4kTestCatalogues.tree();
-    ArrayNode top = (ArrayNode) loadout(root, P4kTestCatalogues.PLAYER_SHIP).get("ports");
-    top.remove(3);
+    P4kReducedRecords.ports(P4kReducedRecords.loadout(root, P4kTestCatalogues.PLAYER_SHIP))
+        .remove(3);
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
     List<ShipTypeLoadoutPort> second = ports(titan);
@@ -351,7 +336,7 @@ class P4kLoadoutImportTest {
     kept.setRequiredTags(List.of());
     entityManager.persist(kept);
     ObjectNode partial = P4kTestCatalogues.tree();
-    ((ObjectNode) partial.get("completeness").get("loadouts")).put("status", "partial");
+    P4kReducedRecords.partial(partial, P4kReducedRecords.LOADOUTS);
 
     runs.apply(P4kTestCatalogues.bytes(partial), false);
 
@@ -388,8 +373,7 @@ class P4kLoadoutImportTest {
   void anUnknownPortSourceIsStoredAsNullAndCounted() {
     ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
     ObjectNode root = P4kTestCatalogues.tree();
-    ((ObjectNode) loadout(root, P4kTestCatalogues.PLAYER_SHIP).get("ports").get(0))
-        .put("source", "inherited");
+    titanPort(root, "hardpoint_paint").put("source", "inherited");
 
     List<P4kImportChange> changes = runs.previewWithReport(P4kTestCatalogues.bytes(root)).changes();
     runs.apply(P4kTestCatalogues.bytes(root), false);
@@ -406,9 +390,7 @@ class P4kLoadoutImportTest {
   void aNegativePortSizeIsStoredAsNoneAndTheApplySucceeds() {
     ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
     ObjectNode root = P4kTestCatalogues.tree();
-    ((ObjectNode) loadout(root, P4kTestCatalogues.PLAYER_SHIP).get("ports").get(2))
-        .put("minSize", -1)
-        .put("maxSize", -4);
+    titanPort(root, "hardpoint_weapon_class2_nose").put("minSize", -1).put("maxSize", -4);
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
     List<ShipTypeLoadoutPort> ports = ports(titan);

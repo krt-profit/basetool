@@ -52,8 +52,8 @@ class P4kItemClassShareTest {
   @Test
   void anUnknownClassCountsAsAValue_andABlankOneAsNull() {
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD).put("itemClass", "Exotic");
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.COOLER).put("itemClass", " ");
+    P4kReducedRecords.item(root, P4kTestCatalogues.SHIELD).put("itemClass", "Exotic");
+    P4kReducedRecords.item(root, P4kTestCatalogues.COOLER).put("itemClass", " ");
     P4kImportRuns runs = new P4kImportRuns(service, jobRepository);
 
     P4kImportRun run =

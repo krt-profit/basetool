@@ -43,7 +43,7 @@ class P4kUploadGateTest {
   private P4kUploadGate gate(long decompressedLimit, long heldLimit) {
     return new P4kUploadGate(
         P4kTestCatalogues.readers(),
-        new P4kImportProperties(decompressedLimit, heldLimit),
+        new P4kImportProperties(decompressedLimit, heldLimit, P4kTestCatalogues.LOADOUT_ROW_LIMIT),
         new P4kRejections(meters));
   }
 
@@ -69,7 +69,7 @@ class P4kUploadGateTest {
 
   @Test
   void liveCatalogueOfVersion2_isAcceptedInEveryForm_andStoredCompressed() {
-    byte[] plain = P4kTestCatalogues.fixtureBytes();
+    byte[] plain = P4kTestCatalogues.v2FixtureBytes();
     for (byte[] upload :
         new byte[][] {plain, P4kTestCatalogues.gzip(plain), P4kTestCatalogues.zstd(plain)}) {
       P4kAcceptedUpload accepted = gate().check(upload);
@@ -82,7 +82,7 @@ class P4kUploadGateTest {
 
   @Test
   void zstdWithTheLiveWindowOf128MiB_isAccepted() {
-    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.fixtureBytes());
+    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.v2FixtureBytes());
 
     assertThat(windowLog(zstd)).isEqualTo(27);
     assertThat(gate().check(zstd).getStoredPayload()).isEqualTo(zstd);
@@ -90,7 +90,7 @@ class P4kUploadGateTest {
 
   @Test
   void zstdWithAWindowAboveTheContractsMaximum_isRefused() {
-    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.fixtureBytes());
+    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.v2FixtureBytes());
     zstd[5] = (byte) ((28 - 10) << 3);
 
     assertThat(windowLog(zstd)).isEqualTo(28);
@@ -111,7 +111,7 @@ class P4kUploadGateTest {
   @ParameterizedTest
   @ValueSource(ints = {1, 3})
   void otherSchemaVersion_isRefused(int version) {
-    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode root = P4kTestCatalogues.v2Tree();
     root.put("schemaVersion", version);
 
     assertRefused(P4kTestCatalogues.bytes(root), P4kRejectionReason.SCHEMA_VERSION);
@@ -134,7 +134,7 @@ class P4kUploadGateTest {
   @ParameterizedTest
   @ValueSource(strings = {"PTU", "EPTU", "TECH-PREVIEW", "HOTFIX"})
   void testChannel_isRefused(String channel) {
-    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode root = P4kTestCatalogues.v2Tree();
     ((ObjectNode) root.get("source")).put("channel", channel);
 
     assertRefused(P4kTestCatalogues.bytes(root), P4kRejectionReason.CHANNEL);
@@ -142,7 +142,7 @@ class P4kUploadGateTest {
 
   @Test
   void liveCatalogueWithoutBuild_isRefused() {
-    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode root = P4kTestCatalogues.v2Tree();
     ((ObjectNode) root.get("source")).putNull("build");
 
     assertRefused(P4kTestCatalogues.bytes(root), P4kRejectionReason.BUILD_MISSING);
@@ -150,7 +150,7 @@ class P4kUploadGateTest {
 
   @Test
   void nonDecimalChangeNumber_countsAsMissingBuild() {
-    assertRefused(P4kTestCatalogues.withChangeNumber("12.9"), P4kRejectionReason.BUILD_MISSING);
+    assertRefused(P4kTestCatalogues.v2WithChangeNumber("12.9"), P4kRejectionReason.BUILD_MISSING);
   }
 
   @Test
@@ -163,7 +163,7 @@ class P4kUploadGateTest {
 
   @Test
   void contentAboveTheDecompressedLimit_isRefused_evenWhenItsHeadIsFine() {
-    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.fixtureBytes());
+    byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.v2FixtureBytes());
 
     assertThatThrownBy(() -> gate(10_000, 128_000_000L).check(zstd))
         .isInstanceOfSatisfying(
@@ -174,8 +174,8 @@ class P4kUploadGateTest {
 
   @Test
   void heldKindsAboveTheHeldLimit_areRefusedAsTooLarge() {
-    ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD)
+    ObjectNode root = P4kTestCatalogues.v2Tree();
+    P4kTestCatalogues.v2Record(root, "items", P4kTestCatalogues.SHIELD)
         .put("className", "A".repeat(20_000));
     byte[] zstd = P4kTestCatalogues.zstd(P4kTestCatalogues.bytes(root));
 
@@ -188,8 +188,8 @@ class P4kUploadGateTest {
 
   @Test
   void kindsTheImportSkips_doNotCountAgainstTheHeldLimit() {
-    byte[] fixture = P4kTestCatalogues.fixtureBytes();
-    ObjectNode root = P4kTestCatalogues.tree();
+    byte[] fixture = P4kTestCatalogues.v2FixtureBytes();
+    ObjectNode root = P4kTestCatalogues.v2Tree();
     int tailLength = Math.multiplyExact(fixture.length, 4);
     root.put("unreadTail", "L".repeat(tailLength));
 

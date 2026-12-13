@@ -223,6 +223,76 @@ await test('the storage-place dialog starts with an empty name, never the game-t
 });
 
 /**
+ * Renders the stand-in `krtHtml` markup to text, its nested markup included.
+ *
+ * @param {unknown} markup a value the stand-in returned, or a plain value
+ * @returns {string} the text
+ */
+function rendered(markup) {
+    if (markup && typeof markup === 'object' && 'strings' in markup) {
+        const { strings, values } = /** @type {{ strings: string[], values: unknown[] }} */ (
+            markup
+        );
+        return strings.reduce(
+            (out, part, i) => out + part + (i < values.length ? rendered(values[i]) : ''),
+            '',
+        );
+    }
+    return markup == null ? '' : String(markup);
+}
+
+await test('the storage cell shows the registration, its noteworthy flags and the inventory it uses', async () => {
+    const page = load('catalogue/starmap.js', {}, undefined, {
+        '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED,
+    });
+    const storageCell = page.fn('storageCell');
+
+    const registered = rendered(
+        storageCell({
+            id: 'o-1',
+            storage: { slots: 2, visibleToPlayer: false, lawful: false, impoundLocation: true },
+        }),
+    );
+    assert.match(registered, /chip--info">storageRegistered</);
+    assert.match(registered, /chip--data">storageSlots: 2</);
+    assert.match(registered, /chip--muted">storageNotVisibleToPlayer</);
+    assert.match(registered, /chip--warning">storageImpound</);
+    assert.match(registered, /chip--warning">storageUnlawful</);
+
+    const plain = rendered(
+        storageCell({
+            id: 'o-2',
+            storage: { slots: 1, visibleToPlayer: true, lawful: true, impoundLocation: false },
+        }),
+    );
+    assert.match(plain, /storageRegistered/);
+    assert.doesNotMatch(
+        plain,
+        /storageSlots|storageNotVisibleToPlayer|storageImpound|storageUnlawful/,
+    );
+
+    const redirected = rendered(
+        storageCell({
+            id: 'o-3',
+            storageInventory: {
+                id: 'o-4',
+                name: 'Lazarus Hub',
+                nameDe: 'Lazarus-Knoten',
+                className: 'hub',
+            },
+        }),
+    );
+    assert.doesNotMatch(redirected, /chip/);
+    assert.match(redirected, /cell-sub">storageInventory: Lazarus Hub</);
+
+    assert.equal(
+        rendered(storageCell({ id: 'o-5' })),
+        '',
+        'an unregistered object leaves the cell empty',
+    );
+});
+
+/**
  * A read the test settles by hand.
  *
  * @returns {{ promise: Promise<unknown>, resolve: (v: unknown) => void, reject: (e: unknown) => void }}

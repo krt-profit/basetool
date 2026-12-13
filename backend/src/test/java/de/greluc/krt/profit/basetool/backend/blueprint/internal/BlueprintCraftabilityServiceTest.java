@@ -139,8 +139,8 @@ class BlueprintCraftabilityServiceTest {
 
   /**
    * The LIVE choose-2-of-3 blueprint {@code BP_CRAFT_thp_light_legs_01_01_01} as the P4K import
-   * stores it (see {@code p4k/blueprint-choose-2-of-3-live.json}): three option groups of which a
-   * craft fills two (REQ-P4K-027).
+   * stores it (see {@code p4k/blueprint-choose-2-of-3-live-reduced.json}): three option groups of
+   * which a craft fills two (REQ-P4K-027).
    */
   private static Blueprint chooseTwoOfThreeLegs() {
     Blueprint bp = new Blueprint();
