@@ -54,9 +54,9 @@ class P4kReducedImportTest {
   /** The version-2 export of the reduced fixture's records. */
   private static final String VERSION_2 = "/p4k/catalogue-v2-live-pair-trimmed.json";
 
-  /** A ship gun whose ammunition the reduced catalogue does not link. */
-  private static final UUID GUN_WITHOUT_AMMO =
-      UUID.fromString("00ab31a0-7de2-44f7-a567-7ff88fdbad49");
+  /** A multitool whose ammunition comes through another magazine the catalogue does not link. */
+  private static final UUID TOOL_WITHOUT_AMMO =
+      UUID.fromString("396ccb0d-c251-484d-998e-cc3616a37ee5");
 
   /** An exosuit, which only the reduced catalogue lists as a vehicle. */
   private static final UUID EXOSUIT = UUID.fromString("09c9fa95-5b5a-4200-9ff8-3b288df9925b");
@@ -128,7 +128,7 @@ class P4kReducedImportTest {
   void theRun_recordsTheReducedExport_withEveryKindComplete() {
     P4kImportRun run = runRepository.findById(applyBoth()).orElseThrow();
 
-    assertThat(run.getToolVersion()).isEqualTo("0.5.0");
+    assertThat(run.getToolVersion()).isEqualTo("0.5.1");
     assertThat(run.getChangeNumber()).isEqualTo(13_220_821L);
     assertThat(run.getKinds())
         .extracting(P4kImportRunKind::getKind)
@@ -141,9 +141,9 @@ class P4kReducedImportTest {
   void aStatTheReducedCatalogueLeavesUnstated_keepsTheStoredValue() {
     applyBoth();
 
-    GameItem gun = gameItemRepository.findByP4kUuid(GUN_WITHOUT_AMMO).orElseThrow();
+    GameItem tool = gameItemRepository.findByP4kUuid(TOOL_WITHOUT_AMMO).orElseThrow();
     Map<BlueprintStatProperty, GameItemStat> stats =
-        statRepository.findByGameItemId(gun.getId()).stream()
+        statRepository.findByGameItemId(tool.getId()).stream()
             .collect(Collectors.toMap(GameItemStat::getProperty, stat -> stat));
     assertThat(stats).containsKey(BlueprintStatProperty.WEAPON_DAMAGE);
     assertThat(stats.get(BlueprintStatProperty.WEAPON_DAMAGE).getBaseValue()).isPositive();

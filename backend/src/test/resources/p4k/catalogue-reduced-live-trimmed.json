@@ -16,8 +16,8 @@
    "archiveModified": "2026-12-02T14:50:13Z",
    "archiveKey": "given",
    "encryptedEntriesUnread": 0,
-   "toolVersion": "0.5.0",
-   "exportedAt": "2026-12-13T09:46:44Z"
+   "toolVersion": "0.5.1",
+   "exportedAt": "2026-12-13T16:11:44Z"
   },
   "exportHealth": {
    "status": "complete",
@@ -79,6 +79,7 @@
     "placements",
     "placements.facilityInstances",
     "placements.jumpEndpoints",
+    "placements.locationInventories",
     "placements.starmapPlacements",
     "projections",
     "projections.blueprintPoolWeights",
@@ -558,6 +559,48 @@
     {
      "id": {
       "state": "present",
+      "value": "text:21:@item_TypeSalvageHead",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@item_TypeSalvageHead",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Bergungsstrahl",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Bergungsstrahl",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Salvage Beam",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Salvage Beam",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:21:@vehicle_DescGRIN_PTV",
       "containsEncryptedSource": false
      },
@@ -936,6 +979,48 @@
     {
      "id": {
       "state": "present",
+      "value": "text:24:@item_SubTypeScraperBeam",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@item_SubTypeScraperBeam",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Schaberstrahl",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Schaberstrahl",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Scraper Beam",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Scraper Beam",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:24:@item_displayType_Cannon",
       "containsEncryptedSource": false
      },
@@ -1052,6 +1137,48 @@
         "displayText": {
          "state": "present",
          "value": "Known primarily for high-end ship manufacturing, but also provides some custom parts for their ships - particularly maneuvering thrusters. Sleek and elegant fusion of art and engineering",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:25:@item_displayType_Shotgun",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@item_displayType_Shotgun",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Flinte",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Flinte",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Shotgun",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Shotgun",
          "containsEncryptedSource": false
         }
        }
@@ -1272,6 +1399,48 @@
     {
      "id": {
       "state": "present",
+      "value": "text:29:@item_scraper_GRIN_Small_Desc",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@item_scraper_GRIN_Small_Desc",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Hersteller: Greycat Industrial\\nGegenstand: Schabermodul\\nDurchmesser: ???\\nAbbaurate: ???\\n\\nDas Cinch ist ein Präzisions-Schabermodul, das einen kleinen, fokussierten Strahl zum Extrahieren von Ressourcen aus jedem noch so kleinen Winkel einer Schiffshülle produziert. Durch die geringe Größe des Strahls dauert es länger, recycelte Verbundmaterialien (RVM) zu entfernen, doch seine exzellente Extraktionsrate macht den zusätzlichen Aufwand wieder wett.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Hersteller: Greycat Industrial\nGegenstand: Schabermodul\nDurchmesser: ???\nAbbaurate: ???\n\nDas Cinch ist ein Präzisions-Schabermodul, das einen kleinen, fokussierten Strahl zum Extrahieren von Ressourcen aus jedem noch so kleinen Winkel einer Schiffshülle produziert. Durch die geringe Größe des Strahls dauert es länger, recycelte Verbundmaterialien (RVM) zu entfernen, doch seine exzellente Extraktionsrate macht den zusätzlichen Aufwand wieder wett.",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Manufacturer: Greycat Industrial\\nItem Type: Scraper Module\\nExtraction Speed: 0.6\\nRadius: 1.5m\\nExtraction Efficiency: 100%\\n\\nThe Cinch is a precision scraper module that produces a small, focused beam perfect for extracting resources from every nook and cranny on a hull. While the beam's relatively small size requires more time to remove Recycled Material Composite (RMC), its excellent extraction rate will make the added effort worth it.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Manufacturer: Greycat Industrial\nItem Type: Scraper Module\nExtraction Speed: 0.6\nRadius: 1.5m\nExtraction Efficiency: 100%\n\nThe Cinch is a precision scraper module that produces a small, focused beam perfect for extracting resources from every nook and cranny on a hull. While the beam's relatively small size requires more time to remove Recycled Material Composite (RMC), its excellent extraction rate will make the added effort worth it.",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:29:@items_commodities_type_metal",
       "containsEncryptedSource": false
      },
@@ -1356,6 +1525,48 @@
     {
      "id": {
       "state": "present",
+      "value": "text:32:@item_Descvolt_shotgun_energy_01",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@item_Descvolt_shotgun_energy_01",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "! GERMAN_(GERMANY) TRANSLATION NOT FOUND FOR LOCID: item_Descvolt_shotgun_energy_01 !",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "! GERMAN_(GERMANY) TRANSLATION NOT FOUND FOR LOCID: item_Descvolt_shotgun_energy_01 !",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Manufacturer: Verified Offworld Laser Technologies\\nItem Type: Shotgun\\nClass: Energy (Laser)\\n \\nBattery Size: 20\\nRate of Fire: 200 - 450 rpm\\nEffective Range: 10m\\n \\nAttachments: Optics (S2), Underbarrel (S2)\\n \\nFiring powerful shortrange bursts of energy, engineers at Verified Offworld Laser Technologies have developed the Prism laser shotgun so that as the weapon's heat-levels rise, the pellets begin fusing together into slug-like projectiles that inflict higher damage on targets.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Manufacturer: Verified Offworld Laser Technologies\nItem Type: Shotgun\nClass: Energy (Laser)\n \nBattery Size: 20\nRate of Fire: 200 - 450 rpm\nEffective Range: 10m\n \nAttachments: Optics (S2), Underbarrel (S2)\n \nFiring powerful shortrange bursts of energy, engineers at Verified Offworld Laser Technologies have developed the Prism laser shotgun so that as the weapon's heat-levels rise, the pellets begin fusing together into slug-like projectiles that inflict higher damage on targets.",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:33:@item_displayType_ShieldGenerator",
       "containsEncryptedSource": false
      },
@@ -1388,6 +1599,48 @@
         "displayText": {
          "state": "present",
          "value": "Shield Generator",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:36:@item_salvageHead_GRIN_Standard_Desc",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@item_salvageHead_GRIN_Standard_Desc",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Hersteller: Greycat Industrial\\nGegenstand: Bergungskopf\\nGröße: 2\\n\\nModulkapazität: 3\\nAufhängungsbereich: ???\\n\\nGreycat Industrial hat Jahrhunderte damit verbracht, den Baler-Bergungskopf in seine aktuelle Form zu bringen. Diese ist auch unter den widrigsten Bedingungen nicht nur robust, sondern auch präzise. Der Baler kann drei verschiedene Module einsetzen und dadurch jeden Schiffskörper aufreißen. Überzeuge dich selbst, warum er der Standard-Bergungskopf sowohl für kleine private als auch große industrielle Unternehmen im ganzen Universum ist.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Hersteller: Greycat Industrial\nGegenstand: Bergungskopf\nGröße: 2\n\nModulkapazität: 3\nAufhängungsbereich: ???\n\nGreycat Industrial hat Jahrhunderte damit verbracht, den Baler-Bergungskopf in seine aktuelle Form zu bringen. Diese ist auch unter den widrigsten Bedingungen nicht nur robust, sondern auch präzise. Der Baler kann drei verschiedene Module einsetzen und dadurch jeden Schiffskörper aufreißen. Überzeuge dich selbst, warum er der Standard-Bergungskopf sowohl für kleine private als auch große industrielle Unternehmen im ganzen Universum ist.",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Manufacturer: Greycat Industrial\\nItem Type: Salvage Head\\nSize: 2\\n\\nModule Capacity: 3\\n\\nGreycat Industrial has spent centuries refining the Baler salvage head into its current form that's both durable and precise even under the harshest of conditions. Designed to swap between three modules, the Baler will be ready to rip apart whatever hull you find. Experience why it's the standard salvage head for countless personal and large-scale industrial operations across the universe.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Manufacturer: Greycat Industrial\nItem Type: Salvage Head\nSize: 2\n\nModule Capacity: 3\n\nGreycat Industrial has spent centuries refining the Baler salvage head into its current form that's both durable and precise even under the harshest of conditions. Designed to swap between three modules, the Baler will be ready to rip apart whatever hull you find. Experience why it's the standard salvage head for countless personal and large-scale industrial operations across the universe.",
          "containsEncryptedSource": false
         }
        }
@@ -2702,6 +2955,48 @@
     {
      "id": {
       "state": "present",
+      "value": "name:29:@item_scraper_GRIN_Small_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@item_scraper_GRIN_Small_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Cinch-Schabermodul",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Cinch-Schabermodul",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Cinch Scraper Module",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Cinch Scraper Module",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "name:29:@items_commodities_type_metal",
       "containsEncryptedSource": false
      },
@@ -2818,6 +3113,48 @@
         "displayText": {
          "state": "present",
          "value": "Tungsten (Ore)",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "name:32:@item_Namevolt_shotgun_energy_01",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@item_Namevolt_shotgun_energy_01",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "! GERMAN_(GERMANY) TRANSLATION NOT FOUND FOR LOCID: item_Namevolt_shotgun_energy_01 !",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "! GERMAN_(GERMANY) TRANSLATION NOT FOUND FOR LOCID: item_Namevolt_shotgun_energy_01 !",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Prism Laser Shotgun",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Prism Laser Shotgun",
          "containsEncryptedSource": false
         }
        }
@@ -2996,6 +3333,90 @@
     {
      "id": {
       "state": "present",
+      "value": "name:36:@item_salvageHead_GRIN_Standard_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@item_salvageHead_GRIN_Standard_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Baler-Bergungskopf",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Baler-Bergungskopf",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Baler Salvage Head",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Baler Salvage Head",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "name:38:@item_Namevolt_shotgun_energy_01_short",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@item_Namevolt_shotgun_energy_01_short",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "! GERMAN_(GERMANY) TRANSLATION NOT FOUND FOR LOCID: item_Namevolt_shotgun_energy_01_short !",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "! GERMAN_(GERMANY) TRANSLATION NOT FOUND FOR LOCID: item_Namevolt_shotgun_energy_01_short !",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Prism Shotgun",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Prism Shotgun",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "name:42:@item_Mining_MiningLaser_GAMA_Hyun_S1_Name",
       "containsEncryptedSource": false
      },
@@ -3082,7 +3503,7 @@
   "completeness": [
    {
     "path": "configurations.attachableModifiers",
-    "rows": 2,
+    "rows": 3,
     "selection": "all"
    },
    {
@@ -3107,7 +3528,7 @@
    },
    {
     "path": "configurations.durability",
-    "rows": 7,
+    "rows": 8,
     "selection": "all"
    },
    {
@@ -3147,7 +3568,7 @@
    },
    {
     "path": "configurations.resourceComponents",
-    "rows": 6,
+    "rows": 7,
     "selection": "all"
    },
    {
@@ -3172,7 +3593,7 @@
    },
    {
     "path": "configurations.weaponActions",
-    "rows": 4,
+    "rows": 6,
     "selection": "all"
    },
    {
@@ -3197,7 +3618,7 @@
    },
    {
     "path": "definitions.ammoDefinitions",
-    "rows": 1,
+    "rows": 5,
     "selection": "all"
    },
    {
@@ -3252,12 +3673,12 @@
    },
    {
     "path": "definitions.items",
-    "rows": 13,
+    "rows": 16,
     "selection": "all"
    },
    {
     "path": "definitions.manufacturers",
-    "rows": 9,
+    "rows": 10,
     "selection": "all"
    },
    {
@@ -3312,7 +3733,7 @@
    },
    {
     "path": "items",
-    "rows": 13,
+    "rows": 16,
     "selection": "all"
    },
    {
@@ -3332,6 +3753,11 @@
    },
    {
     "path": "placements.jumpEndpoints",
+    "rows": 0,
+    "selection": "all"
+   },
+   {
+    "path": "placements.locationInventories",
     "rows": 0,
     "selection": "all"
    },
@@ -3387,7 +3813,7 @@
    },
    {
     "path": "projections.weaponProjectileAmmoSelections",
-    "rows": 1,
+    "rows": 7,
     "selection": "all"
    },
    {
@@ -4471,6 +4897,293 @@
    {
     "guid": {
      "state": "present",
+     "value": "7dd1988f-77cf-40f0-a29e-dac5e2186aad",
+     "containsEncryptedSource": false
+    },
+    "recordIndex": {
+     "state": "present",
+     "value": 104453,
+     "containsEncryptedSource": false
+    },
+    "className": {
+     "state": "present",
+     "value": "volt_shotgun_energy_01",
+     "containsEncryptedSource": false
+    },
+    "recordPath": {
+     "state": "present",
+     "value": "libs/foundry/records/entities/scitem/weapons/fps_weapons/volt_shotgun_energy_01",
+     "containsEncryptedSource": false
+    },
+    "itemClass": {
+     "state": "absent",
+     "value": null,
+     "containsEncryptedSource": false
+    },
+    "playability": {
+     "state": "present",
+     "value": "player",
+     "containsEncryptedSource": false
+    },
+    "variantOf": {
+     "state": "absent",
+     "value": null,
+     "containsEncryptedSource": false
+    },
+    "defaultMountEditability": {
+     "state": "present",
+     "value": {
+      "editable": 0,
+      "uneditable": 0,
+      "presentUnmarked": 0,
+      "absentFlags": 0,
+      "nullFlags": 0,
+      "conflicting": 0,
+      "unreadableFlags": 0,
+      "swapOnly": 0,
+      "vehicleRecordCount": 0,
+      "byVehicle": []
+     },
+     "containsEncryptedSource": false
+    }
+   },
+   {
+    "guid": {
+     "state": "present",
+     "value": "81d7c828-42b2-46e8-b2e3-6798bdc32c23",
+     "containsEncryptedSource": false
+    },
+    "recordIndex": {
+     "state": "present",
+     "value": 88963,
+     "containsEncryptedSource": false
+    },
+    "className": {
+     "state": "present",
+     "value": "Salvage_Modifier_Scraper_Small",
+     "containsEncryptedSource": false
+    },
+    "recordPath": {
+     "state": "present",
+     "value": "libs/foundry/records/entities/scitem/ships/utility/salvage/salvagemodifiers/salvage_modifier_scraper_small",
+     "containsEncryptedSource": false
+    },
+    "itemClass": {
+     "state": "absent",
+     "value": null,
+     "containsEncryptedSource": false
+    },
+    "playability": {
+     "state": "present",
+     "value": "player",
+     "containsEncryptedSource": false
+    },
+    "variantOf": {
+     "state": "absent",
+     "value": null,
+     "containsEncryptedSource": false
+    },
+    "defaultMountEditability": {
+     "state": "present",
+     "value": {
+      "editable": 28,
+      "uneditable": 0,
+      "presentUnmarked": 0,
+      "absentFlags": 0,
+      "nullFlags": 0,
+      "conflicting": 0,
+      "unreadableFlags": 0,
+      "swapOnly": 0,
+      "vehicleRecordCount": 15,
+      "byVehicle": [
+       {
+        "vehicleRecordIndex": 98704,
+        "vehicleGuid": "aaa12a00-a1e7-4dfc-8626-3bebb005209f",
+        "editable": 3,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 98714,
+        "vehicleGuid": "3d371fd4-50e2-4b5e-859f-1086e905c946",
+        "editable": 1,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 98781,
+        "vehicleGuid": "34077e67-5e2c-4903-a17c-2d0e163751c7",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 106105,
+        "vehicleGuid": "b8a2669a-76cb-497c-9090-6ff9a173b220",
+        "editable": 1,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 106106,
+        "vehicleGuid": "035890f1-e198-48f6-84af-958bb83253ee",
+        "editable": 1,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 106167,
+        "vehicleGuid": "8224d20b-dd68-4628-87d4-bc9c89d12807",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 106177,
+        "vehicleGuid": "a1d5ccfc-2122-4e6d-8aaf-f2a011775d91",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114186,
+        "vehicleGuid": "642a2367-751c-4e55-adf3-da410dd3d969",
+        "editable": 3,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114187,
+        "vehicleGuid": "d5b908de-2a84-4265-b622-09f4028bbe1c",
+        "editable": 3,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114211,
+        "vehicleGuid": "7bc6bb60-35c2-4099-9649-b2fb94c8cc05",
+        "editable": 1,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114212,
+        "vehicleGuid": "6c481d84-b3f6-4aba-af39-33a79c4c363c",
+        "editable": 1,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114402,
+        "vehicleGuid": "8bef02bf-989a-40b4-885c-9e2b302d05b1",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114403,
+        "vehicleGuid": "76b0a23d-4c95-4c08-a88c-b0d606ffede3",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114404,
+        "vehicleGuid": "db2ace4a-35bf-46ea-bdcf-35091cd339c4",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 116917,
+        "vehicleGuid": "e68cd249-7800-4d48-8464-3814184dc82e",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       }
+      ]
+     },
+     "containsEncryptedSource": false
+    }
+   },
+   {
+    "guid": {
+     "state": "present",
      "value": "8eed19d9-064d-4f69-b985-919fbf84f2b0",
      "containsEncryptedSource": false
     },
@@ -5033,6 +5746,360 @@
       ]
      },
      "containsEncryptedSource": true
+    }
+   },
+   {
+    "guid": {
+     "state": "present",
+     "value": "f8aabcb1-83b9-4b08-8846-acc77082cd4d",
+     "containsEncryptedSource": false
+    },
+    "recordIndex": {
+     "state": "present",
+     "value": 78413,
+     "containsEncryptedSource": false
+    },
+    "className": {
+     "state": "present",
+     "value": "Salvage_Head_standard",
+     "containsEncryptedSource": false
+    },
+    "recordPath": {
+     "state": "present",
+     "value": "libs/foundry/records/entities/scitem/ships/utility/salvage/salvagehead/salvage_head_standard",
+     "containsEncryptedSource": false
+    },
+    "itemClass": {
+     "state": "absent",
+     "value": null,
+     "containsEncryptedSource": false
+    },
+    "playability": {
+     "state": "present",
+     "value": "player",
+     "containsEncryptedSource": false
+    },
+    "variantOf": {
+     "state": "absent",
+     "value": null,
+     "containsEncryptedSource": false
+    },
+    "defaultMountEditability": {
+     "state": "present",
+     "value": {
+      "editable": 21,
+      "uneditable": 5,
+      "presentUnmarked": 22,
+      "absentFlags": 0,
+      "nullFlags": 0,
+      "conflicting": 0,
+      "unreadableFlags": 0,
+      "swapOnly": 0,
+      "vehicleRecordCount": 25,
+      "byVehicle": [
+       {
+        "vehicleRecordIndex": 98704,
+        "vehicleGuid": "aaa12a00-a1e7-4dfc-8626-3bebb005209f",
+        "editable": 3,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 98714,
+        "vehicleGuid": "3d371fd4-50e2-4b5e-859f-1086e905c946",
+        "editable": 0,
+        "uneditable": 1,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 98762,
+        "vehicleGuid": "e25212d6-2078-4a91-8f5a-5863e9a8d583",
+        "editable": 0,
+        "uneditable": 0,
+        "presentUnmarked": 2,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 98770,
+        "vehicleGuid": "f05b74b2-06cf-44d0-8607-c09487359384",
+        "editable": 0,
+        "uneditable": 0,
+        "presentUnmarked": 2,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 98781,
+        "vehicleGuid": "34077e67-5e2c-4903-a17c-2d0e163751c7",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 106105,
+        "vehicleGuid": "b8a2669a-76cb-497c-9090-6ff9a173b220",
+        "editable": 0,
+        "uneditable": 1,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 106106,
+        "vehicleGuid": "035890f1-e198-48f6-84af-958bb83253ee",
+        "editable": 0,
+        "uneditable": 1,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 106165,
+        "vehicleGuid": "94d31d2e-5fa8-460c-9fa4-2942b6f0ce33",
+        "editable": 0,
+        "uneditable": 0,
+        "presentUnmarked": 2,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 106167,
+        "vehicleGuid": "8224d20b-dd68-4628-87d4-bc9c89d12807",
+        "editable": 0,
+        "uneditable": 0,
+        "presentUnmarked": 2,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 106177,
+        "vehicleGuid": "a1d5ccfc-2122-4e6d-8aaf-f2a011775d91",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114186,
+        "vehicleGuid": "642a2367-751c-4e55-adf3-da410dd3d969",
+        "editable": 3,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114187,
+        "vehicleGuid": "d5b908de-2a84-4265-b622-09f4028bbe1c",
+        "editable": 3,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114211,
+        "vehicleGuid": "7bc6bb60-35c2-4099-9649-b2fb94c8cc05",
+        "editable": 0,
+        "uneditable": 1,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114212,
+        "vehicleGuid": "6c481d84-b3f6-4aba-af39-33a79c4c363c",
+        "editable": 0,
+        "uneditable": 1,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114370,
+        "vehicleGuid": "af5fc1e1-9eb4-4500-9041-2d3e747a99d0",
+        "editable": 0,
+        "uneditable": 0,
+        "presentUnmarked": 2,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114375,
+        "vehicleGuid": "cd89b8cb-de0b-4a53-8ff2-5ed8cde43e7a",
+        "editable": 0,
+        "uneditable": 0,
+        "presentUnmarked": 2,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114376,
+        "vehicleGuid": "65d24cda-fb8b-4089-bfb1-71338b4efa68",
+        "editable": 0,
+        "uneditable": 0,
+        "presentUnmarked": 2,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114377,
+        "vehicleGuid": "1418e449-f159-4cf1-a3b3-e4b35814f1dd",
+        "editable": 0,
+        "uneditable": 0,
+        "presentUnmarked": 2,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114402,
+        "vehicleGuid": "8bef02bf-989a-40b4-885c-9e2b302d05b1",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114403,
+        "vehicleGuid": "76b0a23d-4c95-4c08-a88c-b0d606ffede3",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 114404,
+        "vehicleGuid": "db2ace4a-35bf-46ea-bdcf-35091cd339c4",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 116908,
+        "vehicleGuid": "27507ea9-bde2-4c4a-a3bf-ec6cc6e65bbf",
+        "editable": 0,
+        "uneditable": 0,
+        "presentUnmarked": 2,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 116909,
+        "vehicleGuid": "14f8b102-cbfb-4bad-9f5a-f0bd01038e05",
+        "editable": 0,
+        "uneditable": 0,
+        "presentUnmarked": 2,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 116917,
+        "vehicleGuid": "e68cd249-7800-4d48-8464-3814184dc82e",
+        "editable": 2,
+        "uneditable": 0,
+        "presentUnmarked": 0,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       },
+       {
+        "vehicleRecordIndex": 117700,
+        "vehicleGuid": "3738256e-9b25-41dd-9f46-4e736e42ddac",
+        "editable": 0,
+        "uneditable": 0,
+        "presentUnmarked": 2,
+        "absentFlags": 0,
+        "nullFlags": 0,
+        "conflicting": 0,
+        "unreadableFlags": 0,
+        "swapOnly": 0
+       }
+      ]
+     },
+     "containsEncryptedSource": false
     }
    },
    {
@@ -9693,7 +10760,66 @@
         {
          "state": "present",
          "value": {
-          "type": "authored"
+          "type": "itemPortTraversal",
+          "value": {
+           "modifiers": {
+            "state": "present",
+            "value": [
+             {
+              "state": "present",
+              "value": {
+               "type": "weapon",
+               "value": {
+                "weaponModifier": {
+                 "state": "present",
+                 "value": {
+                  "weaponStats": {
+                   "state": "present",
+                   "value": {
+                    "salvageModifier": {
+                     "state": "present",
+                     "value": {
+                      "radiusMultiplier": {
+                       "state": "present",
+                       "value": {
+                        "type": "f32",
+                        "finite": 1.0
+                       },
+                       "containsEncryptedSource": false
+                      },
+                      "salvageSpeedMultiplier": {
+                       "state": "present",
+                       "value": {
+                        "type": "f32",
+                        "finite": 1.0
+                       },
+                       "containsEncryptedSource": false
+                      },
+                      "extractionEfficiency": {
+                       "state": "present",
+                       "value": {
+                        "type": "f32",
+                        "finite": 1.0
+                       },
+                       "containsEncryptedSource": false
+                      }
+                     },
+                     "containsEncryptedSource": false
+                    }
+                   },
+                   "containsEncryptedSource": false
+                  }
+                 },
+                 "containsEncryptedSource": false
+                }
+               }
+              },
+              "containsEncryptedSource": false
+             }
+            ],
+            "containsEncryptedSource": false
+           }
+          }
          },
          "containsEncryptedSource": false
         },
@@ -9774,7 +10900,168 @@
         {
          "state": "present",
          "value": {
-          "type": "authored"
+          "type": "itemPortTraversal",
+          "value": {
+           "modifiers": {
+            "state": "present",
+            "value": [
+             {
+              "state": "present",
+              "value": {
+               "type": "weapon",
+               "value": {
+                "weaponModifier": {
+                 "state": "present",
+                 "value": {
+                  "weaponStats": {
+                   "state": "present",
+                   "value": {
+                    "salvageModifier": {
+                     "state": "present",
+                     "value": {
+                      "radiusMultiplier": {
+                       "state": "present",
+                       "value": {
+                        "type": "f32",
+                        "finite": 1.0
+                       },
+                       "containsEncryptedSource": false
+                      },
+                      "salvageSpeedMultiplier": {
+                       "state": "present",
+                       "value": {
+                        "type": "f32",
+                        "finite": 1.0
+                       },
+                       "containsEncryptedSource": false
+                      },
+                      "extractionEfficiency": {
+                       "state": "present",
+                       "value": {
+                        "type": "f32",
+                        "finite": 1.0
+                       },
+                       "containsEncryptedSource": false
+                      }
+                     },
+                     "containsEncryptedSource": false
+                    }
+                   },
+                   "containsEncryptedSource": false
+                  }
+                 },
+                 "containsEncryptedSource": false
+                }
+               }
+              },
+              "containsEncryptedSource": false
+             }
+            ],
+            "containsEncryptedSource": false
+           }
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       ],
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "81d7c828-42b2-46e8-b2e3-6798bdc32c23",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 88963,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 7,
+       "containsEncryptedSource": false
+      },
+      "modifiers": {
+       "state": "present",
+       "value": [
+        {
+         "state": "present",
+         "value": {
+          "type": "weapon",
+          "value": {
+           "weaponModifier": {
+            "state": "present",
+            "value": {
+             "weaponStats": {
+              "state": "present",
+              "value": {
+               "salvageModifier": {
+                "state": "present",
+                "value": {
+                 "radiusMultiplier": {
+                  "state": "present",
+                  "value": {
+                   "type": "f32",
+                   "finite": 1.5
+                  },
+                  "containsEncryptedSource": false
+                 },
+                 "salvageSpeedMultiplier": {
+                  "state": "present",
+                  "value": {
+                   "type": "f32",
+                   "finite": 0.6
+                  },
+                  "containsEncryptedSource": false
+                 },
+                 "extractionEfficiency": {
+                  "state": "present",
+                  "value": {
+                   "type": "f32",
+                   "finite": 1.0
+                  },
+                  "containsEncryptedSource": false
+                 }
+                },
+                "containsEncryptedSource": false
+               }
+              },
+              "containsEncryptedSource": false
+             }
+            },
+            "containsEncryptedSource": false
+           }
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "type": "authored",
+          "value": {
+           "sourceType": {
+            "state": "present",
+            "value": "ItemWeaponBeamVFXParams",
+            "containsEncryptedSource": false
+           }
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "type": "authored",
+          "value": {
+           "sourceType": {
+            "state": "present",
+            "value": "TurretModifiersParams",
+            "containsEncryptedSource": false
+           }
+          }
          },
          "containsEncryptedSource": false
         }
@@ -10233,6 +11520,31 @@
      {
       "ownerGuid": {
        "state": "present",
+       "value": "f8aabcb1-83b9-4b08-8846-acc77082cd4d",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 78413,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 2,
+       "containsEncryptedSource": false
+      },
+      "health": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 5000.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "ownerGuid": {
+       "state": "present",
        "value": "8eed19d9-064d-4f69-b985-919fbf84f2b0",
        "containsEncryptedSource": false
       },
@@ -10646,6 +11958,159 @@
         }
        },
        "containsEncryptedSource": false
+      },
+      "spline": {
+       "state": "present",
+       "value": {
+        "driveSpeed": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 400000.0
+         },
+         "containsEncryptedSource": false
+        },
+        "cooldownTime": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 0.0
+         },
+         "containsEncryptedSource": false
+        },
+        "spoolUpTime": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 9.0
+         },
+         "containsEncryptedSource": false
+        },
+        "stageOneAccelRate": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 250.0
+         },
+         "containsEncryptedSource": false
+        },
+        "stageTwoAccelRate": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 50000.0
+         },
+         "containsEncryptedSource": false
+        },
+        "engageSpeed": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 1500.0
+         },
+         "containsEncryptedSource": false
+        },
+        "calibrationRate": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 1000.0
+         },
+         "containsEncryptedSource": false
+        },
+        "minCalibrationRequirement": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 5000.0
+         },
+         "containsEncryptedSource": false
+        },
+        "maxCalibrationRequirement": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 10000.0
+         },
+         "containsEncryptedSource": false
+        },
+        "calibrationProcessAngleLimit": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 5.0
+         },
+         "containsEncryptedSource": false
+        },
+        "calibrationWarningAngleLimit": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 8.0
+         },
+         "containsEncryptedSource": false
+        },
+        "calibrationDelayInSeconds": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 1.5
+         },
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      },
+      "heat": {
+       "state": "present",
+       "value": {
+        "preRampUpThermalEnergyDraw": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 9500000.0
+         },
+         "containsEncryptedSource": false
+        },
+        "rampUpThermalEnergyDraw": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 9500000.0
+         },
+         "containsEncryptedSource": false
+        },
+        "inFlightThermalEnergyDraw": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 9500000.0
+         },
+         "containsEncryptedSource": false
+        },
+        "rampDownThermalEnergyDraw": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 9500000.0
+         },
+         "containsEncryptedSource": false
+        },
+        "postRampDownThermalEnergyDraw": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 9500000.0
+         },
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      },
+      "boost": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
       }
      }
     ]
@@ -10653,6 +12118,196 @@
    "resourceComponents": {
     "availability": "available",
     "rows": [
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "f8aabcb1-83b9-4b08-8846-acc77082cd4d",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 78413,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 12,
+       "containsEncryptedSource": false
+      },
+      "states": {
+       "state": "present",
+       "value": [
+        {
+         "state": "present",
+         "value": {
+          "sourcePosition": {
+           "state": "present",
+           "value": 0,
+           "containsEncryptedSource": false
+          },
+          "name": {
+           "state": "present",
+           "value": "Online",
+           "containsEncryptedSource": false
+          },
+          "deltas": {
+           "state": "present",
+           "value": [
+            {
+             "state": "present",
+             "value": {
+              "sourceType": {
+               "state": "present",
+               "value": "ItemResourceDeltaConsumption",
+               "containsEncryptedSource": false
+              },
+              "sourcePosition": {
+               "state": "present",
+               "value": 0,
+               "containsEncryptedSource": false
+              },
+              "kind": "consumption",
+              "minimumConsumptionFraction": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 1.0
+               },
+               "containsEncryptedSource": false
+              },
+              "consumption": {
+               "state": "present",
+               "value": {
+                "resource": {
+                 "state": "present",
+                 "value": "Power",
+                 "containsEncryptedSource": false
+                },
+                "resourceAmountPerSecond": {
+                 "state": "present",
+                 "value": {
+                  "sourceType": {
+                   "state": "present",
+                   "value": "SPowerSegmentResourceUnit",
+                   "containsEncryptedSource": false
+                  },
+                  "kind": "powerSegmentResourceUnit",
+                  "units": {
+                   "state": "present",
+                   "value": {
+                    "type": "int32",
+                    "value": 1
+                   },
+                   "containsEncryptedSource": false
+                  }
+                 },
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              },
+              "consumptionComposition": {
+               "state": "present",
+               "value": {
+                "values": {
+                 "state": "present",
+                 "value": [],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            }
+           ],
+           "containsEncryptedSource": false
+          },
+          "powerRanges": {
+           "state": "present",
+           "value": {
+            "low": {
+             "state": "present",
+             "value": {
+              "start": {
+               "state": "present",
+               "value": 0,
+               "containsEncryptedSource": false
+              },
+              "modifier": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 1.0
+               },
+               "containsEncryptedSource": false
+              },
+              "registerRange": {
+               "state": "present",
+               "value": false,
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            },
+            "medium": {
+             "state": "present",
+             "value": {
+              "start": {
+               "state": "present",
+               "value": 0,
+               "containsEncryptedSource": false
+              },
+              "modifier": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 1.0
+               },
+               "containsEncryptedSource": false
+              },
+              "registerRange": {
+               "state": "present",
+               "value": false,
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            },
+            "high": {
+             "state": "present",
+             "value": {
+              "start": {
+               "state": "present",
+               "value": 0,
+               "containsEncryptedSource": false
+              },
+              "modifier": {
+               "state": "present",
+               "value": {
+                "type": "f32",
+                "finite": 1.0
+               },
+               "containsEncryptedSource": false
+              },
+              "registerRange": {
+               "state": "present",
+               "value": false,
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            }
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       ],
+       "containsEncryptedSource": false
+      }
+     },
      {
       "ownerGuid": {
        "state": "present",
@@ -12626,6 +14281,222 @@
         }
        ],
        "containsEncryptedSource": false
+      },
+      "shieldAbsorption": {
+       "state": "present",
+       "value": [
+        {
+         "state": "present",
+         "value": {
+          "min": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 0.0
+           },
+           "containsEncryptedSource": false
+          },
+          "max": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 0.45
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "min": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          },
+          "max": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "min": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          },
+          "max": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "min": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          },
+          "max": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "min": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          },
+          "max": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "min": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          },
+          "max": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "stunParams": {
+       "state": "present",
+       "value": {
+        "minAlphaDamageRatio": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 0.005
+         },
+         "containsEncryptedSource": false
+        },
+        "maxAlphaDamageRatio": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 0.15
+         },
+         "containsEncryptedSource": false
+        },
+        "minStunTime": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 0.0
+         },
+         "containsEncryptedSource": false
+        },
+        "maxStunTime": {
+         "state": "present",
+         "value": {
+          "type": "f32",
+          "finite": 12.0
+         },
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      },
+      "decayRatio": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.25
+       },
+       "containsEncryptedSource": false
+      },
+      "reservePoolInitialHealthRatio": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "reservePoolMaxHealthRatio": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "reservePoolRegenRateRatio": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "reservePoolDrainRateRatio": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 2.5
+       },
+       "containsEncryptedSource": false
       }
      }
     ]
@@ -12690,6 +14561,162 @@
    "weaponActions": {
     "availability": "available",
     "rows": [
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "f8aabcb1-83b9-4b08-8846-acc77082cd4d",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 78413,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 8,
+       "containsEncryptedSource": false
+      },
+      "fireActions": {
+       "state": "present",
+       "value": [
+        {
+         "state": "present",
+         "value": 0,
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": 1,
+         "containsEncryptedSource": false
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "aimAction": {
+       "state": "null",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "actionNodes": [
+       {
+        "sourceType": {
+         "state": "present",
+         "value": "SWeaponActionFireSalvageRepairParams",
+         "containsEncryptedSource": false
+        },
+        "sourceValueOrdinal": {
+         "state": "present",
+         "value": "1483",
+         "containsEncryptedSource": false
+        },
+        "kind": {
+         "type": "salvageRepair",
+         "value": {
+          "hitType": {
+           "state": "present",
+           "value": "ElectricArc",
+           "containsEncryptedSource": false
+          },
+          "salvageRepairMode": {
+           "state": "present",
+           "value": "Salvage",
+           "containsEncryptedSource": false
+          },
+          "maxHealthRepairRate": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 10.0
+           },
+           "containsEncryptedSource": false
+          },
+          "maxDamageMapRepairRate": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 10.0
+           },
+           "containsEncryptedSource": false
+          },
+          "materialEfficiency": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         }
+        }
+       },
+       {
+        "sourceType": {
+         "state": "present",
+         "value": "SWeaponActionFireTractorBeamParams",
+         "containsEncryptedSource": false
+        },
+        "sourceValueOrdinal": {
+         "state": "present",
+         "value": "1650",
+         "containsEncryptedSource": false
+        },
+        "kind": {
+         "type": "tractorBeam",
+         "value": {
+          "minForce": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 0.0
+           },
+           "containsEncryptedSource": false
+          },
+          "maxForce": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1200000.0
+           },
+           "containsEncryptedSource": false
+          },
+          "minDistance": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 0.5
+           },
+           "containsEncryptedSource": false
+          },
+          "maxDistance": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 150.0
+           },
+           "containsEncryptedSource": false
+          },
+          "fullStrengthDistance": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 75.0
+           },
+           "containsEncryptedSource": false
+          },
+          "maxVolume": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 300000.0
+           },
+           "containsEncryptedSource": false
+          }
+         }
+        }
+       }
+      ]
+     },
      {
       "ownerGuid": {
        "state": "present",
@@ -12808,7 +14835,43 @@
          "containsEncryptedSource": false
         },
         "kind": {
-         "type": "authored"
+         "type": "salvageRepair",
+         "value": {
+          "hitType": {
+           "state": "present",
+           "value": "ElectricArc",
+           "containsEncryptedSource": false
+          },
+          "salvageRepairMode": {
+           "state": "present",
+           "value": "Salvage",
+           "containsEncryptedSource": false
+          },
+          "maxHealthRepairRate": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 310.0
+           },
+           "containsEncryptedSource": false
+          },
+          "maxDamageMapRepairRate": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 10.0
+           },
+           "containsEncryptedSource": false
+          },
+          "materialEfficiency": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 0.8
+           },
+           "containsEncryptedSource": false
+          }
+         }
         }
        },
        {
@@ -12823,7 +14886,35 @@
          "containsEncryptedSource": false
         },
         "kind": {
-         "type": "authored"
+         "type": "healingBeam",
+         "value": {
+          "hitType": {
+           "state": "present",
+           "value": "ElectricArc",
+           "containsEncryptedSource": false
+          },
+          "healingMode": {
+           "state": "present",
+           "value": "Target",
+           "containsEncryptedSource": false
+          },
+          "mSCUPerSec": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 8.0
+           },
+           "containsEncryptedSource": false
+          },
+          "batteryDrainPerSec": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 0.0
+           },
+           "containsEncryptedSource": false
+          }
+         }
         }
        },
        {
@@ -13093,7 +15184,14 @@
          "containsEncryptedSource": false
         },
         "kind": {
-         "type": "authored"
+         "type": "mining",
+         "value": {
+          "scanningAlwaysActive": {
+           "state": "present",
+           "value": true,
+           "containsEncryptedSource": false
+          }
+         }
         }
        },
        {
@@ -13108,7 +15206,43 @@
          "containsEncryptedSource": false
         },
         "kind": {
-         "type": "authored"
+         "type": "salvageRepair",
+         "value": {
+          "hitType": {
+           "state": "present",
+           "value": "ElectricArc",
+           "containsEncryptedSource": false
+          },
+          "salvageRepairMode": {
+           "state": "present",
+           "value": "Repair",
+           "containsEncryptedSource": false
+          },
+          "maxHealthRepairRate": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 95.0
+           },
+           "containsEncryptedSource": false
+          },
+          "maxDamageMapRepairRate": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 10.0
+           },
+           "containsEncryptedSource": false
+          },
+          "materialEfficiency": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         }
         }
        },
        {
@@ -13123,7 +15257,25 @@
          "containsEncryptedSource": false
         },
         "kind": {
-         "type": "authored"
+         "type": "gatheringBeam",
+         "value": {
+          "collectionRate": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          },
+          "energyDraw": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 0.0
+           },
+           "containsEncryptedSource": false
+          }
+         }
         }
        },
        {
@@ -13203,6 +15355,141 @@
            },
            "containsEncryptedSource": false
           }
+         }
+        }
+       }
+      ]
+     },
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "7dd1988f-77cf-40f0-a29e-dac5e2186aad",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 104453,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 16,
+       "containsEncryptedSource": false
+      },
+      "fireActions": {
+       "state": "present",
+       "value": [
+        {
+         "state": "present",
+         "value": 0,
+         "containsEncryptedSource": false
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "aimAction": {
+       "state": "present",
+       "value": 1,
+       "containsEncryptedSource": false
+      },
+      "actionNodes": [
+       {
+        "sourceType": {
+         "state": "present",
+         "value": "SWeaponActionDynamicConditionParams",
+         "containsEncryptedSource": false
+        },
+        "sourceValueOrdinal": {
+         "state": "present",
+         "value": "3587",
+         "containsEncryptedSource": false
+        },
+        "kind": {
+         "type": "dynamicConditional",
+         "value": {
+          "conditionalWeaponActions": {
+           "state": "present",
+           "value": [
+            {
+             "state": "present",
+             "value": {
+              "weaponAction": {
+               "state": "present",
+               "value": 2,
+               "containsEncryptedSource": false
+              }
+             },
+             "containsEncryptedSource": false
+            }
+           ],
+           "containsEncryptedSource": false
+          },
+          "defaultWeaponAction": {
+           "state": "present",
+           "value": 3,
+           "containsEncryptedSource": false
+          }
+         }
+        }
+       },
+       {
+        "sourceType": {
+         "state": "present",
+         "value": "SWeaponActionAimSimpleParams",
+         "containsEncryptedSource": false
+        },
+        "sourceValueOrdinal": {
+         "state": "present",
+         "value": "3360",
+         "containsEncryptedSource": false
+        },
+        "kind": {
+         "type": "aim"
+        }
+       },
+       {
+        "sourceType": {
+         "state": "present",
+         "value": "SWeaponActionFireSingleParams",
+         "containsEncryptedSource": false
+        },
+        "sourceValueOrdinal": {
+         "state": "present",
+         "value": "3607",
+         "containsEncryptedSource": false
+        },
+        "kind": {
+         "type": "single",
+         "value": {
+          "fireRate": {
+           "state": "present",
+           "value": 200,
+           "containsEncryptedSource": false
+          },
+          "fireRateUnit": "dischargesPerMinute"
+         }
+        }
+       },
+       {
+        "sourceType": {
+         "state": "present",
+         "value": "SWeaponActionFireSingleParams",
+         "containsEncryptedSource": false
+        },
+        "sourceValueOrdinal": {
+         "state": "present",
+         "value": "3681",
+         "containsEncryptedSource": false
+        },
+        "kind": {
+         "type": "single",
+         "value": {
+          "fireRate": {
+           "state": "present",
+           "value": 385,
+           "containsEncryptedSource": false
+          },
+          "fireRateUnit": "dischargesPerMinute"
          }
         }
        }
@@ -13525,7 +15812,14 @@
          "containsEncryptedSource": false
         },
         "kind": {
-         "type": "authored"
+         "type": "mining",
+         "value": {
+          "scanningAlwaysActive": {
+           "state": "present",
+           "value": false,
+           "containsEncryptedSource": false
+          }
+         }
         }
        }
       ]
@@ -13551,6 +15845,366 @@
    "ammoDefinitions": {
     "availability": "available",
     "rows": [
+     {
+      "guid": {
+       "state": "present",
+       "value": "0ee593b8-fe20-4d4a-b518-1be534034b80",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 84976,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "volt_shotgun_energy_01_ammo_plasma",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/ammoparams/fps/volt_shotgun_energy_01_ammo_plasma",
+       "containsEncryptedSource": false
+      },
+      "projectileParams": {
+       "state": "present",
+       "value": {
+        "kind": {
+         "type": "bullet",
+         "value": {
+          "damage": {
+           "state": "present",
+           "value": {
+            "type": "info",
+            "value": {
+             "physical": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "energy": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 5.75
+              },
+              "containsEncryptedSource": false
+             },
+             "distortion": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "thermal": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "biochemical": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "stun": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             }
+            }
+           },
+           "containsEncryptedSource": false
+          }
+         }
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "160533e5-4429-4e88-9a1d-4e27e0d9c723",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 84992,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "volt_shotgun_energy_01_slug_ammo",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/ammoparams/fps/volt_shotgun_energy_01_slug_ammo",
+       "containsEncryptedSource": false
+      },
+      "projectileParams": {
+       "state": "present",
+       "value": {
+        "kind": {
+         "type": "bullet",
+         "value": {
+          "damage": {
+           "state": "present",
+           "value": {
+            "type": "info",
+            "value": {
+             "physical": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "energy": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 50.0
+              },
+              "containsEncryptedSource": false
+             },
+             "distortion": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "thermal": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "biochemical": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "stun": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             }
+            }
+           },
+           "containsEncryptedSource": false
+          }
+         }
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "df9f908e-b280-44d6-bbf8-b951b58c1859",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 92749,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "VNCL_LaserCannon_S1_AMMO",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/ammoparams/vehicle/ammoparams.vncl_lasercannon_s1_ammo",
+       "containsEncryptedSource": false
+      },
+      "projectileParams": {
+       "state": "present",
+       "value": {
+        "kind": {
+         "type": "bullet",
+         "value": {
+          "damage": {
+           "state": "present",
+           "value": {
+            "type": "info",
+            "value": {
+             "physical": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "energy": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 50.0
+              },
+              "containsEncryptedSource": false
+             },
+             "distortion": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "thermal": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "biochemical": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "stun": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             }
+            }
+           },
+           "containsEncryptedSource": false
+          }
+         }
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "ee8f19ed-edd8-44ce-baa1-743afd10d5ce",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 85007,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "klwe_rifle_energy_01_ammo_laser",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/ammoparams/fps/klwe_rifle_energy_01_ammo_laser",
+       "containsEncryptedSource": false
+      },
+      "projectileParams": {
+       "state": "present",
+       "value": {
+        "kind": {
+         "type": "bullet",
+         "value": {
+          "damage": {
+           "state": "present",
+           "value": {
+            "type": "info",
+            "value": {
+             "physical": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "energy": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 21.0
+              },
+              "containsEncryptedSource": false
+             },
+             "distortion": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "thermal": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "biochemical": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "stun": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             }
+            }
+           },
+           "containsEncryptedSource": false
+          }
+         }
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     },
      {
       "guid": {
        "state": "present",
@@ -14771,6 +17425,348 @@
      {
       "guid": {
        "state": "present",
+       "value": "7dd1988f-77cf-40f0-a29e-dac5e2186aad",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 104453,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "volt_shotgun_energy_01",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/entities/scitem/weapons/fps_weapons/volt_shotgun_energy_01",
+       "containsEncryptedSource": false
+      },
+      "components": {
+       "state": "present",
+       "value": [
+        {
+         "componentOrdinal": {
+          "state": "present",
+          "value": 0,
+          "containsEncryptedSource": false
+         },
+         "kind": "physics",
+         "value": {
+          "state": "present",
+          "value": {
+           "mass": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 2.15
+            },
+            "containsEncryptedSource": false
+           }
+          },
+          "containsEncryptedSource": false
+         }
+        },
+        {
+         "componentOrdinal": {
+          "state": "present",
+          "value": 1,
+          "containsEncryptedSource": false
+         },
+         "kind": "attachment",
+         "value": {
+          "state": "present",
+          "value": {
+           "itemType": {
+            "state": "present",
+            "value": "WeaponPersonal",
+            "containsEncryptedSource": false
+           },
+           "itemSubtype": {
+            "state": "present",
+            "value": "Medium",
+            "containsEncryptedSource": false
+           },
+           "size": {
+            "state": "present",
+            "value": {
+             "type": "int32",
+             "value": 3
+            },
+            "containsEncryptedSource": false
+           },
+           "grade": {
+            "state": "present",
+            "value": {
+             "type": "int32",
+             "value": 1
+            },
+            "containsEncryptedSource": false
+           },
+           "tags": {
+            "state": "present",
+            "value": "stocked volt_shotgun_energy_01 shotgun",
+            "containsEncryptedSource": false
+           },
+           "requiredTags": {
+            "state": "present",
+            "value": "",
+            "containsEncryptedSource": false
+           },
+           "manufacturer": {
+            "kind": "record",
+            "value": {
+             "state": "present",
+             "value": {
+              "guid": {
+               "state": "present",
+               "value": "e2787f3b-b892-4276-bb2e-eb2b4dc9666b",
+               "containsEncryptedSource": false
+              },
+              "targetRecordIndex": {
+               "state": "present",
+               "value": 27186,
+               "containsEncryptedSource": false
+              },
+              "recordPath": {
+               "state": "present",
+               "value": "libs/foundry/records/scitemmanufacturer/personalweapons/volt",
+               "containsEncryptedSource": false
+              },
+              "targetType": {
+               "state": "present",
+               "value": "SCItemManufacturer",
+               "containsEncryptedSource": false
+              },
+              "status": "present"
+             },
+             "containsEncryptedSource": false
+            }
+           },
+           "localization": {
+            "state": "present",
+            "value": {
+             "name": {
+              "state": "present",
+              "value": "name:32:@item_Namevolt_shotgun_energy_01",
+              "containsEncryptedSource": false
+             },
+             "shortName": {
+              "state": "present",
+              "value": "name:38:@item_Namevolt_shotgun_energy_01_short",
+              "containsEncryptedSource": false
+             },
+             "description": {
+              "state": "present",
+              "value": "text:32:@item_Descvolt_shotgun_energy_01",
+              "containsEncryptedSource": false
+             }
+            },
+            "containsEncryptedSource": false
+           }
+          },
+          "containsEncryptedSource": false
+         }
+        },
+        {
+         "componentOrdinal": {
+          "state": "present",
+          "value": 12,
+          "containsEncryptedSource": false
+         },
+         "kind": "purchasable",
+         "value": {
+          "displayName": {
+           "state": "present",
+           "value": "name:32:@item_Namevolt_shotgun_energy_01",
+           "containsEncryptedSource": false
+          },
+          "displayType": {
+           "state": "present",
+           "value": "text:25:@item_displayType_Shotgun",
+           "containsEncryptedSource": false
+          }
+         }
+        }
+       ],
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "81d7c828-42b2-46e8-b2e3-6798bdc32c23",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 88963,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "Salvage_Modifier_Scraper_Small",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/entities/scitem/ships/utility/salvage/salvagemodifiers/salvage_modifier_scraper_small",
+       "containsEncryptedSource": false
+      },
+      "components": {
+       "state": "present",
+       "value": [
+        {
+         "componentOrdinal": {
+          "state": "present",
+          "value": 0,
+          "containsEncryptedSource": false
+         },
+         "kind": "attachment",
+         "value": {
+          "state": "present",
+          "value": {
+           "itemType": {
+            "state": "present",
+            "value": "SalvageModifier",
+            "containsEncryptedSource": false
+           },
+           "itemSubtype": {
+            "state": "present",
+            "value": "UNDEFINED",
+            "containsEncryptedSource": false
+           },
+           "size": {
+            "state": "present",
+            "value": {
+             "type": "int32",
+             "value": 1
+            },
+            "containsEncryptedSource": false
+           },
+           "grade": {
+            "state": "present",
+            "value": {
+             "type": "int32",
+             "value": 1
+            },
+            "containsEncryptedSource": false
+           },
+           "tags": {
+            "state": "present",
+            "value": "salvageMount",
+            "containsEncryptedSource": false
+           },
+           "requiredTags": {
+            "state": "present",
+            "value": "",
+            "containsEncryptedSource": false
+           },
+           "manufacturer": {
+            "kind": "record",
+            "value": {
+             "state": "present",
+             "value": {
+              "guid": {
+               "state": "present",
+               "value": "819545f4-18af-49a6-814e-ca4fd08f56e5",
+               "containsEncryptedSource": false
+              },
+              "targetRecordIndex": {
+               "state": "present",
+               "value": 38124,
+               "containsEncryptedSource": false
+              },
+              "recordPath": {
+               "state": "present",
+               "value": "libs/foundry/records/scitemmanufacturer/grin",
+               "containsEncryptedSource": false
+              },
+              "targetType": {
+               "state": "present",
+               "value": "SCItemManufacturer",
+               "containsEncryptedSource": false
+              },
+              "status": "present"
+             },
+             "containsEncryptedSource": false
+            }
+           },
+           "localization": {
+            "state": "present",
+            "value": {
+             "name": {
+              "state": "present",
+              "value": "name:29:@item_scraper_GRIN_Small_Name",
+              "containsEncryptedSource": false
+             },
+             "shortName": {
+              "state": "absent",
+              "value": null,
+              "containsEncryptedSource": false
+             },
+             "description": {
+              "state": "present",
+              "value": "text:29:@item_scraper_GRIN_Small_Desc",
+              "containsEncryptedSource": false
+             }
+            },
+            "containsEncryptedSource": false
+           }
+          },
+          "containsEncryptedSource": false
+         }
+        },
+        {
+         "componentOrdinal": {
+          "state": "present",
+          "value": 2,
+          "containsEncryptedSource": false
+         },
+         "kind": "physics",
+         "value": {
+          "state": "present",
+          "value": {
+           "mass": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 0.1
+            },
+            "containsEncryptedSource": false
+           }
+          },
+          "containsEncryptedSource": false
+         }
+        },
+        {
+         "componentOrdinal": {
+          "state": "present",
+          "value": 8,
+          "containsEncryptedSource": false
+         },
+         "kind": "purchasable",
+         "value": {
+          "displayName": {
+           "state": "present",
+           "value": "name:29:@item_scraper_GRIN_Small_Name",
+           "containsEncryptedSource": false
+          },
+          "displayType": {
+           "state": "present",
+           "value": "text:24:@item_SubTypeScraperBeam",
+           "containsEncryptedSource": false
+          }
+         }
+        }
+       ],
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
        "value": "8eed19d9-064d-4f69-b985-919fbf84f2b0",
        "containsEncryptedSource": false
       },
@@ -15818,6 +18814,177 @@
      {
       "guid": {
        "state": "present",
+       "value": "f8aabcb1-83b9-4b08-8846-acc77082cd4d",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 78413,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "Salvage_Head_standard",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/entities/scitem/ships/utility/salvage/salvagehead/salvage_head_standard",
+       "containsEncryptedSource": false
+      },
+      "components": {
+       "state": "present",
+       "value": [
+        {
+         "componentOrdinal": {
+          "state": "present",
+          "value": 0,
+          "containsEncryptedSource": false
+         },
+         "kind": "attachment",
+         "value": {
+          "state": "present",
+          "value": {
+           "itemType": {
+            "state": "present",
+            "value": "SalvageHead",
+            "containsEncryptedSource": false
+           },
+           "itemSubtype": {
+            "state": "present",
+            "value": "UNDEFINED",
+            "containsEncryptedSource": false
+           },
+           "size": {
+            "state": "present",
+            "value": {
+             "type": "int32",
+             "value": 2
+            },
+            "containsEncryptedSource": false
+           },
+           "grade": {
+            "state": "present",
+            "value": {
+             "type": "int32",
+             "value": 1
+            },
+            "containsEncryptedSource": false
+           },
+           "tags": {
+            "state": "present",
+            "value": "flightReady salvageMount",
+            "containsEncryptedSource": false
+           },
+           "requiredTags": {
+            "state": "present",
+            "value": "salvageMount",
+            "containsEncryptedSource": false
+           },
+           "manufacturer": {
+            "kind": "record",
+            "value": {
+             "state": "present",
+             "value": {
+              "guid": {
+               "state": "present",
+               "value": "819545f4-18af-49a6-814e-ca4fd08f56e5",
+               "containsEncryptedSource": false
+              },
+              "targetRecordIndex": {
+               "state": "present",
+               "value": 38124,
+               "containsEncryptedSource": false
+              },
+              "recordPath": {
+               "state": "present",
+               "value": "libs/foundry/records/scitemmanufacturer/grin",
+               "containsEncryptedSource": false
+              },
+              "targetType": {
+               "state": "present",
+               "value": "SCItemManufacturer",
+               "containsEncryptedSource": false
+              },
+              "status": "present"
+             },
+             "containsEncryptedSource": false
+            }
+           },
+           "localization": {
+            "state": "present",
+            "value": {
+             "name": {
+              "state": "present",
+              "value": "name:36:@item_salvageHead_GRIN_Standard_Name",
+              "containsEncryptedSource": false
+             },
+             "shortName": {
+              "state": "present",
+              "value": "name:36:@item_salvageHead_GRIN_Standard_Name",
+              "containsEncryptedSource": false
+             },
+             "description": {
+              "state": "present",
+              "value": "text:36:@item_salvageHead_GRIN_Standard_Desc",
+              "containsEncryptedSource": false
+             }
+            },
+            "containsEncryptedSource": false
+           }
+          },
+          "containsEncryptedSource": false
+         }
+        },
+        {
+         "componentOrdinal": {
+          "state": "present",
+          "value": 3,
+          "containsEncryptedSource": false
+         },
+         "kind": "physics",
+         "value": {
+          "state": "present",
+          "value": {
+           "mass": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 5.0
+            },
+            "containsEncryptedSource": false
+           }
+          },
+          "containsEncryptedSource": false
+         }
+        },
+        {
+         "componentOrdinal": {
+          "state": "present",
+          "value": 5,
+          "containsEncryptedSource": false
+         },
+         "kind": "purchasable",
+         "value": {
+          "displayName": {
+           "state": "present",
+           "value": "name:36:@item_salvageHead_GRIN_Standard_Name",
+           "containsEncryptedSource": false
+          },
+          "displayType": {
+           "state": "present",
+           "value": "text:21:@item_TypeSalvageHead",
+           "containsEncryptedSource": false
+          }
+         }
+        }
+       ],
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
        "value": "ff08bbcf-9364-40d7-9bfa-e3271542a500",
        "containsEncryptedSource": false
       },
@@ -16358,6 +19525,54 @@
        },
        "containsEncryptedSource": false
       }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "e2787f3b-b892-4276-bb2e-eb2b4dc9666b",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 27186,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "VOLT",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/scitemmanufacturer/personalweapons/volt",
+       "containsEncryptedSource": false
+      },
+      "code": {
+       "state": "present",
+       "value": "",
+       "containsEncryptedSource": false
+      },
+      "localization": {
+       "state": "present",
+       "value": {
+        "name": {
+         "state": "present",
+         "value": "name:16:@LOC_PLACEHOLDER",
+         "containsEncryptedSource": false
+        },
+        "shortName": {
+         "state": "present",
+         "value": "name:10:@LOC_EMPTY",
+         "containsEncryptedSource": false
+        },
+        "description": {
+         "state": "present",
+         "value": "text:16:@LOC_PLACEHOLDER",
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      }
      }
     ]
    },
@@ -16550,6 +19765,48 @@
          "containsEncryptedSource": false
         }
        },
+       "containsEncryptedSource": false
+      },
+      "defaultThumbnailPath": {
+       "state": "present",
+       "value": "UI/SharedAssets/commodityLogos/Inv_Icon_Tungsten.tif",
+       "containsEncryptedSource": false
+      },
+      "defaultThumbnailPathSVG": {
+       "state": "present",
+       "value": "",
+       "containsEncryptedSource": false
+      },
+      "rttThumbnailEntityClass": {
+       "state": "present",
+       "value": {
+        "guid": {
+         "state": "present",
+         "value": "46fda53b-7459-494f-9f43-0c3cf9480f7c",
+         "containsEncryptedSource": false
+        },
+        "targetRecordIndex": {
+         "state": "present",
+         "value": 99299,
+         "containsEncryptedSource": false
+        },
+        "recordPath": {
+         "state": "present",
+         "value": "libs/foundry/records/entities/ui/thumbnails/thumbnailentity_resource_rock_tungsten",
+         "containsEncryptedSource": false
+        },
+        "targetType": {
+         "state": "present",
+         "value": "EntityClassDefinition",
+         "containsEncryptedSource": false
+        },
+        "status": "present"
+       },
+       "containsEncryptedSource": false
+      },
+      "validateDefaultCargoBox": {
+       "state": "present",
+       "value": true,
        "containsEncryptedSource": false
       },
       "defaultCargoContainers": {
@@ -16984,6 +20241,48 @@
          "containsEncryptedSource": false
         }
        },
+       "containsEncryptedSource": false
+      },
+      "defaultThumbnailPath": {
+       "state": "present",
+       "value": "UI/SharedAssets/commodityLogos/Inv_Icon_Default.tif",
+       "containsEncryptedSource": false
+      },
+      "defaultThumbnailPathSVG": {
+       "state": "present",
+       "value": "",
+       "containsEncryptedSource": false
+      },
+      "rttThumbnailEntityClass": {
+       "state": "present",
+       "value": {
+        "guid": {
+         "state": "present",
+         "value": "a5d1f425-1bb3-4670-9c8a-2752800ccd8e",
+         "containsEncryptedSource": false
+        },
+        "targetRecordIndex": {
+         "state": "present",
+         "value": 99304,
+         "containsEncryptedSource": false
+        },
+        "recordPath": {
+         "state": "present",
+         "value": "libs/foundry/records/entities/ui/thumbnails/thumbnailentity_resource_rock_ouratite",
+         "containsEncryptedSource": false
+        },
+        "targetType": {
+         "state": "present",
+         "value": "EntityClassDefinition",
+         "containsEncryptedSource": false
+        },
+        "status": "present"
+       },
+       "containsEncryptedSource": false
+      },
+      "validateDefaultCargoBox": {
+       "state": "present",
+       "value": true,
        "containsEncryptedSource": false
       },
       "defaultCargoContainers": {
@@ -17440,6 +20739,48 @@
          "containsEncryptedSource": false
         }
        },
+       "containsEncryptedSource": false
+      },
+      "defaultThumbnailPath": {
+       "state": "present",
+       "value": "ui/sharedassets/commoditylogos/metal_256_diff.tif",
+       "containsEncryptedSource": false
+      },
+      "defaultThumbnailPathSVG": {
+       "state": "present",
+       "value": "",
+       "containsEncryptedSource": false
+      },
+      "rttThumbnailEntityClass": {
+       "state": "present",
+       "value": {
+        "guid": {
+         "state": "present",
+         "value": "46fda53b-7459-494f-9f43-0c3cf9480f7c",
+         "containsEncryptedSource": false
+        },
+        "targetRecordIndex": {
+         "state": "present",
+         "value": 99299,
+         "containsEncryptedSource": false
+        },
+        "recordPath": {
+         "state": "present",
+         "value": "libs/foundry/records/entities/ui/thumbnails/thumbnailentity_resource_rock_tungsten",
+         "containsEncryptedSource": false
+        },
+        "targetType": {
+         "state": "present",
+         "value": "EntityClassDefinition",
+         "containsEncryptedSource": false
+        },
+        "status": "present"
+       },
+       "containsEncryptedSource": false
+      },
+      "validateDefaultCargoBox": {
+       "state": "present",
+       "value": true,
        "containsEncryptedSource": false
       },
       "defaultCargoContainers": {
@@ -18693,6 +22034,10 @@
      "occurrences": 3
     }
    },
+   "locationInventories": {
+    "availability": "available",
+    "rows": []
+   },
    "starmapPlacements": {
     "availability": "available",
     "rows": [
@@ -19005,6 +22350,7 @@
         "value": 0.0,
         "containsEncryptedSource": null
        },
+       "scuComplete": true,
        "gridsWithIssue": {
         "state": "present",
         "value": 0,
@@ -19036,6 +22382,7 @@
         "value": 0.0,
         "containsEncryptedSource": null
        },
+       "scuComplete": true,
        "gridsWithIssue": {
         "state": "present",
         "value": 0,
@@ -19067,6 +22414,7 @@
         "value": 0.0,
         "containsEncryptedSource": null
        },
+       "scuComplete": true,
        "gridsWithIssue": {
         "state": "present",
         "value": 0,
@@ -19098,6 +22446,7 @@
         "value": 4.0,
         "containsEncryptedSource": null
        },
+       "scuComplete": true,
        "gridsWithIssue": {
         "state": "present",
         "value": 0,
@@ -19125,8 +22474,8 @@
         }
        ],
        "freight": {
-        "scu": null,
-        "complete": false,
+        "scu": 4.0,
+        "complete": true,
         "containsEncryptedSource": null
        }
       }
@@ -19140,6 +22489,45 @@
    "weaponProjectileAmmoSelections": {
     "availability": "available",
     "rows": [
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "f8aabcb1-83b9-4b08-8846-acc77082cd4d",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 78413,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 8,
+       "containsEncryptedSource": false
+      },
+      "actionSourceValueOrdinal": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": null
+      },
+      "selection": {
+       "state": "present",
+       "value": {
+        "type": "declaredPrimary",
+        "containerComponentOrdinal": {
+         "state": "present",
+         "value": 9,
+         "containsEncryptedSource": false
+        },
+        "ammoRecordIndex": {
+         "state": "present",
+         "value": 85007,
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     },
      {
       "ownerGuid": {
        "state": "present",
@@ -19180,6 +22568,206 @@
          "value": 79764,
          "containsEncryptedSource": false
         }
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "396ccb0d-c251-484d-998e-cc3616a37ee5",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 104413,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 16,
+       "containsEncryptedSource": false
+      },
+      "actionSourceValueOrdinal": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": null
+      },
+      "selection": {
+       "state": "present",
+       "value": {
+        "type": "otherMagazineRoute"
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "7dd1988f-77cf-40f0-a29e-dac5e2186aad",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 104453,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 16,
+       "containsEncryptedSource": false
+      },
+      "actionSourceValueOrdinal": {
+       "state": "present",
+       "value": "3607",
+       "containsEncryptedSource": false
+      },
+      "selection": {
+       "state": "present",
+       "value": {
+        "type": "selectedLinkedMagazine",
+        "role": {
+         "state": "present",
+         "value": "secondary",
+         "containsEncryptedSource": false
+        },
+        "magazineRecordIndex": {
+         "state": "present",
+         "value": 94308,
+         "containsEncryptedSource": false
+        },
+        "containerComponentOrdinal": {
+         "state": "present",
+         "value": 2,
+         "containsEncryptedSource": false
+        },
+        "ammoRecordIndex": {
+         "state": "present",
+         "value": 84992,
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "7dd1988f-77cf-40f0-a29e-dac5e2186aad",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 104453,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 16,
+       "containsEncryptedSource": false
+      },
+      "actionSourceValueOrdinal": {
+       "state": "present",
+       "value": "3681",
+       "containsEncryptedSource": false
+      },
+      "selection": {
+       "state": "present",
+       "value": {
+        "type": "selectedLinkedMagazine",
+        "role": {
+         "state": "present",
+         "value": "primary",
+         "containsEncryptedSource": false
+        },
+        "magazineRecordIndex": {
+         "state": "present",
+         "value": 94308,
+         "containsEncryptedSource": false
+        },
+        "containerComponentOrdinal": {
+         "state": "present",
+         "value": 2,
+         "containsEncryptedSource": false
+        },
+        "ammoRecordIndex": {
+         "state": "present",
+         "value": 84976,
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "00ab31a0-7de2-44f7-a567-7ff88fdbad49",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 105559,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 3,
+       "containsEncryptedSource": false
+      },
+      "actionSourceValueOrdinal": {
+       "state": "present",
+       "value": "1169",
+       "containsEncryptedSource": false
+      },
+      "selection": {
+       "state": "present",
+       "value": {
+        "type": "selected",
+        "role": {
+         "state": "present",
+         "value": "primary",
+         "containsEncryptedSource": false
+        },
+        "containerComponentOrdinal": {
+         "state": "present",
+         "value": 1,
+         "containsEncryptedSource": false
+        },
+        "ammoRecordIndex": {
+         "state": "present",
+         "value": 92749,
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "b4da575a-64cc-45c5-8936-a8ca4f62f181",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 105567,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 3,
+       "containsEncryptedSource": false
+      },
+      "actionSourceValueOrdinal": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": null
+      },
+      "selection": {
+       "state": "present",
+       "value": {
+        "type": "noAmmunition"
        },
        "containsEncryptedSource": false
       }

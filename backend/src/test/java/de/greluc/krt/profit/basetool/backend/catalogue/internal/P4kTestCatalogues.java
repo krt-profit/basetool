@@ -55,7 +55,7 @@ public final class P4kTestCatalogues {
   public static final String CHANGE_NUMBER = "12913470";
 
   /**
-   * The reduced fixture's classpath location: a trimmed reduced LIVE export of p4kx 0.5.0 that
+   * The reduced fixture's classpath location: a trimmed reduced LIVE export of p4kx 0.5.1 that
    * validates against {@code p4k/basetool-catalog-reduced.schema.json}.
    */
   public static final String REDUCED_FIXTURE = "/p4k/catalogue-reduced-live-trimmed.json";
