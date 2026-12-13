@@ -100,6 +100,14 @@ The buffer-cache hit ratio of one database stayed under 90 % for 30 minutes — 
 
 More than 1 GB of temp files in an hour — queries spill to disk (a bad plan or `work_mem` too small). Find the heavy queries by `temp_blks_written` in `pg_stat_statements` if it is loaded, else the PostgreSQL log.
 
+### PostgresTableSeqScanHeavy
+
+Sequential scans of one `db-backend` table of more than 2000 live rows read over 1000 rows/s for an hour — a full scan of a 15 000-row table every 15 seconds. The usual cause is a new or changed query filtering on a column without an index; it is not an outage yet, but the scans grow with the table. The PostgreSQL dashboard's *Rows read by sequential scans* panel shows when it began; line it up with the last deploy. In a `READ ONLY` session, find the statement with `SELECT calls, rows, total_exec_time, query FROM pg_stat_statements WHERE query ILIKE '%<table>%' ORDER BY total_exec_time DESC LIMIT 10`, then `EXPLAIN` it with representative parameters. The fix is a Flyway migration adding the index, verified against production-sized data ([`data-persistence.md`](../docs/specs/data-persistence.md), REQ-DATA-016). Smaller tables never fire: scanning them is cheaper than an index lookup.
+
+### PostgresDatabaseOutgrowsSharedBuffers
+
+The application database on disk is above 80 % of `shared_buffers` for an hour. REQ-DATA-016 sizes `db-backend` as fully cached: once the hot data no longer fits, reads go to disk and `PostgresCacheHitLow` follows. Find what grew with `SELECT relname, pg_size_pretty(pg_total_relation_size(relid)) FROM pg_statio_user_tables ORDER BY pg_total_relation_size(relid) DESC LIMIT 15` in a `READ ONLY` session and the 30-day growth panel of the PostgreSQL dashboard. Then decide: prune data that a retention rule should already remove, or raise `shared_buffers` on the `db-backend` `command:` line together with the container's memory limit (*Postgres — anon under-reports a database* in [`README.md`](README.md)); either change is a gated write on production.
+
 ### RedisRdbStale
 
 Redis has held **unsaved changes** for over an hour with no completed RDB snapshot — the snapshot fork is failing or blocked. AOF is the primary durability layer, so this is not a data-loss signal by itself; check disk space on the instance's data directory (`/var/lib/basetool/redis` for `redis-session`, `/var/lib/basetool/redis-shared` for `redis-shared`) and its log. It does **not** fire on an idle store: `--save "60 1"` snapshots only when a key changed (the unguarded rule paged twice on 2026-09-08 for exactly that).
@@ -610,9 +618,9 @@ The backend could not map or remove the Keycloak realm role `Admin` (the admin-O
 
 ## Imports, orders and live updates
 
-### P4kImportDue / P4kImportChannelRejected
+### P4kImportDue / P4kImportChannelRejected / P4kImportIncompleteExportRejected
 
-Check the last successful APPLY, the upstream game version and the due signal. For a channel rejection check the uploaded file and select a LIVE export.
+Check the last successful APPLY, the upstream game version and the due signal. For a channel rejection check the uploaded file and select a LIVE export. For an incomplete-export rejection export the catalogue again with the archive key; the refused file's `source.archiveKey` or `source.encryptedEntriesUnread` shows why.
 
 ### P4kImportUnknownValues / P4kImportItemClassNullShareRose
 

@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 /**
- * Whether a ship type is a spaceship or a ground vehicle, as the P4K catalogue's {@code
+ * Whether a ship type is a spaceship, a ground vehicle or an exosuit, as the P4K catalogue's {@code
  * vehicleKind} states it (REQ-P4K-031); stored in {@code ship_type.vehicle_kind}.
  */
 public enum ShipVehicleKind {
@@ -29,5 +29,8 @@ public enum ShipVehicleKind {
   SPACESHIP,
 
   /** A ground vehicle. */
-  GROUND_VEHICLE
+  GROUND_VEHICLE,
+
+  /** A player-controllable exosuit such as the ATLS. */
+  EXOSUIT
 }

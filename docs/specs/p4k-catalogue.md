@@ -1,7 +1,7 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-29.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-13.
 > **Owner area:** P4K · **Related ADRs:** ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0339,
 > ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373,
-> ADR-0404, ADR-0420
+> ADR-0404, ADR-0420, ADR-0446
 
 # P4K catalogue import
 
@@ -15,9 +15,14 @@ leading for what the archive does not hold (prices, stock, terminals, refinery y
 the SC Wiki fills gaps and cross-checks, and disagreements are reported, never overwritten in
 silence (REQ-DATA-015's `external_sync_report`).
 
-The catalogue's shape is its contract, read and not restated here:
+The catalogue's shape is its contract, read and not restated here. The import reads two formats
+(ADR-0446): the version-2 catalogue,
 [`docs/basetool-catalog.md`](https://github.com/p4kx-org/p4kx/blob/main/docs/basetool-catalog.md)
-of p4kx, `schemaVersion` 2. Field names below are the contract's.
+of p4kx 0.4, `schemaVersion` 2; and the reduced Basetool catalogue p4kx 0.5 writes with
+`p4kx catalog basetool`, an envelope `{format: "p4kx-basetool-catalog", formatVersion: 1,
+catalog}` whose `catalog` is `schemaVersion` 3 and holds only the datasets the Basetool reads.
+Field names below are the version-2 contract's; the reduced catalogue's reader maps its datasets
+onto them (REQ-P4K-082).
 
 The decisions come from the wayfinder map #2884 and its tickets (#2885–#2897, #2901, #2902,
 #2927, #3027–#3029).
@@ -35,7 +40,8 @@ The decisions come from the wayfinder map #2884 and its tickets (#2885–#2897, 
 > `P4kPaintReconciler` and `P4kLoadoutReconciler`, which link to the rows the base kinds matched,
 > the starmap tree and its UEX links (`P4kStarmapReconciler`, `P4kStarmapLinker`), and the shops
 > and their UEX terminal links (`P4kShopReconciler`, `P4kShopLinker`); the wire format is
-> `catalogue.internal.p4k`.
+> `catalogue.internal.p4k`, the reduced catalogue's reader `catalogue.internal.p4k.reduced`, and
+`P4kCatalogueReaders` hands a file to the reader of its format.
 
 Related requirements in other specs: the monitoring of the import (REQ-OBS-022 and REQ-OBS-023 in [`observability.md`](observability.md)), the catalogue audit domain (REQ-AUDIT-001 in
 [`audit.md`](audit.md)), the exchange guard for game texts and media (REQ-XCH-050 in
@@ -46,15 +52,20 @@ the page-walking syncs stays REQ-DATA-014; the P4K sweep has its own rule here (
 
 ## Upload and import runs
 
-### REQ-P4K-001 — the upload gate accepts only a LIVE catalogue of version 2 that names its Build
+### REQ-P4K-001 — the upload gate accepts only a complete LIVE catalogue of a known format that names its Build
 
-The upload endpoint reads only the head of the file with a streaming parser (`schemaVersion` and
-`source` come first) and answers `400` problem+json, creating no job and storing no payload, when
-`schemaVersion` is not `2`, `source.channel` is not `LIVE`, or `source.build` is `null`. The Channel
+The upload endpoint reads only the head of the file with a streaming parser and answers `400`
+problem+json, creating no job and storing no payload, when the head is neither a version-2
+catalogue (`schemaVersion` `2` and `source` come first) nor a reduced Basetool catalogue (`format`
+`p4kx-basetool-catalog` first, `formatVersion` `1`, then `catalog.schemaVersion` `3`, `source` and
+`exportHealth`), when `source.channel` is not `LIVE`, or when `source.build` is `null`. A reduced
+catalogue is also refused when p4kx did not read the whole archive: `exportHealth.status` is not
+`complete`, `source.archiveKey` is not `given`, or `source.encryptedEntriesUnread` is not 0. The Channel
 rule is hard-wired in every profile: no property, no allow-list; tests use LIVE fixtures. A
 catalogue of `PTU`, `EPTU`, `TECH-PREVIEW` or `HOTFIX` is never read in any form, not even as a
 preview. Each refusal is logged and counted in `basetool_p4k_import_rejected_total{reason}`
-(`schema_version`, `channel`, `build_missing`; see REQ-OBS-022 and REQ-OBS-023).
+(`schema_version`, `channel`, `build_missing`, `incomplete_export`; see REQ-OBS-022 and
+REQ-OBS-023).
 
 **Acceptance**
 
@@ -62,13 +73,20 @@ preview. Each refusal is logged and counted in `basetool_p4k_import_rejected_tot
 - [x] A `PTU` catalogue is a `400` under the `dev`, `test` and `prod` profiles alike.
 - [x] A LIVE catalogue whose `source.build` is `null` is a `400`.
 - [x] Each refusal increments the counter with its reason and logs one line.
+- [x] A reduced catalogue of `formatVersion` 0 or 2, of another `format` or with
+  `catalog.schemaVersion` 4 is a `400` `schema_version`.
+- [x] A reduced catalogue read without the archive key, with encrypted entries unread or with an
+  export health other than `complete` is a `400` `incomplete_export`.
 
 The refusal is the problem code `P4K_UPLOAD_REJECTED` with the extension property `reason`. A
 head that cannot be read (not JSON, a broken compressed stream) counts as `schema_version`, and
-a `changeNumber` that is no decimal integer as `build_missing`.
+a `changeNumber` that is no decimal integer as `build_missing`. A file goes to the reduced
+catalogue's reader only when `format` is its first field; any other content is read as version 2,
+so a reduced catalogue whose envelope starts with another field is refused as `schema_version`.
 
-**Enforced by:** `P4kUploadGateTest`, `P4kImportControllerMvcTest` · **Code:** `P4kUploadGate`,
-`P4kRejections`, `P4kUploadRejectedException` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) ·
+**Enforced by:** `P4kUploadGateTest`, `P4kReducedUploadGateTest`, `P4kReducedCatalogueReaderTest`,
+`P4kImportControllerMvcTest` · **Code:** `P4kUploadGate`, `P4kCatalogueReaders`,
+`P4kReducedCatalogueReader`, `P4kRejections`, `P4kUploadRejectedException` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) ·
 **Issues:** #2885
 
 ### REQ-P4K-002 — the upload accepts plain, gzip and zstd JSON within two size limits
@@ -82,7 +100,8 @@ every image platform (`linux/amd64`, `linux/arm64`, glibc and musl), with a wind
 2^27 = 128 MiB, the window p4kx writes (`--long=27`); a larger window is unreadable and refused as
 `schema_version`. A file above either limit is refused by the gate with reason `too_large`. In practice a
 LIVE catalogue arrives as `.json.zst` (p4kx writes level 19 with long-distance matching): the LIVE
-export of p4kx 0.4.2 is 214 MB as JSON and 3.9 MB as `.json.zst`.
+export of p4kx 0.4.2 is 214 MB as JSON and 3.9 MB as `.json.zst`, the reduced LIVE export of
+p4kx 0.5.0 549 MB as JSON and 5.9 MB as `.json.zst`.
 
 The upload limit is the contract's `UPLOAD_LIMIT`, 64,000,000 bytes (`P4kUploadGate`), and the
 multipart `max-file-size` of the frontend and the backend is the same 64,000,000 bytes, so a larger
@@ -90,11 +109,16 @@ file is refused by the frontend as `413` and the admin page names the limit in i
 decompressed limit is `krt.p4k-import.decompressed-limit-bytes` (`P4kImportProperties`,
 1,000,000,000 bytes). A third limit bounds what the import holds in memory: the kinds and crafting
 records the reader binds whole (everything but the streamed loadouts and the skipped kinds) may span
-at most `krt.p4k-import.held-limit-bytes` of catalogue JSON (`P4kImportProperties`, 128,000,000
+at most `krt.p4k-import.held-limit-bytes` of catalogue JSON (`P4kImportProperties`, 256,000,000
 bytes). The reader counts them after every record, so a preview or APPLY never holds more than that
 plus one record. On the real LIVE export (change 12913470, 214 MB decompressed) the held kinds are
 about 33 MB of JSON and about 40 MB of heap; an APPLY peaks about 135 MB of live heap above the
 application's baseline, a preview about 50 MB; the loadouts (108 MB there) stream and do not count.
+The reduced LIVE export (change 13220821, 549 MB decompressed) spells every value out as a sourced
+cell: its held datasets span about 166 MB of JSON, of which the reader keeps only the fields it
+maps, about 30 MB of heap; its loadouts stream as well. Its head fields `source`, `exportHealth`
+and each `completeness` row are bound to the fields the gate and the completeness read; everything
+else in them is skipped unread, and only the rows of datasets a kind is built from are kept.
 The gate drains the decompressed stream once to enforce the decompressed limit and, in the same
 pass and without binding a record, the held limit; a file over either is refused as `too_large`.
 A plain upload is stored gzipped, a compressed one as it came. zstd-jni extracts its library to
@@ -110,17 +134,24 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 - [x] A LIVE-sized `.json.zst` fixture imports with a heap bound well below its decompressed size.
 - [x] A file whose held kinds pass the held limit is refused with `too_large` by the gate, and the
   reader stops before the end of the content; kinds the import skips do not count.
+- [x] A field the head does not read, inside the reduced catalogue's `source`, `exportHealth` or a
+  `completeness` row, is skipped without being held.
 
-**Enforced by:** `P4kCatalogueStreamTest`, `P4kUploadGateTest` · **Code:** `P4kCompression`,
-`P4kCatalogueReader`, `P4kImportProperties` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) ·
+**Enforced by:** `P4kCatalogueStreamTest`, `P4kUploadGateTest`, `P4kReducedCatalogueReaderTest` ·
+**Code:** `P4kCompression`, `P4kCatalogueReader`, `P4kReducedCatalogueReader`,
+`P4kImportProperties` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) ·
 **Issues:** #2887
 
-### REQ-P4K-003 — the import reads the contract's additive rules and nothing of the old format
+### REQ-P4K-003 — the import reads the contracts' additive rules and nothing of the old format
 
 - **Unknown kinds and fields are ignored**, as the contract's additive rule allows.
 - **An unknown value of a closed value set reads as `null`** (a new `playability`, `itemClass`,
   `vehicleKind`, shop `kind`, …). For an item or a ship that means the review list (REQ-P4K-009),
   never seeding. The change report counts the unknown values per field.
+- **The reduced catalogue reads like its contract says:** a sourced cell whose `state` is not
+  `present` reads as `null`, a link whose `status` is not `present` as no link, a text id as the
+  text `texts.publicNames` or `texts.gameTexts` holds for it, and a dataset the import does not
+  map is skipped unread.
 - **The old flat format of the KRT P4K Reader is gone:** its DTOs and code paths are removed; such a
   file fails the gate for lack of `schemaVersion`.
 
@@ -129,13 +160,62 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 - [x] A catalogue with an extra kind and extra fields on every entity imports like one without.
 - [x] An item whose `playability` is `"crew"` (unknown) is treated as `null` and counted.
 - [x] No class of the old format remains (`P4kCatalogDto` and its siblings read version 2 only).
+- [x] A sourced cell whose `state` is not `present` reads as `null` even when it holds a value.
 
 An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts in the run's
 `unknownValues`. The fixture `p4k/catalogue-v2-live-trimmed.json` (a trimmed LIVE export) validates
-against the checked-in schema `p4k/basetool-catalog.schema.json` of p4kx 0.4.2.
+against the checked-in schema `p4k/basetool-catalog.schema.json` of p4kx 0.4.2, and
+`p4k/catalogue-reduced-live-trimmed.json` against `p4k/basetool-catalog-reduced.schema.json`, the
+output of `p4kx catalog schema --profile basetool` of p4kx 0.5.0.
 
-**Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #2885,
+**Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
+`P4kReducedCatalogueParityTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
 #2887
+
+### REQ-P4K-082 — the reduced Basetool catalogue imports like the version-2 catalogue of its Build
+
+The reduced catalogue yields the model the version-2 catalogue of the same Build yields, record for
+record, apart from what the reduced catalogue states better:
+
+- **Exosuits** (`ships[].vehicleKind` `exosuit`, such as the ATLS) are ship types of the vehicle
+  kind `EXOSUIT` (REQ-P4K-031).
+- **Loadouts** name the subtypes of vehicle ports (REQ-P4K-040).
+- **Shops** list their items, **paints** their ships, and `shipStoreSlugs` the store slugs of more
+  ships.
+- **Resource types** carry their resource group (REQ-P4K-073).
+- **A blueprint without a name** has none, where the version-2 catalogue writes the key
+  `@LOC_PLACEHOLDER`, and a blueprint category without one has none instead of an empty text.
+- **A stat the catalogue states it cannot give** is unstated, and the stored value stays
+  (REQ-P4K-030).
+
+A kind of the reduced catalogue is `complete` (REQ-P4K-006) when the export is complete and every
+dataset the kind is built from is listed in `completeness` with the selection `all`; the loadouts
+of `shipAndVehicleRoots` and the starmap placements of `boundStarmapObjects` are every row the
+import stores and count as `all`.
+
+The reader joins datasets by key; of several rows for one key, the first counts. A weapon's action
+graph (`configurations.weaponActions`) and a blueprint tier's cost tree
+(`configurations.blueprintTiers`) are walked depth first from their roots: a node more than 32
+levels below a root or already on the path to it counts as absent, and a walk that enters more
+than 4,096 nodes makes the catalogue unreadable, so its PREVIEW or APPLY job fails.
+
+**Acceptance**
+
+- [x] The trimmed reduced and version-2 exports of one Build yield equal manufacturers,
+  commodities, starmap objects, shops, paints, resource groups, crafting globals and loadouts
+  apart from the differences above.
+- [x] An APPLY of the reduced export after APPLYs of the version-2 export of its Build reports
+  what a repeated version-2 APPLY reports, plus the exosuit it adds.
+- [x] A dataset listed with a restricted selection makes only the kinds built from it `partial`.
+- [x] An action node or a cost option that names a node on its own path is absent, and an action
+  graph or a cost tree that expands past 4,096 nodes makes the catalogue unreadable.
+- [x] An ammunition, resistance, starmap type or placement row repeated for its key changes
+  nothing.
+
+**Enforced by:** `P4kReducedCatalogueParityTest`, `P4kReducedImportTest`,
+`P4kReducedCatalogueReaderTest`, `P4kReducedWeaponActionsTest`, `P4kReducedBlueprintsTest` ·
+**Code:** `P4kReducedCatalogueReader`, `P4kReducedParts`, `P4kReducedCompleteness`,
+`P4kReducedGraphWalk` · **ADR:** [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md)
 
 ### REQ-P4K-004 — an APPLY never rolls the catalogue back to an older Build
 
@@ -210,7 +290,7 @@ that lists exactly the constants of the enum it stores.
 
 A catalogue whose `completeness.<kind>` is `partial` (written with a p4kx Filter) is accepted.
 Matching runs as usual; the run records the completeness per kind, and the orphan sweep acts only on
-a `complete` kind (REQ-P4K-011).
+a `complete` kind (REQ-P4K-011). A kind of the reduced catalogue is `complete` as REQ-P4K-082 says.
 
 **Acceptance**
 
@@ -1711,7 +1791,12 @@ column (`P4K`, `SCWIKI`):
 
 - the import writes the base value from `stats` for every item the catalogue covers
   (`P4kItemStatReconciler`), replacing an SC Wiki value; a P4K value an item no longer carries is
-  removed while the catalogue's `items` are `complete`;
+  removed while the catalogue's `items` are `complete`, unless the catalogue leaves it unstated;
+- a property is unstated when the reduced catalogue names the gap of its source in the item's
+  stats and holds no value for it: a weapon that may fire ammunition the catalogue does not link
+  leaves `GPP_Weapon_Damage` unstated, and an attachable modifier whose values are authored
+  elsewhere leaves its three salvage values unstated; a stored P4K value of an unstated property
+  stays, and a mining laser, which fires no ammunition, keeps its beam damage;
 - the SC Wiki writes only where no P4K value exists; a Wiki value that differs from the P4K value by
   more than **1 % relative** goes to `external_sync_report` as one `P4K_DISAGREEMENT` event of the
   Wiki run, its `detail` `column=game_item_stat.<property>;stored=…;source=…`;
@@ -1722,7 +1807,7 @@ column (`P4K`, `SCWIKI`):
   so 22 of the table's 29 class names map to a `BlueprintStatProperty`;
 - where the table names a list or a damage object, the value is one number: `GPP_Weapon_Damage`
   is the sum of a gun's `weapon.ammo.damage` types, else of the mining beam's (`hitType`
-  `ElectricArc`) `damagePerSecond`; `GPP_Weapon_FireRate` is the first fire mode that states a
+  `ElectricArc`) `damagePerSecond`, which never stands in for an unstated ammunition damage; `GPP_Weapon_FireRate` is the first fire mode that states a
   `fireRate`; `GPP_Armor_DamageMitigation` reads `physical.multiplier`, as the SC Wiki does;
 - the catalogue carries the raw damage multiplier; the `1 − multiplier` mitigation conversion stays
   in the Basetool for both sources;
@@ -1739,9 +1824,11 @@ column (`P4K`, `SCWIKI`):
 - [x] The armour mitigation is `1 − multiplier` for both sources.
 - [x] Every `className` of the contract's table maps to a `BlueprintStatProperty`, or to none
   where the table names no stat field.
+- [x] A stored P4K weapon damage stays when the reduced catalogue lacks the weapon's ammunition.
 
 **Enforced by:** `P4kItemStatImportTest`, `P4kItemStatExtractorTest`, `BlueprintStatPropertyTest`,
-`GameItemStatWriterTest`, `ScWikiItemStatExtractorTest`, `ItemReconciliationIntegrationTest` ·
+`GameItemStatWriterTest`, `ScWikiItemStatExtractorTest`, `ItemReconciliationIntegrationTest`,
+`P4kReducedImportTest` ·
 **Code:** `GameItemStatSource`, `P4kItemStatExtractor`, `P4kItemStatReconciler`,
 `GameItemStatWriter`, V356 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
 REQ-DATA-027) · **Issues:** #2927, #3040
@@ -1766,11 +1853,12 @@ REQ-DATA-027) · **Issues:** #2927, #3040
   value and reports a difference.
 - [x] A UEX sync leaves the P4K crew and role of a P4K-known ship.
 - [x] A store slug that maps to another ship than the UEX URL is reported, nothing is written.
+- [x] An exosuit of the reduced catalogue is stored with the vehicle kind `EXOSUIT`.
 
 The columns: `crewSize` → `crew_max` (the game has no minimum crew, so `crew_min` stays with UEX;
 the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and `career` → `role` and `career` (the English label), `mass` → `mass`, `hullHealth` →
-`health`, `size` → `size_class`, `vehicleKind` → `vehicle_kind` (`SPACESHIP`, `GROUND_VEHICLE`;
-another value is an unknown closed-set value of REQ-P4K-003), `insurance` → `insurance_*`,
+`health`, `size` → `size_class`, `vehicleKind` → `vehicle_kind` (`SPACESHIP`, `GROUND_VEHICLE`,
+`EXOSUIT`; another value is an unknown closed-set value of REQ-P4K-003), `insurance` → `insurance_*`,
 `cargoScu` → `scu`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
 name another ship type already holds is not taken (`name` is unique) and is reported instead. The
@@ -1779,8 +1867,8 @@ disagreement is one `P4K_DISAGREEMENT` event of the writing source's run, its `d
 `column=…;stored=…;source=…` entries.
 
 **Enforced by:** `P4kShipPrecedenceTest`, `UexVehicleServiceUuidMatchTest`,
-`ScWikiVehicleSyncServiceTest` · **Code:** `P4kShipBaseData`, `P4kShipStoreSlugCheck`,
-`P4kLedColumns` · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
+`ScWikiVehicleSyncServiceTest`, `P4kReducedImportTest`, `P4kEnumCheckConstraintTest` · **Code:**
+`P4kShipBaseData`, `P4kShipStoreSlugCheck`, `P4kLedColumns`, V484 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
 
 ### REQ-P4K-032 — ship types match by GUID and class name first, by name last, and never pick a duplicate
 
@@ -2598,15 +2686,21 @@ The P4K is the only source. The `loadouts` kind is stored as a port tree per `sh
 (`entityKind = ship`): port `name`, `minSize`, `maxSize`, `types`, `flags`, `requiredTags`, the
 default item (`itemGuid`, a nullable reference to `game_item`), `source`, and nested ports through a
 parent reference. Item loadouts (`entityKind = item`) are not stored. `displayNameKey` is kept as a
-key only. APPLY replaces the tree of every ship the `loadouts` kind lists; a `partial` kind leaves
+key only. APPLY stores the tree of every ship the `loadouts` kind lists; a `partial` kind leaves
 the trees of unlisted ships as they are, a `complete` kind also removes the trees of ships it no
-longer lists. Ports with `issues` and
-`unresolved` ports are counted in the change report. `ship.fitted` stays as it is: the tree
-describes the type's default, not a member's ship. Ports, sizes, flags and the default item are fact
+longer lists. APPLY rewrites a tree only when it changed: `ship_type_loadout_digest` (`V485`) keeps
+the SHA-256 digest of every stored value of the tree's ports in write order (each parent by its
+place in that order, the resolved item row included, the random row ids and the ship type left
+out), and a tree whose digest equals the stored one keeps its rows; a missing digest rewrites the
+tree. A `complete` kind removes the digests of the trees it removes, and an item merge that
+repoints a tree's ports removes that tree's digest. Ports with `issues` and `unresolved` ports are
+counted in the change report, which counts every listed tree whether it was rewritten or not.
+`ship.fitted` stays as it is: the tree describes the type's default, not a member's ship. Ports, sizes, flags and the default item are fact
 values; no exchange route serves them yet (#2821 decides).
 
 The tree is `ship_type_loadout_port` (`V353`): one row per port with its ship type, its parent, its
-place among its siblings, `types` as `Type` or `Type.SubType` per entry, `item_guid` (the
+place among its siblings, `types` as `Type` or `Type.SubType` per entry (the reduced catalogue
+also names the subtypes of vehicle ports), `item_guid` (the
 catalogue's GUID, kept for an entity without a row, a docked vehicle included) and `game_item_id`.
 An unknown `source` reads as `null` and counts as an `UNKNOWN_VALUE` (REQ-P4K-003); a negative
 `minSize` or `maxSize`, which the contract declares unsigned, is stored as `null`. A ship loadout
@@ -2619,8 +2713,11 @@ because it is most of the file. An item merge moves the default item of a port o
 
 - [x] A ship's tree is stored with nested ports and default items; a second APPLY replaces it.
 - [x] An `itemGuid` without a `game_item` row stores the port with a `null` item reference.
+- [x] An unchanged APPLY rewrites no tree; a changed port rewrites only its ship's tree, and a
+  missing digest rewrites the tree.
+- [x] The digest covers every stored value of a port and its place in the tree, not the row ids.
 
-**Enforced by:** `P4kLoadoutImportTest` · **Issues:** #3027, #3045
+**Enforced by:** `P4kLoadoutImportTest`, `LoadoutTreeDigestTest` · **Issues:** #3027, #3045
 
 ### REQ-P4K-041 — a paint is an item, and its ships are a link table
 

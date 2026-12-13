@@ -27,10 +27,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.support.StatementCounter;
 import jakarta.persistence.EntityManager;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,13 +45,19 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The P4K import stores the default loadout of every listed ship type as its port tree, replaces it
- * on the next APPLY, keeps the trees of unlisted ships under a partial kind and counts the ports it
- * could not read in the change report (REQ-P4K-040).
+ * The P4K import stores the default loadout of every listed ship type as its port tree, rewrites
+ * only the trees whose digest changed on the next APPLY, keeps the trees of unlisted ships under a
+ * partial kind and counts the ports it could not read in the change report (REQ-P4K-040).
  */
 @SpringBootTest
 @Transactional
 class P4kLoadoutImportTest {
+
+  /**
+   * The statements one batch of rewritten trees prepares: the deletes of the old ports and digests
+   * and one batched insert each of the new ports and digests.
+   */
+  private static final long TREE_REWRITE_STATEMENTS = 4;
 
   /** The gimbal mount the Titan's nose port holds by default. */
   private static final UUID GIMBAL = UUID.fromString("ea49d194-0c0b-43e1-82fb-d72f35c1af05");
@@ -64,6 +73,7 @@ class P4kLoadoutImportTest {
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private ShipTypeLoadoutPortRepository portRepository;
+  @Autowired private ShipTypeLoadoutDigestRepository digestRepository;
   @Autowired private CatalogueItemReassignmentRepository reassignments;
   @Autowired private EntityManager entityManager;
 
@@ -119,6 +129,16 @@ class P4kLoadoutImportTest {
   }
 
   /**
+   * Reads the row ids of a ship type's stored ports.
+   *
+   * @param ship the ship type
+   * @return the ids
+   */
+  private @NotNull Set<UUID> portIds(@NotNull ShipType ship) {
+    return ports(ship).stream().map(ShipTypeLoadoutPort::getId).collect(Collectors.toSet());
+  }
+
+  /**
    * Finds a port by its name and parent.
    *
    * @param ports the ports
@@ -146,9 +166,31 @@ class P4kLoadoutImportTest {
    * @return the loadout
    */
   private static @NotNull ObjectNode loadout(@NotNull ObjectNode root, @NotNull UUID guid) {
-    for (var node : (ArrayNode) root.get("loadouts")) {
-      if (guid.toString().equals(node.get("entityGuid").asString())) {
-        return (ObjectNode) node;
+    return (ObjectNode) loadouts(root).get(loadoutIndex(root, guid));
+  }
+
+  /**
+   * Returns the fixture's loadouts.
+   *
+   * @param root the catalogue tree
+   * @return the {@code loadouts} array
+   */
+  private static @NotNull ArrayNode loadouts(@NotNull ObjectNode root) {
+    return (ArrayNode) root.get("loadouts");
+  }
+
+  /**
+   * Returns the place of a ship's loadout among the fixture's loadouts.
+   *
+   * @param root the catalogue tree
+   * @param guid the ship's GUID
+   * @return the index in {@code loadouts}
+   */
+  private static int loadoutIndex(@NotNull ObjectNode root, @NotNull UUID guid) {
+    ArrayNode loadouts = loadouts(root);
+    for (int index = 0; index < loadouts.size(); index++) {
+      if (guid.toString().equals(loadouts.get(index).get("entityGuid").asString())) {
+        return index;
       }
     }
     throw new IllegalArgumentException("No loadout " + guid);
@@ -210,6 +252,71 @@ class P4kLoadoutImportTest {
     entityManager.flush();
 
     assertThat(portRepository.count()).isZero();
+    assertThat(digestRepository.count()).isZero();
+  }
+
+  @Test
+  void anUnchangedApplyRewritesNoTreeAndAMissingDigestRewritesIt() throws Exception {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    Set<UUID> first = portIds(titan);
+
+    long unchanged =
+        StatementCounter.preparedBy(() -> runs.apply(P4kTestCatalogues.fixtureBytes(), false));
+    Set<UUID> kept = portIds(titan);
+    digestRepository.deleteDigests(List.of(titan.getId()));
+    long rewriting =
+        StatementCounter.preparedBy(() -> runs.apply(P4kTestCatalogues.fixtureBytes(), false));
+    Set<UUID> rewritten = portIds(titan);
+
+    assertThat(first).hasSize(6);
+    assertThat(kept).isEqualTo(first);
+    assertThat(rewritten).hasSize(6).doesNotContainAnyElementsOf(first);
+    assertThat(digestRepository.existsById(titan.getId())).isTrue();
+    assertThat(unchanged).isPositive();
+    assertThat(rewriting - unchanged).isEqualTo(TREE_REWRITE_STATEMENTS);
+  }
+
+  @Test
+  void aChangedPortRewritesOnlyTheTreeOfItsShip() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    ShipType javelin = ship("Javelin", "AEGS_Javelin");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    Set<UUID> titanBefore = portIds(titan);
+    Set<UUID> javelinBefore = portIds(javelin);
+    ObjectNode root = P4kTestCatalogues.tree();
+    ((ObjectNode) loadout(root, P4kTestCatalogues.PLAYER_SHIP).get("ports").get(2))
+        .put("maxSize", 5);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    List<ShipTypeLoadoutPort> titanAfter = ports(titan);
+
+    assertThat(javelinBefore).isNotEmpty();
+    assertThat(portIds(javelin)).isEqualTo(javelinBefore);
+    assertThat(titanAfter)
+        .hasSize(6)
+        .extracting(ShipTypeLoadoutPort::getId)
+        .doesNotContainAnyElementsOf(titanBefore);
+    assertThat(port(titanAfter, "hardpoint_weapon_class2_nose", null).getMaxSize()).isEqualTo(5);
+  }
+
+  @Test
+  void aShipListedAgainAfterACompleteKindDroppedItGetsItsTreeBack() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    ShipType javelin = ship("Javelin", "AEGS_Javelin");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode withoutJavelin = P4kTestCatalogues.tree();
+    loadouts(withoutJavelin).remove(loadoutIndex(withoutJavelin, P4kTestCatalogues.SPECIAL_SHIP));
+
+    runs.apply(P4kTestCatalogues.bytes(withoutJavelin), false);
+
+    assertThat(ports(javelin)).isEmpty();
+    assertThat(digestRepository.existsById(javelin.getId())).isFalse();
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    assertThat(ports(javelin)).hasSize(1);
+    assertThat(ports(titan)).hasSize(6);
   }
 
   @Test
@@ -324,5 +431,23 @@ class P4kLoadoutImportTest {
 
     assertThat(port(ports(titan), "hardpoint_weapon_class2_nose", null).getGameItemId())
         .isEqualTo(survivor.getId());
+  }
+
+  @Test
+  void aMergeThatRepointsAPortLetsTheNextApplyRewriteTheTree() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    GameItem retired = item(GIMBAL, "Gimbal Mount S4");
+    GameItem survivor = item(UUID.randomUUID(), "Gimbal Mount S4 (Wiki)");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    entityManager.flush();
+    reassignments.loadoutPorts(retired.getId(), survivor.getId());
+
+    assertThat(digestRepository.existsById(titan.getId())).isFalse();
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    assertThat(port(ports(titan), "hardpoint_weapon_class2_nose", null).getGameItemId())
+        .isEqualTo(retired.getId());
+    assertThat(digestRepository.existsById(titan.getId())).isTrue();
   }
 }

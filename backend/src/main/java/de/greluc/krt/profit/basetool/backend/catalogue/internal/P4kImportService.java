@@ -27,7 +27,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
@@ -74,7 +73,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class P4kImportService {
 
-  private final P4kCatalogueReader reader;
+  private final P4kCatalogueReaders reader;
   private final P4kImportProperties properties;
   private final P4kReconcilers reconcilers;
   private final P4kSweeper sweeper;
@@ -295,7 +294,8 @@ public class P4kImportService {
     P4kRejectionReason refusal = P4kUploadGate.headRefusal(head);
     P4kBuild build = head.build();
     if (refusal != null || build == null) {
-      throw new BadRequestException("The stored catalogue is no version-2 LIVE catalogue.");
+      throw new BadRequestException(
+          "The stored catalogue is no complete LIVE catalogue in a format the import reads.");
     }
     return build;
   }

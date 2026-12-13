@@ -128,6 +128,24 @@ tests:
               summary: "Non-LIVE P4K catalogue uploaded"
               description: "The P4K upload gate refused a catalogue of another Channel than LIVE within 24 hours: a test-Channel export was uploaded to this environment. Nothing was imported; check which file was used (REQ-OBS-022, REQ-P4K-001)."
 
+  - name: an incomplete-export refusal alerts at once
+    interval: 1m
+    input_series:
+      - series: 'basetool_p4k_import_rejected_total{job="basetool-backend",reason="incomplete_export"}'
+        values: "0x10 1x30"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: P4kImportIncompleteExportRejected
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "Incomplete P4K export uploaded"
+              description: "The P4K upload gate refused a catalogue within 24 hours that p4kx exported without the archive key or with encrypted entries unread: values of encrypted records would be missing. Nothing was imported; export again with the key (REQ-OBS-022, REQ-P4K-001)."
+      - eval_time: 15m
+        alertname: P4kImportChannelRejected
+        exp_alerts: []
+
   - name: other refusal reasons and an old Channel refusal stay silent
     interval: 1h
     input_series:
@@ -135,7 +153,12 @@ tests:
         values: "0 1x30"
       - series: 'basetool_p4k_import_rejected_total{job="basetool-backend",reason="older_build"}'
         values: "0 5x30"
+      - series: 'basetool_p4k_import_rejected_total{job="basetool-backend",reason="incomplete_export"}'
+        values: "0 1x30"
     alert_rule_test:
       - eval_time: 28h
         alertname: P4kImportChannelRejected
+        exp_alerts: []
+      - eval_time: 28h
+        alertname: P4kImportIncompleteExportRejected
         exp_alerts: []

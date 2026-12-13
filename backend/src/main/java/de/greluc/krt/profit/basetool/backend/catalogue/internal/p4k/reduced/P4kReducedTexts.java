@@ -1,0 +1,93 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import java.util.HashMap;
+import java.util.Map;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * The text tables {@code texts.publicNames} and {@code texts.gameTexts}: a record names a text by
+ * its id ({@code name:<n>:<key>} or {@code text:<n>:<key>}), and a row carries the key and the
+ * English and German display texts.
+ */
+final class P4kReducedTexts {
+
+  /** The English translation. */
+  private static final String EN = "en";
+
+  /** The German translation. */
+  private static final String DE = "de";
+
+  /** The texts by id. */
+  private final Map<String, P4kLocalisedText> byId = new HashMap<>();
+
+  /**
+   * Adds one row of a text table; a repeated id keeps its first row.
+   *
+   * @param row the row
+   */
+  void accept(@NotNull JsonNode row) {
+    String id = P4kReducedCells.text(row.get("id"));
+    if (id == null) {
+      return;
+    }
+    JsonNode translations = P4kReducedCells.value(row.get("translations"));
+    byId.putIfAbsent(
+        id,
+        new P4kLocalisedText(
+            P4kReducedCells.text(row.get("key")),
+            display(translations, EN),
+            display(translations, DE)));
+  }
+
+  /**
+   * Resolves the text a record names.
+   *
+   * @param id the text id, or {@code null}
+   * @return the text; {@code null} when the record names none, a text without key or translations
+   *     when the tables lack the id
+   */
+  @Nullable
+  P4kLocalisedText resolve(@Nullable String id) {
+    if (id == null) {
+      return null;
+    }
+    P4kLocalisedText text = byId.get(id);
+    return text != null ? text : new P4kLocalisedText(null, null, null);
+  }
+
+  /**
+   * Reads the display text of one translation.
+   *
+   * @param translations the {@code translations} object
+   * @param language the language field
+   * @return the display text, or {@code null} when absent or empty
+   */
+  @Nullable
+  private static String display(@NotNull JsonNode translations, @NotNull String language) {
+    String text =
+        P4kReducedCells.text(P4kReducedCells.field(translations, language).get("displayText"));
+    return text == null || text.isEmpty() ? null : text;
+  }
+}
