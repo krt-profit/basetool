@@ -112,7 +112,7 @@ class P4kReducedLiveCatalogueTest {
   void theShips_includeTheExosuitAsAVehicleOfItsOwnKind() {
     Map<String, P4kShipDto> ships = byGuid(read().ships(), P4kShipDto::guid);
 
-    assertThat(ships.get(EXOSUIT).vehicleKind()).isEqualTo("exosuit");
+    assertThat(ships.get(EXOSUIT).vehicleKind().value()).isEqualTo("exosuit");
   }
 
   @Test

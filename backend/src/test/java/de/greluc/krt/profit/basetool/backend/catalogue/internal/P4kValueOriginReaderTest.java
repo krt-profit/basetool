@@ -27,6 +27,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import java.io.ByteArrayInputStream;
@@ -34,16 +36,20 @@ import java.util.Objects;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The reduced reader carries p4kx's {@code containsEncryptedSource} marker of each item and
- * manufacturer value into the catalogue's origins, fail-closed (REQ-P4K-085).
+ * The reduced reader carries p4kx's {@code containsEncryptedSource} marker of each item,
+ * manufacturer and ship value into the catalogue's origins, fail-closed (REQ-P4K-085).
  */
 class P4kValueOriginReaderTest {
 
   /** The fixture shield's manufacturer, GODI. */
   private static final UUID GODI = UUID.fromString("57bfcf3d-13f6-4c2c-b7c7-6bf8eacb8a24");
+
+  /** The fixture Titan's manufacturer, AEGS. */
+  private static final UUID AEGS = UUID.fromString("cf4a74bf-eb2c-462a-9b78-f7f2724c31d2");
 
   /** The text id of the fixture shield's name. */
   private static final String SHIELD_NAME_ID = "name:31:@item_NameSHLD_GODI_S01_AllStop";
@@ -129,6 +135,37 @@ class P4kValueOriginReaderTest {
     assertThat(stats.shield()).isNotNull();
   }
 
+  @Test
+  void theFixtureTitan_carriesTheOriginOfEachValue() {
+    P4kShipDto titan = titan(read(P4kTestCatalogues.tree()));
+
+    assertThat(titan.identityOrigin()).isEqualTo(UNENCRYPTED);
+    assertThat(Objects.requireNonNull(titan.name()).origin()).isEqualTo(UNENCRYPTED);
+    assertThat(Objects.requireNonNull(titan.role()).origin()).isEqualTo(UNENCRYPTED);
+    assertThat(titan.manufacturerGuid()).isEqualTo(new P4kSourced<>(AEGS.toString(), UNENCRYPTED));
+    assertThat(titan.crewSize().origin()).isEqualTo(UNENCRYPTED);
+    assertThat(titan.size().origin()).isEqualTo(UNENCRYPTED);
+    assertThat(titan.mass().origin()).isEqualTo(ENCRYPTED);
+    assertThat(titan.hullHealth().origin()).isEqualTo(ENCRYPTED);
+    assertThat(titan.vehicleKind()).isEqualTo(new P4kSourced<>("spaceship", ENCRYPTED));
+    assertThat(titan.cargoScu()).isEqualTo(new P4kSourced<>(8.0, ENCRYPTED));
+    assertThat(Objects.requireNonNull(titan.insurance()).origin()).isEqualTo(UNENCRYPTED);
+  }
+
+  @Test
+  void oneEncryptedInsuranceCell_makesTheWholeInsuranceEncrypted() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    JsonNode insurance =
+        P4kReducedRecords.ship(root, P4kTestCatalogues.PLAYER_SHIP).get("insurance");
+    JsonNode params = insurance.path("value").path("shipInsuranceParams").path("value");
+    ((ObjectNode) params.get("expediteFee")).put(MARKER, true);
+
+    P4kShipInsurance read = Objects.requireNonNull(titan(read(root)).insurance());
+
+    assertThat(read.origin()).isEqualTo(ENCRYPTED);
+    assertThat(read.expediteFee()).isEqualTo(2343L);
+  }
+
   @NotNull
   private P4kCatalogue read(@NotNull ObjectNode root) {
     return reader.read(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)), Long.MAX_VALUE);
@@ -138,6 +175,14 @@ class P4kValueOriginReaderTest {
   private static P4kItemDto shield(@NotNull P4kCatalogue catalogue) {
     return catalogue.items().stream()
         .filter(item -> P4kTestCatalogues.SHIELD.toString().equals(item.guid()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  @NotNull
+  private static P4kShipDto titan(@NotNull P4kCatalogue catalogue) {
+    return catalogue.ships().stream()
+        .filter(ship -> P4kTestCatalogues.PLAYER_SHIP.toString().equals(ship.guid()))
         .findFirst()
         .orElseThrow();
   }
