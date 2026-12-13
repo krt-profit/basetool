@@ -23,8 +23,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemDefaultMount;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemDefaultMountRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.Shop;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShopItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ShopItemRepository;
@@ -49,11 +54,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Runs the Lager item picker read against PostgreSQL (REQ-INV-029, REQ-P4K-048): every listed
- * blueprint output, every listed item of a stocked type and every turret a listed shop sells is
- * bookable; consumables, clothing, paints, turrets no shop sells, untyped rows, retired rows, rows
- * an admin hid as not obtainable and rows every source dropped (REQ-P4K-057) are not. The
- * Materialbörse's read of the stocked items no active recipe produces and its single-item check run
- * here too (ADR-0372).
+ * blueprint output, every listed item of a stocked type and every turret a listed shop sells or an
+ * offered ship type mounts on an editable port (REQ-P4K-084) is bookable; consumables, clothing,
+ * paints, other turrets, untyped rows, retired rows, rows an admin hid as not obtainable and rows
+ * every source dropped (REQ-P4K-057) are not. The Materialbörse's read of the stocked items no
+ * active recipe produces and its single-item check run here too (ADR-0372).
  */
 @SpringBootTest
 @Transactional
@@ -68,6 +73,8 @@ class InventoryBookableItemsTest {
   @Autowired private BlueprintRepository blueprintRepository;
   @Autowired private ShopRepository shopRepository;
   @Autowired private ShopItemRepository shopItemRepository;
+  @Autowired private ShipTypeRepository shipTypeRepository;
+  @Autowired private GameItemDefaultMountRepository defaultMountRepository;
   @Autowired private EntityManager entityManager;
 
   @Test
@@ -201,7 +208,7 @@ class InventoryBookableItemsTest {
   }
 
   @Test
-  void aTurretIsBookableOnlyWhileAListedShopSellsIt() {
+  void aTurretIsBookableWhileAListedShopSellsIt() {
     Shop shop = shop("Ship Weapons");
     Shop otherShop = shop("Second Ship Weapons");
     Shop swept = shop("Swept Shop");
@@ -287,6 +294,95 @@ class InventoryBookableItemsTest {
   }
 
   @Test
+  void aTurretIsBookableWhileAnOfferedShipTypeMountsItOnAnEditablePort() {
+    ShipType hornet = ship("Hornet");
+    ShipType concept = ship("Concept Ship");
+    ShipType hiddenShip = ship("Hidden Ship");
+    hiddenShip.setHidden(true);
+    ShipType sweptShip = ship("Swept Ship");
+    sweptShip.setP4kDeletedAt(RETIRED);
+    ShipType retiredShip = ship("Retired Ship");
+    retiredShip.setP4kHiddenAt(RETIRED);
+    mounts(item("VariPuck S1 Gimbal Mount", "Turret", "GunTurret"), hornet, 2, 0);
+    mounts(item("Mining Gimbal", "UtilityTurret", "UNDEFINED"), hornet, 1, 3);
+    mounts(item("Idris Remote Camera Turret", "Turret", "GunTurret"), hornet, 0, 26);
+    GameItem spinal = item("Buccaneer Spinal Mount", "Turret", "GunTurret");
+    defaultMountRepository.save(new GameItemDefaultMount(spinal.getId(), UUID.randomUUID(), 1, 0));
+    mounts(item("Concept Ship Turret", "Turret", "GunTurret"), concept, 1, 0);
+    mounts(item("Hidden Ship Turret", "Turret", "GunTurret"), hiddenShip, 1, 0);
+    mounts(item("Swept Ship Turret", "Turret", "GunTurret"), sweptShip, 1, 0);
+    mounts(item("Retired Ship Turret", "Turret", "GunTurret"), retiredShip, 1, 0);
+    item("PPB-116 Pepperbox", "Turret", "PDCTurret");
+    mounts(item("Mounted Shirt", "Char_Clothing_Torso_0", "UNDEFINED"), hornet, 1, 0);
+    GameItem unobtainable = item("Unobtainable Turret", "Turret", "GunTurret");
+    unobtainable.setUnobtainableSince(RETIRED);
+    mounts(unobtainable, hornet, 1, 0);
+    GameItem swept = item("Swept Turret", "Turret", "GunTurret");
+    swept.setP4kUuid(UUID.randomUUID());
+    swept.setP4kDeletedAt(RETIRED);
+    mounts(swept, hornet, 1, 0);
+    gameItemRepository.flush();
+    markConceptShip(concept);
+
+    assertThat(bookable(TAG))
+        .containsExactlyInAnyOrder(name("VariPuck S1 Gimbal Mount"), name("Mining Gimbal"));
+  }
+
+  @Test
+  void theBoerseReadAndTheSingleItemCheckCountAnEditableMount() {
+    ShipType hornet = ship("Hornet");
+    GameItem mounted = item("VariPuck S1 Gimbal Mount", "Turret", "GunTurret");
+    mounts(mounted, hornet, 2, 0);
+    GameItem fixed = item("Idris Remote Camera Turret", "Turret", "GunTurret");
+    mounts(fixed, hornet, 0, 26);
+    gameItemRepository.flush();
+
+    assertThat(
+            catalogue
+                .findBookableItemsWithoutBlueprint(TAG, PageRequest.of(0, 100))
+                .getContent()
+                .stream()
+                .map(InventoryGameItemReferenceDto::name)
+                .toList())
+        .containsExactly(name("VariPuck S1 Gimbal Mount"));
+    assertThat(catalogue.isStockedByGroup(mounted)).isTrue();
+    assertThat(catalogue.isStockedByGroup(fixed)).isFalse();
+  }
+
+  @Test
+  void aTurretSoldAndMountedOnSeveralShipsIsOneRowOfEveryPageAndOfTheCount() throws Exception {
+    List<Shop> shops = List.of(shop("First"), shop("Second"));
+    List<ShipType> ships = List.of(ship("Hornet"), ship("Hornet Mk II"), ship("Reliant"));
+    for (String size : List.of("S1", "S2", "S3")) {
+      GameItem gimbal = item("VariPuck " + size + " Gimbal Mount", "Turret", "GunTurret");
+      shops.forEach(shop -> sells(shop, gimbal));
+      ships.forEach(ship -> mounts(gimbal, ship, 2, 1));
+    }
+    GameItem mountedOnly = item("TMSB-5 Ball Turret", "Turret", "BallTurret");
+    ships.forEach(ship -> mounts(mountedOnly, ship, 1, 0));
+    item("Railgun", "WeaponPersonal", "Large");
+    gameItemRepository.flush();
+    entityManager.clear();
+
+    StatementCounter.Measured<Page<InventoryGameItemReferenceDto>> first =
+        StatementCounter.measured(() -> catalogue.findBookableItems(TAG, byName(0)));
+    List<String> names = new ArrayList<>(names(first.result()));
+    names.addAll(names(catalogue.findBookableItems(TAG, byName(1))));
+    names.addAll(names(catalogue.findBookableItems(TAG, byName(2))));
+
+    assertThat(first.statements()).isEqualTo(2L);
+    assertThat(first.result().getTotalElements()).isEqualTo(5L);
+    assertThat(first.result().getTotalPages()).isEqualTo(3);
+    assertThat(names)
+        .containsExactly(
+            name("Railgun"),
+            name("TMSB-5 Ball Turret"),
+            name("VariPuck S1 Gimbal Mount"),
+            name("VariPuck S2 Gimbal Mount"),
+            name("VariPuck S3 Gimbal Mount"));
+  }
+
+  @Test
   void theSearchMatchesPercentAndUnderscoreLiterally() {
     item("100% Railgun", "WeaponPersonal", "Large");
     item("_Railgun", "WeaponPersonal", "Large");
@@ -338,6 +434,44 @@ class InventoryBookableItemsTest {
     shop.setShopKey(name(suffix));
     shop.setP4kUuid(UUID.randomUUID());
     return shopRepository.save(shop);
+  }
+
+  /**
+   * Saves a P4K ship type under the test's tag.
+   *
+   * @param suffix the name after the tag
+   * @return the saved ship type, offered until a test changes it
+   */
+  private ShipType ship(String suffix) {
+    ShipType ship = new ShipType();
+    ship.setName(name(suffix));
+    ship.setP4kUuid(UUID.randomUUID());
+    return shipTypeRepository.save(ship);
+  }
+
+  /**
+   * Stores the default mounts of an item on a ship type's vehicle.
+   *
+   * @param item the mounted item
+   * @param ship the ship type whose P4K GUID names the vehicle
+   * @param editable the mounts on a port flagged editable
+   * @param fixed the mounts on a port flagged uneditable
+   */
+  private void mounts(GameItem item, ShipType ship, int editable, int fixed) {
+    defaultMountRepository.save(
+        new GameItemDefaultMount(item.getId(), ship.getP4kUuid(), editable, fixed));
+  }
+
+  /**
+   * Gives a saved ship type the concept-ship override; clears the persistence context.
+   *
+   * @param ship the ship type
+   */
+  private void markConceptShip(ShipType ship) {
+    assertThat(
+            shipTypeRepository.changeConceptOverrideIfVersionMatches(
+                ship.getId(), ConceptOverride.CONCEPT_SHIP, ship.getConceptOverrideVersion()))
+        .isEqualTo(1);
   }
 
   /**

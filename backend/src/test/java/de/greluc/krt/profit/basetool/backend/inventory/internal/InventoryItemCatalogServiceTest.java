@@ -106,7 +106,7 @@ class InventoryItemCatalogServiceTest {
     when(gameItemRepository.findStockedWithoutBlueprint(
             "50\\%",
             StockableItemGroup.TYPES,
-            StockableItemGroup.SHOP_LISTED_TYPES,
+            StockableItemGroup.SHOP_OR_MOUNT_TYPES,
             StockableItemGroup.EXCLUDED_TYPE_SUB_TYPES,
             pageable))
         .thenReturn(new PageImpl<>(List.of(railgun), pageable, 1));
@@ -124,7 +124,7 @@ class InventoryItemCatalogServiceTest {
     when(gameItemRepository.isStockedByGroup(
             turret.getId(),
             StockableItemGroup.TYPES,
-            StockableItemGroup.SHOP_LISTED_TYPES,
+            StockableItemGroup.SHOP_OR_MOUNT_TYPES,
             StockableItemGroup.EXCLUDED_TYPE_SUB_TYPES))
         .thenReturn(true);
 
@@ -178,7 +178,7 @@ class InventoryItemCatalogServiceTest {
     return repository.findStockable(
         term,
         StockableItemGroup.TYPES,
-        StockableItemGroup.SHOP_LISTED_TYPES,
+        StockableItemGroup.SHOP_OR_MOUNT_TYPES,
         StockableItemGroup.EXCLUDED_TYPE_SUB_TYPES,
         pageable);
   }

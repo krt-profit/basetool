@@ -60,9 +60,9 @@ final class P4kReducedCompleteness {
           "boundStarmapObjects");
 
   /**
-   * The datasets each kind of the version-2 shape is built from; a kind counts as complete only
-   * when all of them are, because a complete kind lets the import retire records and remove values
-   * the catalogue no longer states.
+   * The datasets each kind of the version-2 shape and the items' default mounts are built from; a
+   * kind counts as complete only when all of them are, because a complete kind lets the import
+   * retire records and remove values the catalogue no longer states.
    */
   private static final Map<String, Set<String>> SOURCES =
       Map.ofEntries(
@@ -92,6 +92,7 @@ final class P4kReducedCompleteness {
           Map.entry(P4kCatalogue.PAINTS, Set.of(P4kReducedListings.PAINTS)),
           Map.entry(P4kCatalogue.RESOURCE_TYPES, Set.of(P4kReducedResources.TYPES)),
           Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
+          Map.entry(P4kCatalogue.DEFAULT_MOUNTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(P4kCatalogue.STORAGE_REGISTRATIONS, Set.of(P4kReducedStorage.INVENTORIES)));
 
   /** Every dataset some kind is built from. */
