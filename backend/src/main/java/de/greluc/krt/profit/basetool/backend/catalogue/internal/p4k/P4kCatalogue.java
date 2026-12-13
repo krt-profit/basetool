@@ -27,8 +27,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * The parts of a catalogue the import holds in memory: the head, the five base kinds, the starmap
  * objects, the shops, the curated ship store slugs and pledges, the paints, the resource groups,
  * the resource types, the blueprint categories and the crafting records the blueprints refer to.
- * The loadouts are streamed in a pass of their own ({@link P4kCatalogueReader#readLoadouts}); every
- * other kind of the file is skipped while reading.
+ * The loadouts are streamed in a pass of their own ({@link P4kCatalogueFormatReader#readLoadouts});
+ * every other kind of the file is skipped while reading.
  *
  * @param head the head
  * @param manufacturers the manufacturers, empty when the file has none
@@ -72,6 +72,13 @@ public record P4kCatalogue(
 
   /** The top-level field holding the loadouts, also its completeness key. */
   public static final String LOADOUTS = "loadouts";
+
+  /**
+   * The completeness key of the items' default mounts ({@link P4kItemDto#defaultMounts()}):
+   * complete when the counts cover every vehicle loadout, so a listed item's counts are its whole
+   * evidence (REQ-P4K-084). Only the reduced catalogue states it.
+   */
+  public static final String DEFAULT_MOUNTS = "defaultMounts";
 
   /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only

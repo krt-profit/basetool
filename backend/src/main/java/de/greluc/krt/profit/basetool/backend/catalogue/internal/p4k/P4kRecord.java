@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /** The fields every catalogue entity carries (contract, "Entities"). */
@@ -48,6 +50,17 @@ public interface P4kRecord {
    */
   @Nullable
   String recordPath();
+
+  /**
+   * Returns the origin of the GUID, the class name and the record path (REQ-P4K-085).
+   *
+   * @return the strictest origin of the three; {@link P4kValueOrigin#ENCRYPTED} for a kind whose
+   *     reader does not attest it
+   */
+  @NotNull
+  default P4kValueOrigin identityOrigin() {
+    return P4kValueOrigin.ENCRYPTED;
+  }
 
   /**
    * Returns the localised name.

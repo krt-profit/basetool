@@ -218,6 +218,10 @@ That fingerprint and the P4K import's loadout tree digest are both the kernel's 
 one type-tagged encoding whose bytes never change, because each compares a fresh digest against
 one it stored
 ([ADR-0447](../adr/0447-stored-change-digests-share-one-canonical-encoding-in-the-kernel.md)).
+The P4K import binds the origin it keeps per catalogue value (unencrypted files only or not) to the
+value by the same digest, so a value another writer stores later carries no origin
+([ADR-0448](../adr/0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md),
+[REQ-P4K-085](../specs/p4k-catalogue.md)).
 
 Every table has exactly one owning module of the target cut, recorded in a table-ownership map that
 a test holds against the migrated schema; a trigger or native statement reaches another module's

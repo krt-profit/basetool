@@ -76,7 +76,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(
     name = "Admin – P4K Import",
     description =
-        "Administrator endpoints for importing the p4kx catalogue (schemaVersion 2, LIVE) as"
+        "Administrator endpoints for importing the reduced p4kx Basetool catalogue (LIVE) as"
             + " asynchronous background jobs.")
 @SecurityRequirement(name = "bearer-jwt")
 public class AdminP4kImportReportController {

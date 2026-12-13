@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import com.github.luben.zstd.ZstdOutputStream;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -32,19 +31,18 @@ import java.util.zip.GZIPOutputStream;
 import org.jetbrains.annotations.NotNull;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The trimmed reduced LIVE catalogue the P4K import tests share, and ways to vary and compress it.
  *
  * <p>{@code p4k/catalogue-reduced-import-trimmed.json} is a subset of a real reduced LIVE export of
- * p4kx 0.5.1 (change 13220821): its head unchanged and the records of the version-2 fixture {@code
- * p4k/catalogue-v2-live-trimmed.json} with every row they are built from. Its loadouts are the
- * player ship's with four of its ports and the special ship's with one unresolved port; its one
- * paint is an Avenger paint whose item is not among its items; its four shops are described in
- * {@link P4kShopFixtures}. {@link P4kReducedRecords} finds and varies its records. The gzip and
- * zstd forms are made here, so they always match the JSON.
+ * p4kx 0.5.1 (change 13220821): its head unchanged and the records the import tests vary, with
+ * every row they are built from. Its loadouts are the player ship's with four of its ports and the
+ * special ship's with one unresolved port; its one paint is an Avenger paint whose item is not
+ * among its items; its four shops are described in {@link P4kShopFixtures}. {@link
+ * P4kReducedRecords} finds and varies its records. The gzip and zstd forms are made here, so they
+ * always match the JSON.
  */
 public final class P4kTestCatalogues {
 
@@ -53,15 +51,6 @@ public final class P4kTestCatalogues {
 
   /** The fixture's change number. */
   public static final String CHANGE_NUMBER = "13220821";
-
-  /**
-   * The version-2 fixture's classpath location: a subset of a LIVE export of p4kx 0.4.2 (change
-   * {@value #V2_CHANGE_NUMBER}) that validates against {@code p4k/basetool-catalog.schema.json}.
-   */
-  public static final String V2_FIXTURE = "/p4k/catalogue-v2-live-trimmed.json";
-
-  /** The version-2 fixture's change number. */
-  public static final String V2_CHANGE_NUMBER = "12913470";
 
   /**
    * The reduced fixture's classpath location: a trimmed reduced LIVE export of p4kx 0.5.1 that
@@ -112,14 +101,13 @@ public final class P4kTestCatalogues {
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
   /**
-   * Builds the format dispatcher the gate and the import read through, over both readers.
+   * Builds the catalogue reader the gate and the import read through.
    *
-   * @return the dispatcher
+   * @return the reader
    */
   @NotNull
-  public static P4kCatalogueReaders readers() {
-    return new P4kCatalogueReaders(
-        new P4kCatalogueReader(MAPPER), new P4kReducedCatalogueReader(MAPPER), MAPPER);
+  public static P4kReducedCatalogueReader reader() {
+    return new P4kReducedCatalogueReader(MAPPER);
   }
 
   /** Non-instantiable holder of static helpers. */
@@ -160,25 +148,6 @@ public final class P4kTestCatalogues {
   @NotNull
   public static ObjectNode tree() {
     return (ObjectNode) MAPPER.readTree(fixtureBytes());
-  }
-
-  /**
-   * Reads the version-2 fixture as it is committed.
-   *
-   * @return the plain JSON bytes
-   */
-  public static byte @NotNull [] v2FixtureBytes() {
-    return resourceBytes(V2_FIXTURE);
-  }
-
-  /**
-   * Reads the version-2 fixture as a mutable tree.
-   *
-   * @return the root object
-   */
-  @NotNull
-  public static ObjectNode v2Tree() {
-    return (ObjectNode) MAPPER.readTree(v2FixtureBytes());
   }
 
   /**
@@ -247,37 +216,6 @@ public final class P4kTestCatalogues {
     ObjectNode root = tree();
     build(root).put("changeNumber", changeNumber);
     return bytes(root);
-  }
-
-  /**
-   * Returns the version-2 fixture with another change number.
-   *
-   * @param changeNumber the change number text
-   * @return the plain JSON bytes
-   */
-  public static byte @NotNull [] v2WithChangeNumber(@NotNull String changeNumber) {
-    ObjectNode root = v2Tree();
-    ((ObjectNode) root.get("source").get("build")).put("changeNumber", changeNumber);
-    return bytes(root);
-  }
-
-  /**
-   * Finds the record of a GUID in a kind of a version-2 tree.
-   *
-   * @param root the version-2 root
-   * @param kind the kind's field, e.g. {@code ships}
-   * @param guid the GUID
-   * @return the record
-   */
-  @NotNull
-  public static ObjectNode v2Record(
-      @NotNull ObjectNode root, @NotNull String kind, @NotNull UUID guid) {
-    for (JsonNode node : (ArrayNode) root.get(kind)) {
-      if (guid.toString().equals(node.get("guid").asString())) {
-        return (ObjectNode) node;
-      }
-    }
-    throw new IllegalArgumentException("No " + kind + " record " + guid);
   }
 
   /**

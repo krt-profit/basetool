@@ -19,13 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code blueprints} in catalogue version 2, bound to the fields the import writes or
- * matches on; every other field is skipped.
+ * A blueprint of the catalogue, with the fields the import writes or matches on.
  *
  * @param guid the Record GUID
  * @param className the Record name
@@ -42,7 +40,6 @@ import org.jetbrains.annotations.Nullable;
  * @param defaultAvailable whether a player has the blueprint by default, or {@code null}
  * @param dismantle the dismantle process and the tier the produced item returns, or {@code null}
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kBlueprintDto(
     @Nullable String guid,
     @Nullable String className,
@@ -64,7 +61,6 @@ public record P4kBlueprintDto(
    * @param resourceGuid the {@code ResourceType} of a resource line, joined to a commodity's {@code
    *     subtypeGuid}; {@code null} on an item line
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Ingredient(@Nullable String resourceGuid) {}
 
   /**
@@ -74,7 +70,6 @@ public record P4kBlueprintDto(
    * @param mandatory the mandatory cost, or {@code null}
    * @param optional the optional costs in stored order, or {@code null}
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Tier(
       @Nullable Integer craftTimeSeconds,
       @Nullable CostLine mandatory,
@@ -95,7 +90,6 @@ public record P4kBlueprintDto(
    * @param quantityMultiplier the factor the Basetool applies to the quantity, or {@code null}
    * @param modifiers the stat modifiers of the line
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record CostLine(
       @Nullable String kind,
       @Nullable Integer count,
@@ -115,7 +109,6 @@ public record P4kBlueprintDto(
    * @param propertyGuid the {@code gameplayProperties} GUID of the stat
    * @param ranges the value ranges, linear in the quality between their ends
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Modifier(@Nullable String propertyGuid, @Nullable List<Range> ranges) {}
 
   /**
@@ -127,7 +120,6 @@ public record P4kBlueprintDto(
    * @param atStart the value at the start quality
    * @param atEnd the value at the end quality
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Range(
       @Nullable String kind,
       @Nullable Double startQuality,
@@ -141,6 +133,5 @@ public record P4kBlueprintDto(
    * @param processGuid the {@code dismantleProcesses} GUID
    * @param tierIndex the index into {@code tiers} of the tier the produced item returns
    */
-  @JsonIgnoreProperties(ignoreUnknown = true)
   public record Dismantle(@Nullable String processGuid, @Nullable Integer tierIndex) {}
 }

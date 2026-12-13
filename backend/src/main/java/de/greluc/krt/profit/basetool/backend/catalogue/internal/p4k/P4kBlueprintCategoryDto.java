@@ -19,12 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code blueprintCategories} in catalogue version 2, a blueprint category
- * (REQ-P4K-027); categories do not nest.
+ * A blueprint category of the catalogue (REQ-P4K-027); categories do not nest.
  *
  * @param guid the Record GUID
  * @param className the Record name, e.g. {@code FPSArmours}
@@ -32,7 +30,6 @@ import org.jetbrains.annotations.Nullable;
  * @param name the localised name; {@code en} and {@code de} stay {@code null} while the game
  *     localises no category
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kBlueprintCategoryDto(
     @Nullable String guid,
     @Nullable String className,

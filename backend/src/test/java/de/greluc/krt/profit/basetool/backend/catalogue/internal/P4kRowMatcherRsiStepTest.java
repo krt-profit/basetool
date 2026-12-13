@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
@@ -38,7 +37,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The ship match's RSI step (REQ-P4K-086): a record whose GUID an active {@code shipStoreSlugs}
@@ -58,7 +56,7 @@ class P4kRowMatcherRsiStepTest {
   private static final String NAME = "Rsi Step Probe";
 
   private static final P4kCatalogue CATALOGUE =
-      new P4kCatalogueReader(JsonMapper.builder().build())
+      P4kTestCatalogues.reader()
           .read(new ByteArrayInputStream(P4kTestCatalogues.fixtureBytes()), Long.MAX_VALUE);
 
   private final P4kShipDto record = ship();
@@ -200,7 +198,7 @@ class P4kRowMatcherRsiStepTest {
         GUID.toString(),
         CLASS_NAME,
         null,
-        new P4kLocalisedText(null, NAME, null),
+        P4kLocalisedText.unattested(null, NAME, null),
         null,
         null,
         "player",

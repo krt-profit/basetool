@@ -98,6 +98,6 @@ public record P4kShipStorePledge(
   @Nullable
   @Override
   public P4kLocalisedText name() {
-    return storeName == null ? null : new P4kLocalisedText(null, storeName, null);
+    return storeName == null ? null : P4kLocalisedText.unattested(null, storeName, null);
   }
 }

@@ -19,8 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.ENCRYPTED;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.Arrays;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
@@ -36,6 +39,9 @@ class P4kReducedCellsTest {
 
   /** A record GUID the links point at. */
   private static final String GUID = "00ab31a0-7de2-44f7-a567-7ff88fdbad49";
+
+  /** The marker p4kx writes on each sourced cell. */
+  private static final String MARKER = "containsEncryptedSource";
 
   @NotNull
   private static JsonNode json(@NotNull String text) {
@@ -145,5 +151,65 @@ class P4kReducedCellsTest {
   void aListOfTexts_readsANonTextElementAsNull() {
     assertThat(P4kReducedCells.texts(json("['editable',3," + cell("'uneditable'", false) + "]")))
         .containsExactlyElementsOf(Arrays.asList("editable", null, "uneditable"));
+  }
+
+  @Test
+  void theInnermostCell_decidesAValuesOrigin() {
+    assertThat(P4kReducedCells.origin(json(cell("1", false)))).isEqualTo(UNENCRYPTED);
+    assertThat(P4kReducedCells.origin(json(cell("1", true)))).isEqualTo(ENCRYPTED);
+    assertThat(P4kReducedCells.origin(json(cell(cell("1", false), true)))).isEqualTo(UNENCRYPTED);
+    assertThat(P4kReducedCells.origin(json(cell(cell("1", true), false)))).isEqualTo(ENCRYPTED);
+  }
+
+  @Test
+  void aValueWithoutAProvenMarker_isEncrypted() {
+    assertThat(P4kReducedCells.origin(json("{'state':'present','value':1,'" + MARKER + "':null}")))
+        .isEqualTo(ENCRYPTED);
+    assertThat(P4kReducedCells.origin(json("{'state':'present','value':1}"))).isEqualTo(ENCRYPTED);
+    assertThat(P4kReducedCells.origin(json("1"))).isEqualTo(ENCRYPTED);
+    assertThat(P4kReducedCells.origin(null)).isEqualTo(ENCRYPTED);
+  }
+
+  @Test
+  void aRow_isUnencryptedOnlyWhenEveryCellInItIs() {
+    String clean = cell("1", false);
+    String nested = cell(cell("'x'", false), false);
+
+    assertThat(P4kReducedCells.strictest(json("{'a':" + clean + ",'b':[" + nested + "]}")))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(
+            P4kReducedCells.strictest(
+                json("{'a':" + clean + ",'b':[" + cell(cell("2", true), false) + "]}")))
+        .isEqualTo(ENCRYPTED);
+    assertThat(
+            P4kReducedCells.strictest(
+                json(
+                    "{'a':" + clean + ",'b':{'state':'present','value':2,'" + MARKER + "':null}}")))
+        .isEqualTo(ENCRYPTED);
+    assertThat(P4kReducedCells.strictest(json("{'a':1}"))).isEqualTo(ENCRYPTED);
+    assertThat(P4kReducedCells.strictest(null)).isEqualTo(ENCRYPTED);
+  }
+
+  @Test
+  void aSourcedReader_pairsTheValueWithTheOriginOfItsCell() {
+    assertThat(P4kReducedCells.sourcedText(json(cell("'Bengal'", false))))
+        .isEqualTo(new P4kSourced<>("Bengal", UNENCRYPTED));
+    assertThat(P4kReducedCells.sourcedNumber(json(cell("2.5", true))))
+        .isEqualTo(new P4kSourced<>(2.5, ENCRYPTED));
+    assertThat(P4kReducedCells.sourcedInteger(json(cell("3", false))))
+        .isEqualTo(new P4kSourced<>(3, UNENCRYPTED));
+    assertThat(
+            P4kReducedCells.sourcedLink(
+                json(
+                    "{'kind':'record','value':"
+                        + cell(
+                            "{'guid':" + cell("'" + GUID + "'", false) + ",'status':'present'}",
+                            true)
+                        + "}")))
+        .isEqualTo(new P4kSourced<>(GUID, UNENCRYPTED));
+    assertThat(P4kReducedCells.sourcedText(json("{'state':'absent','" + MARKER + "':false}")))
+        .isEqualTo(P4kSourced.absent());
+    assertThat(P4kReducedCells.sourcedLink(json("{'guid':'" + GUID + "','status':'dangling'}")))
+        .isEqualTo(P4kSourced.absent());
   }
 }

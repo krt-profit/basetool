@@ -61,6 +61,6 @@ record P4kMaterialRecord(@NotNull Material material) implements P4kRecord {
 
   @Override
   public @NotNull P4kLocalisedText name() {
-    return new P4kLocalisedText(null, material.getName(), null);
+    return P4kLocalisedText.unattested(null, material.getName(), null);
   }
 }

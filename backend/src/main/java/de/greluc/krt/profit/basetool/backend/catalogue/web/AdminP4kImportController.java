@@ -54,10 +54,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
- * Admin-only endpoints that run the P4K catalogue import (catalogue version 2) as asynchronous
- * background jobs. An upload passes the synchronous {@link P4kUploadGate} and then only enqueues a
- * job and returns {@code 202 Accepted}; {@link P4kImportJobRunner} does the work and writes the
- * result onto the job, which the page polls.
+ * Admin-only endpoints that run the P4K catalogue import (the reduced Basetool catalogue) as
+ * asynchronous background jobs. An upload passes the synchronous {@link P4kUploadGate} and then
+ * only enqueues a job and returns {@code 202 Accepted}; {@link P4kImportJobRunner} does the work
+ * and writes the result onto the job, which the page polls.
  *
  * <ul>
  *   <li>{@code POST /jobs} — upload a catalog and enqueue a PREVIEW (dry-run) job.
@@ -74,7 +74,7 @@ import org.springframework.web.multipart.MultipartFile;
 @Tag(
     name = "Admin – P4K Import",
     description =
-        "Administrator endpoints for importing the p4kx catalogue (schemaVersion 2, LIVE) as"
+        "Administrator endpoints for importing the reduced p4kx Basetool catalogue (LIVE) as"
             + " asynchronous background jobs.")
 @SecurityRequirement(name = "bearer-jwt")
 @Slf4j
@@ -102,8 +102,8 @@ public class AdminP4kImportController {
     @ApiResponse(
         responseCode = "400",
         description =
-            "Refused by the gate (P4K_UPLOAD_REJECTED): not schemaVersion 2, not LIVE, no Build,"
-                + " or too large."),
+            "Refused by the gate (P4K_UPLOAD_REJECTED): no reduced catalogue of p4kx 0.5.1 or"
+                + " later, not LIVE, no Build, an incomplete export, or too large."),
     @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
   })
   @NotNull

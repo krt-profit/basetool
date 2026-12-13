@@ -908,7 +908,7 @@ class P4kPledgeReconcilerIntegrationTest {
         guid.toString(),
         "CLASS_" + guid,
         null,
-        new P4kLocalisedText(null, "Ship " + guid, null),
+        P4kLocalisedText.unattested(null, "Ship " + guid, null),
         null,
         null,
         playability,

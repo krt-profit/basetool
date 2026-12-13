@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -73,13 +74,13 @@ final class P4kReducedResources {
    * @param guid the GUID
    * @param className the record name
    * @param recordPath the record path
-   * @param nameId the text id of the name, or {@code null}
+   * @param nameId the text id of the name with its origin
    */
   private record Identity(
       @Nullable String guid,
       @Nullable String className,
       @Nullable String recordPath,
-      @Nullable String nameId) {
+      @NotNull P4kSourced<String> nameId) {
 
     /**
      * Reads the identity of a definition row.
@@ -93,7 +94,7 @@ final class P4kReducedResources {
           P4kReducedCells.text(row.get(GUID)),
           P4kReducedCells.text(row.get("className")),
           P4kReducedCells.text(row.get("recordPath")),
-          P4kReducedCells.text(row.get("name")));
+          P4kReducedCells.sourcedText(row.get("name")));
     }
   }
 
@@ -151,8 +152,8 @@ final class P4kReducedResources {
               commodity.guid(),
               commodity.className(),
               commodity.recordPath(),
-              texts.resolve(P4kReducedCells.text(fields.get("name"))),
-              texts.resolve(P4kReducedCells.text(fields.get("description"))),
+              texts.resolve(P4kReducedCells.sourcedText(fields.get("name"))),
+              texts.resolve(P4kReducedCells.sourcedText(fields.get("description"))),
               P4kReducedCells.link(fields.get("typeGuid")),
               P4kReducedCells.link(fields.get("subtypeGuid")),
               P4kReducedCells.number(fields.get("densityGramsPerCubicCentimetre")),

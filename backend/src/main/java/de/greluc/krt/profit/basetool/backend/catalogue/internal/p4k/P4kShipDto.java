@@ -19,12 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code ships} in catalogue version 2, bound to the fields the import writes or
- * decides on; every other field is skipped.
+ * A ship of the catalogue, with the fields the import writes or decides on.
  *
  * @param guid the Record GUID
  * @param className the Record name
@@ -44,12 +42,12 @@ import org.jetbrains.annotations.Nullable;
  * @param size the item size of the attach definition, or {@code null}
  * @param vehicleKind {@code spaceship}, {@code groundVehicle}, another value or {@code null}; read
  *     as a {@link P4kVehicleKind}
- * @param cargoScu the cargo capacity in SCU, a lower bound while {@code cargoGridsWithIssue} is
- *     above 0, or {@code null}
- * @param cargoGridsWithIssue the cargo grids without a readable capacity, or {@code null}
+ * @param cargoScu the cargo capacity in SCU, a lower bound unless {@code cargoComplete} is {@code
+ *     true}, or {@code null}
+ * @param cargoComplete whether the catalogue states the cargo total complete ({@code
+ *     cargo.scuComplete}), or {@code null} when it does not say
  * @param insurance the insurance facts, or {@code null}
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kShipDto(
     @Nullable String guid,
     @Nullable String className,
@@ -67,6 +65,6 @@ public record P4kShipDto(
     @Nullable Integer size,
     @Nullable String vehicleKind,
     @Nullable Double cargoScu,
-    @Nullable Integer cargoGridsWithIssue,
+    @Nullable Boolean cargoComplete,
     @Nullable P4kShipInsurance insurance)
     implements P4kRecord {}

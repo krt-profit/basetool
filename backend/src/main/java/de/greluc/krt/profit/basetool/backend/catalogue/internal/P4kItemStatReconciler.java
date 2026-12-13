@@ -24,9 +24,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -79,12 +81,14 @@ public class P4kItemStatReconciler {
       if (guid == null || !(rows.get(guid) instanceof GameItem row) || !written.add(guid)) {
         continue;
       }
-      Map<BlueprintStatProperty, Double> values = P4kItemStatExtractor.extract(item.stats());
-      Set<BlueprintStatProperty> unstated = P4kItemStatExtractor.unstated(item.stats());
+      P4kItemStats stats = item.stats();
+      Map<BlueprintStatProperty, Double> values = P4kItemStatExtractor.extract(stats);
+      Set<BlueprintStatProperty> unstated = P4kItemStatExtractor.unstated(stats);
       List<GameItemStat> current =
           row.getId() == null ? List.of() : stored.getOrDefault(row.getId(), List.of());
       if (!values.isEmpty() || !current.isEmpty()) {
-        statWriter.writeP4k(row, values, unstated, current, removeMissing);
+        P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
+        statWriter.writeP4k(row, values, origin, unstated, current, removeMissing);
       }
     }
   }

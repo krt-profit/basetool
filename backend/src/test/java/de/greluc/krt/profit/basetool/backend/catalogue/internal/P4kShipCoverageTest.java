@@ -121,7 +121,7 @@ class P4kShipCoverageTest {
         guid.toString(),
         "CLASS_" + guid,
         null,
-        new P4kLocalisedText(null, name, null),
+        P4kLocalisedText.unattested(null, name, null),
         null,
         null,
         playability,

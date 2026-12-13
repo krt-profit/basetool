@@ -32,11 +32,10 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param format the format the file is in, or {@code null} when it is none the import reads
  * @param source the source block, or {@code null} when the file has none
- * @param completeness the completeness per catalogue field name of the version-2 shape ({@link
+ * @param completeness the completeness per catalogue field name of the model ({@link
  *     P4kKind#getCatalogueField()}, {@link P4kCatalogue#PAINTS}, …); empty when the file states
  *     none
- * @param exportComplete whether the export read every entry it asked for: always {@code true} for
- *     {@link P4kCatalogueFormat#CATALOGUE_V2}, which states no export health
+ * @param exportComplete whether the export states that it read every entry it asked for
  */
 public record P4kCatalogueHead(
     @Nullable P4kCatalogueFormat format,

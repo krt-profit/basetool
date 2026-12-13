@@ -1,9 +1,11 @@
 # ADR-0446 — The P4K import reads the reduced Basetool catalogue of p4kx 0.5
 
-- **Status:** Accepted — Amendment 1 reads the profile of p4kx 0.5.1 only
+- **Status:** Accepted — Amendment 1 reads the profile of p4kx 0.5.1 only; Amendment 2 removes
+  the version-2 import
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the import of the reduced catalogue of
-  p4kx 0.5.0, with the version-2 import kept working
+  p4kx 0.5.0, with the version-2 import kept working; asked to remove the version-2 import once
+  the reduced catalogue of p4kx 0.5.1 imports without error (Amendment 2)
 - **Related:** REQ-P4K-001 · REQ-P4K-002 · REQ-P4K-003 · REQ-P4K-006 · REQ-P4K-030 · REQ-P4K-031 ·
   REQ-P4K-040 · REQ-P4K-082 · REQ-OBS-022 · ADR-0335 · ADR-0342 · ADR-0344
   ([`p4k-catalogue.md`](../specs/p4k-catalogue.md))
@@ -102,3 +104,23 @@ another magazine (`otherMagazineRoute`: multitools, salvage-repair tools), down 
 3. **Salvage values are read from the first `weapon` effect**, inside a traversal too. An authored
    effect before it is a gap only when it may hold a weapon modifier: no `sourceType`, or
    `ItemWeaponModifiersParams` or `ItemportTraversingModifiersParams`.
+
+## Amendment 2 (2026-12-13) — the version-2 import is removed
+
+The reduced catalogue of p4kx 0.5.1 imports the LIVE Build without error, and an APPLY of it
+after APPLYs of the version-2 export of that Build changes nothing but the exosuits it adds. The
+owner decided that neither the version-2 catalogue of p4kx 0.4 nor the reduced catalogue of
+0.5.0 needs to be importable any more. Decision 7 is replaced:
+
+7. **The import reads the reduced catalogue of p4kx 0.5.1 or later only.**
+   `P4kReducedCatalogueReader` is the one `P4kCatalogueFormatReader`; the version-2 reader
+   `P4kCatalogueReader`, the dispatcher `P4kCatalogueReaders`, the version-2 fixtures and the
+   vendored version-2 schema are removed. Any other content, a version-2 catalogue included, is
+   refused by the gate as `schema_version`. The records of `catalogue.internal.p4k` are the
+   import's model, bound by no JSON mapper.
+
+The parity test over the paired fixtures gives way to the stat values each item of the trimmed
+reduced LIVE export yields, recorded in `p4k/catalogue-reduced-live-stats.json`; those values
+were equal to the version-2 reader's when the parity test last ran. `GameTextClassificationTest`
+reads the game-text fields from the reduced fixtures: a field holds a game text when its value is
+an id of `texts.gameTexts`, the table the reduced schema marks `"x-gameText": true`.

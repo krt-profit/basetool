@@ -109,6 +109,7 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "city",
         "faction",
         "game_item",
+        "game_item_default_mount",
         "game_item_price",
         "game_item_redirect",
         "game_item_stat",
