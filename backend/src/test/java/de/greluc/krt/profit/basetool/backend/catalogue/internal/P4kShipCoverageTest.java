@@ -21,12 +21,9 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -119,25 +116,6 @@ class P4kShipCoverageTest {
   }
 
   private static P4kShipDto ship(UUID guid, String name, String playability, UUID variantOf) {
-    return new P4kShipDto(
-        guid.toString(),
-        "CLASS_" + guid,
-        null,
-        P4kValueOrigin.ENCRYPTED,
-        P4kLocalisedText.unattested(null, name, null),
-        null,
-        P4kSourced.absent(),
-        playability,
-        variantOf == null ? null : variantOf.toString(),
-        null,
-        null,
-        P4kSourced.absent(),
-        P4kSourced.absent(),
-        P4kSourced.absent(),
-        P4kSourced.absent(),
-        P4kSourced.absent(),
-        P4kSourced.absent(),
-        null,
-        null);
+    return P4kTestShips.bare(guid, "CLASS_" + guid, name, playability, variantOf);
   }
 }
