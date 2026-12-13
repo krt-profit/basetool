@@ -90,7 +90,7 @@ a `changeNumber` that is no decimal integer as `build_missing`.
 `P4kRejections`, `P4kUploadRejectedException` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) ·
 **Issues:** #2885
 
-### REQ-P4K-002 — the upload accepts plain, gzip and zstd JSON within two size limits
+### REQ-P4K-002 — the upload accepts plain, gzip and zstd JSON within its size limits
 
 The upload accepts `.json`, `.json.gz` and `.json.zst`, recognised by their magic bytes, not by the
 file name. The 64 MB limit applies to the uploaded (compressed) file; the decompressed content is
@@ -116,8 +116,16 @@ value out as a sourced cell: its held datasets span 160 to 192 MB of JSON, of wh
 keeps only the fields it maps, about 30 MB of heap; its loadouts stream and do not count. Its head fields `source`, `exportHealth`
 and each `completeness` row are bound to the fields the gate and the completeness read; everything
 else in them is skipped unread, and only the rows of datasets a kind is built from are kept.
+A fourth limit bounds one loadout of the reduced catalogue: an APPLY builds each streamed loadout
+row whole, so every row of `catalog.loadouts` may span at most
+`krt.p4k-import.loadout-row-limit-bytes` of catalogue JSON (`P4kImportProperties`, 16,000,000
+bytes). On the reduced LIVE export of change 13220821 by p4kx 0.5.1 the largest loadout row is
+1,735,922 bytes, the median 161,158; the limit leaves about nine times the largest. A row counts
+from its first byte up to the token after it (`P4kStreamedRowLimit`), so a string row counts in
+full although it is skipped unread.
 The gate drains the decompressed stream once to enforce the decompressed limit and, in the same
-pass and without binding a record, the held limit; a file over either is refused as `too_large`.
+pass and without binding a record, the held limit and the loadout row limit; a file over any of
+them is refused as `too_large`.
 A plain upload is stored gzipped, a compressed one as it came. zstd-jni extracts its library to
 `java.io.tmpdir` on first use; the backend's `/tmp` is the container runtime's tmpfs, writable
 and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exec-allowed dir>`.
@@ -133,10 +141,14 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
   reader stops before the end of the content; kinds the import skips do not count.
 - [x] A field the head does not read, inside the reduced catalogue's `source`, `exportHealth` or a
   `completeness` row, is skipped without being held.
+- [x] A catalogue with one loadout row above the loadout row limit, an object or a string, is
+  refused with `too_large` by the gate, before any job exists; rows below the limit pass
+  whatever their total, and a row as large as the largest of the LIVE export passes the default.
 
-**Enforced by:** `P4kCatalogueStreamTest`, `P4kUploadGateTest`, `P4kReducedCatalogueReaderTest` ·
-**Code:** `P4kCompression`, `P4kReducedCatalogueReader`, `P4kImportProperties` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) ·
-**Issues:** #2887
+**Enforced by:** `P4kCatalogueStreamTest`, `P4kUploadGateTest`, `P4kReducedCatalogueReaderTest`,
+`P4kImportPropertiesTest` · **Code:** `P4kCompression`, `P4kReducedCatalogueReader`,
+`P4kStreamedRowLimit`, `P4kUploadGate`, `P4kImportProperties` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) ·
+**Issues:** #2887, #4009
 
 ### REQ-P4K-003 — the import reads the contract's additive rules and nothing of the old formats
 
@@ -182,6 +194,7 @@ The reader maps the datasets of the reduced catalogue onto the import's model, w
 - **A blueprint without a name** has none, and so has a blueprint category without one.
 - **A stat the catalogue states it cannot give** is unstated, and the stored value stays
   (REQ-P4K-030).
+- **Starmap objects** carry the player storage the game registers for them (REQ-P4K-083).
 
 A kind of the reduced catalogue is `complete` (REQ-P4K-006) when the export is complete and every
 dataset the kind is built from is listed in `completeness` with the selection `all`; the loadouts
@@ -2466,6 +2479,43 @@ objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unma
 
 **Enforced by:** `P4kStarmapImportTest`, `GameTextClassificationTest` · **Code:**
 `P4kStarmapReconciler`, `StarmapObject` (V352) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044
+
+### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
+
+The reduced catalogue's `placements.locationInventories` lists the game's player storage: each
+`LandingZoneInventory` row names starmap objects in its slots (`locations`), each slot with the
+flags `visibleToPlayer`, `lawful` and `impoundLocation`, and redirects (`locationRedirects`), each
+naming an object whose storage another object (`inventoryLocation`) holds. The import mirrors this
+onto `starmap_object`: `storage_slots` (how many slots name the object, `NULL` for none), the three
+flags folded over its slots (`true` when a slot states `true`, `false` when every slot states
+`false`, else `NULL`), and `storage_inventory_id`, the object a redirect names for it. Of several
+redirects of one object, the first counts. A registration is data: it creates no storage place
+(REQ-P4K-036).
+
+The columns are written only when the catalogue states the registrations completely: the reduced
+catalogue's `storageRegistrations` completeness (`placements.locationInventories` with the
+selection `all`, REQ-P4K-082). Then an object the catalogue lists without a registration or a
+redirect has none, and a changed registration is one `CHANGED` report row `storage` (old and new
+as `slots=…, visibleToPlayer=…, lawful=…, impoundLocation=…`), a changed redirect one
+`storage_inventory_id` row naming the GUIDs. A restricted selection or an incomplete export
+leaves the columns as they are. The admin starmap page shows the registration in
+the column "P4K: Lager" of the object list: a chip for the registration, one for more than one slot,
+for storage hidden from players, for an impound and for an unlawful one, and the object whose
+storage the row uses.
+
+**Acceptance**
+
+- [x] An object two slots name stores one registration with its flags folded; an object a redirect
+  names stores the redirect's target.
+- [x] A later APPLY whose complete registrations omit the object clears both and reports each as a
+  `CHANGED` row.
+- [x] An APPLY of a restricted selection keeps the stored registrations.
+- [x] The admin object list shows the registration and the redirect target by name.
+
+**Enforced by:** `P4kStorageRegistrationImportTest`, `P4kStorageRegistrationTest`,
+`P4kReducedCatalogueReaderTest`, `catalogue-admin.test.mjs` · **Code:** `P4kReducedStorage`,
+`P4kStorageRegistration`, `P4kStarmapReconciler`, `StarmapAdminService`, `StarmapObject` (V487) ·
+**Issues:** #4020
 
 ### REQ-P4K-035 — the UEX locations link to the starmap tree; ambiguity goes to review, manual links win
 

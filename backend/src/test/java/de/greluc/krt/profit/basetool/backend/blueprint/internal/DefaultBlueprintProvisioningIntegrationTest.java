@@ -26,20 +26,26 @@ import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.support.CommittedRows;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Integration tests for the default-blueprint grant queries against the Postgres test container
  * (REQ-INV-016): the schema validates against {@link DefaultBlueprint}, and the native bulk grants
- * create one row per (user, default), are idempotent and skip soft-deleted users.
+ * create one row per (user, default), are idempotent, skip soft-deleted users and leave the pairs a
+ * user owns out of the insert.
  */
 @SpringBootTest
 class DefaultBlueprintProvisioningIntegrationTest {
@@ -117,15 +123,97 @@ class DefaultBlueprintProvisioningIntegrationTest {
   }
 
   @Test
-  void grantDefaultsToAllUsers_grantsToActiveUsersAndSkipsSoftDeletedOnes() {
-    UUID active = createUser(true);
+  void grantDefaultsToAllUsers_addsOnlyTheMissingPairsOfActiveUsers() {
+    UUID missingOne = createUser(true);
+    UUID owningAll = createUser(true);
     UUID inactive = createUser(false);
-    String key = createDefault();
+    String kept = createDefault();
+    String missing = createDefault();
+    provisioningService.grantDefaultsToUser(missingOne);
+    provisioningService.grantDefaultsToUser(owningAll);
+    jdbc.update(
+        "DELETE FROM personal_blueprint WHERE owner_user_id = ? AND product_key = ?",
+        missingOne,
+        missing);
+    Map<String, UUID> missingOneBefore = ownedRows(missingOne, kept, missing);
+    Map<String, UUID> owningAllBefore = ownedRows(owningAll, kept, missing);
 
     provisioningService.grantDefaultsToAllUsers();
 
-    assertThat(personalBlueprintRepository.existsByOwnerUserIdAndProductKey(active, key)).isTrue();
-    assertThat(personalBlueprintRepository.existsByOwnerUserIdAndProductKey(inactive, key))
-        .isFalse();
+    assertThat(ownedRows(missingOne, kept, missing))
+        .containsOnlyKeys(kept, missing)
+        .containsEntry(kept, missingOneBefore.get(kept));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT source FROM personal_blueprint WHERE owner_user_id = ? AND product_key = ?",
+                String.class,
+                missingOne,
+                missing))
+        .isEqualTo("DEFAULT");
+    assertThat(ownedRows(owningAll, kept, missing)).hasSize(2).isEqualTo(owningAllBefore);
+    assertThat(ownedRows(inactive, kept, missing)).isEmpty();
+    assertThat(provisioningService.grantDefaultsToAllUsers()).isZero();
+  }
+
+  @Test
+  void grantDefaultsToAllUsers_attemptsNoPairAUserAlreadyOwns() throws NoSuchMethodException {
+    createUser(true);
+    createDefault();
+    createDefault();
+    provisioningService.grantDefaultsToAllUsers();
+
+    List<String> plan = analysed(grantToAllUsersStatement());
+
+    assertThat(plan)
+        .as(String.join(System.lineSeparator(), plan))
+        .contains("Conflicting Tuples: 0");
+  }
+
+  /**
+   * Returns a user's rows for the given products.
+   *
+   * @param user the owner
+   * @param productKeys the products
+   * @return the row id of each owned product, by product key
+   */
+  private Map<String, UUID> ownedRows(UUID user, String... productKeys) {
+    Map<String, UUID> rows = new HashMap<>();
+    jdbc.query(
+        "SELECT product_key, id FROM personal_blueprint"
+            + " WHERE owner_user_id = ? AND product_key = ANY (?)",
+        (RowCallbackHandler) row -> rows.put(row.getString(1), row.getObject(2, UUID.class)),
+        user,
+        productKeys);
+    return rows;
+  }
+
+  /**
+   * Runs a statement under {@code EXPLAIN ANALYZE} in a transaction that is rolled back.
+   *
+   * @param sql the statement
+   * @return the plan lines, trimmed
+   */
+  private List<String> analysed(String sql) {
+    return Objects.requireNonNull(
+        transactionTemplate.execute(status -> {
+          status.setRollbackOnly();
+          return jdbc.queryForList("EXPLAIN (ANALYZE, COSTS OFF) " + sql, String.class).stream()
+              .map(String::trim)
+              .toList();
+        }));
+  }
+
+  /**
+   * Returns the native statement behind the grant to all users.
+   *
+   * @return the statement
+   * @throws NoSuchMethodException when the repository method is gone
+   */
+  private static String grantToAllUsersStatement() throws NoSuchMethodException {
+    return Objects.requireNonNull(
+            PersonalBlueprintRepository.class
+                .getMethod("grantDefaultBlueprintsToAllUsers")
+                .getAnnotation(Query.class))
+        .value();
   }
 }
