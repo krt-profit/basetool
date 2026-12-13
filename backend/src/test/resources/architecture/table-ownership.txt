@@ -186,6 +186,7 @@ role identity
 role_permissions identity
 ship hangar
 ship_type catalogue
+ship_type_loadout_digest catalogue
 ship_type_loadout_port catalogue
 ship_type_p4k_variant catalogue
 ship_type_paint catalogue

@@ -45,7 +45,7 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
   /**
    * Deletes the port trees of every ship type a complete loadouts kind no longer lists.
    *
-   * @param shipTypeIds the ship types whose trees the run wrote; never empty
+   * @param shipTypeIds the ship types the run stored a tree for; never empty
    * @return the ports deleted
    */
   @Modifying(flushAutomatically = true)
