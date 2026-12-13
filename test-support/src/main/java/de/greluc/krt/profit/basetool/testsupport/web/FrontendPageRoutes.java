@@ -166,6 +166,7 @@ public final class FrontendPageRoutes {
           "/admin/p4k-import/resource-groups",
           "/admin/p4k-import/materials",
           "/admin/starmap/objects",
+          "/admin/starmap/storage-proposals",
           "/admin/items/list",
           "/admin/shops/entries",
           "/admin/shops/terminals",

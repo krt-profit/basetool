@@ -516,3 +516,4 @@ either end.
 | [0447](0447-stored-change-digests-share-one-canonical-encoding-in-the-kernel.md) | Stored change digests share one canonical encoding in the kernel | Accepted |
 | [0448](0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md) | The P4K import stores each value's origin, bound to the value by a digest | Accepted |
 | [0449](0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) | A weapon's damage and fire rate are stored per fire mode and ammunition | Accepted |
+| [0450](0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md) | The P4K import proposes storage places, and an admin confirms or dismisses them | Accepted |

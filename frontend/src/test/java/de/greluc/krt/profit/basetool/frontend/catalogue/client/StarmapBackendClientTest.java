@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Pins the requests {@link StarmapBackendClient} sends: the object list with only the filters
- * given, the place list with its link filter, the two compare-and-set writes and the storage place
- * create (REQ-P4K-034…038).
+ * given, the place list with its link filter, the two compare-and-set writes, the storage place
+ * create, and the storage-place proposals with their dismissal (REQ-P4K-034…038, REQ-P4K-086).
  */
 class StarmapBackendClientTest {
 
@@ -117,6 +117,28 @@ class StarmapBackendClientTest {
         .contains("\"action\":\"SET\"")
         .contains("\"starmapObjectId\":\"" + OBJECT + "\"")
         .contains("\"expectedManual\":false");
+  }
+
+  @Test
+  void theProposalList_readsItsPage() {
+    backend.answerJson(EMPTY_PAGE);
+
+    client.storageProposals(1, 25);
+
+    backend.expect("GET", BASE + "/storage-proposals?page=1&size=25");
+  }
+
+  @Test
+  void aDismissal_isPostedOnItsObject_withoutABody() {
+    backend.answerEmpty();
+
+    client.dismissStorageProposal(OBJECT);
+
+    assertThat(
+            backend
+                .expect("POST", BASE + "/storage-proposals/" + OBJECT + "/dismissal")
+                .getBodySize())
+        .isZero();
   }
 
   @Test

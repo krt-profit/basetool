@@ -37,7 +37,10 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class CatalogueAdminLiveSync {
 
-  /** Section of the admin starmap page: the objects, their visibility, storage places and links. */
+  /**
+   * Section of the admin starmap page: the objects, their visibility, storage places and links, and
+   * the storage-place proposals.
+   */
   public static final String STARMAP = "starmap";
 
   /** Section of the admin shops page: the shops and their terminal links. */
@@ -77,7 +80,10 @@ public class CatalogueAdminLiveSync {
     announce(List.of(LOANER_REVISIONS, LOANER_TEXTS, LOANER_PAIRS));
   }
 
-  /** Announces that a starmap link, an object's visibility or a storage place on a node changed. */
+  /**
+   * Announces that a starmap link, an object's visibility, a storage place on a node or a
+   * storage-place proposal changed.
+   */
   public void starmapChanged() {
     announce(List.of(STARMAP));
   }
