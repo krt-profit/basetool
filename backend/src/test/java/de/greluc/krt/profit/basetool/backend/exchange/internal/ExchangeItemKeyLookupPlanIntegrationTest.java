@@ -96,11 +96,11 @@ class ExchangeItemKeyLookupPlanIntegrationTest {
             List.of("key lookup absent"),
             List.of("key_lookup_absent"));
 
-    assertThat(rows).extracting(ExchangeItemKeyRow::id).containsExactly(item);
     Map<String, Long> after = scans();
     assertThat(KEY_INDEXES)
         .allSatisfy(
             index -> assertThat(after.get(index)).as(index).isGreaterThan(before.get(index)));
+    assertThat(rows).extracting(ExchangeItemKeyRow::id).containsExactly(item);
   }
 
   @Test
