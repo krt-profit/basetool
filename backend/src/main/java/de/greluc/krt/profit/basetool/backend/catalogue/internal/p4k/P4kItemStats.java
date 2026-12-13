@@ -19,8 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
+import java.util.Set;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -39,6 +42,8 @@ import org.jetbrains.annotations.Nullable;
  * @param radar the radar block
  * @param tractorBeam the tractor beam block
  * @param weaponModifier the attachable weapon modifier block
+ * @param gaps the stat sources the item has whose values the catalogue does not carry; {@code null}
+ *     or empty for none, and always {@code null} in a version-2 catalogue
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kItemStats(
@@ -52,7 +57,18 @@ public record P4kItemStats(
     @Nullable Clothing clothing,
     @Nullable Radar radar,
     @Nullable TractorBeam tractorBeam,
-    @Nullable WeaponModifier weaponModifier) {
+    @Nullable WeaponModifier weaponModifier,
+    @JsonIgnore @Nullable Set<P4kStatGap> gaps) {
+
+  /**
+   * Whether the catalogue lacks the values of one of the item's stat sources.
+   *
+   * @param gap the stat source
+   * @return {@code true} when the stats list it among their gaps
+   */
+  public boolean lacks(@NotNull P4kStatGap gap) {
+    return gaps != null && gaps.contains(gap);
+  }
 
   /**
    * The weapon block.

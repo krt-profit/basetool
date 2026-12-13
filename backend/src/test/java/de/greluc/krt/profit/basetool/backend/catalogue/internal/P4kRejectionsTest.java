@@ -38,7 +38,12 @@ class P4kRejectionsTest {
     assertThat(meters.find(CatalogueMetricNames.P4K_IMPORT_REJECTED).counters())
         .extracting(c -> c.getId().getTag("reason"))
         .containsExactlyInAnyOrder(
-            "channel", "schema_version", "build_missing", "older_build", "too_large");
+            "channel",
+            "schema_version",
+            "build_missing",
+            "incomplete_export",
+            "older_build",
+            "too_large");
     assertThat(meters.find(CatalogueMetricNames.P4K_IMPORT_REJECTED).counters())
         .extracting(Counter::count)
         .containsOnly(0.0d);

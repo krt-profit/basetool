@@ -24,7 +24,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kUploadRejectedExce
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
@@ -38,9 +37,10 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * The synchronous upload gate (REQ-P4K-001, REQ-P4K-002, ADR-0335): it accepts only a LIVE
- * catalogue of {@code schemaVersion} 2 that names its Build, as plain, gzip or zstd JSON within the
- * two size limits. The Channel rule is hard-wired; no property or profile changes it.
+ * The synchronous upload gate (REQ-P4K-001, REQ-P4K-002, ADR-0335, ADR-0446): it accepts only a
+ * complete LIVE catalogue in a format the import reads that names its Build, as plain, gzip or zstd
+ * JSON within the two size limits. The Channel rule is hard-wired; no property or profile changes
+ * it.
  */
 @Component
 @RequiredArgsConstructor
@@ -49,13 +49,10 @@ public class P4kUploadGate {
   /** The contract's {@code UPLOAD_LIMIT}: the most bytes of the file as uploaded. */
   public static final long UPLOAD_LIMIT_BYTES = 64_000_000L;
 
-  /** The only shape version the import reads. */
-  static final int SCHEMA_VERSION = 2;
-
   /** The only Channel the import reads. */
   static final String LIVE = "LIVE";
 
-  private final P4kCatalogueReader reader;
+  private final P4kCatalogueReaders reader;
   private final P4kImportProperties properties;
   private final P4kRejections rejections;
 
@@ -144,7 +141,7 @@ public class P4kUploadGate {
    */
   @Nullable
   static P4kRejectionReason headRefusal(@NotNull P4kCatalogueHead head) {
-    if (!Objects.equals(head.schemaVersion(), SCHEMA_VERSION)) {
+    if (head.format() == null) {
       return P4kRejectionReason.SCHEMA_VERSION;
     }
     if (head.source() == null || !LIVE.equals(head.source().channel())) {
@@ -153,6 +150,9 @@ public class P4kUploadGate {
     P4kBuild build = head.build();
     if (build == null || P4kChangeNumber.parse(build.changeNumber()) == null) {
       return P4kRejectionReason.BUILD_MISSING;
+    }
+    if (!head.exportComplete()) {
+      return P4kRejectionReason.INCOMPLETE_EXPORT;
     }
     return null;
   }

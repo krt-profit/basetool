@@ -5,6 +5,9 @@
   `p4k_uuid` and then adds the constraint, instead of failing while duplicates remain (@greluc).
 - **Amended:** 2026-11-05: zstd is decoded by the native zstd-jni (window log up to 27), since
   the pure-Java aircompressor cannot read the 128 MiB window of the LIVE export (@greluc).
+- **Amended by [ADR-0446](0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md)**
+  (2026-12-13): the gate and the import also read the reduced Basetool catalogue of p4kx 0.5,
+  refuse an incomplete one, and the held limit is 256,000,000 bytes.
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-001…010), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
