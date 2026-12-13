@@ -1066,17 +1066,22 @@ the next P4K import adopts such a row by UEX alias or name.
   unmatched manufacturer creates nothing and is reported `UNMATCHED`.
 - [x] Two seeded manufacturers sharing a name create the first and open a `NAME_CONFLICT` case for
   the second; a seeded manufacturer whose name an existing row holds is not created and opens one.
+- [x] A preview reports the `manufacturer_id` change a manufacturer created earlier in the run
+  brings to a later matched item or ship, with the brand's name, as the APPLY does.
 
 The import holds an unmatched manufacturer until the items and ships of the run are reconciled; the
 first seeded row that references it creates it (`ADDED`, with its name, `code`, German name and
-descriptions), and the rest are reported `UNMATCHED` afterwards. A preview reports the same rows.
-A manufacturer to be created whose name a row already holds, or an earlier creation of the same
-run took (`name` is unique), is not created: it opens a `NAME_CONFLICT` review case about the row
-holding the name, and the seeded row that referenced it gets no manufacturer. A seeded row naming a
-held brand's sibling references the brand (REQ-P4K-058).
+descriptions), and the rest are reported `UNMATCHED` afterwards. A preview reports the same rows: it
+builds the manufacturer it would create without saving it, so a later item or ship of its run
+resolves the brand, by GUID or by its name (REQ-P4K-059), and reports the `manufacturer_id` change
+the APPLY writes. A manufacturer to be created whose name a row already holds, or an earlier
+creation of the same run took (`name` is unique), is not created: it opens a `NAME_CONFLICT` review
+case about the row holding the name, and the seeded row that referenced it gets no manufacturer. A
+seeded row naming a held brand's sibling references the brand (REQ-P4K-058).
 
-**Enforced by:** `P4kManufacturerPrecedenceTest`, `P4kManufacturerFamilyImportTest` · **Code:**
-`P4kManufacturerReconciler`, `P4kHeldManufacturers` · **ADR:** [ADR-0338](../adr/0338-the-p4k-catalogue-leads-a-manufacturers-identity-name-and-description.md) · **Issues:** #2890, #3036
+**Enforced by:** `P4kManufacturerPrecedenceTest`, `P4kManufacturerFamilyImportTest`,
+`P4kPreviewRunGuidImportTest` · **Code:** `P4kManufacturerReconciler`, `P4kHeldManufacturers`,
+`P4kShipBrands` · **ADR:** [ADR-0338](../adr/0338-the-p4k-catalogue-leads-a-manufacturers-identity-name-and-description.md) · **Issues:** #2890, #3036
 
 ### REQ-P4K-022 — manufacturer logos are unmodified Fan Kit images mapped by P4K GUID
 

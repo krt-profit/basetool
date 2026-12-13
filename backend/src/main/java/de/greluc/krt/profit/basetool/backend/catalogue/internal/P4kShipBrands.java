@@ -22,9 +22,10 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Set;
 import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -40,14 +41,18 @@ import org.jetbrains.annotations.Nullable;
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class P4kShipBrands {
 
-  /** The matched manufacturers by the folded words that name them, keyed by row id. */
-  @NotNull private final Map<String, Map<UUID, Manufacturer>> byWord;
+  /**
+   * The matched or created manufacturers by the folded words that name them; a row counts once by
+   * entity equality, which compares saved rows by id and a preview's unsaved row by identity.
+   */
+  @NotNull private final Map<String, Set<Manufacturer>> byWord;
 
   /**
-   * Collects the words that name each matched manufacturer; a borrowed name names no brand.
+   * Collects the words that name each matched or created manufacturer; a borrowed name names no
+   * brand.
    *
    * @param manufacturers the catalogue's manufacturers
-   * @param context the run, which resolves a manufacturer GUID to its matched row
+   * @param context the run, which resolves a manufacturer GUID to its matched or created row
    * @return the brands by word
    */
   @NotNull
@@ -58,18 +63,17 @@ final class P4kShipBrands {
             .filter(record -> !P4kManufacturerRecordPath.isAuxiliary(record.recordPath()))
             .toList();
     P4kManufacturerFamilies families = P4kManufacturerFamilies.of(canonical);
-    Map<String, Map<UUID, Manufacturer>> byWord = new HashMap<>();
+    Map<String, Set<Manufacturer>> byWord = new HashMap<>();
     for (P4kManufacturerDto record : canonical) {
       Manufacturer row = context.manufacturer(record.guid());
-      if (row == null || row.getId() == null) {
+      if (row == null) {
         continue;
       }
       String nameWord =
           families.lenderOf(record.parsedGuid()) == null ? firstWord(record.nameEn()) : "";
       Stream.of(nameWord, fold(record.code()), fold(record.className()))
           .filter(word -> !word.isEmpty())
-          .forEach(
-              word -> byWord.computeIfAbsent(word, _ -> new HashMap<>()).put(row.getId(), row));
+          .forEach(word -> byWord.computeIfAbsent(word, _ -> new HashSet<>()).add(row));
     }
     return new P4kShipBrands(byWord);
   }
@@ -83,8 +87,8 @@ final class P4kShipBrands {
    */
   @Nullable
   Manufacturer named(@Nullable String shipName) {
-    Map<UUID, Manufacturer> named = byWord.get(firstWord(shipName));
-    return named == null || named.size() != 1 ? null : named.values().iterator().next();
+    Set<Manufacturer> named = byWord.get(firstWord(shipName));
+    return named == null || named.size() != 1 ? null : named.iterator().next();
   }
 
   /**

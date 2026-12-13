@@ -543,10 +543,11 @@ public interface GameItemRepository
 
   /**
    * Projects the items matching any of the given keys, retired ones included, for the exchange's
-   * catalogue resolution (REQ-XCH-012); every collection must be non-empty.
+   * catalogue resolution (REQ-XCH-012); every collection must be non-empty. Every key is read
+   * through an index (REQ-DATA-017).
    *
    * @param ids item ids
-   * @param classNames lower-cased class names
+   * @param classNames upper-cased class names
    * @param guids Wiki or game-file UUIDs
    * @param uexIds UEX item ids
    * @param names lower-cased display names
@@ -559,7 +560,7 @@ public interface GameItemRepository
           + " gi.externalUuid, gi.p4kUuid, gi.uexItemId, gi.nameKey,"
           + RETIRED_ITEM
           + ") FROM GameItem gi"
-          + " WHERE gi.id IN :ids OR LOWER(gi.className) IN :classNames"
+          + " WHERE gi.id IN :ids OR UPPER(gi.className) IN :classNames"
           + " OR gi.externalUuid IN :guids OR gi.p4kUuid IN :guids OR gi.uexItemId IN :uexIds"
           + " OR LOWER(gi.name) IN :names OR LOWER(gi.nameKey) IN :nameKeys")
   List<ExchangeItemKeyRow> findExchangeKeyRows(

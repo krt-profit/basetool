@@ -97,7 +97,6 @@ class V110MigrationTest {
   @Test
   void v110CreatesIndexesForSyncLookupPaths() {
     assertIndexExists("idx_game_item_kind");
-    assertIndexExists("idx_game_item_classification");
     assertIndexExists("idx_game_item_manufacturer");
     assertIndexExists("idx_game_item_uex_category");
     assertIndexExists("idx_game_item_linked_ship");

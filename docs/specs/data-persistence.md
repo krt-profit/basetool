@@ -383,6 +383,28 @@ GIN index serves the origin and journal-reference arms, and the empty-row arm re
 primary-key entry per wanted part. The lookup returns overlapping intervals only, keeps an empty
 row within its stored amount, and returns each id once, ordered by id.
 
+`V486` fits the catalogue's hot reads, measured in production `pg_stat_statements`, and removes
+indexes that only cost writes:
+
+- `idx_game_item_uex_game_version_seen` — partial `WHERE uex_game_version_seen IS NOT NULL`, so the
+  per-minute "P4K import due" gauge (`findDistinctUexGameVersions`) reads a handful of index entries
+  instead of the whole `game_item` heap.
+- `idx_game_item_stat_source_item` — `(source, game_item_id)`, matching the per-source
+  stat-coverage gauge (`countItemsWithStatsBySource`).
+- `idx_game_item_name_lower` — `lower(name)`, so every key of the exchange's item lookup
+  (`findExchangeKeyRows`, REQ-XCH-012) has an index. That lookup compares class names as
+  `UPPER(class_name)`, the expression of `idx_game_item_class_name_upper`; one `LOWER` arm without
+  an index turns the whole `OR` into a sequential scan.
+- Fourteen indexes whose key leads a primary key, unique constraint or wider index of the same
+  table are dropped, and six that no query reads through: no predicate matches their expression, or
+  their table stays too small for the planner to choose an index.
+
+**Acceptance** (`DatabaseIndexMigrationTest`, `ExchangeItemKeyLookupPlanIntegrationTest`): the three
+indexes are pinned by definition; the dropped ones are absent, and each redundant key still leads
+an index without a predicate; with sequential and plain index scans disabled, the exchange's item
+lookup scans the index behind every one of its seven keys and still finds an item by its class name
+in any case.
+
 **A query must keep the index usable.** An index the query shape keeps the planner from using is as
 much a defect as a missing one. The alias-resolving batch lookups of the catalogue
 (`GameItemIdentityReferencesImpl`, `MaterialIdentityReferencesImpl`,
@@ -1131,10 +1153,11 @@ for the first time), `UexVehicleDto` (eleven phantom components; the crew range 
 
 ### REQ-DATA-016 — `db-backend` is tuned as a small, fully-cached OLTP database, and it is observable
 
-The application database is **81 MB** with a **99.984 %** buffer cache hit ratio against a 384 MB
-`shared_buffers`. It is resident in memory in its entirety. Every query is CPU work and none of it
-is I/O, and that single fact decides the server's tuning: storage-shaped settings are close to
-irrelevant here, while anything that adds CPU per query is paid in full, on every request.
+The application database is **285 MB** (December 2026), most of it catalogue data, against a
+384 MB `shared_buffers`; its buffer cache hit ratio was **99.984 %** when last measured. It fits in
+memory. Every query is CPU work and none of it is I/O, and that single fact decides the server's
+tuning: storage-shaped settings are close to irrelevant here, while anything that adds CPU per query
+is paid in full, on every request.
 `PostgresDatabaseOutgrowsSharedBuffers` warns when the database passes 80 % of `shared_buffers`, and
 `PostgresTableSeqScanHeavy` when a table needs the index its size has so far made unnecessary
 (REQ-OBS-026).
@@ -1145,7 +1168,7 @@ line of the production unit `quadlet/systemd/db-backend.container`:
 
 |              Setting              | Value |                                                                                             Why                                                                                              |
 |-----------------------------------|-------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `max_parallel_workers_per_gather` | `0`   | A parallel plan wants three processes against a CPU quota that is a small multiple of one. Parallelism cannot pay off on a fully cached 81 MB set, and it is a direct throttling source.     |
+| `max_parallel_workers_per_gather` | `0`   | A parallel plan wants three processes against a CPU quota that is a small multiple of one. Parallelism cannot pay off on a small, fully cached set, and it is a direct throttling source.    |
 | `random_page_cost`                | `1.1` | `4` is the spinning-disk default; the host is NVMe. It inflated index-scan cost, biased the planner toward sequential scans, and inflated total plan cost with it.                           |
 | `jit`                             | `off` | PostgreSQL JIT-compiles a plan once its cost exceeds 100 000. Inflated costs make that reachable, and LLVM compilation then adds tens of milliseconds to a query that should take under one. |
 
