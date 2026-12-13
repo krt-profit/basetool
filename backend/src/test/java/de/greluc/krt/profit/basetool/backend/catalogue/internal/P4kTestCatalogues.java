@@ -158,6 +158,31 @@ public final class P4kTestCatalogues {
   }
 
   /**
+   * Sets the selection of one dataset in a reduced catalogue's completeness rows.
+   *
+   * @param root the reduced catalogue
+   * @param path the dataset path
+   * @param selection the selection
+   * @return the root
+   * @throws IllegalArgumentException when no completeness row names the dataset
+   */
+  @NotNull
+  public static ObjectNode withSelection(
+      @NotNull ObjectNode root, @NotNull String path, @NotNull String selection) {
+    boolean found = false;
+    for (JsonNode row : root.get("catalog").get("completeness")) {
+      if (path.equals(row.get("path").stringValue())) {
+        ((ObjectNode) row).put("selection", selection);
+        found = true;
+      }
+    }
+    if (!found) {
+      throw new IllegalArgumentException("No completeness row names " + path);
+    }
+    return root;
+  }
+
+  /**
    * Serialises a tree.
    *
    * @param root the root

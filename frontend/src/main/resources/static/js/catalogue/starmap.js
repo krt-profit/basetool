@@ -43,6 +43,7 @@ import {
 } from '/js/catalogue/catalogue-link-admin.js';
 
 /** @typedef {ApiDto<'StarmapObjectAdminDto'>} StarmapObject */
+/** @typedef {ApiDto<'StarmapObjectRefDto'>} StarmapObjectRef */
 /** @typedef {ApiDto<'StarmapPlaceLinkDto'>} StarmapPlace */
 /** @typedef {'SET' | 'CLEAR' | 'RELEASE'} LinkAction */
 
@@ -135,11 +136,45 @@ const picker = createLinkPicker({
 /**
  * The name a list shows for an object: its P4K name in the page language, else its class name.
  *
- * @param {StarmapObject} o the object
+ * @param {StarmapObject | StarmapObjectRef} o the object
  * @returns {string} the name
  */
 function objectName(o) {
-    return localisedName(o.name, o.nameDe) || o.className || o.guid || '';
+    return localisedName(o.name, o.nameDe) || o.className || ('guid' in o ? o.guid : '') || '';
+}
+
+/**
+ * Renders the player storage the game registers for an object (REQ-P4K-083): a chip for the
+ * registration and each noteworthy flag, and the object whose storage it uses.
+ *
+ * @param {StarmapObject} o the object
+ * @returns {KrtHtml} the cell content, empty for an object without either
+ */
+function storageCell(o) {
+    const reg = o.storage;
+    const chips = reg
+        ? krtHtml`<span class="chip chip--info">${t('storageRegistered')}</span>${
+              (reg.slots ?? 1) > 1
+                  ? krtHtml` <span class="chip chip--data">${t('storageSlots')}: ${reg.slots}</span>`
+                  : ''
+          }${
+              reg.visibleToPlayer === false
+                  ? krtHtml` <span class="chip chip--muted">${t('storageNotVisibleToPlayer')}</span>`
+                  : ''
+          }${
+              reg.impoundLocation
+                  ? krtHtml` <span class="chip chip--warning">${t('storageImpound')}</span>`
+                  : ''
+          }${
+              reg.lawful === false
+                  ? krtHtml` <span class="chip chip--warning">${t('storageUnlawful')}</span>`
+                  : ''
+          }`
+        : '';
+    const inventory = o.storageInventory
+        ? krtHtml`<span class="cell-sub">${t('storageInventory')}: ${objectName(o.storageInventory)}</span>`
+        : '';
+    return krtHtml`${chips}${inventory}`;
 }
 
 /**
@@ -181,6 +216,8 @@ function objectRow(o) {
         o.type || ''
     }</td><td>${o.starSystem || ''}</td><td>${yesNo(o.hasPosition)}</td><td>${yesNo(
         o.hideInStarmap,
+    )}</td><td data-testid="starmap-object-storage">${storageCell(
+        o,
     )}</td><td class="cell-status">${visibility}${retired}</td><td><select data-override data-current="${
         o.visibilityOverride || ''
     }" aria-label="${t('overrideLabel')}"><option value="">${t(

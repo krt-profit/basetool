@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStorageRegistration;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,8 +36,9 @@ import org.springframework.stereotype.Component;
 /**
  * Imports the catalogue's {@code starmapObjects} into {@code starmap_object} (REQ-P4K-034): every
  * record with a GUID is matched by that GUID or added, the P4K's columns are mirrored onto it, and
- * the parent links are set once the whole kind is known, so the order of the records does not
- * matter. A preview reports the same and writes nothing.
+ * the parent and storage-inventory links are set once the whole kind is known, so the order of the
+ * records does not matter. The storage registration (REQ-P4K-083) is mirrored only from a catalogue
+ * that states it completely and kept otherwise. A preview reports the same and writes nothing.
  */
 @Component
 @RequiredArgsConstructor
@@ -45,18 +47,28 @@ public class P4kStarmapReconciler {
   /** The kind this reconciler owns. */
   private static final P4kKind KIND = P4kKind.STARMAP_OBJECT;
 
+  /** The report column of the folded storage registration. */
+  private static final String STORAGE = "storage";
+
+  /** The report column of the storage-inventory link. */
+  private static final String STORAGE_INVENTORY_ID = "storage_inventory_id";
+
   private final StarmapObjectRepository repository;
 
   /**
    * Reconciles every starmap object; a GUID the catalogue repeats is read once.
    *
    * @param records the catalogue's starmap objects
+   * @param storageStated whether the catalogue states the storage registrations completely, so an
+   *     object it lists without one is unregistered
    * @param context the run
    * @return the tree after the run, stored objects included
    */
   @NotNull
   public P4kStarmapTree reconcile(
-      @NotNull List<P4kStarmapObjectDto> records, @NotNull P4kImportContext context) {
+      @NotNull List<P4kStarmapObjectDto> records,
+      boolean storageStated,
+      @NotNull P4kImportContext context) {
     Map<UUID, StarmapObject> byGuid = new HashMap<>();
     Map<UUID, UUID> guidById = new HashMap<>();
     for (StarmapObject stored : repository.findAll()) {
@@ -73,10 +85,13 @@ public class P4kStarmapReconciler {
       if (guid == null || run.containsKey(guid)) {
         continue;
       }
-      run.put(guid, write(record, guid, byGuid, context));
+      run.put(guid, write(record, guid, byGuid, storageStated, context));
     }
     run.forEach((guid, pending) -> {
       linkParent(pending, guid, byGuid, parents, context);
+      if (storageStated) {
+        linkStorageInventory(pending, byGuid, guidById, context);
+      }
       context.stamp(KIND, pending.record(), pending.row(), guid);
       if (pending.writer() != null) {
         context.getReport().matched(KIND, pending.writer().isChanged());
@@ -91,6 +106,7 @@ public class P4kStarmapReconciler {
    * @param record the record
    * @param guid its GUID
    * @param byGuid every object by GUID, extended by an added one
+   * @param storageStated whether the catalogue states the storage registrations completely
    * @param context the run
    * @return the object and, for a matched one, the writer that logged its changes
    */
@@ -99,12 +115,16 @@ public class P4kStarmapReconciler {
       @NotNull P4kStarmapObjectDto record,
       @NotNull UUID guid,
       @NotNull Map<UUID, StarmapObject> byGuid,
+      boolean storageStated,
       @NotNull P4kImportContext context) {
     StarmapObject row = byGuid.get(guid);
     if (row == null) {
       row = new StarmapObject();
       row.setP4kUuid(guid);
       copy(record, row);
+      if (storageStated) {
+        writeStorage(row, record.storage());
+      }
       byGuid.put(guid, row);
       context.getReport().added(KIND, record);
       if (context.isApply()) {
@@ -138,7 +158,82 @@ public class P4kStarmapReconciler {
         target.getNameDe(),
         P4kFields.germanName(record.name()),
         target::setNameDe);
+    if (storageStated) {
+      writer.mirror(
+          STORAGE,
+          storageOf(target),
+          record.storage(),
+          storage -> writeStorage(target, storage),
+          P4kStorageRegistration::label);
+    }
     return new Pending(record, target, writer);
+  }
+
+  /**
+   * Links an object of the run to the object whose storage it uses, logging a changed link of a
+   * matched one by the target's GUID.
+   *
+   * @param pending the object of the run
+   * @param byGuid every object by GUID
+   * @param guidById the GUID of every stored object by its id
+   * @param context the run
+   */
+  private static void linkStorageInventory(
+      @NotNull Pending pending,
+      @NotNull Map<UUID, StarmapObject> byGuid,
+      @NotNull Map<UUID, UUID> guidById,
+      @NotNull P4kImportContext context) {
+    UUID incoming = pending.record().parsedStorageInventoryGuid();
+    StarmapObject inventory = incoming == null ? null : byGuid.get(incoming);
+    UUID inventoryGuid = inventory == null ? null : incoming;
+    StarmapObject row = pending.row();
+    if (pending.writer() == null) {
+      if (context.isApply()) {
+        row.setStorageInventoryId(idOf(inventory));
+      }
+      return;
+    }
+    UUID currentId = row.getStorageInventoryId();
+    UUID current = currentId == null ? null : guidById.get(currentId);
+    pending
+        .writer()
+        .mirror(
+            STORAGE_INVENTORY_ID,
+            current,
+            inventoryGuid,
+            _ -> row.setStorageInventoryId(idOf(inventory)));
+  }
+
+  /**
+   * Reads the storage registration an object holds.
+   *
+   * @param row the object
+   * @return its registration, or {@code null} when it holds none
+   */
+  @Nullable
+  private static P4kStorageRegistration storageOf(@NotNull StarmapObject row) {
+    Integer slots = row.getStorageSlots();
+    return slots == null
+        ? null
+        : new P4kStorageRegistration(
+            slots,
+            row.getStorageVisibleToPlayer(),
+            row.getStorageLawful(),
+            row.getStorageImpoundLocation());
+  }
+
+  /**
+   * Writes a storage registration onto an object, clearing its columns for none.
+   *
+   * @param row the object
+   * @param storage the registration, or {@code null} for an unregistered object
+   */
+  private static void writeStorage(
+      @NotNull StarmapObject row, @Nullable P4kStorageRegistration storage) {
+    row.setStorageSlots(storage == null ? null : storage.slots());
+    row.setStorageVisibleToPlayer(storage == null ? null : storage.visibleToPlayer());
+    row.setStorageLawful(storage == null ? null : storage.lawful());
+    row.setStorageImpoundLocation(storage == null ? null : storage.impoundLocation());
   }
 
   /**

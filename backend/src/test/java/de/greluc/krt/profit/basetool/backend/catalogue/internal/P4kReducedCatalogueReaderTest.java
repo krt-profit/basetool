@@ -28,6 +28,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStorageRegistration;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -35,7 +37,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,7 +53,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The format dispatcher and the head of the reduced catalogue: which reader a file goes to, and
- * which kinds a reduced export lists completely (REQ-P4K-001, REQ-P4K-003).
+ * which kinds a reduced export lists completely (REQ-P4K-001, REQ-P4K-003), and how it reads the
+ * storage registrations (REQ-P4K-083).
  */
 class P4kReducedCatalogueReaderTest {
 
@@ -78,28 +84,6 @@ class P4kReducedCatalogueReaderTest {
     return readers.read(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)), Long.MAX_VALUE);
   }
 
-  /**
-   * Sets the selection of one dataset in the reduced fixture's completeness rows.
-   *
-   * @param root the reduced fixture
-   * @param path the dataset path
-   * @param selection the selection
-   * @return the root
-   */
-  @NotNull
-  private static ObjectNode withSelection(
-      @NotNull ObjectNode root, @NotNull String path, @NotNull String selection) {
-    boolean found = false;
-    for (JsonNode row : root.get("catalog").get("completeness")) {
-      if (path.equals(row.get("path").stringValue())) {
-        ((ObjectNode) row).put("selection", selection);
-        found = true;
-      }
-    }
-    assertThat(found).as(path).isTrue();
-    return root;
-  }
-
   @Test
   void eachFormat_goesToItsReader() {
     assertThat(head(P4kTestCatalogues.tree()).format()).isEqualTo(P4kCatalogueFormat.CATALOGUE_V2);
@@ -126,12 +110,55 @@ class P4kReducedCatalogueReaderTest {
     assertThat(head.isComplete(P4kCatalogue.LOADOUTS)).isTrue();
     assertThat(head.isComplete(P4kCatalogue.PAINTS)).isTrue();
     assertThat(head.isComplete(P4kCatalogue.RESOURCE_TYPES)).isTrue();
+    assertThat(head.isComplete(P4kCatalogue.STORAGE_REGISTRATIONS)).isTrue();
+  }
+
+  @Test
+  void aRestrictedInventorySelection_leavesOnlyTheStorageRegistrationsPartial() {
+    ObjectNode root =
+        P4kTestCatalogues.withSelection(
+            P4kTestCatalogues.reducedTree(), "placements.locationInventories", "explicit");
+
+    P4kCatalogueHead head = read(root).head();
+
+    assertThat(head.isComplete(P4kCatalogue.STORAGE_REGISTRATIONS)).isFalse();
+    assertThat(P4kKind.values())
+        .allSatisfy(kind -> assertThat(head.isComplete(kind)).as(kind.name()).isTrue());
+  }
+
+  @Test
+  void theSlotsOfAnObject_foldIntoOneRegistration_andARedirectNamesItsInventory() {
+    ObjectNode root =
+        P4kStorageRows.withInventories(
+            P4kTestCatalogues.reducedTree(),
+            P4kStorageRows.inventory(
+                P4kStorageRows.slots(
+                    P4kStorageRows.slot(P4kStorageRows.REST_STOP, false, false, false),
+                    P4kStorageRows.slot(UUID.randomUUID(), true, true, false)),
+                P4kStorageRows.redirects(
+                    P4kStorageRows.redirect(P4kStorageRows.PYRO_STAR, P4kStorageRows.REST_STOP))),
+            P4kStorageRows.inventory(
+                P4kStorageRows.slots(
+                    P4kStorageRows.slot(P4kStorageRows.REST_STOP, true, null, false)),
+                P4kStorageRows.redirects()));
+
+    Map<String, P4kStarmapObjectDto> objects =
+        read(root).starmapObjects().stream()
+            .collect(Collectors.toMap(P4kStarmapObjectDto::guid, object -> object));
+
+    P4kStarmapObjectDto restStop = objects.get(P4kStorageRows.REST_STOP.toString());
+    P4kStarmapObjectDto star = objects.get(P4kStorageRows.PYRO_STAR.toString());
+    assertThat(restStop.storage()).isEqualTo(new P4kStorageRegistration(2, true, null, false));
+    assertThat(restStop.storageInventoryGuid()).isNull();
+    assertThat(star.storage()).isNull();
+    assertThat(star.parsedStorageInventoryGuid()).isEqualTo(P4kStorageRows.REST_STOP);
   }
 
   @Test
   void aRestrictedSelection_makesOnlyTheKindsBuiltFromItPartial() {
     ObjectNode root =
-        withSelection(P4kTestCatalogues.reducedTree(), "configurations.weaponActions", "explicit");
+        P4kTestCatalogues.withSelection(
+            P4kTestCatalogues.reducedTree(), "configurations.weaponActions", "explicit");
 
     P4kCatalogueHead head = read(root).head();
 
@@ -143,12 +170,14 @@ class P4kReducedCatalogueReaderTest {
   @Test
   void theLoadoutsOfShipAndVehicleRoots_areComplete_anyOtherRestrictionIsNot() {
     assertThat(
-            read(withSelection(P4kTestCatalogues.reducedTree(), "loadouts", "shipAndVehicleRoots"))
+            read(P4kTestCatalogues.withSelection(
+                    P4kTestCatalogues.reducedTree(), "loadouts", "shipAndVehicleRoots"))
                 .head()
                 .isComplete(P4kCatalogue.LOADOUTS))
         .isTrue();
     assertThat(
-            read(withSelection(P4kTestCatalogues.reducedTree(), "loadouts", "explicit"))
+            read(P4kTestCatalogues.withSelection(
+                    P4kTestCatalogues.reducedTree(), "loadouts", "explicit"))
                 .head()
                 .isComplete(P4kCatalogue.LOADOUTS))
         .isFalse();
