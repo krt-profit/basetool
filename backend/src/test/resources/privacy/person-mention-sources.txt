@@ -357,6 +357,7 @@ exempt-table|planet
 exempt-table|poi
 exempt-table|refining_method
 exempt-table|ship_type
+exempt-table|ship_type_loadout_digest
 exempt-table|ship_type_loadout_port
 exempt-table|ship_type_p4k_variant
 exempt-table|ship_type_paint
