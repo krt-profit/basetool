@@ -371,7 +371,7 @@ written reason; it is empty.
 uncovered foreign key, its canary proves it reads the schema (more than a hundred foreign keys,
 `ship.owner_id` among them), and one `V245` index per shape is pinned by name and definition.
 
-`V485` fits the catalogue's hot reads, measured in production `pg_stat_statements`, and removes
+`V486` fits the catalogue's hot reads, measured in production `pg_stat_statements`, and removes
 indexes that only cost writes:
 
 - `idx_game_item_uex_game_version_seen` — partial `WHERE uex_game_version_seen IS NOT NULL`, so the

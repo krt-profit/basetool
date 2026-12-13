@@ -191,7 +191,7 @@ class DatabaseIndexMigrationTest {
   }
 
   /**
-   * The indexes {@code V485} drops are gone, and the key of each redundant one still leads an index
+   * The indexes {@code V486} drops are gone, and the key of each redundant one still leads an index
    * without a predicate on its table, so no lookup or foreign-key check loses its access path.
    */
   @Test
@@ -384,7 +384,7 @@ class DatabaseIndexMigrationTest {
   }
 
   /**
-   * An index {@code V485} drops because another index of its table leads with the same key.
+   * An index {@code V486} drops because another index of its table leads with the same key.
    *
    * @param index the dropped index
    * @param table the table it was on
