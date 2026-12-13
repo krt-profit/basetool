@@ -1,4 +1,4 @@
-# ADR-0449 — The P4K import proposes storage places, and an admin confirms or dismisses them
+# ADR-0450 — The P4K import proposes storage places, and an admin confirms or dismisses them
 
 - **Status:** Accepted
 - **Date:** 2026-12-13

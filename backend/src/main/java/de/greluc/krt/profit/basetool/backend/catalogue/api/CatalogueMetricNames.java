@@ -56,6 +56,13 @@ public final class CatalogueMetricNames {
   public static final String CATALOGUE_ITEMS_WITH_STATS = "basetool.catalogue.items.with.stats";
 
   /**
+   * Untagged gauge {@code basetool_catalogue_weapons_with_fire_modes}: the game items with a stored
+   * base value per fire mode and ammunition (REQ-P4K-030, REQ-OBS-023).
+   */
+  public static final String CATALOGUE_WEAPONS_WITH_FIRE_MODES =
+      "basetool.catalogue.weapons.with.fire.modes";
+
+  /**
    * Untagged gauge {@code basetool_catalogue_items_unobtainable}: the game items an admin hid as
    * not obtainable in the game (REQ-P4K-048).
    */

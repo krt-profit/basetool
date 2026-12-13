@@ -31,9 +31,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintProductRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -79,6 +81,7 @@ public class BlueprintProductService implements BlueprintProducts {
   private final ProductKeys productKeys;
   private final BlueprintMapper blueprintMapper;
   private final GameItemStatRepository gameItemStatRepository;
+  private final GameItemWeaponModeRepository gameItemWeaponModeRepository;
   private final GameItemRepository gameItemRepository;
 
   /**
@@ -243,6 +246,7 @@ public class BlueprintProductService implements BlueprintProducts {
             blueprintMapper.toModifierDtos(recipe.getRecipeModifiers()),
             blueprintMapper.toIngredientDtos(recipe.getIngredients()),
             baseStats(recipe.getOutputItem()),
+            weaponModes(recipe.getOutputItem()),
             recipe.getWikiMetadata()));
   }
 
@@ -260,6 +264,23 @@ public class BlueprintProductService implements BlueprintProducts {
     return gameItemStatRepository.findByGameItemId(outputItem.getId()).stream()
         .map(BlueprintStatBaseDto::of)
         .sorted(Comparator.comparing(BlueprintStatBaseDto::propertyKey))
+        .toList();
+  }
+
+  /**
+   * Reads the stored base values per fire mode and ammunition of a recipe's crafted weapon
+   * (REQ-P4K-030).
+   *
+   * @param outputItem the crafted item, or {@code null} when the recipe names none
+   * @return the entries in list order; empty when none is stored
+   */
+  @NotNull
+  private List<BlueprintWeaponModeDto> weaponModes(@Nullable GameItem outputItem) {
+    if (outputItem == null || outputItem.getId() == null) {
+      return List.of();
+    }
+    return gameItemWeaponModeRepository.findByGameItemIdOrderByPosition(outputItem.getId()).stream()
+        .map(BlueprintWeaponModeDto::of)
         .toList();
   }
 

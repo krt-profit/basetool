@@ -45,11 +45,16 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementI
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatUnit;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -70,6 +75,7 @@ class BlueprintProductServiceTest {
   @Mock private PersonalBlueprintRepository personalBlueprintRepository;
   @Mock private BlueprintMapper blueprintMapper;
   @Mock private GameItemStatRepository gameItemStatRepository;
+  @Mock private GameItemWeaponModeRepository gameItemWeaponModeRepository;
   @Mock private GameItemRepository gameItemRepository;
 
   private BlueprintProductService service;
@@ -83,6 +89,7 @@ class BlueprintProductServiceTest {
             new ProductKeys(new BlueprintNameNormalizer()),
             blueprintMapper,
             gameItemStatRepository,
+            gameItemWeaponModeRepository,
             gameItemRepository);
   }
 
@@ -419,6 +426,49 @@ class BlueprintProductServiceTest {
             new BlueprintStatBaseDto(
                 "weapon_damage", 97.2, BlueprintStatUnit.NONE, GameItemStatSource.SCWIKI)),
         result.baseStats());
+  }
+
+  @Test
+  void resolveRecipe_carriesTheOutputItemsFireModesInListOrder() {
+    UUID id = UUID.randomUUID();
+    UUID itemId = UUID.randomUUID();
+    when(blueprintRepository.findActiveIdNameRows())
+        .thenReturn(List.of(new BlueprintIdNameRow(id, "Prism Shotgun", null, false)));
+    GameItem item = new GameItem();
+    item.setId(itemId);
+    Blueprint recipe = new Blueprint();
+    recipe.setOutputItem(item);
+    when(blueprintRepository.findById(id)).thenReturn(Optional.of(recipe));
+    when(gameItemWeaponModeRepository.findByGameItemIdOrderByPosition(itemId))
+        .thenReturn(
+            List.of(
+                mode(0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75),
+                mode(1, WeaponFireModeKind.CHARGED, null, null, null)));
+
+    PersonalBlueprintRecipeResponse result = service.resolveRecipe("prism shotgun").orElseThrow();
+
+    assertEquals(
+        List.of(
+            new BlueprintWeaponModeDto(
+                0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 385.0),
+            new BlueprintWeaponModeDto(1, WeaponFireModeKind.CHARGED, null, null, null, 385.0)),
+        result.weaponModes());
+  }
+
+  private static GameItemWeaponMode mode(
+      int modeIndex,
+      WeaponFireModeKind kind,
+      WeaponAmmunitionRole role,
+      Integer pellets,
+      Double damagePerPellet) {
+    GameItemWeaponMode mode = new GameItemWeaponMode();
+    mode.setModeIndex(modeIndex);
+    mode.setModeKind(kind);
+    mode.setAmmunitionRole(role);
+    mode.setPellets(pellets);
+    mode.setDamagePerPellet(damagePerPellet);
+    mode.setFireRate(385.0);
+    return mode;
   }
 
   private static GameItemStat stat(

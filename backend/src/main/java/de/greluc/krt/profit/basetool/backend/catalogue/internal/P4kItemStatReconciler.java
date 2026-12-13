@@ -23,6 +23,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
@@ -38,16 +40,19 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
  * Writes the blueprint stat base values of every catalogue item the run matched or created from the
- * item's {@code stats} (REQ-P4K-030, ADR-0342); runs after the items are reconciled and only on an
- * APPLY. A GUID the catalogue repeats is written from its first record. A stored P4K value the item
- * no longer carries is removed only when the catalogue's items are complete and the item's stats do
- * not leave the property unstated.
+ * item's {@code stats} (REQ-P4K-030, ADR-0342), and a weapon's base values per fire mode and
+ * ammunition (ADR-0449); runs after the items are reconciled and only on an APPLY. A GUID the
+ * catalogue repeats is written from its first record. A stored P4K value the item no longer carries
+ * is removed only when the catalogue's items are complete and the item's stats do not leave the
+ * property unstated; a weapon whose ammunition the catalogue lacks keeps its stored fire modes.
  */
 @Component
 @RequiredArgsConstructor
@@ -62,6 +67,12 @@ public class P4kItemStatReconciler {
   /** Stores the values with the P4K as their source. */
   private final GameItemStatWriter statWriter;
 
+  /** Reads the stored fire modes of the run's items. */
+  private final GameItemWeaponModeRepository weaponModeRepository;
+
+  /** Stores the fire modes. */
+  private final GameItemWeaponModeWriter weaponModeWriter;
+
   /**
    * Writes the values of every item the run matched or created.
    *
@@ -74,7 +85,11 @@ public class P4kItemStatReconciler {
     }
     boolean removeMissing = catalogue.head().isComplete(P4kKind.ITEM);
     Map<UUID, P4kKeyedRow> rows = context.stampedRows(P4kKind.ITEM);
-    Map<UUID, List<GameItemStat>> stored = storedValues(rows);
+    List<UUID> ids = itemIds(rows);
+    Map<UUID, List<GameItemStat>> stored =
+        byItem(ids, statRepository::findByGameItemIdIn, stat -> stat.getGameItem().getId());
+    Map<UUID, List<GameItemWeaponMode>> storedModes =
+        byItem(ids, weaponModeRepository::findByGameItemIdIn, mode -> mode.getGameItem().getId());
     Set<UUID> written = new HashSet<>();
     for (P4kItemDto item : catalogue.items()) {
       UUID guid = P4kGuids.parse(item.guid());
@@ -82,36 +97,89 @@ public class P4kItemStatReconciler {
         continue;
       }
       P4kItemStats stats = item.stats();
+      P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
       Map<BlueprintStatProperty, Double> values = P4kItemStatExtractor.extract(stats);
       Set<BlueprintStatProperty> unstated = P4kItemStatExtractor.unstated(stats);
-      List<GameItemStat> current =
-          row.getId() == null ? List.of() : stored.getOrDefault(row.getId(), List.of());
+      List<GameItemStat> current = storedOf(stored, row);
       if (!values.isEmpty() || !current.isEmpty()) {
-        P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
         statWriter.writeP4k(row, values, origin, unstated, current, removeMissing);
       }
+      writeFireModes(row, stats, origin, storedOf(storedModes, row), removeMissing);
     }
   }
 
   /**
-   * Reads the stored values of the run's items in chunks of {@value #READ_CHUNK} ids.
+   * Writes a weapon's fire modes with the origin of its stats, unless the stats leave them
+   * unstated.
    *
-   * @param rows the run's item rows by GUID
-   * @return the stored values by item id
+   * @param row the item's row
+   * @param stats the item's stats, or {@code null} when the catalogue states none
+   * @param origin the origin of the stats (REQ-P4K-085)
+   * @param current the row's stored fire modes
+   * @param removeMissing whether the catalogue's items are complete
+   */
+  private void writeFireModes(
+      @NotNull GameItem row,
+      @Nullable P4kItemStats stats,
+      @NotNull P4kValueOrigin origin,
+      @NotNull List<GameItemWeaponMode> current,
+      boolean removeMissing) {
+    if (P4kItemStatExtractor.fireModesUnstated(stats)) {
+      return;
+    }
+    List<P4kItemStats.FireMode> modes = P4kItemStatExtractor.fireModes(stats);
+    if (!modes.isEmpty() || !current.isEmpty()) {
+      weaponModeWriter.write(row, modes, origin, current, removeMissing);
+    }
+  }
+
+  /**
+   * Returns the stored rows of one item.
+   *
+   * @param stored the stored rows by item id
+   * @param row the item's row
+   * @param <T> the row type
+   * @return the item's rows, empty for a row without an id
    */
   @NotNull
-  private Map<UUID, List<GameItemStat>> storedValues(@NotNull Map<UUID, P4kKeyedRow> rows) {
-    List<UUID> ids =
-        rows.values().stream()
-            .filter(GameItem.class::isInstance)
-            .map(row -> ((GameItem) row).getId())
-            .filter(Objects::nonNull)
-            .toList();
-    Map<UUID, List<GameItemStat>> byItem = new HashMap<>();
+  private static <T> List<T> storedOf(@NotNull Map<UUID, List<T>> stored, @NotNull GameItem row) {
+    return row.getId() == null ? List.of() : stored.getOrDefault(row.getId(), List.of());
+  }
+
+  /**
+   * Lists the ids of the run's item rows.
+   *
+   * @param rows the run's item rows by GUID
+   * @return the ids of the persisted game items
+   */
+  @NotNull
+  private static List<UUID> itemIds(@NotNull Map<UUID, P4kKeyedRow> rows) {
+    return rows.values().stream()
+        .filter(GameItem.class::isInstance)
+        .map(row -> ((GameItem) row).getId())
+        .filter(Objects::nonNull)
+        .toList();
+  }
+
+  /**
+   * Reads the stored rows of the items in chunks of {@value #READ_CHUNK} ids.
+   *
+   * @param ids the items' ids
+   * @param read reads the rows of one chunk of ids
+   * @param itemId the id of the item a row belongs to
+   * @param <T> the row type
+   * @return the stored rows by item id
+   */
+  @NotNull
+  private static <T> Map<UUID, List<T>> byItem(
+      @NotNull List<UUID> ids,
+      @NotNull Function<List<UUID>, List<T>> read,
+      @NotNull Function<T, UUID> itemId) {
+    Map<UUID, List<T>> byItem = new HashMap<>();
     for (int from = 0; from < ids.size(); from += READ_CHUNK) {
       List<UUID> chunk = ids.subList(from, Math.min(ids.size(), from + READ_CHUNK));
-      for (GameItemStat stat : statRepository.findByGameItemIdIn(chunk)) {
-        byItem.computeIfAbsent(stat.getGameItem().getId(), _ -> new ArrayList<>()).add(stat);
+      for (T stored : read.apply(chunk)) {
+        byItem.computeIfAbsent(itemId.apply(stored), _ -> new ArrayList<>()).add(stored);
       }
     }
     return byItem;

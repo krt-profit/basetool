@@ -238,13 +238,15 @@ loadout trees, which point at the rows the base kinds matched (the loadouts stre
 pass, REQ-P4K-040, REQ-P4K-041), and the orphan sweep `P4kSweeper`; `P4kImportReportService` and `P4kReviewService` serve the run list, the change
 reports and the review list; its model of the catalogue is `catalogue.internal.p4k`
 (REQ-P4K-001…016), and the streaming reader of p4kx's reduced Basetool catalogue, the one format
-the import reads, is `catalogue.internal.p4k.reduced` (REQ-P4K-082, ADR-0446). The grouped review workspace and per-kind proposal providers are described in REQ-P4K-049. The starmap tree (`StarmapObject`) is imported by `P4kStarmapReconciler`,
+the import reads, is `catalogue.internal.p4k.reduced` (REQ-P4K-082, ADR-0446). Beside the stat
+base values, `P4kItemStatReconciler` writes a weapon's values per fire mode and ammunition through
+`GameItemWeaponModeWriter` into `game_item_weapon_mode` (REQ-P4K-030, ADR-0449). The grouped review workspace and per-kind proposal providers are described in REQ-P4K-049. The starmap tree (`StarmapObject`) is imported by `P4kStarmapReconciler`,
 with the player storage the game registers for each object (`P4kReducedStorage`, REQ-P4K-083),
 `P4kStarmapLinker` links the nine UEX location tables to it through `StarmapPlaceRows`, each row as
 `StarmapLinkRun` and `StarmapCandidates` decide (REQ-P4K-060 names the rows that open no case), and
 `StarmapAdminService` serves the admin's visibility overrides and manual links (REQ-P4K-034…038).
 `StarmapStorageProposals` lists the storage places those registrations propose and records an
-admin's final dismissal; an admin confirms one by creating the place (REQ-P4K-086, ADR-0449).
+admin's final dismissal; an admin confirms one by creating the place (REQ-P4K-086, ADR-0450).
 `GameItemAdminService` serves the admin's hide of a game item as not obtainable, a state of its own
 that the item pickers and `SelectableGameItems` read beside the P4K retirement (REQ-P4K-048,
 ADR-0373). `OfferedShipTypes` is the one rule which ship types the pickers offer (a P4K GUID, neither

@@ -1,0 +1,202 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.ENCRYPTED;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole.PRIMARY;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.CHARGED;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.RAPID;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import jakarta.persistence.EntityManager;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * An APPLY stores a weapon's base values per fire mode and ammunition, keeps them while the
+ * catalogue leaves the weapon's ammunition unstated, and removes a list the weapon no longer
+ * carries only from a complete catalogue; every entry takes the origin of the weapon's stats
+ * (REQ-P4K-030, REQ-P4K-085, ADR-0449).
+ */
+@SpringBootTest
+@Transactional
+class P4kWeaponModeImportTest {
+
+  /** The fixture's SMG: a rapid mode with one bullet and a charged mode. */
+  private static final UUID SMG = UUID.fromString("00335844-8889-4c40-b4c5-e4d8496838cf");
+
+  /** The combat bases, keyed by owner GUID. */
+  private static final String COMBAT_BASES = "projections.weaponCombatBases";
+
+  /** The ammunition selections, keyed by owner GUID. */
+  private static final String AMMO_SELECTIONS = "projections.weaponProjectileAmmoSelections";
+
+  /** The key field of the weapon datasets. */
+  private static final String OWNER = "ownerGuid";
+
+  /** The marker p4kx sets on a cell read from an encrypted archive entry. */
+  private static final String MARKER = "containsEncryptedSource";
+
+  @Autowired private P4kImportService service;
+  @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private GameItemRepository gameItemRepository;
+  @Autowired private GameItemWeaponModeRepository modeRepository;
+  @Autowired private EntityManager entityManager;
+
+  private P4kImportRuns runs;
+
+  @BeforeEach
+  void setUp() {
+    runs = new P4kImportRuns(service, jobRepository);
+  }
+
+  @Test
+  void anApply_storesEachModeInListOrder_aChargedModeWithoutValues() {
+    GameItem smg = item();
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    assertThat(modes(smg))
+        .extracting(
+            GameItemWeaponMode::getPosition,
+            GameItemWeaponMode::getModeIndex,
+            GameItemWeaponMode::getModeKind,
+            GameItemWeaponMode::getAmmunitionRole,
+            GameItemWeaponMode::getPellets,
+            GameItemWeaponMode::getDamagePerPellet,
+            GameItemWeaponMode::getFireRate,
+            GameItemWeaponMode::getP4kValueOrigin)
+        .containsExactly(
+            tuple(0, 0, RAPID, PRIMARY, 1, 13.0, 800.0, UNENCRYPTED),
+            tuple(1, 1, CHARGED, null, null, null, null, UNENCRYPTED));
+  }
+
+  @Test
+  void aCellP4kxMarksEncrypted_storesEveryModeOfTheWeaponAsEncrypted() {
+    GameItem smg = item();
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode base = P4kReducedRecords.row(root, COMBAT_BASES, OWNER, SMG.toString());
+    ((ObjectNode) base.get("model").get("value").get("values").get("fireRateRpm"))
+        .put(MARKER, true);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(modes(smg)).hasSize(2).allMatch(mode -> mode.getP4kValueOrigin() == ENCRYPTED);
+  }
+
+  @Test
+  void anUnchangedCatalogue_keepsTheSameRowsUntouched() {
+    GameItem smg = item();
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    List<GameItemWeaponMode> first = modes(smg);
+
+    runs.apply(nextBuild(P4kTestCatalogues.tree()), false);
+
+    assertThat(modes(smg))
+        .extracting(GameItemWeaponMode::getId, GameItemWeaponMode::getVersion)
+        .containsExactlyElementsOf(
+            first.stream().map(mode -> tuple(mode.getId(), mode.getVersion())).toList());
+  }
+
+  @Test
+  void anUnstatedAmmunition_keepsTheStoredModes() {
+    GameItem smg = item();
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    List<GameItemWeaponMode> stored = modes(smg);
+    ObjectNode unstated = P4kTestCatalogues.tree();
+    P4kReducedRecords.remove(unstated, AMMO_SELECTIONS, OWNER, SMG.toString());
+    P4kReducedRecords.remove(unstated, COMBAT_BASES, OWNER, SMG.toString());
+
+    runs.apply(nextBuild(unstated), false);
+
+    assertThat(modes(smg))
+        .extracting(GameItemWeaponMode::getId)
+        .containsExactlyElementsOf(stored.stream().map(GameItemWeaponMode::getId).toList());
+  }
+
+  @Test
+  void modesTheWeaponNoLongerStates_areRemovedFromACompleteCatalogueOnly() {
+    GameItem smg = item();
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode partial = P4kTestCatalogues.tree();
+    P4kReducedRecords.remove(partial, COMBAT_BASES, OWNER, SMG.toString());
+    P4kReducedRecords.partial(partial, P4kReducedRecords.ITEMS);
+
+    runs.apply(nextBuild(partial), false);
+    assertThat(modes(smg)).hasSize(2);
+
+    ObjectNode complete = P4kTestCatalogues.tree();
+    P4kReducedRecords.remove(complete, COMBAT_BASES, OWNER, SMG.toString());
+    runs.apply(buildAfterNext(complete), false);
+    assertThat(modes(smg)).isEmpty();
+  }
+
+  @Test
+  void aPreview_writesNoMode() {
+    GameItem smg = item();
+
+    runs.preview(P4kTestCatalogues.fixtureBytes());
+
+    assertThat(modes(smg)).isEmpty();
+  }
+
+  private GameItem item() {
+    GameItem item = new GameItem();
+    item.setName("Karna SMG");
+    item.setP4kUuid(SMG);
+    item.setSourceSystems(GameItemSourceSystem.BOTH);
+    return gameItemRepository.save(item);
+  }
+
+  private List<GameItemWeaponMode> modes(GameItem item) {
+    entityManager.flush();
+    entityManager.clear();
+    return modeRepository.findByGameItemIdOrderByPosition(item.getId());
+  }
+
+  private static byte[] nextBuild(ObjectNode tree) {
+    return laterBuild(tree, 1);
+  }
+
+  private static byte[] buildAfterNext(ObjectNode tree) {
+    return laterBuild(tree, 2);
+  }
+
+  private static byte[] laterBuild(ObjectNode tree, long step) {
+    P4kTestCatalogues.build(tree)
+        .put(
+            "changeNumber", String.valueOf(Long.parseLong(P4kTestCatalogues.CHANGE_NUMBER) + step));
+    return P4kTestCatalogues.bytes(tree);
+  }
+}

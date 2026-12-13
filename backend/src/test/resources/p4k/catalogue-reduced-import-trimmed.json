@@ -26696,7 +26696,341 @@
    },
    "weaponCombatBases": {
     "availability": "available",
-    "rows": []
+    "rows": [
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "00335844-8889-4c40-b4c5-e4d8496838cf",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 111124,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 16,
+       "containsEncryptedSource": false
+      },
+      "formulaVersion": 1,
+      "units": {
+       "fireRate": "dischargesPerMinute",
+       "alpha": "damagePoints",
+       "nominalDps": "damagePointsPerSecond",
+       "nominalFlightDistance": "metres"
+      },
+      "modeIndex": {
+       "state": "present",
+       "value": 0,
+       "containsEncryptedSource": false
+      },
+      "actionSourceValueOrdinal": {
+       "state": "present",
+       "value": "3451",
+       "containsEncryptedSource": false
+      },
+      "actionSourceType": {
+       "state": "present",
+       "value": "SWeaponActionFireRapidParams",
+       "containsEncryptedSource": false
+      },
+      "ammunitionRecordIndex": {
+       "state": "present",
+       "value": 85016,
+       "containsEncryptedSource": false
+      },
+      "model": {
+       "state": "present",
+       "value": {
+        "type": "nominalBullet",
+        "values": {
+         "fireRateRpm": {
+          "state": "present",
+          "value": 800,
+          "containsEncryptedSource": false
+         },
+         "projectilesPerDischarge": {
+          "state": "present",
+          "value": 1,
+          "containsEncryptedSource": false
+         },
+         "launcherDamageMultiplier": {
+          "state": "present",
+          "value": {
+           "type": "f32",
+           "finite": 1.0
+          },
+          "containsEncryptedSource": false
+         },
+         "nominalFlightDistance": {
+          "state": "present",
+          "value": {
+           "type": "f64",
+           "finite": 1200.0
+          },
+          "containsEncryptedSource": false
+         },
+         "damage": {
+          "state": "present",
+          "value": {
+           "perProjectile": {
+            "physical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "energy": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 13.0
+             },
+             "containsEncryptedSource": false
+            },
+            "distortion": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "thermal": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "biochemical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "stun": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            }
+           },
+           "alpha": {
+            "physical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "energy": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 13.0
+             },
+             "containsEncryptedSource": false
+            },
+            "distortion": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "thermal": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "biochemical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "stun": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            }
+           },
+           "nominalDps": {
+            "physical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "energy": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 173.33333333333334
+             },
+             "containsEncryptedSource": false
+            },
+            "distortion": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "thermal": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "biochemical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "stun": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            }
+           }
+          },
+          "containsEncryptedSource": false
+         }
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "00335844-8889-4c40-b4c5-e4d8496838cf",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 111124,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 16,
+       "containsEncryptedSource": false
+      },
+      "formulaVersion": 1,
+      "units": {
+       "fireRate": "dischargesPerMinute",
+       "alpha": "damagePoints",
+       "nominalDps": "damagePointsPerSecond",
+       "nominalFlightDistance": "metres"
+      },
+      "modeIndex": {
+       "state": "present",
+       "value": 1,
+       "containsEncryptedSource": false
+      },
+      "actionSourceValueOrdinal": {
+       "state": "present",
+       "value": "3567",
+       "containsEncryptedSource": false
+      },
+      "actionSourceType": {
+       "state": "present",
+       "value": "SWeaponActionFireChargedParams",
+       "containsEncryptedSource": false
+      },
+      "ammunitionRecordIndex": null,
+      "model": {
+       "state": "present",
+       "value": {
+        "type": "charge"
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "ownerGuid": {
+       "state": "present",
+       "value": "00335844-8889-4c40-b4c5-e4d8496838cf",
+       "containsEncryptedSource": false
+      },
+      "ownerRecordIndex": {
+       "state": "present",
+       "value": 111124,
+       "containsEncryptedSource": false
+      },
+      "componentOrdinal": {
+       "state": "present",
+       "value": 16,
+       "containsEncryptedSource": false
+      },
+      "formulaVersion": 1,
+      "units": {
+       "fireRate": "dischargesPerMinute",
+       "alpha": "damagePoints",
+       "nominalDps": "damagePointsPerSecond",
+       "nominalFlightDistance": "metres"
+      },
+      "modeIndex": {
+       "state": "present",
+       "value": 1,
+       "containsEncryptedSource": false
+      },
+      "actionSourceValueOrdinal": {
+       "state": "present",
+       "value": "3772",
+       "containsEncryptedSource": false
+      },
+      "actionSourceType": {
+       "state": "present",
+       "value": "SWeaponActionFireBurstParams",
+       "containsEncryptedSource": false
+      },
+      "ammunitionRecordIndex": {
+       "state": "present",
+       "value": 85016,
+       "containsEncryptedSource": false
+      },
+      "model": {
+       "state": "present",
+       "value": {
+        "type": "burst"
+       },
+       "containsEncryptedSource": false
+      }
+     }
+    ]
    },
    "weaponProjectileAmmoSelections": {
     "availability": "available",

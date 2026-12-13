@@ -1,0 +1,82 @@
+# ADR-0449 — A weapon's damage and fire rate are stored per fire mode and ammunition
+
+- **Status:** Accepted
+- **Date:** 2026-12-13
+- **Deciders:** Repository owner (@greluc) — asked for the values per fire mode and ammunition
+  (#4005); chose one entry per mode even where the catalogue states no value, the single value as
+  the fallback beside the list, and the backend and the display as two changes
+- **Related:** REQ-P4K-030 · REQ-P4K-085 ([`p4k-catalogue.md`](../specs/p4k-catalogue.md)) ·
+  REQ-OBS-023 · REQ-INV-069 · ADR-0342 · ADR-0446 · ADR-0448
+
+## Context
+
+A crafted weapon carries one `GPP_Weapon_Damage` and one `GPP_Weapon_FireRate` in `game_item_stat`
+(ADR-0342). The damage is one projectile of the first ammunition, the fire rate the first fire mode
+that states one. A shotgun's eight pellets, a second ammunition and a second fire mode are lost, so
+the recipe view understates a shotgun eightfold and cannot show a weapon's other modes.
+
+The reduced catalogue of p4kx 0.5.1 (ADR-0446) states the values per mode in
+`projections.weaponCombatBases`: one row per fire-mode slot and child action, joined to the weapon by
+`ownerGuid` and to its ammunition selection by `actionSourceValueOrdinal`. Only a row of model
+`nominalBullet` carries values — `fireRateRpm`, `projectilesPerDischarge`,
+`launcherDamageMultiplier` and the damage of one projectile per damage type. The other models
+(`burst`, `charge`, `beam`, `conditional`, `unsupportedAction`, …) name a shape p4kx does not
+compute. The catalogue names no mode, only its kind, the root node's kind in
+`configurations.weaponActions`.
+
+Of the 304 crafted weapons of the LIVE Build 13220821, 179 have only bullet modes, 80 have bullet
+modes beside modes without values (50 charge, 27 burst, 12 conditional) and 45 have no mode with
+values; 41 modes fire 3, 8 or 12 projectiles, and 6 weapons fire more than one ammunition, each with
+a primary or secondary role. A charged root's children describe the uncharged shot.
+
+## Decision
+
+1. **A table of its own.** `game_item_weapon_mode` (V490) holds a weapon's list: one row per entry
+   with its list position, the mode's slot (`mode_index`) and kind (`WeaponFireModeKind`), the
+   ammunition's role (`WeaponAmmunitionRole`, or none), the projectiles per discharge, the damage of
+   one projectile and the discharges per minute. A value is `NULL` where the catalogue states none.
+   Only the P4K import writes it; the SC Wiki states no values per mode. Every entry carries the
+   origin of the weapon's stats (`p4k_value_origin`, REQ-P4K-085, ADR-0448), which covers every
+   row the entries are built from.
+2. **The entries of a mode** (`P4kReducedWeaponModes`): the mode's `nominalBullet` rows are grouped
+   by ammunition, the primary first, then the secondary, then one without a role. Identical rows of
+   one ammunition are one entry; in a parallel mode they fire together, so their projectiles add up.
+   The damage of one projectile is the sum of its stated damage types times the launcher multiplier;
+   a value that is absent, not positive or not finite is `NULL`.
+3. **Every mode keeps its place.** A charged mode, whose rows describe the uncharged shot, and a mode
+   without a bullet row list one entry without values, so the list shows every mode a weapon has. A
+   weapon none of whose modes states a value lists none, and its recipe view keeps the single value.
+4. **The gap rules of ADR-0446 hold.** A weapon whose ammunition the catalogue leaves unstated
+   (`P4kStatGap.WEAPON_AMMO`) keeps its stored entries. A list the weapon no longer carries is
+   removed only while the catalogue's `items` are complete. The writer updates entries in place by
+   position, so an unchanged catalogue changes no row.
+5. **The single value stays.** `GPP_Weapon_Damage` and `GPP_Weapon_FireRate` keep their meaning and
+   their source rules; the SC Wiki still fills them and is compared with them. The recipe view shows
+   the list where it exists and the single value otherwise.
+6. **Quality applies to every entry.** A blueprint's `weapon_damage` factor multiplies the damage of
+   one projectile, its `weapon_firerate` factor the fire rate, in every entry.
+7. **A duplicate merge** moves the retired item's entries to a survivor without any and otherwise
+   deletes them; `retired_snapshot` archives both lists (`retiredWeaponModes`,
+   `survivingWeaponModes`).
+8. **Monitoring.** `basetool_catalogue_weapons_with_fire_modes` counts the weapons with a list;
+   `P4kWeaponFireModesMissing` fires when it stays at zero for 48h while P4K stat values exist.
+
+## Consequences
+
+- The recipe response carries the list as `weaponModes`; a shotgun shows its pellets and the damage
+  of one pellet and of one shot, a multi-ammunition weapon each ammunition.
+- The list states no mode name; the view labels an entry by its kind, slot and ammunition role.
+- A charged or burst mode shows no values until p4kx computes them; the entry says so instead of
+  showing the uncharged shot as the charged one.
+- A new p4kx model that carries values needs a reader change; until then its modes list without
+  values, and the alert stays silent as long as other weapons carry values.
+
+## Alternatives considered
+
+- **More rows in `game_item_stat`, keyed by mode and ammunition.** Rejected: its key is item and
+  property, the SC Wiki comparison and the quality modifiers read one value per property, and every
+  reader would have to pick an entry.
+- **A JSON column on `game_item`.** Rejected: no check constraints on kind, role and values, and a
+  merge or a query by kind would parse JSON.
+- **Only the modes with values.** Rejected by the owner: a weapon's charged or burst mode would vanish
+  from the view instead of showing that the catalogue states no value for it.

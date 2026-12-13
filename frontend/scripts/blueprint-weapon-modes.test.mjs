@@ -1,0 +1,212 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Regression tests for the blueprint recipe's fire-mode lines (REQ-INV-069, ADR-0449): which stat
+ * the entries replace, each line's key, the values per projectile and per discharge at a quality,
+ * and an entry without values.
+ */
+
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { flattenModule } from './flatten-module.mjs';
+
+/** A detached element with the members the module uses. */
+class FakeElement {
+    constructor(tag) {
+        this.tagName = tag;
+        this.children = [];
+        this.attributes = {};
+        this.className = '';
+        this.title = '';
+        this.text = '';
+    }
+    set textContent(value) {
+        this.text = String(value);
+        this.children = [];
+    }
+    get textContent() {
+        return this.text + this.children.map((child) => child.textContent).join('');
+    }
+    appendChild(child) {
+        this.children.push(child);
+        return child;
+    }
+    setAttribute(name, value) {
+        this.attributes[name] = String(value);
+    }
+}
+
+const context = vm.createContext({
+    Intl,
+    Map,
+    Set,
+    Number,
+    Math,
+    String,
+    document: {
+        createElement(tag) {
+            return new FakeElement(tag);
+        },
+        createTextNode(text) {
+            return { textContent: text };
+        },
+    },
+    window: {
+        krtI18nText(value, key) {
+            return value || key;
+        },
+    },
+});
+vm.runInContext(
+    flattenModule('personalinventory/personal-inventory-blueprint-weapon-modes.js'),
+    context,
+);
+const fn = (/** @type {string} */ name) => vm.runInContext(name, context);
+const modeStatOf = fn('modeStatOf');
+const modesStateValue = fn('modesStateValue');
+const namesSeveralAmmunitions = fn('namesSeveralAmmunitions');
+const modeLineKey = fn('modeLineKey');
+const formatModeRange = fn('formatModeRange');
+const renderWeaponModeLines = fn('renderWeaponModeLines');
+
+const DICT = {
+    modeLines: 'Values per fire mode',
+    modeLabel: 'Mode',
+    modeKindCONDITIONAL: 'Conditional',
+    modeKindRAPID: 'Automatic',
+    modeKindCHARGED: 'Charged',
+    modeRolePRIMARY: 'Primary ammunition',
+    modeRoleSECONDARY: 'Secondary ammunition',
+    modePellets: '{0} projectiles',
+    modeDamage: 'Damage',
+    modeDamagePerPellet: 'Damage per projectile',
+    modeDamagePerShot: 'Damage per shot',
+    modeFireRate: 'Fire rate',
+    modeNoValue: 'no value in the catalogue',
+    statValueTitle: 'Base value → value at the chosen quality',
+    statSourceP4K: 'Source: P4K',
+};
+
+const shotgunPrimary = {
+    modeIndex: 0,
+    modeKind: 'CONDITIONAL',
+    ammunitionRole: 'PRIMARY',
+    pellets: 8,
+    damagePerPellet: 5.75,
+    fireRate: 385,
+};
+const shotgunSecondary = {
+    modeIndex: 0,
+    modeKind: 'CONDITIONAL',
+    ammunitionRole: 'SECONDARY',
+    pellets: 1,
+    damagePerPellet: 50,
+    fireRate: 200,
+};
+const charged = {
+    modeIndex: 1,
+    modeKind: 'CHARGED',
+    ammunitionRole: null,
+    pellets: null,
+    damagePerPellet: null,
+    fireRate: null,
+};
+const rapid = {
+    modeIndex: 0,
+    modeKind: 'RAPID',
+    ammunitionRole: 'PRIMARY',
+    pellets: 1,
+    damagePerPellet: 13,
+    fireRate: null,
+};
+
+assert.equal(modeStatOf('weapon_damage'), 'damage');
+assert.equal(modeStatOf('weapon_firerate'), 'fireRate');
+assert.equal(modeStatOf('health_maxhealth'), null);
+assert.equal(modeStatOf(null), null);
+
+assert.equal(modesStateValue([charged, rapid], 'damage'), true);
+assert.equal(modesStateValue([charged, rapid], 'fireRate'), false, 'no entry states a fire rate');
+assert.equal(modesStateValue([], 'damage'), false);
+assert.equal(modesStateValue(null, 'damage'), false);
+
+assert.equal(namesSeveralAmmunitions([shotgunPrimary, shotgunSecondary]), true);
+assert.equal(namesSeveralAmmunitions([rapid, { ...rapid, modeIndex: 1 }]), false);
+assert.equal(namesSeveralAmmunitions([rapid, charged]), true, 'no role counts as an ammunition');
+
+assert.equal(
+    modeLineKey(shotgunPrimary, true, DICT),
+    'Mode 1 · Conditional · Primary ammunition · 8 projectiles',
+);
+assert.equal(modeLineKey(rapid, false, DICT), 'Mode 1 · Automatic', 'one ammunition is not named');
+assert.equal(modeLineKey(charged, true, DICT), 'Mode 2 · Charged', 'an entry without a role');
+
+assert.equal(formatModeRange(5.75, 1.2, false, 1, 'de'), '5,75 → 6,9');
+assert.equal(formatModeRange(5.75, 1.2, false, 8, 'de'), '46 → 55,2', 'per discharge');
+assert.equal(formatModeRange(5.75, null, false, 8, 'en'), '46 → ?', 'an unknown modifier value');
+assert.equal(formatModeRange(50, 5, true, 1, 'en'), '50 → 55', 'a summand');
+
+const lines = renderWeaponModeLines(
+    [shotgunPrimary, shotgunSecondary, charged],
+    ['damage', 'fireRate'],
+    DICT,
+    'en',
+    'rpm',
+);
+assert.equal(lines.element.className, 'krt-bp-mode-lines');
+assert.equal(lines.element.attributes.role, 'group');
+assert.equal(lines.element.attributes['aria-label'], 'Values per fire mode');
+assert.equal(lines.element.children.length, 3, 'one line per entry, the charged mode included');
+lines.show('damage', 1.2, false);
+lines.show('fireRate', 1.2, false);
+const [primaryLine, secondaryLine, chargedLine] = lines.element.children;
+assert.equal(primaryLine.className, 'chip-line');
+assert.equal(primaryLine.children[0].className, 'chip-line__key');
+assert.equal(
+    primaryLine.textContent,
+    'Mode 1 · Conditional · Primary ammunition · 8 projectiles' +
+        'Damage per projectile 5.75 → 6.9' +
+        'Damage per shot 46 → 55.2' +
+        'Fire rate 385 → 462 rpm',
+);
+assert.equal(primaryLine.children[1].className, 'chip chip--data');
+assert.equal(
+    primaryLine.children[1].title,
+    'Base value → value at the chosen quality · Source: P4K',
+);
+assert.equal(
+    secondaryLine.textContent,
+    'Mode 1 · Conditional · Secondary ammunition' + 'Damage 50 → 60' + 'Fire rate 200 → 240 rpm',
+    'one projectile shows the damage once',
+);
+assert.equal(chargedLine.textContent, 'Mode 2 · Charged' + 'no value in the catalogue');
+assert.equal(chargedLine.children[1].className, 'text-muted');
+
+lines.show('damage', null, false);
+assert.ok(primaryLine.textContent.includes('Damage per shot 46 → ?'), 'an unknown factor');
+assert.ok(primaryLine.textContent.includes('Fire rate 385 → 462 rpm'), 'the other stat stays');
+
+const rateOnly = renderWeaponModeLines([rapid], ['fireRate'], DICT, 'en', 'rpm');
+assert.equal(
+    rateOnly.element.children[0].textContent,
+    'Mode 1 · Automatic' + 'no value in the catalogue',
+    'an entry without the shown stat names no value',
+);
+console.log('blueprint-weapon-modes: all assertions passed');
