@@ -836,6 +836,14 @@
         font-variant-numeric: tabular-nums;
     }
 
+    .krt-bp-mode-lines {
+        font-size: var(--fs-xs);
+    }
+
+    .krt-bp-mode-lines output {
+        font-variant-numeric: tabular-nums;
+    }
+
     .krt-bp-detail-note {
         margin: 0;
         font-size: var(--fs-sm);

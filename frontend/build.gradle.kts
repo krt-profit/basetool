@@ -1377,6 +1377,25 @@ val testBlueprintStatsJs =
     )
   }
 
+val testBlueprintWeaponModesJs =
+  registerNodeScriptTest(
+    "testBlueprintWeaponModesJs",
+    "Regression tests for the blueprint recipe's fire-mode lines: their key, the values per projectile and per discharge, and an entry without values.",
+    "scripts/blueprint-weapon-modes.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/personalinventory/personal-inventory-blueprint-stats.js",
+      ),
+    )
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/personalinventory/personal-inventory-blueprint-weapon-modes.js",
+      ),
+    )
+  }
 val testCatalogueAdminJs =
   registerNodeScriptTest(
     "testCatalogueAdminJs",
@@ -1705,6 +1724,7 @@ tasks.named("check").configure {
     testMissionTemplateSourceJs,
     testNotificationBellLabelJs,
     testBlueprintStatsJs,
+    testBlueprintWeaponModesJs,
     testCatalogueAdminJs,
     testShipTypePickerJs,
     testHangarListFilterJs,
