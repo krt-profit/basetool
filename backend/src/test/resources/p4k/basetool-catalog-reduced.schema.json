@@ -1,0 +1,4116 @@
+{
+  "$defs": {
+    "ArchiveKeyState": {
+      "description": "Whether the Archive key was there for the encrypted Entries an export asked for.",
+      "type": "string",
+      "x-p4kx-vocabularyClass": "open",
+      "x-values": [
+        {
+          "description": "A key was set and no encrypted Entry failed because it did not fit.",
+          "value": "given"
+        },
+        {
+          "description": "No key was set; every encrypted Entry that was asked for is missing from the result.",
+          "value": "missing"
+        },
+        {
+          "description": "A key was set and did not fit; the encrypted Entries that were asked for are missing from\nthe result.",
+          "value": "wrong"
+        }
+      ]
+    },
+    "BasetoolBlueprintProductDiagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "verifiedMissingProducedItemTarget"
+        },
+        "targetGuid": {
+          "additionalProperties": false,
+          "properties": {
+            "containsEncryptedSource": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "state": {
+              "const": "present"
+            },
+            "value": {
+              "$ref": "#/$defs/Guid"
+            }
+          },
+          "required": [
+            "containsEncryptedSource",
+            "state",
+            "value"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "targetGuid"
+      ],
+      "type": "object"
+    },
+    "BasetoolDatasetTable": {
+      "allOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "availability": {
+              "enum": [
+                "available",
+                "absent"
+              ]
+            },
+            "rows": {
+              "items": {
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "availability",
+            "rows"
+          ],
+          "type": "object"
+        },
+        {
+          "if": {
+            "properties": {
+              "availability": {
+                "const": "absent"
+              }
+            },
+            "required": [
+              "availability"
+            ]
+          },
+          "then": {
+            "properties": {
+              "rows": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "BasetoolDefaultMountEditability": {
+      "additionalProperties": false,
+      "properties": {
+        "containsEncryptedSource": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "state": {
+          "const": "present"
+        },
+        "value": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/MountCounts"
+            }
+          ],
+          "properties": {
+            "byVehicle": {
+              "items": {
+                "allOf": [
+                  {
+                    "$ref": "#/$defs/VehicleMountCounts"
+                  }
+                ],
+                "unevaluatedProperties": false
+              },
+              "type": "array"
+            },
+            "vehicleRecordCount": {
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "vehicleRecordCount",
+            "byVehicle"
+          ],
+          "unevaluatedProperties": false
+        }
+      },
+      "required": [
+        "containsEncryptedSource",
+        "state",
+        "value"
+      ],
+      "type": "object"
+    },
+    "BasetoolJumpSourceDiagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "verifiedMissingContainerTargets"
+        },
+        "occurrences": {
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "occurrences"
+      ],
+      "type": "object"
+    },
+    "BasetoolMissionTitleDiagnostic": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "const": "verifiedMissingTemplateTarget"
+        },
+        "targetGuid": {
+          "additionalProperties": false,
+          "properties": {
+            "containsEncryptedSource": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "state": {
+              "const": "present"
+            },
+            "value": {
+              "$ref": "#/$defs/Guid"
+            }
+          },
+          "required": [
+            "containsEncryptedSource",
+            "state",
+            "value"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "kind",
+        "targetGuid"
+      ],
+      "type": "object"
+    },
+    "BuildSource": {
+      "description": "The Build of the Archive.",
+      "properties": {
+        "branch": {
+          "description": "The branch, e.g. `sc-alpha-4.4.0`.",
+          "type": "string"
+        },
+        "buildId": {
+          "description": "The `BuildId` of the build manifest.",
+          "type": "string"
+        },
+        "changeNumber": {
+          "description": "The Perforce change number the Build was made from.",
+          "type": "string"
+        },
+        "publicPatch": {
+          "description": "The public patch version, e.g. `4.7.2`, from the RSI Launcher log line with the same\nchange number; `null` when the log has none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "The version, e.g. `4.4.162.12345`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "branch",
+        "buildId",
+        "changeNumber",
+        "publicPatch",
+        "version"
+      ],
+      "type": "object"
+    },
+    "Guid": {
+      "description": "A GUID as canonical lower-case UUID text.",
+      "format": "uuid",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "type": "string"
+    },
+    "MissingVehicleSource": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/VehicleSourceKind"
+        },
+        "paths": {
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "paths"
+      ],
+      "type": "object"
+    },
+    "MountCounts": {
+      "description": "Mutually exclusive port-flag counts and the independent swap-only condition.",
+      "properties": {
+        "absentFlags": {
+          "description": "Mounts whose effective flags are absent.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "conflicting": {
+          "description": "Mounts whose flag list declares both editability words.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "editable": {
+          "description": "Mounts with an editable flag and no uneditable flag.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nullFlags": {
+          "description": "Mounts whose effective flags are explicitly null.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "presentUnmarked": {
+          "description": "Mounts with a present flag list containing neither editability word.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "swapOnly": {
+          "description": "Mounts carrying the additional swap-only condition.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "uneditable": {
+          "description": "Mounts with an uneditable flag and no editable flag.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unreadableFlags": {
+          "description": "Mounts whose flags are unreadable, invalid or unsupported.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "editable",
+        "uneditable",
+        "presentUnmarked",
+        "absentFlags",
+        "nullFlags",
+        "conflicting",
+        "unreadableFlags",
+        "swapOnly"
+      ],
+      "type": "object"
+    },
+    "ShipPledgeProductionStatus": {
+      "description": "The published production status of an admitted Store pledge.",
+      "type": "string",
+      "x-p4kx-vocabularyClass": "open",
+      "x-values": [
+        {
+          "description": "The Ship Matrix labels the pledge In Concept.",
+          "value": "in-concept"
+        }
+      ]
+    },
+    "ShipStorePledge": {
+      "description": "One reviewed Store pledge and its published production status.",
+      "properties": {
+        "manufacturerCode": {
+          "description": "The manufacturer code published by RSI.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "productionStatus": {
+          "$ref": "#/$defs/ShipPledgeProductionStatus",
+          "description": "The published non-flight-ready production status."
+        },
+        "rsiId": {
+          "description": "The positive RSI ship identifier.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "slug": {
+          "description": "The exact case-sensitive Store slug.",
+          "minLength": 1,
+          "type": "string"
+        },
+        "storeName": {
+          "description": "The short public Store name.",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "manufacturerCode",
+        "productionStatus",
+        "rsiId",
+        "slug",
+        "storeName"
+      ],
+      "type": "object"
+    },
+    "ShipStorePledgeScope": {
+      "description": "The review population described by a curated Store pledge snapshot.",
+      "enum": [
+        "reviewedCandidates"
+      ],
+      "type": "string",
+      "x-p4kx-vocabularyClass": "control"
+    },
+    "ShipStorePledgeSnapshot": {
+      "description": "The source identity and review scope of the bundled Store pledges.",
+      "properties": {
+        "captureDate": {
+          "description": "The date of the original population capture in YYYY-MM-DD form.",
+          "format": "date",
+          "type": "string"
+        },
+        "reviewedDate": {
+          "description": "The date on which the candidate review completed in YYYY-MM-DD form.",
+          "format": "date",
+          "type": "string"
+        },
+        "revision": {
+          "description": "The positive revision number of these curated rows.",
+          "format": "uint32",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "scope": {
+          "$ref": "#/$defs/ShipStorePledgeScope",
+          "description": "The population to which the review applies."
+        },
+        "source": {
+          "const": "https://robertsspaceindustries.com/ship-matrix/index",
+          "description": "The official source of the original manually captured population.",
+          "type": "string"
+        },
+        "sourceRevision": {
+          "description": "The SHA-256 digest of the original source capture, in lowercase hexadecimal.",
+          "pattern": "^[a-f0-9]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "captureDate",
+        "reviewedDate",
+        "revision",
+        "scope",
+        "source",
+        "sourceRevision"
+      ],
+      "type": "object"
+    },
+    "ShipStorePledges": {
+      "description": "The complete bundled section within its reviewed candidate scope.",
+      "properties": {
+        "rows": {
+          "description": "All admitted rows in strictly ascending RSI ship identifier order.",
+          "items": {
+            "$ref": "#/$defs/ShipStorePledge"
+          },
+          "type": "array"
+        },
+        "snapshot": {
+          "$ref": "#/$defs/ShipStorePledgeSnapshot",
+          "description": "Shared source identity and review scope for every row."
+        }
+      },
+      "required": [
+        "rows",
+        "snapshot"
+      ],
+      "type": "object"
+    },
+    "Source": {
+      "description": "Where a catalog came from.",
+      "properties": {
+        "archiveKey": {
+          "$ref": "#/$defs/ArchiveKeyState",
+          "description": "Whether the Archive key was there for the encrypted Entries the export read: `given`,\n`missing` (no key was set) or `wrong` (the key did not fit). Without a usable key the file\nis valid but incomplete: vehicle implementations, XML Loadouts, shop inventories and the\nlike are absent."
+        },
+        "archiveModified": {
+          "description": "The modification time of the Archive file, UTC in RFC 3339 form, `null` when unknown.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "archiveSize": {
+          "description": "The size of the Archive file in bytes.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "build": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuildSource"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Build from the Channel's build manifest, `null` when it is unknown."
+        },
+        "channel": {
+          "description": "The Channel: the name of the folder holding the Archive, `null` when there is none.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "encryptedEntriesUnread": {
+          "description": "How many distinct encrypted Entries the export asked for and could not read because the key\nwas missing or wrong; `0` when none was needed or all were read.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "exportedAt": {
+          "description": "When the catalog was written, UTC in RFC 3339 form.",
+          "type": "string"
+        },
+        "toolVersion": {
+          "description": "The version of P4KX that wrote the catalog.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "archiveKey",
+        "archiveModified",
+        "archiveSize",
+        "build",
+        "channel",
+        "encryptedEntriesUnread",
+        "exportedAt",
+        "toolVersion"
+      ],
+      "type": "object"
+    },
+    "SourceValueState": {
+      "description": "The interpretation state of one typed source value.",
+      "oneOf": [
+        {
+          "const": "present",
+          "description": "A value is present.",
+          "type": "string"
+        },
+        {
+          "const": "absent",
+          "description": "The field is absent.",
+          "type": "string"
+        },
+        {
+          "const": "null",
+          "description": "The source explicitly stores null.",
+          "type": "string"
+        },
+        {
+          "const": "unreadable",
+          "description": "The source value cannot be read.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported",
+          "description": "The concrete source shape is unsupported.",
+          "type": "string"
+        },
+        {
+          "const": "invalid",
+          "description": "The typed value is invalid.",
+          "type": "string"
+        }
+      ],
+      "x-p4kx-vocabularyClass": "control"
+    },
+    "VehicleMountCounts": {
+      "description": "Mount counts under one physical vehicle default Loadout.",
+      "properties": {
+        "absentFlags": {
+          "description": "Mounts whose effective flags are absent.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "conflicting": {
+          "description": "Mounts whose flag list declares both editability words.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "editable": {
+          "description": "Mounts with an editable flag and no uneditable flag.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "nullFlags": {
+          "description": "Mounts whose effective flags are explicitly null.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "presentUnmarked": {
+          "description": "Mounts with a present flag list containing neither editability word.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "swapOnly": {
+          "description": "Mounts carrying the additional swap-only condition.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "uneditable": {
+          "description": "Mounts with an uneditable flag and no editable flag.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unreadableFlags": {
+          "description": "Mounts whose flags are unreadable, invalid or unsupported.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "vehicleGuid": {
+          "$ref": "#/$defs/Guid",
+          "description": "Original vehicle Record GUID."
+        },
+        "vehicleRecordIndex": {
+          "description": "Original vehicle Record position.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "vehicleRecordIndex",
+        "vehicleGuid",
+        "editable",
+        "uneditable",
+        "presentUnmarked",
+        "absentFlags",
+        "nullFlags",
+        "conflicting",
+        "unreadableFlags",
+        "swapOnly"
+      ],
+      "type": "object"
+    },
+    "VehicleSourceKind": {
+      "enum": [
+        "vehicleImplementation",
+        "vehiclePatch"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Validates the versioned envelope, source metadata, required selected datasets, coverage shape, selected text containers, observed default mount counts and specified source diagnostics for Ships, Loadouts, Jump tables, Shop resolutions, Blueprint presentations, mission titles and their template-dependent contract fields. Other dataset row interiors follow the selected-field contract.",
+  "properties": {
+    "catalog": {
+      "additionalProperties": false,
+      "else": {
+        "not": {
+          "properties": {
+            "projections": {
+              "properties": {
+                "jumpConnections": {
+                  "required": [
+                    "diagnostic"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "placements": {
+            "properties": {
+              "jumpEndpoints": {
+                "required": [
+                  "diagnostic"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "properties": {
+        "completeness": {
+          "items": false,
+          "minItems": 65,
+          "prefixItems": [
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.attachableModifiers"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.blueprintTiers"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.cargoLoadingGlobals"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.clothing"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.craftingGlobal"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.durability"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.facilities"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.itemAttachmentConstraints"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.itemPorts"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.itemRadars"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.jumpPointConfigurations"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.missionBoards"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.quantumDrives"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.resourceComponents"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.shieldGenerators"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.shopCommodityGlobals"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.suitArmor"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.vehicleArmor"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "configurations.weaponActions"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "contractScenarios"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "declarations.blueprintRewardSources"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "declarations.resourceGroupMembers"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "declarations.shopInventoryResolution"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.ammoDefinitions"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.blueprintCategories"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.blueprintPools"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.blueprints"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.commodities"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.contractScopes"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.damageResistanceMacros"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.dismantleProcesses"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.factionReputations"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.factions"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.gameplayProperties"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.items"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.manufacturers"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.reputationContexts"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.reputationPerks"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.reputationScopes"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.reputationStandings"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.resourceGroups"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.resourceTypes"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.shopInventories"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.starmapAmenities"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.starmapObjects"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "definitions.starmapTypes"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "items"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "loadouts"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "shipAndVehicleRoots"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "paints"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "placements.facilityInstances"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "placements.jumpEndpoints"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "placements.starmapPlacements"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "boundStarmapObjects"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "projections.blueprintPoolWeights"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "projections.blueprintPresentation"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "projections.commodityPresentation"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "projections.contracts"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "projections.jumpConnections"
+                },
+                "rows": {
+                  "const": 0
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "projections.missionTitles"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "projections.resourceGroupParents"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "projections.shipBaseFacts"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "projections.weaponCombatBases"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "projections.weaponProjectileAmmoSelections"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "shipStoreSlugs"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "ships"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "path": {
+                  "const": "shops"
+                },
+                "rows": {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "selection": {
+                  "const": "all"
+                }
+              },
+              "required": [
+                "path",
+                "rows",
+                "selection"
+              ],
+              "type": "object"
+            }
+          ],
+          "type": "array"
+        },
+        "configurations": {
+          "additionalProperties": false,
+          "properties": {
+            "attachableModifiers": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "blueprintTiers": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "cargoLoadingGlobals": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "clothing": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "craftingGlobal": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "durability": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "facilities": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "itemAttachmentConstraints": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "itemPorts": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "itemRadars": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "jumpPointConfigurations": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "missionBoards": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "quantumDrives": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "resourceComponents": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "shieldGenerators": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "shopCommodityGlobals": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "suitArmor": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "vehicleArmor": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "weaponActions": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            }
+          },
+          "required": [
+            "attachableModifiers",
+            "blueprintTiers",
+            "cargoLoadingGlobals",
+            "clothing",
+            "craftingGlobal",
+            "durability",
+            "facilities",
+            "itemAttachmentConstraints",
+            "itemPorts",
+            "itemRadars",
+            "jumpPointConfigurations",
+            "missionBoards",
+            "quantumDrives",
+            "resourceComponents",
+            "shieldGenerators",
+            "shopCommodityGlobals",
+            "suitArmor",
+            "vehicleArmor",
+            "weaponActions"
+          ],
+          "type": "object"
+        },
+        "contractScenarios": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "declarations": {
+          "additionalProperties": false,
+          "properties": {
+            "blueprintRewardSources": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "resourceGroupMembers": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "shopInventoryResolution": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/BasetoolDatasetTable"
+                },
+                {
+                  "properties": {
+                    "rows": {
+                      "items": {
+                        "additionalProperties": false,
+                        "else": {
+                          "allOf": [
+                            {
+                              "if": {
+                                "properties": {
+                                  "shopKey": {
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "const": true
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "then": {
+                                "properties": {
+                                  "status": {
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "const": true
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            },
+                            {
+                              "if": {
+                                "properties": {
+                                  "status": {
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "const": false
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "then": {
+                                "properties": {
+                                  "shopKey": {
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "const": false
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          ],
+                          "not": {
+                            "required": [
+                              "diagnostic"
+                            ]
+                          }
+                        },
+                        "if": {
+                          "properties": {
+                            "status": {
+                              "properties": {
+                                "value": {
+                                  "const": "unscanned"
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "properties": {
+                          "diagnostic": {
+                            "const": "noObservedDeclaration"
+                          },
+                          "shopKey": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "containsEncryptedSource": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "const": "present"
+                              },
+                              "value": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "containsEncryptedSource",
+                              "state",
+                              "value"
+                            ],
+                            "type": "object"
+                          },
+                          "status": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "containsEncryptedSource": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "const": "present"
+                              },
+                              "value": {
+                                "allOf": [
+                                  {
+                                    "description": "Resolution of an offline inventory declaration against observed source Entries.",
+                                    "enum": [
+                                      "resolved",
+                                      "placeholder",
+                                      "ambiguous",
+                                      "missing",
+                                      "unreadable",
+                                      "emptySource",
+                                      "unscanned",
+                                      "noDeclaredFile"
+                                    ],
+                                    "type": "string",
+                                    "x-p4kx-vocabularyClass": "control"
+                                  }
+                                ],
+                                "not": {
+                                  "const": "unreadable"
+                                }
+                              }
+                            },
+                            "required": [
+                              "containsEncryptedSource",
+                              "state",
+                              "value"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "shopKey",
+                          "status"
+                        ],
+                        "then": {
+                          "else": {
+                            "properties": {
+                              "status": {
+                                "properties": {
+                                  "containsEncryptedSource": {
+                                    "const": null
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "if": {
+                            "properties": {
+                              "shopKey": {
+                                "properties": {
+                                  "containsEncryptedSource": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "required": [
+                            "diagnostic"
+                          ],
+                          "then": {
+                            "properties": {
+                              "status": {
+                                "properties": {
+                                  "containsEncryptedSource": {
+                                    "const": true
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "blueprintRewardSources",
+            "resourceGroupMembers",
+            "shopInventoryResolution"
+          ],
+          "type": "object"
+        },
+        "definitions": {
+          "additionalProperties": false,
+          "properties": {
+            "ammoDefinitions": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "blueprintCategories": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "blueprintPools": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "blueprints": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "commodities": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "contractScopes": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "damageResistanceMacros": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "dismantleProcesses": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "factionReputations": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "factions": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "gameplayProperties": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "items": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "manufacturers": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "reputationContexts": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "reputationPerks": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "reputationScopes": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "reputationStandings": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "resourceGroups": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "resourceTypes": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "shopInventories": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "starmapAmenities": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "starmapObjects": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "starmapTypes": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            }
+          },
+          "required": [
+            "ammoDefinitions",
+            "blueprintCategories",
+            "blueprintPools",
+            "blueprints",
+            "commodities",
+            "contractScopes",
+            "damageResistanceMacros",
+            "dismantleProcesses",
+            "factionReputations",
+            "factions",
+            "gameplayProperties",
+            "items",
+            "manufacturers",
+            "reputationContexts",
+            "reputationPerks",
+            "reputationScopes",
+            "reputationStandings",
+            "resourceGroups",
+            "resourceTypes",
+            "shopInventories",
+            "starmapAmenities",
+            "starmapObjects",
+            "starmapTypes"
+          ],
+          "type": "object"
+        },
+        "exportHealth": {
+          "additionalProperties": false,
+          "properties": {
+            "scope": {
+              "const": [
+                "completeness",
+                "configurations",
+                "configurations.attachableModifiers",
+                "configurations.blueprintTiers",
+                "configurations.cargoLoadingGlobals",
+                "configurations.clothing",
+                "configurations.craftingGlobal",
+                "configurations.durability",
+                "configurations.facilities",
+                "configurations.itemAttachmentConstraints",
+                "configurations.itemPorts",
+                "configurations.itemRadars",
+                "configurations.jumpPointConfigurations",
+                "configurations.missionBoards",
+                "configurations.quantumDrives",
+                "configurations.resourceComponents",
+                "configurations.shieldGenerators",
+                "configurations.shopCommodityGlobals",
+                "configurations.suitArmor",
+                "configurations.vehicleArmor",
+                "configurations.weaponActions",
+                "contractScenarios",
+                "declarations",
+                "declarations.blueprintRewardSources",
+                "declarations.resourceGroupMembers",
+                "declarations.shopInventoryResolution",
+                "definitions",
+                "definitions.ammoDefinitions",
+                "definitions.blueprintCategories",
+                "definitions.blueprintPools",
+                "definitions.blueprints",
+                "definitions.commodities",
+                "definitions.contractScopes",
+                "definitions.damageResistanceMacros",
+                "definitions.dismantleProcesses",
+                "definitions.factionReputations",
+                "definitions.factions",
+                "definitions.gameplayProperties",
+                "definitions.items",
+                "definitions.manufacturers",
+                "definitions.reputationContexts",
+                "definitions.reputationPerks",
+                "definitions.reputationScopes",
+                "definitions.reputationStandings",
+                "definitions.resourceGroups",
+                "definitions.resourceTypes",
+                "definitions.shopInventories",
+                "definitions.starmapAmenities",
+                "definitions.starmapObjects",
+                "definitions.starmapTypes",
+                "exportHealth",
+                "items",
+                "loadouts",
+                "paints",
+                "placements",
+                "placements.facilityInstances",
+                "placements.jumpEndpoints",
+                "placements.starmapPlacements",
+                "projections",
+                "projections.blueprintPoolWeights",
+                "projections.blueprintPresentation",
+                "projections.commodityPresentation",
+                "projections.contracts",
+                "projections.jumpConnections",
+                "projections.missionTitles",
+                "projections.resourceGroupParents",
+                "projections.shipBaseFacts",
+                "projections.weaponCombatBases",
+                "projections.weaponProjectileAmmoSelections",
+                "schemaVersion",
+                "shipStorePledges",
+                "shipStoreSlugs",
+                "ships",
+                "shops",
+                "source",
+                "texts"
+              ]
+            },
+            "status": {
+              "const": "complete"
+            }
+          },
+          "required": [
+            "scope",
+            "status"
+          ],
+          "type": "object"
+        },
+        "items": {
+          "items": {
+            "properties": {
+              "defaultMountEditability": {
+                "$ref": "#/$defs/BasetoolDefaultMountEditability"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "loadouts": {
+          "items": {
+            "properties": {
+              "portInventoryMissingSource": {
+                "$ref": "#/$defs/MissingVehicleSource"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "paints": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "placements": {
+          "additionalProperties": false,
+          "properties": {
+            "facilityInstances": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "jumpEndpoints": {
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/BasetoolDatasetTable"
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "availability": {
+                      "const": "unavailable"
+                    },
+                    "diagnostic": {
+                      "$ref": "#/$defs/BasetoolJumpSourceDiagnostic"
+                    },
+                    "rows": {
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "availability",
+                    "diagnostic",
+                    "rows"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "starmapPlacements": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            }
+          },
+          "required": [
+            "facilityInstances",
+            "jumpEndpoints",
+            "starmapPlacements"
+          ],
+          "type": "object"
+        },
+        "projections": {
+          "additionalProperties": false,
+          "properties": {
+            "blueprintPoolWeights": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "blueprintPresentation": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/BasetoolDatasetTable"
+                },
+                {
+                  "properties": {
+                    "rows": {
+                      "items": {
+                        "else": {
+                          "not": {
+                            "properties": {
+                              "producedItem": {
+                                "properties": {
+                                  "state": {
+                                    "const": "unreadable"
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "producedItem"
+                            ]
+                          }
+                        },
+                        "if": {
+                          "required": [
+                            "diagnostic"
+                          ]
+                        },
+                        "then": {
+                          "properties": {
+                            "diagnostic": {
+                              "$ref": "#/$defs/BasetoolBlueprintProductDiagnostic"
+                            },
+                            "dismantle": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "containsEncryptedSource": {
+                                  "type": "null"
+                                },
+                                "state": {
+                                  "const": "absent"
+                                },
+                                "value": {
+                                  "type": "null"
+                                }
+                              },
+                              "required": [
+                                "containsEncryptedSource",
+                                "state",
+                                "value"
+                              ],
+                              "type": "object"
+                            },
+                            "producedItem": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "containsEncryptedSource": {
+                                  "type": "null"
+                                },
+                                "state": {
+                                  "const": "unreadable"
+                                },
+                                "value": {
+                                  "type": "null"
+                                }
+                              },
+                              "required": [
+                                "containsEncryptedSource",
+                                "state",
+                                "value"
+                              ],
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "producedItem",
+                            "dismantle"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "commodityPresentation": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "contracts": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/BasetoolDatasetTable"
+                },
+                {
+                  "properties": {
+                    "rows": {
+                      "items": {
+                        "allOf": [
+                          {
+                            "else": {
+                              "not": {
+                                "properties": {
+                                  "title": {
+                                    "properties": {
+                                      "state": {
+                                        "const": "unreadable"
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "title"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "if": {
+                              "required": [
+                                "titleDiagnostic"
+                              ]
+                            },
+                            "then": {
+                              "properties": {
+                                "title": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "containsEncryptedSource": {
+                                      "enum": [
+                                        true,
+                                        null
+                                      ]
+                                    },
+                                    "state": {
+                                      "const": "unreadable"
+                                    },
+                                    "value": {
+                                      "type": "null"
+                                    }
+                                  },
+                                  "required": [
+                                    "containsEncryptedSource",
+                                    "state",
+                                    "value"
+                                  ],
+                                  "type": "object"
+                                },
+                                "titleDiagnostic": {
+                                  "$ref": "#/$defs/BasetoolMissionTitleDiagnostic"
+                                }
+                              },
+                              "required": [
+                                "title"
+                              ]
+                            }
+                          },
+                          {
+                            "properties": {
+                              "fieldOrigins": {
+                                "additionalProperties": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "containsEncryptedSource": {
+                                      "type": [
+                                        "boolean",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "containsEncryptedSource"
+                                  ],
+                                  "type": "object"
+                                },
+                                "propertyNames": {
+                                  "anyOf": [
+                                    {
+                                      "enum": [
+                                        "/handler",
+                                        "/handlerNotForRelease",
+                                        "/handlerWorkInProgress",
+                                        "/debugName",
+                                        "/notForRelease",
+                                        "/workInProgress",
+                                        "/templateGuid",
+                                        "/minStandingGuid",
+                                        "/maxStandingGuid",
+                                        "/standingRequirements"
+                                      ]
+                                    },
+                                    {
+                                      "pattern": "^/standingRequirements/(0|[1-9][0-9]*)/(level|exclude|includePrerequisiteWhenSharing|factionReputationGuid|scopeGuid|minStandingGuid|maxStandingGuid)$"
+                                    }
+                                  ]
+                                },
+                                "required": [
+                                  "/handler",
+                                  "/handlerNotForRelease",
+                                  "/handlerWorkInProgress",
+                                  "/debugName",
+                                  "/notForRelease",
+                                  "/workInProgress",
+                                  "/templateGuid",
+                                  "/minStandingGuid",
+                                  "/maxStandingGuid",
+                                  "/standingRequirements"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "fieldOrigins"
+                            ]
+                          },
+                          {
+                            "if": {
+                              "anyOf": [
+                                {
+                                  "properties": {
+                                    "canBeShared": {
+                                      "required": [
+                                        "diagnostic"
+                                      ],
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "canBeShared"
+                                  ],
+                                  "type": "object"
+                                },
+                                {
+                                  "properties": {
+                                    "illegal": {
+                                      "required": [
+                                        "diagnostic"
+                                      ],
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "illegal"
+                                  ],
+                                  "type": "object"
+                                }
+                              ]
+                            },
+                            "properties": {
+                              "canBeShared": {
+                                "else": {
+                                  "not": {
+                                    "anyOf": [
+                                      {
+                                        "properties": {
+                                          "value": {
+                                            "properties": {
+                                              "state": {
+                                                "const": "unreadable"
+                                              }
+                                            },
+                                            "required": [
+                                              "state"
+                                            ],
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "value"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      {
+                                        "properties": {
+                                          "layer": {
+                                            "properties": {
+                                              "state": {
+                                                "const": "unreadable"
+                                              }
+                                            },
+                                            "required": [
+                                              "state"
+                                            ],
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "layer"
+                                        ],
+                                        "type": "object"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "if": {
+                                  "required": [
+                                    "diagnostic"
+                                  ]
+                                },
+                                "then": {
+                                  "properties": {
+                                    "diagnostic": {
+                                      "$ref": "#/$defs/BasetoolMissionTitleDiagnostic"
+                                    },
+                                    "layer": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "containsEncryptedSource": {
+                                          "enum": [
+                                            true,
+                                            null
+                                          ]
+                                        },
+                                        "state": {
+                                          "const": "unreadable"
+                                        },
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "required": [
+                                        "containsEncryptedSource",
+                                        "state",
+                                        "value"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "value": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "containsEncryptedSource": {
+                                          "enum": [
+                                            true,
+                                            null
+                                          ]
+                                        },
+                                        "state": {
+                                          "const": "unreadable"
+                                        },
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "required": [
+                                        "containsEncryptedSource",
+                                        "state",
+                                        "value"
+                                      ],
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "value",
+                                    "layer"
+                                  ]
+                                },
+                                "type": "object"
+                              },
+                              "illegal": {
+                                "else": {
+                                  "not": {
+                                    "anyOf": [
+                                      {
+                                        "properties": {
+                                          "value": {
+                                            "properties": {
+                                              "state": {
+                                                "const": "unreadable"
+                                              }
+                                            },
+                                            "required": [
+                                              "state"
+                                            ],
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "value"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      {
+                                        "properties": {
+                                          "layer": {
+                                            "properties": {
+                                              "state": {
+                                                "const": "unreadable"
+                                              }
+                                            },
+                                            "required": [
+                                              "state"
+                                            ],
+                                            "type": "object"
+                                          }
+                                        },
+                                        "required": [
+                                          "layer"
+                                        ],
+                                        "type": "object"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "if": {
+                                  "required": [
+                                    "diagnostic"
+                                  ]
+                                },
+                                "then": {
+                                  "properties": {
+                                    "diagnostic": {
+                                      "$ref": "#/$defs/BasetoolMissionTitleDiagnostic"
+                                    },
+                                    "layer": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "containsEncryptedSource": {
+                                          "enum": [
+                                            true,
+                                            null
+                                          ]
+                                        },
+                                        "state": {
+                                          "const": "unreadable"
+                                        },
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "required": [
+                                        "containsEncryptedSource",
+                                        "state",
+                                        "value"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "value": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "containsEncryptedSource": {
+                                          "enum": [
+                                            true,
+                                            null
+                                          ]
+                                        },
+                                        "state": {
+                                          "const": "unreadable"
+                                        },
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      },
+                                      "required": [
+                                        "containsEncryptedSource",
+                                        "state",
+                                        "value"
+                                      ],
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "value",
+                                    "layer"
+                                  ]
+                                },
+                                "type": "object"
+                              }
+                            },
+                            "then": {
+                              "required": [
+                                "titleDiagnostic"
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "jumpConnections": {
+              "oneOf": [
+                {
+                  "const": {
+                    "availability": "absent",
+                    "rows": []
+                  }
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "availability": {
+                      "const": "unavailable"
+                    },
+                    "diagnostic": {
+                      "$ref": "#/$defs/BasetoolJumpSourceDiagnostic"
+                    },
+                    "rows": {
+                      "const": []
+                    }
+                  },
+                  "required": [
+                    "availability",
+                    "diagnostic",
+                    "rows"
+                  ],
+                  "type": "object"
+                }
+              ]
+            },
+            "missionTitles": {
+              "allOf": [
+                {
+                  "$ref": "#/$defs/BasetoolDatasetTable"
+                },
+                {
+                  "properties": {
+                    "rows": {
+                      "items": {
+                        "else": {
+                          "not": {
+                            "properties": {
+                              "title": {
+                                "properties": {
+                                  "key": {
+                                    "properties": {
+                                      "state": {
+                                        "const": "unreadable"
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ],
+                                    "type": "object"
+                                  }
+                                },
+                                "required": [
+                                  "key"
+                                ],
+                                "type": "object"
+                              }
+                            },
+                            "required": [
+                              "title"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "if": {
+                          "required": [
+                            "titleDiagnostic"
+                          ]
+                        },
+                        "then": {
+                          "properties": {
+                            "title": {
+                              "properties": {
+                                "key": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "containsEncryptedSource": {
+                                      "enum": [
+                                        true,
+                                        null
+                                      ]
+                                    },
+                                    "state": {
+                                      "const": "unreadable"
+                                    },
+                                    "value": {
+                                      "type": "null"
+                                    }
+                                  },
+                                  "required": [
+                                    "containsEncryptedSource",
+                                    "state",
+                                    "value"
+                                  ],
+                                  "type": "object"
+                                },
+                                "translations": {
+                                  "maxProperties": 0,
+                                  "type": "object"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "translations"
+                              ],
+                              "type": "object"
+                            },
+                            "titleDiagnostic": {
+                              "$ref": "#/$defs/BasetoolMissionTitleDiagnostic"
+                            }
+                          },
+                          "required": [
+                            "title"
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            "resourceGroupParents": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "shipBaseFacts": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "weaponCombatBases": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            },
+            "weaponProjectileAmmoSelections": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
+            }
+          },
+          "required": [
+            "blueprintPoolWeights",
+            "blueprintPresentation",
+            "commodityPresentation",
+            "contracts",
+            "jumpConnections",
+            "missionTitles",
+            "resourceGroupParents",
+            "shipBaseFacts",
+            "weaponCombatBases",
+            "weaponProjectileAmmoSelections"
+          ],
+          "type": "object"
+        },
+        "schemaVersion": {
+          "const": 3
+        },
+        "shipStorePledges": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/ShipStorePledges"
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        "shipStoreSlugs": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "ships": {
+          "items": {
+            "properties": {
+              "hullHealth": {
+                "if": {
+                  "required": [
+                    "missingSource"
+                  ],
+                  "type": "object"
+                },
+                "then": {
+                  "properties": {
+                    "missingSource": {
+                      "$ref": "#/$defs/MissingVehicleSource"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "value",
+                    "containsEncryptedSource"
+                  ]
+                }
+              },
+              "mass": {
+                "if": {
+                  "required": [
+                    "missingSource"
+                  ],
+                  "type": "object"
+                },
+                "then": {
+                  "properties": {
+                    "missingSource": {
+                      "$ref": "#/$defs/MissingVehicleSource"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "value",
+                    "containsEncryptedSource"
+                  ]
+                }
+              },
+              "massBasis": {
+                "if": {
+                  "required": [
+                    "missingSource"
+                  ],
+                  "type": "object"
+                },
+                "then": {
+                  "properties": {
+                    "missingSource": {
+                      "$ref": "#/$defs/MissingVehicleSource"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "value",
+                    "containsEncryptedSource"
+                  ]
+                }
+              },
+              "vehicleKind": {
+                "if": {
+                  "required": [
+                    "missingSource"
+                  ],
+                  "type": "object"
+                },
+                "then": {
+                  "properties": {
+                    "missingSource": {
+                      "$ref": "#/$defs/MissingVehicleSource"
+                    }
+                  },
+                  "required": [
+                    "state",
+                    "value",
+                    "containsEncryptedSource"
+                  ]
+                }
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "shops": {
+          "items": {
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "source": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/Source"
+            }
+          ],
+          "unevaluatedProperties": false
+        },
+        "texts": {
+          "additionalProperties": false,
+          "properties": {
+            "gameTexts": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "const": "present"
+                      },
+                      "value": {
+                        "type": "string",
+                        "x-gameText": true
+                      }
+                    },
+                    "required": [
+                      "containsEncryptedSource",
+                      "state",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "key": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "const": "present"
+                      },
+                      "value": {
+                        "type": "string",
+                        "x-gameText": true
+                      }
+                    },
+                    "required": [
+                      "containsEncryptedSource",
+                      "state",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "translations": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "const": "present"
+                      },
+                      "value": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "de": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "displayText": {
+                                "allOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
+                                      },
+                                      "state": {
+                                        "$ref": "#/$defs/SourceValueState"
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "x-gameText": true
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "containsEncryptedSource",
+                                      "state",
+                                      "value"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "else": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "if": {
+                                      "properties": {
+                                        "state": {
+                                          "const": "present"
+                                        }
+                                      }
+                                    },
+                                    "then": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "sourceText": {
+                                "allOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
+                                      },
+                                      "state": {
+                                        "$ref": "#/$defs/SourceValueState"
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "x-gameText": true
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "containsEncryptedSource",
+                                      "state",
+                                      "value"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "else": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "if": {
+                                      "properties": {
+                                        "state": {
+                                          "const": "present"
+                                        }
+                                      }
+                                    },
+                                    "then": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "displayText",
+                              "sourceText"
+                            ],
+                            "type": "object"
+                          },
+                          "en": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "displayText": {
+                                "allOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
+                                      },
+                                      "state": {
+                                        "$ref": "#/$defs/SourceValueState"
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "x-gameText": true
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "containsEncryptedSource",
+                                      "state",
+                                      "value"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "else": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "if": {
+                                      "properties": {
+                                        "state": {
+                                          "const": "present"
+                                        }
+                                      }
+                                    },
+                                    "then": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "sourceText": {
+                                "allOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
+                                      },
+                                      "state": {
+                                        "$ref": "#/$defs/SourceValueState"
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "x-gameText": true
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "containsEncryptedSource",
+                                      "state",
+                                      "value"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "else": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "if": {
+                                      "properties": {
+                                        "state": {
+                                          "const": "present"
+                                        }
+                                      }
+                                    },
+                                    "then": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "displayText",
+                              "sourceText"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "containsEncryptedSource",
+                      "state",
+                      "value"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "id",
+                  "key",
+                  "translations"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "publicNames": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "const": "present"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "containsEncryptedSource",
+                      "state",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "key": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "const": "present"
+                      },
+                      "value": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "containsEncryptedSource",
+                      "state",
+                      "value"
+                    ],
+                    "type": "object"
+                  },
+                  "translations": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "const": "present"
+                      },
+                      "value": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "de": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "displayText": {
+                                "allOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
+                                      },
+                                      "state": {
+                                        "$ref": "#/$defs/SourceValueState"
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "containsEncryptedSource",
+                                      "state",
+                                      "value"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "else": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "if": {
+                                      "properties": {
+                                        "state": {
+                                          "const": "present"
+                                        }
+                                      }
+                                    },
+                                    "then": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "sourceText": {
+                                "allOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
+                                      },
+                                      "state": {
+                                        "$ref": "#/$defs/SourceValueState"
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "containsEncryptedSource",
+                                      "state",
+                                      "value"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "else": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "if": {
+                                      "properties": {
+                                        "state": {
+                                          "const": "present"
+                                        }
+                                      }
+                                    },
+                                    "then": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "displayText",
+                              "sourceText"
+                            ],
+                            "type": "object"
+                          },
+                          "en": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "displayText": {
+                                "allOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
+                                      },
+                                      "state": {
+                                        "$ref": "#/$defs/SourceValueState"
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "containsEncryptedSource",
+                                      "state",
+                                      "value"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "else": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "if": {
+                                      "properties": {
+                                        "state": {
+                                          "const": "present"
+                                        }
+                                      }
+                                    },
+                                    "then": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "sourceText": {
+                                "allOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "containsEncryptedSource": {
+                                        "type": [
+                                          "boolean",
+                                          "null"
+                                        ]
+                                      },
+                                      "state": {
+                                        "$ref": "#/$defs/SourceValueState"
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "containsEncryptedSource",
+                                      "state",
+                                      "value"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "else": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "if": {
+                                      "properties": {
+                                        "state": {
+                                          "const": "present"
+                                        }
+                                      }
+                                    },
+                                    "then": {
+                                      "properties": {
+                                        "value": {
+                                          "type": "string"
+                                        }
+                                      }
+                                    }
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "displayText",
+                              "sourceText"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "containsEncryptedSource",
+                      "state",
+                      "value"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "id",
+                  "key",
+                  "translations"
+                ],
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "gameTexts",
+            "publicNames"
+          ],
+          "type": "object"
+        }
+      },
+      "required": [
+        "completeness",
+        "configurations",
+        "contractScenarios",
+        "declarations",
+        "definitions",
+        "exportHealth",
+        "items",
+        "loadouts",
+        "paints",
+        "placements",
+        "projections",
+        "schemaVersion",
+        "shipStorePledges",
+        "shipStoreSlugs",
+        "ships",
+        "shops",
+        "source",
+        "texts"
+      ],
+      "then": {
+        "properties": {
+          "projections": {
+            "properties": {
+              "jumpConnections": {
+                "required": [
+                  "diagnostic"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "type": "object"
+    },
+    "format": {
+      "const": "p4kx-basetool-catalog"
+    },
+    "formatVersion": {
+      "const": 1
+    }
+  },
+  "required": [
+    "format",
+    "formatVersion",
+    "catalog"
+  ],
+  "title": "P4KX reduced Basetool Catalog structure",
+  "type": "object"
+}

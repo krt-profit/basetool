@@ -137,7 +137,7 @@ public final class P4kImportContext {
   /**
    * The run's claim on a manufacturer name (REQ-P4K-021).
    *
-   * @param rowId the row holding the name, {@code null} for a preview's seed, which creates no row
+   * @param rowId the row holding the name, {@code null} for a preview's seed, which saves no row
    */
   public record NameClaim(@Nullable UUID rowId) {}
 
@@ -508,17 +508,17 @@ public final class P4kImportContext {
   }
 
   /**
-   * Indexes a matched manufacturer for the items and ships of the run.
+   * Indexes a matched or created manufacturer for the items and ships of the run.
    *
    * @param guid the manufacturer's GUID
-   * @param manufacturer the manufacturer
+   * @param manufacturer the manufacturer; a preview's created one is not saved and has no id
    */
   public void indexManufacturer(@NotNull UUID guid, @NotNull Manufacturer manufacturer) {
     manufacturerByGuid.put(guid, manufacturer);
   }
 
   /**
-   * Returns a manufacturer the run matched.
+   * Returns a manufacturer the run matched or created.
    *
    * @param guid the manufacturer's GUID text, or {@code null}
    * @return the manufacturer, or {@code null}

@@ -69,7 +69,8 @@ interface CatalogueItemReassignmentRepository extends Repository<GameItem, UUID>
   int ingredients(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
 
   /**
-   * Repoints the loadout ports that hold the retired item by default (REQ-P4K-040).
+   * Repoints the loadout ports that hold the retired item by default and removes the digests of
+   * their trees, so the next APPLY rewrites them (REQ-P4K-040).
    *
    * @param retiredId retired catalogue item
    * @param survivorId canonical catalogue item
@@ -79,6 +80,11 @@ interface CatalogueItemReassignmentRepository extends Repository<GameItem, UUID>
   @Query(
       value =
           """
+          WITH stale_digest AS (
+            DELETE FROM ship_type_loadout_digest
+            WHERE ship_type_id IN
+              (SELECT held.ship_type_id FROM ship_type_loadout_port held
+               WHERE held.game_item_id = :retiredId))
           UPDATE ship_type_loadout_port SET game_item_id = :survivorId
           WHERE game_item_id = :retiredId
           """,

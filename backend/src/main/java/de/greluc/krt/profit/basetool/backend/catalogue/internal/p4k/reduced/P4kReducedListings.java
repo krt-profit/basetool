@@ -1,0 +1,170 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPaintDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Function;
+import org.jetbrains.annotations.NotNull;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Reads the kinds that need no join: {@code definitions.manufacturers}, {@code shops}, {@code
+ * paints} and {@code shipStoreSlugs}.
+ */
+final class P4kReducedListings {
+
+  /** The manufacturers. */
+  static final String MANUFACTURERS = "definitions.manufacturers";
+
+  /** The shops. */
+  static final String SHOPS = "shops";
+
+  /** The paints with the ships they fit. */
+  static final String PAINTS = "paints";
+
+  /** The RSI store slugs of the ships. */
+  static final String STORE_SLUGS = "shipStoreSlugs";
+
+  /** The datasets this part reads. */
+  static final Set<String> PATHS = Set.of(MANUFACTURERS, SHOPS, PAINTS, STORE_SLUGS);
+
+  private final List<Function<P4kReducedTexts, P4kManufacturerDto>> manufacturers =
+      new ArrayList<>();
+  private final List<P4kShopDto> shops = new ArrayList<>();
+  private final List<P4kPaintDto> paints = new ArrayList<>();
+  private final List<P4kShipStoreSlug> storeSlugs = new ArrayList<>();
+
+  /**
+   * Takes one row.
+   *
+   * @param path one of {@link #PATHS}
+   * @param row the row
+   */
+  void accept(@NotNull String path, @NotNull JsonNode row) {
+    switch (path) {
+      case MANUFACTURERS -> manufacturers.add(manufacturer(row));
+      case SHOPS -> shops.add(shop(row));
+      case PAINTS ->
+          paints.add(
+              new P4kPaintDto(
+                  P4kReducedCells.text(row.get("itemGuid")),
+                  P4kReducedCells.texts(row.get("shipGuids"))));
+      case STORE_SLUGS ->
+          storeSlugs.add(
+              new P4kShipStoreSlug(
+                  P4kReducedCells.text(row.get("slug")),
+                  P4kReducedCells.text(row.get("className")),
+                  P4kReducedCells.text(row.get("shipGuid")),
+                  P4kReducedCells.bool(row.get("retired"))));
+      default -> throw new IllegalArgumentException("Not a listing dataset: " + path);
+    }
+  }
+
+  /**
+   * Builds the manufacturers in catalogue order.
+   *
+   * @param texts the text tables
+   * @return the manufacturers
+   */
+  @NotNull
+  List<P4kManufacturerDto> manufacturers(@NotNull P4kReducedTexts texts) {
+    return manufacturers.stream().map(manufacturer -> manufacturer.apply(texts)).toList();
+  }
+
+  /**
+   * Returns the shops in catalogue order.
+   *
+   * @return the shops
+   */
+  @NotNull
+  List<P4kShopDto> shops() {
+    return List.copyOf(shops);
+  }
+
+  /**
+   * Returns the paints in catalogue order.
+   *
+   * @return the paints
+   */
+  @NotNull
+  List<P4kPaintDto> paints() {
+    return List.copyOf(paints);
+  }
+
+  /**
+   * Returns the store slugs in catalogue order.
+   *
+   * @return the store slugs
+   */
+  @NotNull
+  List<P4kShipStoreSlug> storeSlugs() {
+    return List.copyOf(storeSlugs);
+  }
+
+  /**
+   * Reads a manufacturer row, its texts resolved later.
+   *
+   * @param row the row
+   * @return the manufacturer once the texts are known
+   */
+  @NotNull
+  private static Function<P4kReducedTexts, P4kManufacturerDto> manufacturer(@NotNull JsonNode row) {
+    String guid = P4kReducedCells.text(row.get("guid"));
+    String className = P4kReducedCells.text(row.get("className"));
+    String recordPath = P4kReducedCells.text(row.get("recordPath"));
+    String code = P4kReducedCells.text(row.get("code"));
+    JsonNode localization = P4kReducedCells.value(row.get("localization"));
+    String nameId = P4kReducedCells.text(localization.get("name"));
+    String descriptionId = P4kReducedCells.text(localization.get("description"));
+    return texts ->
+        new P4kManufacturerDto(
+            guid, className, recordPath, texts.resolve(nameId), texts.resolve(descriptionId), code);
+  }
+
+  /**
+   * Reads a shop row.
+   *
+   * @param row the row
+   * @return the shop
+   */
+  @NotNull
+  private static P4kShopDto shop(@NotNull JsonNode row) {
+    return new P4kShopDto(
+        P4kReducedCells.text(row.get("key")),
+        P4kReducedCells.text(row.get("entityGuid")),
+        P4kReducedCells.text(row.get("system")),
+        P4kReducedCells.text(row.get("entityName")),
+        P4kReducedCells.text(row.get("registryName")),
+        P4kReducedCells.text(row.get("location")),
+        P4kReducedCells.link(row.get("starmapObjectGuid")),
+        P4kReducedCells.text(row.get("kind")),
+        P4kReducedCells.text(row.get("brand")),
+        P4kReducedCells.bool(row.get("commodityExchange")),
+        P4kReducedCells.text(row.get("inventory")),
+        P4kReducedCells.texts(row.get("itemGuids")),
+        P4kReducedCells.texts(row.get("containers")));
+  }
+}

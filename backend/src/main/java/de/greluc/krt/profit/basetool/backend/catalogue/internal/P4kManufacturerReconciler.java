@@ -223,8 +223,9 @@ public class P4kManufacturerReconciler {
   /**
    * Creates the held unmatched manufacturer an item or ship the run seeds references, on first use
    * (REQ-P4K-021), and indexes it so {@link P4kImportContext#manufacturer} returns it; a preview
-   * only reports the creation. A reference to a held sibling creates its brand, and the brand's
-   * held siblings resolve to the new row (REQ-P4K-058). A matched or unknown GUID changes nothing.
+   * builds the same row without saving it, so the later items and ships of its run resolve the
+   * brand as the APPLY's do. A reference to a held sibling creates its brand, and the brand's held
+   * siblings resolve to the new row (REQ-P4K-058). A matched or unknown GUID changes nothing.
    *
    * @param guid the referenced manufacturer GUID text, or {@code null}
    * @param context the run
@@ -248,10 +249,6 @@ public class P4kManufacturerReconciler {
     }
     context.getReport().added(P4kKind.MANUFACTURER, held);
     reportSiblings(brand, context.getReport()::covered);
-    if (!context.isApply()) {
-      context.claimManufacturerName(name, null);
-      return;
-    }
     Manufacturer row = new Manufacturer();
     row.setName(name);
     String code = stripped(held.code());
@@ -261,11 +258,11 @@ public class P4kManufacturerReconciler {
     row.setDescriptionDe(
         StringNormalization.blankToNull(P4kLocalisedText.deOf(held.description())));
     context.stamp(P4kKind.MANUFACTURER, held, row, parsed);
-    Manufacturer saved = manufacturerRepository.save(row);
-    context.claimManufacturerName(name, saved.getId());
-    context.manufacturerRows().add(saved);
-    context.indexManufacturer(parsed, saved);
-    brand.siblings().forEach(sibling -> context.indexManufacturer(sibling.guid(), saved));
+    Manufacturer created = context.isApply() ? manufacturerRepository.save(row) : row;
+    context.claimManufacturerName(name, created.getId());
+    context.manufacturerRows().add(created);
+    context.indexManufacturer(parsed, created);
+    brand.siblings().forEach(sibling -> context.indexManufacturer(sibling.guid(), created));
   }
 
   /**

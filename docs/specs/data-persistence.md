@@ -371,6 +371,18 @@ written reason; it is empty.
 uncovered foreign key, its canary proves it reads the schema (more than a hundred foreign keys,
 `ship.owner_id` among them), and one `V245` index per shape is pinned by name and definition.
 
+**An index must be reachable from the predicate.** An `OR` across arms that need different
+indexes, or a cast on the indexed column, locks every index out. The restore path's
+quantity-evidence lookup (`InventoryRestoreQueries.findQuantityEvidenceRowIds`) is therefore a
+`UNION` of two arms. The first probes `idx_inventory_item_quantity_provenance` with one `@>` per
+wanted origin or journal reference. The second is a primary-key lookup for an empty-provenance row
+named by its own id, and an origin that is no UUID matches no row.
+
+**Acceptance** (`InventoryQuantityEvidenceLookupIntegrationTest`): with sequential scans off, the
+GIN index serves the origin and journal-reference arms, and the empty-row arm reads exactly one
+primary-key entry per wanted part. The lookup returns overlapping intervals only, keeps an empty
+row within its stored amount, and returns each id once, ordered by id.
+
 ### REQ-DATA-007 — Slow-changing global catalogues are served from the frontend per-domain caches
 
 A backend list that is **global** (no per-principal variance) and **slow-changing** is fetched through
@@ -1109,6 +1121,9 @@ The application database is **81 MB** with a **99.984 %** buffer cache hit ratio
 `shared_buffers`. It is resident in memory in its entirety. Every query is CPU work and none of it
 is I/O, and that single fact decides the server's tuning: storage-shaped settings are close to
 irrelevant here, while anything that adds CPU per query is paid in full, on every request.
+`PostgresDatabaseOutgrowsSharedBuffers` warns when the database passes 80 % of `shared_buffers`, and
+`PostgresTableSeqScanHeavy` when a table needs the index its size has so far made unnecessary
+(REQ-OBS-026).
 
 Three settings shipped at values that contradicted that, and are set explicitly on the `db-backend`
 `command:` line in `docker-compose.yml` — which `scripts/generate-quadlet.py` carries into the `Exec=`
@@ -1221,7 +1236,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `identity` | 9 | `app_user`, `deletion_request`, `erased_account`, `member_home_location`, `role`, `role_permissions`, `terms_acceptance`, `user_approval_event`, `user_roles` |
 | `audit` | 1 | `audit_event` |
 | `notification` | 5 | `notification`, `notification_cause_receipt`, `notification_mute`, `notification_rule`, `notification_rule_selector` |
-| `catalogue` | 66 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `frequency_type`, `game_item`, `game_item_price`, `game_item_redirect`, `game_item_stat`, `job_type`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `outpost`, `p4k_concept_mark_pending`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `ship_type`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `terminal`, `uex_category` |
+| `catalogue` | 67 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `frequency_type`, `game_item`, `game_item_price`, `game_item_redirect`, `game_item_stat`, `job_type`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `outpost`, `p4k_concept_mark_pending`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `ship_type`, `ship_type_loadout_digest`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `terminal`, `uex_category` |
 | `orgunit` | 3 | `kommando_group`, `org_unit`, `org_unit_membership` |
 | `scope` | 1 | `member_active_org_unit` |
 | `admin` | 1 | `system_setting` |
