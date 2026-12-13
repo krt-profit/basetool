@@ -724,7 +724,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "Visible starmap objects whose player storage the game registers and that carry no storage place, no city or station link and no dismissal; an admin confirms or dismisses each on /admin/starmap. REQ-P4K-085, REQ-OBS-022.",
+      "description": "Visible starmap objects whose player storage the game registers and that carry no storage place, no city or station link and no dismissal; an admin confirms or dismisses each on /admin/starmap. REQ-P4K-086, REQ-OBS-022.",
       "id": 27,
       "title": "Open storage-place proposals",
       "type": "stat",

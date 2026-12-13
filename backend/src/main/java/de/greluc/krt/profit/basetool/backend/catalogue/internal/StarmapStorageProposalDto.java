@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * A storage place the game's player storage proposes on a visible starmap object (REQ-P4K-085). The
+ * A storage place the game's player storage proposes on a visible starmap object (REQ-P4K-086). The
  * names are game texts and reach admins only.
  *
  * @param id the object

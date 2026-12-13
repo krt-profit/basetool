@@ -101,11 +101,11 @@ final class P4kManufacturerFamilies {
                           .thenComparing(r -> fold(r.className())))
                   .orElseThrow();
       UUID primaryGuid = Objects.requireNonNull(primary.parsedGuid());
-      String code = fold(primary.code());
+      String code = fold(primary.code().value());
       List<UUID> family = new ArrayList<>();
       for (P4kManufacturerDto record : shared) {
         UUID guid = Objects.requireNonNull(record.parsedGuid());
-        String own = fold(record.code());
+        String own = fold(record.code().value());
         if (own.isEmpty() || own.equals(code)) {
           primaries.put(guid, primaryGuid);
           family.add(guid);

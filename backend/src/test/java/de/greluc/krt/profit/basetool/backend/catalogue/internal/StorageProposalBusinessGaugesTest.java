@@ -30,7 +30,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * {@code basetool_catalogue_storage_place_proposals_open} counts the open storage-place proposals,
- * untagged (REQ-P4K-085, REQ-OBS-022).
+ * untagged (REQ-P4K-086, REQ-OBS-022).
  */
 class StorageProposalBusinessGaugesTest {
 

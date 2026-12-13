@@ -219,7 +219,7 @@ public class P4kStarmapLinker {
 
     @Override
     public @NotNull P4kLocalisedText name() {
-      return new P4kLocalisedText(null, row.name(), null);
+      return P4kLocalisedText.unattested(null, row.name(), null);
     }
   }
 }

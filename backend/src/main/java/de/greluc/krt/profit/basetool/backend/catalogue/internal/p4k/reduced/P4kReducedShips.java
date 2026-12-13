@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -55,9 +56,9 @@ final class P4kReducedShips {
    * The cargo facts of one ship.
    *
    * @param scu the cargo capacity in SCU
-   * @param gridsWithIssue the cargo grids the producer could not read
+   * @param complete whether the producer states the cargo total complete
    */
-  private record Cargo(@Nullable Double scu, @Nullable Integer gridsWithIssue) {}
+  private record Cargo(@Nullable Double scu, @Nullable Boolean complete) {}
 
   /**
    * What a ship row needs once every dataset is read.
@@ -82,17 +83,17 @@ final class P4kReducedShips {
             guid,
             new Cargo(
                 P4kReducedCells.number(facts.get("scu")),
-                P4kReducedCells.integer(facts.get("gridsWithIssue"))));
+                P4kReducedCells.bool(facts.get("scuComplete"))));
       }
       return;
     }
     String guid = P4kReducedCells.text(row.get("guid"));
     String className = P4kReducedCells.text(row.get("className"));
     String recordPath = P4kReducedCells.text(row.get("recordPath"));
-    String nameId = P4kReducedCells.text(row.get("name"));
-    String descriptionId = P4kReducedCells.text(row.get("description"));
-    String roleId = P4kReducedCells.text(row.get("role"));
-    String careerId = P4kReducedCells.text(row.get("career"));
+    P4kSourced<String> nameId = P4kReducedCells.sourcedText(row.get("name"));
+    P4kSourced<String> descriptionId = P4kReducedCells.sourcedText(row.get("description"));
+    P4kSourced<String> roleId = P4kReducedCells.sourcedText(row.get("role"));
+    P4kSourced<String> careerId = P4kReducedCells.sourcedText(row.get("career"));
     String manufacturerGuid =
         P4kReducedCells.link(P4kReducedCells.field(row.get("vehicleManufacturer"), "manufacturer"));
     String playability = P4kReducedCells.text(row.get("playability"));
@@ -122,7 +123,7 @@ final class P4kReducedShips {
           size,
           vehicleKind,
           facts == null ? null : facts.scu(),
-          facts == null ? null : facts.gridsWithIssue(),
+          facts == null ? null : facts.complete(),
           insurance);
     });
   }

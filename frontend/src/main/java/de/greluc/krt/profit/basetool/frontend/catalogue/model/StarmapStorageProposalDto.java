@@ -26,7 +26,7 @@ import java.util.UUID;
 
 /**
  * Frontend mirror of the backend {@code StarmapStorageProposalDto}: a storage place the game's
- * player storage proposes on a visible starmap object (REQ-P4K-085).
+ * player storage proposes on a visible starmap object (REQ-P4K-086).
  *
  * @param id the object
  * @param guid the object's P4K GUID

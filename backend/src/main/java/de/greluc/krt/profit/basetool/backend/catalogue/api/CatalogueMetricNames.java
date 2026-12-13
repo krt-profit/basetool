@@ -70,7 +70,7 @@ public final class CatalogueMetricNames {
 
   /**
    * Untagged gauge {@code basetool_catalogue_storage_place_proposals_open}: the storage-place
-   * proposals no admin has confirmed or dismissed yet (REQ-P4K-085).
+   * proposals no admin has confirmed or dismissed yet (REQ-P4K-086).
    */
   public static final String CATALOGUE_STORAGE_PLACE_PROPOSALS_OPEN =
       "basetool.catalogue.storage.place.proposals.open";

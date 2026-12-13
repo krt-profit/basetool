@@ -37,14 +37,11 @@ import org.springframework.transaction.annotation.Transactional;
  * An APPLY of the reduced catalogue mirrors the player storage registrations onto the starmap
  * objects, reports a changed one, and keeps them when the catalogue does not state them completely;
  * the admin list shows them (REQ-P4K-083), and a registration proposes a storage place for as long
- * as it lasts (REQ-P4K-085).
+ * as it lasts (REQ-P4K-086).
  */
 @SpringBootTest
 @Transactional
 class P4kStorageRegistrationImportTest {
-
-  /** The version-2 export of the reduced fixture's records, which states no registrations. */
-  private static final String VERSION_2 = "/p4k/catalogue-v2-live-pair-trimmed.json";
 
   /** The dataset of the registrations. */
   private static final String INVENTORIES = "placements.locationInventories";
@@ -150,7 +147,7 @@ class P4kStorageRegistrationImportTest {
   }
 
   @Test
-  void aRestrictedSelectionOrAVersion2Apply_keepsTheRegistration() {
+  void aRestrictedSelectionApply_keepsTheRegistration() {
     runs.apply(registered(), true);
 
     runs.apply(
@@ -158,7 +155,6 @@ class P4kStorageRegistrationImportTest {
             P4kTestCatalogues.withSelection(
                 P4kTestCatalogues.reducedTree(), INVENTORIES, "explicit")),
         true);
-    runs.apply(P4kTestCatalogues.resourceBytes(VERSION_2), true);
 
     assertRegistered(object(P4kStorageRows.REST_STOP), object(P4kStorageRows.PYRO_STAR));
   }

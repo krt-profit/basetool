@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,5 +28,4 @@ import org.jetbrains.annotations.Nullable;
  * @param itemGuid the GUID of the paint's entry in {@code items}
  * @param shipGuids the GUIDs of the ships the paint fits; empty or {@code null} when it fits none
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kPaintDto(@Nullable String itemGuid, @Nullable List<String> shipGuids) {}

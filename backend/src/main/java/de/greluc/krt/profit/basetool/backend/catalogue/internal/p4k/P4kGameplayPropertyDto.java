@@ -19,17 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code gameplayProperties} in catalogue version 2, the stat a blueprint modifier's
- * {@code propertyGuid} names.
+ * A gameplay property of the catalogue, the stat a blueprint modifier's {@code propertyGuid} names.
  *
  * @param guid the Record GUID
  * @param className the Record name, e.g. {@code GPP_Weapon_Damage}
  * @param name the localised stat name; {@code en} and {@code de} are {@code null} for a placeholder
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kGameplayPropertyDto(
     @Nullable String guid, @Nullable String className, @Nullable P4kLocalisedText name) {}

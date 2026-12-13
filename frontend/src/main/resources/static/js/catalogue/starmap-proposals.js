@@ -65,7 +65,7 @@ let proposalSeams = null;
 
 /**
  * Renders one proposal row: the object, its registration with the objects whose storage it holds,
- * and the actions to create the place or dismiss the proposal (REQ-P4K-085).
+ * and the actions to create the place or dismiss the proposal (REQ-P4K-086).
  *
  * @param {StarmapProposal} p the proposal
  * @returns {KrtHtml} the row markup

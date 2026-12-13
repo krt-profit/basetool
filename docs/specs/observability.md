@@ -4668,7 +4668,7 @@ alerts never carry `source="P4K"`.
   no alert: a hide is an admin decision, audited one event per change.
 - **Storage-place proposals.** `basetool_catalogue_storage_place_proposals_open` (untagged,
   `StorageProposalBusinessGauges`) counts the open storage-place proposals of the admin starmap
-  page (REQ-P4K-085), read on every sample; the dashboard below shows it beside the hidden items.
+  page (REQ-P4K-086), read on every sample; the dashboard below shows it beside the hidden items.
   It has no alert: a proposal waits for an admin's decision and harms nothing while it waits. A
   jump after an APPLY shows the registrations the game added; a drop to zero while places are
   still missing shows registrations the import stopped writing (REQ-P4K-083).

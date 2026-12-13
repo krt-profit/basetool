@@ -52,7 +52,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * JSON proxy of the {@code /admin/starmap} page (REQ-P4K-034…038, REQ-P4K-085): the page reads its
+ * JSON proxy of the {@code /admin/starmap} page (REQ-P4K-034…038, REQ-P4K-086): the page reads its
  * lists and swaps every changed row in place through {@code krtFetch}. A backend refusal of a
  * write, a stale version or link included, is relayed as {@code application/problem+json} with its
  * status.

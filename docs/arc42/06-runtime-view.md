@@ -287,13 +287,12 @@ Authority: [REQ-DATA-032…038](../specs/data-persistence.md),
 
 1. **Upload.** `/admin/p4k-import` sends the file (`.json`, `.json.gz` or `.json.zst`) to
    `POST /api/v1/catalog/admin/import/p4k/jobs`. `P4kUploadGate` checks it synchronously: the size
-   limits, the form by magic bytes, and the head (a version-2 catalogue or a complete reduced
-   Basetool catalogue, Channel `LIVE`, a Build). A refusal is a `400` `P4K_UPLOAD_REJECTED` with
+   limits, the form by magic bytes, and the head (a complete reduced Basetool catalogue of p4kx
+   0.5.1 or later, Channel `LIVE`, a Build). A refusal is a `400` `P4K_UPLOAD_REJECTED` with
    its reason, counted in
    `basetool_p4k_import_rejected_total`; no job exists (REQ-P4K-001, REQ-P4K-002).
 2. **Preview.** The accepted upload is stored compressed on a PREVIEW job; the async runner streams
-   it through `P4kCatalogueReaders`, which hands it to the reader of its format
-   (`P4kCatalogueReader` or `P4kReducedCatalogueReader`, ADR-0446), the per-kind reconcilers and
+   it through `P4kReducedCatalogueReader` (ADR-0446), the per-kind reconcilers and
    `P4kSweeper` and writes the
    would-be result on the job and its change report beside the upload; the report expires with the
    job (REQ-P4K-015). Nothing else is written.

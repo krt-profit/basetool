@@ -458,6 +458,7 @@ public class ItemReconciliationService {
             && target.getSource() != GameItemStatSource.P4K) {
           target.setBaseValue(source.getBaseValue());
           target.setSource(GameItemStatSource.P4K);
+          target.setP4kValueOrigin(source.getP4kValueOrigin());
           stats.save(target);
         }
         stats.delete(source);

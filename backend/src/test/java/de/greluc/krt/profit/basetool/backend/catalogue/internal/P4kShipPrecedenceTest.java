@@ -115,17 +115,33 @@ class P4kShipPrecedenceTest {
   }
 
   @Test
-  void aShipWithUnreadableCargoGridsKeepsItsCargoAndReportsTheDifference() {
+  void
+      aShipWhoseCargoTotalIsNotComplete_keepsItsCargoAndReportsTheDifference_thoughEveryGridWasRead() {
     ShipType titan = titan();
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kReducedRecords.cargo(root, P4kTestCatalogues.PLAYER_SHIP).put("gridsWithIssue", 2);
+    ObjectNode cargo = P4kReducedRecords.cargo(root, P4kTestCatalogues.PLAYER_SHIP);
+    cargo.put("gridsWithIssue", 0);
+    cargo.put("scuComplete", false);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
 
     assertThat(titan.getScu()).isEqualByComparingTo("12");
     assertThat(disagreements(runId))
         .singleElement()
-        .satisfies(d -> assertThat(d).contains("column=scu", "stored=12.000", "source=8.000"));
+        .satisfies(d ->
+            assertThat(d)
+                .contains("column=scu", "stored=12.000", "source=8.000", "cargoComplete=false"));
+  }
+
+  @Test
+  void aShipWhoseCatalogueDoesNotSayWhetherItsCargoIsComplete_keepsItsCargo() {
+    ShipType titan = titan();
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.cargo(root, P4kTestCatalogues.PLAYER_SHIP).remove("scuComplete");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(titan.getScu()).isEqualByComparingTo("12");
   }
 
   @Test

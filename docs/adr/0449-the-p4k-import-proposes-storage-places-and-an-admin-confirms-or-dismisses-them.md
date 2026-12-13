@@ -1,4 +1,4 @@
-# ADR-0448 — The P4K import proposes storage places, and an admin confirms or dismisses them
+# ADR-0449 — The P4K import proposes storage places, and an admin confirms or dismisses them
 
 - **Status:** Accepted
 - **Date:** 2026-12-13
@@ -7,7 +7,7 @@
   starmap tree and the storage place on a node) ·
   [ADR-0446](0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) (the reduced
   catalogue that carries the registrations) · spec [`p4k-catalogue.md`](../specs/p4k-catalogue.md)
-  (`REQ-P4K-036`, `REQ-P4K-083`, `REQ-P4K-085`) · issue #4020
+  (`REQ-P4K-036`, `REQ-P4K-083`, `REQ-P4K-086`) · issue #4020
 
 ## Context
 

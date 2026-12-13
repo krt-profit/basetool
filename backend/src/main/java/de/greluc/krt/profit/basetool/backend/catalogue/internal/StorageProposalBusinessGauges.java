@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The gauge {@code basetool_catalogue_storage_place_proposals_open}: the storage-place proposals no
- * admin has confirmed or dismissed yet (REQ-P4K-085, REQ-OBS-022), read fresh on every sample.
+ * admin has confirmed or dismissed yet (REQ-P4K-086, REQ-OBS-022), read fresh on every sample.
  */
 @Component
 @RequiredArgsConstructor

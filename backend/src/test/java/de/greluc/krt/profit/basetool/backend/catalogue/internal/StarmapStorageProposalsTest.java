@@ -48,7 +48,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The storage-place proposals (REQ-P4K-085): only a visible object with a registration of its own
+ * The storage-place proposals (REQ-P4K-086): only a visible object with a registration of its own
  * that players see and that holds no impounded goods is proposed, never a redirect source nor an
  * object that carries a place or is linked by a city or a space station; a redirect target names
  * the objects whose storage it holds, and a dismissal is final and audited.

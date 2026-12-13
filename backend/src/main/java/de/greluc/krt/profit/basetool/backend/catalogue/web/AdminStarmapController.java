@@ -62,7 +62,7 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li>{@code PUT /objects/{id}/visibility} — set or clear an object's visibility override.
  *   <li>{@code GET /places/{kind}} — one UEX location table's rows with their links.
  *   <li>{@code PUT /places/{kind}/{id}/link} — set, clear or release a row's link by hand.
- *   <li>{@code GET /storage-proposals} — the open storage-place proposals (REQ-P4K-085).
+ *   <li>{@code GET /storage-proposals} — the open storage-place proposals (REQ-P4K-086).
  *   <li>{@code POST /storage-proposals/{id}/dismissal} — dismiss a proposal for good.
  * </ul>
  *

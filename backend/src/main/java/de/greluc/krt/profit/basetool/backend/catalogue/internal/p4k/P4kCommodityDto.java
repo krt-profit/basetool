@@ -19,12 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code commodities} in catalogue version 2, bound to the fields the import writes or
- * matches on; every other field is skipped.
+ * A commodity of the catalogue, with the fields the import writes or matches on.
  *
  * @param guid the Record GUID, the commodity's identity
  * @param className the Record name
@@ -37,7 +35,6 @@ import org.jetbrains.annotations.Nullable;
  * @param densityGramsPerCubicCentimetre the density in g/cm³, or {@code null}
  * @param refinedSubtypeGuid the {@code ResourceType} it refines into, or {@code null}
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kCommodityDto(
     @Nullable String guid,
     @Nullable String className,

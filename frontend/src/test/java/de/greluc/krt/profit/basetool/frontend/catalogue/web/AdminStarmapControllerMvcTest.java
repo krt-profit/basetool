@@ -60,7 +60,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * The admin starmap page over MVC (REQ-P4K-034…038, REQ-P4K-085): the page shell for an admin, the
+ * The admin starmap page over MVC (REQ-P4K-034…038, REQ-P4K-086): the page shell for an admin, the
  * object, link and proposal lists relayed with their filters, the visibility override, the link
  * change, the storage place create and the proposal dismissal relayed to the backend, and a stale
  * write passed through as {@code 409}.

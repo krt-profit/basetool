@@ -42,7 +42,7 @@ import org.mockito.InOrder;
 
 /**
  * A dismissed storage-place proposal records its audit event and then announces the admin starmap
- * page's section; a refused dismissal records and announces nothing (REQ-P4K-085, REQ-FE-010).
+ * page's section; a refused dismissal records and announces nothing (REQ-P4K-086, REQ-FE-010).
  */
 class StarmapStorageProposalDismissalTest {
 

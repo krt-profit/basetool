@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Pins the requests {@link StarmapBackendClient} sends: the object list with only the filters
  * given, the place list with its link filter, the two compare-and-set writes, the storage place
- * create, and the storage-place proposals with their dismissal (REQ-P4K-034…038, REQ-P4K-085).
+ * create, and the storage-place proposals with their dismissal (REQ-P4K-034…038, REQ-P4K-086).
  */
 class StarmapBackendClientTest {
 

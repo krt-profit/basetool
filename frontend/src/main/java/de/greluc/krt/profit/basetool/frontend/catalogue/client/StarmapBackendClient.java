@@ -35,7 +35,7 @@ import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Service;
 
 /**
- * Typed backend client of the admin starmap (REQ-P4K-034…038, REQ-P4K-085): the starmap objects and
+ * Typed backend client of the admin starmap (REQ-P4K-034…038, REQ-P4K-086): the starmap objects and
  * their visibility, the links of the UEX location rows, the storage-place proposals, and a storage
  * place created on an object.
  */

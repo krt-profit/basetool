@@ -35,7 +35,7 @@ import org.springframework.data.repository.query.Param;
 public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UUID> {
 
   /**
-   * The objects a storage place could be proposed on (REQ-P4K-085), visible or not: a registration
+   * The objects a storage place could be proposed on (REQ-P4K-086), visible or not: a registration
    * of their own that players see and that holds no impounded goods, no other object's storage in
    * use, no storage place, no city or space station linked to them, and no dismissal.
    */
@@ -74,7 +74,7 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
   boolean isStorageProposalCandidate(@Param("id") UUID id);
 
   /**
-   * Records an admin's final dismissal of the storage-place proposal on an object (REQ-P4K-085).
+   * Records an admin's final dismissal of the storage-place proposal on an object (REQ-P4K-086).
    *
    * @param id the object
    * @return {@code 1} when this call recorded it, {@code 0} when it was recorded already

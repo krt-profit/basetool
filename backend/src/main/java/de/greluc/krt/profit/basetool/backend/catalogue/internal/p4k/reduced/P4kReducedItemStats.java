@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import java.util.EnumSet;
@@ -33,9 +34,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Collects the configuration rows an item's {@code stats} come from, keyed by their owner's GUID,
- * and builds the stat blocks of the version-2 contract from them (REQ-P4K-030). Of several rows for
- * one owner, ammunition record or resistance macro, the first counts; of a weapon's ammunition
- * selections, the first primary one that names an ammunition, else the first that names one.
+ * and builds the model's stat blocks from them (REQ-P4K-030). Of several rows for one owner,
+ * ammunition record or resistance macro, the first counts; of a weapon's ammunition selections, the
+ * first primary one that names an ammunition, else the first that names one.
  */
 final class P4kReducedItemStats {
 
@@ -113,6 +114,15 @@ final class P4kReducedItemStats {
   private final Map<String, P4kItemStats.Radar> radars = new HashMap<>();
   private final Map<String, Modifier> modifiers = new HashMap<>();
   private final Map<String, Double> health = new HashMap<>();
+
+  /** The strictest origin of every stat row an item owns, by the item's GUID (REQ-P4K-085). */
+  private final Map<String, P4kValueOrigin> ownerOrigins = new HashMap<>();
+
+  /** The strictest origin of the ammunition rows, by record index. */
+  private final Map<Long, P4kValueOrigin> ammoOrigins = new HashMap<>();
+
+  /** The strictest origin of the damage resistance macro rows, by GUID. */
+  private final Map<String, P4kValueOrigin> resistanceOrigins = new HashMap<>();
 
   /** The dataset paths of the stat sources. */
   static final class Paths {
@@ -227,6 +237,7 @@ final class P4kReducedItemStats {
       Long index = P4kReducedCells.whole(row.get("recordIndex"));
       if (index != null) {
         ammoDefinitions.computeIfAbsent(index, _ -> ammo(row));
+        ammoOrigins.merge(index, P4kReducedCells.strictest(row), P4kValueOrigin::and);
       }
       return;
     }
@@ -234,6 +245,7 @@ final class P4kReducedItemStats {
       String guid = P4kReducedCells.text(P4kReducedCells.value(row.get("source")).get("guid"));
       if (guid != null) {
         resistances.computeIfAbsent(guid, _ -> resistance(row));
+        resistanceOrigins.merge(guid, P4kReducedCells.strictest(row), P4kValueOrigin::and);
       }
       return;
     }
@@ -241,6 +253,7 @@ final class P4kReducedItemStats {
     if (owner == null) {
       return;
     }
+    ownerOrigins.merge(owner, P4kReducedCells.strictest(row), P4kValueOrigin::and);
     if (Paths.AMMO_SELECTIONS.equals(path)) {
       acceptAmmoSelection(owner, row);
       return;
@@ -272,7 +285,8 @@ final class P4kReducedItemStats {
   }
 
   /**
-   * Builds the stat blocks of one item; health counts only for an item with another stat block.
+   * Builds the stat blocks of one item; health counts only for an item with another stat block. The
+   * stats take the strictest origin of the rows the item owns and the rows they link.
    *
    * @param guid the item's GUID
    * @param itemType the item's type, or {@code null}
@@ -281,16 +295,18 @@ final class P4kReducedItemStats {
   @Nullable
   P4kItemStats build(@NotNull String guid, @Nullable String itemType) {
     Set<P4kStatGap> gaps = EnumSet.noneOf(P4kStatGap.class);
+    P4kValueOrigin origin = ownerOrigins.getOrDefault(guid, P4kValueOrigin.ENCRYPTED);
     int blocks = 0;
     P4kItemStats.Weapon weapon = null;
     P4kItemStats.TractorBeam tractorBeam = null;
     P4kReducedWeaponActions.Read actions = weapons.get(guid);
     if (actions != null) {
       AmmoSelection selection = ammoSelections.get(guid);
-      P4kItemStats.Ammo ammo =
-          selection == null || selection.ammoRecordIndex() == null
-              ? null
-              : ammoDefinitions.get(selection.ammoRecordIndex());
+      Long ammoIndex = selection == null ? null : selection.ammoRecordIndex();
+      P4kItemStats.Ammo ammo = ammoIndex == null ? null : ammoDefinitions.get(ammoIndex);
+      if (ammo != null) {
+        origin = origin.and(ammoOrigins.getOrDefault(ammoIndex, P4kValueOrigin.ENCRYPTED));
+      }
       weapon = new P4kItemStats.Weapon(actions.fireActions(), ammo);
       if (ammo == null
           && !MINING_LASER.equalsIgnoreCase(itemType)
@@ -323,6 +339,11 @@ final class P4kReducedItemStats {
       blocks++;
     }
     Double itemHealth = blocks > 0 ? health.get(guid) : null;
+    Armor armorRow = armors.get(guid);
+    String macroGuid = armorRow == null ? null : armorRow.macroGuid();
+    if (macroGuid != null && resistances.containsKey(macroGuid)) {
+      origin = origin.and(resistanceOrigins.getOrDefault(macroGuid, P4kValueOrigin.ENCRYPTED));
+    }
     P4kItemStats stats =
         new P4kItemStats(
             itemHealth,
@@ -331,14 +352,15 @@ final class P4kReducedItemStats {
             quantumDrive,
             powerPlant,
             cooler,
-            armor(guid),
+            armor(armorRow),
             clothing.get(guid),
             radar,
             tractorBeam,
             modifier == null || modifier.salvage() == null
                 ? null
                 : new P4kItemStats.WeaponModifier(modifier.salvage()),
-            gaps.isEmpty() ? null : Set.copyOf(gaps));
+            gaps.isEmpty() ? null : Set.copyOf(gaps),
+            origin);
     return isEmpty(stats) ? null : stats;
   }
 
@@ -378,12 +400,11 @@ final class P4kReducedItemStats {
   /**
    * Builds the armour block of an item from its link to a damage resistance macro.
    *
-   * @param guid the item's GUID
+   * @param armor the item's suit armour, or {@code null}
    * @return the block, or {@code null} when the item has no suit armour
    */
   @Nullable
-  private P4kItemStats.Armor armor(@NotNull String guid) {
-    Armor armor = armors.get(guid);
+  private P4kItemStats.Armor armor(@Nullable Armor armor) {
     if (armor == null) {
       return null;
     }

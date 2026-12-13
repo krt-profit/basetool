@@ -41,7 +41,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The storage places the game's player storage proposes (REQ-P4K-085): a visible starmap object
+ * The storage places the game's player storage proposes (REQ-P4K-086): a visible starmap object
  * with a registration of its own, shown to players and holding no impounded goods, that uses no
  * other object's storage, carries no storage place, is linked by no city or space station and was
  * not dismissed. An admin confirms a proposal by creating the storage place (REQ-P4K-036) or
