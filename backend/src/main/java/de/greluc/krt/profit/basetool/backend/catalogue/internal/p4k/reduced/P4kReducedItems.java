@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,8 +32,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Joins {@code items} with {@code definitions.items} by GUID into the catalogue's items: the item
- * row names the record, its attachment component the type, size, grade, manufacturer and texts, its
- * physics component the mass.
+ * row names the record and its default mounts, its attachment component the type, size, grade,
+ * manufacturer and texts, its physics component the mass.
  */
 final class P4kReducedItems {
 
@@ -59,13 +60,15 @@ final class P4kReducedItems {
    * @param recordPath the record path
    * @param itemClass the item class, or {@code null}
    * @param playability the playability, or {@code null}
+   * @param defaultMounts the default mounts per vehicle, or {@code null}
    */
   private record Item(
       @Nullable String guid,
       @Nullable String className,
       @Nullable String recordPath,
       @Nullable String itemClass,
-      @Nullable String playability) {}
+      @Nullable String playability,
+      @Nullable P4kDefaultMounts defaultMounts) {}
 
   /**
    * The parts of one item definition the catalogue's items carry.
@@ -103,7 +106,8 @@ final class P4kReducedItems {
               P4kReducedCells.text(row.get("className")),
               P4kReducedCells.text(row.get("recordPath")),
               P4kReducedCells.text(row.get("itemClass")),
-              P4kReducedCells.text(row.get("playability"))));
+              P4kReducedCells.text(row.get("playability")),
+              P4kReducedDefaultMounts.read(row.get(P4kDefaultMounts.FIELD))));
       return;
     }
     String guid = P4kReducedCells.text(row.get("guid"));
@@ -141,7 +145,8 @@ final class P4kReducedItems {
               definition.mass(),
               definition.manufacturerGuid(),
               item.playability(),
-              item.guid() == null ? null : stats.build(item.guid(), definition.type())));
+              item.guid() == null ? null : stats.build(item.guid(), definition.type()),
+              item.defaultMounts()));
     }
     return out;
   }

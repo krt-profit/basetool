@@ -2811,6 +2811,45 @@ the survivor.
 
 **Enforced by:** `P4kPaintImportTest` · **Issues:** #3027, #3045
 
+### REQ-P4K-084 — an item's default mounts are stored per vehicle, with their editable and fixed ports
+
+The reduced catalogue's `items[].defaultMountEditability` (p4kx 0.5.1) counts an item's mounts in
+the default loadouts of the surveyed vehicles by flag state, per vehicle in `byVehicle[]`. The
+import stores it in `game_item_default_mount` (`V488`): one row per item and vehicle GUID with the
+mounts on a port flagged `editable` and on a port flagged `uneditable` (the fixed mounts); the
+counts of several rows of one GUID are summed, and a vehicle with neither stores no row.
+`presentUnmarked`, `absentFlags`, `nullFlags`, `conflicting`, `unreadableFlags`, `swapOnly` and a
+cell that holds no value prove no editable port and add nothing. The vehicle GUID is the P4K GUID
+of a ship type where the Basetool holds one, and carries no reference, so a mount on a vehicle the
+Basetool lacks is kept. The Lager reads the rows to book turrets (REQ-INV-029, ADR-0370
+Amendment 3).
+
+An APPLY writes only while the counts cover every vehicle loadout: the reduced catalogue's
+`loadouts` complete with the selection `shipAndVehicleRoots` (completeness key `defaultMounts`). It
+then replaces the rows of every listed item whose mounts changed, an item whose cell holds no value
+losing its rows, and a complete item kind also removes the rows of items it no longer lists. A
+partial survey and a preview keep the stored rows.
+An item merge moves the rows onto the survivor; a vehicle the survivor already has mounts on keeps
+the survivor's row. A count field p4kx 0.5.1 does not define that counts a mount is an
+`UNKNOWN_VALUE` row of the item (field `defaultMountEditability`, REQ-P4K-003), in a preview too.
+The rows hold no game text (REQ-P4K-033).
+
+**Acceptance**
+
+- [x] An APPLY stores an item's editable and fixed mounts per vehicle, sums a repeated vehicle GUID
+  and stores no vehicle without a flagged mount.
+- [x] A second APPLY replaces an item's rows, and an item whose cell holds no value loses them.
+- [x] A complete item kind removes the rows of an item it no longer lists.
+- [x] A partial vehicle survey keeps the stored rows; a preview writes none.
+- [x] An unknown count field is one `UNKNOWN_VALUE` row of the item.
+- [x] An item merge moves the rows onto the survivor.
+
+**Enforced by:** `P4kDefaultMountImportTest`, `P4kReducedDefaultMountsTest`,
+`ItemReconciliationServiceTest` · **Code:** `P4kDefaultMountReconciler`, `GameItemDefaultMount`,
+`P4kReducedDefaultMounts`, `CatalogueItemReassignmentRepository#defaultMounts` · **ADR:**
+[ADR-0370](../adr/0370-the-lager-books-every-item-of-a-stocked-type-beside-blueprint-outputs.md)
+(Amendment 3) · **Issues:** #3917
+
 ## Shops
 
 ### REQ-P4K-042 — shops are imported by their unique key, and UEX stays the price key

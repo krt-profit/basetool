@@ -309,6 +309,7 @@ public class ItemReconciliationService {
     references += recipes.loadoutPorts(retiredId, survivorId);
     references += recipes.paints(retiredId, survivorId);
     references += recipes.shopItems(retiredId, survivorId);
+    references += recipes.defaultMounts(retiredId, survivorId);
     movePrices(source, target, sourcePriceWins);
     moveStats(source, target);
     redirects.repoint(retiredId, survivorId);

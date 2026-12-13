@@ -27,8 +27,8 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Moves the recipe, loadout, paint and shop references inside the catalogue module during a
- * verified item reconciliation.
+ * Moves the recipe, loadout, paint, shop and default-mount references inside the catalogue module
+ * during a verified item reconciliation.
  */
 interface CatalogueItemReassignmentRepository extends Repository<GameItem, UUID> {
 
@@ -131,4 +131,25 @@ interface CatalogueItemReassignmentRepository extends Repository<GameItem, UUID>
           """,
       nativeQuery = true)
   int shopItems(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
+
+  /**
+   * Moves the retired item's default mounts onto the survivor (REQ-P4K-084); a vehicle the survivor
+   * already has mounts on keeps the survivor's row, and the retired item's row goes with it.
+   *
+   * @param retiredId retired catalogue item
+   * @param survivorId canonical catalogue item
+   * @return moved rows
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      value =
+          """
+          UPDATE game_item_default_mount SET game_item_id = :survivorId
+          WHERE game_item_id = :retiredId
+            AND vehicle_guid NOT IN
+              (SELECT held.vehicle_guid FROM game_item_default_mount held
+               WHERE held.game_item_id = :survivorId)
+          """,
+      nativeQuery = true)
+  int defaultMounts(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
 }

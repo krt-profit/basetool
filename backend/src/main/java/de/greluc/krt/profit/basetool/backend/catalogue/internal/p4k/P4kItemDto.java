@@ -42,6 +42,8 @@ import org.jetbrains.annotations.Nullable;
  *     null}; read through {@link P4kClosedSet#parse} as a {@link P4kItemPlayability}
  * @param stats the stat blocks the blueprint stat base values come from (REQ-P4K-030), or {@code
  *     null} for an item without one
+ * @param defaultMounts the item's default mounts per vehicle (REQ-P4K-084), or {@code null} when
+ *     the item's cell holds no value
  */
 public record P4kItemDto(
     @Nullable String guid,
@@ -57,5 +59,6 @@ public record P4kItemDto(
     @Nullable Double mass,
     @Nullable String manufacturerGuid,
     @Nullable String playability,
-    @Nullable P4kItemStats stats)
+    @Nullable P4kItemStats stats,
+    @Nullable P4kDefaultMounts defaultMounts)
     implements P4kRecord {}

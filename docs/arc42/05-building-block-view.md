@@ -253,7 +253,9 @@ ADR-0404, ADR-0420). The shops
 terminal at or around its place (`ShopPlaces`) by name, tie-break or alias (`ShopTerminalNames`,
 `ShopTerminalTieBreaks`, `ShopTerminalAliases`), and `ShopAdminService` serves the admin's
 manual links; `ItemCatalogueDetailsService` shows an item's shops as "available at"
-(REQ-P4K-042…044). The loaner matrix lives in `catalogue.internal.loaner`: the weekly read of the
+(REQ-P4K-042…044). `P4kDefaultMountReconciler` stores an item's editable and fixed default mounts
+per vehicle (`GameItemDefaultMount`), which the Lager's turret group reads (REQ-P4K-084,
+REQ-INV-029). The loaner matrix lives in `catalogue.internal.loaner`: the weekly read of the
 RSI loaner article through `LoanerArticleClient`, the third outbound client; the kept revisions
 with their texts, the administrators' mappings and pair overrides; and the application of a
 revision as a whole with the matrix's share of the concept mark. The hangar reads the revision in

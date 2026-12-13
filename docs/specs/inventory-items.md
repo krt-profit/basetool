@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-02.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-13.
 > **Owner area:** INV / ORDERS · **Related ADRs:** ADR-0101 (builds on ADR-0098/0099), ADR-0370
 > (the bookable items); design context in
 > [`docs/archive/DESIGN_ITEM_INVENTORY.md`](../archive/DESIGN_ITEM_INVENTORY.md).
@@ -30,8 +30,10 @@ material rows.
 `InventoryItemCatalogService`, `GameItemRepository.findStockable`) offers every listed game item
 that is the output of a listed active blueprint, **and** every listed game item whose P4K type
 (`GameItem#wikiType`, the SC Wiki filling a gap) belongs to a `StockableItemGroup`. A group books
-its types by type alone, or only while a shop sells the item: the known item list of a shop that is
-neither swept nor hidden names it (REQ-P4K-044, the "available at" shops of the item page):
+its types by type alone, or only while a shop sells the item or a ship carries it on an editable
+port: the known item list of a shop that is neither swept nor hidden names it (REQ-P4K-044, the
+"available at" shops of the item page), or the default loadout of an offered ship type mounts it
+on a port flagged editable (REQ-P4K-084, REQ-P4K-080):
 
 | Group | P4K types | Sub-types left out | Booked |
 |---|---|---|---|
@@ -40,21 +42,24 @@ neither swept nor hidden names it (REQ-P4K-044, the "available at" shops of the 
 | Armour | `Char_Armor_Helmet`, `_Torso`, `_Arms`, `_Legs`, `_Backpack`, `_Undersuit` | — | by type |
 | Jetpacks | `Suit` | — | by type |
 | Ship components and weapons | every `ShipComponentType` except `Turret`, plus `GroundVehicleMissileLauncher` | — | by type |
-| Turrets a shop sells, such as the VariPuck gimbal mounts | `Turret`, `UtilityTurret` | — | while a shop sells it |
+| Turrets a shop sells or a ship carries on an editable port, such as the VariPuck gimbal mounts | `Turret`, `UtilityTurret` | — | while a shop sells it or an offered ship type mounts it on an editable port |
 | Mining and salvage modules | `MiningModifier`, `Gadget`, `SalvageModifier` | — | by type |
 | Storage containers | `InventoryContainer` | — | by type |
 | Access chips: comp-boards, server blades, passcode disks, keycards, data drives | `RemovableChip` | — | by type |
 | Loot and collectibles | `Misc` | `Mineable` (materials), `Consumable` (food) | by type |
 
-Everything else — clothing, paints, decoration, turrets no shop sells (a ship's fixed turrets
-among them), consumables (medical pens, hacking tools, food, drink, scrip), cargo, a ship's fixed
-parts and items without a known type — is bookable only as the output of a blueprint, so everything
-a job order produces stays bookable by hand. A shop's list widens no other group: a shirt or a
-grenade a shop sells stays out. The rule is one JPQL predicate, `GameItemRepository.STOCKED_ITEM`,
-which the picker, the Materialbörse read of the items without a blueprint and the single-item check
-`StockItemCatalogue#isStockedByGroup` share; the shop test is an `EXISTS`, so an item several shops
-sell is one row of a page and of the page's count. Turrets with an editable port in a vehicle's
-default loadout are not booked yet (ADR-0370 Amendment 2, slice 2). The item-order picker
+Everything else — clothing, paints, decoration, turrets that neither a shop sells nor an offered
+ship type carries on an editable port (a ship's fixed turrets among them), consumables (medical
+pens, hacking tools, food, drink, scrip), cargo, a ship's fixed parts and items without a known
+type — is bookable only as the output of a blueprint, so everything a job order produces stays
+bookable by hand. A shop's list and a ship's loadout widen no other group: a shirt or a grenade a
+shop sells stays out. Only a mount the export flags `editable` admits a turret; a fixed or unmarked
+mount, a mount on a ship type that is hidden, retired, a concept ship or no ship type of the
+Basetool, and a turret in no default loadout do not (ADR-0370 Amendment 3). The rule is one JPQL
+predicate, `GameItemRepository.STOCKED_ITEM`, which the picker, the Materialbörse read of the items
+without a blueprint and the single-item check `StockItemCatalogue#isStockedByGroup` share; the shop
+test and the mount test are each an `EXISTS`, so an item several shops sell and several ships carry
+is one row of a page and of the page's count. The item-order picker
 (`orderable=true`) is unchanged: outputs of an active blueprint with a resolved RESOURCE
 ingredient. The create path does not re-check the picker's rule, but it refuses an item the P4K
 retired (`CATALOGUE_ITEM_RETIRED`, REQ-P4K-013) and a material the material pickers do not offer
@@ -75,24 +80,30 @@ retired (`CATALOGUE_ITEM_RETIRED`, REQ-P4K-013) and a material the material pick
 - [x] The picker offers a Scourge Railgun (`WeaponPersonal/Large`, no blueprint), a scope, a
   helmet, a shield, an artifact, a comp-board (`RemovableChip/SystemAccess`) and a crafted
   magazine; it offers no grenade, uncrafted magazine, mineable gem, medical pen, shirt, paint,
-  turret no shop sells, untyped row without a blueprint, retired or hidden item, and no output of a
-  retired recipe whose type is not stocked.
+  turret that neither a shop sells nor a ship carries on an editable port, untyped row without a
+  blueprint, retired or hidden item, and no output of a retired recipe whose type is not stocked.
 - [x] Every `ShipComponentType` but the turret is a stocked type.
 - [x] The picker offers a turret and a utility turret a listed shop sells (the VariPuck S2 to S6 in
-  LIVE 4.10.201); it offers no turret no shop sells (the VariPuck S1, the PPB-116 "Pepperbox", the
-  Idris's remote camera turrets), none only a swept or hidden shop sells, no unobtainable one, and
-  no shirt or grenade a shop sells.
-- [x] A turret three shops sell is one row of its page and of the count, and a page of the picker
-  costs two statements (page and count).
+  LIVE 4.10.201); it offers none only a swept or hidden shop sells, no unobtainable one, and no
+  shirt or grenade a shop sells.
+- [x] The picker offers a turret and a utility turret an offered ship type mounts on an editable
+  port (the VariPuck S1 in LIVE 4.10.201); it offers no turret with fixed mounts only (the Idris's
+  remote camera turrets), none in no default loadout (the PPB-116 "Pepperbox"), none mounted
+  editably only on a hidden, retired or concept ship type or on a vehicle that is no ship type, no
+  unobtainable or retired one, and no shirt a ship carries.
+- [x] A turret three shops sell is one row of its page and of the count, a turret two shops sell
+  and three ship types carry is one row too, and a page of the picker costs two statements (page
+  and count).
 
 **Enforced by:** `InventoryItemServiceTest` / `InventoryStockMergeTest` item cases,
 `ValidQuantityAmountValidatorTest`, `InventoryBookableItemsTest`, `StockableItemGroupTest`,
 `InventoryItemCatalogServiceTest`, `ItemInventoryOperationsE2eTest`
 (`einbuchenBooksAWeaponWithoutABlueprint`) · **Code:** `InventoryItem`, V220,
 `ValidQuantityAmountValidator`, `InventoryItemRepository`, `InventoryItemCatalogService`,
-`StockableItemGroup`, `GameItemRepository#findStockable` / `#STOCKED_ITEM` · **ADR:**
+`StockableItemGroup`, `GameItemRepository#findStockable` / `#STOCKED_ITEM` /
+`#EDITABLE_DEFAULT_MOUNT` · **ADR:**
 [ADR-0370](../adr/0370-the-lager-books-every-item-of-a-stocked-type-beside-blueprint-outputs.md)
-(Amendment 2) · **Issues:** —
+(Amendments 2 and 3) · **Issues:** —
 
 ### REQ-INV-030 — Separate Material / Items views on the Lager surfaces
 
