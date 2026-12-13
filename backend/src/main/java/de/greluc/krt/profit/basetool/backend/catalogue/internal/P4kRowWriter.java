@@ -246,8 +246,28 @@ final class P4kRowWriter {
       @Nullable V current,
       @Nullable V incoming,
       @NotNull Consumer<V> setter) {
+    mirror(column, current, incoming, setter, String::valueOf);
+  }
+
+  /**
+   * Mirrors the catalogue's value into a column of the P4K's own, a {@code null} included, logging
+   * it by a short label.
+   *
+   * @param column the column written
+   * @param current the row's value
+   * @param incoming the catalogue's value
+   * @param setter writes the value
+   * @param label renders a value as an identifier or short summary for the report
+   * @param <V> the value type
+   */
+  <V> void mirror(
+      @NotNull String column,
+      @Nullable V current,
+      @Nullable V incoming,
+      @NotNull Consumer<V> setter,
+      @NotNull Function<V, String> label) {
     if (!P4kFields.sameValue(current, incoming)) {
-      write(column, current, incoming, setter, String::valueOf);
+      write(column, current, incoming, setter, label);
     }
   }
 

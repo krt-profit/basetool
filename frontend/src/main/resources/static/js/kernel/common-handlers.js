@@ -235,7 +235,8 @@ function markStackSubBreaks(stacked) {
 
 /**
  * Marks every secondary cell of a stacked table row whose following cell starts a new line with
- * `stack-line-end`, so its separator dot is not drawn at the end of a line.
+ * `stack-line-end`, so its separator dot is not drawn at the end of a line. An empty cell is
+ * skipped, as the separator rule skips it.
  */
 function markStackLineEnds() {
     const rows = document.querySelectorAll('.data-table--stack > tbody > tr');
@@ -250,6 +251,7 @@ function markStackLineEnds() {
                 cell === row.cells[0] ||
                 cell.classList.contains('cell-status') ||
                 cell.classList.contains('cell-actions') ||
+                cell.matches(':empty') ||
                 cell.getClientRects().length === 0
             ) {
                 continue;

@@ -93,6 +93,12 @@ public final class P4kTestCatalogues {
   /** The window log p4kx writes the LIVE catalogue with ({@code --long=27}). */
   public static final int LIVE_WINDOW_LOG = 27;
 
+  /** The default of {@code krt.p4k-import.loadout-row-limit-bytes}. */
+  public static final long LOADOUT_ROW_LIMIT = 16_000_000L;
+
+  /** The largest loadout row of the reduced LIVE export of change 13220821 by p4kx 0.5.1. */
+  public static final int LARGEST_LIVE_LOADOUT_ROW_BYTES = 1_735_922;
+
   /** Shared mapper for building variants. */
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
@@ -155,6 +161,31 @@ public final class P4kTestCatalogues {
   @NotNull
   public static ObjectNode reducedTree() {
     return (ObjectNode) MAPPER.readTree(resourceBytes(REDUCED_FIXTURE));
+  }
+
+  /**
+   * Sets the selection of one dataset in a reduced catalogue's completeness rows.
+   *
+   * @param root the reduced catalogue
+   * @param path the dataset path
+   * @param selection the selection
+   * @return the root
+   * @throws IllegalArgumentException when no completeness row names the dataset
+   */
+  @NotNull
+  public static ObjectNode withSelection(
+      @NotNull ObjectNode root, @NotNull String path, @NotNull String selection) {
+    boolean found = false;
+    for (JsonNode row : root.get("catalog").get("completeness")) {
+      if (path.equals(row.get("path").stringValue())) {
+        ((ObjectNode) row).put("selection", selection);
+        found = true;
+      }
+    }
+    if (!found) {
+      throw new IllegalArgumentException("No completeness row names " + path);
+    }
+    return root;
   }
 
   /**

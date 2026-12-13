@@ -43,7 +43,7 @@ class P4kUploadGateTest {
   private P4kUploadGate gate(long decompressedLimit, long heldLimit) {
     return new P4kUploadGate(
         P4kTestCatalogues.readers(),
-        new P4kImportProperties(decompressedLimit, heldLimit),
+        new P4kImportProperties(decompressedLimit, heldLimit, P4kTestCatalogues.LOADOUT_ROW_LIMIT),
         new P4kRejections(meters));
   }
 

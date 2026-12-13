@@ -118,9 +118,11 @@ existing and future users:
   runs in that same transaction, so the rows are committed before the first request returns;
 - a deploy / drift is reconciled by a startup backfill (`DefaultBlueprintBootstrap`) and a periodic
   sweep (`DefaultBlueprintProvisioningTask`, job metrics under
-  `ScheduledJob.DEFAULT_BLUEPRINT_PROVISIONING`), both bulk `INSERT … SELECT … ON CONFLICT
-  (owner_user_id, product_key) DO NOTHING` over every user still present in Keycloak
-  (`in_keycloak = true`) so a re-run never duplicates;
+  `ScheduledJob.DEFAULT_BLUEPRINT_PROVISIONING`), both one bulk `INSERT … SELECT` over every user
+  still present in Keycloak (`in_keycloak = true`). A `NOT EXISTS` anti-join hands the insert only
+  the pairs of user and default the user does not own yet, so a run with nothing missing attempts
+  no row; `ON CONFLICT (owner_user_id, product_key) DO NOTHING` absorbs a pair a concurrent run
+  inserted first, so a re-run never duplicates;
 - adding a new default grants it to all existing users at once (REQ-INV-017).
 
 Granting MUST use the same `product_key` (REQ-INV-070) the rest of the blueprint feature uses, so a
@@ -142,6 +144,8 @@ hard account deletion ([REQ-DATA-008 in `data-persistence.md`](data-persistence.
 
 - [ ] Given a user with no default blueprints, when provisioning runs, then a `personal_blueprint`
   row exists for each default and a re-run inserts nothing further.
+- [ ] Given every active user owns every default, when the sweep runs, then its insert attempts no
+  row (no conflicting tuple) and no `BLUEPRINT_DEFAULTS_GRANTED` event is recorded.
 - [ ] Given a default blueprint in a user's list, then the list renders no delete control for it,
   and a direct `DELETE` of it returns 409 with code `BUSINESS_CONFLICT`.
 - [ ] Given an admin removes a product from the default set, then users keep the rows they already
