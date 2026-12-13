@@ -122,6 +122,22 @@ class P4kManufacturerFamilyImportTest {
   }
 
   @Test
+  void aPreviewCoversASiblingByTheStoredBrandRowItsPrimaryMatched_asTheApplyDoes() {
+    manufacturers.saveAndFlush(manufacturer("Aegis Dynamics", null));
+    byte[] catalogue = P4kTestCatalogues.bytes(withSibling());
+
+    List<String> previewed =
+        P4kImportRuns.lines(runs.previewWithReport(catalogue).changes(), P4kKind.MANUFACTURER);
+    List<String> applied =
+        P4kImportRuns.lines(
+            P4kImportRuns.report(changes, runs.apply(catalogue, true).runId()),
+            P4kKind.MANUFACTURER);
+
+    assertThat(previewed).contains("COVERED AEGS_ENV");
+    assertThat(applied).containsExactlyInAnyOrderElementsOf(previewed);
+  }
+
+  @Test
   void aSeededItemNamingASibling_getsTheBrandAnEarlierItemSeeded() {
     ObjectNode root = withSibling();
     P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD)

@@ -173,7 +173,11 @@ class P4kShipReviewActions implements P4kReviewActionProvider {
     List<ShipType> stored = ships.findAll();
     P4kRowIndex<ShipType> index =
         new P4kRowIndex<>(
-            stored, ShipType::getExternalUuid, ShipType::getClassName, ShipType::getName);
+            stored,
+            ShipType::getP4kUuid,
+            ShipType::getExternalUuid,
+            ShipType::getClassName,
+            ShipType::getName);
     Map<String, List<ShipType>> aliases = classAliases.byClassName(stored);
     Map<UUID, ShipTypeP4kVariant> recordedVariants =
         variants.findAll().stream()

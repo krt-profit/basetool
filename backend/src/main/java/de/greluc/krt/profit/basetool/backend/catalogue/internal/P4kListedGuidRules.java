@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 
@@ -34,26 +35,29 @@ import org.jetbrains.annotations.NotNull;
  * (REQ-P4K-072), since it already stands for that record.
  *
  * @param listed the GUIDs the catalogue lists for the kind
+ * @param p4kUuid reads the P4K GUID a row holds within the run
  * @param <T> the row type
  */
-record P4kListedGuidRules<T extends P4kKeyedRow>(@NotNull Set<UUID> listed)
-    implements P4kMatchRules<T> {
+record P4kListedGuidRules<T extends P4kKeyedRow>(
+    @NotNull Set<UUID> listed, @NotNull Function<T, UUID> p4kUuid) implements P4kMatchRules<T> {
 
   /**
    * Collects the GUIDs of a kind's records.
    *
    * @param records the kind's records
+   * @param p4kUuid reads the P4K GUID a row holds within the run
    * @param <T> the row type
    * @return the rules over those GUIDs
    */
   @NotNull
   static <T extends P4kKeyedRow> P4kListedGuidRules<T> of(
-      @NotNull List<? extends P4kRecord> records) {
+      @NotNull List<? extends P4kRecord> records, @NotNull Function<T, UUID> p4kUuid) {
     return new P4kListedGuidRules<>(
         records.stream()
             .map(P4kRecord::parsedGuid)
             .filter(Objects::nonNull)
-            .collect(Collectors.toUnmodifiableSet()));
+            .collect(Collectors.toUnmodifiableSet()),
+        p4kUuid);
   }
 
   /**
@@ -65,7 +69,7 @@ record P4kListedGuidRules<T extends P4kKeyedRow>(@NotNull Set<UUID> listed)
    */
   @Override
   public boolean isCandidate(@NotNull UUID guid, @NotNull T row) {
-    UUID held = row.getP4kUuid();
+    UUID held = p4kUuid.apply(row);
     return held == null || held.equals(guid) || !listed.contains(held);
   }
 }

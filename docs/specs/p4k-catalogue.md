@@ -229,7 +229,11 @@ kinds) and records each mismatch in the change report (`IDENTITY_MISMATCH`). Mat
 kind: the P4K GUID, then the Wiki UUID (a commodity's Wiki key, REQ-P4K-070), then a class name
 and a name that each identify exactly one row and one record of the catalogue. A run loads each kind's rows once and matches them in
 memory (`P4kRowIndex`), answering every step as its query on the rows' current values would, so an
-APPLY's length does not grow with one round trip per record. A row that two P4K GUIDs would claim, or a P4K GUID that
+APPLY's length does not grow with one round trip per record. A preview writes no GUID, so every
+step of its match, the kinds' rules included, reads a row under the GUID the run gave it
+(`P4kImportContext.p4kUuid`): a later record finds, covers or passes over a row an earlier record
+matched exactly as in the APPLY, and the preview reports the same rows. A row that two P4K GUIDs
+would claim, or a P4K GUID that
 two rows would claim (also two catalogue records sharing a name), is not resolved by the import:
 the conflict goes to the review list (REQ-P4K-016) and the admin merges or splits; the import never
 merges. A ship record a stored ship type already stands for is covered instead and opens no case
@@ -263,11 +267,14 @@ P4K-seeded item gains its Wiki UUID instead of a second row.
 - [x] The Wiki/UEX duplicate merge refuses two different P4K GUIDs with a review case per GUID,
   moves a GUID only the retired row holds, and keeps a P4K-matched survivor's name.
 - [x] A Wiki or UEX item sync of a P4K-seeded item's GUID writes onto that row and creates none.
+- [x] A preview covers a ship edition and an item copy by the stored row without a GUID that their
+  base or item matched earlier in the run, as the APPLY does, and reports the same rows.
 
 **Enforced by:** `P4kIdentityCleanupTest`, `V343MigrationTest`, `ItemReconciliationServiceTest`,
 `ScWikiItemSyncServiceBackfillTest`, `ScWikiItemSyncServiceClosureTest`, `UexItemSyncServiceTest`,
-`P4kMergeConflictRecorderTest`, `P4kRowIndexTest`, `P4kItemParticipationTest` · **Code:**
-`P4kRowMatcher`, `P4kRowIndex`, `P4kItemParticipation`, `P4kMergeConflictRecorder` ·
+`P4kMergeConflictRecorderTest`, `P4kRowIndexTest`, `P4kItemParticipationTest`,
+`P4kPreviewRunGuidImportTest` · **Code:** `P4kRowMatcher`, `P4kRowIndex`, `P4kImportContext`,
+`P4kItemParticipation`, `P4kMergeConflictRecorder` ·
 **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #3029
 
 ## Matching and seeding
@@ -1063,6 +1070,8 @@ The catalogue lists some brands more than once, and some records carry another b
   unchanged catalogue writes nothing.
 - [x] A sibling listed before its primary is covered by the stored brand row the primary takes by
   name, and a second APPLY writes nothing.
+- [x] A preview covers a sibling by the stored brand row without a GUID that its primary takes by
+  name, and reports the same manufacturer rows as the APPLY.
 - [x] A row holding a sibling moves to the free primary and takes its code.
 - [x] A record borrowing a brand's name keeps its own row's name and opens no name conflict.
 - [x] An APPLY closes a manufacturer case it no longer raises.
