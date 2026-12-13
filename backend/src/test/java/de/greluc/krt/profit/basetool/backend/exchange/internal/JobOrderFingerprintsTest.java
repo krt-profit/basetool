@@ -31,8 +31,10 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderExchangeRead.P
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderExchangeRead.Versions;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderType;
+import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
@@ -62,7 +64,52 @@ class JobOrderFingerprintsTest {
 
   @Test
   void aFingerprintIsTheSha256OfTheRead() {
-    assertThat(JobOrderFingerprints.of(material())).hasSize(32);
+    assertThat(CanonicalDigest.of(material())).hasSize(32);
+  }
+
+  /**
+   * Pins the stored fingerprint bytes (ADR-0447): a changed encoding announces every order of the
+   * client set again (ADR-0406), so these values change only with a deliberate re-announcement.
+   */
+  @ParameterizedTest(name = "{argumentSetName}")
+  @MethodSource("pinnedFingerprints")
+  void theFingerprintBytesStayAsStored(JobOrderExchangeRead read, String sha256) {
+    assertThat(HexFormat.of().formatHex(CanonicalDigest.of(read))).isEqualTo(sha256);
+  }
+
+  static Stream<Arguments> pinnedFingerprints() {
+    return Stream.of(
+        Arguments.argumentSet(
+            "material",
+            material().toBuilder()
+                .progress(
+                    new MaterialProgress(
+                        List.of(
+                            materialLine(10.25, 4, 6.25, 1.5),
+                            new MaterialLine(OTHER, TIER, 1, 0, 1, 0))))
+                .build(),
+            "85dc6a234a50ef3536467177c50fe1caecd699f845911f46ab979cbb6b99b051"),
+        Arguments.argumentSet(
+            "item, terminal and without comment",
+            item().toBuilder()
+                .status(JobOrderStatus.COMPLETED)
+                .priority(null)
+                .comment(null)
+                .responsibilityInvalid(true)
+                .build(),
+            "ff59c9dccd5fe3aa4393baf39adfc274971d15b6ba0bc81f76017cec55d67f44"),
+        Arguments.argumentSet(
+            "aUEC with an open settlement",
+            auec().toBuilder()
+                .progress(
+                    new AuecProgress(
+                        new BigDecimal("1000.50"),
+                        new BigDecimal("400.00"),
+                        new BigDecimal("600.5"),
+                        BigDecimal.ZERO,
+                        true))
+                .build(),
+            "2b7980d9fa7122c7bb0355cf11d29017bc431be1364c889c8a9be9f0d699e8ab"));
   }
 
   @Test
@@ -85,7 +132,7 @@ class JobOrderFingerprintsTest {
             .build();
 
     assertThat(second).isEqualTo(first);
-    assertThat(JobOrderFingerprints.of(second)).isEqualTo(JobOrderFingerprints.of(first));
+    assertThat(CanonicalDigest.of(second)).isEqualTo(CanonicalDigest.of(first));
   }
 
   @Test
@@ -111,7 +158,7 @@ class JobOrderFingerprintsTest {
                     false))
             .build();
 
-    assertThat(JobOrderFingerprints.of(scaled)).isEqualTo(JobOrderFingerprints.of(plain));
+    assertThat(CanonicalDigest.of(scaled)).isEqualTo(CanonicalDigest.of(plain));
   }
 
   @Test
@@ -119,7 +166,7 @@ class JobOrderFingerprintsTest {
     JobOrderExchangeRead split = material().toBuilder().comment("ab").contact("c").build();
     JobOrderExchangeRead joined = material().toBuilder().comment("a").contact("bc").build();
 
-    assertThat(JobOrderFingerprints.of(split)).isNotEqualTo(JobOrderFingerprints.of(joined));
+    assertThat(CanonicalDigest.of(split)).isNotEqualTo(CanonicalDigest.of(joined));
   }
 
   @ParameterizedTest(name = "{argumentSetName}")
@@ -129,7 +176,7 @@ class JobOrderFingerprintsTest {
     JobOrderExchangeRead changed = change.apply(base);
 
     assertThat(changed).isNotEqualTo(base);
-    assertThat(JobOrderFingerprints.of(changed)).isNotEqualTo(JobOrderFingerprints.of(base));
+    assertThat(CanonicalDigest.of(changed)).isNotEqualTo(CanonicalDigest.of(base));
   }
 
   static Stream<Arguments> carriedFieldChanges() {

@@ -321,7 +321,11 @@ memory (`P4kRowIndex`), answering every step as its query on the rows' current v
 APPLY's length does not grow with one round trip per record. A preview writes no GUID, so every
 step of its match, the kinds' rules included, reads a row under the GUID the run gave it
 (`P4kImportContext.p4kUuid`): a later record finds, covers or passes over a row an earlier record
-matched exactly as in the APPLY, and the preview reports the same rows. A row that two P4K GUIDs
+matched exactly as in the APPLY, and the preview reports the same rows. A preview writes no class
+name or name either, so the class-name and name steps, the kinds' rules and a blueprint's output
+name read a row's class name (a blueprint's SC Wiki key) and name as the run led them
+(`P4kImportContext.key`): a later record finds, covers or passes over a row under the name an
+earlier record gave it, and leaves the name that row gave up free, as the APPLY does. A row that two P4K GUIDs
 would claim, or a P4K GUID that
 two rows would claim (also two catalogue records sharing a name), is not resolved by the import:
 the conflict goes to the review list (REQ-P4K-016) and the admin merges or splits; the import never
@@ -358,12 +362,17 @@ P4K-seeded item gains its Wiki UUID instead of a second row.
 - [x] A Wiki or UEX item sync of a P4K-seeded item's GUID writes onto that row and creates none.
 - [x] A preview covers a ship edition and an item copy by the stored row without a GUID that their
   base or item matched earlier in the run, as the APPLY does, and reports the same rows.
+- [x] A preview covers an item copy and a ship edition by the name their item or base takes
+  earlier in the run, finds a commodity row under the name it takes, leaves the name a renamed
+  manufacturer or a retired seeded ship gives up free, and reads a blueprint's output name off the
+  name its item takes, as the APPLY does, and reports the same rows.
 
 **Enforced by:** `P4kIdentityCleanupTest`, `V343MigrationTest`, `ItemReconciliationServiceTest`,
 `ScWikiItemSyncServiceBackfillTest`, `ScWikiItemSyncServiceClosureTest`, `UexItemSyncServiceTest`,
 `P4kMergeConflictRecorderTest`, `P4kRowIndexTest`, `P4kItemParticipationTest`,
-`P4kPreviewRunGuidImportTest` · **Code:** `P4kRowMatcher`, `P4kRowIndex`, `P4kImportContext`,
-`P4kItemParticipation`, `P4kMergeConflictRecorder` ·
+`P4kPreviewRunGuidImportTest`, `P4kPreviewLedKeysImportTest` · **Code:** `P4kRowMatcher`,
+`P4kRowIndex`, `P4kImportContext`, `P4kPreviewKeys`, `P4kRowWriter`, `P4kItemParticipation`,
+`P4kMergeConflictRecorder` ·
 **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #3029
 
 ## Matching and seeding
@@ -1075,17 +1084,22 @@ the next P4K import adopts such a row by UEX alias or name.
   unmatched manufacturer creates nothing and is reported `UNMATCHED`.
 - [x] Two seeded manufacturers sharing a name create the first and open a `NAME_CONFLICT` case for
   the second; a seeded manufacturer whose name an existing row holds is not created and opens one.
+- [x] A preview reports the `manufacturer_id` change a manufacturer created earlier in the run
+  brings to a later matched item or ship, with the brand's name, as the APPLY does.
 
 The import holds an unmatched manufacturer until the items and ships of the run are reconciled; the
 first seeded row that references it creates it (`ADDED`, with its name, `code`, German name and
-descriptions), and the rest are reported `UNMATCHED` afterwards. A preview reports the same rows.
-A manufacturer to be created whose name a row already holds, or an earlier creation of the same
-run took (`name` is unique), is not created: it opens a `NAME_CONFLICT` review case about the row
-holding the name, and the seeded row that referenced it gets no manufacturer. A seeded row naming a
-held brand's sibling references the brand (REQ-P4K-058).
+descriptions), and the rest are reported `UNMATCHED` afterwards. A preview reports the same rows: it
+builds the manufacturer it would create without saving it, so a later item or ship of its run
+resolves the brand, by GUID or by its name (REQ-P4K-059), and reports the `manufacturer_id` change
+the APPLY writes. A manufacturer to be created whose name a row already holds, or an earlier
+creation of the same run took (`name` is unique), is not created: it opens a `NAME_CONFLICT` review
+case about the row holding the name, and the seeded row that referenced it gets no manufacturer. A
+seeded row naming a held brand's sibling references the brand (REQ-P4K-058).
 
-**Enforced by:** `P4kManufacturerPrecedenceTest`, `P4kManufacturerFamilyImportTest` · **Code:**
-`P4kManufacturerReconciler`, `P4kHeldManufacturers` · **ADR:** [ADR-0338](../adr/0338-the-p4k-catalogue-leads-a-manufacturers-identity-name-and-description.md) · **Issues:** #2890, #3036
+**Enforced by:** `P4kManufacturerPrecedenceTest`, `P4kManufacturerFamilyImportTest`,
+`P4kPreviewRunGuidImportTest` · **Code:** `P4kManufacturerReconciler`, `P4kHeldManufacturers`,
+`P4kShipBrands` · **ADR:** [ADR-0338](../adr/0338-the-p4k-catalogue-leads-a-manufacturers-identity-name-and-description.md) · **Issues:** #2890, #3036
 
 ### REQ-P4K-022 — manufacturer logos are unmodified Fan Kit images mapped by P4K GUID
 
@@ -2695,12 +2709,13 @@ parent reference. Item loadouts (`entityKind = item`) are not stored. `displayNa
 key only. APPLY stores the tree of every ship the `loadouts` kind lists; a `partial` kind leaves
 the trees of unlisted ships as they are, a `complete` kind also removes the trees of ships it no
 longer lists. APPLY rewrites a tree only when it changed: `ship_type_loadout_digest` (`V485`) keeps
-the SHA-256 digest of every stored value of the tree's ports in write order (each parent by its
-place in that order, the resolved item row included, the random row ids and the ship type left
-out), and a tree whose digest equals the stored one keeps its rows; a missing digest rewrites the
-tree. A `complete` kind removes the digests of the trees it removes, and an item merge that
-repoints a tree's ports removes that tree's digest. Ports with `issues` and `unresolved` ports are
-counted in the change report, which counts every listed tree whether it was rewritten or not.
+the kernel's canonical digest (`CanonicalDigest`, ADR-0447) of every stored value of the tree's
+ports in write order (each parent by its place in that order, the resolved item row included, the
+random row ids and the ship type left out), and a tree whose digest equals the stored one keeps its
+rows; a missing digest rewrites the tree. A `complete` kind removes the digests of the trees it
+removes, and an item merge that repoints a tree's ports removes that tree's digest. Ports with
+`issues` and `unresolved` ports are counted in the change report, which counts every listed tree
+whether it was rewritten or not.
 `ship.fitted` stays as it is: the tree describes the type's default, not a member's ship. Ports, sizes, flags and the default item are fact
 values; no exchange route serves them yet (#2821 decides).
 
@@ -2723,7 +2738,8 @@ because it is most of the file. An item merge moves the default item of a port o
   missing digest rewrites the tree.
 - [x] The digest covers every stored value of a port and its place in the tree, not the row ids.
 
-**Enforced by:** `P4kLoadoutImportTest`, `LoadoutTreeDigestTest` · **Issues:** #3027, #3045
+**Enforced by:** `P4kLoadoutImportTest`, `LoadoutTreeDigestTest`, `CanonicalDigestTest` ·
+**Related:** ADR-0447 · **Issues:** #3027, #3045
 
 ### REQ-P4K-041 — a paint is an item, and its ships are a link table
 
