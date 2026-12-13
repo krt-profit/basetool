@@ -29,10 +29,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kHeldBudge
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kJsonStreams;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStreamedRowLimit;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
@@ -58,7 +60,9 @@ import tools.jackson.databind.node.MissingNode;
  *
  * <p>The envelope is {@code {format, formatVersion, catalog}}; inside {@code catalog} a dataset is
  * an array of rows, either directly ({@code items}) or as a child of a family object ({@code
- * definitions.items}), where a child is an array or an object holding its {@code rows}.
+ * definitions.items}), where a child is an array or an object holding its {@code rows}. A top-level
+ * object holding {@code rows} itself is a dataset of its own ({@code shipStorePledges}), and an
+ * object child a part reads as a whole is one row ({@code shipStorePledges.snapshot}).
  */
 @Component
 @RequiredArgsConstructor
@@ -72,6 +76,12 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
 
   /** The only {@code catalog.schemaVersion} the import reads. */
   private static final int SCHEMA_VERSION = 3;
+
+  /**
+   * The dataset whose path in {@code exportHealth.scope} marks the profile of p4kx 0.5.1, the
+   * oldest profile the import reads; the contract marks additions to a version by path.
+   */
+  private static final String PROFILE_DATASET = "placements.locationInventories";
 
   /** The envelope field naming the format. */
   private static final String FORMAT_FIELD = "format";
@@ -153,27 +163,26 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
 
   /**
    * Reads the content to its end without keeping a row, counting the bytes the datasets {@link
-   * #read} holds span.
+   * #read} holds span and measuring every row of each {@code loadouts} dataset.
    *
    * @param in the decompressed catalogue
    * @param heldLimitBytes the most bytes of catalogue JSON the held datasets may span together
+   * @param loadoutRows the limit one loadout row is measured against
    * @throws IOException when the stream cannot be read
    * @throws
    *     de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException
    *     when the content is not catalogue JSON
    * @throws
    *     de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException
-   *     when the content passes the decompressed limit or the held datasets pass {@code
-   *     heldLimitBytes}
+   *     when the content passes the decompressed limit, the held datasets pass {@code
+   *     heldLimitBytes}, or a loadout row passes {@code loadoutRows}
    */
   @Override
-  public void drainCountingHeld(@NotNull InputStream in, long heldLimitBytes) throws IOException {
+  public void drain(
+      @NotNull InputStream in, long heldLimitBytes, @NotNull P4kStreamedRowLimit loadoutRows)
+      throws IOException {
     try (JsonParser parser = P4kJsonStreams.openObject(objectMapper, in)) {
-      walk(
-          parser,
-          new Head(),
-          new Rows(P4kReducedParts::isHeld, (_, p) -> p.skipChildren()),
-          new P4kHeldBudget(heldLimitBytes));
+      walk(parser, new Head(), new Drain(loadoutRows), new P4kHeldBudget(heldLimitBytes));
       // Bytes after the root object still count against the decompressed limit.
       in.transferTo(OutputStream.nullOutputStream());
     } catch (JacksonException e) {
@@ -273,7 +282,8 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
   }
 
   /**
-   * Walks the child datasets of a family object.
+   * Walks the child datasets of a family object; a {@code rows} array is the family's own rows, and
+   * an object child a part reads whole is one row under {@code family.child}.
    *
    * @param parser the parser on the family's {@code START_OBJECT}
    * @param family the family's field name, e.g. {@code definitions}
@@ -286,10 +296,15 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
       @NotNull Visitor visitor,
       @Nullable P4kHeldBudget budget) {
     while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
-      String path = family + PATH_SEPARATOR + parser.currentName();
+      String child = parser.currentName();
+      String path = ROWS.equals(child) ? family : family + PATH_SEPARATOR + child;
       JsonToken token = parser.nextToken();
       if (token == JsonToken.START_ARRAY) {
         rows(parser, path, visitor, budget);
+      } else if (token == JsonToken.START_OBJECT
+          && P4kReducedParts.isValue(path)
+          && visitor.reads(path)) {
+        value(parser, path, visitor, budget);
       } else if (token == JsonToken.START_OBJECT) {
         while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
           boolean rows = ROWS.equals(parser.currentName());
@@ -307,7 +322,7 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
 
   /**
    * Hands the rows of one dataset to the visitor when it reads them, counting a held dataset
-   * against the budget after every row; skips the dataset otherwise.
+   * against the budget after every row; lets the visitor skip the dataset otherwise.
    *
    * @param parser the parser on the dataset's {@code START_ARRAY}
    * @param path the dataset path
@@ -320,7 +335,7 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
       @NotNull Visitor visitor,
       @Nullable P4kHeldBudget budget) {
     if (!visitor.reads(path)) {
-      parser.skipChildren();
+      visitor.skip(path, parser);
       return;
     }
     P4kHeldBudget counted = budget != null && P4kReducedParts.isHeld(path) ? budget : null;
@@ -334,6 +349,32 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
       }
     }
     if (counted != null) {
+      counted.close(parser);
+    }
+    visitor.finished(path);
+  }
+
+  /**
+   * Hands an object the visitor reads as a whole to it as one row, counting a held one against the
+   * budget.
+   *
+   * @param parser the parser on the object's {@code START_OBJECT}
+   * @param path the object's path
+   * @param visitor reads the object
+   * @param budget the budget of the held datasets, or {@code null}
+   */
+  private static void value(
+      @NotNull JsonParser parser,
+      @NotNull String path,
+      @NotNull Visitor visitor,
+      @Nullable P4kHeldBudget budget) {
+    P4kHeldBudget counted = budget != null && P4kReducedParts.isHeld(path) ? budget : null;
+    if (counted != null) {
+      counted.open(parser);
+    }
+    visitor.row(path, parser);
+    if (counted != null) {
+      counted.charge(parser);
       counted.close(parser);
     }
     visitor.finished(path);
@@ -357,6 +398,17 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
      * @param parser the parser
      */
     void row(@NotNull String path, @NotNull JsonParser parser);
+
+    /**
+     * Skips a dataset the walk does not read.
+     *
+     * @param path the dataset path
+     * @param parser the parser on the dataset's {@code START_ARRAY}; it must end on the {@code
+     *     END_ARRAY}
+     */
+    default void skip(@NotNull String path, @NotNull JsonParser parser) {
+      parser.skipChildren();
+    }
 
     /**
      * Notes that a read dataset ended.
@@ -393,6 +445,34 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
     @Override
     public void row(@NotNull String path, @NotNull JsonParser parser) {
       handler.accept(path, parser);
+    }
+  }
+
+  /**
+   * Reads the held datasets' rows without keeping them and measures every row of the loadouts while
+   * skipping them.
+   *
+   * @param loadoutRows the limit one loadout row is measured against
+   */
+  private record Drain(@NotNull P4kStreamedRowLimit loadoutRows) implements Visitor {
+
+    @Override
+    public boolean reads(@NotNull String path) {
+      return P4kReducedParts.isHeld(path);
+    }
+
+    @Override
+    public void row(@NotNull String path, @NotNull JsonParser parser) {
+      parser.skipChildren();
+    }
+
+    @Override
+    public void skip(@NotNull String path, @NotNull JsonParser parser) {
+      if (P4kCatalogue.LOADOUTS.equals(path)) {
+        loadoutRows.skipRows(parser);
+      } else {
+        parser.skipChildren();
+      }
     }
   }
 
@@ -517,12 +597,23 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
   }
 
   /**
-   * The field of {@code catalog.exportHealth} the head reads.
+   * The fields of {@code catalog.exportHealth} the head reads.
    *
    * @param status the export's health, {@code complete} for a complete one
+   * @param scope the dataset paths the export's profile holds, or {@code null}
    */
   @JsonIgnoreProperties(ignoreUnknown = true)
-  private record ExportHealth(@Nullable String status) {}
+  private record ExportHealth(@Nullable String status, @Nullable List<String> scope) {
+
+    /**
+     * Whether the export's profile is one the import reads.
+     *
+     * @return {@code true} when the scope lists {@link #PROFILE_DATASET}
+     */
+    private boolean readableProfile() {
+      return scope != null && scope.contains(PROFILE_DATASET);
+    }
+  }
 
   /**
    * The fields of a {@code catalog.completeness} row the head reads.
@@ -641,12 +732,14 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
      */
     @NotNull
     private P4kCatalogueHead build() {
+      Source read = source;
+      ExportHealth health = exportHealth;
       boolean reduced =
           FORMAT.equals(format)
               && Objects.equals(formatVersion, FORMAT_VERSION)
-              && Objects.equals(schemaVersion, SCHEMA_VERSION);
-      Source read = source;
-      ExportHealth health = exportHealth;
+              && Objects.equals(schemaVersion, SCHEMA_VERSION)
+              && health != null
+              && health.readableProfile();
       boolean exportComplete =
           health != null && COMPLETE.equals(health.status()) && read != null && read.readAll();
       Map<String, String> listed = selections;

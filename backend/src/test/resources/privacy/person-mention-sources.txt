@@ -327,9 +327,11 @@ exempt-table|city
 exempt-table|faction
 exempt-table|flyway_schema_history
 exempt-table|game_item
+exempt-table|game_item_default_mount
 exempt-table|game_item_price
 exempt-table|game_item_redirect
 exempt-table|game_item_stat
+exempt-table|game_item_weapon_mode
 exempt-table|jurisdiction
 exempt-table|loaner_matrix_application
 exempt-table|loaner_matrix_revision
@@ -361,6 +363,7 @@ exempt-table|ship_type_loadout_digest
 exempt-table|ship_type_loadout_port
 exempt-table|ship_type_p4k_variant
 exempt-table|ship_type_paint
+exempt-table|ship_type_rsi_identity
 exempt-table|ship_type_uex_alias
 exempt-table|shop
 exempt-table|shop_item

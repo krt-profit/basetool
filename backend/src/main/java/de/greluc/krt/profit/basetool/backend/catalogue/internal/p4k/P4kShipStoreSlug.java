@@ -19,21 +19,33 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * One entry of the curated {@code shipStoreSlugs} kind (contract, "Ship store slugs"), bound to the
- * fields the store-URL cross-check reads.
+ * fields the store-URL cross-check (REQ-P4K-031) and the RSI identities (REQ-P4K-087) read.
  *
+ * @param rsiId RSI's ship id, or {@code null} when the entry states none
  * @param slug the last segment of the ship's RSI pledge URL
+ * @param storeName RSI's short store name, or {@code null}
  * @param className the class name of the mapped ship, {@code null} for a retired slug
  * @param shipGuid the GUID of the mapped ship, {@code null} for a retired slug
  * @param retired whether the slug's ship no longer exists in the game data
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kShipStoreSlug(
+    @Nullable Integer rsiId,
     @Nullable String slug,
+    @Nullable String storeName,
     @Nullable String className,
     @Nullable String shipGuid,
-    @Nullable Boolean retired) {}
+    @Nullable Boolean retired) {
+
+  /**
+   * Whether the entry binds a live ship: it is not retired and names the ship's GUID.
+   *
+   * @return {@code true} for an active binding
+   */
+  public boolean isActive() {
+    return !Boolean.TRUE.equals(retired) && P4kGuids.parse(shipGuid) != null;
+  }
+}

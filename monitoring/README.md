@@ -174,7 +174,8 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
   *Dashboard 15: the Hangar row* below); the operations dashboard keeps its cross-client exchange
   panels. `12-p4k-catalogue.json` („P4K catalogue") shows whether a P4K
   import is due, the last APPLY run, the stamped rows, the open review cases, the items an admin hid
-  as not obtainable (REQ-P4K-048), the refused uploads (REQ-OBS-022) and, in its row „Loaner", the
+  as not obtainable (REQ-P4K-048), the open storage-place proposals (panel 28, REQ-P4K-086), the
+  refused uploads (REQ-OBS-022) and, in its row „Loaner", the
   loaner and concept-ship panels (see *Dashboard 12: the Loaner row* below).
 
 > **Client attribution of relayed exchange calls (operator note).** `basetool_api_client_requests_total`

@@ -118,9 +118,11 @@ existing and future users:
   runs in that same transaction, so the rows are committed before the first request returns;
 - a deploy / drift is reconciled by a startup backfill (`DefaultBlueprintBootstrap`) and a periodic
   sweep (`DefaultBlueprintProvisioningTask`, job metrics under
-  `ScheduledJob.DEFAULT_BLUEPRINT_PROVISIONING`), both bulk `INSERT … SELECT … ON CONFLICT
-  (owner_user_id, product_key) DO NOTHING` over every user still present in Keycloak
-  (`in_keycloak = true`) so a re-run never duplicates;
+  `ScheduledJob.DEFAULT_BLUEPRINT_PROVISIONING`), both one bulk `INSERT … SELECT` over every user
+  still present in Keycloak (`in_keycloak = true`). A `NOT EXISTS` anti-join hands the insert only
+  the pairs of user and default the user does not own yet, so a run with nothing missing attempts
+  no row; `ON CONFLICT (owner_user_id, product_key) DO NOTHING` absorbs a pair a concurrent run
+  inserted first, so a re-run never duplicates;
 - adding a new default grants it to all existing users at once (REQ-INV-017).
 
 Granting MUST use the same `product_key` (REQ-INV-070) the rest of the blueprint feature uses, so a
@@ -142,6 +144,8 @@ hard account deletion ([REQ-DATA-008 in `data-persistence.md`](data-persistence.
 
 - [ ] Given a user with no default blueprints, when provisioning runs, then a `personal_blueprint`
   row exists for each default and a re-run inserts nothing further.
+- [ ] Given every active user owns every default, when the sweep runs, then its insert attempts no
+  row (no conflicting tuple) and no `BLUEPRINT_DEFAULTS_GRANTED` event is recorded.
 - [ ] Given a default blueprint in a user's list, then the list renders no delete control for it,
   and a direct `DELETE` of it returns 409 with code `BUSINESS_CONFLICT`.
 - [ ] Given an admin removes a product from the default set, then users keep the rows they already
@@ -727,6 +731,21 @@ change alone.
   0–100), never a percentage factor; the admin blueprint page shows it as „+1" instead of „×1.00".
   The contract gives a summand no unit of its own. A Wiki modifier (`valueKind` `null`) and a
   `MULTIPLIER` one carry factors.
+- **Fire modes.** The recipe endpoint also carries `weaponModes`: the crafted weapon's entries per
+  fire mode and ammunition in list order (REQ-P4K-030,
+  [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md)),
+  empty when none is stored. When an entry states a damage, the `weapon_damage` chip shows its
+  change alone, and below the block's chips one labelled chip line per entry shows the values at
+  the slider's quality; the same holds for `weapon_firerate` and the fire rate. The line's key
+  names the mode by its number from 1 and its kind, the ammunition when the weapon fires more than
+  one, and the projectiles per discharge when more than one („Modus 1 · Bedingt · Primärmunition ·
+  8 Projektile"). A damage shows per projectile and per discharge („Schaden je Projektil 5,75 →
+  6,9", „Schaden je Schuss 46 → 55,2"), or once for one projectile; a fire rate shows in Schuss/min.
+  The quality applies to every entry alike: the value per projectile is the base value times the
+  factor (plus the summand), the value per discharge that times the projectiles. An entry that
+  states none of the block's values, such as a charged mode, keeps its line with „kein Wert im
+  Katalog". A weapon without entries, or whose entries state neither value, keeps the single value
+  of `baseStats`.
 
 *Amended (#2927, #3040;
 [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md)):*
@@ -741,10 +760,17 @@ a base value comes from the P4K catalogue, or from the SC Wiki where the catalog
   factor shows „?"; a factor reads as a signed percentage, a summand as a signed value in the
   stat's unit. *`blueprint-stats.test.mjs` (`:frontend:testBlueprintStatsJs`).*
 - [x] The frontend mirror follows the contract. *`FrontendDtoContractTest`.*
+- [x] The recipe response carries the crafted weapon's fire-mode entries in list order.
+  *`BlueprintProductServiceTest`.*
+- [x] A weapon's entries replace the single damage or fire rate; each entry gets a line keyed by
+  mode, kind, ammunition and projectiles, with the damage per projectile and per discharge and the
+  fire rate at a quality, and an entry without values names that. *`blueprint-weapon-modes.test.mjs`
+  (`:frontend:testBlueprintWeaponModesJs`).*
 
-**Code:** `BlueprintStatBaseDto`, `BlueprintProductService#resolveRecipe`,
-`personal-inventory-blueprint-stats.js`, `personal-inventory-blueprints-recipe.js`
-`renderQualityBlock` / `showChipValue` · **Decision:** ADR-0309, ADR-0342
+**Code:** `BlueprintStatBaseDto`, `BlueprintWeaponModeDto`, `BlueprintProductService#resolveRecipe`,
+`personal-inventory-blueprint-stats.js`, `personal-inventory-blueprint-weapon-modes.js`,
+`personal-inventory-blueprints-recipe.js` `renderQualityBlock` / `appendModifierAffects` /
+`showChipValue` · **Decision:** ADR-0309, ADR-0342, ADR-0449 · **Issues:** #4005
 
 ### REQ-INV-070 — A personal blueprint is keyed by its produced item's GUID
 

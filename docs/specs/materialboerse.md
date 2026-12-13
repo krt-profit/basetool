@@ -461,7 +461,8 @@ A member may list an **item** on the board via the "Item anbieten" entry of the
   (#1185, `404` otherwise);
 - a **stocked item no active blueprint produces**, named by its catalogue row (`gameItemId`). The
   row must be listed (REQ-P4K-013) and covered by a stocked item group the Lager books — by type,
-  or for a turret while a shop sells it (`StockItemCatalogue#isStockedByGroup`, ADR-0370), else
+  or for a turret while a shop sells it or an offered ship type mounts it on an editable port
+  (`StockItemCatalogue#isStockedByGroup`, ADR-0370 Amendments 2 and 3), else
   `400`. A catalogue row an active blueprint
   produces is stored under its product key, so one item never lists under two identities.
 

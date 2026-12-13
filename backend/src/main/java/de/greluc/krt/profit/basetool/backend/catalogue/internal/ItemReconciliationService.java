@@ -31,6 +31,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import java.time.Instant;
 import java.util.Comparator;
@@ -65,6 +67,7 @@ public class ItemReconciliationService {
   private final CatalogueItemReassignmentRepository recipes;
   private final GameItemPriceRepository prices;
   private final GameItemStatRepository stats;
+  private final GameItemWeaponModeRepository weaponModes;
   private final List<GameItemReassignmentParticipant> participants;
   private final SyncReportService reports;
   private final P4kMergeConflictRecorder p4kConflicts;
@@ -309,8 +312,10 @@ public class ItemReconciliationService {
     references += recipes.loadoutPorts(retiredId, survivorId);
     references += recipes.paints(retiredId, survivorId);
     references += recipes.shopItems(retiredId, survivorId);
+    references += recipes.defaultMounts(retiredId, survivorId);
     movePrices(source, target, sourcePriceWins);
     moveStats(source, target);
+    moveWeaponModes(source, target);
     redirects.repoint(retiredId, survivorId);
     GameItemRedirect redirect = new GameItemRedirect();
     redirect.setId(retiredId);
@@ -457,6 +462,7 @@ public class ItemReconciliationService {
             && target.getSource() != GameItemStatSource.P4K) {
           target.setBaseValue(source.getBaseValue());
           target.setSource(GameItemStatSource.P4K);
+          target.setP4kValueOrigin(source.getP4kValueOrigin());
           stats.save(target);
         }
         stats.delete(source);
@@ -466,5 +472,26 @@ public class ItemReconciliationService {
       }
     }
     stats.flush();
+  }
+
+  /**
+   * Moves the retired row's fire modes onto the survivor when the survivor holds none; the
+   * survivor's own list wins otherwise (REQ-P4K-030, ADR-0449).
+   *
+   * @param from the retired row
+   * @param to the surviving row
+   */
+  private void moveWeaponModes(GameItem from, GameItem to) {
+    List<GameItemWeaponMode> retired = weaponModes.findByGameItemIdOrderByPosition(from.getId());
+    if (retired.isEmpty()) {
+      return;
+    }
+    if (weaponModes.findByGameItemIdOrderByPosition(to.getId()).isEmpty()) {
+      retired.forEach(mode -> mode.setGameItem(to));
+      weaponModes.saveAll(retired);
+    } else {
+      weaponModes.deleteAll(retired);
+    }
+    weaponModes.flush();
   }
 }

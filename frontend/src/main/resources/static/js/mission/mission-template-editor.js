@@ -96,6 +96,8 @@ export function createMissionTemplateEditor(panel) {
     const chips = {
         noLongerInGame: panel.dataset.chipNoLongerInGame || '',
         conceptShip: panel.dataset.chipConceptShip || '',
+        inConcept: panel.dataset.chipInConcept || '',
+        inProduction: panel.dataset.chipInProduction || '',
         notInGame: panel.dataset.chipNotInGame || '',
         hidden: panel.dataset.chipHidden || '',
     };

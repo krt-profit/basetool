@@ -19,10 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPaintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -75,7 +77,9 @@ final class P4kReducedListings {
       case STORE_SLUGS ->
           storeSlugs.add(
               new P4kShipStoreSlug(
+                  P4kReducedCells.integer(row.get("rsiId")),
                   P4kReducedCells.text(row.get("slug")),
+                  P4kReducedCells.text(row.get("storeName")),
                   P4kReducedCells.text(row.get("className")),
                   P4kReducedCells.text(row.get("shipGuid")),
                   P4kReducedCells.bool(row.get("retired"))));
@@ -135,13 +139,20 @@ final class P4kReducedListings {
     String guid = P4kReducedCells.text(row.get("guid"));
     String className = P4kReducedCells.text(row.get("className"));
     String recordPath = P4kReducedCells.text(row.get("recordPath"));
-    String code = P4kReducedCells.text(row.get("code"));
+    P4kValueOrigin identityOrigin = P4kReducedCells.identityOrigin(row);
+    P4kSourced<String> code = P4kReducedCells.sourcedText(row.get("code"));
     JsonNode localization = P4kReducedCells.value(row.get("localization"));
-    String nameId = P4kReducedCells.text(localization.get("name"));
-    String descriptionId = P4kReducedCells.text(localization.get("description"));
+    P4kSourced<String> nameId = P4kReducedCells.sourcedText(localization.get("name"));
+    P4kSourced<String> descriptionId = P4kReducedCells.sourcedText(localization.get("description"));
     return texts ->
         new P4kManufacturerDto(
-            guid, className, recordPath, texts.resolve(nameId), texts.resolve(descriptionId), code);
+            guid,
+            className,
+            recordPath,
+            identityOrigin,
+            texts.resolve(nameId),
+            texts.resolve(descriptionId),
+            code);
   }
 
   /**

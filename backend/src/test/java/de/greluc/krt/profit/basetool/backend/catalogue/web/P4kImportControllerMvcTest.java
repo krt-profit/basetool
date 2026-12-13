@@ -39,6 +39,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -61,11 +62,15 @@ class P4kImportControllerMvcTest {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
   }
 
+  private static ObjectNode catalog(JsonNode root) {
+    return (ObjectNode) root.get("catalog");
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"PTU", "EPTU", "TECH-PREVIEW", "HOTFIX"})
   void aTestChannelCatalogue_isRefusedWithoutAJob(String channel) throws Exception {
     ObjectNode root = P4kTestCatalogues.tree();
-    ((ObjectNode) root.get("source")).put("channel", channel);
+    ((ObjectNode) catalog(root).get("source")).put("channel", channel);
     long jobsBefore = jobRepository.count();
 
     mockMvc
@@ -89,10 +94,10 @@ class P4kImportControllerMvcTest {
   }
 
   @ParameterizedTest
-  @ValueSource(ints = {1, 3})
+  @ValueSource(ints = {2, 4})
   void anotherSchemaVersion_isRefusedWithoutAJob(int version) throws Exception {
     ObjectNode root = P4kTestCatalogues.tree();
-    root.put("schemaVersion", version);
+    catalog(root).put("schemaVersion", version);
     long jobsBefore = jobRepository.count();
 
     mockMvc

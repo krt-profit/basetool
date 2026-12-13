@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
@@ -56,10 +57,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The P4K import of catalogue version 2 (REQ-P4K-003…010, ADR-0335): it reads a stored upload,
- * hands it to the reconcilers ({@link P4kReconcilers}), sweeps the complete kinds and, on APPLY,
- * records the run, its counts per kind, its change report and its {@code CATALOGUE} audit event
- * (REQ-P4K-046).
+ * The P4K import of the reduced Basetool catalogue (REQ-P4K-003…010, ADR-0335, ADR-0446): it reads
+ * a stored upload, hands it to the reconcilers ({@link P4kReconcilers}), sweeps the complete kinds
+ * and, on APPLY, records the run, its counts per kind, its change report and its {@code CATALOGUE}
+ * audit event (REQ-P4K-046).
  *
  * <ul>
  *   <li>{@link #previewImport(byte[])} computes everything and writes nothing.
@@ -73,10 +74,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class P4kImportService {
 
-  private final P4kCatalogueReaders reader;
+  private final P4kCatalogueFormatReader reader;
   private final P4kImportProperties properties;
   private final P4kReconcilers reconcilers;
   private final P4kSweeper sweeper;
+  private final P4kPledgeReconciler pledgeReconciler;
   private final P4kProductKeyReview productKeyReview;
   private final P4kConceptOverrideCheck conceptOverrideCheck;
   private final P4kConceptMarks conceptMarks;
@@ -119,7 +121,7 @@ public class P4kImportService {
    *
    * @param payload the stored upload
    * @return the result with {@code dryRun = true} and no run, and the report rows
-   * @throws BadRequestException when the payload is no readable version-2 LIVE catalogue, or its
+   * @throws BadRequestException when the payload is no readable reduced LIVE catalogue, or its
    *     Build is older than that of the last applied run, which an APPLY would refuse
    */
   @NotNull
@@ -159,10 +161,12 @@ public class P4kImportService {
     P4kCatalogue catalogue = read(payload);
     P4kBuild build = requireBuild(catalogue.head());
     long changeNumber = refuseOlderBuild(build);
-    final P4kConceptMarks.GuidHolders guids = conceptMarks.holders();
+    final P4kConceptMarks.MarkHolders guids = conceptMarks.holders();
     Instant now = Instant.now();
     P4kImportRun run =
-        runRepository.save(newRun(catalogue.head(), build, changeNumber, request, now));
+        runRepository.save(
+            newRun(catalogue.head(), build, changeNumber, request, now)
+                .stampPledges(catalogue.shipStorePledges().snapshot()));
     run.setItemClassNullShare(P4kItemClassShare.of(catalogue.items()));
     P4kImportContext context =
         P4kImportContext.forApply(
@@ -199,9 +203,10 @@ public class P4kImportService {
   }
 
   /**
-   * Sweeps the complete kinds, reviews the remaining materials, hands the blueprints' produced-item
-   * GUIDs to the modules keyed by them (REQ-P4K-029) and reports the concept-ship overrides that
-   * contradict the run's result (REQ-P4K-081).
+   * Sweeps the complete kinds, reads the RSI identities and the pledge dataset (REQ-P4K-087),
+   * reviews the remaining materials, hands the blueprints' produced-item GUIDs to the modules keyed
+   * by them (REQ-P4K-029) and reports the concept-ship overrides that contradict the run's result
+   * (REQ-P4K-081).
    *
    * @param catalogue the catalogue
    * @param context the run
@@ -215,7 +220,11 @@ public class P4kImportService {
       @NotNull P4kImportContext context,
       @NotNull P4kReconcilers.Outcome reconciled,
       boolean overrideMassGuard) {
-    final List<P4kKind> overridden = sweeper.sweep(catalogue, context, overrideMassGuard);
+    final List<P4kKind> overridden =
+        new ArrayList<>(sweeper.sweep(catalogue, context, overrideMassGuard));
+    if (pledgeReconciler.reconcile(catalogue, context, overrideMassGuard)) {
+      overridden.add(P4kKind.SHIP_PLEDGE);
+    }
     reconcilers.reviewMaterials(reconciled, context);
     productKeyReview.follow(context, context.getNow());
     conceptOverrideCheck.report(context.getReport());
@@ -431,6 +440,7 @@ public class P4kImportService {
         report.counts(P4kKind.SHOP, completeness(head, P4kKind.SHOP)),
         report.counts(P4kKind.RESOURCE_GROUP, completeness(head, P4kKind.RESOURCE_GROUP)),
         report.counts(P4kKind.BLUEPRINT_CATEGORY, completeness(head, P4kKind.BLUEPRINT_CATEGORY)),
+        report.counts(P4kKind.SHIP_PLEDGE, completeness(head, P4kKind.SHIP_PLEDGE)),
         ingredientsResolved,
         context.getRunId(),
         Arrays.stream(P4kKind.values()).map(report::sweepResult).toList(),

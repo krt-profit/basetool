@@ -35,7 +35,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -116,18 +115,33 @@ class P4kShipPrecedenceTest {
   }
 
   @Test
-  void aShipWithUnreadableCargoGridsKeepsItsCargoAndReportsTheDifference() {
+  void
+      aShipWhoseCargoTotalIsNotComplete_keepsItsCargoAndReportsTheDifference_thoughEveryGridWasRead() {
     ShipType titan = titan();
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "ships", P4kTestCatalogues.PLAYER_SHIP)
-        .put("cargoGridsWithIssue", 2);
+    ObjectNode cargo = P4kReducedRecords.cargo(root, P4kTestCatalogues.PLAYER_SHIP);
+    cargo.put("gridsWithIssue", 0);
+    cargo.put("scuComplete", false);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
 
     assertThat(titan.getScu()).isEqualByComparingTo("12");
     assertThat(disagreements(runId))
         .singleElement()
-        .satisfies(d -> assertThat(d).contains("column=scu", "stored=12.000", "source=8.000"));
+        .satisfies(d ->
+            assertThat(d)
+                .contains("column=scu", "stored=12.000", "source=8.000", "cargoComplete=false"));
+  }
+
+  @Test
+  void aShipWhoseCatalogueDoesNotSayWhetherItsCargoIsComplete_keepsItsCargo() {
+    ShipType titan = titan();
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.cargo(root, P4kTestCatalogues.PLAYER_SHIP).remove("scuComplete");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(titan.getScu()).isEqualByComparingTo("12");
   }
 
   @Test
@@ -152,10 +166,8 @@ class P4kShipPrecedenceTest {
     titan.setUrlStore(
         "https://robertsspaceindustries.com/pledge/ships/aegis-avenger/Avenger-Titan");
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode slug = ((ArrayNode) root.withArray("shipStoreSlugs")).addObject();
+    ObjectNode slug = P4kReducedRecords.rows(root, P4kReducedRecords.STORE_SLUGS).addObject();
     slug.put("slug", "Avenger-Titan");
-    slug.put("rsiId", 1);
-    slug.put("storeName", "Avenger Titan");
     slug.put("className", "AEGS_Javelin");
     slug.put("shipGuid", P4kTestCatalogues.SPECIAL_SHIP.toString());
     slug.put("retired", false);
@@ -191,7 +203,7 @@ class P4kShipPrecedenceTest {
     UUID stored = UUID.randomUUID();
     variantRepository.save(new ShipTypeP4kVariant(stored, "TEST_Stored_Variant", HORNET_BASE));
     ObjectNode root = P4kTestCatalogues.tree();
-    for (var ship : (ArrayNode) root.get("ships")) {
+    for (var ship : P4kReducedRecords.rows(root, P4kReducedRecords.SHIPS)) {
       ((ObjectNode) ship).remove("variantOf");
     }
 

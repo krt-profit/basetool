@@ -1,0 +1,593 @@
+{
+ "definitions.blueprints": [
+  {
+   "guid": {
+    "state": "present",
+    "value": "2663f762-5648-41d4-8746-c8dcc07e71b1",
+    "containsEncryptedSource": false
+   },
+   "recordIndex": {
+    "state": "present",
+    "value": 95177,
+    "containsEncryptedSource": false
+   },
+   "className": {
+    "state": "present",
+    "value": "BP_CRAFT_thp_light_legs_01_01_01",
+    "containsEncryptedSource": false
+   },
+   "recordPath": {
+    "state": "present",
+    "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/stealth/light/bp_craft_thp_light_legs_01_01_01",
+    "containsEncryptedSource": false
+   }
+  }
+ ],
+ "projections.blueprintPresentation": [
+  {
+   "blueprint": {
+    "recordIndex": 95177
+   },
+   "name": {
+    "state": "absent",
+    "value": null,
+    "containsEncryptedSource": false
+   },
+   "category": {
+    "state": "present",
+    "value": "35b0267e-cce0-46cc-a3ec-250271fe2ef3",
+    "containsEncryptedSource": false
+   },
+   "producedItem": {
+    "state": "present",
+    "value": "fd0cdccb-eb52-4c8e-a872-ebdaea337d5a",
+    "containsEncryptedSource": false
+   },
+   "firstTier": 0,
+   "ingredients": [
+    {
+     "cost": {
+      "tierIndex": 0,
+      "root": {
+       "type": "mandatory"
+      },
+      "options": [
+       0,
+       0
+      ]
+     },
+     "slot": {
+      "tierIndex": 0,
+      "root": {
+       "type": "mandatory"
+      },
+      "options": [
+       0
+      ]
+     }
+    },
+    {
+     "cost": {
+      "tierIndex": 0,
+      "root": {
+       "type": "mandatory"
+      },
+      "options": [
+       1,
+       0
+      ]
+     },
+     "slot": {
+      "tierIndex": 0,
+      "root": {
+       "type": "mandatory"
+      },
+      "options": [
+       1
+      ]
+     }
+    },
+    {
+     "cost": {
+      "tierIndex": 0,
+      "root": {
+       "type": "mandatory"
+      },
+      "options": [
+       2,
+       0
+      ]
+     },
+     "slot": {
+      "tierIndex": 0,
+      "root": {
+       "type": "mandatory"
+      },
+      "options": [
+       2
+      ]
+     }
+    }
+   ],
+   "defaultAvailable": {
+    "state": "present",
+    "value": false,
+    "containsEncryptedSource": false
+   },
+   "dismantle": {
+    "state": "present",
+    "value": {
+     "processGuid": "f4e2e342-a389-47c9-82be-f35824c570de",
+     "processRecordIndex": 64180,
+     "tier": 0
+    },
+    "containsEncryptedSource": false
+   }
+  }
+ ],
+ "configurations.blueprintTiers": [
+  {
+   "blueprint": {
+    "recordIndex": 95177
+   },
+   "tierIndex": {
+    "state": "present",
+    "value": 0,
+    "containsEncryptedSource": false
+   },
+   "craftTimeSeconds": {
+    "state": "present",
+    "value": "140",
+    "containsEncryptedSource": false
+   },
+   "mandatory": {
+    "tierIndex": 0,
+    "root": {
+     "type": "mandatory"
+    },
+    "options": []
+   },
+   "optional": [],
+   "costs": [
+    {
+     "position": {
+      "state": "present",
+      "value": {
+       "tierIndex": 0,
+       "root": {
+        "type": "mandatory"
+       },
+       "options": []
+      },
+      "containsEncryptedSource": false
+     },
+     "context": {
+      "quantityMultiplier": null,
+      "compositionInclusion": {
+       "state": "present",
+       "value": {
+        "type": "enum",
+        "value": "Include"
+       },
+       "containsEncryptedSource": false
+      },
+      "modifiers": []
+     },
+     "meaning": {
+      "type": "select",
+      "count": {
+       "state": "present",
+       "value": "2",
+       "containsEncryptedSource": false
+      },
+      "debugName": {
+       "state": "present",
+       "value": {
+        "type": "gameText",
+        "sourceText": "ASPECTS"
+       },
+       "containsEncryptedSource": false
+      },
+      "options": [
+       {
+        "tierIndex": 0,
+        "root": {
+         "type": "mandatory"
+        },
+        "options": [
+         0
+        ]
+       },
+       {
+        "tierIndex": 0,
+        "root": {
+         "type": "mandatory"
+        },
+        "options": [
+         1
+        ]
+       },
+       {
+        "tierIndex": 0,
+        "root": {
+         "type": "mandatory"
+        },
+        "options": [
+         2
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "position": {
+      "state": "present",
+      "value": {
+       "tierIndex": 0,
+       "root": {
+        "type": "mandatory"
+       },
+       "options": [
+        0
+       ]
+      },
+      "containsEncryptedSource": false
+     },
+     "context": {
+      "quantityMultiplier": null,
+      "compositionInclusion": null,
+      "modifiers": [
+       {
+        "propertyGuid": {
+         "state": "present",
+         "value": "804e9acc-c3a5-4787-b2b1-c898e5198f92",
+         "containsEncryptedSource": false
+        },
+        "ranges": [
+         {
+          "kind": "multiplier",
+          "startQuality": {
+           "state": "present",
+           "value": "0",
+           "containsEncryptedSource": false
+          },
+          "endQuality": {
+           "state": "present",
+           "value": "1000",
+           "containsEncryptedSource": false
+          },
+          "atStart": {
+           "state": "present",
+           "value": 9.0,
+           "containsEncryptedSource": false
+          },
+          "atEnd": {
+           "state": "present",
+           "value": 1.1,
+           "containsEncryptedSource": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "meaning": {
+      "type": "select",
+      "count": {
+       "state": "present",
+       "value": "1",
+       "containsEncryptedSource": false
+      },
+      "debugName": {
+       "state": "present",
+       "value": {
+        "type": "gameText",
+        "sourceText": "SEGMENT PANELING"
+       },
+       "containsEncryptedSource": false
+      },
+      "options": [
+       {
+        "tierIndex": 0,
+        "root": {
+         "type": "mandatory"
+        },
+        "options": [
+         0,
+         0
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "position": {
+      "state": "present",
+      "value": {
+       "tierIndex": 0,
+       "root": {
+        "type": "mandatory"
+       },
+       "options": [
+        0,
+        0
+       ]
+      },
+      "containsEncryptedSource": false
+     },
+     "context": {
+      "quantityMultiplier": null,
+      "compositionInclusion": null,
+      "modifiers": []
+     },
+     "meaning": {
+      "type": "resource",
+      "resourceGuid": {
+       "state": "present",
+       "value": "06cafea0-49fe-4dce-b0f0-dc583316c66d",
+       "containsEncryptedSource": false
+      },
+      "quantityScu": {
+       "state": "present",
+       "value": 0.03,
+       "containsEncryptedSource": false
+      },
+      "minQuality": {
+       "state": "present",
+       "value": "0",
+       "containsEncryptedSource": false
+      }
+     }
+    },
+    {
+     "position": {
+      "state": "present",
+      "value": {
+       "tierIndex": 0,
+       "root": {
+        "type": "mandatory"
+       },
+       "options": [
+        1
+       ]
+      },
+      "containsEncryptedSource": false
+     },
+     "context": {
+      "quantityMultiplier": null,
+      "compositionInclusion": null,
+      "modifiers": [
+       {
+        "propertyGuid": {
+         "state": "present",
+         "value": "6c186289-6db8-4820-a367-5292f4ea1c61",
+         "containsEncryptedSource": false
+        },
+        "ranges": [
+         {
+          "kind": "multiplier",
+          "startQuality": {
+           "state": "present",
+           "value": "0",
+           "containsEncryptedSource": false
+          },
+          "endQuality": {
+           "state": "present",
+           "value": "1000",
+           "containsEncryptedSource": false
+          },
+          "atStart": {
+           "state": "present",
+           "value": 0.8,
+           "containsEncryptedSource": false
+          },
+          "atEnd": {
+           "state": "present",
+           "value": 1.2,
+           "containsEncryptedSource": false
+          }
+         }
+        ]
+       },
+       {
+        "propertyGuid": {
+         "state": "present",
+         "value": "69143912-ee80-43e9-8862-e1745f0f0b9f",
+         "containsEncryptedSource": false
+        },
+        "ranges": [
+         {
+          "kind": "multiplier",
+          "startQuality": {
+           "state": "present",
+           "value": "0",
+           "containsEncryptedSource": false
+          },
+          "endQuality": {
+           "state": "present",
+           "value": "1000",
+           "containsEncryptedSource": false
+          },
+          "atStart": {
+           "state": "present",
+           "value": 0.8,
+           "containsEncryptedSource": false
+          },
+          "atEnd": {
+           "state": "present",
+           "value": 1.2,
+           "containsEncryptedSource": false
+          }
+         }
+        ]
+       }
+      ]
+     },
+     "meaning": {
+      "type": "select",
+      "count": {
+       "state": "present",
+       "value": "1",
+       "containsEncryptedSource": false
+      },
+      "debugName": {
+       "state": "present",
+       "value": {
+        "type": "gameText",
+        "sourceText": "INSULATIVE LINER"
+       },
+       "containsEncryptedSource": false
+      },
+      "options": [
+       {
+        "tierIndex": 0,
+        "root": {
+         "type": "mandatory"
+        },
+        "options": [
+         1,
+         0
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "position": {
+      "state": "present",
+      "value": {
+       "tierIndex": 0,
+       "root": {
+        "type": "mandatory"
+       },
+       "options": [
+        1,
+        0
+       ]
+      },
+      "containsEncryptedSource": false
+     },
+     "context": {
+      "quantityMultiplier": null,
+      "compositionInclusion": null,
+      "modifiers": []
+     },
+     "meaning": {
+      "type": "resource",
+      "resourceGuid": {
+       "state": "present",
+       "value": "fde0cd65-8827-4b23-804d-cc8845dfa7ac",
+       "containsEncryptedSource": false
+      },
+      "quantityScu": {
+       "state": "present",
+       "value": 0.02,
+       "containsEncryptedSource": false
+      },
+      "minQuality": {
+       "state": "present",
+       "value": "0",
+       "containsEncryptedSource": false
+      }
+     }
+    },
+    {
+     "position": {
+      "state": "present",
+      "value": {
+       "tierIndex": 0,
+       "root": {
+        "type": "mandatory"
+       },
+       "options": [
+        2
+       ]
+      },
+      "containsEncryptedSource": false
+     },
+     "context": {
+      "quantityMultiplier": null,
+      "compositionInclusion": null,
+      "modifiers": [
+       {
+        "propertyGuid": {
+         "state": "present",
+         "value": "804e9acc-c3a5-4787-b2b1-c898e5198f92",
+         "containsEncryptedSource": false
+        },
+        "ranges": []
+       }
+      ]
+     },
+     "meaning": {
+      "type": "select",
+      "count": {
+       "state": "present",
+       "value": "1",
+       "containsEncryptedSource": false
+      },
+      "debugName": {
+       "state": "present",
+       "value": {
+        "type": "gameText",
+        "sourceText": "PANEL COVERING"
+       },
+       "containsEncryptedSource": false
+      },
+      "options": [
+       {
+        "tierIndex": 0,
+        "root": {
+         "type": "mandatory"
+        },
+        "options": [
+         2,
+         0
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "position": {
+      "state": "present",
+      "value": {
+       "tierIndex": 0,
+       "root": {
+        "type": "mandatory"
+       },
+       "options": [
+        2,
+        0
+       ]
+      },
+      "containsEncryptedSource": false
+     },
+     "context": {
+      "quantityMultiplier": null,
+      "compositionInclusion": null,
+      "modifiers": []
+     },
+     "meaning": {
+      "type": "resource",
+      "resourceGuid": {
+       "state": "present",
+       "value": "392b4dca-449a-4d4d-8fef-beab024d9ee7",
+       "containsEncryptedSource": false
+      },
+      "quantityScu": {
+       "state": "present",
+       "value": 0.03,
+       "containsEncryptedSource": false
+      },
+      "minQuality": {
+       "state": "present",
+       "value": "0",
+       "containsEncryptedSource": false
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

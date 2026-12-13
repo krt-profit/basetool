@@ -19,16 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code dismantleProcesses} in catalogue version 2.
+ * A dismantle process of the catalogue.
  *
  * @param guid the Record GUID
  * @param efficiency the share of the first tier's costs a dismantle returns, e.g. {@code 0.5}
  * @param timeSeconds the dismantle time in seconds
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kDismantleProcessDto(
     @Nullable String guid, @Nullable Double efficiency, @Nullable Integer timeSeconds) {}

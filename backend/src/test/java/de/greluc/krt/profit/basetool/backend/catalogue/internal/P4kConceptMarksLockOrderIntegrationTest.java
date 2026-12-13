@@ -88,7 +88,7 @@ class P4kConceptMarksLockOrderIntegrationTest {
 
   @Test
   void anOverrideWaitsForTheLoanerGrantsLockFromTheStartOfAReviewWrite() throws Exception {
-    LockRace.Held<P4kConceptMarks.GuidHolders> reviewWrite = race.hold(null, conceptMarks::before);
+    LockRace.Held<P4kConceptMarks.MarkHolders> reviewWrite = race.hold(null, conceptMarks::before);
 
     Future<Integer> override =
         race.startWaiting(null, () -> transactions.execute(_ -> shipTypes.lockLoanerGrants()));

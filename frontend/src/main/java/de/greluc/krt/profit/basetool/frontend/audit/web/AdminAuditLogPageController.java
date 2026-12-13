@@ -134,8 +134,7 @@ public class AdminAuditLogPageController {
                   "CARTEL_APPROVAL_TIERS_SET",
                   "CARTEL_APPROVAL_TIERS_CLEARED",
                   "HANDLE_SNAPSHOTS_ANONYMISED",
-                  "NAME_RETENTION_APPLIED",
-                  "ERASURE_REGISTER_APPLIED")),
+                  "NAME_RETENTION_APPLIED")),
           Map.entry(
               "INVENTORY",
               List.of(
@@ -501,6 +500,7 @@ public class AdminAuditLogPageController {
                   "CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN",
                   "CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED",
                   "CATALOGUE_STORAGE_PLACE_CREATED",
+                  "CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED",
                   "CATALOGUE_SHOP_LINK_SET",
                   "CATALOGUE_SHOP_LINK_CLEARED",
                   "CATALOGUE_SHOP_LINK_RELEASED",

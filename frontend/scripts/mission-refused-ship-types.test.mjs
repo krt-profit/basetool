@@ -19,8 +19,8 @@
 
 /**
  * Regression tests for the template units of a ship type missions refuse (REQ-MISSION-035,
- * REQ-MISSION-037, REQ-P4K-080): the chip each refused type shows in the template editor, a concept
- * ship's included, and the create draft that takes such a unit without its type and with the hint
+ * REQ-MISSION-037, REQ-P4K-080, REQ-P4K-087): the chip each refused type shows in the template
+ * editor, a concept ship's with RSI's stage included, and the create draft that takes such a unit without its type and with the hint
  * naming it.
  */
 
@@ -47,6 +47,8 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
 const CHIPS = {
     noLongerInGame: 'Nicht mehr im Spiel',
     conceptShip: 'Konzeptschiff',
+    inConcept: 'Im Konzept',
+    inProduction: 'In Produktion',
     notInGame: 'Nicht im Spiel',
     hidden: 'Ausgeblendet',
 };
@@ -65,6 +67,21 @@ assert.equal(
     refusalOf({ notInGame: false, typeStatus: 'CONCEPT_SHIP' }),
     'conceptShip',
     'a concept ship the game files list shows its chip too',
+);
+assert.equal(
+    refusalOf({ notInGame: true, hidden: true, typeStatus: 'IN_CONCEPT' }),
+    'inConcept',
+    'a concept ship RSI shows as a concept names that stage in place of the not-in-game chip',
+);
+assert.equal(
+    refusalOf({ notInGame: false, typeStatus: 'IN_PRODUCTION' }),
+    'inProduction',
+    'a concept ship RSI shows as in production names that stage',
+);
+assert.equal(
+    refusalOf({ noLongerInGame: true, typeStatus: 'IN_PRODUCTION' }),
+    'noLongerInGame',
+    'a retired type in production still shows that it left the game first',
 );
 assert.equal(
     refusalOf({ notInGame: true, typeStatus: 'NOT_IN_GAME' }),
@@ -97,6 +114,16 @@ assert.deepEqual(
     ),
     { name: 'Javelin', chip: 'Konzeptschiff' },
     'the editor names a concept ship with the concept chip',
+);
+assert.deepEqual(
+    plain(
+        refusedShipTypeLabel(
+            { name: 'Galaxy', notInGame: true, typeStatus: 'IN_PRODUCTION' },
+            CHIPS,
+        ),
+    ),
+    { name: 'Galaxy', chip: 'In Produktion' },
+    'the editor names a concept ship in production with the chip of its stage',
 );
 assert.deepEqual(
     plain(refusedShipTypeLabel({ name: 'Idris-P' }, CHIPS)),

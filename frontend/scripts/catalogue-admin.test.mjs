@@ -45,6 +45,10 @@ const STUBS = {
     '/js/kernel/toast.js': [
         'function showFrontendErrorToast(m) { __ui.errors.push(m); }',
         'function showFrontendSuccessToast(m) { __ui.successes.push(m); }',
+        'function showKrtConfirm(title, message, confirm) {',
+        '  __ui.confirms.push({ title, message, confirm });',
+        '  return Promise.resolve(__ui.confirmAnswer);',
+        '}',
     ].join('\n'),
     '/js/kernel/krt-modal.js':
         'const krtModal = { open(id) { __ui.opened.push(id); }, close(id) { __ui.closed.push(id); } };',
@@ -52,7 +56,7 @@ const STUBS = {
         'const krtFetch = {',
         '  get(url, opts) { return __net.read(url, opts || {}); },',
         '  getJson(url, opts) { return __net.read(url, opts || {}); },',
-        '  write(opts) { __net.writes.push(opts); return Promise.resolve({ ok: false }); },',
+        '  write(opts) { __net.writes.push(opts); return Promise.resolve(__net.writeResult || { ok: false }); },',
         '};',
     ].join('\n'),
     '/js/kernel/krt-html.js': [
@@ -90,6 +94,14 @@ const LINK_ADMIN_AS_IMPORTED = [
     '  return picker;',
     '};',
 ].join('\n');
+
+/**
+ * The starmap page's stand-ins: the shared helpers, and the transport their reader calls, which the
+ * real link-admin module would bring into the page's graph.
+ */
+const STARMAP_STUBS = {
+    '/js/catalogue/catalogue-link-admin.js': `${LINK_ADMIN_AS_IMPORTED}\n${STUBS['/js/kernel/krt-fetch.js']}`,
+};
 
 /** A fake element with the properties the page modules read and write. */
 class FakeElement {
@@ -151,7 +163,16 @@ class FakeForm extends FakeElement {
  * @param {Record<string, string>} [extraStubs] further modules to replace, keyed by path
  */
 function load(entry, elements, read = () => new Promise(() => {}), extraStubs = {}) {
-    const ui = { errors: [], successes: [], opened: [], closed: [], pickers: [], linkChanges: [] };
+    const ui = {
+        errors: [],
+        successes: [],
+        opened: [],
+        closed: [],
+        pickers: [],
+        linkChanges: [],
+        confirms: [],
+        confirmAnswer: true,
+    };
     const net = { read, writes: [] };
     const live = { sections: [] };
     const context = vm.createContext({
@@ -221,6 +242,265 @@ await test('the storage-place dialog starts with an empty name, never the game-t
     );
     assert.deepEqual(page.ui.opened, ['starmap-storage-modal']);
 });
+
+/**
+ * Renders the stand-in `krtHtml` markup to text, its nested markup included.
+ *
+ * @param {unknown} markup a value the stand-in returned, or a plain value
+ * @returns {string} the text
+ */
+function rendered(markup) {
+    if (markup && typeof markup === 'object' && 'strings' in markup) {
+        const { strings, values } = /** @type {{ strings: string[], values: unknown[] }} */ (
+            markup
+        );
+        return strings.reduce(
+            (out, part, i) => out + part + (i < values.length ? rendered(values[i]) : ''),
+            '',
+        );
+    }
+    return markup == null ? '' : String(markup);
+}
+
+await test('the storage cell shows the registration, its noteworthy flags and the inventory it uses', async () => {
+    const page = load('catalogue/starmap.js', {}, undefined, {
+        '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED,
+    });
+    const storageCell = page.fn('storageCell');
+
+    const registered = rendered(
+        storageCell({
+            id: 'o-1',
+            storage: { slots: 2, visibleToPlayer: false, lawful: false, impoundLocation: true },
+        }),
+    );
+    assert.match(registered, /chip--info">storageRegistered</);
+    assert.match(registered, /chip--data">storageSlots: 2</);
+    assert.match(registered, /chip--muted">storageNotVisibleToPlayer</);
+    assert.match(registered, /chip--warning">storageImpound</);
+    assert.match(registered, /chip--warning">storageUnlawful</);
+
+    const plain = rendered(
+        storageCell({
+            id: 'o-2',
+            storage: { slots: 1, visibleToPlayer: true, lawful: true, impoundLocation: false },
+        }),
+    );
+    assert.match(plain, /storageRegistered/);
+    assert.doesNotMatch(
+        plain,
+        /storageSlots|storageNotVisibleToPlayer|storageImpound|storageUnlawful/,
+    );
+
+    const redirected = rendered(
+        storageCell({
+            id: 'o-3',
+            storageInventory: {
+                id: 'o-4',
+                name: 'Lazarus Hub',
+                nameDe: 'Lazarus-Knoten',
+                className: 'hub',
+            },
+        }),
+    );
+    assert.doesNotMatch(redirected, /chip/);
+    assert.match(redirected, /cell-sub">storageInventory: Lazarus Hub</);
+
+    assert.equal(
+        rendered(storageCell({ id: 'o-5' })),
+        '',
+        'an unregistered object leaves the cell empty',
+    );
+});
+
+/**
+ * Loads the starmap page with the proposal list wired to a section seam whose writes the test
+ * answers, and records every read of the transport.
+ *
+ * @param {{ ok: boolean }} writeResult what each write of the seam answers
+ */
+function proposalPage(writeResult = { ok: true }) {
+    const reads = [];
+    const writes = [];
+    const created = [];
+    const elements = {
+        'starmap-proposals': new FakeElement('starmap-proposals'),
+        'starmap-proposals-empty': new FakeElement('starmap-proposals-empty'),
+    };
+    const page = load(
+        'catalogue/starmap.js',
+        elements,
+        (url) => {
+            reads.push(url);
+            return new Promise(() => {});
+        },
+        STARMAP_STUBS,
+    );
+    page.fn('bindProposals')({
+        sections: {
+            write(opts) {
+                writes.push(opts);
+                return Promise.resolve(writeResult);
+            },
+        },
+        createPlace(p) {
+            created.push(p);
+        },
+    });
+    return { page, reads, writes, created, elements };
+}
+
+/** Lets the confirm, the write and their continuations settle. */
+function settled() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+const PROPOSAL = {
+    id: 'o-7',
+    className: 'rest_stop',
+    name: 'Rest Stop',
+    nameDe: 'Rastplatz',
+    type: 'Outpost',
+    starSystem: 'stanton',
+    storage: { slots: 1, visibleToPlayer: true, lawful: true, impoundLocation: false },
+    sharedBy: [
+        { id: 'o-8', className: 'apron', name: 'Apron', nameDe: 'Vorfeld' },
+        { id: 'o-9', className: 'bay', name: null, nameDe: null },
+    ],
+};
+
+await test('a proposal row names its object, its registration, the objects sharing it and both actions', async () => {
+    const { page } = proposalPage();
+    const row = rendered(page.fn('proposalRow')(PROPOSAL));
+    assert.match(row, /data-proposal-id="o-7"/);
+    assert.match(row, /cell-title">Rest Stop</);
+    assert.match(row, /chip--info">storageRegistered</);
+    assert.match(row, /cell-sub">proposalSharedBy: Apron, bay</);
+    assert.match(row, /data-proposal-create>storageCreate</);
+    assert.match(row, /btn-quiet-danger btn-xs" data-proposal-dismiss>proposalDismiss</);
+
+    const alone = rendered(page.fn('proposalRow')({ ...PROPOSAL, sharedBy: [] }));
+    assert.doesNotMatch(alone, /proposalSharedBy/, 'a proposal nobody shares names no sharer');
+});
+
+await test('the proposal list renders its page and shows the empty state only without proposals', async () => {
+    const answers = [
+        { content: [PROPOSAL], page: 0, totalPages: 1 },
+        { content: [], page: 0, totalPages: 0 },
+    ];
+    const elements = {
+        'starmap-proposals': new FakeElement('starmap-proposals'),
+        'starmap-proposals-empty': new FakeElement('starmap-proposals-empty'),
+    };
+    const reads = [];
+    const page = load(
+        'catalogue/starmap.js',
+        elements,
+        (url) => {
+            reads.push(url);
+            return Promise.resolve(answers.shift());
+        },
+        STARMAP_STUBS,
+    );
+
+    page.fn('loadProposals')(0);
+    await settled();
+    assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
+    assert.equal(elements['starmap-proposals-empty'].hidden, true);
+    assert.equal(elements['starmap-proposals'].markup.length, 1);
+    assert.equal(elements['starmap-proposals'].attributes['aria-busy'], 'false');
+
+    page.fn('reloadProposals')();
+    await settled();
+    assert.equal(elements['starmap-proposals-empty'].hidden, false);
+    assert.deepEqual(elements['starmap-proposals'].markup, []);
+});
+
+await test('a confirmed dismissal posts once, toasts and reloads the proposals', async () => {
+    const { page, reads, writes } = proposalPage({ ok: true });
+    const button = new FakeElement('dismiss');
+
+    page.fn('dismissProposal')(PROPOSAL, button);
+    await settled();
+
+    assert.equal(page.ui.confirms.length, 1);
+    assert.equal(page.ui.confirms[0].message, 'proposalDismissText', 'the final warning is asked');
+    assert.equal(page.ui.confirms[0].confirm, 'proposalDismissConfirm');
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].method, 'POST');
+    assert.equal(writes[0].url, '/admin/starmap/storage-proposals/o-7/dismissal');
+    assert.equal(writes[0].submitter, button);
+    assert.deepEqual(page.ui.successes, ['toastDismissed']);
+    assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
+});
+
+await test('a cancelled dismissal sends nothing', async () => {
+    const { page, writes } = proposalPage();
+    page.ui.confirmAnswer = false;
+
+    page.fn('dismissProposal')(PROPOSAL, new FakeElement('dismiss'));
+    await settled();
+
+    assert.equal(page.ui.confirms.length, 1);
+    assert.deepEqual(writes, []);
+});
+
+await test('a proposal settled meanwhile reloads the list with the conflict toast', async () => {
+    const { page, reads, writes } = proposalPage({ ok: false });
+
+    page.fn('dismissProposal')(PROPOSAL, new FakeElement('dismiss'));
+    await settled();
+    assert.deepEqual(page.ui.successes, [], 'a refused dismissal is not reported as done');
+    assert.deepEqual(reads, []);
+
+    assert.equal(writes[0].onConflict(), true, 'the conflict replaces the generic confirm');
+    assert.deepEqual(page.ui.errors, ['conflict']);
+    assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
+});
+
+for (const [list, subject] of [
+    ['the proposal list', PROPOSAL],
+    [
+        'the object list',
+        { id: 'o-7', className: 'rest_stop', name: 'Rest Stop', nameDe: 'Rastplatz' },
+    ],
+]) {
+    await test(`a place created from ${list} reloads the proposals, so its proposal leaves`, async () => {
+        const name = new FakeInput('starmap-storage-name');
+        const elements = {
+            'starmap-storage-form': new FakeForm('starmap-storage-form', [name]),
+            'starmap-storage-object': new FakeElement('starmap-storage-object'),
+            'starmap-storage-name': name,
+        };
+        const reads = [];
+        const page = load(
+            'catalogue/starmap.js',
+            elements,
+            (url) => {
+                reads.push(url);
+                return new Promise(() => {});
+            },
+            STARMAP_STUBS,
+        );
+
+        page.fn('openStorageDialog')(subject);
+        assert.equal(name.value, '', 'the admin types the curated name');
+        assert.equal(elements['starmap-storage-object'].textContent, 'Rest Stop');
+        assert.deepEqual(page.ui.opened, ['starmap-storage-modal']);
+
+        name.value = ' Lager Rastplatz ';
+        page.net.writeResult = { ok: true, body: { id: 'loc-1' } };
+        page.fn('onStorageSubmit')({ preventDefault() {} });
+        await settled();
+
+        assert.equal(page.net.writes.length, 1);
+        assert.equal(page.net.writes[0].url, '/admin/starmap/objects/o-7/storage-place');
+        assert.equal(page.net.writes[0].payload.name, 'Lager Rastplatz');
+        assert.deepEqual(page.ui.successes, ['toastStorage']);
+        assert.deepEqual(page.ui.closed, ['starmap-storage-modal']);
+        assert.deepEqual(reads, ['/admin/starmap/storage-proposals?page=0']);
+    });
+}
 
 /**
  * A read the test settles by hand.
@@ -330,8 +610,9 @@ await test('an answered read and an emptied target end the loading state of thei
  * Loads the P4K report module with a transport whose reads the test settles by URL.
  *
  * @param {Record<string, FakeElement>} [elements] the mounted review elements
+ * @param {string} [linkAdmin] the stand-in of the shared link-admin helpers
  */
-function p4kReport(elements = {}) {
+function p4kReport(elements = {}, linkAdmin = LINK_ADMIN_AS_IMPORTED) {
     const reads = [];
     const page = load(
         'catalogue/p4k-report.js',
@@ -342,7 +623,7 @@ function p4kReport(elements = {}) {
             return read.promise;
         },
         {
-            '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED,
+            '/js/catalogue/catalogue-link-admin.js': linkAdmin,
             '/js/catalogue/p4k-due.js':
                 'function refreshDueBanner() { __ui.banners = (__ui.banners || 0) + 1; }',
         },
@@ -524,6 +805,103 @@ await test('refreshing a review queue that shrank reloads its last page', async 
     assert.equal(pager.hidden, true);
 });
 
+await test('a pledge-dataset case offers KEEP but never HIDE', async () => {
+    const cases = new FakeElement('krt-p4k-cases');
+    const report = p4kReport({ [cases.id]: cases });
+    report.fn('refreshAfterApply')();
+    await report.answer('/resource-groups', []);
+    await report.answer('/materials', []);
+    await report.answer('/review-workspace?', {
+        content: [
+            {
+                count: 1,
+                representative: { id: 'c-pledge', kind: 'SHIP_PLEDGE', reason: 'PLEDGE_AMBIGUOUS' },
+            },
+            { count: 1, representative: { id: 'c-ship', kind: 'SHIP', reason: 'AMBIGUOUS' } },
+        ],
+        page: 0,
+        totalPages: 1,
+    });
+    const pledge = JSON.stringify(cases.markup[0]);
+    assert.match(pledge, /data-resolution=\\"KEEP\\"/);
+    assert.doesNotMatch(pledge, /data-resolution=\\"HIDE\\"/, 'the backend refuses HIDE');
+    assert.match(JSON.stringify(cases.markup[1]), /data-resolution=\\"HIDE\\"/);
+});
+
+/** The link-admin stand-ins with a dictionary that reads the page's labels. */
+const LINK_ADMIN_WITH_LABELS = LINK_ADMIN_AS_IMPORTED.replace(
+    'const dictionaryLabels = () => (key) => key;',
+    'const dictionaryLabels = (read) => (key) => (read() || {})[key] ?? key;',
+);
+
+await test('a run and its report stamp the pledge dataset it read and a report row names its match key', async () => {
+    const runs = new FakeElement('krt-p4k-runs');
+    const rows = new FakeElement('krt-p4k-report-rows');
+    const stamp = new FakeElement('krt-p4k-report-pledges');
+    stamp.hidden = true;
+    const report = p4kReport(
+        { [runs.id]: runs, [rows.id]: rows, [stamp.id]: stamp },
+        LINK_ADMIN_WITH_LABELS,
+    );
+    Object.assign(report.fn('window.krtP4kImportI18n'), {
+        'kind.SHIP_PLEDGE': 'Pledge-Datensatz',
+        pledgesSourceRevision: 'Quelle {0}',
+        pledgesCapturedOn: 'erfasst {0}',
+        pledgesReviewedOn: 'geprüft {0}',
+        pledgesRevision: 'Revision {0}',
+        'matchKey.RSI_ID': 'per RSI-ID',
+    });
+
+    report.fn('loadRuns')(0);
+    await report.answer('/runs?page=0', {
+        runs: {
+            content: [
+                {
+                    id: 'r-1',
+                    pledges: {
+                        source: 'p4kx',
+                        sourceRevision: '0123456789abcdef',
+                        capturedOn: '2026-10-28',
+                        reviewedOn: '2026-10-30',
+                        revision: 3,
+                    },
+                },
+                { id: 'r-0', pledges: null },
+            ],
+            page: 0,
+            totalPages: 1,
+        },
+        adminNames: {},
+    });
+    const text =
+        'Pledge-Datensatz: Quelle 0123456 · erfasst 28.10.2026 · geprüft 30.10.2026 · Revision 3';
+    const stamped = JSON.stringify(runs.markup[0]);
+    assert.match(stamped, /data-testid=\\"p4k-run-pledges\\"/);
+    assert.match(stamped, /"p4kx 0123456789abcdef"/, 'the title carries the full revision');
+    assert.ok(stamped.includes(JSON.stringify(text)), 'the row names the shortened stamp');
+    assert.doesNotMatch(JSON.stringify(runs.markup[1]), /p4k-run-pledges/);
+
+    report.fn('openReport')('runs', 'r-0', '4.3.0');
+    assert.equal(stamp.hidden, true, 'a run without a dataset shows no stamp');
+    report.fn('openReport')('jobs', 'r-1', 'catalogue.json.zst');
+    assert.equal(stamp.hidden, true, 'a preview shows no stamp');
+    report.fn('openReport')('runs', 'r-1', '4.4.0');
+    assert.equal(stamp.hidden, false);
+    assert.equal(stamp.textContent, text, 'the report heading repeats the stamp');
+    await report.answer('/runs/r-1/changes?', {
+        content: [
+            { kind: 'SHIP_PLEDGE', changeType: 'CHANGED', matchKey: 'RSI_ID' },
+            { kind: 'SHIP', changeType: 'CHANGED', matchKey: null },
+        ],
+        page: 0,
+        totalPages: 1,
+    });
+    const matched = JSON.stringify(rows.markup[0]);
+    assert.match(matched, /data-testid=\\"p4k-change-match-key\\"/);
+    assert.match(matched, /"per RSI-ID"/);
+    assert.doesNotMatch(JSON.stringify(rows.markup[1]), /p4k-change-match-key/);
+});
+
 /**
  * Loads the shops page with the shared link-admin stand-ins and a transport the test settles.
  */
@@ -685,6 +1063,19 @@ await test('a finished PREVIEW leaves the runs and cases alone; a finished APPLY
     assert.equal(page.ui.applied, undefined, 'the APPLY still runs');
     poll([{ id: 'a-1', kind: 'APPLY', status: 'SUCCEEDED' }]);
     assert.equal(page.ui.applied, 1, 'the finished APPLY refreshes once');
+});
+
+await test('the pledge dataset counts towards the created rows and the would-be creations', () => {
+    const page = p4kImport();
+    const result = {
+        manufacturers: { created: 5 },
+        items: { created: 2 },
+        ships: { created: 1 },
+        shipPledges: { created: 3 },
+    };
+    assert.equal(page.fn('createdTotal')(result), 11);
+    assert.equal(page.fn('wouldCreate')(result), 6, 'the box also creates the concept ships');
+    assert.equal(page.fn('wouldCreate')({ ...result, shipPledges: null }), 3);
 });
 
 await test('an upload above the multipart limit names the size limit', async () => {

@@ -59,7 +59,7 @@ public class P4kSweeper {
   private final EntityManager entityManager;
 
   /**
-   * Sweeps every kind of the run.
+   * Sweeps every kind of the run the orphan sweep covers ({@link P4kKind#isSwept()}).
    *
    * @param catalogue the catalogue
    * @param context the run, already reconciled
@@ -74,7 +74,7 @@ public class P4kSweeper {
       boolean overrideMassGuard) {
     List<P4kKind> overridden = new ArrayList<>();
     for (P4kKind kind : P4kKind.values()) {
-      if (sweepKind(catalogue, kind, context, overrideMassGuard)) {
+      if (kind.isSwept() && sweepKind(catalogue, kind, context, overrideMassGuard)) {
         overridden.add(kind);
       }
     }

@@ -21,7 +21,6 @@ import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toa
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
-import { localisedName } from '/js/kernel/krt-localised-name.js';
 import {
     bindPager,
     pagerLabels,
@@ -34,20 +33,24 @@ import {
     byId as $,
     changeLink as sendLinkChange,
     createLinkPicker,
-    dictionaryLabels,
     filterValue,
     idOf,
-    jsonReader,
     showCandidates,
     swapRow,
 } from '/js/catalogue/catalogue-link-admin.js';
+import {
+    PAGE_URL,
+    objectName,
+    readJson,
+    readList,
+    storageChips,
+    t,
+} from '/js/catalogue/starmap-common.js';
+import { bindProposals, loadProposals, reloadProposals } from '/js/catalogue/starmap-proposals.js';
 
 /** @typedef {ApiDto<'StarmapObjectAdminDto'>} StarmapObject */
 /** @typedef {ApiDto<'StarmapPlaceLinkDto'>} StarmapPlace */
 /** @typedef {'SET' | 'CLEAR' | 'RELEASE'} LinkAction */
-
-/** The page and proxy base path. */
-const PAGE_URL = '/admin/starmap';
 
 /**
  * The objects the object list shows, by id, so a row can be re-rendered after a write.
@@ -66,12 +69,16 @@ const shownPlaces = new Map();
 let objectsPage = 0;
 let placesPage = 0;
 
-/** @type {StarmapObject | null} */
-let storageTarget = null;
+/**
+ * The object the storage-place dialog creates a place on.
+ *
+ * @type {string | null}
+ */
+let storageTargetId = null;
 
 /**
  * The page's section seam: writes go through it, and a peer admin's change or an APPLY, announced in
- * the admin room's `starmap` section, reloads both lists on their current pages.
+ * the admin room's `starmap` section, reloads every list on its current page.
  */
 const sections = krtPageSections.create({
     topicClass: 'CATALOGUE_ADMIN',
@@ -80,45 +87,12 @@ const sections = krtPageSections.create({
     receiver: {
         coalesceMs: 1500,
         refresh() {
+            reloadProposals();
             loadObjects(objectsPage);
             loadPlaces(placesPage);
         },
     },
 });
-
-/** Reads one label of the page's dictionary. */
-const t = dictionaryLabels(() => window.krtStarmapI18n, 'krtStarmapI18n');
-
-/** Reads a JSON answer for one render target, or null after the load-error toast or a newer read. */
-const readJson = jsonReader(() => t('loadError'));
-
-/**
- * The current read owning each list's loading state.
- *
- * @type {WeakMap<HTMLElement, object>}
- */
-const pendingListReads = new WeakMap();
-
-/**
- * Announces a list's current read until its result has rendered or failed.
- *
- * @param {string} target the result container's id
- * @param {() => Promise<void>} read reads and renders the result
- */
-function readList(target, read) {
-    const body = $(target);
-    const ticket = {};
-    if (body) {
-        pendingListReads.set(body, ticket);
-        body.setAttribute('aria-busy', 'true');
-    }
-    read().finally(() => {
-        if (body && pendingListReads.get(body) === ticket) {
-            pendingListReads.delete(body);
-            body.setAttribute('aria-busy', 'false');
-        }
-    });
-}
 
 /** The object picker of a link row. */
 const picker = createLinkPicker({
@@ -133,13 +107,17 @@ const picker = createLinkPicker({
 });
 
 /**
- * The name a list shows for an object: its P4K name in the page language, else its class name.
+ * Renders the player storage the game registers for an object (REQ-P4K-083): a chip for the
+ * registration and each noteworthy flag, and the object whose storage it uses.
  *
  * @param {StarmapObject} o the object
- * @returns {string} the name
+ * @returns {KrtHtml} the cell content, empty for an object without either
  */
-function objectName(o) {
-    return localisedName(o.name, o.nameDe) || o.className || o.guid || '';
+function storageCell(o) {
+    const inventory = o.storageInventory
+        ? krtHtml`<span class="cell-sub">${t('storageInventory')}: ${objectName(o.storageInventory)}</span>`
+        : '';
+    return krtHtml`${storageChips(o.storage)}${inventory}`;
 }
 
 /**
@@ -181,6 +159,8 @@ function objectRow(o) {
         o.type || ''
     }</td><td>${o.starSystem || ''}</td><td>${yesNo(o.hasPosition)}</td><td>${yesNo(
         o.hideInStarmap,
+    )}</td><td data-testid="starmap-object-storage">${storageCell(
+        o,
     )}</td><td class="cell-status">${visibility}${retired}</td><td><select data-override data-current="${
         o.visibilityOverride || ''
     }" aria-label="${t('overrideLabel')}"><option value="">${t(
@@ -288,12 +268,12 @@ function onOverrideChange(select) {
  * Opens the storage-place dialog for an object with an empty name: the P4K name is game text
  * (REQ-P4K-033) and `location.name` reaches the exchange, so the admin types the curated name.
  *
- * @param {StarmapObject} o the object
+ * @param {StarmapObject | ApiDto<'StarmapStorageProposalDto'>} o the object, or the proposal on it
  */
 function openStorageDialog(o) {
     const form = $('starmap-storage-form');
     if (form instanceof HTMLFormElement) form.reset();
-    storageTarget = o;
+    storageTargetId = idOf(o);
     const objectLabel = $('starmap-storage-object');
     if (objectLabel) objectLabel.textContent = objectName(o);
     const name = $('starmap-storage-name');
@@ -302,14 +282,14 @@ function openStorageDialog(o) {
 }
 
 /**
- * Creates the storage place the dialog describes and marks its object's row in place.
+ * Creates the storage place the dialog describes and settles it in both lists.
  *
  * @param {SubmitEvent} e the submit
  */
 function onStorageSubmit(e) {
     e.preventDefault();
-    const o = storageTarget;
-    if (!o) return;
+    const objectId = storageTargetId;
+    if (!objectId) return;
     const name = $('starmap-storage-name');
     const description = $('starmap-storage-description');
     const hidden = $('starmap-storage-hidden');
@@ -317,7 +297,7 @@ function onStorageSubmit(e) {
     sections
         .write({
             method: 'POST',
-            url: `${PAGE_URL}/objects/${encodeURIComponent(idOf(o))}/storage-place`,
+            url: `${PAGE_URL}/objects/${encodeURIComponent(objectId)}/storage-place`,
             payload: {
                 name: name instanceof HTMLInputElement ? name.value.trim() : '',
                 description: description instanceof HTMLTextAreaElement ? description.value : '',
@@ -330,6 +310,7 @@ function onStorageSubmit(e) {
             onConflict() {
                 showFrontendErrorToast(t('conflict'));
                 krtModal.close('starmap-storage-modal');
+                reloadProposals();
                 loadObjects(objectsPage);
                 return true;
             },
@@ -343,10 +324,23 @@ function onStorageSubmit(e) {
             if (!result.ok) return;
             const created = /** @type {ApiDto<'LocationDto'>} */ (result.body);
             krtModal.close('starmap-storage-modal');
-            storageTarget = null;
+            storageTargetId = null;
             showFrontendSuccessToast(t('toastStorage'));
-            showObject(Object.assign({}, o, { storagePlaceId: created.id }));
+            settleStoragePlace(objectId, created);
         });
+}
+
+/**
+ * Shows a created storage place in place: its object's row, when the object list shows it, carries
+ * the place, and the proposal list reloads, so the proposal on the object leaves it.
+ *
+ * @param {string} objectId the object
+ * @param {ApiDto<'LocationDto'>} created the created place
+ */
+function settleStoragePlace(objectId, created) {
+    const o = shownObjects.get(objectId);
+    if (o) showObject(Object.assign({}, o, { storagePlaceId: created.id }));
+    reloadProposals();
 }
 
 /**
@@ -499,7 +493,7 @@ function holdSubmit(id) {
     if (form) form.addEventListener('submit', (e) => e.preventDefault());
 }
 
-/** Wires the filters, pagers, row actions and dialogs, then loads both lists. */
+/** Wires the filters, pagers, row actions and dialogs, then loads every list. */
 function initStarmap() {
     holdSubmit('starmap-objects-filter');
     holdSubmit('starmap-links-filter');
@@ -535,7 +529,9 @@ function initStarmap() {
     });
     const storageForm = $('starmap-storage-form');
     if (storageForm) storageForm.addEventListener('submit', onStorageSubmit);
+    bindProposals({ sections, createPlace: openStorageDialog });
 
+    loadProposals(0);
     loadObjects(0);
     loadPlaces(0);
 }

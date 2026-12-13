@@ -31,9 +31,9 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The crafting records of catalogue version 2 a blueprint's recipe refers to: the stats its
- * modifiers name, the dismantle processes and the resources a dismantle never returns
- * (REQ-P4K-027). The pools, quality distributions, quantizations and crafters are not read.
+ * The crafting records of the catalogue a blueprint's recipe refers to: the stats its modifiers
+ * name, the dismantle processes and the resources a dismantle never returns (REQ-P4K-027). The
+ * pools, quality distributions, quantizations and crafters are not read.
  *
  * @param gameplayProperties the stats by GUID
  * @param dismantleProcesses the dismantle processes by GUID

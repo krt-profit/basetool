@@ -1,0 +1,255 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
+import org.jetbrains.annotations.NotNull;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The stat blocks of an item from its ammunition selections and attachable modifiers (REQ-P4K-030,
+ * REQ-P4K-082).
+ */
+class P4kReducedItemStatsTest {
+
+  private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+  /** The item every row belongs to. */
+  private static final String OWNER = "11111111-2222-3333-4444-555555555555";
+
+  /** The record index of the primary fire's ammunition. */
+  private static final long PRIMARY_AMMO = 1;
+
+  /** The record index of the secondary fire's ammunition. */
+  private static final long SECONDARY_AMMO = 2;
+
+  /** The energy damage of the primary fire's ammunition. */
+  private static final double PRIMARY_DAMAGE = 5.75;
+
+  /** The energy damage of the secondary fire's ammunition. */
+  private static final double SECONDARY_DAMAGE = 50;
+
+  /** The radius multiplier of the salvage modifier the modifier rows hold. */
+  private static final double RADIUS = 1.5;
+
+  /** A weapon effect holding a salvage modifier. */
+  private static final String SALVAGE =
+      "{'type':'weapon','value':{'weaponModifier':{'weaponStats':{'salvageModifier':"
+          + "{'radiusMultiplier':1.5,'salvageSpeedMultiplier':0.6,'extractionEfficiency':1.0}}}}}";
+
+  private final P4kReducedItemStats stats = new P4kReducedItemStats();
+
+  @NotNull
+  private static JsonNode json(@NotNull String json) {
+    return MAPPER.readTree(json.replace('\'', '"'));
+  }
+
+  private void weapon() {
+    stats.accept(
+        P4kReducedItemStats.Paths.WEAPON_ACTIONS,
+        json(
+            "{'ownerGuid':'"
+                + OWNER
+                + "','actionNodes':[{'kind':{'type':'single','value':{'fireRate':60}}}],"
+                + "'fireActions':[0]}"));
+    ammunition(PRIMARY_AMMO, PRIMARY_DAMAGE);
+    ammunition(SECONDARY_AMMO, SECONDARY_DAMAGE);
+  }
+
+  private void ammunition(long recordIndex, double energy) {
+    stats.accept(
+        P4kReducedItemStats.Paths.AMMO_DEFINITIONS,
+        json(
+            "{'recordIndex':"
+                + recordIndex
+                + ",'projectileParams':{'kind':{'type':'bullet','value':{'damage':{'energy':"
+                + energy
+                + "}}}}}"));
+  }
+
+  private void selection(@NotNull String selection) {
+    stats.accept(
+        P4kReducedItemStats.Paths.AMMO_SELECTIONS,
+        json("{'ownerGuid':'" + OWNER + "','selection':" + selection + "}"));
+  }
+
+  private void modifiers(@NotNull String effects) {
+    stats.accept(
+        P4kReducedItemStats.Paths.MODIFIERS,
+        json("{'ownerGuid':'" + OWNER + "','modifiers':[" + effects + "]}"));
+  }
+
+  @NotNull
+  private P4kItemStats build() {
+    P4kItemStats built = stats.build(OWNER, "WeaponPersonal");
+    assertThat(built).isNotNull();
+    return built;
+  }
+
+  @NotNull
+  private static String authored(@NotNull String sourceType) {
+    return "{'type':'authored','value':{'sourceType':'" + sourceType + "'}}";
+  }
+
+  @NotNull
+  private static String traversal(@NotNull String effects) {
+    return "{'type':'itemPortTraversal','value':{'modifiers':[" + effects + "]}}";
+  }
+
+  @Test
+  void aWeaponTakesItsPrimaryFiresAmmunition_whenASecondaryOneIsListedFirst() {
+    weapon();
+    selection("{'type':'selectedLinkedMagazine','role':'secondary','ammoRecordIndex':2}");
+    selection("{'type':'selectedLinkedMagazine','role':'primary','ammoRecordIndex':1}");
+
+    P4kItemStats built = build();
+
+    assertThat(built.weapon().ammo().damage().energy()).isEqualTo(PRIMARY_DAMAGE);
+    assertThat(built.lacks(P4kStatGap.WEAPON_AMMO)).isFalse();
+  }
+
+  @Test
+  void aDeclaredPrimaryAmmunition_winsOverAnEarlierSecondaryOne() {
+    weapon();
+    selection("{'type':'selected','role':'secondary','ammoRecordIndex':2}");
+    selection("{'type':'declaredPrimary','ammoRecordIndex':1}");
+
+    assertThat(build().weapon().ammo().damage().energy()).isEqualTo(PRIMARY_DAMAGE);
+  }
+
+  @Test
+  void theFirstPrimaryAmmunition_staysWhenAnotherPrimaryOneFollows() {
+    weapon();
+    selection("{'type':'selected','role':'primary','ammoRecordIndex':1}");
+    selection("{'type':'selected','role':'primary','ammoRecordIndex':2}");
+
+    assertThat(build().weapon().ammo().damage().energy()).isEqualTo(PRIMARY_DAMAGE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"noAmmunition", "noAdmittedOwnContainer"})
+  void aWeaponStatedToFireNoAmmunition_hasNoAmmunitionGap(@NotNull String type) {
+    weapon();
+    selection("{'type':'" + type + "'}");
+
+    P4kItemStats built = build();
+
+    assertThat(built.weapon().ammo()).isNull();
+    assertThat(built.lacks(P4kStatGap.WEAPON_AMMO)).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"otherMagazineRoute", "missingAmmo"})
+  void aWeaponWhoseAmmunitionTheCatalogueDoesNotLink_hasTheAmmunitionGap(@NotNull String type) {
+    weapon();
+    selection("{'type':'" + type + "'}");
+
+    assertThat(build().lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
+  }
+
+  @Test
+  void aSelectionWithoutType_leavesTheAmmunitionGap() {
+    weapon();
+    selection("{'role':'primary'}");
+
+    assertThat(build().lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
+  }
+
+  @Test
+  void anOtherMagazineRouteWithACommonAmmunition_isRead() {
+    weapon();
+    selection(
+        "{'type':'otherMagazineRoute','directAmmoRecordIndex':1,'linkedAmmoRecordIndex':1,"
+            + "'magazineRecordIndex':9,'ammoRecordIndex':1}");
+
+    P4kItemStats built = build();
+
+    assertThat(built.weapon().ammo().damage().energy()).isEqualTo(PRIMARY_DAMAGE);
+    assertThat(built.lacks(P4kStatGap.WEAPON_AMMO)).isFalse();
+  }
+
+  @Test
+  void aSalvageModifierInsideATraversal_isRead() {
+    modifiers(traversal(SALVAGE));
+
+    P4kItemStats built = build();
+
+    assertThat(built.weaponModifier().salvage().radiusMultiplier()).isEqualTo(RADIUS);
+    assertThat(built.lacks(P4kStatGap.WEAPON_MODIFIER)).isFalse();
+  }
+
+  @Test
+  void authoredEffectsOfOtherSources_leaveNoModifierGap() {
+    modifiers(
+        authored("ItemWeaponBeamVFXParams")
+            + ","
+            + authored("TurretModifiersParams")
+            + ","
+            + SALVAGE);
+
+    P4kItemStats built = build();
+
+    assertThat(built.weaponModifier().salvage().radiusMultiplier()).isEqualTo(RADIUS);
+    assertThat(built.lacks(P4kStatGap.WEAPON_MODIFIER)).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ItemWeaponModifiersParams", "ItemportTraversingModifiersParams"})
+  void anAuthoredEffectThatMayHoldAWeaponModifier_beforeTheSalvage_isAGap(
+      @NotNull String sourceType) {
+    modifiers(authored(sourceType) + "," + SALVAGE);
+
+    P4kItemStats built = build();
+
+    assertThat(built.weaponModifier().salvage().radiusMultiplier()).isEqualTo(RADIUS);
+    assertThat(built.lacks(P4kStatGap.WEAPON_MODIFIER)).isTrue();
+  }
+
+  @Test
+  void anAuthoredEffectWithoutSourceType_isAGap() {
+    modifiers("{'type':'authored','value':{}}");
+
+    assertThat(build().lacks(P4kStatGap.WEAPON_MODIFIER)).isTrue();
+  }
+
+  @Test
+  void anAuthoredEffectInsideAnEarlierTraversal_isAGap() {
+    modifiers(traversal(authored("ItemportTraversingModifiersParams")) + "," + SALVAGE);
+
+    P4kItemStats built = build();
+
+    assertThat(built.weaponModifier().salvage().radiusMultiplier()).isEqualTo(RADIUS);
+    assertThat(built.lacks(P4kStatGap.WEAPON_MODIFIER)).isTrue();
+  }
+
+  @Test
+  void anAuthoredEffectAfterTheSalvage_isNoGap() {
+    modifiers(SALVAGE + "," + authored("ItemWeaponModifiersParams"));
+
+    assertThat(build().lacks(P4kStatGap.WEAPON_MODIFIER)).isFalse();
+  }
+}

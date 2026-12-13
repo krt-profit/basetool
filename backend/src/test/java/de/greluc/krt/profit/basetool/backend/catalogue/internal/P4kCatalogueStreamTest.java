@@ -23,9 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import java.io.ByteArrayOutputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
@@ -36,7 +36,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Streaming the catalogue out of its three forms (REQ-P4K-002). */
@@ -45,7 +44,11 @@ class P4kCatalogueStreamTest {
   /** The decompressed size of the generated LIVE-sized catalogue. */
   private static final long LIVE_SIZE_BYTES = 256L * 1024 * 1024;
 
-  private final P4kCatalogueReader reader = new P4kCatalogueReader(JsonMapper.builder().build());
+  /** The record path of the fixture's resource types. */
+  private static final String RESOURCE_TYPE_PATH =
+      "libs/foundry/records/resourcetypedatabase/resourcetypedatabase";
+
+  private final P4kReducedCatalogueReader reader = P4kTestCatalogues.reader();
 
   private P4kCatalogue read(byte @NotNull [] upload, long limit) throws IOException {
     try (InputStream in = P4kCompression.openDecompressed(upload, limit)) {
@@ -68,12 +71,13 @@ class P4kCatalogueStreamTest {
   }
 
   @Test
-  void theResourceTypes_areReadWithTheGroupsThatListThem_andAreEmptyWhenTheFileLacksThem()
-      throws IOException {
+  void theResourceTypes_areReadWithTheirGroup_andAreEmptyWhenTheFileLacksThem() throws IOException {
     UUID type = UUID.fromString("8950d9c5-8a54-4e2c-87a2-c56c1b9edd3c");
     UUID group = UUID.fromString("c1a21fd1-16e0-465f-9f51-f5f931de0dea");
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kCommodityFixtures.resourceType(root, type, "Slam", "SLAM", group);
+    P4kReducedRecords.addResourceGroup(
+        root, group, "Slams", RESOURCE_TYPE_PATH, "Slams", null, null);
+    P4kReducedRecords.addResourceType(root, type, "Slam", RESOURCE_TYPE_PATH, "SLAM", group);
 
     P4kCatalogue catalogue = read(P4kTestCatalogues.bytes(root), Long.MAX_VALUE);
 
@@ -105,10 +109,9 @@ class P4kCatalogueStreamTest {
   }
 
   @Test
-  void theLimitReachedWhileARecordIsBound_isStillReportedAsTooLarge() {
+  void theLimitReachedWhileARowIsRead_isStillReportedAsTooLarge() {
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD)
-        .put("className", "A".repeat(200_000));
+    P4kReducedRecords.item(root, P4kTestCatalogues.SHIELD).put("className", "A".repeat(200_000));
     byte[] gzip = P4kTestCatalogues.gzip(P4kTestCatalogues.bytes(root));
     String json = new String(P4kTestCatalogues.bytes(root), StandardCharsets.UTF_8);
     long insideTheLongClassName = json.indexOf("AAAA") + 100_000L;
@@ -118,11 +121,10 @@ class P4kCatalogueStreamTest {
   }
 
   @Test
-  void heldKindsPastTheHeldLimit_stopTheReadBeforeTheEnd() throws IOException {
+  void heldDatasetsPastTheHeldLimit_stopTheReadBeforeTheEnd() throws IOException {
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD)
-        .put("className", "A".repeat(200_000));
-    root.put("unreadTail", "L".repeat(1_000_000));
+    P4kReducedRecords.item(root, P4kTestCatalogues.SHIELD).put("className", "A".repeat(200_000));
+    P4kReducedRecords.catalog(root).put("unreadTail", "L".repeat(1_000_000));
     byte[] plain = P4kTestCatalogues.bytes(root);
 
     try (LiveHeapSampler counted =
@@ -188,19 +190,22 @@ class P4kCatalogueStreamTest {
   }
 
   /**
-   * Builds a zstd catalogue of {@value #LIVE_SIZE_BYTES} bytes: the fixture with a {@code loadouts}
-   * kind padded to LIVE size, streamed into the encoder so the plain form is never held.
+   * Builds a zstd catalogue of {@value #LIVE_SIZE_BYTES} bytes: the fixture with its {@code
+   * loadouts} dataset padded to LIVE size, streamed into the encoder so the plain form is never
+   * held.
    *
    * @return the compressed catalogue
    * @throws IOException never; the sink is in memory
    */
   private static byte @NotNull [] liveSizedZstd() throws IOException {
     ObjectNode root = P4kTestCatalogues.tree();
-    root.putArray("loadouts");
+    P4kReducedRecords.catalog(root).putArray(P4kReducedRecords.LOADOUTS);
     String json = new String(P4kTestCatalogues.bytes(root), StandardCharsets.UTF_8);
-    String marker = "\"loadouts\":[]";
+    String marker = "\"" + P4kReducedRecords.LOADOUTS + "\":[]";
     int at = json.indexOf(marker);
-    byte[] head = (json.substring(0, at) + "\"loadouts\":[").getBytes(StandardCharsets.UTF_8);
+    byte[] head =
+        (json.substring(0, at) + "\"" + P4kReducedRecords.LOADOUTS + "\":[")
+            .getBytes(StandardCharsets.UTF_8);
     byte[] tail = ("]" + json.substring(at + marker.length())).getBytes(StandardCharsets.UTF_8);
     byte[] element =
         "{\"entityGuid\":\"0079c5d5-1678-4f8c-85ba-18ca8f642af6\",\"ports\":[{\"name\":\"hardpoint\"}]},"

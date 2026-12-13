@@ -8,10 +8,11 @@ import {
     renderPager,
 } from '/js/catalogue/catalogue-pager.js';
 import { byId as $, dictionaryLabels, jsonReader } from '/js/catalogue/catalogue-link-admin.js';
-import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
+import { formatDate, formatTimestamp } from '/js/catalogue/catalogue-time.js';
 import { createReviewWorkspace } from '/js/catalogue/p4k-review.js';
 
 /** @typedef {ApiDto<'P4kImportRunDto'>} P4kRun */
+/** @typedef {NonNullable<P4kRun['pledges']>} P4kPledges */
 /** @typedef {ApiDto<'P4kImportChangeDto'>} P4kChange */
 /** @typedef {{ runs: ApiPage<'P4kImportRunDto'>, adminNames: Record<string, string> }} P4kRunsView */
 /** @typedef {{ source: 'runs' | 'jobs', id: string, title: string }} P4kReportTarget */
@@ -27,7 +28,11 @@ const KINDS = [
     'SHOP',
     'RESOURCE_GROUP',
     'BLUEPRINT_CATEGORY',
+    'SHIP_PLEDGE',
 ];
+
+/** The leading characters of the pledge dataset's source revision a run row shows. */
+const SOURCE_REVISION_LENGTH = 7;
 
 /** The change types a report filters by, in display order. */
 const TYPES = [
@@ -50,6 +55,13 @@ const TYPES = [
 let reportTarget = null;
 let reportPage = 0;
 let runsPage = 0;
+
+/**
+ * The pledge-dataset stamps of the runs the list shows, by run id, for the report's heading.
+ *
+ * @type {Map<string, P4kPledges>}
+ */
+const runStamps = new Map();
 
 /** Reads one label of the page's dictionary. */
 const t = dictionaryLabels(() => window.krtP4kImportI18n, 'krtP4kImportI18n');
@@ -128,6 +140,63 @@ function runCounts(run) {
 }
 
 /**
+ * The snapshot stamp of the pledge dataset a run read as text (REQ-P4K-087): the kind, the source
+ * revision, shortened, the capture and review days and the dataset's revision, each only when the
+ * run names it.
+ *
+ * @param {P4kPledges} pledges the stamp
+ * @returns {string} the stamp text
+ */
+function pledgeStampText(pledges) {
+    const parts = [
+        pledges.sourceRevision
+            ? t('pledgesSourceRevision').replace(
+                  '{0}',
+                  pledges.sourceRevision.slice(0, SOURCE_REVISION_LENGTH),
+              )
+            : '',
+        pledges.capturedOn
+            ? t('pledgesCapturedOn').replace('{0}', formatDate(pledges.capturedOn))
+            : '',
+        pledges.reviewedOn
+            ? t('pledgesReviewedOn').replace('{0}', formatDate(pledges.reviewedOn))
+            : '',
+        pledges.revision != null
+            ? t('pledgesRevision').replace('{0}', String(pledges.revision))
+            : '',
+    ].filter((part) => part !== '');
+    return `${t('kind.SHIP_PLEDGE')}: ${parts.join(' · ')}`;
+}
+
+/**
+ * The pledge-dataset stamp of a run row; its title carries the full source and revision.
+ *
+ * @param {P4kRun['pledges']} pledges the stamp, absent when the run read no dataset
+ * @returns {KrtHtml | string} the stamp line, empty without a stamp
+ */
+function pledgeStamp(pledges) {
+    if (!pledges) return '';
+    const full = [pledges.source, pledges.sourceRevision].filter(Boolean).join(' ');
+    return krtHtml`<span class="cell-sub" data-testid="p4k-run-pledges" title="${full}">${pledgeStampText(
+        pledges,
+    )}</span>`;
+}
+
+/**
+ * Shows the pledge-dataset stamp of the run whose report opens below the report's heading, and
+ * hides the line for a preview's report or a run that read no dataset.
+ *
+ * @param {P4kReportTarget} target the opened report
+ */
+function showReportStamp(target) {
+    const line = $('krt-p4k-report-pledges');
+    if (!line) return;
+    const pledges = target.source === 'runs' ? runStamps.get(target.id) : undefined;
+    line.textContent = pledges ? pledgeStampText(pledges) : '';
+    line.hidden = !pledges;
+}
+
+/**
  * Loads one page of the applied runs into the run table.
  *
  * @param {number} page the zero-based page
@@ -141,6 +210,10 @@ function loadRuns(page) {
             const body = $('krt-p4k-runs');
             const empty = $('krt-p4k-runs-empty');
             const rows = view.runs.content || [];
+            runStamps.clear();
+            rows.forEach((run) => {
+                if (run.id && run.pledges) runStamps.set(run.id, run.pledges);
+            });
             if (empty) empty.hidden = rows.length > 0;
             if (body) {
                 krtHtml.set(
@@ -152,9 +225,9 @@ function loadRuns(page) {
                             )}</span><span class="cell-sub">${
                                 (run.createdBy && view.adminNames[run.createdBy]) ||
                                 t('adminUnknown')
-                            }</span></td><td class="data-value--mono">${run.buildBranch} · ${
+                            }</span></td><td><span class="data-value--mono">${run.buildBranch} · ${
                                 run.changeNumber
-                            }</td><td>${runCounts(run)}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-run-id="${
+                            }</span>${pledgeStamp(run.pledges)}</td><td>${runCounts(run)}</td><td class="cell-actions"><button type="button" class="btn btn-ghost btn-xs" data-run-id="${
                                 run.id
                             }" data-run-title="${run.buildVersion}">${t('actionReport')}</button></td></tr>`,
                     ),
@@ -178,6 +251,7 @@ export function openReport(source, id, title) {
     const heading = $('krt-p4k-report-subject');
     if (heading)
         heading.textContent = `${source === 'jobs' ? t('reportPreview') : t('reportRun')}: ${title}`;
+    showReportStamp(reportTarget);
     if (section) {
         section.hidden = false;
         section.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -233,9 +307,23 @@ function renderReport(rows) {
                         : ''
                 }</td><td><span class="cell-title">${row.nameEn || row.className || ''}</span><span class="cell-sub data-value--mono">${
                     row.guid || ''
-                }</span></td><td>${fieldLabel(row)}</td><td class="data-value--mono">${valueChange(row)}</td></tr>`,
+                }</span>${matchKeyLine(row)}</td><td>${fieldLabel(row)}</td><td class="data-value--mono">${valueChange(row)}</td></tr>`,
         ),
     );
+}
+
+/**
+ * The key a pledge-dataset entry found its ship type by, as a line below the record (REQ-P4K-087).
+ *
+ * @param {P4kChange} row the row
+ * @returns {KrtHtml | string} the line, empty for a row without a match key
+ */
+function matchKeyLine(row) {
+    return row.matchKey
+        ? krtHtml`<span class="cell-sub" data-testid="p4k-change-match-key">${t(
+              `matchKey.${row.matchKey}`,
+          )}</span>`
+        : '';
 }
 
 /**

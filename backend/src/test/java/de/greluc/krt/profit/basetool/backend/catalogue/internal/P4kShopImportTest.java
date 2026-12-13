@@ -36,7 +36,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -115,7 +114,7 @@ class P4kShopImportTest {
     ObjectNode root = P4kTestCatalogues.tree();
     ObjectNode bar = P4kShopFixtures.shop(root, P4kShopFixtures.BAR);
     ObjectNode second = bar.deepCopy();
-    String key = bar.get("key").asString();
+    String key = P4kReducedRecords.text(bar, "key");
     second.put("key", key.replace("446c6ac8", "463be294"));
     P4kShopFixtures.shops(root).add(second);
 
@@ -152,7 +151,7 @@ class P4kShopImportTest {
   @Test
   void anItemListedByTwoShops_showsBoth_andANullListContributesNothing() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ((ArrayNode) P4kShopFixtures.shop(root, P4kShopFixtures.CUBBY_BLAST).get("itemGuids"))
+    P4kShopFixtures.itemGuids(root, P4kShopFixtures.CUBBY_BLAST)
         .add(P4kTestCatalogues.SHIELD.toString());
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
@@ -168,8 +167,7 @@ class P4kShopImportTest {
   void aSecondApply_replacesAShopsItemList() {
     ObjectNode root = P4kTestCatalogues.tree();
     runs.apply(P4kTestCatalogues.bytes(root), false);
-    ((ArrayNode) P4kShopFixtures.shop(root, P4kShopFixtures.DUMPERS_DEPOT).get("itemGuids"))
-        .removeAll();
+    P4kShopFixtures.itemGuids(root, P4kShopFixtures.DUMPERS_DEPOT).removeAll();
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 

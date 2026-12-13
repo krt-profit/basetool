@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementG
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementIngredientDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementModifierDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
@@ -42,6 +43,8 @@ import org.jetbrains.annotations.Nullable;
  * @param ingredients flat ingredient list, used when {@link #requirementGroups} is empty
  * @param baseStats the crafted item's stat base values per property key (REQ-INV-069); empty when
  *     none is stored
+ * @param weaponModes the crafted weapon's base values per fire mode and ammunition in list order
+ *     (REQ-P4K-030); empty when none is stored
  * @param wikiMetadata source unlock conditions and complete tier evidence
  */
 public record PersonalBlueprintRecipeResponse(
@@ -51,4 +54,5 @@ public record PersonalBlueprintRecipeResponse(
     List<BlueprintRequirementModifierDto> recipeModifiers,
     List<BlueprintRequirementIngredientDto> ingredients,
     List<BlueprintStatBaseDto> baseStats,
+    List<BlueprintWeaponModeDto> weaponModes,
     @Nullable BlueprintCatalogueMetadata wikiMetadata) {}

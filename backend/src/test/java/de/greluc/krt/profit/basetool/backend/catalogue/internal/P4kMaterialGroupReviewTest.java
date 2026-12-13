@@ -36,7 +36,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -76,16 +75,8 @@ class P4kMaterialGroupReviewTest {
 
   private static byte[] withMineral() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode group = ((ArrayNode) root.get("resourceGroups")).addObject();
-    group.put("guid", MINERAL.toString());
-    group.put("className", "Mineral");
-    group.put("recordPath", "libs/foundry/records/resourcetypedatabase/resourcetypedatabase");
-    ObjectNode name = group.putObject("name");
-    name.put("key", "@items_commodities_type_mineral");
-    name.put("en", "Mineral");
-    name.put("de", "Mineral");
-    group.putNull("parentGuid");
-    P4kTestCatalogues.record(root, "commodities", BORASE).put("typeGuid", MINERAL.toString());
+    P4kCommodityFixtures.resourceGroup(root, MINERAL, "Mineral", "Mineral", "Mineral");
+    P4kReducedRecords.commodityPresentation(root, BORASE).put("typeGuid", MINERAL.toString());
     return P4kTestCatalogues.bytes(root);
   }
 
@@ -209,15 +200,13 @@ class P4kMaterialGroupReviewTest {
     listed.forEach(guid -> material("Sweep " + guid, null).setP4kUuid(guid));
     ObjectNode root = P4kTestCatalogues.tree();
     P4kCommodityFixtures.resourceType(root, GROUPLESS_TYPE, "Groupless", "Groupless", null);
-    P4kSweepFixtures.listOnly(root, "commodities", BORASE, listed);
-    ObjectNode completeness = (ObjectNode) root.get("completeness").get("commodities");
-    completeness.put("status", "partial");
+    P4kSweepFixtures.listOnlyCommodities(root, BORASE, listed);
+    byte[] payload = P4kTestCatalogues.bytes(root);
+    P4kReducedRecords.partial(root, P4kReducedRecords.COMMODITIES);
     runs.apply(P4kTestCatalogues.bytes(root), false);
     P4kReviewCase open = groupCase(vanished);
     assertThat(open.getStatus()).isEqualTo(P4kReviewStatus.OPEN);
 
-    completeness.put("status", "complete");
-    byte[] payload = P4kTestCatalogues.bytes(root);
     assertThat(runs.previewWithReport(payload).changes())
         .anyMatch(change ->
             change.getChangeType() == P4kChangeType.VANISHED

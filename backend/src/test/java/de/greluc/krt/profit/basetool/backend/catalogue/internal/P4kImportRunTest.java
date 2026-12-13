@@ -26,7 +26,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
 import jakarta.persistence.EntityManager;
+import java.time.LocalDate;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +38,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Every successful APPLY is a run, and every matched row names it (REQ-P4K-005, REQ-P4K-006). */
+/**
+ * Every successful APPLY is a run, and every matched row names it (REQ-P4K-005, REQ-P4K-006); a run
+ * stamps the snapshot of the pledge dataset it read (REQ-P4K-087).
+ */
 @SpringBootTest
 @Transactional
 class P4kImportRunTest {
@@ -68,18 +73,22 @@ class P4kImportRunTest {
     assertThat(runRepository.count()).isEqualTo(before + 1);
     P4kImportRun run = runRepository.findById(applied.runId()).orElseThrow();
     assertThat(run.getChannel()).isEqualTo("LIVE");
-    assertThat(run.getBuildBranch()).isEqualTo("sc-alpha-4.10.2");
-    assertThat(run.getBuildVersion()).isEqualTo("4.10.197.2878");
-    assertThat(run.getChangeNumber()).isEqualTo(12_913_470L);
-    assertThat(run.getBuildId()).isEqualTo("2cae0dfc-a941-4dcc-b82a-543b08b52d97");
-    assertThat(run.getToolVersion()).isEqualTo("0.4.2");
+    assertThat(run.getBuildBranch()).isEqualTo("sc-alpha-4.10.0");
+    assertThat(run.getBuildVersion()).isEqualTo("4.10.201.48085");
+    assertThat(run.getChangeNumber()).isEqualTo(13_220_821L);
+    assertThat(run.getBuildId()).isEqualTo("80cee23f-e14a-4ecd-8ed8-3b32b208fcd0");
+    assertThat(run.getToolVersion()).isEqualTo("0.5.1");
     assertThat(run.getExportedAt()).isNotNull();
     assertThat(run.getCreatedBy()).isEqualTo(P4kImportRuns.ADMIN);
     assertThat(run.getKinds())
         .extracting(P4kImportRunKind::getKind)
         .containsExactlyInAnyOrder(P4kKind.values());
     assertThat(run.getKinds())
-        .allSatisfy(k -> assertThat(k.getCompleteness()).isEqualTo(P4kCompleteness.COMPLETE));
+        .allSatisfy(k ->
+            assertThat(k.getCompleteness())
+                .as(k.getKind().name())
+                .isEqualTo(P4kCompleteness.COMPLETE));
+    assertThat(run.hasPledgeStamp()).isTrue();
     P4kImportRunKind ships =
         run.getKinds().stream().filter(k -> k.getKind() == P4kKind.SHIP).findFirst().orElseThrow();
     assertThat(ships.getMatched()).isEqualTo(applied.ships().matched());
@@ -88,12 +97,15 @@ class P4kImportRunTest {
 
   @Test
   void aBranchLowerBound_isRecordedAsTheBranch() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kTestCatalogues.build(root).putNull("publicPatch");
+
     P4kImportRun run =
         runRepository
-            .findById(runs.apply(P4kTestCatalogues.fixtureBytes(), false).runId())
+            .findById(runs.apply(P4kTestCatalogues.bytes(root), false).runId())
             .orElseThrow();
 
-    assertThat(run.getPatchVersion()).isEqualTo("4.10.2");
+    assertThat(run.getPatchVersion()).isEqualTo("4.10.0");
     assertThat(run.getPatchVersionOrigin()).isEqualTo(P4kPatchVersionOrigin.BRANCH_LOWER_BOUND);
   }
 
@@ -151,10 +163,7 @@ class P4kImportRunTest {
   @Test
   void aPartialKind_isMatchedAndRecordedPartial() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ((ObjectNode) root.get("completeness"))
-        .putObject("items")
-        .put("status", "partial")
-        .put("filter", "type=Shield");
+    P4kReducedRecords.partial(root, P4kReducedRecords.ITEMS);
     GameItem shield = new GameItem();
     shield.setName("Partial test shield");
     shield.setClassName(P4kTestCatalogues.SHIELD_CLASS);
@@ -169,7 +178,84 @@ class P4kImportRunTest {
     assertThat(run.getKinds())
         .filteredOn(k -> k.getKind() == P4kKind.ITEM)
         .singleElement()
-        .satisfies(k -> assertThat(k.getCompletenessFilter()).isEqualTo("type=Shield"));
+        .satisfies(k -> assertThat(k.getCompleteness()).isEqualTo(P4kCompleteness.PARTIAL));
+  }
+
+  @Test
+  void anApplyOfTheReducedExport_stampsThePledgeSnapshotOnTheRun() {
+    P4kImportRun run =
+        runRepository
+            .findById(
+                runs.apply(
+                        P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), false)
+                    .runId())
+            .orElseThrow();
+
+    assertThat(run.hasPledgeStamp()).isTrue();
+    assertThat(run.getPledgeSource())
+        .isEqualTo("https://robertsspaceindustries.com/ship-matrix/index");
+    assertThat(run.getPledgeSourceRevision())
+        .isEqualTo("ebd0549ca188d5c233b7cd82d79ccc8ebfc6f1bc7fd586b33a376780194a33d6");
+    assertThat(run.getPledgeCapturedOn()).isEqualTo(LocalDate.of(2026, 10, 28));
+    assertThat(run.getPledgeReviewedOn()).isEqualTo(LocalDate.of(2026, 11, 24));
+    assertThat(run.getPledgeRevision()).isEqualTo(1);
+    entityManager.flush();
+    assertThat(
+            jdbcTemplate.queryForObject(
+                "SELECT pledge_captured_on FROM p4k_import_run WHERE id = ?",
+                LocalDate.class,
+                run.getId()))
+        .isEqualTo(LocalDate.of(2026, 10, 28));
+  }
+
+  @Test
+  void stampingAPledgeSnapshot_copiesItsSourceDaysAndRevision() {
+    P4kImportRun run = new P4kImportRun();
+
+    P4kImportRun stamped =
+        run.stampPledges(
+            new P4kPledgeSnapshot(
+                "https://robertsspaceindustries.com/ship-matrix/index",
+                "digest",
+                " 2026-10-28 ",
+                "2026-11-24",
+                3,
+                "reviewedCandidates"));
+
+    assertThat(stamped).isSameAs(run);
+    assertThat(run.getPledgeSource())
+        .isEqualTo("https://robertsspaceindustries.com/ship-matrix/index");
+    assertThat(run.getPledgeSourceRevision()).isEqualTo("digest");
+    assertThat(run.getPledgeCapturedOn()).isEqualTo(LocalDate.of(2026, 10, 28));
+    assertThat(run.getPledgeReviewedOn()).isEqualTo(LocalDate.of(2026, 11, 24));
+    assertThat(run.getPledgeRevision()).isEqualTo(3);
+    assertThat(run.hasPledgeStamp()).isTrue();
+  }
+
+  @Test
+  void aMalformedPledgeDay_staysEmpty_andTheRestIsStamped() {
+    P4kImportRun run =
+        new P4kImportRun()
+            .stampPledges(new P4kPledgeSnapshot(null, null, "2026-13-45", "yesterday", null, null));
+
+    assertThat(run.getPledgeCapturedOn()).isNull();
+    assertThat(run.getPledgeReviewedOn()).isNull();
+    assertThat(run.hasPledgeStamp()).isFalse();
+
+    run.stampPledges(new P4kPledgeSnapshot(null, null, "28.10.2026", null, 2, null));
+
+    assertThat(run.getPledgeCapturedOn()).isNull();
+    assertThat(run.getPledgeRevision()).isEqualTo(2);
+    assertThat(run.hasPledgeStamp()).isTrue();
+  }
+
+  @Test
+  void noPledgeSnapshot_stampsNothing() {
+    P4kImportRun run = new P4kImportRun().stampPledges(null);
+
+    assertThat(run.hasPledgeStamp()).isFalse();
+    assertThat(run.getPledgeSource()).isNull();
+    assertThat(run.getPledgeRevision()).isNull();
   }
 
   @Test

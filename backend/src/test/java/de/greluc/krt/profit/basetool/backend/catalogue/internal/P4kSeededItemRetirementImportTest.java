@@ -99,8 +99,8 @@ class P4kSeededItemRetirementImportTest {
   void aSeededItemACatalogueBlueprintProducesStaysACase() {
     GameItem seeded = items.saveAndFlush(seededSeat());
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "blueprints", HEAVY_BLUEPRINT)
-        .put("producedItemGuid", SEAT.toString());
+    P4kReducedRecords.blueprintPresentation(root, HEAVY_BLUEPRINT)
+        .put("producedItem", SEAT.toString());
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 

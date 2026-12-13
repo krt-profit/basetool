@@ -19,54 +19,57 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code ships} in catalogue version 2, bound to the fields the import writes or
- * decides on; every other field is skipped.
+ * A ship of the catalogue, with the fields the import writes or decides on; each stored value
+ * carries its origin (REQ-P4K-085).
  *
  * @param guid the Record GUID
  * @param className the Record name
  * @param recordPath the record path without {@code .xml}
+ * @param identityOrigin the origin of the GUID, the class name and the record path
  * @param name the localised name
  * @param description the localised description, a game text
- * @param manufacturerGuid the GUID of the manufacturer, or {@code null}
+ * @param manufacturerGuid the GUID of the manufacturer
  * @param playability {@code player}, {@code ai}, {@code mission}, {@code special}, another value or
  *     {@code null}; read through {@link P4kClosedSet#parse} as a {@link P4kShipPlayability}
  * @param variantOf the GUID of the base of the ship's variant group, {@code null} for a base and an
  *     ungrouped ship
  * @param role the localised role
  * @param career the localised career
- * @param crewSize the crew size, or {@code null}
- * @param mass the hull mass in kilograms, or {@code null}
- * @param hullHealth the hull hit points, or {@code null}
- * @param size the item size of the attach definition, or {@code null}
- * @param vehicleKind {@code spaceship}, {@code groundVehicle}, another value or {@code null}; read
- *     as a {@link P4kVehicleKind}
- * @param cargoScu the cargo capacity in SCU, a lower bound while {@code cargoGridsWithIssue} is
- *     above 0, or {@code null}
- * @param cargoGridsWithIssue the cargo grids without a readable capacity, or {@code null}
+ * @param crewSize the crew size
+ * @param mass the hull mass in kilograms
+ * @param hullHealth the hull hit points
+ * @param size the item size of the attach definition
+ * @param vehicleKind {@code spaceship}, {@code groundVehicle} or another value; read as a {@link
+ *     P4kVehicleKind}
+ * @param cargoScu the cargo capacity in SCU, a lower bound unless {@code cargoComplete} is {@code
+ *     true}
+ * @param cargoComplete whether the catalogue states the cargo total complete ({@code
+ *     cargo.scuComplete}), or {@code null} when it does not say
  * @param insurance the insurance facts, or {@code null}
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kShipDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
+    @NotNull P4kValueOrigin identityOrigin,
     @Nullable P4kLocalisedText name,
     @Nullable P4kLocalisedText description,
-    @Nullable String manufacturerGuid,
+    @NotNull P4kSourced<String> manufacturerGuid,
     @Nullable String playability,
     @Nullable String variantOf,
     @Nullable P4kLocalisedText role,
     @Nullable P4kLocalisedText career,
-    @Nullable Integer crewSize,
-    @Nullable Double mass,
-    @Nullable Double hullHealth,
-    @Nullable Integer size,
-    @Nullable String vehicleKind,
-    @Nullable Double cargoScu,
-    @Nullable Integer cargoGridsWithIssue,
+    @NotNull P4kSourced<Integer> crewSize,
+    @NotNull P4kSourced<Double> mass,
+    @NotNull P4kSourced<Double> hullHealth,
+    @NotNull P4kSourced<Integer> size,
+    @NotNull P4kSourced<String> vehicleKind,
+    @NotNull P4kSourced<Double> cargoScu,
+    @Nullable Boolean cargoComplete,
     @Nullable P4kShipInsurance insurance)
     implements P4kRecord {}

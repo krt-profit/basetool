@@ -33,10 +33,11 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The groups of catalogue item types the Lager books as item stock beside every blueprint output
  * (REQ-INV-029, ADR-0370), keyed on the item's P4K type ({@code GameItem#wikiType}) and sub-type,
- * and for some groups on a shop's item list as well.
+ * and for some groups on a shop's item list or a vehicle's default loadout as well.
  *
- * <p>Clothing, paints, decoration, consumables, a ship's fixed parts and every turret no shop sells
- * belong to no group, so the Lager books them only when a blueprint produces them.
+ * <p>Clothing, paints, decoration, consumables, a ship's fixed parts and every turret that neither
+ * a shop sells nor an offered ship type carries on an editable port belong to no group, so the
+ * Lager books them only when a blueprint produces them.
  */
 @RequiredArgsConstructor
 enum StockableItemGroup {
@@ -67,7 +68,7 @@ enum StockableItemGroup {
 
   /**
    * Every ship component and ship weapon the Lager labels as a component (REQ-INV-061) except
-   * turrets, which {@link #SHOP_SOLD_TURRETS} covers, plus ground-vehicle missile launchers.
+   * turrets, which {@link #OBTAINABLE_TURRETS} covers, plus ground-vehicle missile launchers.
    */
   SHIP_COMPONENTS(
       shipComponentTypesWithoutTurrets("GroundVehicleMissileLauncher"),
@@ -75,13 +76,14 @@ enum StockableItemGroup {
       Admission.TYPE),
 
   /**
-   * Turrets and utility turrets a shop sells, such as the VariPuck gimbal mounts (ADR-0370
-   * Amendment 2); a ship's fixed turrets are on no shop's item list.
+   * Turrets and utility turrets a shop sells or an offered ship type's default loadout mounts on an
+   * editable port, such as the VariPuck gimbal mounts (ADR-0370 Amendments 2 and 3); a ship's fixed
+   * turrets are neither.
    */
-  SHOP_SOLD_TURRETS(
+  OBTAINABLE_TURRETS(
       ImmutableSet.of(ShipComponentType.TURRET.getWikiType(), "UtilityTurret"),
       ImmutableSet.of(),
-      Admission.SHOP_LISTING),
+      Admission.SHOP_OR_EDITABLE_MOUNT),
 
   /** Mining modules, mining gadgets and salvage modifiers. */
   MINING_AND_SALVAGE_MODULES(
@@ -107,11 +109,12 @@ enum StockableItemGroup {
   @Unmodifiable static final Set<String> TYPES = typesAdmittedBy(Admission.TYPE);
 
   /**
-   * Every item type a group books only when a listed shop's item list names the item, for {@link
+   * Every item type a group books only when a listed shop's item list names the item or an offered
+   * ship type's default loadout mounts it on an editable port, for {@link
    * GameItemRepository#STOCKED_ITEM}; never empty, as that predicate requires.
    */
   @Unmodifiable
-  static final Set<String> SHOP_LISTED_TYPES = typesAdmittedBy(Admission.SHOP_LISTING);
+  static final Set<String> SHOP_OR_MOUNT_TYPES = typesAdmittedBy(Admission.SHOP_OR_EDITABLE_MOUNT);
 
   /**
    * The type and sub-type keys the groups leave out, for {@link GameItemRepository#STOCKED_ITEM};
@@ -138,8 +141,11 @@ enum StockableItemGroup {
     /** Nothing: the type and sub-type alone. */
     TYPE,
 
-    /** A listed shop's known item list naming the item (REQ-P4K-044). */
-    SHOP_LISTING
+    /**
+     * A listed shop's known item list naming the item (REQ-P4K-044), or an offered ship type's
+     * default loadout mounting it on an editable port (REQ-P4K-084).
+     */
+    SHOP_OR_EDITABLE_MOUNT
   }
 
   /**

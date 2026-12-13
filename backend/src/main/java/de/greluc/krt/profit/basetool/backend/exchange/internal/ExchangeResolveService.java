@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAlias
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialNameCanonicalizer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.RsiStoreNameMatch;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeLinks;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMatch;
@@ -124,8 +125,8 @@ public class ExchangeResolveService {
   /**
    * Resolves every reference of a request against its catalogue. A reference takes the first of its
    * fields, in the order {@code guid}, {@code bt}, {@code scRecord}, {@code scGuid}, {@code uexId},
-   * {@code locKey}, {@code name}, that resolves to exactly one entry; failing that, the first that
-   * resolved to several.
+   * {@code locKey}, {@code rsiName}, {@code name}, that resolves to exactly one entry; failing
+   * that, the first that resolved to several.
    *
    * @param request the kind and the references
    * @return one result per reference in request order, plus the warnings
@@ -201,7 +202,8 @@ public class ExchangeResolveService {
   }
 
   /**
-   * Resolves one reference by its key fields, {@code locKey} included and {@code name} excluded.
+   * Resolves one reference by its key fields, {@code locKey} and {@code rsiName} included and
+   * {@code name} excluded.
    *
    * @param catalog the catalogue
    * @param ref the reference
@@ -209,7 +211,7 @@ public class ExchangeResolveService {
    */
   @NotNull
   private static Outcome byKeys(@NotNull Catalog catalog, @NotNull ExchangeItemRef ref) {
-    List<Outcome> steps = new ArrayList<>(4);
+    List<Outcome> steps = new ArrayList<>();
     if (ref.guid() != null) {
       steps.add(Outcome.of(catalog.byGuid().get(ref.guid())));
     }
@@ -227,6 +229,9 @@ public class ExchangeResolveService {
     }
     if (ref.locKey() != null) {
       steps.add(Outcome.of(catalog.byLocKey().get(lower(ref.locKey()))));
+    }
+    if (ref.rsiName() != null) {
+      steps.add(Outcome.of(catalog.byRsiName().get(lower(ref.rsiName()))));
     }
     Outcome best = Outcome.UNMATCHED;
     for (Outcome step : steps) {
@@ -352,6 +357,7 @@ public class ExchangeResolveService {
         byScGuid::get,
         byUexId::get,
         byLocKey,
+        Map.of(),
         names ->
             blueprintImportService.resolveNames(names).stream()
                 .map(ExchangeResolveService::fromNameResolution)
@@ -443,6 +449,7 @@ public class ExchangeResolveService {
         byScGuid::get,
         byUexId::get,
         byLocKey,
+        Map.of(),
         batch -> batch.stream().map(name -> Outcome.of(byName.get(lower(name)))).toList());
   }
 
@@ -499,6 +506,7 @@ public class ExchangeResolveService {
         byScGuid::get,
         byUexId::get,
         byLocKey,
+        Map.of(),
         names ->
             names.stream()
                 .map(name -> materialByName(name, materials, byName, byCanonical, byAlias))
@@ -554,8 +562,9 @@ public class ExchangeResolveService {
   /**
    * Builds the ship-type catalogue on the {@link ShipTypeMatcher} the hangar import uses
    * (REQ-P4K-032): class name else variant base, P4K GUID or Wiki UUID, UEX vehicle id else the
-   * curated alias, and the name as the last step, where a duplicate is ambiguous; the id of a
-   * merged ship type finds the one it was merged into (REQ-DATA-042).
+   * curated alias, the store name of an RSI identity (REQ-P4K-087), and the name as the last step,
+   * where a duplicate is ambiguous; the id of a merged ship type finds the one it was merged into
+   * (REQ-DATA-042).
    *
    * @param refs the references
    * @return the catalogue
@@ -586,10 +595,38 @@ public class ExchangeResolveService {
         guid -> entries(ShipTypeMatcher.resolveGuid(index, guid)),
         uexId -> entries(ShipTypeMatcher.resolveUexId(index, uexId)),
         byLocKey,
+        shipTypesByRsiName(refs),
         names ->
             names.stream()
                 .map(name -> Outcome.of(entries(ShipTypeMatcher.resolveName(index, name))))
                 .toList());
+  }
+
+  /**
+   * Indexes the ship types by the store names of their RSI identities, in one query over the store
+   * names the references carry; under each name a type the P4K retired counts only when no live
+   * type holds the name, as in every {@link ShipTypeMatcher} step.
+   *
+   * @param refs the references
+   * @return entries by lower-cased store name, empty when no reference carries {@code rsiName}
+   */
+  @NotNull
+  private Map<String, Set<Entry>> shipTypesByRsiName(@NotNull List<ExchangeItemRef> refs) {
+    List<String> storeNames = present(refs, r -> lower(r.rsiName()));
+    if (storeNames.isEmpty()) {
+      return Map.of();
+    }
+    Map<String, Set<Entry>> byRsiName = new HashMap<>();
+    Set<Entry> retired = new HashSet<>();
+    for (RsiStoreNameMatch match : shipTypeRepository.findByRsiStoreNames(storeNames)) {
+      Entry entry = toEntry(match.shipType());
+      if (match.shipType().isP4kRetired()) {
+        retired.add(entry);
+      }
+      add(byRsiName, match.storeName(), entry);
+    }
+    preferListed(byRsiName, retired);
+    return byRsiName;
   }
 
   /**
@@ -815,6 +852,7 @@ public class ExchangeResolveService {
    * @param byScGuid finds the entries of a game GUID, {@code null} for none
    * @param byUexId finds the entries of a UEX id, {@code null} for none
    * @param byLocKey entries by lower-cased {@code global.ini} name key
+   * @param byRsiName entries by lower-cased RSI store name, ship types only
    * @param byNamesLookup resolves a batch of names, one outcome per name in order
    */
   private record Catalog(
@@ -824,6 +862,7 @@ public class ExchangeResolveService {
       @NotNull Function<UUID, Collection<Entry>> byScGuid,
       @NotNull Function<Integer, Collection<Entry>> byUexId,
       @NotNull Map<String, Set<Entry>> byLocKey,
+      @NotNull Map<String, Set<Entry>> byRsiName,
       @NotNull Function<List<String>, List<Outcome>> byNamesLookup) {
 
     /**

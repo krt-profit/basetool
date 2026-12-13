@@ -144,7 +144,7 @@ class AdminP4kImportPageControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "ADMIN")
-  void thePage_labelsTheStarmapCountsKindAndLinkReasons() throws Exception {
+  void thePage_labelsTheStarmapCountsKindLinkAndStorageReasons() throws Exception {
     String html =
         mockMvc
             .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
@@ -158,7 +158,37 @@ class AdminP4kImportPageControllerMvcTest {
             "rowStarmapObjects: \"Sternenkarte\"",
             "'kind.STARMAP_OBJECT': \"Sternenkarten-Objekt\"",
             "'reason.STARMAP_LINK_AMBIGUOUS': \"UEX-Ort passt zu mehreren Sternenkarten-Objekten\"",
-            "'reason.STARMAP_LINK_NOT_FOUND': \"UEX-Ort passt zu keinem Sternenkarten-Objekt\"");
+            "'reason.STARMAP_LINK_NOT_FOUND': \"UEX-Ort passt zu keinem Sternenkarten-Objekt\"",
+            "'reason.STORAGE_REGISTRATION_GONE': \"Lagerort ohne Spielerlager im Spiel\"");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void thePage_labelsThePledgeDatasetItsReasonsMatchKeysAndStages() throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains(
+            "id=\"krt-p4k-report-pledges\"",
+            "rowShipPledges: \"Pledge-Datensatz\"",
+            "'kind.SHIP_PLEDGE': \"Pledge-Datensatz\"",
+            "'reason.PLEDGE_AMBIGUOUS': \"Pledge-Eintrag nicht eindeutig zuzuordnen\"",
+            "'reason.PLEDGE_NOT_CREATABLE': \"Pledge-Eintrag ohne Schiffstyp, nicht anlegbar\"",
+            "'reason.PLEDGE_PLAYABLE_SHIP': \"Pledge-Eintrag trifft ein spielbares Schiff\"",
+            "'reason.PLEDGE_RETIRED_ROW': \"Pledge-Eintrag trifft einen ausgemusterten oder"
+                + " ausgeblendeten Schiffstyp\"",
+            "'matchKey.RSI_ID': \"per RSI-ID\"",
+            "'matchKey.SLUG': \"per Slug\"",
+            "'matchKey.STORE_NAME': \"per Shopname\"",
+            "'status.IN_CONCEPT': \"Im Konzept\"",
+            "'status.IN_PRODUCTION': \"In Produktion\"",
+            "'pledgesRevision': \"Revision {0}\"");
   }
 
   @Test
@@ -175,7 +205,8 @@ class AdminP4kImportPageControllerMvcTest {
             null,
             null,
             ADMIN.toString(),
-            List.of());
+            List.of(),
+            null);
     when(backendApiClient.get(
             eq(BASE + "/runs?page={page}&size={size}"), anyTypeRef(), eq(0), eq(25)))
         .thenReturn(page(List.of(run), 0, 1));
@@ -204,7 +235,8 @@ class AdminP4kImportPageControllerMvcTest {
             null,
             null,
             ADMIN.toString(),
-            List.of());
+            List.of(),
+            null);
     P4kImportRunDto second =
         new P4kImportRunDto(
             UUID.randomUUID().toString(),
@@ -216,7 +248,8 @@ class AdminP4kImportPageControllerMvcTest {
             null,
             null,
             ADMIN.toString(),
-            List.of());
+            List.of(),
+            null);
     when(backendApiClient.get(
             eq(BASE + "/runs?page={page}&size={size}"), anyTypeRef(), eq(0), eq(25)))
         .thenReturn(page(List.of(first, second), 0, 1));
@@ -245,7 +278,8 @@ class AdminP4kImportPageControllerMvcTest {
             "X",
             "Y",
             null,
-            false);
+            false,
+            null);
     when(backendApiClient.get(
             eq(BASE + "/runs/{id}" + REPORT),
             anyTypeRef(),
@@ -265,6 +299,62 @@ class AdminP4kImportPageControllerMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.page").value(1))
         .andExpect(jsonPath("$.content[0].fieldName").value("name_key"));
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theRunList_andTheReport_carryThePledgeStampAndTheMatchKey() throws Exception {
+    P4kImportRunDto run =
+        new P4kImportRunDto(
+            RUN.toString(),
+            "2026-11-01T10:00:00Z",
+            "LIVE",
+            "sc-alpha-4.4.0",
+            "4.4.0",
+            12913470L,
+            null,
+            null,
+            ADMIN.toString(),
+            List.of(),
+            new P4kImportRunDto.Pledges("p4kx", "0123456789abcdef", "2026-10-28", "2026-10-30", 3));
+    when(backendApiClient.get(
+            eq(BASE + "/runs?page={page}&size={size}"), anyTypeRef(), eq(0), eq(25)))
+        .thenReturn(page(List.of(run), 0, 1));
+    P4kImportChangeDto row =
+        new P4kImportChangeDto(
+            "SHIP_PLEDGE",
+            "CHANGED",
+            UUID.randomUUID().toString(),
+            "rsiProductionStatus",
+            "IN_CONCEPT",
+            "IN_PRODUCTION",
+            null,
+            "Galaxy",
+            null,
+            false,
+            "RSI_ID");
+    when(backendApiClient.get(
+            eq(BASE + "/runs/{id}" + REPORT),
+            anyTypeRef(),
+            eq(RUN),
+            eq("SHIP_PLEDGE"),
+            eq(""),
+            eq(0),
+            eq(25)))
+        .thenReturn(page(List.of(row), 0, 1));
+
+    mockMvc
+        .perform(get("/admin/p4k-import/runs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.runs.content[0].pledges.sourceRevision").value("0123456789abcdef"))
+        .andExpect(jsonPath("$.runs.content[0].pledges.capturedOn").value("2026-10-28"))
+        .andExpect(jsonPath("$.runs.content[0].pledges.reviewedOn").value("2026-10-30"))
+        .andExpect(jsonPath("$.runs.content[0].pledges.revision").value(3));
+    mockMvc
+        .perform(get("/admin/p4k-import/runs/" + RUN + "/changes").param("kind", "SHIP_PLEDGE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].kind").value("SHIP_PLEDGE"))
+        .andExpect(jsonPath("$.content[0].matchKey").value("RSI_ID"));
   }
 
   @Test

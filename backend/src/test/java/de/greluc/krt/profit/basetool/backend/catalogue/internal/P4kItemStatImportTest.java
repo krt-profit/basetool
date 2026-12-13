@@ -133,12 +133,15 @@ class P4kItemStatImportTest {
     GameItem shield = item(P4kTestCatalogues.SHIELD, "AllStop");
     stat(shield, BlueprintStatProperty.QUANTUM_SPEED, 5.0, GameItemStatSource.P4K);
     ObjectNode partial = P4kTestCatalogues.tree();
-    ((ObjectNode) partial.get("completeness").get("items")).put("status", "partial");
+    P4kReducedRecords.partial(partial, P4kReducedRecords.ITEMS);
 
     runs.apply(P4kTestCatalogues.bytes(partial), false);
     assertThat(stats(shield)).containsKey(BlueprintStatProperty.QUANTUM_SPEED);
 
-    runs.apply(P4kTestCatalogues.withChangeNumber("12913471"), false);
+    runs.apply(
+        P4kTestCatalogues.withChangeNumber(
+            String.valueOf(Long.parseLong(P4kTestCatalogues.CHANGE_NUMBER) + 1)),
+        false);
     assertThat(stats(shield)).doesNotContainKey(BlueprintStatProperty.QUANTUM_SPEED);
   }
 

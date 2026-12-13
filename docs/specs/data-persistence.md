@@ -418,6 +418,20 @@ an index without a predicate; with sequential and plain index scans disabled, th
 lookup scans the index behind every one of its seven keys and still finds an item by its class name
 in any case.
 
+**A query must keep the index usable.** An index the query shape keeps the planner from using is as
+much a defect as a missing one. The alias-resolving batch lookups of the catalogue
+(`GameItemIdentityReferencesImpl`, `MaterialIdentityReferencesImpl`,
+`ShipTypeIdentityReferencesImpl`) take the requested ids and the redirect targets as one
+`IN (… UNION …)` over the primary key, without `DISTINCT`: the semi-join returns no entity twice. An
+`OR` between a plain `IN` and a sub-select scans the whole table. So does a `DISTINCT` over every
+column, which the planner answers with a hash join over a full read.
+
+**Acceptance** (`IdentityReferencesPrimaryKeyLookupTest`): on an analyzed fixture of 500 entity and
+500 redirect rows, with sequential scans disabled, each batch lookup and each single-id lookup of
+a game item or ship type scans the entity's and the redirect table's primary keys. It reads at most
+two rows of either table per requested id from the heap and every index together. It still
+resolves a retired id to its survivor.
+
 ### REQ-DATA-007 — Slow-changing global catalogues are served from the frontend per-domain caches
 
 A backend list that is **global** (no per-principal variance) and **slow-changing** is fetched through
@@ -1272,7 +1286,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `identity` | 9 | `app_user`, `deletion_request`, `erased_account`, `member_home_location`, `role`, `role_permissions`, `terms_acceptance`, `user_approval_event`, `user_roles` |
 | `audit` | 1 | `audit_event` |
 | `notification` | 5 | `notification`, `notification_cause_receipt`, `notification_mute`, `notification_rule`, `notification_rule_selector` |
-| `catalogue` | 67 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `frequency_type`, `game_item`, `game_item_price`, `game_item_redirect`, `game_item_stat`, `job_type`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `outpost`, `p4k_concept_mark_pending`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `ship_type`, `ship_type_loadout_digest`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `terminal`, `uex_category` |
+| `catalogue` | 71 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `frequency_type`, `game_item`, `game_item_default_mount`, `game_item_price`, `game_item_redirect`, `game_item_stat`, `game_item_weapon_mode`, `job_type`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `outpost`, `p4k_concept_mark_pending`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `ship_type`, `ship_type_loadout_digest`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_rsi_identity`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `starmap_storage_proposal_dismissal`, `terminal`, `uex_category` |
 | `orgunit` | 3 | `kommando_group`, `org_unit`, `org_unit_membership` |
 | `scope` | 1 | `member_active_org_unit` |
 | `admin` | 1 | `system_setting` |
@@ -1575,7 +1589,8 @@ request and no sync writes it.
 
 - **The UEX vehicle sync** resolves by `external_uuid`, then `uex_vehicle_id`, then the aliased
   class name when exactly one ship type carries it, then the name and the full name
-  (REQ-DATA-041), and only then seeds.
+  (REQ-DATA-041), then the one ship type holding an RSI identity whose slug is the last path
+  segment of the vehicle's store URL (REQ-P4K-087), and only then seeds.
 - **The SC Wiki vehicle sync** resolves by `external_uuid`, then the ship type whose `p4k_uuid` is
   the Wiki vehicle's UUID, then the ship type that holds the UEX vehicle id aliased to its class
   name, then the name or the in-game name when only one Wiki vehicle carries it (ADR-0379,

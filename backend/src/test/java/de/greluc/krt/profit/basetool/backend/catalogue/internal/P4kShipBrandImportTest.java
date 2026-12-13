@@ -71,7 +71,7 @@ class P4kShipBrandImportTest {
   void theBrandAShipsNameBeginsWithBeatsAContradictingGuid() {
     ShipType titan = ships.saveAndFlush(ship("Aegis Avenger Titan", TITAN, anvil));
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "ships", TITAN).put("manufacturerGuid", ANVL.toString());
+    P4kReducedRecords.shipManufacturer(root, TITAN, ANVL);
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 

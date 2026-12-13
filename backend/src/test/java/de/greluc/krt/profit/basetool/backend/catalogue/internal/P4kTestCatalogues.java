@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import com.github.luben.zstd.ZstdOutputStream;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -32,30 +31,29 @@ import java.util.zip.GZIPOutputStream;
 import org.jetbrains.annotations.NotNull;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The trimmed LIVE catalogue of version 2 the P4K tests share, and ways to vary and compress it.
+ * The trimmed reduced LIVE catalogue the P4K import tests share, and ways to vary and compress it.
  *
- * <p>{@code p4k/catalogue-v2-live-trimmed.json} is a subset of a real LIVE export of p4kx 0.4.2
- * (change 12913470): its head unchanged, a few records of every kind the import reads, game texts
- * shortened, and one record of a few skipped kinds. Its loadouts are an item loadout, the player
- * ship's with four of its ports and the special ship's with one unresolved port; its one paint is
- * an Avenger paint whose item is not among its items; its four shops are described in {@link
- * P4kShopFixtures}. It validates against {@code p4k/basetool-catalog.schema.json}. The gzip and
- * zstd forms are made here, so they always match the JSON.
+ * <p>{@code p4k/catalogue-reduced-import-trimmed.json} is a subset of a real reduced LIVE export of
+ * p4kx 0.5.1 (change 13220821): its head unchanged and the records the import tests vary, with
+ * every row they are built from. Its loadouts are the player ship's with four of its ports and the
+ * special ship's with one unresolved port; its one paint is an Avenger paint whose item is not
+ * among its items; its four shops are described in {@link P4kShopFixtures}. {@link
+ * P4kReducedRecords} finds and varies its records. The gzip and zstd forms are made here, so they
+ * always match the JSON.
  */
 public final class P4kTestCatalogues {
 
   /** The fixture's classpath location. */
-  public static final String FIXTURE = "/p4k/catalogue-v2-live-trimmed.json";
+  public static final String FIXTURE = "/p4k/catalogue-reduced-import-trimmed.json";
 
   /** The fixture's change number. */
-  public static final String CHANGE_NUMBER = "12913470";
+  public static final String CHANGE_NUMBER = "13220821";
 
   /**
-   * The reduced fixture's classpath location: a trimmed reduced LIVE export of p4kx 0.5.0 that
+   * The reduced fixture's classpath location: a trimmed reduced LIVE export of p4kx 0.5.1 that
    * validates against {@code p4k/basetool-catalog-reduced.schema.json}.
    */
   public static final String REDUCED_FIXTURE = "/p4k/catalogue-reduced-live-trimmed.json";
@@ -93,18 +91,23 @@ public final class P4kTestCatalogues {
   /** The window log p4kx writes the LIVE catalogue with ({@code --long=27}). */
   public static final int LIVE_WINDOW_LOG = 27;
 
+  /** The default of {@code krt.p4k-import.loadout-row-limit-bytes}. */
+  public static final long LOADOUT_ROW_LIMIT = 16_000_000L;
+
+  /** The largest loadout row of the reduced LIVE export of change 13220821 by p4kx 0.5.1. */
+  public static final int LARGEST_LIVE_LOADOUT_ROW_BYTES = 1_735_922;
+
   /** Shared mapper for building variants. */
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
   /**
-   * Builds the format dispatcher the gate and the import read through, over both readers.
+   * Builds the catalogue reader the gate and the import read through.
    *
-   * @return the dispatcher
+   * @return the reader
    */
   @NotNull
-  public static P4kCatalogueReaders readers() {
-    return new P4kCatalogueReaders(
-        new P4kCatalogueReader(MAPPER), new P4kReducedCatalogueReader(MAPPER), MAPPER);
+  public static P4kReducedCatalogueReader reader() {
+    return new P4kReducedCatalogueReader(MAPPER);
   }
 
   /** Non-instantiable holder of static helpers. */
@@ -138,9 +141,9 @@ public final class P4kTestCatalogues {
   }
 
   /**
-   * Reads the fixture as a mutable tree.
+   * Reads the fixture as a mutable tree, varied through {@link P4kReducedRecords}.
    *
-   * @return the root object
+   * @return the root object, the envelope around {@code catalog}
    */
   @NotNull
   public static ObjectNode tree() {
@@ -158,6 +161,31 @@ public final class P4kTestCatalogues {
   }
 
   /**
+   * Sets the selection of one dataset in a reduced catalogue's completeness rows.
+   *
+   * @param root the reduced catalogue
+   * @param path the dataset path
+   * @param selection the selection
+   * @return the root
+   * @throws IllegalArgumentException when no completeness row names the dataset
+   */
+  @NotNull
+  public static ObjectNode withSelection(
+      @NotNull ObjectNode root, @NotNull String path, @NotNull String selection) {
+    boolean found = false;
+    for (JsonNode row : root.get("catalog").get("completeness")) {
+      if (path.equals(row.get("path").stringValue())) {
+        ((ObjectNode) row).put("selection", selection);
+        found = true;
+      }
+    }
+    if (!found) {
+      throw new IllegalArgumentException("No completeness row names " + path);
+    }
+    return root;
+  }
+
+  /**
    * Serialises a tree.
    *
    * @param root the root
@@ -170,12 +198,12 @@ public final class P4kTestCatalogues {
   /**
    * Returns the build object of a tree's source.
    *
-   * @param root the root
-   * @return {@code source.build}
+   * @param root the envelope
+   * @return {@code catalog.source.build}
    */
   @NotNull
   public static ObjectNode build(@NotNull ObjectNode root) {
-    return (ObjectNode) root.get("source").get("build");
+    return (ObjectNode) P4kReducedRecords.catalog(root).get("source").get("build");
   }
 
   /**
@@ -188,25 +216,6 @@ public final class P4kTestCatalogues {
     ObjectNode root = tree();
     build(root).put("changeNumber", changeNumber);
     return bytes(root);
-  }
-
-  /**
-   * Finds the record of a GUID in a kind of a tree.
-   *
-   * @param root the root
-   * @param kind the kind's field, e.g. {@code ships}
-   * @param guid the GUID
-   * @return the record
-   */
-  @NotNull
-  public static ObjectNode record(
-      @NotNull ObjectNode root, @NotNull String kind, @NotNull UUID guid) {
-    for (JsonNode node : (ArrayNode) root.get(kind)) {
-      if (guid.toString().equals(node.get("guid").asString())) {
-        return (ObjectNode) node;
-      }
-    }
-    throw new IllegalArgumentException("No " + kind + " record " + guid);
   }
 
   /**
@@ -228,21 +237,16 @@ public final class P4kTestCatalogues {
       @NotNull String editionClass,
       @NotNull String name) {
     ObjectNode root = tree();
-    ObjectNode baseRecord = record(root, "ships", PLAYER_SHIP);
-    baseRecord.put("guid", base.toString()).put("className", baseClass).putNull("variantOf");
-    ((ObjectNode) baseRecord.get("name")).put("en", name);
-    ObjectNode editionRecord = record(root, "ships", AI_SHIP);
+    ObjectNode baseRecord = P4kReducedRecords.renameShip(root, PLAYER_SHIP, base);
+    baseRecord.put("className", baseClass).putNull("variantOf");
+    P4kReducedRecords.translate(root, baseRecord, "name", "en", name);
+    ObjectNode editionRecord = P4kReducedRecords.renameShip(root, AI_SHIP, edition);
     editionRecord
-        .put("guid", edition.toString())
         .put("className", editionClass)
         .put("playability", "player")
         .put("variantOf", base.toString());
-    ((ObjectNode) editionRecord.get("name")).put("en", name);
-    for (JsonNode node : (ArrayNode) root.get("loadouts")) {
-      if (PLAYER_SHIP.toString().equals(node.get("entityGuid").asString())) {
-        ((ObjectNode) node).put("entityGuid", base.toString());
-      }
-    }
+    P4kReducedRecords.translate(root, editionRecord, "name", "en", name);
+    P4kReducedRecords.moveLoadout(root, PLAYER_SHIP, base);
     return root;
   }
 

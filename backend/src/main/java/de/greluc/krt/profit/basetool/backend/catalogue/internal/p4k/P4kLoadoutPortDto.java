@@ -19,8 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -43,8 +44,9 @@ import org.jetbrains.annotations.Nullable;
  * @param unresolved the code of the error that kept the attachment from being resolved, or {@code
  *     null}
  * @param ports the nested ports
+ * @param origin the strictest origin of the port's own stored values, its nested ports left out
+ *     (REQ-P4K-085)
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kLoadoutPortDto(
     @Nullable String name,
     @Nullable String source,
@@ -56,4 +58,5 @@ public record P4kLoadoutPortDto(
     @Nullable String displayNameKey,
     @Nullable String itemGuid,
     @Nullable String unresolved,
-    @Nullable List<P4kLoadoutPortDto> ports) {}
+    @Nullable List<P4kLoadoutPortDto> ports,
+    @NotNull P4kValueOrigin origin) {}

@@ -20,13 +20,15 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -41,11 +43,8 @@ import org.jetbrains.annotations.Nullable;
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class P4kShipBrands {
 
-  /**
-   * The matched or created manufacturers by the folded words that name them; a row counts once by
-   * entity equality, which compares saved rows by id and a preview's unsaved row by identity.
-   */
-  @NotNull private final Map<String, Set<Manufacturer>> byWord;
+  /** The matched or created manufacturers by the folded words that name them. */
+  @NotNull private final Map<String, Brand> byWord;
 
   /**
    * Collects the words that name each matched or created manufacturer; a borrowed name names no
@@ -63,32 +62,77 @@ final class P4kShipBrands {
             .filter(record -> !P4kManufacturerRecordPath.isAuxiliary(record.recordPath()))
             .toList();
     P4kManufacturerFamilies families = P4kManufacturerFamilies.of(canonical);
-    Map<String, Set<Manufacturer>> byWord = new HashMap<>();
+    Map<String, Brand> byWord = new HashMap<>();
     for (P4kManufacturerDto record : canonical) {
       Manufacturer row = context.manufacturer(record.guid());
       if (row == null) {
         continue;
       }
+      P4kValueOrigin identity = record.identityOrigin();
       String nameWord =
           families.lenderOf(record.parsedGuid()) == null ? firstWord(record.nameEn()) : "";
-      Stream.of(nameWord, fold(record.code()), fold(record.className()))
-          .filter(word -> !word.isEmpty())
-          .forEach(word -> byWord.computeIfAbsent(word, _ -> new HashSet<>()).add(row));
+      add(byWord, nameWord, row, identity.and(P4kLocalisedText.originOf(record.name())));
+      add(byWord, fold(record.code().value()), row, identity.and(record.code().origin()));
+      add(byWord, fold(record.className()), row, identity);
     }
     return new P4kShipBrands(byWord);
+  }
+
+  /**
+   * Records that a word names a manufacturer.
+   *
+   * @param byWord the brands by word
+   * @param word the folded word, empty for none
+   * @param row the manufacturer
+   * @param origin the origin of the manufacturer value that carries the word
+   */
+  private static void add(
+      @NotNull Map<String, Brand> byWord,
+      @NotNull String word,
+      @NotNull Manufacturer row,
+      @NotNull P4kValueOrigin origin) {
+    if (!word.isEmpty()) {
+      byWord.merge(word, new Brand(Set.of(row), origin), Brand::with);
+    }
   }
 
   /**
    * Returns the brand a ship's English name begins with.
    *
    * @param shipName the ship's English name, or {@code null}
-   * @return the only manufacturer the first word names, or {@code null} when it names none or
-   *     several
+   * @return the only manufacturer the first word names, with the strictest origin of every
+   *     manufacturer value that carries the word (REQ-P4K-085); the absent value when the word
+   *     names none or several
    */
-  @Nullable
-  Manufacturer named(@Nullable String shipName) {
-    Set<Manufacturer> named = byWord.get(firstWord(shipName));
-    return named == null || named.size() != 1 ? null : named.iterator().next();
+  @NotNull
+  P4kSourced<Manufacturer> named(@Nullable String shipName) {
+    Brand brand = byWord.get(firstWord(shipName));
+    return brand == null || brand.rows().size() != 1
+        ? P4kSourced.absent()
+        : new P4kSourced<>(brand.rows().iterator().next(), brand.origin());
+  }
+
+  /**
+   * The manufacturers one word names; a row counts once by entity equality, which compares saved
+   * rows by id and a preview's unsaved row by identity.
+   *
+   * @param rows the manufacturers the word names
+   * @param origin the strictest origin of every manufacturer value that carries the word
+   */
+  private record Brand(@NotNull Set<Manufacturer> rows, @NotNull P4kValueOrigin origin) {
+
+    /**
+     * Joins another manufacturer value that carries the same word.
+     *
+     * @param other the other value's brand
+     * @return the manufacturers of both, with the stricter origin
+     */
+    @NotNull
+    Brand with(@NotNull Brand other) {
+      Set<Manufacturer> joined = new HashSet<>(rows);
+      joined.addAll(other.rows());
+      return new Brand(joined, origin.and(other.origin()));
+    }
   }
 
   /**

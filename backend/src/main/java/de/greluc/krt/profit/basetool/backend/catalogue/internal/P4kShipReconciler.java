@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
@@ -78,6 +79,7 @@ public class P4kShipReconciler {
   private final P4kRunResolvedCases resolvedCases;
   private final P4kSeededShipRetirement seededRetirement;
   private final P4kShipTwins twins;
+  private final ShipTypeRsiIdentityRepository rsiIdentities;
 
   /**
    * Reconciles every ship, then the variant groups and the store slugs; the manufacturers must be
@@ -132,7 +134,12 @@ public class P4kShipReconciler {
     if (!repairRows.isEmpty()) {
       aliased.replaceAll((_, matches) -> withoutRows(matches, repairRows));
     }
-    P4kShipCoverage coverage = P4kShipCoverage.of(catalogue.ships(), p4kUuid, name);
+    P4kShipCoverage coverage =
+        P4kShipCoverage.of(
+            catalogue.ships(),
+            p4kUuid,
+            name,
+            P4kShipRsiBinding.of(catalogue.shipStoreSlugs(), rsiIdentities.findAll(), stored));
     P4kRowMatcher<ShipType> matcher =
         new P4kRowMatcher<>(
             P4kKind.SHIP,
@@ -142,7 +149,7 @@ public class P4kShipReconciler {
             "external_uuid",
             className -> P4kShipClassAliases.classMatches(rows, aliased, className),
             rows::byName,
-            row -> row.getSourceSystems() == GameItemSourceSystem.P4K,
+            ShipType::isP4kSeeded,
             coverage);
     Set<UUID> bases =
         repairs.stream()
@@ -163,7 +170,7 @@ public class P4kShipReconciler {
       if (rawPlayability != null && playability == null) {
         context.getReport().unknownValue(P4kKind.SHIP, ship, PLAYABILITY, rawPlayability);
       }
-      String rawVehicleKind = ship.vehicleKind();
+      String rawVehicleKind = ship.vehicleKind().value();
       if (rawVehicleKind != null
           && P4kClosedSet.parse(P4kVehicleKind.class, rawVehicleKind) == null) {
         context.getReport().unknownValue(P4kKind.SHIP, ship, VEHICLE_KIND, rawVehicleKind);
@@ -264,7 +271,8 @@ public class P4kShipReconciler {
   }
 
   /**
-   * Writes the led base data, fills the empty descriptions and refreshes the name key.
+   * Writes the led base data, fills the empty descriptions and refreshes the name key; an APPLY
+   * then attests the origins of the written columns (REQ-P4K-085).
    *
    * @param row the matched ship
    * @param ship the record
@@ -291,7 +299,46 @@ public class P4kShipReconciler {
         P4kLocalisedText.deOf(ship.description()),
         row::setDescriptionDe);
     writer.nameKey(row.getNameKey(), P4kLocalisedText.keyOf(ship.name()), row::setNameKey);
+    if (context.isApply()) {
+      attest(row, ship, context);
+    }
     return writer.isChanged();
+  }
+
+  /**
+   * Attests the origin of each column the import writes that holds the value the record states for
+   * it, and removes the attestation of each that holds another (REQ-P4K-085).
+   *
+   * @param row the ship after the run's writes
+   * @param ship the record
+   * @param context the run
+   */
+  private static void attest(
+      @NotNull ShipType row, @NotNull P4kShipDto ship, @NotNull P4kImportContext context) {
+    P4kShipBaseData.attest(row, ship, context);
+    P4kLocalisedText name = ship.name();
+    P4kValueOrigin nameOrigin = P4kLocalisedText.originOf(name);
+    P4kLocalisedText description = ship.description();
+    P4kValueOrigin descriptionOrigin = P4kLocalisedText.originOf(description);
+    row.setP4kValueOrigins(
+        row.getP4kValueOrigins()
+            .confirm(
+                P4kReportColumns.NAME_DE, row.getNameDe(), P4kFields.germanName(name), nameOrigin)
+            .confirm(
+                "description_en",
+                row.getDescriptionEn(),
+                StringNormalization.blankToNull(P4kLocalisedText.enOf(description)),
+                descriptionOrigin)
+            .confirm(
+                "description_de",
+                row.getDescriptionDe(),
+                StringNormalization.blankToNull(P4kLocalisedText.deOf(description)),
+                descriptionOrigin)
+            .confirm(
+                "name_key",
+                row.getNameKey(),
+                P4kFields.storedNameKey(P4kLocalisedText.keyOf(name)),
+                nameOrigin));
   }
 
   /**
@@ -318,13 +365,13 @@ public class P4kShipReconciler {
       seeding.notCreated(P4kKind.SHIP, ship, guid, context);
       return;
     }
-    manufacturerReconciler.seed(ship.manufacturerGuid(), context);
+    manufacturerReconciler.seed(ship.manufacturerGuid().value(), context);
     if (context.isApply()) {
       ShipType row = new ShipType();
       row.setName(name.strip());
       row.setNameDe(P4kFields.germanName(ship.name()));
       row.setClassName(StringNormalization.blankToNull(ship.className()));
-      row.setManufacturer(context.shipManufacturer(ship));
+      row.setManufacturer(context.shipManufacturer(ship).value());
       row.setDescriptionEn(
           StringNormalization.blankToNull(P4kLocalisedText.enOf(ship.description())));
       row.setDescriptionDe(
@@ -332,6 +379,7 @@ public class P4kShipReconciler {
       baseData.seed(row, ship);
       row.setSourceSystems(GameItemSourceSystem.P4K);
       row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(ship.name())));
+      attest(row, ship, context);
       context.stamp(P4kKind.SHIP, ship, row, guid);
       context.shipRows().add(shipTypeRepository.save(row));
     }

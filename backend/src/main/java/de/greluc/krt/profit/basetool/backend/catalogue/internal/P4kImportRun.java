@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -33,6 +34,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -126,6 +129,31 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   @Nullable
   private Double itemClassNullShare;
 
+  /** The source of the pledge dataset the run read (REQ-P4K-087), or {@code null} without one. */
+  @Column(name = "pledge_source", length = 512)
+  @Nullable
+  private String pledgeSource;
+
+  /** The source revision of the pledge dataset, or {@code null}. */
+  @Column(name = "pledge_source_revision", length = 100)
+  @Nullable
+  private String pledgeSourceRevision;
+
+  /** The day p4kx captured the pledge dataset, or {@code null}. */
+  @Column(name = "pledge_captured_on")
+  @Nullable
+  private LocalDate pledgeCapturedOn;
+
+  /** The day p4kx reviewed the pledge dataset, or {@code null}. */
+  @Column(name = "pledge_reviewed_on")
+  @Nullable
+  private LocalDate pledgeReviewedOn;
+
+  /** The revision of the pledge dataset, or {@code null}. */
+  @Column(name = "pledge_revision")
+  @Nullable
+  private Integer pledgeRevision;
+
   /** The completeness and counts per kind; read through {@link #getKinds()}. */
   @ElementCollection(fetch = FetchType.EAGER)
   @BatchSize(size = 50)
@@ -144,5 +172,55 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   @UnmodifiableView
   public List<P4kImportRunKind> getKinds() {
     return Collections.unmodifiableList(kinds);
+  }
+
+  /**
+   * Stamps the snapshot of the pledge dataset the run read (REQ-P4K-087); a date that does not
+   * parse as an ISO day stays empty.
+   *
+   * @param snapshot the dataset's snapshot, or {@code null} without a dataset
+   * @return this run
+   */
+  @NotNull
+  P4kImportRun stampPledges(@Nullable P4kPledgeSnapshot snapshot) {
+    if (snapshot != null) {
+      pledgeSource = snapshot.source();
+      pledgeSourceRevision = snapshot.sourceRevision();
+      pledgeCapturedOn = isoDay(snapshot.captureDate());
+      pledgeReviewedOn = isoDay(snapshot.reviewedDate());
+      pledgeRevision = snapshot.revision();
+    }
+    return this;
+  }
+
+  /**
+   * Whether the run read a pledge dataset and stamped its snapshot (REQ-P4K-087).
+   *
+   * @return {@code true} when any part of the stamp is set
+   */
+  public boolean hasPledgeStamp() {
+    return pledgeSource != null
+        || pledgeSourceRevision != null
+        || pledgeCapturedOn != null
+        || pledgeReviewedOn != null
+        || pledgeRevision != null;
+  }
+
+  /**
+   * Reads an ISO day.
+   *
+   * @param text the text, or {@code null}
+   * @return the day, or {@code null} when absent or malformed
+   */
+  @Nullable
+  private static LocalDate isoDay(@Nullable String text) {
+    if (text == null) {
+      return null;
+    }
+    try {
+      return LocalDate.parse(text.strip());
+    } catch (DateTimeParseException _) {
+      return null;
+    }
   }
 }

@@ -145,7 +145,7 @@ class PersonalBlueprintControllerTest {
     UUID id = UUID.randomUUID();
     PersonalBlueprintRecipeResponse recipe =
         new PersonalBlueprintRecipeResponse(
-            "Name", 1, List.of(), List.of(), List.of(), List.of(), null);
+            "Name", 1, List.of(), List.of(), List.of(), List.of(), List.of(), null);
     when(service.recipeForOwn(SUB, id)).thenReturn(recipe);
 
     assertSame(recipe, controller.recipe(id, SUB));

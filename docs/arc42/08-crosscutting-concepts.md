@@ -218,6 +218,10 @@ That fingerprint and the P4K import's loadout tree digest are both the kernel's 
 one type-tagged encoding whose bytes never change, because each compares a fresh digest against
 one it stored
 ([ADR-0447](../adr/0447-stored-change-digests-share-one-canonical-encoding-in-the-kernel.md)).
+The P4K import binds the origin it keeps per catalogue value (unencrypted files only or not) to the
+value by the same digest, so a value another writer stores later carries no origin
+([ADR-0448](../adr/0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md),
+[REQ-P4K-085](../specs/p4k-catalogue.md)).
 
 Every table has exactly one owning module of the target cut, recorded in a table-ownership map that
 a test holds against the migrated schema; a trigger or native statement reaches another module's
@@ -284,7 +288,8 @@ and the CSV export RFC 4180 ([`api-file-exports.md`](../specs/api-file-exports.m
 [ADR-0409](../adr/0409-every-file-export-follows-its-formats-current-standard.md)). Every backend
 PDF is also tagged PDF/UA-2 and Well-Tagged PDF: `KrtPdfDocuments` (`platform.api.pdf`) opens a
 document of blocks only, and `platform.internal.pdf` draws and tags each block in the PDF 2.0
-namespace with a structure tree written row by row
+namespace with a structure tree written row by row; the file-level PDF/A-4 and PDF/UA-2 claims
+come from OpenPDF's conformance modes
 ([ADR-0410](../adr/0410-every-backend-pdf-is-tagged-pdf-ua-2-and-well-tagged-pdf.md)).
 
 Versioned `/api/v1` paths changed by hard cut (ADR-0234, no deprecation machinery), DTO-only boundaries (records + MapStruct +

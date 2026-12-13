@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingG
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDismantleProcessDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameplayPropertyDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -196,7 +197,7 @@ final class P4kReducedBlueprints {
               blueprint.className(),
               blueprint.recordPath(),
               blueprint.className(),
-              texts.resolve(P4kReducedCells.text(presentation.get("name"))),
+              texts.resolve(P4kReducedCells.sourcedText(presentation.get("name"))),
               P4kReducedCells.link(presentation.get("category")),
               P4kReducedCells.link(presentation.get("producedItem")),
               blueprintTiers.isEmpty() ? null : blueprintTiers.getFirst().craftTimeSeconds(),
@@ -366,7 +367,7 @@ final class P4kReducedBlueprints {
     String guid = P4kReducedCells.text(row.get(GUID));
     String className = P4kReducedCells.text(row.get(CLASS_NAME));
     String recordPath = P4kReducedCells.text(row.get(RECORD_PATH));
-    String nameId = P4kReducedCells.text(row.get("name"));
+    P4kSourced<String> nameId = P4kReducedCells.sourcedText(row.get("name"));
     return texts -> new P4kBlueprintCategoryDto(guid, className, recordPath, texts.resolve(nameId));
   }
 
@@ -380,7 +381,7 @@ final class P4kReducedBlueprints {
   private static Function<P4kReducedTexts, P4kGameplayPropertyDto> property(@NotNull JsonNode row) {
     String guid = P4kReducedCells.text(row.get(GUID));
     String className = P4kReducedCells.text(row.get(CLASS_NAME));
-    String nameId = P4kReducedCells.text(row.get("propertyName"));
+    P4kSourced<String> nameId = P4kReducedCells.sourcedText(row.get("propertyName"));
     return texts -> new P4kGameplayPropertyDto(guid, className, texts.resolve(nameId));
   }
 

@@ -70,8 +70,11 @@ public class MaterialIdentityReferencesImpl implements MaterialIdentityReference
     }
     return entityManager
         .createQuery(
-            "SELECT DISTINCT m FROM Material m WHERE m.id IN :ids OR m.id IN"
-                + " (SELECT r.canonicalMaterial.id FROM MaterialRedirect r WHERE r.id IN :ids)",
+            // IN over a UNION is a key semi-join: no duplicate rows, so no DISTINCT sort.
+            "SELECT m FROM Material m WHERE m.id IN"
+                + " (SELECT l.id FROM Material l WHERE l.id IN :ids"
+                + " UNION SELECT r.canonicalMaterial.id FROM MaterialRedirect r"
+                + " WHERE r.id IN :ids)",
             Material.class)
         .setParameter("ids", distinct)
         .getResultList();

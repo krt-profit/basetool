@@ -24,11 +24,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The parts of a version-2 catalogue the import holds in memory: the head, the five base kinds, the
- * starmap objects, the shops, the curated ship store slugs, the paints, the resource groups, the
- * resource types, the blueprint categories and the crafting records the blueprints refer to. The
- * loadouts are streamed in a pass of their own ({@link P4kCatalogueReader#readLoadouts}); every
- * other kind of the file is skipped while reading.
+ * The parts of a catalogue the import holds in memory: the head, the five base kinds, the starmap
+ * objects, the shops, the curated ship store slugs and pledges, the paints, the resource groups,
+ * the resource types, the blueprint categories and the crafting records the blueprints refer to.
+ * The loadouts are streamed in a pass of their own ({@link P4kCatalogueFormatReader#readLoadouts});
+ * every other kind of the file is skipped while reading.
  *
  * @param head the head
  * @param manufacturers the manufacturers, empty when the file has none
@@ -39,6 +39,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param starmapObjects the starmap objects, empty when the file has none
  * @param shops the shops, empty when the file has none
  * @param shipStoreSlugs the curated ship store slugs, empty when the file has none
+ * @param shipStorePledges the curated ships players cannot fly yet, {@link
+ *     P4kShipStorePledges#ABSENT} when the file holds none
  * @param paints the paints, empty when the file has none
  * @param resourceGroups the resource groups, empty when the file has none
  * @param resourceTypes the resource types, empty when the file has none
@@ -55,6 +57,7 @@ public record P4kCatalogue(
     @NotNull @Unmodifiable List<P4kStarmapObjectDto> starmapObjects,
     @NotNull @Unmodifiable List<P4kShopDto> shops,
     @NotNull @Unmodifiable List<P4kShipStoreSlug> shipStoreSlugs,
+    @NotNull P4kShipStorePledges shipStorePledges,
     @NotNull @Unmodifiable List<P4kPaintDto> paints,
     @NotNull @Unmodifiable List<P4kResourceGroupDto> resourceGroups,
     @NotNull @Unmodifiable List<P4kResourceTypeDto> resourceTypes,
@@ -71,6 +74,19 @@ public record P4kCatalogue(
   public static final String LOADOUTS = "loadouts";
 
   /**
+   * The completeness key of the items' default mounts ({@link P4kItemDto#defaultMounts()}):
+   * complete when the counts cover every vehicle loadout, so a listed item's counts are its whole
+   * evidence (REQ-P4K-084). Only the reduced catalogue states it.
+   */
+  public static final String DEFAULT_MOUNTS = "defaultMounts";
+
+  /**
+   * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
+   * the reduced catalogue states.
+   */
+  public static final String STORAGE_REGISTRATIONS = "storageRegistrations";
+
+  /**
    * Copies every list.
    *
    * @param head the head
@@ -82,6 +98,7 @@ public record P4kCatalogue(
    * @param starmapObjects the starmap objects
    * @param shops the shops
    * @param shipStoreSlugs the ship store slugs
+   * @param shipStorePledges the curated ships players cannot fly yet
    * @param paints the paints
    * @param resourceGroups the resource groups
    * @param resourceTypes the resource types
@@ -122,6 +139,7 @@ public record P4kCatalogue(
       case SHOP -> shops;
       case RESOURCE_GROUP -> resourceGroups;
       case BLUEPRINT_CATEGORY -> blueprintCategories;
+      case SHIP_PLEDGE -> shipStorePledges.rows();
     };
   }
 }

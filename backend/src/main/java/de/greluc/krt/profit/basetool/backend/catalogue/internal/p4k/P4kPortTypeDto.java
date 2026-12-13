@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
@@ -29,5 +28,4 @@ import org.jetbrains.annotations.Nullable;
  * @param type the item type, e.g. {@code WeaponGun}
  * @param subTypes the subtypes the port takes; empty when it takes every subtype
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kPortTypeDto(@Nullable String type, @Nullable List<String> subTypes) {}

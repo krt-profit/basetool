@@ -22,7 +22,7 @@
             <h2 id="krt-p4k-upload-title" class="card-title" th:text="#{admin.p4kImport.upload.title}">Katalog hochladen</h2>
         </div>
         <p th:text="#{admin.p4kImport.intro}">Der Katalog wird im Hintergrund analysiert.</p>
-        <p class="form-hint" th:text="#{admin.p4kImport.upload.hint}">Nur LIVE-Kataloge mit schemaVersion 2.</p>
+        <p class="form-hint" th:text="#{admin.p4kImport.upload.hint}">Nur reduzierte LIVE-Kataloge von p4kx 0.5.1 oder neuer.</p>
 
         <div class="cluster">
             <input type="file" id="krt-p4k-file" accept=".json,.gz,.zst,application/json,application/gzip,application/zstd" hidden>
@@ -180,6 +180,7 @@
                 <button type="button" id="krt-p4k-report-close" class="btn btn-ghost"
                         th:text="#{admin.p4kImport.apply.panel.cancel}">Schließen</button>
             </div>
+            <p id="krt-p4k-report-pledges" class="form-hint" data-testid="p4k-report-pledges" hidden></p>
             <div class="p4k-review-filters">
                 <div class="form-group">
                     <label for="krt-p4k-report-kind" th:text="#{admin.p4kImport.col.type}">Typ</label>
@@ -350,6 +351,7 @@
         rowShops: /*[[#{admin.p4kImport.row.shops}]]*/ 'Shops',
         rowResourceGroups: /*[[#{admin.p4kImport.row.resourceGroups}]]*/ 'Commodity categories',
         rowBlueprintCategories: /*[[#{admin.p4kImport.row.blueprintCategories}]]*/ 'Blueprint categories',
+        rowShipPledges: /*[[#{admin.p4kImport.row.shipPledges}]]*/ 'Pledge dataset',
         toastUploaded:    /*[[#{admin.p4kImport.toast.uploaded}]]*/ 'Uploaded.',
         toastApplyStarted:/*[[#{admin.p4kImport.toast.applyStarted}]]*/ 'Apply started.',
         error:            /*[[#{admin.p4kImport.toast.error}]]*/ 'Import failed.',
@@ -366,11 +368,20 @@
         'reportRun': /*[[#{admin.p4kImport.report.run}]]*/ 'Run',
         'reportPreview': /*[[#{admin.p4kImport.report.preview}]]*/ 'Preview',
         'stillLive': /*[[#{admin.p4kImport.report.stillLive}]]*/ 'still live in UEX/Wiki',
+        'matchKey.RSI_ID': /*[[#{admin.p4kImport.report.matchKey.RSI_ID}]]*/ 'by RSI id',
+        'matchKey.SLUG': /*[[#{admin.p4kImport.report.matchKey.SLUG}]]*/ 'by slug',
+        'matchKey.STORE_NAME': /*[[#{admin.p4kImport.report.matchKey.STORE_NAME}]]*/ 'by store name',
+        'pledgesSourceRevision': /*[[#{admin.p4kImport.runs.pledges.sourceRevision}]]*/ 'source {0}',
+        'pledgesCapturedOn': /*[[#{admin.p4kImport.runs.pledges.capturedOn}]]*/ 'captured {0}',
+        'pledgesReviewedOn': /*[[#{admin.p4kImport.runs.pledges.reviewedOn}]]*/ 'reviewed {0}',
+        'pledgesRevision': /*[[#{admin.p4kImport.runs.pledges.revision}]]*/ 'revision {0}',
         'sweepCounts': /*[[#{admin.p4kImport.report.sweepCounts}]]*/ '{0} of {1}',
         'loadoutIssues': /*[[#{admin.p4kImport.report.loadoutIssues}]]*/ '{0} unresolved ports; issues: {1}',
         'conceptContradiction': /*[[#{admin.p4kImport.conceptContradiction}]]*/ 'Sources: {0} · Setting: {1}',
         'status.FLIGHT_READY': /*[[#{catalogue.typeStatus.FLIGHT_READY}]]*/ 'Flight ready',
         'status.CONCEPT_SHIP': /*[[#{catalogue.typeStatus.CONCEPT_SHIP}]]*/ 'Concept ship',
+        'status.IN_CONCEPT': /*[[#{catalogue.typeStatus.IN_CONCEPT}]]*/ 'In concept',
+        'status.IN_PRODUCTION': /*[[#{catalogue.typeStatus.IN_PRODUCTION}]]*/ 'In production',
         'status.NOT_IN_GAME': /*[[#{catalogue.notInGame}]]*/ 'Not in the game',
         'override.CONCEPT_SHIP': /*[[#{catalogue.typeStatus.CONCEPT_SHIP}]]*/ 'Concept ship',
         'override.FLIGHT_READY': /*[[#{catalogue.typeStatus.FLIGHT_READY}]]*/ 'Flight ready',
@@ -466,6 +477,7 @@
         'kind.SHOP': /*[[#{admin.p4kImport.kind.SHOP}]]*/ 'SHOP',
         'kind.RESOURCE_GROUP': /*[[#{admin.p4kImport.kind.RESOURCE_GROUP}]]*/ 'RESOURCE_GROUP',
         'kind.BLUEPRINT_CATEGORY': /*[[#{admin.p4kImport.kind.BLUEPRINT_CATEGORY}]]*/ 'BLUEPRINT_CATEGORY',
+        'kind.SHIP_PLEDGE': /*[[#{admin.p4kImport.kind.SHIP_PLEDGE}]]*/ 'SHIP_PLEDGE',
         'type.ADDED': /*[[#{admin.p4kImport.change.ADDED}]]*/ 'ADDED',
         'type.CHANGED': /*[[#{admin.p4kImport.change.CHANGED}]]*/ 'CHANGED',
         'type.VANISHED': /*[[#{admin.p4kImport.change.VANISHED}]]*/ 'VANISHED',
@@ -492,6 +504,11 @@
         'reason.RESOURCE_JOIN_NONE': /*[[#{admin.p4kImport.reason.RESOURCE_JOIN_NONE}]]*/ 'RESOURCE_JOIN_NONE',
         'reason.RESOURCE_JOIN_SEVERAL': /*[[#{admin.p4kImport.reason.RESOURCE_JOIN_SEVERAL}]]*/ 'RESOURCE_JOIN_SEVERAL',
         'reason.NO_RESOURCE_GROUP': /*[[#{admin.p4kImport.reason.NO_RESOURCE_GROUP}]]*/ 'NO_RESOURCE_GROUP',
+        'reason.PLEDGE_AMBIGUOUS': /*[[#{admin.p4kImport.reason.PLEDGE_AMBIGUOUS}]]*/ 'PLEDGE_AMBIGUOUS',
+        'reason.PLEDGE_NOT_CREATABLE': /*[[#{admin.p4kImport.reason.PLEDGE_NOT_CREATABLE}]]*/ 'PLEDGE_NOT_CREATABLE',
+        'reason.PLEDGE_PLAYABLE_SHIP': /*[[#{admin.p4kImport.reason.PLEDGE_PLAYABLE_SHIP}]]*/ 'PLEDGE_PLAYABLE_SHIP',
+        'reason.PLEDGE_RETIRED_ROW': /*[[#{admin.p4kImport.reason.PLEDGE_RETIRED_ROW}]]*/ 'PLEDGE_RETIRED_ROW',
+        'reason.STORAGE_REGISTRATION_GONE': /*[[#{admin.p4kImport.reason.STORAGE_REGISTRATION_GONE}]]*/ 'STORAGE_REGISTRATION_GONE',
         'sweep.SWEPT': /*[[#{admin.p4kImport.sweep.SWEPT}]]*/ 'SWEPT',
         'sweep.SKIPPED_PARTIAL': /*[[#{admin.p4kImport.sweep.SKIPPED_PARTIAL}]]*/ 'SKIPPED_PARTIAL',
         'sweep.SKIPPED_EMPTY': /*[[#{admin.p4kImport.sweep.SKIPPED_EMPTY}]]*/ 'SKIPPED_EMPTY',

@@ -570,7 +570,10 @@ in `AdminAuditLogPageController.EVENT_TYPES_BY_DOMAIN` and the `admin.audit.even
 bundles are the two mirror points, and `AdminAuditLogPageControllerTest` pins them
 by reading the `AuditEventDto.eventType` enum out of the committed `openapi.json` and asserting that
 **every** produced type is offered by one of the tabs *and* carries a label, and that every type a
-non-bank tab offers is still produced, so a removed type leaves the filter in the same change.
+non-bank tab offers is still produced, so a removed type leaves the filter in the same change. In the
+other direction it asserts that every type the bank tab offers is a `BankAuditEventDto.eventType`,
+and that every offered type of every tab has its label under that tab's prefix in the German and the
+English bundle, so no dropdown entry renders as an unresolved key.
 
 **Enforced by:** `AuditServiceTest`, `AuditQueryIntegrationTest`, `AuditAdminControllerSecurityTest`,
 `RoleServiceTest`, `AdminAuditLogPageControllerTest`,
@@ -644,11 +647,15 @@ The coverage list holds the **Katalog** area
     failed settlement, then naming the newest run it settles), `marks` (the concept marks it moved)
     and the loaner totals `members`, `loanersAdded` and `loanersRemoved`;
   - `CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN`, one event per kind whose sweep ran on the admin's "apply
-    marking anyway" override, with the kind, the rows to stamp and their share in percent; and the
+    marking anyway" override, with the kind, the rows to stamp and their share in percent (for the
+    pledge dataset `SHIP_PLEDGE`, the marks it removes and their share of the marks in force,
+    REQ-P4K-087); and the
     resolution of a review case, `CATALOGUE_P4K_REVIEW_KEPT`, `CATALOGUE_P4K_REVIEW_HIDDEN` or, for a
     material without a resource group, `CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED` (with `groupId`,
     REQ-P4K-025), or, for a resource that joins no single commodity,
-    `CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED` (REQ-P4K-024), and
+    `CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED` (REQ-P4K-024); the hide of a storage case
+    `STORAGE_REGISTRATION_GONE` carries `placesHidden`, and each place it hides records its own
+    `CATALOGUE_LOCATION_UPDATED` naming `hidden` (REQ-P4K-088), and
     `CATALOGUE_P4K_REVIEW_APPLIED` and
     `CATALOGUE_P4K_REVIEW_REPAIR_QUEUED` and `CATALOGUE_P4K_REVIEW_REPAIR_CANCELLED` (REQ-P4K-049), one event per decision; the APPLY event carries `adminCategoriesRetired`. The types exist; the sweep and review flows of REQ-P4K-012 and REQ-P4K-016
     record them;
@@ -659,7 +666,10 @@ The coverage list holds the **Katalog** area
     `starmapObjectId` and `previousStarmapObjectId`); `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`
     (subject the starmap object, label its class name, `visibility=VISIBLE|HIDDEN|RULE`); and
     `CATALOGUE_STORAGE_PLACE_CREATED` when an admin creates a storage place on a starmap object
-    (subject the location, details `starmapObjectId` and `hidden`);
+    (subject the location, details `starmapObjectId` and `hidden`), and
+    `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` when an admin dismisses a storage-place
+    proposal for good (subject the starmap object, label its class name, details `guid`,
+    REQ-P4K-086);
   - the shops ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md), REQ-P4K-043):
     `CATALOGUE_SHOP_LINK_SET`, `CATALOGUE_SHOP_LINK_CLEARED` and `CATALOGUE_SHOP_LINK_RELEASED` when
     an admin links, unlinks or hands back to the import the UEX terminal link of a shop (subject the

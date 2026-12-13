@@ -74,7 +74,7 @@ class P4kManufacturerFamilyImportTest {
   void aSiblingIsCoveredByTheBrandRow_andAnItemOfItResolvesToTheBrand() {
     Manufacturer aegis = manufacturers.saveAndFlush(manufacturer("Aegis Dynamics", AEGS));
     ObjectNode root = withSibling();
-    P4kTestCatalogues.record(root, "items", BRACER).put("manufacturerGuid", AEGS_ENV.toString());
+    P4kReducedRecords.itemManufacturer(root, BRACER, AEGS_ENV);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
 
@@ -109,8 +109,7 @@ class P4kManufacturerFamilyImportTest {
   void aSiblingListedBeforeItsPrimary_isCoveredByTheStoredBrandRowThePrimaryTakes() {
     Manufacturer aegis = manufacturers.saveAndFlush(manufacturer("Aegis Dynamics", null));
     ObjectNode root = withSibling();
-    ArrayNode records = (ArrayNode) root.get("manufacturers");
-    records.insert(0, records.remove(records.size() - 1));
+    listLastManufacturerFirst(root);
     byte[] catalogue = P4kTestCatalogues.bytes(root);
 
     UUID first = runs.apply(catalogue, false).runId();
@@ -140,9 +139,8 @@ class P4kManufacturerFamilyImportTest {
   @Test
   void aSeededItemNamingASibling_getsTheBrandAnEarlierItemSeeded() {
     ObjectNode root = withSibling();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD)
-        .put("manufacturerGuid", AEGS.toString());
-    P4kTestCatalogues.record(root, "items", BRACER).put("manufacturerGuid", AEGS_ENV.toString());
+    P4kReducedRecords.itemManufacturer(root, P4kTestCatalogues.SHIELD, AEGS);
+    P4kReducedRecords.itemManufacturer(root, BRACER, AEGS_ENV);
 
     runs.apply(P4kTestCatalogues.bytes(root), true);
 
@@ -258,11 +256,7 @@ class P4kManufacturerFamilyImportTest {
    */
   private static ObjectNode withSibling() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode sibling = P4kTestCatalogues.record(root, "manufacturers", AEGS).deepCopy();
-    sibling.put("guid", AEGS_ENV.toString());
-    sibling.put("className", "AEGS_ENV");
-    sibling.put("code", "");
-    ((ArrayNode) root.get("manufacturers")).add(sibling);
+    P4kReducedRecords.copyManufacturer(root, AEGS, AEGS_ENV, "AEGS_ENV", "");
     return root;
   }
 
@@ -274,7 +268,7 @@ class P4kManufacturerFamilyImportTest {
    */
   private static byte[] withSeededSiblingItem() {
     ObjectNode root = withSibling();
-    P4kTestCatalogues.record(root, "items", BRACER).put("manufacturerGuid", AEGS_ENV.toString());
+    P4kReducedRecords.itemManufacturer(root, BRACER, AEGS_ENV);
     return P4kTestCatalogues.bytes(root);
   }
 
@@ -286,12 +280,19 @@ class P4kManufacturerFamilyImportTest {
    */
   private static ObjectNode withBorrower() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode borrower = P4kTestCatalogues.record(root, "manufacturers", AEGS).deepCopy();
-    borrower.put("guid", FSKI.toString());
-    borrower.put("className", "FSKI");
-    borrower.put("code", "FSKI");
-    ((ArrayNode) root.get("manufacturers")).insert(0, borrower);
+    P4kReducedRecords.copyManufacturer(root, AEGS, FSKI, "FSKI", "FSKI");
+    listLastManufacturerFirst(root);
     return root;
+  }
+
+  /**
+   * Moves the last manufacturer record to the front of the manufacturers.
+   *
+   * @param root the catalogue tree
+   */
+  private static void listLastManufacturerFirst(ObjectNode root) {
+    ArrayNode records = P4kReducedRecords.rows(root, P4kReducedRecords.MANUFACTURERS);
+    records.insert(0, records.remove(records.size() - 1));
   }
 
   private static Manufacturer manufacturer(String name, UUID p4kUuid) {

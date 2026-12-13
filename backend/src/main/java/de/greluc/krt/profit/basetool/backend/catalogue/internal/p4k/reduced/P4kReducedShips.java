@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -32,7 +34,8 @@ import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Joins {@code ships} with {@code projections.shipBaseFacts} by GUID into the catalogue's ships.
+ * Joins {@code ships} with {@code projections.shipBaseFacts} by GUID into the catalogue's ships;
+ * each stored value keeps the origin of the cell it is read from (REQ-P4K-085).
  */
 final class P4kReducedShips {
 
@@ -55,9 +58,9 @@ final class P4kReducedShips {
    * The cargo facts of one ship.
    *
    * @param scu the cargo capacity in SCU
-   * @param gridsWithIssue the cargo grids the producer could not read
+   * @param complete whether the producer states the cargo total complete
    */
-  private record Cargo(@Nullable Double scu, @Nullable Integer gridsWithIssue) {}
+  private record Cargo(@NotNull P4kSourced<Double> scu, @Nullable Boolean complete) {}
 
   /**
    * What a ship row needs once every dataset is read.
@@ -81,27 +84,29 @@ final class P4kReducedShips {
         cargo.put(
             guid,
             new Cargo(
-                P4kReducedCells.number(facts.get("scu")),
-                P4kReducedCells.integer(facts.get("gridsWithIssue"))));
+                P4kReducedCells.sourcedNumber(facts.get("scu")),
+                P4kReducedCells.bool(facts.get("scuComplete"))));
       }
       return;
     }
     String guid = P4kReducedCells.text(row.get("guid"));
     String className = P4kReducedCells.text(row.get("className"));
     String recordPath = P4kReducedCells.text(row.get("recordPath"));
-    String nameId = P4kReducedCells.text(row.get("name"));
-    String descriptionId = P4kReducedCells.text(row.get("description"));
-    String roleId = P4kReducedCells.text(row.get("role"));
-    String careerId = P4kReducedCells.text(row.get("career"));
-    String manufacturerGuid =
-        P4kReducedCells.link(P4kReducedCells.field(row.get("vehicleManufacturer"), "manufacturer"));
+    P4kValueOrigin identityOrigin = P4kReducedCells.identityOrigin(row);
+    P4kSourced<String> nameId = P4kReducedCells.sourcedText(row.get("name"));
+    P4kSourced<String> descriptionId = P4kReducedCells.sourcedText(row.get("description"));
+    P4kSourced<String> roleId = P4kReducedCells.sourcedText(row.get("role"));
+    P4kSourced<String> careerId = P4kReducedCells.sourcedText(row.get("career"));
+    P4kSourced<String> manufacturerGuid =
+        P4kReducedCells.sourcedLink(
+            P4kReducedCells.child(row.get("vehicleManufacturer"), "manufacturer"));
     String playability = P4kReducedCells.text(row.get("playability"));
     String variantOf = P4kReducedCells.link(row.get("variantOf"));
-    Integer crewSize = P4kReducedCells.integer(row.get("crewSize"));
-    Double mass = P4kReducedCells.number(row.get("mass"));
-    Double hullHealth = P4kReducedCells.number(row.get("hullHealth"));
-    Integer size = P4kReducedCells.integer(row.get("size"));
-    String vehicleKind = P4kReducedCells.text(row.get("vehicleKind"));
+    P4kSourced<Integer> crewSize = P4kReducedCells.sourcedInteger(row.get("crewSize"));
+    P4kSourced<Double> mass = P4kReducedCells.sourcedNumber(row.get("mass"));
+    P4kSourced<Double> hullHealth = P4kReducedCells.sourcedNumber(row.get("hullHealth"));
+    P4kSourced<Integer> size = P4kReducedCells.sourcedInteger(row.get("size"));
+    P4kSourced<String> vehicleKind = P4kReducedCells.sourcedText(row.get("vehicleKind"));
     P4kShipInsurance insurance = insurance(row.get("insurance"));
     ships.add(built -> {
       Cargo facts = guid == null ? null : built.cargo().get(guid);
@@ -109,6 +114,7 @@ final class P4kReducedShips {
           guid,
           className,
           recordPath,
+          identityOrigin,
           built.texts().resolve(nameId),
           built.texts().resolve(descriptionId),
           manufacturerGuid,
@@ -121,8 +127,8 @@ final class P4kReducedShips {
           hullHealth,
           size,
           vehicleKind,
-          facts == null ? null : facts.scu(),
-          facts == null ? null : facts.gridsWithIssue(),
+          facts == null ? P4kSourced.absent() : facts.scu(),
+          facts == null ? null : facts.complete(),
           insurance);
     });
   }
@@ -143,7 +149,8 @@ final class P4kReducedShips {
    * Reads the insurance cell of a ship.
    *
    * @param node the cell, or {@code null}
-   * @return the insurance, or {@code null} when the ship states none
+   * @return the insurance with the strictest origin of its cells, or {@code null} when the ship
+   *     states none
    */
   @Nullable
   private static P4kShipInsurance insurance(@Nullable JsonNode node) {
@@ -158,6 +165,7 @@ final class P4kReducedShips {
         entityClassName == null || entityClassName.isEmpty() ? null : entityClassName,
         P4kReducedCells.number(params.get("baseWaitTimeMinutes")),
         P4kReducedCells.number(params.get("mandatoryWaitTimeMinutes")),
-        P4kReducedCells.whole(params.get("expediteFee")));
+        P4kReducedCells.whole(params.get("expediteFee")),
+        P4kReducedCells.strictest(node));
   }
 }

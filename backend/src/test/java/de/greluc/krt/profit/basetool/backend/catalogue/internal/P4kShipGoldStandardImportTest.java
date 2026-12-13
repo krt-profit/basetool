@@ -34,7 +34,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** The row of a record a {@code _GS} record supersedes merges into that record's row. */
@@ -134,19 +133,12 @@ class P4kShipGoldStandardImportTest {
   /** Builds the fixture with the player ship as the old record and a {@code _GS} copy of it. */
   private static byte[] catalogue() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode old = P4kTestCatalogues.record(root, "ships", P4kTestCatalogues.PLAYER_SHIP);
-    old.put("guid", OLD.toString()).put("className", OLD_CLASS).putNull("variantOf");
-    ((ObjectNode) old.get("name")).put("en", NAME);
-    ObjectNode gold = old.deepCopy();
-    gold.put("guid", GS.toString())
-        .put("className", OLD_CLASS + "_GS")
+    ObjectNode old = P4kReducedRecords.renameShip(root, P4kTestCatalogues.PLAYER_SHIP, OLD);
+    old.put("className", OLD_CLASS).putNull("variantOf");
+    P4kReducedRecords.translate(root, old, "name", "en", NAME);
+    P4kReducedRecords.copyShip(root, OLD, GS, OLD_CLASS + "_GS")
         .put("recordPath", "libs/foundry/records/entities/spaceships/test_gold_ship_gs");
-    ((ArrayNode) root.get("ships")).add(gold);
-    for (var node : (ArrayNode) root.get("loadouts")) {
-      if (P4kTestCatalogues.PLAYER_SHIP.toString().equals(node.get("entityGuid").asString())) {
-        ((ObjectNode) node).put("entityGuid", GS.toString());
-      }
-    }
+    P4kReducedRecords.moveLoadout(root, P4kTestCatalogues.PLAYER_SHIP, GS);
     return P4kTestCatalogues.bytes(root);
   }
 }

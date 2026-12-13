@@ -19,15 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code starmapObjects} in catalogue version 2 (contract, "Starmap objects"), bound
- * to the fields the import writes or links shops by; every other field is skipped. The name is a
- * game text, so it never reaches the change report (REQ-P4K-033).
+ * A starmap object of the catalogue, with the fields the import writes or links shops by. The name
+ * is a game text, so it never reaches the change report (REQ-P4K-033).
  *
  * @param guid the Record GUID
  * @param className the Record name
@@ -40,8 +38,10 @@ import org.jetbrains.annotations.Nullable;
  * @param position {@code [x, y, z]} in metres in the system's frame, or {@code null}
  * @param entityName the name of the entity that places the object, e.g. {@code
  *     jumppoint_stanton_pyro}, which a shop's containers name; {@code null} when unplaced
+ * @param storage the player storage the game registers for the object, or {@code null} for none;
+ *     only the reduced catalogue states it (REQ-P4K-083)
+ * @param storageInventoryGuid the GUID of the object whose storage this one uses, or {@code null}
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kStarmapObjectDto(
     @Nullable String guid,
     @Nullable String className,
@@ -52,7 +52,9 @@ public record P4kStarmapObjectDto(
     @Nullable Boolean hideInStarmap,
     @Nullable String system,
     @Nullable List<Double> position,
-    @Nullable String entityName)
+    @Nullable String entityName,
+    @Nullable P4kStorageRegistration storage,
+    @Nullable String storageInventoryGuid)
     implements P4kRecord {
 
   /** The number of coordinates of a position. */
@@ -77,6 +79,17 @@ public record P4kStarmapObjectDto(
   @Nullable
   public UUID parsedParentGuid() {
     return P4kGuids.parse(parentGuid);
+  }
+
+  /**
+   * Parses {@link #storageInventoryGuid()}.
+   *
+   * @return the GUID of the object whose storage this one uses, or {@code null} when absent or not
+   *     a UUID
+   */
+  @Nullable
+  public UUID parsedStorageInventoryGuid() {
+    return P4kGuids.parse(storageInventoryGuid);
   }
 
   /**

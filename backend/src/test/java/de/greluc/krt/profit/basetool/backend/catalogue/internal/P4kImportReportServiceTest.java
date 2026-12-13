@@ -69,7 +69,8 @@ class P4kImportReportServiceTest {
         "Class_" + i,
         "Item " + i,
         null,
-        false);
+        false,
+        null);
   }
 
   @Test

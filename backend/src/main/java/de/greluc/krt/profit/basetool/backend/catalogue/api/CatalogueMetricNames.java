@@ -56,6 +56,13 @@ public final class CatalogueMetricNames {
   public static final String CATALOGUE_ITEMS_WITH_STATS = "basetool.catalogue.items.with.stats";
 
   /**
+   * Untagged gauge {@code basetool_catalogue_weapons_with_fire_modes}: the game items with a stored
+   * base value per fire mode and ammunition (REQ-P4K-030, REQ-OBS-023).
+   */
+  public static final String CATALOGUE_WEAPONS_WITH_FIRE_MODES =
+      "basetool.catalogue.weapons.with.fire.modes";
+
+  /**
    * Untagged gauge {@code basetool_catalogue_items_unobtainable}: the game items an admin hid as
    * not obtainable in the game (REQ-P4K-048).
    */
@@ -67,6 +74,13 @@ public final class CatalogueMetricNames {
    */
   public static final String CATALOGUE_CONCEPT_OVERRIDES_CONTRADICTED =
       "basetool.catalogue.concept.overrides.contradicted";
+
+  /**
+   * Untagged gauge {@code basetool_catalogue_storage_place_proposals_open}: the storage-place
+   * proposals no admin has confirmed or dismissed yet (REQ-P4K-086).
+   */
+  public static final String CATALOGUE_STORAGE_PLACE_PROPOSALS_OPEN =
+      "basetool.catalogue.storage.place.proposals.open";
 
   /**
    * Gauge {@code basetool_loaner_matrix_flags} — tag {@code kind}: the states of the loaner matrix
@@ -266,6 +280,13 @@ public final class CatalogueMetricNames {
    */
   public static final String P4K_IMPORT_LAST_RUN_ITEM_CLASS_NULL_RATIO_CHANGE =
       "basetool.p4k.import.last.run.item.class.null.ratio.change";
+
+  /**
+   * Gauge {@code basetool_p4k_import_last_run_pledge_dataset_held}: {@code 1} when the mass guard
+   * held the pledge dataset in the last APPLY run, else {@code 0} (REQ-OBS-022, REQ-P4K-087).
+   */
+  public static final String P4K_IMPORT_LAST_RUN_PLEDGE_DATASET_HELD =
+      "basetool.p4k.import.last.run.pledge.dataset.held";
 
   /**
    * Gauge {@code basetool_p4k_catalogue_stamped_rows} — tag {@code kind}: the rows a sweep stamped

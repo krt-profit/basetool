@@ -19,11 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -32,8 +34,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Collects the configuration rows an item's {@code stats} come from, keyed by their owner's GUID,
- * and builds the stat blocks of the version-2 contract from them (REQ-P4K-030). Of several rows for
- * one owner, ammunition record or resistance macro, the first counts.
+ * and builds the model's stat blocks from them (REQ-P4K-030). Of several rows for one owner,
+ * ammunition record or resistance macro, the first counts; of a weapon's ammunition selections, the
+ * first primary one that names an ammunition, else the first that names one.
  */
 final class P4kReducedItemStats {
 
@@ -42,6 +45,7 @@ final class P4kReducedItemStats {
       Set.of(
           Paths.WEAPON_ACTIONS,
           Paths.AMMO_SELECTIONS,
+          Paths.COMBAT_BASES,
           Paths.AMMO_DEFINITIONS,
           Paths.SHIELDS,
           Paths.QUANTUM_DRIVES,
@@ -53,8 +57,21 @@ final class P4kReducedItemStats {
           Paths.MODIFIERS,
           Paths.DURABILITY);
 
-  /** The only ammunition selection that states a weapon has no own ammunition. */
-  private static final String NO_OWN_CONTAINER = "noAdmittedOwnContainer";
+  /** The ammunition selections that state a weapon fires no ammunition of its own. */
+  private static final Set<String> NO_AMMUNITION = Set.of("noAdmittedOwnContainer", "noAmmunition");
+
+  /** The ammunition selection of a weapon's declared primary ammunition. */
+  private static final String DECLARED_PRIMARY = "declaredPrimary";
+
+  /** The role of an ammunition selection that feeds a weapon's primary fire. */
+  private static final String PRIMARY_ROLE = "primary";
+
+  /**
+   * The source types of an authored attachable effect that may hold a weapon modifier, since p4kx
+   * types every other weapon modifier and item-port traversal it reads.
+   */
+  private static final Set<String> WEAPON_MODIFIER_SOURCES =
+      Set.of("ItemWeaponModifiersParams", "ItemportTraversingModifiersParams");
 
   /** The item type of a mining laser, which fires its mining beam and no ammunition. */
   private static final String MINING_LASER = "WeaponMining";
@@ -74,6 +91,18 @@ final class P4kReducedItemStats {
   /** The field of a tagged union holding its type. */
   private static final String TYPE = "type";
 
+  /** The field of a tagged union holding its payload. */
+  private static final String VALUE = "value";
+
+  /** The attachable effect p4kx keeps as authored data, naming only its source type. */
+  private static final String AUTHORED = "authored";
+
+  /** The attachable effect that applies further effects through item ports. */
+  private static final String TRAVERSAL = "itemPortTraversal";
+
+  /** The attachable effect of a weapon modifier. */
+  private static final String WEAPON = "weapon";
+
   private final Map<String, P4kReducedWeaponActions.Read> weapons = new HashMap<>();
   private final Map<String, AmmoSelection> ammoSelections = new HashMap<>();
   private final Map<Long, P4kItemStats.Ammo> ammoDefinitions = new HashMap<>();
@@ -86,6 +115,16 @@ final class P4kReducedItemStats {
   private final Map<String, P4kItemStats.Radar> radars = new HashMap<>();
   private final Map<String, Modifier> modifiers = new HashMap<>();
   private final Map<String, Double> health = new HashMap<>();
+  private final P4kReducedWeaponModes weaponModes = new P4kReducedWeaponModes();
+
+  /** The strictest origin of every stat row an item owns, by the item's GUID (REQ-P4K-085). */
+  private final Map<String, P4kValueOrigin> ownerOrigins = new HashMap<>();
+
+  /** The strictest origin of the ammunition rows, by record index. */
+  private final Map<Long, P4kValueOrigin> ammoOrigins = new HashMap<>();
+
+  /** The strictest origin of the damage resistance macro rows, by GUID. */
+  private final Map<String, P4kValueOrigin> resistanceOrigins = new HashMap<>();
 
   /** The dataset paths of the stat sources. */
   static final class Paths {
@@ -95,6 +134,9 @@ final class P4kReducedItemStats {
 
     /** The ammunition each projectile action fires. */
     static final String AMMO_SELECTIONS = "projections.weaponProjectileAmmoSelections";
+
+    /** The base values of each fire mode and ammunition. */
+    static final String COMBAT_BASES = "projections.weaponCombatBases";
 
     /** The ammunition records. */
     static final String AMMO_DEFINITIONS = "definitions.ammoDefinitions";
@@ -133,10 +175,37 @@ final class P4kReducedItemStats {
   /**
    * The ammunition selections of one weapon.
    *
-   * @param ammoRecordIndex the record index of the first selected ammunition, or {@code null}
+   * @param ammoRecordIndex the record index of the ammunition the weapon's stats take: of the first
+   *     primary selection that names one, else of the first selection that names one; or {@code
+   *     null}
+   * @param primary whether that ammunition comes from a primary selection
    * @param types the selection types of all its actions
    */
-  private record AmmoSelection(@Nullable Long ammoRecordIndex, @NotNull Set<String> types) {}
+  private record AmmoSelection(
+      @Nullable Long ammoRecordIndex, boolean primary, @NotNull Set<String> types) {
+
+    /** The selections of a weapon before its first row. */
+    private static final AmmoSelection NONE = new AmmoSelection(null, false, Set.of());
+
+    /**
+     * Adds one selection: its type, and its ammunition when no ammunition is taken yet or it is the
+     * first primary one.
+     *
+     * @param type the selection's type, or {@code null}
+     * @param index the record index of the ammunition it names, or {@code null}
+     * @param isPrimary whether the selection feeds the weapon's primary fire
+     * @return the selections with this one added
+     */
+    @NotNull
+    private AmmoSelection plus(@Nullable String type, @Nullable Long index, boolean isPrimary) {
+      Set<String> all = new HashSet<>(types);
+      all.add(type);
+      boolean takes = index != null && (ammoRecordIndex == null || (isPrimary && !primary));
+      return takes
+          ? new AmmoSelection(index, isPrimary, all)
+          : new AmmoSelection(ammoRecordIndex, primary, all);
+    }
+  }
 
   /**
    * The first generation flows of a resource component.
@@ -156,10 +225,11 @@ final class P4kReducedItemStats {
   /**
    * An attachable modifier.
    *
-   * @param salvage the first salvage modifier, or {@code null}
-   * @param authored whether a modifier before it is authored, without values
+   * @param salvage the first salvage modifier in slot order, or {@code null}
+   * @param hidden whether an effect before it, or any effect when there is none, is authored and
+   *     may hold a weapon modifier the catalogue does not state
    */
-  private record Modifier(@Nullable P4kItemStats.Salvage salvage, boolean authored) {}
+  private record Modifier(@Nullable P4kItemStats.Salvage salvage, boolean hidden) {}
 
   /**
    * Takes one row of a stat source.
@@ -172,6 +242,7 @@ final class P4kReducedItemStats {
       Long index = P4kReducedCells.whole(row.get("recordIndex"));
       if (index != null) {
         ammoDefinitions.computeIfAbsent(index, _ -> ammo(row));
+        ammoOrigins.merge(index, P4kReducedCells.strictest(row), P4kValueOrigin::and);
       }
       return;
     }
@@ -179,6 +250,7 @@ final class P4kReducedItemStats {
       String guid = P4kReducedCells.text(P4kReducedCells.value(row.get("source")).get("guid"));
       if (guid != null) {
         resistances.computeIfAbsent(guid, _ -> resistance(row));
+        resistanceOrigins.merge(guid, P4kReducedCells.strictest(row), P4kValueOrigin::and);
       }
       return;
     }
@@ -186,8 +258,14 @@ final class P4kReducedItemStats {
     if (owner == null) {
       return;
     }
+    ownerOrigins.merge(owner, P4kReducedCells.strictest(row), P4kValueOrigin::and);
     if (Paths.AMMO_SELECTIONS.equals(path)) {
       acceptAmmoSelection(owner, row);
+      weaponModes.acceptSelection(owner, row);
+      return;
+    }
+    if (Paths.COMBAT_BASES.equals(path)) {
+      weaponModes.acceptBase(owner, row);
       return;
     }
     switch (path) {
@@ -217,7 +295,8 @@ final class P4kReducedItemStats {
   }
 
   /**
-   * Builds the stat blocks of one item; health counts only for an item with another stat block.
+   * Builds the stat blocks of one item; health counts only for an item with another stat block. The
+   * stats take the strictest origin of the rows the item owns and the rows they link.
    *
    * @param guid the item's GUID
    * @param itemType the item's type, or {@code null}
@@ -226,17 +305,21 @@ final class P4kReducedItemStats {
   @Nullable
   P4kItemStats build(@NotNull String guid, @Nullable String itemType) {
     Set<P4kStatGap> gaps = EnumSet.noneOf(P4kStatGap.class);
+    P4kValueOrigin origin = ownerOrigins.getOrDefault(guid, P4kValueOrigin.ENCRYPTED);
     int blocks = 0;
     P4kItemStats.Weapon weapon = null;
     P4kItemStats.TractorBeam tractorBeam = null;
     P4kReducedWeaponActions.Read actions = weapons.get(guid);
     if (actions != null) {
       AmmoSelection selection = ammoSelections.get(guid);
-      P4kItemStats.Ammo ammo =
-          selection == null || selection.ammoRecordIndex() == null
-              ? null
-              : ammoDefinitions.get(selection.ammoRecordIndex());
-      weapon = new P4kItemStats.Weapon(actions.fireActions(), ammo);
+      Long ammoIndex = selection == null ? null : selection.ammoRecordIndex();
+      P4kItemStats.Ammo ammo = ammoIndex == null ? null : ammoDefinitions.get(ammoIndex);
+      if (ammo != null) {
+        origin = origin.and(ammoOrigins.getOrDefault(ammoIndex, P4kValueOrigin.ENCRYPTED));
+      }
+      weapon =
+          new P4kItemStats.Weapon(
+              actions.fireActions(), ammo, weaponModes.build(guid, actions.modeKinds()));
       if (ammo == null
           && !MINING_LASER.equalsIgnoreCase(itemType)
           && mayFireAmmunition(selection)) {
@@ -260,7 +343,7 @@ final class P4kReducedItemStats {
       blocks++;
     }
     Modifier modifier = modifiers.get(guid);
-    if (modifier != null && modifier.authored()) {
+    if (modifier != null && modifier.hidden()) {
       gaps.add(P4kStatGap.WEAPON_MODIFIER);
     }
     P4kItemStats.Radar radar = radars.get(guid);
@@ -268,6 +351,11 @@ final class P4kReducedItemStats {
       blocks++;
     }
     Double itemHealth = blocks > 0 ? health.get(guid) : null;
+    Armor armorRow = armors.get(guid);
+    String macroGuid = armorRow == null ? null : armorRow.macroGuid();
+    if (macroGuid != null && resistances.containsKey(macroGuid)) {
+      origin = origin.and(resistanceOrigins.getOrDefault(macroGuid, P4kValueOrigin.ENCRYPTED));
+    }
     P4kItemStats stats =
         new P4kItemStats(
             itemHealth,
@@ -276,57 +364,59 @@ final class P4kReducedItemStats {
             quantumDrive,
             powerPlant,
             cooler,
-            armor(guid),
+            armor(armorRow),
             clothing.get(guid),
             radar,
             tractorBeam,
             modifier == null || modifier.salvage() == null
                 ? null
                 : new P4kItemStats.WeaponModifier(modifier.salvage()),
-            gaps.isEmpty() ? null : Set.copyOf(gaps));
+            gaps.isEmpty() ? null : Set.copyOf(gaps),
+            origin);
     return isEmpty(stats) ? null : stats;
   }
 
   /**
-   * Records one ammunition selection of a weapon: every selection type, and the first selected
-   * ammunition.
+   * Records one ammunition selection of a weapon: its type, and its ammunition when the weapon has
+   * none yet or this is its first primary selection with one.
    *
    * @param owner the weapon's GUID
    * @param row the selection row
    */
   private void acceptAmmoSelection(@NotNull String owner, @NotNull JsonNode row) {
     JsonNode selection = P4kReducedCells.value(row.get("selection"));
-    AmmoSelection known = ammoSelections.get(owner);
-    Set<String> types = known == null ? new HashSet<>() : new HashSet<>(known.types());
-    types.add(P4kReducedCells.text(selection.get(TYPE)));
-    Long index = known == null ? null : known.ammoRecordIndex();
-    if (index == null) {
-      index = P4kReducedCells.whole(selection.get("ammoRecordIndex"));
-    }
-    ammoSelections.put(owner, new AmmoSelection(index, types));
+    String type = P4kReducedCells.text(selection.get(TYPE));
+    boolean primary =
+        DECLARED_PRIMARY.equals(type)
+            || PRIMARY_ROLE.equals(P4kReducedCells.text(selection.get("role")));
+    ammoSelections.put(
+        owner,
+        ammoSelections
+            .getOrDefault(owner, AmmoSelection.NONE)
+            .plus(type, P4kReducedCells.whole(selection.get("ammoRecordIndex")), primary));
   }
 
   /**
    * Whether a weapon without a selected ammunition may still fire one the catalogue does not link:
-   * every weapon except one whose actions all state that it has no own ammunition.
+   * every weapon except one whose actions all state that it fires no ammunition of its own.
    *
    * @param selection the weapon's ammunition selections, or {@code null} when it has none
-   * @return {@code true} unless every selection is {@value #NO_OWN_CONTAINER}
+   * @return {@code true} unless every selection is one of {@link #NO_AMMUNITION}
    */
   private static boolean mayFireAmmunition(@Nullable AmmoSelection selection) {
     return selection == null
-        || selection.types().stream().anyMatch(type -> !NO_OWN_CONTAINER.equals(type));
+        || selection.types().stream()
+            .anyMatch(type -> type == null || !NO_AMMUNITION.contains(type));
   }
 
   /**
    * Builds the armour block of an item from its link to a damage resistance macro.
    *
-   * @param guid the item's GUID
+   * @param armor the item's suit armour, or {@code null}
    * @return the block, or {@code null} when the item has no suit armour
    */
   @Nullable
-  private P4kItemStats.Armor armor(@NotNull String guid) {
-    Armor armor = armors.get(guid);
+  private P4kItemStats.Armor armor(@Nullable Armor armor) {
     if (armor == null) {
       return null;
     }
@@ -414,28 +504,72 @@ final class P4kReducedItemStats {
    */
   @NotNull
   private static Modifier modifier(@NotNull JsonNode row) {
-    boolean authored = false;
-    for (JsonNode modifier : P4kReducedCells.list(row.get("modifiers"))) {
-      String type = P4kReducedCells.text(modifier.get(TYPE));
-      if ("authored".equals(type)) {
-        authored = true;
-      } else if ("weapon".equals(type)) {
-        JsonNode weaponModifier =
-            P4kReducedCells.field(P4kReducedCells.value(modifier.get("value")), "weaponModifier");
-        JsonNode salvage =
-            P4kReducedCells.field(
-                P4kReducedCells.field(weaponModifier, "weaponStats"), "salvageModifier");
-        if (salvage.isObject()) {
-          return new Modifier(
-              new P4kItemStats.Salvage(
-                  P4kReducedCells.number(salvage.get("radiusMultiplier")),
-                  P4kReducedCells.number(salvage.get("salvageSpeedMultiplier")),
-                  P4kReducedCells.number(salvage.get("extractionEfficiency"))),
-              authored);
+    return modifier(P4kReducedCells.list(row.get("modifiers")), false);
+  }
+
+  /**
+   * Reads attachable effects in slot order up to the first salvage modifier, an item-port
+   * traversal's effects in its place.
+   *
+   * @param effects the effects, each a tagged union of {@code type} and {@code value}
+   * @param hidden whether an effect read before them may hold a weapon modifier the catalogue does
+   *     not state
+   * @return the modifier the effects hold
+   */
+  @NotNull
+  private static Modifier modifier(@NotNull List<JsonNode> effects, boolean hidden) {
+    boolean mayHide = hidden;
+    for (JsonNode effect : effects) {
+      String type = P4kReducedCells.text(effect.get(TYPE));
+      JsonNode value = P4kReducedCells.value(effect.get(VALUE));
+      if (AUTHORED.equals(type)) {
+        mayHide = mayHide || mayHoldWeaponModifier(value);
+      } else if (TRAVERSAL.equals(type)) {
+        Modifier inner = modifier(P4kReducedCells.list(value.get("modifiers")), mayHide);
+        if (inner.salvage() != null) {
+          return inner;
+        }
+        mayHide = inner.hidden();
+      } else if (WEAPON.equals(type)) {
+        P4kItemStats.Salvage salvage = salvage(value);
+        if (salvage != null) {
+          return new Modifier(salvage, mayHide);
         }
       }
     }
-    return new Modifier(null, authored);
+    return new Modifier(null, mayHide);
+  }
+
+  /**
+   * Whether an authored effect may hold a weapon modifier: when it names no source type, or one of
+   * {@link #WEAPON_MODIFIER_SOURCES}.
+   *
+   * @param authored the authored effect's value
+   * @return {@code true} when the effect may hold a weapon modifier
+   */
+  private static boolean mayHoldWeaponModifier(@NotNull JsonNode authored) {
+    String source = P4kReducedCells.text(authored.get("sourceType"));
+    return source == null || WEAPON_MODIFIER_SOURCES.contains(source);
+  }
+
+  /**
+   * Reads the salvage modifier of a weapon effect.
+   *
+   * @param weapon the effect's value
+   * @return the salvage modifier, or {@code null} when the effect holds none
+   */
+  @Nullable
+  private static P4kItemStats.Salvage salvage(@NotNull JsonNode weapon) {
+    JsonNode stats =
+        P4kReducedCells.field(P4kReducedCells.field(weapon, "weaponModifier"), "weaponStats");
+    JsonNode salvage = P4kReducedCells.field(stats, "salvageModifier");
+    if (!salvage.isObject()) {
+      return null;
+    }
+    return new P4kItemStats.Salvage(
+        P4kReducedCells.number(salvage.get("radiusMultiplier")),
+        P4kReducedCells.number(salvage.get("salvageSpeedMultiplier")),
+        P4kReducedCells.number(salvage.get("extractionEfficiency")));
   }
 
   /**

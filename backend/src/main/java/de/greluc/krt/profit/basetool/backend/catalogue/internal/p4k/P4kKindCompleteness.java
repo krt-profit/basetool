@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -28,11 +27,13 @@ import org.jetbrains.annotations.Nullable;
  * @param status {@code complete} or {@code partial}
  * @param filter the p4kx Filter text of a partial kind, else {@code null}
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kKindCompleteness(@Nullable String status, @Nullable String filter) {
 
   /** The status of a kind that lists every Record. */
-  private static final String COMPLETE = "complete";
+  public static final String COMPLETE = "complete";
+
+  /** The status of a kind that lists only some Records. */
+  public static final String PARTIAL = "partial";
 
   /**
    * Whether the kind is complete; any status other than {@code complete} reads as partial.

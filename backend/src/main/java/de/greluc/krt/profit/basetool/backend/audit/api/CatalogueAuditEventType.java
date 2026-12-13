@@ -66,6 +66,8 @@ public enum CatalogueAuditEventType implements AuditEventType {
   CATALOGUE_SHOP_LINK_RELEASED,
   /** An admin created a storage place on a starmap object (REQ-P4K-036). */
   CATALOGUE_STORAGE_PLACE_CREATED,
+  /** An admin dismissed a storage-place proposal on a starmap object for good (REQ-P4K-086). */
+  CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED,
   /** An admin deleted sync-report rows older than a chosen age. */
   CATALOGUE_SYNC_REPORTS_DELETED,
   /**

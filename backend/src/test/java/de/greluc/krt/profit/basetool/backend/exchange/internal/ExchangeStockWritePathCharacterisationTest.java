@@ -191,7 +191,7 @@ class ExchangeStockWritePathCharacterisationTest {
     return new ExchangeStockChangeSet.Op(
         "op-" + stolen,
         "set-quantity",
-        new ExchangeItemRef(null, material.toString(), null, null, null, null, null, null),
+        new ExchangeItemRef(null, material.toString(), null, null, null, null, null, null, null),
         new ExchangeLocationRef(locationName, null, null),
         QUALITY,
         stolen,

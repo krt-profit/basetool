@@ -28,6 +28,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStorageRegistration;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStreamedRowLimit;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.lang.management.ManagementFactory;
@@ -35,7 +42,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,17 +57,18 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The format dispatcher and the head of the reduced catalogue: which reader a file goes to, and
- * which kinds a reduced export lists completely (REQ-P4K-001, REQ-P4K-003).
+ * The head of the reduced catalogue: which files it recognises, which kinds a reduced export lists
+ * completely (REQ-P4K-001, REQ-P4K-003), and how it reads the storage registrations (REQ-P4K-083).
  */
 class P4kReducedCatalogueReaderTest {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
-  /**
-   * The fixture's countermeasure launcher, the one weapon that selects the fixture's ammunition.
-   */
+  /** The fixture's countermeasure launcher. */
   private static final String CHAFF_LAUNCHER = "8eed19d9-064d-4f69-b985-919fbf84f2b0";
+
+  /** The record index of the ammunition the countermeasure launcher selects. */
+  private static final long CHAFF_AMMUNITION = 79_764L;
 
   /** The text a padded head field holds until {@link #padded} replaces it. */
   private static final String PADDING_MARK = "padding-mark";
@@ -65,54 +76,27 @@ class P4kReducedCatalogueReaderTest {
   /** The zeros of a padding array: 16 MiB of JSON, an array of eight million nodes as a tree. */
   private static final int PADDING_ELEMENTS = 8 * 1024 * 1024;
 
-  private final P4kCatalogueReaders readers = P4kTestCatalogues.readers();
+  private final P4kReducedCatalogueReader reader = P4kTestCatalogues.reader();
 
   @NotNull
   private P4kCatalogueHead head(@NotNull JsonNode root) {
-    return readers.readHead(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)));
+    return reader.readHead(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)));
   }
 
   @NotNull
   private P4kCatalogue read(@NotNull JsonNode root) {
-    return readers.read(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)), Long.MAX_VALUE);
-  }
-
-  /**
-   * Sets the selection of one dataset in the reduced fixture's completeness rows.
-   *
-   * @param root the reduced fixture
-   * @param path the dataset path
-   * @param selection the selection
-   * @return the root
-   */
-  @NotNull
-  private static ObjectNode withSelection(
-      @NotNull ObjectNode root, @NotNull String path, @NotNull String selection) {
-    boolean found = false;
-    for (JsonNode row : root.get("catalog").get("completeness")) {
-      if (path.equals(row.get("path").stringValue())) {
-        ((ObjectNode) row).put("selection", selection);
-        found = true;
-      }
-    }
-    assertThat(found).as(path).isTrue();
-    return root;
+    return reader.read(new ByteArrayInputStream(P4kTestCatalogues.bytes(root)), Long.MAX_VALUE);
   }
 
   @Test
-  void eachFormat_goesToItsReader() {
-    assertThat(head(P4kTestCatalogues.tree()).format()).isEqualTo(P4kCatalogueFormat.CATALOGUE_V2);
+  void aReducedExport_isRecognised_aVersion2CatalogueIsNot() {
+    ObjectNode version2 = MAPPER.createObjectNode().put("schemaVersion", 2);
+    version2.putObject("source").put("channel", "LIVE");
+    version2.putArray("items");
+
     assertThat(head(P4kTestCatalogues.reducedTree()).format())
         .isEqualTo(P4kCatalogueFormat.REDUCED_V1);
-  }
-
-  @Test
-  void anEnvelopeWhoseFormatIsNotItsFirstField_isNoCatalogue() {
-    ObjectNode root = P4kTestCatalogues.reducedTree();
-    JsonNode format = root.remove("format");
-    root.set("format", format);
-
-    assertThat(head(root).format()).isNull();
+    assertThat(head(version2).format()).isNull();
   }
 
   @Test
@@ -125,12 +109,55 @@ class P4kReducedCatalogueReaderTest {
     assertThat(head.isComplete(P4kCatalogue.LOADOUTS)).isTrue();
     assertThat(head.isComplete(P4kCatalogue.PAINTS)).isTrue();
     assertThat(head.isComplete(P4kCatalogue.RESOURCE_TYPES)).isTrue();
+    assertThat(head.isComplete(P4kCatalogue.STORAGE_REGISTRATIONS)).isTrue();
+  }
+
+  @Test
+  void aRestrictedInventorySelection_leavesOnlyTheStorageRegistrationsPartial() {
+    ObjectNode root =
+        P4kTestCatalogues.withSelection(
+            P4kTestCatalogues.reducedTree(), "placements.locationInventories", "explicit");
+
+    P4kCatalogueHead head = read(root).head();
+
+    assertThat(head.isComplete(P4kCatalogue.STORAGE_REGISTRATIONS)).isFalse();
+    assertThat(P4kKind.values())
+        .allSatisfy(kind -> assertThat(head.isComplete(kind)).as(kind.name()).isTrue());
+  }
+
+  @Test
+  void theSlotsOfAnObject_foldIntoOneRegistration_andARedirectNamesItsInventory() {
+    ObjectNode root =
+        P4kStorageRows.withInventories(
+            P4kTestCatalogues.reducedTree(),
+            P4kStorageRows.inventory(
+                P4kStorageRows.slots(
+                    P4kStorageRows.slot(P4kStorageRows.REST_STOP, false, false, false),
+                    P4kStorageRows.slot(UUID.randomUUID(), true, true, false)),
+                P4kStorageRows.redirects(
+                    P4kStorageRows.redirect(P4kStorageRows.PYRO_STAR, P4kStorageRows.REST_STOP))),
+            P4kStorageRows.inventory(
+                P4kStorageRows.slots(
+                    P4kStorageRows.slot(P4kStorageRows.REST_STOP, true, null, false)),
+                P4kStorageRows.redirects()));
+
+    Map<String, P4kStarmapObjectDto> objects =
+        read(root).starmapObjects().stream()
+            .collect(Collectors.toMap(P4kStarmapObjectDto::guid, object -> object));
+
+    P4kStarmapObjectDto restStop = objects.get(P4kStorageRows.REST_STOP.toString());
+    P4kStarmapObjectDto star = objects.get(P4kStorageRows.PYRO_STAR.toString());
+    assertThat(restStop.storage()).isEqualTo(new P4kStorageRegistration(2, true, null, false));
+    assertThat(restStop.storageInventoryGuid()).isNull();
+    assertThat(star.storage()).isNull();
+    assertThat(star.parsedStorageInventoryGuid()).isEqualTo(P4kStorageRows.REST_STOP);
   }
 
   @Test
   void aRestrictedSelection_makesOnlyTheKindsBuiltFromItPartial() {
     ObjectNode root =
-        withSelection(P4kTestCatalogues.reducedTree(), "configurations.weaponActions", "explicit");
+        P4kTestCatalogues.withSelection(
+            P4kTestCatalogues.reducedTree(), "configurations.weaponActions", "explicit");
 
     P4kCatalogueHead head = read(root).head();
 
@@ -142,12 +169,14 @@ class P4kReducedCatalogueReaderTest {
   @Test
   void theLoadoutsOfShipAndVehicleRoots_areComplete_anyOtherRestrictionIsNot() {
     assertThat(
-            read(withSelection(P4kTestCatalogues.reducedTree(), "loadouts", "shipAndVehicleRoots"))
+            read(P4kTestCatalogues.withSelection(
+                    P4kTestCatalogues.reducedTree(), "loadouts", "shipAndVehicleRoots"))
                 .head()
                 .isComplete(P4kCatalogue.LOADOUTS))
         .isTrue();
     assertThat(
-            read(withSelection(P4kTestCatalogues.reducedTree(), "loadouts", "explicit"))
+            read(P4kTestCatalogues.withSelection(
+                    P4kTestCatalogues.reducedTree(), "loadouts", "explicit"))
                 .head()
                 .isComplete(P4kCatalogue.LOADOUTS))
         .isFalse();
@@ -166,10 +195,88 @@ class P4kReducedCatalogueReaderTest {
   }
 
   @Test
+  void thePledgeDataset_isReadWithItsSnapshot_andCompleteForReviewedCandidates() {
+    P4kCatalogue catalogue = read(P4kTestCatalogues.reducedTree());
+
+    P4kShipStorePledges pledges = catalogue.shipStorePledges();
+    assertThat(pledges.snapshot())
+        .isEqualTo(
+            new P4kPledgeSnapshot(
+                "https://robertsspaceindustries.com/ship-matrix/index",
+                "ebd0549ca188d5c233b7cd82d79ccc8ebfc6f1bc7fd586b33a376780194a33d6",
+                "2026-10-28",
+                "2026-11-24",
+                1,
+                "reviewedCandidates"));
+    assertThat(pledges.rows())
+        .hasSize(27)
+        .startsWith(new P4kShipStorePledge(36, "Merchantman", "Merchantman", "BANU", "in-concept"))
+        .contains(new P4kShipStorePledge(86, "Hull-D", "Hull D", "MISC", "in-concept"));
+    assertThat(catalogue.records(P4kKind.SHIP_PLEDGE)).isEqualTo(pledges.rows());
+    assertThat(catalogue.head().isComplete(P4kKind.SHIP_PLEDGE)).isTrue();
+  }
+
+  @Test
+  void aSnapshotOfAnotherScope_leavesOnlyThePledgeDatasetPartial() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) pledgeDataset(root).get("snapshot")).put("scope", "sampledCandidates");
+
+    P4kCatalogue catalogue = read(root);
+
+    assertThat(catalogue.shipStorePledges().rows()).hasSize(27);
+    assertThat(catalogue.head().isComplete(P4kKind.SHIP_PLEDGE)).isFalse();
+    assertThat(Arrays.stream(P4kKind.values()).filter(kind -> kind != P4kKind.SHIP_PLEDGE))
+        .allSatisfy(kind -> assertThat(catalogue.head().isComplete(kind)).as(kind.name()).isTrue());
+  }
+
+  @Test
+  void aCatalogueWithoutThePledgeDataset_holdsNone_andItIsNotComplete() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) root.get("catalog")).remove("shipStorePledges");
+
+    P4kCatalogue catalogue = read(root);
+
+    assertThat(catalogue.shipStorePledges()).isSameAs(P4kShipStorePledges.ABSENT);
+    assertThat(catalogue.records(P4kKind.SHIP_PLEDGE)).isEmpty();
+    assertThat(catalogue.head().isComplete(P4kKind.SHIP_PLEDGE)).isFalse();
+    assertThat(catalogue.head().isComplete(P4kKind.SHIP)).isTrue();
+  }
+
+  @Test
+  void aPledgeDatasetWithoutSnapshot_isNoDataset() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    pledgeDataset(root).remove("snapshot");
+
+    P4kCatalogue catalogue = read(root);
+
+    assertThat(catalogue.shipStorePledges()).isSameAs(P4kShipStorePledges.ABSENT);
+    assertThat(catalogue.head().isComplete(P4kKind.SHIP_PLEDGE)).isFalse();
+  }
+
+  @Test
+  void thePledgeRowsBeforeTheSnapshot_readAlike() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ObjectNode dataset = pledgeDataset(root);
+    ObjectNode reordered = MAPPER.createObjectNode();
+    reordered.set("rows", dataset.get("rows"));
+    reordered.set("snapshot", dataset.get("snapshot"));
+    ((ObjectNode) root.get("catalog")).set("shipStorePledges", reordered);
+
+    assertThat(read(root).shipStorePledges())
+        .isEqualTo(read(P4kTestCatalogues.reducedTree()).shipStorePledges());
+  }
+
+  @Test
   void aRepeatedAmmunitionRow_keepsTheDamageOfTheFirst() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     ArrayNode rows = rows(root, "definitions.ammoDefinitions");
-    ObjectNode first = ((ObjectNode) rows.get(0)).set("projectileParams", bullet(10));
+    ObjectNode first = null;
+    for (JsonNode row : rows) {
+      if (row.path("recordIndex").path("value").asLong() == CHAFF_AMMUNITION) {
+        first = ((ObjectNode) row).set("projectileParams", bullet(10));
+      }
+    }
+    assertThat(first).isNotNull();
     rows.add(first.deepCopy().set("projectileParams", bullet(99)));
 
     P4kItemStats.Weapon weapon =
@@ -242,7 +349,8 @@ class P4kReducedCatalogueReaderTest {
   }
 
   private void drain(byte @NotNull [] content) throws IOException {
-    readers.drainCountingHeld(new ByteArrayInputStream(content), Long.MAX_VALUE);
+    reader.drain(
+        new ByteArrayInputStream(content), Long.MAX_VALUE, new P4kStreamedRowLimit(Long.MAX_VALUE));
   }
 
   /**
@@ -257,6 +365,17 @@ class P4kReducedCatalogueReaderTest {
     String[] parts = path.split("\\.", 2);
     JsonNode dataset = root.get("catalog").get(parts[0]).get(parts[1]);
     return (ArrayNode) (dataset.isArray() ? dataset : dataset.get("rows"));
+  }
+
+  /**
+   * Returns the pledge dataset of the reduced fixture.
+   *
+   * @param root the reduced fixture
+   * @return {@code catalog.shipStorePledges}, holding its {@code snapshot} and {@code rows}
+   */
+  @NotNull
+  private static ObjectNode pledgeDataset(@NotNull ObjectNode root) {
+    return (ObjectNode) root.get("catalog").get("shipStorePledges");
   }
 
   /**

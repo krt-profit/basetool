@@ -19,7 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -94,7 +98,156 @@ final class P4kReducedCells {
    */
   @NotNull
   static JsonNode field(@Nullable JsonNode node, @NotNull String name) {
-    return value(value(node).path(name));
+    return value(child(node, name));
+  }
+
+  /**
+   * Returns a field of a node after unwrapping the node; the field stays wrapped, so its origin can
+   * be read.
+   *
+   * @param node the node, or {@code null}
+   * @param name the field name
+   * @return the field as stored, a missing node when absent
+   */
+  @NotNull
+  static JsonNode child(@Nullable JsonNode node, @NotNull String name) {
+    return value(node).path(name);
+  }
+
+  /**
+   * Returns the origin of a value: the marker of the innermost sourced cell that holds it
+   * (REQ-P4K-085).
+   *
+   * @param node the node holding the value, or {@code null}
+   * @return {@link P4kValueOrigin#UNENCRYPTED} when that cell states {@code
+   *     containsEncryptedSource: false}; {@link P4kValueOrigin#ENCRYPTED} for any other marker and
+   *     for a node that is no sourced cell
+   */
+  @NotNull
+  static P4kValueOrigin origin(@Nullable JsonNode node) {
+    if (node == null || !isCell(node)) {
+      return P4kValueOrigin.ENCRYPTED;
+    }
+    JsonNode innermost = node;
+    while (isCell(innermost.path(VALUE))) {
+      innermost = innermost.path(VALUE);
+    }
+    return P4kValueOrigin.ofMarker(marker(innermost));
+  }
+
+  /**
+   * Returns the origin of a record's identity.
+   *
+   * @param row the row naming the record by {@code guid}, {@code className} and {@code recordPath}
+   * @return the strictest origin of the three
+   */
+  @NotNull
+  static P4kValueOrigin identityOrigin(@NotNull JsonNode row) {
+    return origin(row.get("guid"))
+        .and(origin(row.get("className")))
+        .and(origin(row.get("recordPath")));
+  }
+
+  /**
+   * Returns the strictest origin of every sourced cell in a subtree, the origin of any value built
+   * from it.
+   *
+   * @param node the subtree's root, or {@code null}
+   * @return {@link P4kValueOrigin#UNENCRYPTED} when the subtree holds sourced cells and each states
+   *     {@code containsEncryptedSource: false}, else {@link P4kValueOrigin#ENCRYPTED}
+   */
+  @NotNull
+  static P4kValueOrigin strictest(@Nullable JsonNode node) {
+    if (node == null) {
+      return P4kValueOrigin.ENCRYPTED;
+    }
+    Deque<JsonNode> open = new ArrayDeque<>();
+    open.push(node);
+    boolean marked = false;
+    while (!open.isEmpty()) {
+      JsonNode current = open.pop();
+      if (isCell(current)) {
+        if (!Boolean.FALSE.equals(marker(current))) {
+          return P4kValueOrigin.ENCRYPTED;
+        }
+        marked = true;
+      }
+      if (current.isObject() || current.isArray()) {
+        current.values().forEach(open::push);
+      }
+    }
+    return marked ? P4kValueOrigin.UNENCRYPTED : P4kValueOrigin.ENCRYPTED;
+  }
+
+  /**
+   * Reads a text value with its origin.
+   *
+   * @param node the node, or {@code null}
+   * @return the text and the origin of its cell; the absent value when the value is no string
+   */
+  @NotNull
+  static P4kSourced<String> sourcedText(@Nullable JsonNode node) {
+    return sourced(text(node), node);
+  }
+
+  /**
+   * Reads a number with its origin, in the forms {@link #number} accepts.
+   *
+   * @param node the node, or {@code null}
+   * @return the number and the origin of its cell; the absent value when there is no finite number
+   */
+  @NotNull
+  static P4kSourced<Double> sourcedNumber(@Nullable JsonNode node) {
+    return sourced(number(node), node);
+  }
+
+  /**
+   * Reads a whole number that fits an {@code int}, with its origin.
+   *
+   * @param node the node, or {@code null}
+   * @return the number and the origin of its cell; the absent value when there is none
+   */
+  @NotNull
+  static P4kSourced<Integer> sourcedInteger(@Nullable JsonNode node) {
+    return sourced(integer(node), node);
+  }
+
+  /**
+   * Reads the GUID of a record link with its origin, in the forms {@link #link} accepts.
+   *
+   * @param node the node, or {@code null}
+   * @return the GUID and the origin of the cell holding it; the absent value for no link, a
+   *     dangling link and a non-record tag
+   */
+  @NotNull
+  static P4kSourced<String> sourcedLink(@Nullable JsonNode node) {
+    JsonNode guid = linkGuid(node);
+    return sourced(text(guid), guid);
+  }
+
+  /**
+   * Pairs a value with the origin of the node it was read from.
+   *
+   * @param value the value, or {@code null}
+   * @param node the node the value was read from
+   * @param <T> the value type
+   * @return the value with its origin, the absent value for {@code null}
+   */
+  @NotNull
+  private static <T> P4kSourced<T> sourced(@Nullable T value, @Nullable JsonNode node) {
+    return value == null ? P4kSourced.absent() : new P4kSourced<>(value, origin(node));
+  }
+
+  /**
+   * Reads the {@code containsEncryptedSource} marker of a sourced cell.
+   *
+   * @param cell the cell
+   * @return the marker, or {@code null} when it is {@code null} or not a boolean
+   */
+  @Nullable
+  private static Boolean marker(@NotNull JsonNode cell) {
+    JsonNode marker = cell.path(ENCRYPTED);
+    return marker.isBoolean() ? marker.booleanValue() : null;
   }
 
   /**
@@ -213,21 +366,33 @@ final class P4kReducedCells {
    */
   @Nullable
   static String link(@Nullable JsonNode node) {
+    return text(linkGuid(node));
+  }
+
+  /**
+   * Finds the node that holds the GUID of a record link, as stored.
+   *
+   * @param node the node, or {@code null}
+   * @return the node holding the GUID text, or {@code null} for no link, a dangling link and a
+   *     non-record tag
+   */
+  @Nullable
+  private static JsonNode linkGuid(@Nullable JsonNode node) {
     JsonNode value = value(node);
     if (value.isString()) {
-      return value.stringValue();
+      return node;
     }
     if (!value.isObject()) {
       return null;
     }
     if (value.has(KIND)) {
-      return RECORD.equals(value.path(KIND).stringValue(null)) ? link(value.get(VALUE)) : null;
+      return RECORD.equals(value.path(KIND).stringValue(null)) ? linkGuid(value.get(VALUE)) : null;
     }
     JsonNode status = value.path(STATUS);
     if (status.isString() && !PRESENT.equals(status.stringValue())) {
       return null;
     }
-    return text(value.get(GUID));
+    return value.get(GUID);
   }
 
   /**

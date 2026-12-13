@@ -37,8 +37,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -180,7 +178,7 @@ class P4kCommodityRulesImportTest {
     P4kCommodityFixtures.resourceGroup(root, BULK, "Bulk_Supplies", MAN_MADE, MAN_MADE_DE);
     P4kCommodityFixtures.resourceGroup(
         root, SYNTHETIC, "SyntheticMaterials", MAN_MADE, MAN_MADE_DE);
-    P4kTestCatalogues.record(root, "commodities", BORASE).put("typeGuid", BULK.toString());
+    P4kReducedRecords.commodityPresentation(root, BORASE).put("typeGuid", BULK.toString());
     MaterialCategory synthetic = new MaterialCategory();
     synthetic.setName(MAN_MADE);
     synthetic.setClassName("SyntheticMaterials");
@@ -278,13 +276,7 @@ class P4kCommodityRulesImportTest {
     ObjectNode both = withTwins();
     runs.apply(P4kTestCatalogues.bytes(both), false);
     assertThat(hasCase(P4kKind.COMMODITY, TWIN_A, P4kReviewReason.GUID_CONFLICT)).isTrue();
-    ArrayNode commodities = (ArrayNode) both.get("commodities");
-    for (int n = commodities.size() - 1; n >= 0; n--) {
-      JsonNode record = commodities.get(n);
-      if (TWIN_B.toString().equals(record.get("guid").asString())) {
-        commodities.remove(n);
-      }
-    }
+    P4kReducedRecords.removeCommodity(both, TWIN_B);
 
     runs.apply(P4kTestCatalogues.bytes(both), false);
 

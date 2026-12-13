@@ -22,70 +22,59 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.networknt.schema.Error;
-import com.networknt.schema.InputFormat;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormat;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlayability;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipPlayability;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** The import reads the contract's additive rules and nothing of the old format (REQ-P4K-003). */
+/** The import reads the contract's additive rules and nothing of the old formats (REQ-P4K-003). */
 class P4kCatalogueContractTest {
 
-  private final P4kCatalogueReader reader = new P4kCatalogueReader(JsonMapper.builder().build());
-
   private P4kCatalogue read(byte[] bytes) {
-    return reader.read(new ByteArrayInputStream(bytes), Long.MAX_VALUE);
+    return P4kTestCatalogues.reader().read(new ByteArrayInputStream(bytes), Long.MAX_VALUE);
   }
 
   @Test
-  void theFixture_validatesAgainstTheP4kxSchema() throws IOException {
-    String schema;
-    try (InputStream in = getClass().getResourceAsStream("/p4k/basetool-catalog.schema.json")) {
-      assertThat(in).isNotNull();
-      schema = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-    }
-    String fixture = new String(P4kTestCatalogues.fixtureBytes(), StandardCharsets.UTF_8);
-
-    List<Error> errors =
-        SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
-            .getSchema(schema, InputFormat.JSON)
-            .validate(fixture, InputFormat.JSON);
-
-    assertThat(errors).isEmpty();
-  }
-
-  @Test
-  void theFixtureHead_isALiveCatalogueOfVersion2() {
+  void theFixtureHead_isALiveCatalogueOfTheReducedFormat() {
     P4kCatalogue catalogue = read(P4kTestCatalogues.fixtureBytes());
 
-    assertThat(catalogue.head().format()).isEqualTo(P4kCatalogueFormat.CATALOGUE_V2);
+    assertThat(catalogue.head().format()).isEqualTo(P4kCatalogueFormat.REDUCED_V1);
     assertThat(catalogue.head().source().channel()).isEqualTo("LIVE");
     assertThat(catalogue.head().build().changeNumber()).isEqualTo(P4kTestCatalogues.CHANGE_NUMBER);
   }
 
   @Test
-  void anExtraKindAndExtraFieldsOnEveryEntity_readLikeWithout() {
+  void anExtraDatasetAndExtraFieldsOnEveryRow_readLikeWithout() {
     ObjectNode root = P4kTestCatalogues.tree();
-    root.putArray("futureKind").addObject().put("guid", "x");
-    ((ObjectNode) root.get("source")).put("futureField", 1);
-    for (String kind : List.of("manufacturers", "items", "ships", "commodities", "blueprints")) {
-      for (JsonNode record : root.get(kind)) {
-        ((ObjectNode) record).putObject("futureField").put("nested", true);
-        ((ObjectNode) record.get("name")).put("fr", "nom");
+    ObjectNode catalog = P4kReducedRecords.catalog(root);
+    catalog.putObject("futureFamily").putArray("futureDataset").addObject().put("guid", "x");
+    ((ObjectNode) catalog.get("source")).put("futureField", 1);
+    for (String path :
+        List.of(
+            P4kReducedRecords.ITEMS,
+            P4kReducedRecords.ITEM_DEFINITIONS,
+            P4kReducedRecords.SHIPS,
+            P4kReducedRecords.MANUFACTURERS,
+            P4kReducedRecords.COMMODITIES,
+            P4kReducedRecords.BLUEPRINTS,
+            P4kReducedRecords.STARMAP_OBJECTS)) {
+      for (JsonNode row : P4kReducedRecords.rows(root, path)) {
+        ((ObjectNode) row).putObject("futureField").put("nested", true);
+      }
+    }
+    for (String table : List.of(P4kReducedRecords.PUBLIC_NAMES, P4kReducedRecords.GAME_TEXTS)) {
+      for (JsonNode row : P4kReducedRecords.rows(root, table)) {
+        ((ObjectNode) P4kReducedRecords.value(row.get("translations")))
+            .putObject("fr")
+            .put("displayText", "nom");
       }
     }
 
@@ -101,15 +90,15 @@ class P4kCatalogueContractTest {
     assertThat(P4kClosedSet.parse(P4kShipPlayability.class, "ai")).isEqualTo(P4kShipPlayability.AI);
   }
 
-  @Test
-  void noClassOfTheOldFlatFormatRemains() {
-    assertThatThrownBy(() ->
-            Class.forName(
-                "de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogDto"))
-        .isInstanceOf(ClassNotFoundException.class);
-    assertThatThrownBy(() ->
-            Class.forName(
-                "de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kIngredientDto"))
-        .isInstanceOf(ClassNotFoundException.class);
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogDto",
+        "de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kIngredientDto",
+        "de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader",
+        "de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueReaders"
+      })
+  void noReaderOfAnOldFormatRemains(String className) {
+    assertThatThrownBy(() -> Class.forName(className)).isInstanceOf(ClassNotFoundException.class);
   }
 }

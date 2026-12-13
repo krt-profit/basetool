@@ -33,19 +33,13 @@ import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Maps the selections of the reduced catalogue's {@code completeness} rows onto the completeness
- * per kind of the version-2 shape: a kind is complete when the export is complete and every dataset
- * it is built from is listed with the full selection.
+ * per kind of the model: a kind is complete when the export is complete and every dataset it is
+ * built from is listed with the full selection.
  */
 final class P4kReducedCompleteness {
 
   /** The selection of a dataset that lists every record. */
   private static final String ALL = "all";
-
-  /** The status of a complete kind. */
-  private static final String COMPLETE = "complete";
-
-  /** The status of a partial kind. */
-  private static final String PARTIAL = "partial";
 
   /**
    * The restricted selections that still list every record a kind is built from: the loadouts of
@@ -60,9 +54,9 @@ final class P4kReducedCompleteness {
           "boundStarmapObjects");
 
   /**
-   * The datasets each kind of the version-2 shape is built from; a kind counts as complete only
-   * when all of them are, because a complete kind lets the import retire records and remove values
-   * the catalogue no longer states.
+   * The datasets each kind of the model and the items' default mounts are built from; a kind counts
+   * as complete only when all of them are, because a complete kind lets the import retire records
+   * and remove values the catalogue no longer states.
    */
   private static final Map<String, Set<String>> SOURCES =
       Map.ofEntries(
@@ -91,7 +85,9 @@ final class P4kReducedCompleteness {
               Set.of(P4kReducedBlueprints.CATEGORIES)),
           Map.entry(P4kCatalogue.PAINTS, Set.of(P4kReducedListings.PAINTS)),
           Map.entry(P4kCatalogue.RESOURCE_TYPES, Set.of(P4kReducedResources.TYPES)),
-          Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)));
+          Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
+          Map.entry(P4kCatalogue.DEFAULT_MOUNTS, Set.of(P4kCatalogue.LOADOUTS)),
+          Map.entry(P4kCatalogue.STORAGE_REGISTRATIONS, Set.of(P4kReducedStorage.INVENTORIES)));
 
   /** Every dataset some kind is built from. */
   private static final Set<String> SOURCE_PATHS =
@@ -129,7 +125,7 @@ final class P4kReducedCompleteness {
    *
    * @param selections the selection of each dataset, from its first completeness row
    * @param exportComplete whether the export read every entry it asked for
-   * @return the completeness per catalogue field of the version-2 shape
+   * @return the completeness per catalogue field of the model
    */
   @NotNull
   @Unmodifiable
@@ -139,7 +135,10 @@ final class P4kReducedCompleteness {
     SOURCES.forEach((field, paths) -> {
       boolean complete =
           exportComplete && paths.stream().allMatch(path -> isFull(path, selections.get(path)));
-      out.put(field, new P4kKindCompleteness(complete ? COMPLETE : PARTIAL, null));
+      out.put(
+          field,
+          new P4kKindCompleteness(
+              complete ? P4kKindCompleteness.COMPLETE : P4kKindCompleteness.PARTIAL, null));
     });
     return Map.copyOf(out);
   }

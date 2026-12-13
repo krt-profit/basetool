@@ -32,7 +32,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Pending ship repairs require real base data and complete dependent archive inputs. */
@@ -84,7 +83,7 @@ class P4kShipBaseRepairImportTest {
     P4kImportRuns runs = new P4kImportRuns(imports, jobs);
     pending(runs);
     ObjectNode missingLoadout = catalogue();
-    missingLoadout.putArray("loadouts");
+    P4kReducedRecords.rows(missingLoadout, P4kReducedRecords.LOADOUTS).removeAll();
     assertThat(runs.previewWithReport(P4kTestCatalogues.bytes(missingLoadout)).changes())
         .noneMatch(P4kShipBaseRepairImportTest::repairedGuid);
 
@@ -103,9 +102,12 @@ class P4kShipBaseRepairImportTest {
     P4kImportRuns runs = new P4kImportRuns(imports, jobs);
     pending(runs);
     ObjectNode contested = catalogue();
-    ObjectNode competitor =
-        P4kTestCatalogues.record(contested, "ships", P4kTestCatalogues.SPECIAL_SHIP);
-    ((ObjectNode) competitor.get("name")).put("en", "Repair Test Base");
+    P4kReducedRecords.translate(
+        contested,
+        P4kReducedRecords.ship(contested, P4kTestCatalogues.SPECIAL_SHIP),
+        "name",
+        "en",
+        "Repair Test Base");
     assertThat(runs.previewWithReport(P4kTestCatalogues.bytes(contested)).changes())
         .noneMatch(P4kShipBaseRepairImportTest::repairedGuid);
 
@@ -140,7 +142,7 @@ class P4kShipBaseRepairImportTest {
 
   private static ObjectNode catalogueWithMalformedBase() {
     ObjectNode root = catalogue();
-    P4kTestCatalogues.record(root, "ships", BASE).put("vehicleKind", "unknown");
+    P4kReducedRecords.ship(root, BASE).put("vehicleKind", "unknown");
     return root;
   }
 
@@ -166,24 +168,16 @@ class P4kShipBaseRepairImportTest {
 
   private static ObjectNode catalogue() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode base = P4kTestCatalogues.record(root, "ships", P4kTestCatalogues.PLAYER_SHIP);
-    base.put("guid", BASE.toString()).put("className", BASE_CLASS).putNull("variantOf");
-    ((ObjectNode) base.get("name")).put("en", "Repair Test Base");
-    base.putObject("role").put("en", "Base Role");
+    ObjectNode base = P4kReducedRecords.renameShip(root, P4kTestCatalogues.PLAYER_SHIP, BASE);
+    base.put("className", BASE_CLASS).putNull("variantOf");
+    P4kReducedRecords.translate(root, base, "name", "en", "Repair Test Base");
+    P4kReducedRecords.name(root, base, "role", "Base Role", null);
 
-    ObjectNode variant = P4kTestCatalogues.record(root, "ships", P4kTestCatalogues.AI_SHIP);
-    variant
-        .put("guid", VARIANT.toString())
-        .put("className", VARIANT_CLASS)
-        .put("variantOf", BASE.toString());
-    ((ObjectNode) variant.get("name")).put("en", "Repair Test Base");
+    ObjectNode variant = P4kReducedRecords.renameShip(root, P4kTestCatalogues.AI_SHIP, VARIANT);
+    variant.put("className", VARIANT_CLASS).put("variantOf", BASE.toString());
+    P4kReducedRecords.translate(root, variant, "name", "en", "Repair Test Base");
 
-    ArrayNode loadouts = (ArrayNode) root.get("loadouts");
-    for (var node : loadouts) {
-      if (P4kTestCatalogues.PLAYER_SHIP.toString().equals(node.get("entityGuid").asString())) {
-        ((ObjectNode) node).put("entityGuid", BASE.toString());
-      }
-    }
+    P4kReducedRecords.moveLoadout(root, P4kTestCatalogues.PLAYER_SHIP, BASE);
     return root;
   }
 

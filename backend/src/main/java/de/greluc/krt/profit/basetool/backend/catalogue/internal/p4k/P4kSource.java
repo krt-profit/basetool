@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -30,7 +29,6 @@ import org.jetbrains.annotations.Nullable;
  * @param toolVersion the p4kx version that wrote the catalogue
  * @param exportedAt when the catalogue was written, RFC 3339 UTC text
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kSource(
     @Nullable String channel,
     @Nullable P4kBuild build,

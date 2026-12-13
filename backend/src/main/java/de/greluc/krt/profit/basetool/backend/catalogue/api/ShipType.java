@@ -40,6 +40,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -491,6 +493,12 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Nullable
   private String nameKey;
 
+  /** The origins of the values the P4K import attested in this row's columns (REQ-P4K-085). */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "p4k_value_origins", columnDefinition = "jsonb", nullable = false)
+  @NotNull
+  private P4kValueOrigins p4kValueOrigins = P4kValueOrigins.NONE;
+
   /** Last successful KRT P4K Reader import touch; non-null marks P4K participation. */
   @Setter(onMethod_ = @__(@Override))
   @Column(name = "p4k_synced_at")
@@ -560,6 +568,40 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "loaner_matrix_grants", nullable = false, insertable = false, updatable = false)
   @Setter(AccessLevel.PACKAGE)
   private boolean loanerMatrixGrants;
+
+  /**
+   * Whether the applied pledge dataset of p4kx lists the type, the dataset's share of the concept
+   * mark (REQ-P4K-087). Only {@link ShipTypeRepository#changeRsiPledge} writes it, so no other
+   * write of the row carries a stale value back.
+   */
+  @Column(name = "rsi_pledge_listed", nullable = false, insertable = false, updatable = false)
+  @Setter(AccessLevel.PACKAGE)
+  private boolean rsiPledgeListed;
+
+  /**
+   * RSI's production stage of a type the pledge dataset lists, or {@code null} when it lists none
+   * or a stage the import does not know (REQ-P4K-087). Only {@link
+   * ShipTypeRepository#changeRsiPledge} writes it.
+   */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "rsi_production_status", length = 16, insertable = false, updatable = false)
+  @Setter(AccessLevel.PACKAGE)
+  @Nullable
+  private RsiProductionStatus rsiProductionStatus;
+
+  /** Whether the P4K import created the type from the pledge dataset (REQ-P4K-087). */
+  @Column(name = "rsi_pledge_created", nullable = false)
+  private boolean rsiPledgeCreated;
+
+  /**
+   * Whether the P4K ship seeding created the type from its record (REQ-P4K-052), as opposed to the
+   * pledge dataset (REQ-P4K-087); only a seeded type is held or retired by the seeding rules.
+   *
+   * @return {@code true} for a type the P4K import created from a ship record
+   */
+  public boolean isP4kSeeded() {
+    return sourceSystems == GameItemSourceSystem.P4K && !rsiPledgeCreated;
+  }
 
   /**
    * Lowers the minimum crew to the maximum when it lies above it, as it can where UEX supplies the

@@ -28,7 +28,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.TypedQuery;
@@ -38,7 +37,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.json.JsonMapper;
 
 /** The cross-kind row ids of a run are read once per kind, however many reconcilers ask. */
 class P4kRowIdsTest {
@@ -46,7 +44,7 @@ class P4kRowIdsTest {
   @Test
   void everyReconcilerOfARun_sharesOneReadOfAKind() {
     P4kCatalogue catalogue =
-        new P4kCatalogueReader(JsonMapper.builder().build())
+        P4kTestCatalogues.reader()
             .read(new ByteArrayInputStream(P4kTestCatalogues.fixtureBytes()), Long.MAX_VALUE);
     P4kImportContext context = P4kImportContext.forPreview(catalogue, Instant.now(), Set.of());
     UUID guid = UUID.randomUUID();

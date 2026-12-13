@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
@@ -240,7 +241,7 @@ public class P4kItemReconciler {
    */
   @NotNull
   private P4kItemValues values(@NotNull P4kItemDto item, @NotNull P4kImportContext context) {
-    Integer grade = item.grade();
+    Integer grade = item.grade().value();
     if (P4kGradeMapping.isUnknown(grade)) {
       context.getReport().unknownValue(P4kKind.ITEM, item, GRADE, String.valueOf(grade));
       if (context.isApply()) {
@@ -249,13 +250,13 @@ public class P4kItemReconciler {
     }
     return new P4kItemValues(
         P4kItemValues.usableName(item.nameEn()),
-        context.manufacturer(item.manufacturerGuid()),
-        StringNormalization.blankToNull(item.type()),
-        StringNormalization.blankToNull(item.subType()),
-        item.size(),
+        context.manufacturer(item.manufacturerGuid().value()),
+        StringNormalization.blankToNull(item.type().value()),
+        StringNormalization.blankToNull(item.subType().value()),
+        item.size().value(),
         grade,
         itemClass(item, context),
-        item.mass());
+        item.mass().value());
   }
 
   /**
@@ -269,7 +270,7 @@ public class P4kItemReconciler {
   @Nullable
   private ShipComponentClass itemClass(
       @NotNull P4kItemDto item, @NotNull P4kImportContext context) {
-    String raw = StringNormalization.blankToNull(item.itemClass());
+    String raw = StringNormalization.blankToNull(item.itemClass().value());
     if (raw == null) {
       return null;
     }
@@ -338,12 +339,72 @@ public class P4kItemReconciler {
     writer.nameKey(row.getNameKey(), P4kLocalisedText.keyOf(item.name()), row::setNameKey);
     if (context.isApply()) {
       Manufacturer manufacturer = values.manufacturer();
-      if (manufacturer == null && context.isAuxiliaryManufacturer(item.manufacturerGuid())) {
+      if (manufacturer == null
+          && context.isAuxiliaryManufacturer(item.manufacturerGuid().value())) {
         manufacturer = row.getP4kManufacturer();
       }
       values.storeOn(row, manufacturer);
+      attest(row, item, values);
     }
     return writer.isChanged();
+  }
+
+  /**
+   * Attests the origin of each displayed column that holds the value the record states for it, and
+   * removes the attestation of each that holds another (REQ-P4K-085).
+   *
+   * @param row the item row after the run's writes
+   * @param item the record
+   * @param values the P4K's values of the led attributes
+   */
+  private static void attest(
+      @NotNull GameItem row, @NotNull P4kItemDto item, @NotNull P4kItemValues values) {
+    P4kLocalisedText name = item.name();
+    P4kValueOrigin nameOrigin = P4kLocalisedText.originOf(name);
+    P4kLocalisedText description = item.description();
+    P4kValueOrigin descriptionOrigin = P4kLocalisedText.originOf(description);
+    row.setP4kValueOrigins(
+        row.getP4kValueOrigins()
+            .confirm(
+                P4kReportColumns.CLASS_NAME,
+                row.getClassName(),
+                StringNormalization.blankToNull(item.className()),
+                item.identityOrigin())
+            .confirm("name", row.getName(), values.name(), nameOrigin)
+            .confirm(
+                P4kReportColumns.NAME_DE, row.getNameDe(), P4kFields.germanName(name), nameOrigin)
+            .confirm(
+                "manufacturer_id",
+                row.getManufacturer(),
+                values.manufacturer(),
+                item.manufacturerGuid().origin())
+            .confirm("wiki_type", row.getWikiType(), values.type(), item.type().origin())
+            .confirm(
+                "wiki_sub_type", row.getWikiSubType(), values.subType(), item.subType().origin())
+            .confirm("size_class", row.getSizeClass(), values.size(), item.size().origin())
+            .confirm(
+                "grade",
+                row.getGrade(),
+                values.gradeLetter(),
+                item.grade().origin().and(item.type().origin()))
+            .confirm(
+                "item_class", row.getItemClass(), values.itemClass(), item.itemClass().origin())
+            .confirm("mass", row.getMass(), values.mass(), item.mass().origin())
+            .confirm(
+                "description_en",
+                row.getDescriptionEn(),
+                StringNormalization.blankToNull(P4kLocalisedText.enOf(description)),
+                descriptionOrigin)
+            .confirm(
+                "description_de",
+                row.getDescriptionDe(),
+                StringNormalization.blankToNull(P4kLocalisedText.deOf(description)),
+                descriptionOrigin)
+            .confirm(
+                "name_key",
+                row.getNameKey(),
+                P4kFields.storedNameKey(P4kLocalisedText.keyOf(name)),
+                nameOrigin));
   }
 
   /**
@@ -368,7 +429,7 @@ public class P4kItemReconciler {
       seeding.notCreated(P4kKind.ITEM, item, guid, context);
       return;
     }
-    manufacturerReconciler.seed(item.manufacturerGuid(), context);
+    manufacturerReconciler.seed(item.manufacturerGuid().value(), context);
     P4kItemValues values = values(item, context);
     if (context.isApply()) {
       GameItem row = new GameItem();
@@ -383,6 +444,7 @@ public class P4kItemReconciler {
       row.setKind(GameItemKind.GENERIC);
       row.setSourceSystems(GameItemSourceSystem.P4K);
       row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(item.name())));
+      attest(row, item, values);
       context.stamp(P4kKind.ITEM, item, row, guid);
       context.itemRows().add(gameItemRepository.save(row));
     }

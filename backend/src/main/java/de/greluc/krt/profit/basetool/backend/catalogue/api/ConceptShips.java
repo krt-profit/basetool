@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The concept-ship mark and the status of a ship type (REQ-P4K-081, ADR-0420): its sources say
@@ -36,15 +37,30 @@ public final class ConceptShips {
 
   /**
    * Whether the sources mark the ship type a concept ship: the applied loaner matrix revision lists
-   * it as granting loaners and it holds no P4K GUID (REQ-HANGAR-032). The GUID guard keeps out a
-   * type that became flight ready while its matrix row lingers, and the matrix's rows of game
-   * ships.
+   * it as granting loaners and it holds no P4K GUID (REQ-HANGAR-032), or the applied pledge dataset
+   * of p4kx lists it (REQ-P4K-087). The GUID guard keeps out a type that became flight ready while
+   * its matrix row lingers, and the matrix's rows of game ships.
    *
    * @param shipType the ship type
    * @return the sources' verdict
    */
   public static boolean sourcesMark(@NotNull ShipType shipType) {
-    return shipType.isLoanerMatrixGrants() && shipType.getP4kUuid() == null;
+    return markOf(
+        shipType.isLoanerMatrixGrants(),
+        shipType.getP4kUuid() != null,
+        shipType.isRsiPledgeListed());
+  }
+
+  /**
+   * Returns the sources' verdict from its three facts.
+   *
+   * @param matrixGrants whether the loaner matrix lists the type as granting loaners
+   * @param holdsGuid whether the type holds a P4K GUID
+   * @param pledgeListed whether the pledge dataset lists the type
+   * @return whether the sources mark the type a concept ship
+   */
+  public static boolean markOf(boolean matrixGrants, boolean holdsGuid, boolean pledgeListed) {
+    return (matrixGrants && !holdsGuid) || pledgeListed;
   }
 
   /**
@@ -67,7 +83,9 @@ public final class ConceptShips {
    * @return the override's resolution of the sources' verdict under that revision
    */
   public static boolean isConceptShipUnder(@NotNull ShipType shipType, boolean matrixGrants) {
-    return shipType.getConceptOverride().resolve(matrixGrants && shipType.getP4kUuid() == null);
+    return shipType
+        .getConceptOverride()
+        .resolve(markOf(matrixGrants, shipType.getP4kUuid() != null, shipType.isRsiPledgeListed()));
   }
 
   /**
@@ -85,7 +103,8 @@ public final class ConceptShips {
    * Returns the status of a ship type, the one function every surface reads.
    *
    * @param shipType the ship type
-   * @return {@link ShipTypeStatus#CONCEPT_SHIP} for a concept ship, else {@link
+   * @return RSI's production stage of a concept ship the pledge dataset lists with one, {@link
+   *     ShipTypeStatus#CONCEPT_SHIP} for another concept ship, else {@link
    *     ShipTypeStatus#NOT_IN_GAME} without a P4K GUID, else {@link ShipTypeStatus#FLIGHT_READY}
    */
   @NotNull
@@ -110,16 +129,32 @@ public final class ConceptShips {
    *
    * @param conceptShip whether the type counts as a concept ship
    * @param shipType the ship type
-   * @return {@link ShipTypeStatus#CONCEPT_SHIP}, else {@link ShipTypeStatus#NOT_IN_GAME} without a
-   *     P4K GUID, else {@link ShipTypeStatus#FLIGHT_READY}
+   * @return RSI's production stage or {@link ShipTypeStatus#CONCEPT_SHIP} for a concept ship, else
+   *     {@link ShipTypeStatus#NOT_IN_GAME} without a P4K GUID, else {@link
+   *     ShipTypeStatus#FLIGHT_READY}
    */
   @NotNull
   private static ShipTypeStatus status(boolean conceptShip, @NotNull ShipType shipType) {
     if (conceptShip) {
-      return ShipTypeStatus.CONCEPT_SHIP;
+      return conceptStatus(shipType.isRsiPledgeListed(), shipType.getRsiProductionStatus());
     }
     return OfferedShipTypes.isNotInGame(shipType)
         ? ShipTypeStatus.NOT_IN_GAME
         : ShipTypeStatus.FLIGHT_READY;
+  }
+
+  /**
+   * Returns the status of a concept ship: RSI's production stage while the pledge dataset lists it
+   * with a known one.
+   *
+   * @param pledgeListed whether the pledge dataset lists the type
+   * @param stage RSI's production stage, or {@code null}
+   * @return {@link ShipTypeStatus#IN_CONCEPT}, {@link ShipTypeStatus#IN_PRODUCTION} or {@link
+   *     ShipTypeStatus#CONCEPT_SHIP}
+   */
+  @NotNull
+  public static ShipTypeStatus conceptStatus(
+      boolean pledgeListed, @Nullable RsiProductionStatus stage) {
+    return pledgeListed && stage != null ? stage.typeStatus() : ShipTypeStatus.CONCEPT_SHIP;
   }
 }

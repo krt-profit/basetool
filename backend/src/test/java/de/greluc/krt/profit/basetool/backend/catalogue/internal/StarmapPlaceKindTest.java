@@ -21,13 +21,16 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
+import java.io.ByteArrayInputStream;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import tools.jackson.databind.JsonNode;
 
 /**
  * The type families of the UEX tables match the starmap types of the LIVE catalogue: each real
@@ -39,10 +42,13 @@ class StarmapPlaceKindTest {
 
   private static Map<String, String> typesByName() {
     Map<String, String> types = new HashMap<>();
-    for (JsonNode node : P4kTestCatalogues.tree().get("starmapObjects")) {
-      JsonNode en = node.path("name").path("en");
-      if (en.isString()) {
-        types.putIfAbsent(en.asString(), node.path("type").asString());
+    P4kCatalogue catalogue =
+        P4kTestCatalogues.reader()
+            .read(new ByteArrayInputStream(P4kTestCatalogues.fixtureBytes()), Long.MAX_VALUE);
+    for (P4kStarmapObjectDto object : catalogue.starmapObjects()) {
+      P4kLocalisedText name = object.name();
+      if (name != null && name.en() != null) {
+        types.putIfAbsent(name.en(), object.type());
       }
     }
     return types;

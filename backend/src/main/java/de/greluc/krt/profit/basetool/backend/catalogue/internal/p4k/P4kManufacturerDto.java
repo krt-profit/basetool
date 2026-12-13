@@ -19,25 +19,27 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code manufacturers} in catalogue version 2.
+ * A manufacturer of the catalogue; each stored value carries its origin (REQ-P4K-085).
  *
  * @param guid the Record GUID
  * @param className the Record name, e.g. {@code ACAS}
  * @param recordPath the record path without {@code .xml}
+ * @param identityOrigin the origin of the GUID, the class name and the record path
  * @param name the localised name
  * @param description the localised description, a game text
  * @param code the manufacturer code, e.g. {@code ACAS}
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kManufacturerDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
+    @NotNull P4kValueOrigin identityOrigin,
     @Nullable P4kLocalisedText name,
     @Nullable P4kLocalisedText description,
-    @Nullable String code)
+    @NotNull P4kSourced<String> code)
     implements P4kRecord {}

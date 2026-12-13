@@ -42,7 +42,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -121,15 +120,11 @@ class P4kPreviewLedKeysImportTest {
   @Test
   void aPreviewCoversACopyByTheNameItsItemTakes_asTheApplyDoes() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode shield = P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD);
     GameItem row = new GameItem();
     row.setName("Preview Led Keys Old Shield Name");
     row.setClassName(P4kTestCatalogues.SHIELD_CLASS);
     items.saveAndFlush(row);
-    ObjectNode copy = shield.deepCopy();
-    copy.put("guid", SHIELD_COPY.toString());
-    copy.put("className", SHIELD_COPY_CLASS);
-    ((ArrayNode) root.get("items")).add(copy);
+    P4kReducedRecords.copyItem(root, P4kTestCatalogues.SHIELD, SHIELD_COPY, SHIELD_COPY_CLASS);
 
     assertPreviewAgrees(
         P4kTestCatalogues.bytes(root), P4kKind.ITEM, "COVERED " + SHIELD_COPY_CLASS);
@@ -145,7 +140,7 @@ class P4kPreviewLedKeysImportTest {
     ships.saveAndFlush(row);
     ObjectNode root =
         P4kTestCatalogues.withEdition(BASE, BASE_CLASS, EDITION, EDITION_CLASS, SHIP_NAME);
-    moveToEnd(root, "ships", EDITION);
+    moveToEnd(root, EDITION);
 
     assertPreviewAgrees(P4kTestCatalogues.bytes(root), P4kKind.SHIP, "COVERED " + EDITION_CLASS);
   }
@@ -159,14 +154,13 @@ class P4kPreviewLedKeysImportTest {
     row.setP4kUuid(P4kTestCatalogues.AI_SHIP);
     ships.saveAndFlush(row);
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode retired = P4kTestCatalogues.record(root, "ships", P4kTestCatalogues.AI_SHIP);
+    ObjectNode retired = P4kReducedRecords.ship(root, P4kTestCatalogues.AI_SHIP);
     retired.put("className", RELEASED_CLASS);
-    ((ObjectNode) retired.get("name")).put("en", RELEASED_NAME);
+    P4kReducedRecords.translate(root, retired, "name", "en", RELEASED_NAME);
     ObjectNode copy =
-        P4kTestCatalogues.record(root, "ships", P4kTestCatalogues.PLAYER_SHIP).deepCopy();
-    copy.put("guid", RELEASED_COPY.toString()).put("className", RELEASED_COPY_CLASS);
-    ((ObjectNode) copy.get("name")).put("en", RELEASED_NAME);
-    ((ArrayNode) root.get("ships")).add(copy);
+        P4kReducedRecords.copyShip(
+            root, P4kTestCatalogues.PLAYER_SHIP, RELEASED_COPY, RELEASED_COPY_CLASS);
+    P4kReducedRecords.translate(root, copy, "name", "en", RELEASED_NAME);
 
     assertPreviewAgrees(
         P4kTestCatalogues.bytes(root), P4kKind.SHIP, "UNMATCHED " + RELEASED_COPY_CLASS);
@@ -195,10 +189,8 @@ class P4kPreviewLedKeysImportTest {
     row.setP4kUuid(P4kCommodityFixtures.BORASE);
     materials.saveAndFlush(row);
     ObjectNode root = P4kTestCatalogues.tree();
-    rename(
-        P4kTestCatalogues.record(root, "commodities", P4kCommodityFixtures.BORASE), COMMODITY_NAME);
-    rename(
-        P4kTestCatalogues.record(root, "commodities", P4kTestCatalogues.ASLARITE), COMMODITY_NAME);
+    rename(root, P4kCommodityFixtures.BORASE, COMMODITY_NAME);
+    rename(root, P4kTestCatalogues.ASLARITE, COMMODITY_NAME);
 
     assertPreviewAgrees(P4kTestCatalogues.bytes(root), P4kKind.COMMODITY, "UNMATCHED Aslarite");
   }
@@ -257,38 +249,32 @@ class P4kPreviewLedKeysImportTest {
    * @param name the brand's English name
    */
   private static void brand(ObjectNode root, UUID guid, String code, String name) {
-    ObjectNode brand = P4kTestCatalogues.record(root, "manufacturers", ORIGIN).deepCopy();
-    brand.put("guid", guid.toString()).put("className", code).put("code", code);
-    brand.put("recordPath", "libs/foundry/records/scitemmanufacturer/scitemmanufacturer." + code);
-    ((ObjectNode) brand.get("name")).put("key", "@manufacturer_Name" + code).put("en", name);
-    ((ArrayNode) root.get("manufacturers")).add(brand);
+    P4kReducedRecords.copyManufacturer(root, ORIGIN, guid, code, code);
+    P4kReducedRecords.manufacturerLocalization(root, guid)
+        .put("name", P4kReducedRecords.text(root, "@manufacturer_Name" + code, name, null));
   }
 
   /**
-   * Gives a record another English name.
-   *
-   * @param record the record
-   * @param name the English name
-   */
-  private static void rename(ObjectNode record, String name) {
-    ((ObjectNode) record.get("name")).put("en", name);
-  }
-
-  /**
-   * Moves the record of a GUID to the end of its kind, so every other record is matched first.
+   * Gives a commodity another English name and keeps its key and German name.
    *
    * @param root the catalogue tree
-   * @param kind the kind's field
-   * @param guid the record's GUID
+   * @param guid the commodity's GUID
+   * @param name the English name
    */
-  private static void moveToEnd(ObjectNode root, String kind, UUID guid) {
-    ArrayNode records = (ArrayNode) root.get(kind);
-    for (int i = 0; i < records.size(); i++) {
-      if (guid.toString().equals(records.get(i).get("guid").asString())) {
-        records.add(records.remove(i));
-        return;
-      }
-    }
-    throw new IllegalArgumentException("No " + kind + " record " + guid);
+  private static void rename(ObjectNode root, UUID guid, String name) {
+    P4kReducedRecords.translate(
+        root, P4kReducedRecords.commodityPresentation(root, guid), "name", "en", name);
+  }
+
+  /**
+   * Moves the row of a ship to the end of the ship list, so every other ship is matched first.
+   *
+   * @param root the catalogue tree
+   * @param guid the ship's GUID
+   */
+  private static void moveToEnd(ObjectNode root, UUID guid) {
+    ObjectNode ship = P4kReducedRecords.ship(root, guid);
+    P4kReducedRecords.remove(root, P4kReducedRecords.SHIPS, "guid", guid.toString());
+    P4kReducedRecords.rows(root, P4kReducedRecords.SHIPS).add(ship);
   }
 }

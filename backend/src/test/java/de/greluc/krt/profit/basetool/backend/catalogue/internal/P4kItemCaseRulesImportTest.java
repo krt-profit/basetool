@@ -35,7 +35,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -103,9 +102,8 @@ class P4kItemCaseRulesImportTest {
   @Test
   void anObtainableItemWithAPlaceholderNameIsNeitherCreatedNorReviewed() {
     ObjectNode root = producedByBlueprint(SEAT);
-    ObjectNode seat = P4kTestCatalogues.record(root, "items", SEAT);
-    ((ObjectNode) seat.get("name")).put("en", "PH - hdh_boots_01_01_13");
-    seat.put("playability", "player");
+    P4kReducedRecords.itemName(root, SEAT, "PH - hdh_boots_01_01_13");
+    P4kReducedRecords.item(root, SEAT).put("playability", "player");
 
     runs.apply(P4kTestCatalogues.bytes(root), true);
 
@@ -117,15 +115,10 @@ class P4kItemCaseRulesImportTest {
   void aRowHoldingAnotherListedItemIsNoNameCandidate_andCoversACopyOfItsItem() {
     GameItem custodian = items.saveAndFlush(item("Custodian SMG", CUSTODIAN));
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode original = P4kTestCatalogues.record(root, "items", CUSTODIAN);
-    ObjectNode copy = original.deepCopy();
-    copy.put("guid", CUSTODIAN_COPY.toString());
-    copy.put("className", "ksar_smg_energy_01_contestedzonereward_tow");
-    ObjectNode namesake = original.deepCopy();
-    namesake.put("guid", CUSTODIAN_S3.toString());
-    namesake.put("className", "ksar_smg_energy_01_s3");
-    namesake.put("size", 3);
-    ((ArrayNode) root.get("items")).add(copy).add(namesake);
+    P4kReducedRecords.copyItem(
+        root, CUSTODIAN, CUSTODIAN_COPY, "ksar_smg_energy_01_contestedzonereward_tow");
+    P4kReducedRecords.copyItem(root, CUSTODIAN, CUSTODIAN_S3, "ksar_smg_energy_01_s3");
+    P4kReducedRecords.attachment(root, CUSTODIAN_S3).put("size", 3);
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(root), true).runId();
 
@@ -146,10 +139,8 @@ class P4kItemCaseRulesImportTest {
     custodian.setClassName("ksar_smg_energy_01_contestedzonereward");
     items.saveAndFlush(custodian);
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode copy = P4kTestCatalogues.record(root, "items", CUSTODIAN).deepCopy();
-    copy.put("guid", CUSTODIAN_COPY.toString());
-    copy.put("className", "ksar_smg_energy_01_contestedzonereward_tow");
-    ((ArrayNode) root.get("items")).add(copy);
+    P4kReducedRecords.copyItem(
+        root, CUSTODIAN, CUSTODIAN_COPY, "ksar_smg_energy_01_contestedzonereward_tow");
 
     UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
 
@@ -277,8 +268,8 @@ class P4kItemCaseRulesImportTest {
    */
   private static ObjectNode producedByBlueprint(UUID produced) {
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "blueprints", HEAVY_BLUEPRINT)
-        .put("producedItemGuid", produced.toString());
+    P4kReducedRecords.blueprintPresentation(root, HEAVY_BLUEPRINT)
+        .put("producedItem", produced.toString());
     return root;
   }
 
@@ -290,19 +281,22 @@ class P4kItemCaseRulesImportTest {
    */
   private static ObjectNode withPosters() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode template = P4kTestCatalogues.record(root, "items", CUSTODIAN);
-    ((ArrayNode) root.get("items"))
-        .add(poster(template, POSTER, "carryable_poster", "Poster"))
-        .add(poster(template, OTHER_POSTER, OTHER_POSTER_CLASS, "Other Poster"));
+    poster(root, POSTER, "carryable_poster", "Poster");
+    poster(root, OTHER_POSTER, OTHER_POSTER_CLASS, "Other Poster");
     return root;
   }
 
-  private static ObjectNode poster(ObjectNode template, UUID guid, String className, String name) {
-    ObjectNode poster = template.deepCopy();
-    poster.put("guid", guid.toString());
-    poster.put("className", className);
-    ((ObjectNode) poster.get("name")).put("en", name);
-    return poster;
+  /**
+   * Appends a copy of the Custodian SMG under another GUID, class name and English name.
+   *
+   * @param root the catalogue tree
+   * @param guid the poster's GUID
+   * @param className the poster's class name
+   * @param name the poster's English name
+   */
+  private static void poster(ObjectNode root, UUID guid, String className, String name) {
+    P4kReducedRecords.copyItem(root, CUSTODIAN, guid, className);
+    P4kReducedRecords.itemName(root, guid, name);
   }
 
   /**

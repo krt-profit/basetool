@@ -117,7 +117,7 @@ public class P4kProductKeyReview {
 
     @Override
     public @NotNull P4kLocalisedText name() {
-      return new P4kLocalisedText(null, key.productName(), null);
+      return P4kLocalisedText.unattested(null, key.productName(), null);
     }
   }
 }

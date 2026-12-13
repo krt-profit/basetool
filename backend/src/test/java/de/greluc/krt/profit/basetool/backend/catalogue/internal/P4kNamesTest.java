@@ -89,12 +89,16 @@ class P4kNamesTest {
     materialRepository.saveAndFlush(borase);
     ObjectNode root = P4kTestCatalogues.tree();
     ObjectNode commodity =
-        P4kTestCatalogues.record(
-            root, "commodities", UUID.fromString("001c7bc6-2bb6-4f66-a8ef-a1c63e80ffc5"));
-    ((ObjectNode) commodity.get("name")).put("en", "Borase Names Test");
-    ((ObjectNode) commodity.get("name")).put("de", "Borase DE");
-    ObjectNode ship = P4kTestCatalogues.record(root, "ships", P4kTestCatalogues.PLAYER_SHIP);
-    ((ObjectNode) ship.get("name")).put("de", "Aegis Avenger Titan DE");
+        P4kReducedRecords.commodityPresentation(
+            root, UUID.fromString("001c7bc6-2bb6-4f66-a8ef-a1c63e80ffc5"));
+    P4kReducedRecords.translate(root, commodity, "name", "en", "Borase Names Test");
+    P4kReducedRecords.translate(root, commodity, "name", "de", "Borase DE");
+    P4kReducedRecords.translate(
+        root,
+        P4kReducedRecords.ship(root, P4kTestCatalogues.PLAYER_SHIP),
+        "name",
+        "de",
+        "Aegis Avenger Titan DE");
 
     runs.apply(P4kTestCatalogues.bytes(root), true);
 

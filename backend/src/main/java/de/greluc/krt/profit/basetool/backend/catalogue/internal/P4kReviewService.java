@@ -61,7 +61,8 @@ import org.springframework.transaction.annotation.Transactional;
  * hide, a material's missing resource group by assigning an existing group (REQ-P4K-025), or a
  * resource that joins no single commodity by assigning a material (REQ-P4K-024). A hide stamps
  * {@code p4k_hidden_at} on the row, which drops it out of every picker like the sweep's stamp
- * (REQ-P4K-013), and no later match lifts it. Each resolution stores the admin and the time and
+ * (REQ-P4K-013), and no later match lifts it; a hide of a storage case hides the storage places on
+ * its starmap object instead (REQ-P4K-088). Each resolution stores the admin and the time and
  * records one {@code CATALOGUE} audit event (REQ-P4K-046); a hide or an assignment changes what
  * catalogue readers see and is announced through {@link P4kCatalogueChange}, and every resolution
  * reaches the other admins' review lists, a hidden item also their item lists (REQ-FE-015).
@@ -81,6 +82,7 @@ public class P4kReviewService {
   private final CatalogueAdminLiveSync adminLiveSync;
   private final SyncCoordinator syncCoordinator;
   private final P4kCatalogueRevision revision;
+  private final LocationService locationService;
 
   /** This service's proxy, so a resolution's transaction runs inside the lock. */
   private final ObjectProvider<P4kReviewService> self;
@@ -215,6 +217,9 @@ public class P4kReviewService {
     if (reviewCase.isShipRepairPending()) {
       throw new BusinessConflictException("The ship identity repair is waiting for an import.");
     }
+    if (reviewCase.getKind() == P4kKind.SHIP_PLEDGE && resolution == P4kReviewResolution.HIDE) {
+      throw new BadRequestException("A pledge-dataset case is resolved as keep.");
+    }
     boolean groupCase = reviewCase.getReason() == P4kReviewReason.NO_RESOURCE_GROUP;
     boolean resourceCase = RESOURCE_JOINS.contains(reviewCase.getReason());
     if ((groupCase && resolution != P4kReviewResolution.ASSIGN)
@@ -232,8 +237,14 @@ public class P4kReviewService {
     reviewCase.setResolution(resolution);
     reviewCase.setResolvedBy(adminId);
     reviewCase.setResolvedAt(now);
+    boolean storageCase = reviewCase.getReason() == P4kReviewReason.STORAGE_REGISTRATION_GONE;
+    int placesHidden = 0;
     if (resolution == P4kReviewResolution.HIDE && reviewCase.getRowId() != null) {
-      hide(reviewCase.getKind(), reviewCase.getRowId(), now);
+      if (storageCase) {
+        placesHidden = locationService.hidePlacesOnStarmapObject(reviewCase.getRowId());
+      } else {
+        hide(reviewCase.getKind(), reviewCase.getRowId(), now);
+      }
     }
     if (ungrouped != null) {
       ungrouped.setCategory(group);
@@ -252,6 +263,9 @@ public class P4kReviewService {
         AuditDetails.of("kind", reviewCase.getKind().name())
             .with("reason", reviewCase.getReason().name())
             .with("rowId", reviewCase.getRowId());
+    if (storageCase && resolution == P4kReviewResolution.HIDE) {
+      details.with("placesHidden", placesHidden);
+    }
     auditRecorder.record(
         switch (resolution) {
           case KEEP -> CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_KEPT;

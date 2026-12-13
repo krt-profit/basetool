@@ -393,7 +393,8 @@ exchange off. The gateway sees a change within about 5 seconds.
   station id `990002`) with one warehouse location each, Sandbox City Hangar and Sandbox Station
   Storage, of which Sandbox Station hosts a refinery, so a refinery order runs at Sandbox Station
   Storage; the ship types Sandbox Hauler and Sandbox Miner, Sandbox Concept Cruiser, a concept
-  ship without a game-file GUID, and Sandbox Loaner Fighter, a flight-ready loaner type; the
+  ship without a game-file GUID whose RSI identity carries the store name Sandbox Cruiser, and
+  Sandbox Loaner Fighter, a flight-ready loaner type; the
   materials Sandbox Ore (Raw) (raw, refines into Sandbox Metal), Sandbox Metal (refined), Sandbox
   Trade Goods (a commodity) and Sandbox Component (counted in pieces); the items Sandbox Rifle and
   Sandbox Helmet; blueprints with the scmdb tags `BP_CRAFT_SBXM_RIFLE_01`,
@@ -517,6 +518,14 @@ setting of Sandbox Concept Cruiser on `/ship-data` to *Flight ready*: your next 
 carries SBX Concept Cruiser One again with `NOT_IN_GAME`, since the type is no concept ship and has
 no game-file GUID, and resolving it answers `holdable: false`. Set it back to *Automatic*, or
 [`reset`](#start-reset-stop).
+
+**Ship type by store name.** Resolve
+`{"kind": "SHIP_TYPE", "refs": [{"rsiName": "SANDBOX cruiser"}]}`: it is `resolved` to Sandbox
+Concept Cruiser with `holdable: true` and `typeStatus: "CONCEPT_SHIP"`, since `rsiName` is compared
+with the store name of the type's RSI identity ignoring case. A ship change set's `upsert` without
+`shipId` with `"shipType": {"rsiName": "Sandbox Cruiser"}` and `"dryRun": true` answers
+`applied: 1`. The same `rsiName` with `"kind": "ITEM"` is `unmatched`. This scenario follows
+`SandboxSeedConceptShipTest` and has not been run against a live sandbox yet.
 
 **Loaners.** `GET /exchange/v1/me/loaners` answers one loaner for `sandbox-member`: `shipType`
 Sandbox Loaner Fighter, `grantedBy` `[{"name": "Sandbox Concept Cruiser", …}]`, `hidden: false`,

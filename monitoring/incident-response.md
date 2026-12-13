@@ -300,6 +300,10 @@ The SC-Wiki page walk came back INCOMPLETE on three consecutive daily runs. Sinc
 
 `max(basetool_catalogue_items_with_stats) == 0` for 48h: neither source (`source="P4K"`, `source="SCWIKI"`) holds a blueprint stat base value in `game_item_stat`, so the Mein-Inventar recipe view shows only the quality factors. Check that a P4K APPLY ran and its catalogue still carries `stats` (`P4kItemStatExtractor`); for the Wiki, fetch one blueprint output via `GET https://api.star-citizen.wiki/api/items/{uuid}` and compare its fields with `ScWikiItemStatExtractor` (REQ-P4K-030, REQ-OBS-023, ADR-0342).
 
+### P4kWeaponFireModesMissing
+
+`max(basetool_catalogue_weapons_with_fire_modes) == 0` for 48h while P4K stat base values exist: no weapon has a row in `game_item_weapon_mode`, so the recipe view falls back to one damage and one fire rate per weapon. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `projections.weaponCombatBases` rows of model `nominalBullet` carry values and that `P4kReducedWeaponModes` reads them (REQ-P4K-030, REQ-OBS-023, ADR-0449).
+
 ### ScheduledJobStale
 
 A scheduled job has not succeeded in >26h, or has never succeeded since a restart longer ago than that while it is enabled. Check the backend scheduler and the job's logs.
@@ -629,6 +633,10 @@ Inspect `UNKNOWN_VALUE` entries in the change report for unmapped grades or clas
 ### P4kReviewCaseStale
 
 Open the oldest unresolved review group on `/admin/p4k-import` and inspect its source actions.
+
+### P4kPledgeDatasetHeld
+
+The mass guard held the pledge dataset in the last APPLY (REQ-P4K-087): it would have removed more than half of the pledge marks in force or newly marked more than five types holding a P4K GUID, so the run wrote none of its identities and marks. On `/admin/p4k-import` read the run's sweep line for `SHIP_PLEDGE` and its report rows. A real store change: import the catalogue again with the mass-guard override ticked. A broken dataset: fix it in p4kx and import a new export. The alert clears with the next APPLY that does not hold it.
 
 ### JobOrderStale / RefineryOrderStale / OperationStale
 

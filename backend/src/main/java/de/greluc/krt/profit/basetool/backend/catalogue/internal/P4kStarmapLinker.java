@@ -52,7 +52,7 @@ public class P4kStarmapLinker {
   private static final P4kKind KIND = P4kKind.STARMAP_OBJECT;
 
   /** The reasons this linker owns. */
-  private static final List<P4kReviewReason> REASONS =
+  static final List<P4kReviewReason> REASONS =
       List.of(P4kReviewReason.STARMAP_LINK_AMBIGUOUS, P4kReviewReason.STARMAP_LINK_NOT_FOUND);
 
   /** Prefixes the row a case GUID is derived from. */
@@ -219,7 +219,7 @@ public class P4kStarmapLinker {
 
     @Override
     public @NotNull P4kLocalisedText name() {
-      return new P4kLocalisedText(null, row.name(), null);
+      return P4kLocalisedText.unattested(null, row.name(), null);
     }
   }
 }

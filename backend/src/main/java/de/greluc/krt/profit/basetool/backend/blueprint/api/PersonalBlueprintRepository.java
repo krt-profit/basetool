@@ -302,7 +302,9 @@ public interface PersonalBlueprintRepository extends JpaRepository<PersonalBluep
    * Inserts the missing default blueprints (REQ-INV-016) for every user still in Keycloak, in one
    * statement.
    *
-   * <p>Idempotent via {@code ON CONFLICT}; pending persistence-context writes are flushed first.
+   * <p>The insert receives only the pairs of user and default the user does not own yet, so a run
+   * with nothing to grant attempts no row; {@code ON CONFLICT} absorbs a pair a concurrent run
+   * inserted first. Pending persistence-context writes are flushed first.
    *
    * @return the number of newly inserted rows across all users
    */
@@ -316,6 +318,8 @@ public interface PersonalBlueprintRepository extends JpaRepository<PersonalBluep
           FROM app_user u
           CROSS JOIN default_blueprint d
           WHERE u.in_keycloak = true
+            AND NOT EXISTS (SELECT 1 FROM personal_blueprint p
+                            WHERE p.owner_user_id = u.id AND p.product_key = d.product_key)
           ON CONFLICT (owner_user_id, product_key) DO NOTHING
           """,
       nativeQuery = true)

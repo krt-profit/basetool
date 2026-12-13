@@ -31,7 +31,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** A ship type's P4K identity follows the catalogue's base and successor (REQ-P4K-051). */
@@ -137,8 +136,7 @@ class P4kShipIdentityFollowImportTest {
   void aSuccessorTwoPlayerRecordsShareFollowsNeither() {
     ShipType ship = ships.saveAndFlush(ship(NAME, DEPARTED, "TEST_Follow_Old"));
     ObjectNode ambiguous = catalogue();
-    ObjectNode edition = P4kTestCatalogues.record(ambiguous, "ships", EDITION);
-    edition.putNull("variantOf").put("playability", "player");
+    P4kReducedRecords.ship(ambiguous, EDITION).putNull("variantOf").put("playability", "player");
     P4kImportRuns runs = new P4kImportRuns(imports, jobs);
 
     runs.apply(P4kTestCatalogues.bytes(ambiguous), false, true);
@@ -177,7 +175,7 @@ class P4kShipIdentityFollowImportTest {
    */
   private static ObjectNode withItemlessPaintOfBase() {
     ObjectNode root = catalogue();
-    ObjectNode paint = ((ArrayNode) root.get("paints")).addObject();
+    ObjectNode paint = P4kReducedRecords.rows(root, P4kReducedRecords.PAINTS).addObject();
     paint.put("itemGuid", ITEMLESS_PAINT.toString());
     paint.putArray("shipGuids").add(BASE.toString());
     return root;

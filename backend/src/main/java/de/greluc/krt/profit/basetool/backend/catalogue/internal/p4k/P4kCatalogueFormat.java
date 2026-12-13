@@ -19,15 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-/** The p4kx catalogue formats the import reads (REQ-P4K-001, ADR-0446). */
+/** The p4kx catalogue format the import reads (REQ-P4K-001, ADR-0446). */
 public enum P4kCatalogueFormat {
-
-  /** The full catalogue of {@code schemaVersion} 2, written by p4kx up to 0.4.x. */
-  CATALOGUE_V2,
 
   /**
    * The reduced Basetool catalogue: envelope {@code p4kx-basetool-catalog} of {@code formatVersion}
-   * 1 around a catalogue of {@code schemaVersion} 3, written by p4kx 0.5.x.
+   * 1 around a catalogue of {@code schemaVersion} 3 whose profile is that of p4kx 0.5.1 or later.
    */
   REDUCED_V1
 }

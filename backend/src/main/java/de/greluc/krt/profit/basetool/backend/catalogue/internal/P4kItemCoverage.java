@@ -130,9 +130,11 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
     return ownItem != null
         && item != null
         && Objects.equals(P4kMatchKeys.fold(ownItem.nameEn()), P4kMatchKeys.fold(item.nameEn()))
-        && Objects.equals(P4kMatchKeys.fold(ownItem.type()), P4kMatchKeys.fold(item.type()))
-        && Objects.equals(P4kMatchKeys.fold(ownItem.subType()), P4kMatchKeys.fold(item.subType()))
-        && Objects.equals(ownItem.size(), item.size());
+        && Objects.equals(
+            P4kMatchKeys.fold(ownItem.type().value()), P4kMatchKeys.fold(item.type().value()))
+        && Objects.equals(
+            P4kMatchKeys.fold(ownItem.subType().value()), P4kMatchKeys.fold(item.subType().value()))
+        && Objects.equals(ownItem.size().value(), item.size().value());
   }
 
   /**
