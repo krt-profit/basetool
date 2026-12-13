@@ -28,7 +28,10 @@ import org.jetbrains.annotations.NotNull;
  */
 public enum P4kRejectionReason {
 
-  /** {@code schemaVersion} is not {@code 2}, absent, or the head cannot be read. */
+  /**
+   * The content is neither a version-2 catalogue nor a reduced catalogue of a format version the
+   * import reads, or its head cannot be read.
+   */
   SCHEMA_VERSION,
 
   /** {@code source.channel} is not {@code LIVE}. */
@@ -36,6 +39,12 @@ public enum P4kRejectionReason {
 
   /** {@code source.build} is {@code null} or its {@code changeNumber} is no decimal integer. */
   BUILD_MISSING,
+
+  /**
+   * The reduced catalogue was exported without the archive key or left encrypted entries unread, so
+   * it lacks records a complete export holds.
+   */
+  INCOMPLETE_EXPORT,
 
   /** The upload or its decompressed content passes its size limit. */
   TOO_LARGE,

@@ -25,7 +25,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kUploadRejectedException;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.nio.charset.StandardCharsets;
@@ -34,7 +33,6 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /** The synchronous upload gate (REQ-P4K-001, REQ-P4K-002). */
@@ -44,7 +42,7 @@ class P4kUploadGateTest {
 
   private P4kUploadGate gate(long decompressedLimit, long heldLimit) {
     return new P4kUploadGate(
-        new P4kCatalogueReader(JsonMapper.builder().build()),
+        P4kTestCatalogues.readers(),
         new P4kImportProperties(decompressedLimit, heldLimit),
         new P4kRejections(meters));
   }

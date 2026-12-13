@@ -840,6 +840,14 @@ groups:
           summary: "Non-LIVE P4K catalogue uploaded"
           description: "The P4K upload gate refused a catalogue of another Channel than LIVE within 24 hours: a test-Channel export was uploaded to this environment. Nothing was imported; check which file was used (REQ-OBS-022, REQ-P4K-001)."
 
+      - alert: P4kImportIncompleteExportRejected
+        expr: sum(increase(basetool_p4k_import_rejected_total{job="basetool-backend",reason="incomplete_export"}[24h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Incomplete P4K export uploaded"
+          description: "The P4K upload gate refused a catalogue within 24 hours that p4kx exported without the archive key or with encrypted entries unread: values of encrypted records would be missing. Nothing was imported; export again with the key (REQ-OBS-022, REQ-P4K-001)."
+
       - alert: MailDeliveryFailing
         expr: sum(increase(basetool_mail_total{outcome="failed"}[1h])) > 2
         for: 10m

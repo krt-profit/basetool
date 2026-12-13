@@ -1,0 +1,133 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import java.util.HashSet;
+import java.util.Set;
+import org.jetbrains.annotations.NotNull;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Routes the rows of the held datasets to the part that reads them and assembles the catalogue once
+ * every dataset is read, so the order of the datasets in the file does not matter.
+ */
+final class P4kReducedParts {
+
+  /** The public names, the texts of names. */
+  static final String PUBLIC_NAMES = "texts.publicNames";
+
+  /** The game texts, the texts of descriptions and other prose. */
+  static final String GAME_TEXTS = "texts.gameTexts";
+
+  /** Every dataset a read holds in memory. */
+  private static final Set<String> HELD = held();
+
+  private final P4kReducedTexts texts = new P4kReducedTexts();
+  private final P4kReducedItems items = new P4kReducedItems();
+  private final P4kReducedItemStats stats = new P4kReducedItemStats();
+  private final P4kReducedShips ships = new P4kReducedShips();
+  private final P4kReducedResources resources = new P4kReducedResources();
+  private final P4kReducedStarmap starmap = new P4kReducedStarmap();
+  private final P4kReducedBlueprints blueprints = new P4kReducedBlueprints();
+  private final P4kReducedListings listings = new P4kReducedListings();
+
+  /**
+   * Whether a read holds the rows of a dataset.
+   *
+   * @param path the dataset path, e.g. {@code definitions.items}
+   * @return {@code true} for a dataset a part reads
+   */
+  static boolean isHeld(@NotNull String path) {
+    return HELD.contains(path);
+  }
+
+  /**
+   * Hands one row of a held dataset to its part.
+   *
+   * @param path the dataset path, one {@link #isHeld} accepts
+   * @param row the row
+   */
+  void accept(@NotNull String path, @NotNull JsonNode row) {
+    if (PUBLIC_NAMES.equals(path) || GAME_TEXTS.equals(path)) {
+      texts.accept(row);
+    } else if (P4kReducedItems.PATHS.contains(path)) {
+      items.accept(path, row);
+    } else if (P4kReducedItemStats.PATHS.contains(path)) {
+      stats.accept(path, row);
+    } else if (P4kReducedShips.PATHS.contains(path)) {
+      ships.accept(path, row);
+    } else if (P4kReducedResources.PATHS.contains(path)) {
+      resources.accept(path, row);
+    } else if (P4kReducedStarmap.PATHS.contains(path)) {
+      starmap.accept(path, row);
+    } else if (P4kReducedBlueprints.PATHS.contains(path)) {
+      blueprints.accept(path, row);
+    } else if (P4kReducedListings.PATHS.contains(path)) {
+      listings.accept(path, row);
+    } else {
+      throw new IllegalArgumentException("Not a held dataset: " + path);
+    }
+  }
+
+  /**
+   * Assembles the catalogue.
+   *
+   * @param head the head
+   * @return the catalogue
+   */
+  @NotNull
+  P4kCatalogue build(@NotNull P4kCatalogueHead head) {
+    return new P4kCatalogue(
+        head,
+        listings.manufacturers(texts),
+        items.build(texts, stats),
+        ships.build(texts),
+        resources.commodities(texts),
+        blueprints.blueprints(texts),
+        starmap.build(texts),
+        listings.shops(),
+        listings.storeSlugs(),
+        listings.paints(),
+        resources.groups(texts),
+        resources.types(texts),
+        blueprints.categories(texts),
+        blueprints.references(texts));
+  }
+
+  /**
+   * Collects the datasets every part reads.
+   *
+   * @return the held dataset paths
+   */
+  @NotNull
+  private static Set<String> held() {
+    Set<String> held = new HashSet<>(Set.of(PUBLIC_NAMES, GAME_TEXTS));
+    held.addAll(P4kReducedItems.PATHS);
+    held.addAll(P4kReducedItemStats.PATHS);
+    held.addAll(P4kReducedShips.PATHS);
+    held.addAll(P4kReducedResources.PATHS);
+    held.addAll(P4kReducedStarmap.PATHS);
+    held.addAll(P4kReducedBlueprints.PATHS);
+    held.addAll(P4kReducedListings.PATHS);
+    return Set.copyOf(held);
+  }
+}

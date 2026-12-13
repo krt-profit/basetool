@@ -1,0 +1,151 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Maps the reduced catalogue's {@code completeness} rows ({@code path}, {@code selection}) onto the
+ * completeness per kind of the version-2 shape: a kind is complete when the export is complete and
+ * every dataset it is built from is listed with the full selection.
+ */
+final class P4kReducedCompleteness {
+
+  /** The selection of a dataset that lists every record. */
+  private static final String ALL = "all";
+
+  /** The status of a complete kind. */
+  private static final String COMPLETE = "complete";
+
+  /** The status of a partial kind. */
+  private static final String PARTIAL = "partial";
+
+  /**
+   * The restricted selections that still list every record a kind is built from: the loadouts of
+   * ship and vehicle roots are every loadout the import stores, and the placements of bound starmap
+   * objects are every placement an object the import stores can have.
+   */
+  private static final Map<String, String> SUFFICIENT_SELECTIONS =
+      Map.of(
+          P4kCatalogue.LOADOUTS,
+          "shipAndVehicleRoots",
+          P4kReducedStarmap.PLACEMENTS,
+          "boundStarmapObjects");
+
+  /**
+   * The datasets each kind of the version-2 shape is built from; a kind counts as complete only
+   * when all of them are, because a complete kind lets the import retire records and remove values
+   * the catalogue no longer states.
+   */
+  private static final Map<String, Set<String>> SOURCES =
+      Map.ofEntries(
+          Map.entry(
+              P4kKind.MANUFACTURER.getCatalogueField(), Set.of(P4kReducedListings.MANUFACTURERS)),
+          Map.entry(P4kKind.ITEM.getCatalogueField(), itemSources()),
+          Map.entry(P4kKind.SHIP.getCatalogueField(), P4kReducedShips.PATHS),
+          Map.entry(
+              P4kKind.COMMODITY.getCatalogueField(),
+              Set.of(P4kReducedResources.COMMODITIES, P4kReducedResources.PRESENTATION)),
+          Map.entry(
+              P4kKind.BLUEPRINT.getCatalogueField(),
+              Set.of(
+                  P4kReducedBlueprints.BLUEPRINTS,
+                  P4kReducedBlueprints.PRESENTATION,
+                  P4kReducedBlueprints.TIERS,
+                  P4kReducedBlueprints.PROPERTIES,
+                  P4kReducedBlueprints.PROCESSES)),
+          Map.entry(P4kKind.STARMAP_OBJECT.getCatalogueField(), P4kReducedStarmap.PATHS),
+          Map.entry(P4kKind.SHOP.getCatalogueField(), Set.of(P4kReducedListings.SHOPS)),
+          Map.entry(
+              P4kKind.RESOURCE_GROUP.getCatalogueField(),
+              Set.of(P4kReducedResources.GROUPS, P4kReducedResources.PARENTS)),
+          Map.entry(
+              P4kKind.BLUEPRINT_CATEGORY.getCatalogueField(),
+              Set.of(P4kReducedBlueprints.CATEGORIES)),
+          Map.entry(P4kCatalogue.PAINTS, Set.of(P4kReducedListings.PAINTS)),
+          Map.entry(P4kCatalogue.RESOURCE_TYPES, Set.of(P4kReducedResources.TYPES)),
+          Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)));
+
+  /** Non-instantiable holder of static helpers. */
+  private P4kReducedCompleteness() {}
+
+  /**
+   * Collects the datasets the items are built from: their rows, their definitions and every stat
+   * source.
+   *
+   * @return the dataset paths
+   */
+  @NotNull
+  @Unmodifiable
+  private static Set<String> itemSources() {
+    Set<String> paths = new HashSet<>(P4kReducedItems.PATHS);
+    paths.addAll(P4kReducedItemStats.PATHS);
+    return Set.copyOf(paths);
+  }
+
+  /**
+   * Maps the completeness rows onto the kinds.
+   *
+   * @param rows the {@code completeness} array
+   * @param exportComplete whether the export read every entry it asked for
+   * @return the completeness per catalogue field of the version-2 shape
+   */
+  @NotNull
+  @Unmodifiable
+  static Map<String, P4kKindCompleteness> of(@NotNull JsonNode rows, boolean exportComplete) {
+    Map<String, String> selections = new HashMap<>();
+    for (JsonNode row : P4kReducedCells.list(rows)) {
+      String path = P4kReducedCells.text(row.get("path"));
+      String selection = P4kReducedCells.text(row.get("selection"));
+      if (path != null && selection != null) {
+        selections.putIfAbsent(path, selection);
+      }
+    }
+    Map<String, P4kKindCompleteness> out = new HashMap<>();
+    SOURCES.forEach((field, paths) -> {
+      boolean complete =
+          exportComplete && paths.stream().allMatch(path -> isFull(path, selections.get(path)));
+      out.put(field, new P4kKindCompleteness(complete ? COMPLETE : PARTIAL, null));
+    });
+    return Map.copyOf(out);
+  }
+
+  /**
+   * Whether a dataset's selection lists every record the import reads from it.
+   *
+   * @param path the dataset path
+   * @param selection its selection, or {@code null} when the completeness rows lack it
+   * @return {@code true} for {@code all} and a sufficient restricted selection
+   */
+  private static boolean isFull(@NotNull String path, @Nullable String selection) {
+    return ALL.equals(selection)
+        || (selection != null && selection.equals(SUFFICIENT_SELECTIONS.get(path)));
+  }
+}

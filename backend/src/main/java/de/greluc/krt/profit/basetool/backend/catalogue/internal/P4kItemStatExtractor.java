@@ -23,10 +23,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Damage;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireAction;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -36,7 +39,9 @@ import org.jetbrains.annotations.Nullable;
  * Reads the base value of every {@link BlueprintStatProperty} from a catalogue item's {@code stats}
  * by the p4kx contract's table "From a gameplay property to a stat field" (REQ-P4K-030, ADR-0342).
  *
- * <p>A missing, zero or non-finite value yields no entry, as for the SC Wiki.
+ * <p>A missing, zero or non-finite value yields no entry, as for the SC Wiki. A property whose
+ * source the catalogue names as a {@link P4kStatGap} and that has no value is unstated: its stored
+ * value stays.
  */
 final class P4kItemStatExtractor {
 
@@ -68,6 +73,47 @@ final class P4kItemStatExtractor {
   }
 
   /**
+   * Lists the properties the stats leave unstated: each property a gap of the stats covers that has
+   * no value.
+   *
+   * @param stats the item's {@code stats}, may be {@code null}
+   * @return the unstated properties, empty when the stats name no gap
+   */
+  @NotNull
+  static Set<BlueprintStatProperty> unstated(@Nullable P4kItemStats stats) {
+    Set<BlueprintStatProperty> unstated = EnumSet.noneOf(BlueprintStatProperty.class);
+    if (stats == null) {
+      return unstated;
+    }
+    for (P4kStatGap gap : P4kStatGap.values()) {
+      if (stats.lacks(gap)) {
+        covered(gap).stream()
+            .filter(property -> !BlueprintStatValues.isStored(valueOf(property, stats)))
+            .forEach(unstated::add);
+      }
+    }
+    return unstated;
+  }
+
+  /**
+   * Names the properties a stat source feeds.
+   *
+   * @param gap the stat source
+   * @return the properties read from it
+   */
+  @NotNull
+  private static Set<BlueprintStatProperty> covered(@NotNull P4kStatGap gap) {
+    return switch (gap) {
+      case WEAPON_AMMO -> EnumSet.of(BlueprintStatProperty.WEAPON_DAMAGE);
+      case WEAPON_MODIFIER ->
+          EnumSet.of(
+              BlueprintStatProperty.HULL_SCRAPING_RADIUS,
+              BlueprintStatProperty.HULL_SCRAPING_SPEED,
+              BlueprintStatProperty.HULL_SCRAPING_EFFICIENCY);
+    };
+  }
+
+  /**
    * Reads one property's base value from the field the contract's table names.
    *
    * @param property the blueprint stat
@@ -79,7 +125,7 @@ final class P4kItemStatExtractor {
       @NotNull BlueprintStatProperty property, @NotNull P4kItemStats stats) {
     return switch (property) {
       case HEALTH_MAX_HEALTH -> stats.health();
-      case WEAPON_DAMAGE -> weaponDamage(stats.weapon());
+      case WEAPON_DAMAGE -> weaponDamage(stats);
       case WEAPON_FIRE_RATE ->
           fireActions(stats.weapon())
               .map(FireAction::fireRate)
@@ -118,16 +164,18 @@ final class P4kItemStatExtractor {
 
   /**
    * Reads a weapon's damage: the damage of one projectile of a gun, else the power of a mining
-   * laser's mining beam, each summed over the damage types.
+   * laser's mining beam, each summed over the damage types. A weapon whose ammunition the stats
+   * lack has no beam fallback, since its projectile would take precedence.
    *
-   * @param weapon the weapon block, may be {@code null}
-   * @return the damage, or {@code null} when the block states none
+   * @param stats the item's stats
+   * @return the damage, or {@code null} when the stats state none
    */
   @Nullable
-  private static Double weaponDamage(@Nullable P4kItemStats.Weapon weapon) {
+  private static Double weaponDamage(@NotNull P4kItemStats stats) {
+    P4kItemStats.Weapon weapon = stats.weapon();
     Double projectile =
         weapon == null || weapon.ammo() == null ? null : sum(weapon.ammo().damage());
-    if (BlueprintStatValues.isStored(projectile)) {
+    if (BlueprintStatValues.isStored(projectile) || stats.lacks(P4kStatGap.WEAPON_AMMO)) {
       return projectile;
     }
     return fireActions(weapon)

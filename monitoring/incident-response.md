@@ -610,9 +610,9 @@ The backend could not map or remove the Keycloak realm role `Admin` (the admin-O
 
 ## Imports, orders and live updates
 
-### P4kImportDue / P4kImportChannelRejected
+### P4kImportDue / P4kImportChannelRejected / P4kImportIncompleteExportRejected
 
-Check the last successful APPLY, the upstream game version and the due signal. For a channel rejection check the uploaded file and select a LIVE export.
+Check the last successful APPLY, the upstream game version and the due signal. For a channel rejection check the uploaded file and select a LIVE export. For an incomplete-export rejection export the catalogue again with the archive key; the refused file's `source.archiveKey` or `source.encryptedEntriesUnread` shows why.
 
 ### P4kImportUnknownValues / P4kImportItemClassNullShareRose
 
