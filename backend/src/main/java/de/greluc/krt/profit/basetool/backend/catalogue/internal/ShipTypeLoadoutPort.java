@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -112,4 +113,13 @@ public class ShipTypeLoadoutPort {
   @Nullable
   @Column(name = "game_item_id")
   private UUID gameItemId;
+
+  /**
+   * The strictest origin of the port's stored values (REQ-P4K-085); {@code null} for a port the
+   * import has not attested.
+   */
+  @Nullable
+  @Enumerated(EnumType.STRING)
+  @Column(name = "p4k_value_origin", length = 16)
+  private P4kValueOrigin p4kValueOrigin;
 }

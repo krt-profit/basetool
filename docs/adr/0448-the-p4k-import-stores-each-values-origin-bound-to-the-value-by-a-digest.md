@@ -60,3 +60,15 @@ column would still claim an origin the new value does not have.
 - **Copies of each value in `p4k_*` columns with their origin.** The P4K's own columns exist for
   some item attributes only; extending them to every attested column duplicates the row for no
   gain over the digest.
+
+## Amendment 1 (2026-12-13) — ships and loadouts
+
+- **A ship type stores its origins like an item**, in `ship_type.p4k_value_origins`. A value the
+  import derives takes the strictest origin of what decides it: the manufacturer of the brand in a
+  ship's name takes the stricter of the name and of every manufacturer value that carries the
+  brand word, as the GUID it beats no longer decides the value.
+- **A loadout port keeps its origin in a plain column**, as a stat value does (decision 4): only
+  the P4K writes a port. The origin is the strictest of the cells the port stores, its nested
+  ports left out, so an encrypted child does not hide an unencrypted parent. The origin enters the
+  tree digest of REQ-P4K-040, so a changed origin rewrites the tree and the first APPLY after the
+  change rewrites every tree once.

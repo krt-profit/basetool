@@ -34,7 +34,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
@@ -904,25 +903,7 @@ class P4kPledgeReconcilerIntegrationTest {
 
   @NotNull
   private static P4kShipDto ship(@NotNull UUID guid, @NotNull String playability) {
-    return new P4kShipDto(
-        guid.toString(),
-        "CLASS_" + guid,
-        null,
-        P4kLocalisedText.unattested(null, "Ship " + guid, null),
-        null,
-        null,
-        playability,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null);
+    return P4kTestShips.bare(guid, "CLASS_" + guid, "Ship " + guid, playability, null);
   }
 
   @NotNull

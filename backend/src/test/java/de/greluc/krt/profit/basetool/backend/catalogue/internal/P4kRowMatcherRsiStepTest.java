@@ -25,7 +25,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStoreSlug;
 import java.io.ByteArrayInputStream;
@@ -194,24 +193,6 @@ class P4kRowMatcherRsiStepTest {
    * @return the record
    */
   private static @NotNull P4kShipDto ship() {
-    return new P4kShipDto(
-        GUID.toString(),
-        CLASS_NAME,
-        null,
-        P4kLocalisedText.unattested(null, NAME, null),
-        null,
-        null,
-        "player",
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null,
-        null);
+    return P4kTestShips.bare(GUID, CLASS_NAME, NAME, "player", null);
   }
 }
