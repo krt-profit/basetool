@@ -4635,7 +4635,10 @@ alerts never carry `source="P4K"`.
     the run's sweep stamped. A kind the run did not list reads 0.
   - `basetool_p4k_import_last_run_unknown_grades` and `basetool_p4k_import_last_run_unknown_classes`:
     the last run's `UNKNOWN_VALUE` report rows of kind `ITEM` with `field_name` `grade` and
-    `itemClass` (REQ-OBS-023). The item reconciler reports them under those two field names.
+    `itemClass` (REQ-OBS-023). The item reconciler reports them under those two field names. An
+    unknown count field of an item's default mounts is an `UNKNOWN_VALUE` row of kind `ITEM` with
+    `field_name` `defaultMountEditability` (REQ-P4K-084); it shows in the change report only and
+    has no gauge of its own.
   - `basetool_p4k_import_last_run_item_class_null_ratio`: the share, 0 to 1, of the catalogue's
     items whose `itemClass` is `null` or blank, stored per run in
     `p4k_import_run.item_class_null_share` (an unknown value is a value, not a `null`); `NaN` before

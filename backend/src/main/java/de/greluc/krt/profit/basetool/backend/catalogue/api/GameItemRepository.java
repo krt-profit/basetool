@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypeJpql.OFFERED_SHIP;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.LISTED_BLUEPRINT;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.LISTED_ITEM;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRetirementJpql.LISTED_SHOP;
@@ -78,14 +79,28 @@ public interface GameItemRepository
           + ")";
 
   /**
+   * The default loadout of an offered ship type mounts the game item aliased {@code gi} on a port
+   * flagged editable (REQ-P4K-084). An {@code EXISTS}, so an item several vehicles carry stays one
+   * row of a page and of its count.
+   */
+  String EDITABLE_DEFAULT_MOUNT =
+      " EXISTS (SELECT 1 FROM GameItemDefaultMount m JOIN ShipType s ON s.p4kUuid = m.vehicleGuid"
+          + " WHERE m.gameItemId = gi.id AND m.editableMounts > 0 AND"
+          + OFFERED_SHIP
+          + ")";
+
+  /**
    * The game item aliased {@code gi} belongs to a stocked item group: its type is one of {@code
-   * :types}, or one of {@code :shopListedTypes} and {@link #SHOP_LISTED} holds, and its type and
-   * sub-type key is not one of {@code :excludedTypeSubTypes}.
+   * :types}, or one of {@code :shopOrMountTypes} and {@link #SHOP_LISTED} or {@link
+   * #EDITABLE_DEFAULT_MOUNT} holds, and its type and sub-type key is not one of {@code
+   * :excludedTypeSubTypes}.
    */
   String STOCKED_ITEM =
-      " ((gi.wikiType IN :types OR (gi.wikiType IN :shopListedTypes AND"
+      " ((gi.wikiType IN :types OR (gi.wikiType IN :shopOrMountTypes AND ("
           + SHOP_LISTED
-          + ")) AND CONCAT(gi.wikiType, '"
+          + " OR"
+          + EDITABLE_DEFAULT_MOUNT
+          + "))) AND CONCAT(gi.wikiType, '"
           + TYPE_KEY_SEPARATOR
           + "', COALESCE(gi.wikiSubType, '')) NOT IN :excludedTypeSubTypes)";
 
@@ -124,8 +139,8 @@ public interface GameItemRepository
    * @param q case-insensitive, LIKE-escaped name substring; must be non-null ({@code ""} = no
    *     filter)
    * @param types the item types the Lager books without a blueprint
-   * @param shopListedTypes the item types the Lager books when a listed shop's item list names the
-   *     item
+   * @param shopOrMountTypes the item types the Lager books when a listed shop's item list names the
+   *     item or an offered ship type's default loadout mounts it on an editable port
    * @param excludedTypeSubTypes {@link #typeSubTypeKey(String, String)} keys left out of both
    * @param pageable page request (whitelisted {@code name} / {@code id} sort)
    * @return a page of bookable game items
@@ -138,7 +153,7 @@ public interface GameItemRepository
   Page<GameItem> findStockable(
       @Param("q") String q,
       @Param("types") Collection<String> types,
-      @Param("shopListedTypes") Collection<String> shopListedTypes,
+      @Param("shopOrMountTypes") Collection<String> shopOrMountTypes,
       @Param("excludedTypeSubTypes") Collection<String> excludedTypeSubTypes,
       Pageable pageable);
 
@@ -151,8 +166,8 @@ public interface GameItemRepository
    * @param q case-insensitive, LIKE-escaped name substring; must be non-null ({@code ""} = no
    *     filter)
    * @param types the item types the Lager books without a blueprint
-   * @param shopListedTypes the item types the Lager books when a listed shop's item list names the
-   *     item
+   * @param shopOrMountTypes the item types the Lager books when a listed shop's item list names the
+   *     item or an offered ship type's default loadout mounts it on an editable port
    * @param excludedTypeSubTypes {@link #typeSubTypeKey(String, String)} keys left out of both
    * @param pageable page request (whitelisted {@code name} / {@code id} sort)
    * @return a page of stocked game items without a blueprint
@@ -165,7 +180,7 @@ public interface GameItemRepository
   Page<GameItem> findStockedWithoutBlueprint(
       @Param("q") String q,
       @Param("types") Collection<String> types,
-      @Param("shopListedTypes") Collection<String> shopListedTypes,
+      @Param("shopOrMountTypes") Collection<String> shopOrMountTypes,
       @Param("excludedTypeSubTypes") Collection<String> excludedTypeSubTypes,
       Pageable pageable);
 
@@ -177,8 +192,8 @@ public interface GameItemRepository
    *
    * @param id the item
    * @param types the item types the Lager books without a blueprint
-   * @param shopListedTypes the item types the Lager books when a listed shop's item list names the
-   *     item
+   * @param shopOrMountTypes the item types the Lager books when a listed shop's item list names the
+   *     item or an offered ship type's default loadout mounts it on an editable port
    * @param excludedTypeSubTypes {@link #typeSubTypeKey(String, String)} keys left out of both
    * @return {@code true} when a stocked item group covers the item
    */
@@ -186,7 +201,7 @@ public interface GameItemRepository
   boolean isStockedByGroup(
       @Param("id") UUID id,
       @Param("types") Collection<String> types,
-      @Param("shopListedTypes") Collection<String> shopListedTypes,
+      @Param("shopOrMountTypes") Collection<String> shopOrMountTypes,
       @Param("excludedTypeSubTypes") Collection<String> excludedTypeSubTypes);
 
   /**
