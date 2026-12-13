@@ -72,6 +72,18 @@ public record P4kStorageRegistration(
   }
 
   /**
+   * Whether players can use the storage: the game does not hide it from them and it holds no
+   * impounded goods (REQ-P4K-086, REQ-P4K-088).
+   *
+   * @return {@code false} when {@link #visibleToPlayer()} is {@code false} or {@link
+   *     #impoundLocation()} is {@code true}
+   */
+  @Contract(pure = true)
+  public boolean offeredToPlayers() {
+    return !Boolean.FALSE.equals(visibleToPlayer) && !Boolean.TRUE.equals(impoundLocation);
+  }
+
+  /**
    * Renders the registration for the import report.
    *
    * @return the slots and the three flags, e.g. {@code slots=1, visibleToPlayer=true, lawful=true,
