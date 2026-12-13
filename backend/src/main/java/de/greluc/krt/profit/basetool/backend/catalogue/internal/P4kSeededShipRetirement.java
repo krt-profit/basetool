@@ -140,7 +140,8 @@ class P4kSeededShipRetirement {
 
   /**
    * Renames a retired ship type to its record's class name, so its in-game name is free for the
-   * ship it copies; a class name another ship type carries keeps the name as it is.
+   * ship it copies; a class name another ship type carries keeps the name as it is. A preview keeps
+   * the new name as the run's name of the row ({@link P4kImportContext#writeKey}).
    *
    * @param candidate the ship type and its record
    * @param names the folded names the stored ship types carry, updated with the new one
@@ -158,14 +159,14 @@ class P4kSeededShipRetirement {
       return;
     }
     ShipType row = candidate.row();
-    context
-        .getReport()
-        .changed(P4kKind.SHIP, candidate.record(), "name", row.getName(), className.strip());
+    String released = className.strip();
+    context.getReport().changed(P4kKind.SHIP, candidate.record(), "name", row.getName(), released);
     names.remove(P4kMatchKeys.fold(row.getName()));
     names.add(folded);
     if (context.isApply()) {
-      row.setName(className.strip());
+      row.setName(released);
     }
+    context.writeKey(P4kKind.SHIP, row, P4kRowKey.NAME, released);
   }
 
   /**

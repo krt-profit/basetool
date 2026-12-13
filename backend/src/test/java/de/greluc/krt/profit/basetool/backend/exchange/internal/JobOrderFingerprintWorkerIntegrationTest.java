@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderExchangeRead;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderExchangeReads;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderRepository;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
+import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -125,7 +126,7 @@ class JobOrderFingerprintWorkerIntegrationTest {
 
     Stored stored = stored(order);
     assertThat(stored).isNotNull();
-    assertThat(stored.fingerprint()).isEqualTo(JobOrderFingerprints.of(readOf(order)));
+    assertThat(stored.fingerprint()).isEqualTo(CanonicalDigest.of(readOf(order)));
     assertThat(stored.settlementOpen()).isFalse();
     assertThat(markCount(order)).isZero();
     assertThat(fingerprints("changed") - changedBefore).isEqualTo(1.0d);
@@ -209,7 +210,7 @@ class JobOrderFingerprintWorkerIntegrationTest {
 
       drain(order);
       Stored beforeCommit = Objects.requireNonNull(stored(order));
-      assertThat(beforeCommit.fingerprint()).isEqualTo(JobOrderFingerprints.of(readOf(order)));
+      assertThat(beforeCommit.fingerprint()).isEqualTo(CanonicalDigest.of(readOf(order)));
       long logged = changes.position();
 
       racing.commit();
@@ -219,7 +220,7 @@ class JobOrderFingerprintWorkerIntegrationTest {
       Stored afterCommit = Objects.requireNonNull(stored(order));
       assertThat(afterCommit.fingerprint())
           .isNotEqualTo(beforeCommit.fingerprint())
-          .isEqualTo(JobOrderFingerprints.of(readOf(order)));
+          .isEqualTo(CanonicalDigest.of(readOf(order)));
       assertThat(changes.unitsAnnounced(order, logged))
           .containsExactlyInAnyOrder(responsible, requester);
     }

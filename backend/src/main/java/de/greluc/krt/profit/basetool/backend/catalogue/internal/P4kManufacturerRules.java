@@ -43,6 +43,7 @@ final class P4kManufacturerRules implements P4kMatchRules<Manufacturer> {
   @NotNull private final P4kManufacturerFamilies families;
   @NotNull private final Function<UUID, Optional<Manufacturer>> byP4kUuid;
   @NotNull private final Function<Manufacturer, UUID> p4kUuid;
+  @NotNull private final Function<Manufacturer, String> name;
   @NotNull private final Set<UUID> held;
 
   /**
@@ -52,15 +53,18 @@ final class P4kManufacturerRules implements P4kMatchRules<Manufacturer> {
    * @param rows the stored manufacturers
    * @param byP4kUuid finds the stored manufacturer holding a P4K GUID
    * @param p4kUuid reads the P4K GUID a manufacturer holds within the run
+   * @param name reads the name a manufacturer holds within the run
    */
   P4kManufacturerRules(
       @NotNull P4kManufacturerFamilies families,
       @NotNull Collection<Manufacturer> rows,
       @NotNull Function<UUID, Optional<Manufacturer>> byP4kUuid,
-      @NotNull Function<Manufacturer, UUID> p4kUuid) {
+      @NotNull Function<Manufacturer, UUID> p4kUuid,
+      @NotNull Function<Manufacturer, String> name) {
     this.families = families;
     this.byP4kUuid = byP4kUuid;
     this.p4kUuid = p4kUuid;
+    this.name = name;
     Set<UUID> guids = new HashSet<>();
     rows.forEach(row -> {
       if (row.getP4kUuid() != null) {
@@ -91,7 +95,7 @@ final class P4kManufacturerRules implements P4kMatchRules<Manufacturer> {
         || brand == null
         || held.contains(lender)
         || !P4kManufacturerFamilies.fold(brand.nameEn())
-            .equals(P4kManufacturerFamilies.fold(row.getName()))) {
+            .equals(P4kManufacturerFamilies.fold(name.apply(row)))) {
       return null;
     }
     return lender;

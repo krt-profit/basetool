@@ -107,7 +107,12 @@ public class P4kCommodityReconciler {
     List<Material> stored = retireLeftovers(materialRepository.findAll(), catalogue, join, context);
     Function<Material, UUID> p4kUuid = context.p4kUuids(P4kKind.COMMODITY);
     P4kRowIndex<Material> materials =
-        new P4kRowIndex<>(stored, p4kUuid, Material::getScwikiUuid, _ -> null, Material::getName);
+        new P4kRowIndex<>(
+            stored,
+            p4kUuid,
+            Material::getScwikiUuid,
+            _ -> null,
+            context.keys(P4kKind.COMMODITY, P4kRowKey.NAME, Material::getName));
     context.indexCommodityRows(materials);
     Map<P4kCommodityDto, Reconciled> rows =
         match(
@@ -341,13 +346,14 @@ public class P4kCommodityReconciler {
       @NotNull UUID guid,
       @NotNull P4kImportContext context) {
     String name = commodity.displayName();
-    if (name != null && !name.equals(row.getName())) {
+    if (name != null
+        && !name.equals(context.key(P4kKind.COMMODITY, row, P4kRowKey.NAME, Material::getName))) {
       if (nameHeldElsewhere(name, row, context)) {
         context
             .getReport()
             .review(P4kKind.COMMODITY, commodity, guid, P4kReviewReason.GUID_CONFLICT, row.getId());
       } else {
-        writer.lead("name", row.getName(), name, row::setName, Function.identity());
+        writer.leadKey(P4kRowKey.NAME, "name", row, Material::getName, name, row::setName);
       }
     }
     MaterialCategory group = context.resourceGroup(commodity.typeGuid());

@@ -39,9 +39,10 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A preview reports the rows its APPLY writes when a record finds a stored row without a P4K GUID
- * that an earlier record of the same run matched: the preview sees that row under the GUID the run
- * gave it, as the APPLY does (REQ-P4K-007, REQ-P4K-050, REQ-P4K-054).
+ * A preview reports the rows its APPLY writes when a record depends on what an earlier record of
+ * the same run did: it sees a stored row without a P4K GUID under the GUID the run gave it, and it
+ * resolves the manufacturer an earlier seed creates, as the APPLY does (REQ-P4K-007, REQ-P4K-021,
+ * REQ-P4K-050, REQ-P4K-054).
  */
 @SpringBootTest
 @Transactional
@@ -57,14 +58,34 @@ class P4kPreviewRunGuidImportTest {
   private static final String EDITION_CLASS = "TEST_PreviewRunGuid_Edition";
   private static final String SHIP_NAME = "Preview Run Guid Ship";
 
-  /**
-   * The fixture's Aegis Dynamics, which {@link #BASE} names; stored up front, so the APPLY does not
-   * create the brand a preview cannot resolve.
-   */
+  /** The fixture's Aegis Dynamics, which {@link #BASE} and {@link #AEGIS_COOLER} name. */
   private static final UUID AEGS = UUID.fromString("cf4a74bf-eb2c-462a-9b78-f7f2724c31d2");
 
   /** The English name the test gives the fixture's shield before copying it. */
   private static final String SHIELD_NAME = "Preview Run Guid Shield";
+
+  private static final String AEGS_CLASS = "AEGS";
+  private static final String AEGS_NAME = "Aegis Dynamics";
+
+  /** The fixture's Anvil Aerospace, which no record these runs seed names, so none creates it. */
+  private static final UUID ANVL = UUID.fromString("b922abdb-0634-4358-9eee-60118f3cf3a7");
+
+  /** A ship name led by the Aegis brand (REQ-P4K-059). */
+  private static final String AEGIS_SHIP_NAME = "Aegis Preview Seeded Brand";
+
+  /**
+   * The fixture's Aegis cooler, a player item no row holds; it is reconciled before the ships, so
+   * its seed creates Aegis Dynamics when no row holds the brand.
+   */
+  private static final UUID AEGIS_COOLER = UUID.fromString("4ec3037b-4b6f-4837-b00d-cd9b4836a82a");
+
+  /** A second Aegis cooler the test adds after {@link #AEGIS_COOLER}, under its own name. */
+  private static final UUID COOLER_PROBE = UUID.fromString("0f000000-0000-4000-8000-0000000c0de1");
+
+  private static final String COOLER_PROBE_CLASS = "TEST_PreviewSeededBrand_Cooler";
+  private static final String COOLER_PROBE_NAME = "Preview Seeded Brand Cooler";
+
+  private static final String MANUFACTURER_COLUMN = "manufacturer_id";
 
   /** A copy of the fixture's shield the test adds: same name, type, sub-type and size. */
   private static final UUID SHIELD_COPY = UUID.fromString("0f000000-0000-4000-8000-00000005c1d1");
@@ -88,7 +109,7 @@ class P4kPreviewRunGuidImportTest {
   @Test
   void aPreviewCoversAnEditionByTheRowItsBaseMatched_asTheApplyDoes() {
     Manufacturer aegis = new Manufacturer();
-    aegis.setName("Aegis Dynamics");
+    aegis.setName(AEGS_NAME);
     aegis.setAbbreviation("AEG");
     aegis.setP4kUuid(AEGS);
     manufacturers.saveAndFlush(aegis);
@@ -118,22 +139,90 @@ class P4kPreviewRunGuidImportTest {
         P4kTestCatalogues.bytes(root), P4kKind.ITEM, "COVERED " + SHIELD_COPY_CLASS);
   }
 
+  @Test
+  void aPreviewLeadsTheBrandAnItemSeedCreatesOntoAMatchedShip_asTheApplyDoes() {
+    ShipType row = new ShipType();
+    row.setName(SHIP_NAME);
+    row.setClassName(BASE_CLASS);
+    row.setSourceSystems(GameItemSourceSystem.BOTH);
+    ships.saveAndFlush(row);
+    byte[] catalogue =
+        P4kTestCatalogues.bytes(
+            P4kTestCatalogues.withEdition(BASE, BASE_CLASS, EDITION, EDITION_CLASS, SHIP_NAME));
+
+    assertSeedResolves(catalogue, P4kKind.SHIP, BASE_CLASS);
+  }
+
+  @Test
+  void aPreviewLeadsTheBrandAShipNameBeginsWith_whenAnItemSeedCreatesIt_asTheApplyDoes() {
+    ShipType row = new ShipType();
+    row.setName(AEGIS_SHIP_NAME);
+    row.setClassName(BASE_CLASS);
+    row.setSourceSystems(GameItemSourceSystem.BOTH);
+    ships.saveAndFlush(row);
+    ObjectNode root =
+        P4kTestCatalogues.withEdition(BASE, BASE_CLASS, EDITION, EDITION_CLASS, AEGIS_SHIP_NAME);
+    P4kReducedRecords.shipManufacturer(root, BASE, ANVL);
+
+    assertSeedResolves(P4kTestCatalogues.bytes(root), P4kKind.SHIP, BASE_CLASS);
+  }
+
+  @Test
+  void aPreviewLeadsTheBrandAnEarlierSeedCreatesOntoAMatchedItem_asTheApplyDoes() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.copyItem(root, AEGIS_COOLER, COOLER_PROBE, COOLER_PROBE_CLASS);
+    P4kReducedRecords.itemName(root, COOLER_PROBE, COOLER_PROBE_NAME);
+    GameItem row = new GameItem();
+    row.setName(COOLER_PROBE_NAME);
+    row.setClassName(COOLER_PROBE_CLASS);
+    items.saveAndFlush(row);
+
+    assertSeedResolves(P4kTestCatalogues.bytes(root), P4kKind.ITEM, COOLER_PROBE_CLASS);
+  }
+
   /**
-   * Previews a catalogue, then applies it with "create new items and ships", which a preview
-   * counts, and asserts both report the same rows of a kind.
+   * Asserts that a run seeds Aegis Dynamics and that its preview, like its APPLY, leads the new
+   * brand onto a matched row of a later record.
    *
    * @param catalogue the catalogue
-   * @param kind the kind compared
-   * @param expected a row the preview must report
+   * @param kind the matched row's kind
+   * @param className the matched record's class name
    */
-  private void assertPreviewAgrees(byte[] catalogue, P4kKind kind, String expected) {
-    List<String> previewed = P4kImportRuns.lines(runs.previewWithReport(catalogue).changes(), kind);
-    List<String> applied =
-        P4kImportRuns.lines(
-            P4kImportRuns.report(changes, runs.apply(catalogue, true).runId()), kind);
+  private void assertSeedResolves(byte[] catalogue, P4kKind kind, String className) {
+    List<P4kImportChange> previewed =
+        assertPreviewAgrees(catalogue, kind, "CHANGED " + className + " " + MANUFACTURER_COLUMN);
 
-    assertThat(previewed).contains(expected);
-    assertThat(applied).containsExactlyInAnyOrderElementsOf(previewed);
+    assertThat(P4kImportRuns.lines(previewed, P4kKind.MANUFACTURER))
+        .contains("ADDED " + AEGS_CLASS);
+    assertThat(previewed)
+        .filteredOn(change -> className.equals(change.getClassName()))
+        .filteredOn(change -> MANUFACTURER_COLUMN.equals(change.getFieldName()))
+        .extracting(P4kImportChange::getNewValue)
+        .containsExactly(AEGS_NAME);
+  }
+
+  /**
+   * Previews a catalogue, then applies it with "create new items and ships", which a preview
+   * counts, and asserts both report the same rows of a kind and of the manufacturers.
+   *
+   * @param catalogue the catalogue
+   * @param kind the kind compared besides the manufacturers
+   * @param expected a row of the kind the preview must report
+   * @return the preview's report rows
+   */
+  private List<P4kImportChange> assertPreviewAgrees(
+      byte[] catalogue, P4kKind kind, String expected) {
+    List<P4kImportChange> previewed = runs.previewWithReport(catalogue).changes();
+    List<P4kImportChange> applied =
+        P4kImportRuns.report(changes, runs.apply(catalogue, true).runId());
+
+    assertThat(P4kImportRuns.lines(previewed, kind)).contains(expected);
+    for (P4kKind compared : List.of(kind, P4kKind.MANUFACTURER)) {
+      assertThat(P4kImportRuns.lines(applied, compared))
+          .as("%s rows", compared)
+          .containsExactlyInAnyOrderElementsOf(P4kImportRuns.lines(previewed, compared));
+    }
+    return previewed;
   }
 
   /**
