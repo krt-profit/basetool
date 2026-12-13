@@ -56,9 +56,9 @@ Every PDF the backend renders is opened through `KrtPdfDocuments` (REQ-API-029) 
 - the catalog holds the language `/Lang (de)`, an sRGB output intent (`/GTS_PDFA1`) for the
   DeviceRGB colours and the logo, and `DisplayDocTitle`, so a viewer shows the title;
 - every font is embedded — the text, spacers included, is set in the bundled Lato;
-- the `Info` dictionary holds only `ModDate`, written in the PDF 2.0 date form `D:YYYYMMDDHHmmSSZ`,
-  beside a catalog `PieceInfo` entry with the same date (ADR-0409: OpenPDF always writes an
-  `Info` dictionary, and PDF/A-4 6.1.3 admits one only in this form).
+- the trailer carries no `Info` dictionary and the catalog no `PieceInfo`: the file is written in
+  OpenPDF's PDF/A-4 mode, which keeps the document properties in the XMP packet only (ADR-0409
+  Amendment 1).
 
 The document title is the heading of its first page; metadata and heading cannot drift apart.
 
@@ -78,10 +78,10 @@ renders with a fixed clock and its assertions cannot depend on the time of day i
   report and its preview, the item handover delivery note and the data-export PDF.
 - [x] The same validator rejects a plain OpenPDF file for the `Info`, XMP, font and colour-space
   rules, so a green run means the rules were checked.
-- [x] The header, the `Info` dictionary, the XMP packet, the catalog entries and the embedded
-  fonts are asserted directly.
-- [x] The footer line, the `Info` modification date and the XMP dates carry the clock's instant,
-  the footer in UTC whatever zone the clock has; report tests render through
+- [x] The header, the missing `Info` dictionary and `PieceInfo`, the XMP packet, the catalog
+  entries and the embedded fonts are asserted directly.
+- [x] The footer line and the XMP dates carry the clock's instant, the footer in UTC whatever
+  zone the clock has; report tests render through
   `support.BackendPdfDocuments` with a fixed clock.
 
 **Enforced by:** `PdfConformanceProfileTest`, `TaggedKrtPdfDocumentsTest`, `AuditLogPdfFormatTest`,
@@ -115,6 +115,8 @@ so no content can bypass the tagging.
 - Content elements are written as soon as they are complete, so a table of any length keeps one
   row's elements in memory, plus one object reference per tagged cell for the parent tree OpenPDF
   writes at close; the 100 000-row audit log (REQ-AUDIT-001) stays renderable.
+- The file is written in OpenPDF's PDF/UA-2 mode, which refuses to close it without a title or a
+  language (ADR-0410 Amendment 1).
 - The XMP packet declares PDF/UA-2 (`pdfuaid:part = 2`, `pdfuaid:rev = 2024`) and carries a
   `pdfd:declarations` bag (namespace `http://pdfa.org/declarations/`) with
   `http://pdfa.org/declarations/wtpdf#accessibility1.0` and `…#reuse1.0`, each with

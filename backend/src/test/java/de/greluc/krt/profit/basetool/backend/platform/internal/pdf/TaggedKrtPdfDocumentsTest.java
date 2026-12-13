@@ -32,7 +32,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.openpdf.text.pdf.PdfName;
 import org.openpdf.text.pdf.PdfReader;
 
 /**
@@ -72,11 +71,11 @@ class TaggedKrtPdfDocumentsTest {
   void everyDateOfTheFileIsTheClockInstant() throws IOException {
     PdfReader reader = new PdfReader(pdf);
     try {
-      assertThat(reader.getTrailer().getAsDict(PdfName.INFO).getAsString(PdfName.MODDATE))
-          .hasToString("D:20301231235930Z");
       assertThat(new String(reader.getMetadata(), StandardCharsets.UTF_8))
           .contains("<xmp:CreateDate>2030-12-31T23:59:30Z</xmp:CreateDate>")
-          .contains("<xmp:ModifyDate>2030-12-31T23:59:30Z</xmp:ModifyDate>");
+          .contains("<xmp:ModifyDate>2030-12-31T23:59:30Z</xmp:ModifyDate>")
+          .contains("<xmp:MetadataDate>2030-12-31T23:59:30Z</xmp:MetadataDate>")
+          .contains("<pdfd:claimDate>2030-12-31</pdfd:claimDate>");
     } finally {
       reader.close();
     }
