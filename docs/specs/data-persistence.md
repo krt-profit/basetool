@@ -371,6 +371,18 @@ written reason; it is empty.
 uncovered foreign key, its canary proves it reads the schema (more than a hundred foreign keys,
 `ship.owner_id` among them), and one `V245` index per shape is pinned by name and definition.
 
+**A query must keep the index usable.** An index the query shape keeps the planner from using is as
+much a defect as a missing one. The alias-resolving batch lookups of the catalogue
+(`GameItemIdentityReferencesImpl`, `MaterialIdentityReferencesImpl`,
+`ShipTypeIdentityReferencesImpl`) take the requested ids and the redirect targets as one
+`IN (… UNION …)` over the primary key. An `OR` between a plain `IN` and a sub-select scans the
+whole table.
+
+**Acceptance** (`IdentityReferencesPrimaryKeyLookupTest`): with sequential scans disabled, each
+batch lookup and each single-id lookup of a game item or ship type scans the entity's and the
+redirect table's primary keys. It reads at most two rows of either table per requested id from the
+heap and every index together. It still resolves a retired id to its survivor.
+
 ### REQ-DATA-007 — Slow-changing global catalogues are served from the frontend per-domain caches
 
 A backend list that is **global** (no per-principal variance) and **slow-changing** is fetched through
