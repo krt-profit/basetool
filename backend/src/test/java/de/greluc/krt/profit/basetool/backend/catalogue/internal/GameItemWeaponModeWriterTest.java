@@ -29,6 +29,7 @@ import static org.mockito.Mockito.verifyNoMoreInteractions;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
@@ -43,10 +44,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * {@link GameItemWeaponModeWriter}: the catalogue's entries replace the stored ones position by
- * position (REQ-P4K-030, ADR-0449).
+ * position, each with the origin of the item's stats (REQ-P4K-030, REQ-P4K-085, ADR-0449).
  */
 @ExtendWith(MockitoExtension.class)
 class GameItemWeaponModeWriterTest {
+
+  private static final P4kValueOrigin ORIGIN = P4kValueOrigin.UNENCRYPTED;
 
   private static final FireMode PLASMA =
       new FireMode(0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 385.0);
@@ -80,12 +83,13 @@ class GameItemWeaponModeWriterTest {
     row.setPellets(mode.pellets());
     row.setDamagePerPellet(mode.damagePerPellet());
     row.setFireRate(mode.fireRate());
+    row.setP4kValueOrigin(ORIGIN);
     return row;
   }
 
   @Test
   void aNewWeapon_insertsEveryEntryInListOrder() {
-    boolean changed = writer.write(item, List.of(PLASMA, SLUG, CHARGED), List.of(), false);
+    boolean changed = writer.write(item, List.of(PLASMA, SLUG, CHARGED), ORIGIN, List.of(), false);
 
     assertThat(changed).isTrue();
     ArgumentCaptor<GameItemWeaponMode> saved = ArgumentCaptor.forClass(GameItemWeaponMode.class);
@@ -98,7 +102,8 @@ class GameItemWeaponModeWriterTest {
             GameItemWeaponMode::getAmmunitionRole,
             GameItemWeaponMode::getPellets,
             GameItemWeaponMode::getDamagePerPellet,
-            GameItemWeaponMode::getFireRate)
+            GameItemWeaponMode::getFireRate,
+            GameItemWeaponMode::getP4kValueOrigin)
         .containsExactly(
             tuple(
                 item,
@@ -107,7 +112,8 @@ class GameItemWeaponModeWriterTest {
                 WeaponAmmunitionRole.PRIMARY,
                 8,
                 5.75,
-                385.0),
+                385.0,
+                ORIGIN),
             tuple(
                 item,
                 1,
@@ -115,15 +121,16 @@ class GameItemWeaponModeWriterTest {
                 WeaponAmmunitionRole.SECONDARY,
                 1,
                 50.0,
-                200.0),
-            tuple(item, 2, WeaponFireModeKind.CHARGED, null, null, null, null));
+                200.0,
+                ORIGIN),
+            tuple(item, 2, WeaponFireModeKind.CHARGED, null, null, null, null, ORIGIN));
   }
 
   @Test
   void anUnchangedList_changesNothing() {
     List<GameItemWeaponMode> rows = List.of(stored(1, SLUG), stored(0, PLASMA));
 
-    boolean changed = writer.write(item, List.of(PLASMA, SLUG), rows, true);
+    boolean changed = writer.write(item, List.of(PLASMA, SLUG), ORIGIN, rows, true);
 
     assertThat(changed).isFalse();
     verifyNoInteractions(repository);
@@ -136,10 +143,23 @@ class GameItemWeaponModeWriterTest {
         new FireMode(
             0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 400.0);
 
-    boolean changed = writer.write(item, List.of(faster), List.of(plasma), false);
+    boolean changed = writer.write(item, List.of(faster), ORIGIN, List.of(plasma), false);
 
     assertThat(changed).isTrue();
     assertThat(plasma.getFireRate()).isEqualTo(400.0);
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  void aChangedOriginAlone_updatesTheEntryInPlace() {
+    GameItemWeaponMode plasma = stored(0, PLASMA);
+
+    boolean changed =
+        writer.write(item, List.of(PLASMA), P4kValueOrigin.ENCRYPTED, List.of(plasma), false);
+
+    assertThat(changed).isTrue();
+    assertThat(plasma.getP4kValueOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(plasma.getFireRate()).isEqualTo(385.0);
     verifyNoInteractions(repository);
   }
 
@@ -148,7 +168,7 @@ class GameItemWeaponModeWriterTest {
     GameItemWeaponMode plasma = stored(0, PLASMA);
     GameItemWeaponMode slug = stored(1, SLUG);
 
-    boolean changed = writer.write(item, List.of(PLASMA), List.of(slug, plasma), false);
+    boolean changed = writer.write(item, List.of(PLASMA), ORIGIN, List.of(slug, plasma), false);
 
     assertThat(changed).isTrue();
     verify(repository).delete(slug);
@@ -159,10 +179,10 @@ class GameItemWeaponModeWriterTest {
   void anEmptyList_removesTheStoredEntriesOnlyWhenTheItemsAreComplete() {
     GameItemWeaponMode plasma = stored(0, PLASMA);
 
-    assertThat(writer.write(item, List.of(), List.of(plasma), false)).isFalse();
+    assertThat(writer.write(item, List.of(), ORIGIN, List.of(plasma), false)).isFalse();
     verifyNoInteractions(repository);
 
-    assertThat(writer.write(item, List.of(), List.of(plasma), true)).isTrue();
+    assertThat(writer.write(item, List.of(), ORIGIN, List.of(plasma), true)).isTrue();
     verify(repository).delete(plasma);
   }
 }

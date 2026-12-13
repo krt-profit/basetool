@@ -81,7 +81,7 @@ class ItemReconciliationIntegrationTest {
   }
 
   @Test
-  void theRetiredItemsFireModes_moveToASurvivorWithoutAny_andAreArchived() {
+  void theRetiredItemsFireModes_moveToASurvivorWithoutAny_withTheirOrigin_andAreArchived() {
     Pair pair = pair();
     UUID first = mode(pair.retired(), 0, 385);
     UUID second = mode(pair.retired(), 1, 200);
@@ -96,6 +96,12 @@ class ItemReconciliationIntegrationTest {
                 UUID.class,
                 pair.canonical()))
         .containsExactly(first, second);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT p4k_value_origin FROM game_item_weapon_mode WHERE game_item_id = ?",
+                String.class,
+                pair.canonical()))
+        .containsOnly("UNENCRYPTED");
     JsonNode archive = archive(pair.retired());
     assertThat(archive.path("retiredWeaponModes")).hasSize(2);
     assertThat(archive.path("retiredWeaponModes").get(0).path("fire_rate").asDouble())
@@ -817,8 +823,8 @@ class ItemReconciliationIntegrationTest {
   private UUID mode(UUID item, int position, double fireRate) {
     return insert(
         "INSERT INTO game_item_weapon_mode (id, game_item_id, position, mode_index, mode_kind,"
-            + " ammunition_role, pellets, damage_per_pellet, fire_rate)"
-            + " VALUES (?, ?, ?, 0, 'CONDITIONAL', 'PRIMARY', 1, 50, ?)",
+            + " ammunition_role, pellets, damage_per_pellet, fire_rate, p4k_value_origin)"
+            + " VALUES (?, ?, ?, 0, 'CONDITIONAL', 'PRIMARY', 1, 50, ?, 'UNENCRYPTED')",
         item,
         position,
         fireRate);

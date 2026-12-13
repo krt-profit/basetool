@@ -94,4 +94,9 @@ public class GameItemWeaponMode extends AbstractEntity<UUID> {
   @Nullable
   @Column(name = "fire_rate")
   private Double fireRate;
+
+  /** The origin of the entry's values, that of the item's stats (REQ-P4K-085). */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "p4k_value_origin", nullable = false, length = 16)
+  private P4kValueOrigin p4kValueOrigin;
 }

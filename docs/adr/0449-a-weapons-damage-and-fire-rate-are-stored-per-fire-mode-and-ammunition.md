@@ -5,8 +5,8 @@
 - **Deciders:** Repository owner (@greluc) — asked for the values per fire mode and ammunition
   (#4005); chose one entry per mode even where the catalogue states no value, the single value as
   the fallback beside the list, and the backend and the display as two changes
-- **Related:** REQ-P4K-030 · REQ-OBS-023 · REQ-INV-069 · ADR-0342 · ADR-0446
-  ([`p4k-catalogue.md`](../specs/p4k-catalogue.md))
+- **Related:** REQ-P4K-030 · REQ-P4K-085 ([`p4k-catalogue.md`](../specs/p4k-catalogue.md)) ·
+  REQ-OBS-023 · REQ-INV-069 · ADR-0342 · ADR-0446 · ADR-0448
 
 ## Context
 
@@ -35,7 +35,9 @@ a primary or secondary role. A charged root's children describe the uncharged sh
    with its list position, the mode's slot (`mode_index`) and kind (`WeaponFireModeKind`), the
    ammunition's role (`WeaponAmmunitionRole`, or none), the projectiles per discharge, the damage of
    one projectile and the discharges per minute. A value is `NULL` where the catalogue states none.
-   Only the P4K import writes it; the SC Wiki states no values per mode.
+   Only the P4K import writes it; the SC Wiki states no values per mode. Every entry carries the
+   origin of the weapon's stats (`p4k_value_origin`, REQ-P4K-085, ADR-0448), which covers every
+   row the entries are built from.
 2. **The entries of a mode** (`P4kReducedWeaponModes`): the mode's `nominalBullet` rows are grouped
    by ammunition, the primary first, then the secondary, then one without a role. Identical rows of
    one ammunition are one entry; in a parallel mode they fire together, so their projectiles add up.

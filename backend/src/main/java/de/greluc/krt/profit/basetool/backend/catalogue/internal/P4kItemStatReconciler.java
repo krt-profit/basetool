@@ -43,6 +43,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -96,36 +97,39 @@ public class P4kItemStatReconciler {
         continue;
       }
       P4kItemStats stats = item.stats();
+      P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
       Map<BlueprintStatProperty, Double> values = P4kItemStatExtractor.extract(stats);
       Set<BlueprintStatProperty> unstated = P4kItemStatExtractor.unstated(stats);
       List<GameItemStat> current = storedOf(stored, row);
       if (!values.isEmpty() || !current.isEmpty()) {
-        P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
         statWriter.writeP4k(row, values, origin, unstated, current, removeMissing);
       }
-      writeFireModes(row, item, storedOf(storedModes, row), removeMissing);
+      writeFireModes(row, stats, origin, storedOf(storedModes, row), removeMissing);
     }
   }
 
   /**
-   * Writes a weapon's fire modes unless its stats leave them unstated.
+   * Writes a weapon's fire modes with the origin of its stats, unless the stats leave them
+   * unstated.
    *
    * @param row the item's row
-   * @param item the catalogue item
+   * @param stats the item's stats, or {@code null} when the catalogue states none
+   * @param origin the origin of the stats (REQ-P4K-085)
    * @param current the row's stored fire modes
    * @param removeMissing whether the catalogue's items are complete
    */
   private void writeFireModes(
       @NotNull GameItem row,
-      @NotNull P4kItemDto item,
+      @Nullable P4kItemStats stats,
+      @NotNull P4kValueOrigin origin,
       @NotNull List<GameItemWeaponMode> current,
       boolean removeMissing) {
-    if (P4kItemStatExtractor.fireModesUnstated(item.stats())) {
+    if (P4kItemStatExtractor.fireModesUnstated(stats)) {
       return;
     }
-    List<P4kItemStats.FireMode> modes = P4kItemStatExtractor.fireModes(item.stats());
+    List<P4kItemStats.FireMode> modes = P4kItemStatExtractor.fireModes(stats);
     if (!modes.isEmpty() || !current.isEmpty()) {
-      weaponModeWriter.write(row, modes, current, removeMissing);
+      weaponModeWriter.write(row, modes, origin, current, removeMissing);
     }
   }
 

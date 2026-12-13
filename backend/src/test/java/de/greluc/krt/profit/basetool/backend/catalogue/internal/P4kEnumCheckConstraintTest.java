@@ -80,7 +80,8 @@ class P4kEnumCheckConstraintTest {
           "p4k_review_case.resolution",
           "ship_type.vehicle_kind",
           "game_item_weapon_mode.mode_kind",
-          "game_item_weapon_mode.ammunition_role");
+          "game_item_weapon_mode.ammunition_role",
+          "game_item_weapon_mode.p4k_value_origin");
 
   /**
    * The definitions of the single-column check constraints on one column; a multi-column check such

@@ -19,6 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.ENCRYPTED;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole.PRIMARY;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.CHARGED;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.RAPID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -28,8 +33,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
@@ -43,7 +46,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * An APPLY stores a weapon's base values per fire mode and ammunition, keeps them while the
  * catalogue leaves the weapon's ammunition unstated, and removes a list the weapon no longer
- * carries only from a complete catalogue (REQ-P4K-030, ADR-0449).
+ * carries only from a complete catalogue; every entry takes the origin of the weapon's stats
+ * (REQ-P4K-030, REQ-P4K-085, ADR-0449).
  */
 @SpringBootTest
 @Transactional
@@ -60,6 +64,9 @@ class P4kWeaponModeImportTest {
 
   /** The key field of the weapon datasets. */
   private static final String OWNER = "ownerGuid";
+
+  /** The marker p4kx sets on a cell read from an encrypted archive entry. */
+  private static final String MARKER = "containsEncryptedSource";
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -88,10 +95,24 @@ class P4kWeaponModeImportTest {
             GameItemWeaponMode::getAmmunitionRole,
             GameItemWeaponMode::getPellets,
             GameItemWeaponMode::getDamagePerPellet,
-            GameItemWeaponMode::getFireRate)
+            GameItemWeaponMode::getFireRate,
+            GameItemWeaponMode::getP4kValueOrigin)
         .containsExactly(
-            tuple(0, 0, WeaponFireModeKind.RAPID, WeaponAmmunitionRole.PRIMARY, 1, 13.0, 800.0),
-            tuple(1, 1, WeaponFireModeKind.CHARGED, null, null, null, null));
+            tuple(0, 0, RAPID, PRIMARY, 1, 13.0, 800.0, UNENCRYPTED),
+            tuple(1, 1, CHARGED, null, null, null, null, UNENCRYPTED));
+  }
+
+  @Test
+  void aCellP4kxMarksEncrypted_storesEveryModeOfTheWeaponAsEncrypted() {
+    GameItem smg = item();
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode base = P4kReducedRecords.row(root, COMBAT_BASES, OWNER, SMG.toString());
+    ((ObjectNode) base.get("model").get("value").get("values").get("fireRateRpm"))
+        .put(MARKER, true);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(modes(smg)).hasSize(2).allMatch(mode -> mode.getP4kValueOrigin() == ENCRYPTED);
   }
 
   @Test

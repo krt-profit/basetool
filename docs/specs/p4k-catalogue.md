@@ -263,6 +263,9 @@ An APPLY stores the origins of the item, blueprint stat and manufacturer values 
 - **Blueprint stat base values** keep the origin of the item's stats in
   `game_item_stat.p4k_value_origin`. Only a P4K value has one (a database check); an SC Wiki value
   has none, and an item merge that moves a P4K value onto the survivor moves its origin with it.
+- **A weapon's entries per fire mode and ammunition** (REQ-P4K-030) keep the same origin in
+  `game_item_weapon_mode.p4k_value_origin`; only the P4K import writes them, so every entry has
+  one, and an item merge that moves the entries moves their origin with them.
 
 A preview stores no origin. Ships, loadouts, an item's default mounts, the starmap with its storage
 registrations, shops, commodities, blueprints and the other kinds store none yet; a value without
@@ -278,16 +281,19 @@ a stored origin counts as `ENCRYPTED`.
   `ENCRYPTED`.
 - [x] An APPLY attests every listed column of a matched item and manufacturer and stores the
   origin on each P4K stat value; a value marked encrypted is stored as `ENCRYPTED`.
+- [x] An APPLY stores the origin of the weapon's stats on each fire-mode entry; a combat-base
+  cell marked encrypted stores every entry of the weapon as `ENCRYPTED`.
 - [x] A name and a mass another writer stores have no origin; the next APPLY leads them back and
   attests them again.
 - [x] A preview stores no origin.
 
 **Enforced by:** `P4kValueOriginsTest`, `P4kReducedCellsTest`, `P4kValueOriginReaderTest`,
-`P4kValueOriginImportTest`, `GameItemStatWriterTest` · **Code:** `P4kValueOrigin`,
-`P4kValueOrigins`, `P4kSourced`, `P4kReducedCells`, `P4kItemReconciler`,
-`P4kManufacturerReconciler`, `GameItemStatWriter` · **ADR:**
+`P4kValueOriginImportTest`, `GameItemStatWriterTest`, `P4kWeaponModeImportTest`,
+`GameItemWeaponModeWriterTest` · **Code:** `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`,
+`P4kReducedCells`, `P4kItemReconciler`, `P4kManufacturerReconciler`, `GameItemStatWriter`,
+`GameItemWeaponModeWriter` · **ADR:**
 [ADR-0448](../adr/0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md) ·
-**Issues:** #3098
+**Issues:** #3098, #4005
 
 ### REQ-P4K-004 — an APPLY never rolls the catalogue back to an older Build
 
@@ -1895,7 +1901,8 @@ column (`P4K`, `SCWIKI`):
   `game_item_weapon_mode` (ADR-0449), written by the P4K import only, from
   `projections.weaponCombatBases`: one entry per ammunition a mode fires, the primary first, with
   the mode's slot and kind, the ammunition's role, the projectiles per discharge, the damage of one
-  projectile (its stated damage types times the launcher multiplier) and the discharges per minute.
+  projectile (its stated damage types times the launcher multiplier), the discharges per minute
+  and the origin of the weapon's stats (REQ-P4K-085).
   A charged mode and a mode without a bullet model list one entry without values; a weapon none of
   whose modes states a value lists none. A weapon whose ammunition is unstated keeps its stored
   entries, and a list the weapon no longer carries is removed while `items` are `complete`.

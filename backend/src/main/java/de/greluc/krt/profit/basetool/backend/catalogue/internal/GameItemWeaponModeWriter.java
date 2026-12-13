@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import java.util.Comparator;
 import java.util.List;
@@ -44,11 +45,12 @@ public class GameItemWeaponModeWriter {
   private final GameItemWeaponModeRepository repository;
 
   /**
-   * Writes the catalogue's entries of a weapon, inside the caller's transaction. An empty list
-   * removes the stored entries only when {@code removeMissing} holds.
+   * Writes the catalogue's entries of a weapon with their origin, inside the caller's transaction.
+   * An empty list removes the stored entries only when {@code removeMissing} holds.
    *
    * @param item the persisted game item
    * @param modes the catalogue's entries in list order
+   * @param origin the origin of the item's stats, which every entry takes (REQ-P4K-085)
    * @param stored the item's stored entries, read by the caller
    * @param removeMissing whether the catalogue's items are complete, so a missing list is a fact
    * @return {@code true} when a row changed
@@ -57,6 +59,7 @@ public class GameItemWeaponModeWriter {
   public boolean write(
       @NotNull GameItem item,
       @NotNull List<P4kItemStats.FireMode> modes,
+      @NotNull P4kValueOrigin origin,
       @NotNull List<GameItemWeaponMode> stored,
       boolean removeMissing) {
     if (modes.isEmpty() && !removeMissing) {
@@ -68,11 +71,11 @@ public class GameItemWeaponModeWriter {
     for (int position = 0; position < modes.size(); position++) {
       P4kItemStats.FireMode mode = modes.get(position);
       if (position < current.size()) {
-        changed |= update(current.get(position), position, mode);
+        changed |= update(current.get(position), position, mode, origin);
       } else {
         GameItemWeaponMode row = new GameItemWeaponMode();
         row.setGameItem(item);
-        update(row, position, mode);
+        update(row, position, mode, origin);
         repository.save(row);
         changed = true;
       }
@@ -85,15 +88,19 @@ public class GameItemWeaponModeWriter {
   }
 
   /**
-   * Sets an entry's fields to the catalogue's values.
+   * Sets an entry's fields to the catalogue's values and their origin.
    *
    * @param row the entry
    * @param position the entry's place in the list
    * @param mode the catalogue's values
+   * @param origin the origin of the values
    * @return {@code true} when a field changed
    */
   private static boolean update(
-      @NotNull GameItemWeaponMode row, int position, @NotNull P4kItemStats.FireMode mode) {
+      @NotNull GameItemWeaponMode row,
+      int position,
+      @NotNull P4kItemStats.FireMode mode,
+      @NotNull P4kValueOrigin origin) {
     boolean same =
         row.getPosition() == position
             && row.getModeIndex() == mode.modeIndex()
@@ -101,7 +108,8 @@ public class GameItemWeaponModeWriter {
             && row.getAmmunitionRole() == mode.ammunitionRole()
             && Objects.equals(row.getPellets(), mode.pellets())
             && Objects.equals(row.getDamagePerPellet(), mode.damagePerPellet())
-            && Objects.equals(row.getFireRate(), mode.fireRate());
+            && Objects.equals(row.getFireRate(), mode.fireRate())
+            && row.getP4kValueOrigin() == origin;
     if (same) {
       return false;
     }
@@ -112,6 +120,7 @@ public class GameItemWeaponModeWriter {
     row.setPellets(mode.pellets());
     row.setDamagePerPellet(mode.damagePerPellet());
     row.setFireRate(mode.fireRate());
+    row.setP4kValueOrigin(origin);
     return true;
   }
 }
