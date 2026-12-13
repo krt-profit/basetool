@@ -134,8 +134,7 @@ public class AdminAuditLogPageController {
                   "CARTEL_APPROVAL_TIERS_SET",
                   "CARTEL_APPROVAL_TIERS_CLEARED",
                   "HANDLE_SNAPSHOTS_ANONYMISED",
-                  "NAME_RETENTION_APPLIED",
-                  "ERASURE_REGISTER_APPLIED")),
+                  "NAME_RETENTION_APPLIED")),
           Map.entry(
               "INVENTORY",
               List.of(

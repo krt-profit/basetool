@@ -570,7 +570,10 @@ in `AdminAuditLogPageController.EVENT_TYPES_BY_DOMAIN` and the `admin.audit.even
 bundles are the two mirror points, and `AdminAuditLogPageControllerTest` pins them
 by reading the `AuditEventDto.eventType` enum out of the committed `openapi.json` and asserting that
 **every** produced type is offered by one of the tabs *and* carries a label, and that every type a
-non-bank tab offers is still produced, so a removed type leaves the filter in the same change.
+non-bank tab offers is still produced, so a removed type leaves the filter in the same change. In the
+other direction it asserts that every type the bank tab offers is a `BankAuditEventDto.eventType`,
+and that every offered type of every tab has its label under that tab's prefix in the German and the
+English bundle, so no dropdown entry renders as an unresolved key.
 
 **Enforced by:** `AuditServiceTest`, `AuditQueryIntegrationTest`, `AuditAdminControllerSecurityTest`,
 `RoleServiceTest`, `AdminAuditLogPageControllerTest`,
