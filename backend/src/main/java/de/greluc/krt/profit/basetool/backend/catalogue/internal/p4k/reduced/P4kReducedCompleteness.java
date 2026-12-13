@@ -91,7 +91,8 @@ final class P4kReducedCompleteness {
               Set.of(P4kReducedBlueprints.CATEGORIES)),
           Map.entry(P4kCatalogue.PAINTS, Set.of(P4kReducedListings.PAINTS)),
           Map.entry(P4kCatalogue.RESOURCE_TYPES, Set.of(P4kReducedResources.TYPES)),
-          Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)));
+          Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
+          Map.entry(P4kCatalogue.STORAGE_REGISTRATIONS, Set.of(P4kReducedStorage.INVENTORIES)));
 
   /** Every dataset some kind is built from. */
   private static final Set<String> SOURCE_PATHS =

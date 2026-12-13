@@ -47,6 +47,7 @@ final class P4kReducedParts {
   private final P4kReducedShips ships = new P4kReducedShips();
   private final P4kReducedResources resources = new P4kReducedResources();
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
+  private final P4kReducedStorage storage = new P4kReducedStorage();
   private final P4kReducedBlueprints blueprints = new P4kReducedBlueprints();
   private final P4kReducedListings listings = new P4kReducedListings();
 
@@ -79,6 +80,8 @@ final class P4kReducedParts {
       resources.accept(path, row);
     } else if (P4kReducedStarmap.PATHS.contains(path)) {
       starmap.accept(path, row);
+    } else if (P4kReducedStorage.INVENTORIES.equals(path)) {
+      storage.accept(row);
     } else if (P4kReducedBlueprints.PATHS.contains(path)) {
       blueprints.accept(path, row);
     } else if (P4kReducedListings.PATHS.contains(path)) {
@@ -103,7 +106,7 @@ final class P4kReducedParts {
         ships.build(texts),
         resources.commodities(texts),
         blueprints.blueprints(texts),
-        starmap.build(texts),
+        starmap.build(texts, storage),
         listings.shops(),
         listings.storeSlugs(),
         listings.paints(),
@@ -126,6 +129,7 @@ final class P4kReducedParts {
     held.addAll(P4kReducedShips.PATHS);
     held.addAll(P4kReducedResources.PATHS);
     held.addAll(P4kReducedStarmap.PATHS);
+    held.add(P4kReducedStorage.INVENTORIES);
     held.addAll(P4kReducedBlueprints.PATHS);
     held.addAll(P4kReducedListings.PATHS);
     return Set.copyOf(held);

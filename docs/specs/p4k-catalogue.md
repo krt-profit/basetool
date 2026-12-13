@@ -204,6 +204,8 @@ record, apart from what the reduced catalogue states better:
   `@LOC_PLACEHOLDER`, and a blueprint category without one has none instead of an empty text.
 - **A stat the catalogue states it cannot give** is unstated, and the stored value stays
   (REQ-P4K-030).
+- **Starmap objects** carry the player storage the game registers for them; the version-2
+  catalogue states none (REQ-P4K-083).
 
 A kind of the reduced catalogue is `complete` (REQ-P4K-006) when the export is complete and every
 dataset the kind is built from is listed in `completeness` with the selection `all`; the loadouts
@@ -2487,6 +2489,43 @@ objects (`matched`, `enriched`, `created`) and the UEX rows left unlinked (`unma
 
 **Enforced by:** `P4kStarmapImportTest`, `GameTextClassificationTest` · **Code:**
 `P4kStarmapReconciler`, `StarmapObject` (V352) · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) · **Issues:** #2896, #3044
+
+### REQ-P4K-083 — a starmap object carries the player storage the game registers for it
+
+The reduced catalogue's `placements.locationInventories` lists the game's player storage: each
+`LandingZoneInventory` row names starmap objects in its slots (`locations`), each slot with the
+flags `visibleToPlayer`, `lawful` and `impoundLocation`, and redirects (`locationRedirects`), each
+naming an object whose storage another object (`inventoryLocation`) holds. The import mirrors this
+onto `starmap_object`: `storage_slots` (how many slots name the object, `NULL` for none), the three
+flags folded over its slots (`true` when a slot states `true`, `false` when every slot states
+`false`, else `NULL`), and `storage_inventory_id`, the object a redirect names for it. Of several
+redirects of one object, the first counts. A registration is data: it creates no storage place
+(REQ-P4K-036).
+
+The columns are written only when the catalogue states the registrations completely: the reduced
+catalogue's `storageRegistrations` completeness (`placements.locationInventories` with the
+selection `all`, REQ-P4K-082). Then an object the catalogue lists without a registration or a
+redirect has none, and a changed registration is one `CHANGED` report row `storage` (old and new
+as `slots=…, visibleToPlayer=…, lawful=…, impoundLocation=…`), a changed redirect one
+`storage_inventory_id` row naming the GUIDs. A version-2 catalogue, a restricted selection or an
+incomplete export leaves the columns as they are. The admin starmap page shows the registration in
+the column "P4K: Lager" of the object list: a chip for the registration, one for more than one slot,
+for storage hidden from players, for an impound and for an unlawful one, and the object whose
+storage the row uses.
+
+**Acceptance**
+
+- [x] An object two slots name stores one registration with its flags folded; an object a redirect
+  names stores the redirect's target.
+- [x] A later APPLY whose complete registrations omit the object clears both and reports each as a
+  `CHANGED` row.
+- [x] An APPLY of a version-2 catalogue or of a restricted selection keeps the stored registrations.
+- [x] The admin object list shows the registration and the redirect target by name.
+
+**Enforced by:** `P4kStorageRegistrationImportTest`, `P4kStorageRegistrationTest`,
+`P4kReducedCatalogueReaderTest`, `catalogue-admin.test.mjs` · **Code:** `P4kReducedStorage`,
+`P4kStorageRegistration`, `P4kStarmapReconciler`, `StarmapAdminService`, `StarmapObject` (V487) ·
+**Issues:** #4020
 
 ### REQ-P4K-035 — the UEX locations link to the starmap tree; ambiguity goes to review, manual links win
 

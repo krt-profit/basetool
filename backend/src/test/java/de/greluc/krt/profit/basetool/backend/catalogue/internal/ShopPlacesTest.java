@@ -51,7 +51,7 @@ class ShopPlacesTest {
 
   private static P4kStarmapObjectDto placedBy(UUID guid, String entityName) {
     return new P4kStarmapObjectDto(
-        guid.toString(), null, null, null, null, null, null, null, null, entityName);
+        guid.toString(), null, null, null, null, null, null, null, null, entityName, null, null);
   }
 
   @Test
