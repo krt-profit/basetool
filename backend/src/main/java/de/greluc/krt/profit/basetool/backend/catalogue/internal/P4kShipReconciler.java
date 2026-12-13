@@ -119,15 +119,20 @@ public class P4kShipReconciler {
     List<ShipType> all = withoutRows(found, twins.merge(twinRows, moves, context));
     List<ShipType> stored = withoutRows(all, repairRows);
     Function<ShipType, UUID> p4kUuid = context.p4kUuids(P4kKind.SHIP);
+    Function<ShipType, String> name = context.keys(P4kKind.SHIP, P4kRowKey.NAME, ShipType::getName);
     P4kRowIndex<ShipType> rows =
         new P4kRowIndex<>(
-            stored, p4kUuid, ShipType::getExternalUuid, ShipType::getClassName, ShipType::getName);
+            stored,
+            p4kUuid,
+            ShipType::getExternalUuid,
+            context.keys(P4kKind.SHIP, P4kRowKey.CLASS_NAME, ShipType::getClassName),
+            name);
     context.indexShipRows(rows);
     repairs.forEach(repair -> repair(repair, context));
     if (!repairRows.isEmpty()) {
       aliased.replaceAll((_, matches) -> withoutRows(matches, repairRows));
     }
-    P4kShipCoverage coverage = P4kShipCoverage.of(catalogue.ships(), p4kUuid);
+    P4kShipCoverage coverage = P4kShipCoverage.of(catalogue.ships(), p4kUuid, name);
     P4kRowMatcher<ShipType> matcher =
         new P4kRowMatcher<>(
             P4kKind.SHIP,

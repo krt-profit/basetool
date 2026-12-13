@@ -331,7 +331,11 @@ memory (`P4kRowIndex`), answering every step as its query on the rows' current v
 APPLY's length does not grow with one round trip per record. A preview writes no GUID, so every
 step of its match, the kinds' rules included, reads a row under the GUID the run gave it
 (`P4kImportContext.p4kUuid`): a later record finds, covers or passes over a row an earlier record
-matched exactly as in the APPLY, and the preview reports the same rows. A row that two P4K GUIDs
+matched exactly as in the APPLY, and the preview reports the same rows. A preview writes no class
+name or name either, so the class-name and name steps, the kinds' rules and a blueprint's output
+name read a row's class name (a blueprint's SC Wiki key) and name as the run led them
+(`P4kImportContext.key`): a later record finds, covers or passes over a row under the name an
+earlier record gave it, and leaves the name that row gave up free, as the APPLY does. A row that two P4K GUIDs
 would claim, or a P4K GUID that
 two rows would claim (also two catalogue records sharing a name), is not resolved by the import:
 the conflict goes to the review list (REQ-P4K-016) and the admin merges or splits; the import never
@@ -368,12 +372,17 @@ P4K-seeded item gains its Wiki UUID instead of a second row.
 - [x] A Wiki or UEX item sync of a P4K-seeded item's GUID writes onto that row and creates none.
 - [x] A preview covers a ship edition and an item copy by the stored row without a GUID that their
   base or item matched earlier in the run, as the APPLY does, and reports the same rows.
+- [x] A preview covers an item copy and a ship edition by the name their item or base takes
+  earlier in the run, finds a commodity row under the name it takes, leaves the name a renamed
+  manufacturer or a retired seeded ship gives up free, and reads a blueprint's output name off the
+  name its item takes, as the APPLY does, and reports the same rows.
 
 **Enforced by:** `P4kIdentityCleanupTest`, `V343MigrationTest`, `ItemReconciliationServiceTest`,
 `ScWikiItemSyncServiceBackfillTest`, `ScWikiItemSyncServiceClosureTest`, `UexItemSyncServiceTest`,
 `P4kMergeConflictRecorderTest`, `P4kRowIndexTest`, `P4kItemParticipationTest`,
-`P4kPreviewRunGuidImportTest` · **Code:** `P4kRowMatcher`, `P4kRowIndex`, `P4kImportContext`,
-`P4kItemParticipation`, `P4kMergeConflictRecorder` ·
+`P4kPreviewRunGuidImportTest`, `P4kPreviewLedKeysImportTest` · **Code:** `P4kRowMatcher`,
+`P4kRowIndex`, `P4kImportContext`, `P4kPreviewKeys`, `P4kRowWriter`, `P4kItemParticipation`,
+`P4kMergeConflictRecorder` ·
 **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #3029
 
 ## Matching and seeding

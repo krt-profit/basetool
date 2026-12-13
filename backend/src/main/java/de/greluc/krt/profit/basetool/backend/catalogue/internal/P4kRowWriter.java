@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.util.function.Consumer;
@@ -32,7 +33,8 @@ import org.jetbrains.annotations.Nullable;
  * Writes the catalogue's values onto one matched row and logs each written field as a {@code
  * CHANGED} report row (REQ-P4K-014): the old value is read before it is overwritten, and a game
  * text is logged by its column only, never by its value. A preview logs the same rows and writes
- * nothing.
+ * nothing; the run keeps the class names and names it would write ({@link #leadKey}, {@link
+ * #fillKey}), so its later match steps read them.
  */
 @RequiredArgsConstructor
 final class P4kRowWriter {
@@ -83,8 +85,33 @@ final class P4kRowWriter {
       @NotNull Consumer<V> setter,
       @NotNull Function<V, String> label) {
     if (P4kFields.fillIfNull(current, incoming, setter, context.isApply())) {
-      changed = true;
-      context.getReport().changed(kind, record, column, null, label.apply(incoming));
+      log(column, null, label.apply(incoming));
+    }
+  }
+
+  /**
+   * Fills a class name or name where the row holds none within the run, and records it as the run's
+   * key of the row ({@link P4kImportContext#writeKey}).
+   *
+   * @param key the key the column holds
+   * @param column the column written
+   * @param row the row
+   * @param stored reads the key off the row
+   * @param incoming the catalogue's value
+   * @param setter writes the value
+   * @param <T> the row type
+   */
+  <T extends P4kKeyedRow> void fillKey(
+      @NotNull P4kRowKey key,
+      @NotNull String column,
+      @NotNull T row,
+      @NotNull Function<T, String> stored,
+      @Nullable String incoming,
+      @NotNull Consumer<String> setter) {
+    if (P4kFields.fillIfNull(
+        context.key(kind, row, key, stored), incoming, setter, context.isApply())) {
+      log(column, null, incoming);
+      context.writeKey(kind, row, key, incoming);
     }
   }
 
@@ -102,8 +129,7 @@ final class P4kRowWriter {
       @Nullable String incoming,
       @NotNull Consumer<String> setter) {
     if (P4kFields.fillIfNull(current, incoming, setter, context.isApply())) {
-      changed = true;
-      context.getReport().changed(kind, record, column, null, null);
+      log(column, null, null);
     }
   }
 
@@ -121,8 +147,7 @@ final class P4kRowWriter {
       @Nullable String incoming,
       @NotNull Consumer<String> setter) {
     if (P4kFields.replaceIfPresent(current, incoming, setter, context.isApply())) {
-      changed = true;
-      context.getReport().changed(kind, record, column, null, null);
+      log(column, null, null);
     }
   }
 
@@ -136,10 +161,7 @@ final class P4kRowWriter {
   void nameKey(
       @Nullable String current, @Nullable String incoming, @NotNull Consumer<String> setter) {
     if (P4kFields.refreshNameKey(current, incoming, setter, context.isApply())) {
-      changed = true;
-      context
-          .getReport()
-          .changed(kind, record, "name_key", current, P4kFields.storedNameKey(incoming));
+      log("name_key", current, P4kFields.storedNameKey(incoming));
     }
   }
 
@@ -184,6 +206,33 @@ final class P4kRowWriter {
   }
 
   /**
+   * Writes a class name or name the catalogue leads, as {@link #lead(String, Object, Object,
+   * Consumer)} does on the row's value within the run, and records it as the run's key of the row
+   * ({@link P4kImportContext#writeKey}).
+   *
+   * @param key the key the column holds
+   * @param column the column written
+   * @param row the row
+   * @param stored reads the key off the row
+   * @param incoming the catalogue's value
+   * @param setter writes the value
+   * @param <T> the row type
+   */
+  <T extends P4kKeyedRow> void leadKey(
+      @NotNull P4kRowKey key,
+      @NotNull String column,
+      @NotNull T row,
+      @NotNull Function<T, String> stored,
+      @Nullable String incoming,
+      @NotNull Consumer<String> setter) {
+    String current = context.key(kind, row, key, stored);
+    if (P4kFields.leads(current, incoming)) {
+      write(column, current, incoming, setter, Function.identity());
+      context.writeKey(kind, row, key, incoming);
+    }
+  }
+
+  /**
    * Mirrors the catalogue's value into a column of the P4K's own, a {@code null} included.
    *
    * @param column the column written
@@ -221,14 +270,21 @@ final class P4kRowWriter {
     if (context.isApply()) {
       setter.accept(incoming);
     }
+    log(
+        column,
+        current == null ? null : label.apply(current),
+        incoming == null ? null : label.apply(incoming));
+  }
+
+  /**
+   * Marks the row changed and logs one written column as a {@code CHANGED} row.
+   *
+   * @param column the column written
+   * @param from the old value's label, or {@code null} when it is not logged
+   * @param to the new value's label, or {@code null} when it is not logged
+   */
+  private void log(@NotNull String column, @Nullable String from, @Nullable String to) {
     changed = true;
-    context
-        .getReport()
-        .changed(
-            kind,
-            record,
-            column,
-            current == null ? null : label.apply(current),
-            incoming == null ? null : label.apply(incoming));
+    context.getReport().changed(kind, record, column, from, to);
   }
 }

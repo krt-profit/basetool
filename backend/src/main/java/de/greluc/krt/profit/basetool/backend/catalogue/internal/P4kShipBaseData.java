@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipVehicleKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
@@ -93,12 +94,13 @@ class P4kShipBaseData {
       @NotNull P4kRowWriter writer,
       @NotNull P4kImportContext context) {
     leadName(row, ship, writer, context);
-    writer.lead(
+    writer.leadKey(
+        P4kRowKey.CLASS_NAME,
         P4kReportColumns.CLASS_NAME,
-        row.getClassName(),
+        row,
+        ShipType::getClassName,
         StringNormalization.blankToNull(ship.className()),
-        row::setClassName,
-        Function.identity());
+        row::setClassName);
     writer.lead(
         "manufacturer_id",
         row.getManufacturer(),
@@ -309,7 +311,8 @@ class P4kShipBaseData {
       @NotNull P4kRowWriter writer,
       @NotNull P4kImportContext context) {
     String name = StringNormalization.blankToNull(ship.nameEn());
-    if (name == null || name.strip().equals(row.getName())) {
+    String current = context.key(P4kKind.SHIP, row, P4kRowKey.NAME, ShipType::getName);
+    if (name == null || name.strip().equals(current)) {
       return;
     }
     String target = name.strip();
@@ -317,10 +320,10 @@ class P4kShipBaseData {
         context.shipRows().byName(target).stream()
             .anyMatch(other -> !other.getId().equals(row.getId()));
     if (held) {
-      disagreement(row, ship, context, P4kFields.disagreement("name", row.getName(), target));
+      disagreement(row, ship, context, P4kFields.disagreement("name", current, target));
       return;
     }
-    writer.lead("name", row.getName(), target, row::setName, Function.identity());
+    writer.leadKey(P4kRowKey.NAME, "name", row, ShipType::getName, target, row::setName);
   }
 
   /**
