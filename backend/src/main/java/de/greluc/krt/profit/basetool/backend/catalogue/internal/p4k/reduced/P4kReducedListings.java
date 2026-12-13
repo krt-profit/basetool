@@ -165,16 +165,17 @@ final class P4kReducedListings {
   private static P4kShopDto shop(@NotNull JsonNode row) {
     return new P4kShopDto(
         P4kReducedCells.text(row.get("key")),
-        P4kReducedCells.text(row.get("entityGuid")),
-        P4kReducedCells.text(row.get("system")),
-        P4kReducedCells.text(row.get("entityName")),
-        P4kReducedCells.text(row.get("registryName")),
-        P4kReducedCells.text(row.get("location")),
-        P4kReducedCells.link(row.get("starmapObjectGuid")),
-        P4kReducedCells.text(row.get("kind")),
-        P4kReducedCells.text(row.get("brand")),
-        P4kReducedCells.bool(row.get("commodityExchange")),
-        P4kReducedCells.text(row.get("inventory")),
+        P4kReducedCells.origin(row.get("key")),
+        P4kReducedCells.sourcedText(row.get("entityGuid")),
+        P4kReducedCells.sourcedText(row.get("system")),
+        P4kReducedCells.sourcedText(row.get("entityName")),
+        P4kReducedCells.sourcedText(row.get("registryName")),
+        P4kReducedCells.sourcedText(row.get("location")),
+        P4kReducedCells.sourcedLink(row.get("starmapObjectGuid")),
+        P4kReducedCells.sourcedText(row.get("kind")),
+        P4kReducedCells.sourcedText(row.get("brand")),
+        P4kReducedCells.sourcedBool(row.get("commodityExchange")),
+        P4kReducedCells.sourcedText(row.get("inventory")),
         P4kReducedCells.texts(row.get("itemGuids")),
         P4kReducedCells.texts(row.get("containers")));
   }

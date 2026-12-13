@@ -41,8 +41,9 @@ import org.springframework.stereotype.Component;
  * Imports the catalogue's {@code shops} into {@code shop} (REQ-P4K-042, REQ-P4K-044): every record
  * with a key is matched by that key or added, the P4K's columns are mirrored onto it, its starmap
  * object is resolved by GUID, and the items of a known item list replace the shop's item rows. A
- * {@code null} list is unknown, so the shop keeps no item rows. A preview reports the same and
- * writes nothing; the terminal link is {@link P4kShopLinker}'s.
+ * {@code null} list is unknown, so the shop keeps no item rows. An APPLY attests the origin of each
+ * value it stores in {@code shop} (REQ-P4K-085); a preview reports the same and writes nothing. The
+ * terminal link is {@link P4kShopLinker}'s.
  */
 @Component
 @RequiredArgsConstructor
@@ -51,8 +52,35 @@ public class P4kShopReconciler {
   /** The kind this reconciler owns. */
   private static final P4kKind KIND = P4kKind.SHOP;
 
-  /** The report field of the kind's closed value set. */
+  /** The report field of the kind's closed value set, also its column. */
   private static final String KIND_FIELD = "kind";
+
+  /** The column of the shop entity's CryGUID. */
+  private static final String ENTITY_GUID = "entity_guid";
+
+  /** The column of the shop entity's name. */
+  private static final String ENTITY_NAME = "entity_name";
+
+  /** The column of the registry's shop name. */
+  private static final String REGISTRY_NAME = "registry_name";
+
+  /** The column of the star system. */
+  private static final String STAR_SYSTEM = "star_system";
+
+  /** The column of the location container. */
+  private static final String LOCATION_NAME = "location_name";
+
+  /** The column of the brand folder. */
+  private static final String BRAND = "brand";
+
+  /** The column of the commodity-exchange flag. */
+  private static final String COMMODITY_EXCHANGE = "commodity_exchange";
+
+  /** The column of the inventory file's stem. */
+  private static final String INVENTORY = "inventory";
+
+  /** The column of the starmap object link. */
+  private static final String STARMAP_OBJECT_ID = "starmap_object_id";
 
   private final ShopRepository shopRepository;
   private final ShopItemRepository itemRepository;
@@ -83,14 +111,16 @@ public class P4kShopReconciler {
       if (key == null || guid == null || run.containsKey(guid)) {
         continue;
       }
-      String rawKind = record.kind();
+      String rawKind = record.kind().value();
       if (rawKind != null && P4kClosedSet.isUnknown(P4kShopKind.class, rawKind)) {
         context.getReport().unknownValue(KIND, record, KIND_FIELD, rawKind);
       }
-      Shop row = write(record, key, guid, objects.id(record.starmapObjectGuid()), byGuid, context);
+      UUID objectId = objects.id(record.starmapObjectGuid().value());
+      Shop row = write(record, key, guid, objectId, byGuid, context);
       context.stamp(KIND, record, row, guid);
       run.put(guid, new Reconciled(record, row));
       if (context.isApply()) {
+        attest(record, row, objectId);
         P4kLinkDiff<UUID> diff =
             P4kLinkDiff.of(itemIds(record, items), storedItems.getOrDefault(row.getId(), Set.of()));
         if (!diff.removed().isEmpty()) {
@@ -145,22 +175,23 @@ public class P4kShopReconciler {
       return added;
     }
     P4kRowWriter writer = new P4kRowWriter(context, KIND, record);
+    writer.mirror(ENTITY_GUID, row.getEntityGuid(), record.parsedEntityGuid(), row::setEntityGuid);
     writer.mirror(
-        "entity_guid", row.getEntityGuid(), record.parsedEntityGuid(), row::setEntityGuid);
-    writer.mirror("entity_name", row.getEntityName(), record.entityName(), row::setEntityName);
+        ENTITY_NAME, row.getEntityName(), record.entityName().value(), row::setEntityName);
     writer.mirror(
-        "registry_name", row.getRegistryName(), record.registryName(), row::setRegistryName);
-    writer.mirror("star_system", row.getStarSystem(), record.system(), row::setStarSystem);
-    writer.mirror("location_name", row.getLocationName(), record.location(), row::setLocationName);
-    writer.mirror("kind", row.getKind(), kindOf(record), row::setKind);
-    writer.mirror("brand", row.getBrand(), record.brand(), row::setBrand);
+        REGISTRY_NAME, row.getRegistryName(), record.registryName().value(), row::setRegistryName);
+    writer.mirror(STAR_SYSTEM, row.getStarSystem(), record.system().value(), row::setStarSystem);
     writer.mirror(
-        "commodity_exchange",
+        LOCATION_NAME, row.getLocationName(), record.location().value(), row::setLocationName);
+    writer.mirror(KIND_FIELD, row.getKind(), kindOf(record), row::setKind);
+    writer.mirror(BRAND, row.getBrand(), record.brand().value(), row::setBrand);
+    writer.mirror(
+        COMMODITY_EXCHANGE,
         row.isCommodityExchange(),
-        Boolean.TRUE.equals(record.commodityExchange()),
+        Boolean.TRUE.equals(record.commodityExchange().value()),
         row::setCommodityExchange);
-    writer.mirror("inventory", row.getInventory(), record.inventory(), row::setInventory);
-    writer.mirror("starmap_object_id", row.getStarmapObjectId(), objectId, row::setStarmapObjectId);
+    writer.mirror(INVENTORY, row.getInventory(), record.inventory().value(), row::setInventory);
+    writer.mirror(STARMAP_OBJECT_ID, row.getStarmapObjectId(), objectId, row::setStarmapObjectId);
     context.getReport().matched(KIND, writer.isChanged());
     return row;
   }
@@ -174,15 +205,70 @@ public class P4kShopReconciler {
    */
   private static void copy(@NotNull P4kShopDto record, @Nullable UUID objectId, @NotNull Shop row) {
     row.setEntityGuid(record.parsedEntityGuid());
-    row.setEntityName(record.entityName());
-    row.setRegistryName(record.registryName());
-    row.setStarSystem(record.system());
-    row.setLocationName(record.location());
+    row.setEntityName(record.entityName().value());
+    row.setRegistryName(record.registryName().value());
+    row.setStarSystem(record.system().value());
+    row.setLocationName(record.location().value());
     row.setKind(kindOf(record));
-    row.setBrand(record.brand());
-    row.setCommodityExchange(Boolean.TRUE.equals(record.commodityExchange()));
-    row.setInventory(record.inventory());
+    row.setBrand(record.brand().value());
+    row.setCommodityExchange(Boolean.TRUE.equals(record.commodityExchange().value()));
+    row.setInventory(record.inventory().value());
     row.setStarmapObjectId(objectId);
+  }
+
+  /**
+   * Attests the origin of each column that holds the value the record states for it, and removes
+   * the attestation of each that holds another (REQ-P4K-085). A commodity-exchange flag the record
+   * leaves unstated is stored as {@code false} but stated by nobody, so it keeps no origin.
+   *
+   * @param record the record
+   * @param row the shop after the run's writes
+   * @param objectId the starmap object the record names, or {@code null}
+   */
+  private static void attest(
+      @NotNull P4kShopDto record, @NotNull Shop row, @Nullable UUID objectId) {
+    row.setP4kValueOrigins(
+        row.getP4kValueOrigins()
+            .confirm("shop_key", row.getShopKey(), record.key(), record.keyOrigin())
+            .confirm(
+                ENTITY_GUID,
+                row.getEntityGuid(),
+                record.parsedEntityGuid(),
+                record.entityGuid().origin())
+            .confirm(
+                ENTITY_NAME,
+                row.getEntityName(),
+                record.entityName().value(),
+                record.entityName().origin())
+            .confirm(
+                REGISTRY_NAME,
+                row.getRegistryName(),
+                record.registryName().value(),
+                record.registryName().origin())
+            .confirm(
+                STAR_SYSTEM, row.getStarSystem(), record.system().value(), record.system().origin())
+            .confirm(
+                LOCATION_NAME,
+                row.getLocationName(),
+                record.location().value(),
+                record.location().origin())
+            .confirm(KIND_FIELD, row.getKind(), kindOf(record), record.kind().origin())
+            .confirm(BRAND, row.getBrand(), record.brand().value(), record.brand().origin())
+            .confirm(
+                COMMODITY_EXCHANGE,
+                row.isCommodityExchange(),
+                record.commodityExchange().value(),
+                record.commodityExchange().origin())
+            .confirm(
+                INVENTORY,
+                row.getInventory(),
+                record.inventory().value(),
+                record.inventory().origin())
+            .confirm(
+                STARMAP_OBJECT_ID,
+                row.getStarmapObjectId(),
+                objectId,
+                record.starmapObjectGuid().origin()));
   }
 
   /**
@@ -193,7 +279,7 @@ public class P4kShopReconciler {
    */
   @Nullable
   private static P4kShopKind kindOf(@NotNull P4kShopDto record) {
-    return P4kClosedSet.parse(P4kShopKind.class, record.kind());
+    return P4kClosedSet.parse(P4kShopKind.class, record.kind().value());
   }
 
   /**

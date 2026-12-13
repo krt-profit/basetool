@@ -213,6 +213,17 @@ final class P4kReducedCells {
   }
 
   /**
+   * Reads a boolean with its origin.
+   *
+   * @param node the node, or {@code null}
+   * @return the boolean and the origin of its cell; the absent value when the value is no boolean
+   */
+  @NotNull
+  static P4kSourced<Boolean> sourcedBool(@Nullable JsonNode node) {
+    return sourced(bool(node), node);
+  }
+
+  /**
    * Reads the GUID of a record link with its origin, in the forms {@link #link} accepts.
    *
    * @param node the node, or {@code null}
@@ -409,6 +420,23 @@ final class P4kReducedCells {
     }
     List<JsonNode> out = new ArrayList<>(value.size());
     value.values().forEach(element -> out.add(value(element)));
+    return out;
+  }
+
+  /**
+   * Reads the elements of an array value as stored, so each element's origin can be read.
+   *
+   * @param node the node, or {@code null}
+   * @return the elements, each still wrapped in its cell; empty when the value is no array
+   */
+  @NotNull
+  static List<JsonNode> elements(@Nullable JsonNode node) {
+    JsonNode value = value(node);
+    if (!value.isArray()) {
+      return List.of();
+    }
+    List<JsonNode> out = new ArrayList<>(value.size());
+    value.values().forEach(out::add);
     return out;
   }
 

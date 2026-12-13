@@ -72,3 +72,15 @@ column would still claim an origin the new value does not have.
   ports left out, so an encrypted child does not hide an unencrypted parent. The origin enters the
   tree digest of REQ-P4K-040, so a changed origin rewrites the tree and the first APPLY after the
   change rewrites every tree once.
+
+## Amendment 2 (2026-12-13) — starmap objects and shops
+
+- **A starmap object and a shop store their origins per column, with the digest**, in
+  `p4k_value_origins`, although only the P4K writes their data columns. Their columns carry
+  different origins (p4kx leaves a placement's markers `null` while the object's identity is
+  unencrypted), so one plain column per row would hide every unencrypted value behind one
+  encrypted one; the digest keeps the rule of decision 2 for every row with several values.
+- **A storage registration takes the strictest origin of every slot folded into it**, as the
+  registration is built from all of them. A catalogue that does not state the registrations
+  completely keeps the stored registration (REQ-P4K-083) but states nothing to attest, so the
+  storage columns lose their attestations until a complete catalogue confirms them again.

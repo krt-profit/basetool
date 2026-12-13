@@ -248,8 +248,8 @@ for a value outside a cell. A text takes the stricter origin of the record's tex
 text row; a value built from several cells takes the strictest of them, so an item's stats take
 the strictest of every stat row the item owns or links.
 
-An APPLY stores the origins of the item, blueprint stat, manufacturer, ship type and loadout port
-values it states:
+An APPLY stores the origins of the item, blueprint stat, manufacturer, ship type, loadout port,
+starmap object and shop values it states:
 
 - **Items, manufacturers and ship types** keep, per column, the origin and a digest of the value it
   describes in `p4k_value_origins` (`P4kValueOrigins`: the first 16 bytes of the value's SHA-256
@@ -267,6 +267,17 @@ values it states:
   carries the brand word. The insurance facts take the strictest origin of the insurance cell; a
   record without insurance withdraws their attestations. `scu` is attested only while p4kx states
   the cargo total complete (REQ-P4K-031).
+- **A starmap object** attests `class_name`, `record_path`, `type` (the stricter origin of the type
+  link and the type's name), `star_system`, `hide_in_starmap`, `position_x`, `position_y` and
+  `position_z` (the strictest origin of the position), `name`, `name_de` and `parent_id`. While the
+  catalogue states the storage registrations completely (REQ-P4K-083), it also attests
+  `storage_slots`, the three storage flags, which take the strictest origin of every slot folded
+  into the registration, and `storage_inventory_id`, which takes the strictest of its redirect;
+  otherwise those columns keep their values and lose their attestations. A storage place proposal
+  (REQ-P4K-086) reads these columns, so it has their origins.
+- **A shop** attests `shop_key`, `entity_guid`, `entity_name`, `registry_name`, `star_system`,
+  `location_name`, `kind`, `brand`, `commodity_exchange`, `inventory` and `starmap_object_id`. A
+  commodity-exchange flag p4kx leaves unstated is stored as `false` and has no origin.
 - **A column's origin holds only while the column holds the attested value.** A value UEX, the SC
   Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
 - **Blueprint stat base values** keep the origin of the item's stats in
@@ -281,9 +292,9 @@ values it states:
   leaves unmarked is `ENCRYPTED`. The origin enters the tree digest of REQ-P4K-040, so a changed
   origin rewrites the tree; a port stored before has none.
 
-A preview stores no origin. Ship variants, an item's default mounts, the starmap with its storage
-registrations, shops, commodities, blueprints and the other kinds store none yet; a value without
-a stored origin counts as `ENCRYPTED`.
+A preview stores no origin. Ship variants, an item's default mounts, paints, a shop's item rows,
+commodities, blueprints and the other kinds store none yet; a value without a stored origin counts
+as `ENCRYPTED`.
 
 **Acceptance**
 
@@ -309,15 +320,24 @@ a stored origin counts as `ENCRYPTED`.
   encrypted manufacturer name carrying the brand word makes it `ENCRYPTED`.
 - [x] Each loadout port stores the origin of its own cells, whatever its nested ports hold; a
   changed origin rewrites the tree.
+- [x] On the reduced fixture the rest stop's identity, type, parent and starmap flag read
+  `UNENCRYPTED` and its star system and position, whose markers p4kx leaves `null`, `ENCRYPTED`;
+  an encrypted type name makes the type `ENCRYPTED`; one encrypted slot makes the whole storage
+  registration `ENCRYPTED`. The shop's key, names, system, location and flag read `UNENCRYPTED`,
+  its starmap link and inventory `ENCRYPTED`.
+- [x] An APPLY attests every listed column of a starmap object and a shop; a storage registration
+  a later catalogue does not state completely keeps its values and loses its attestations.
 - [x] A preview stores no origin.
 
 **Enforced by:** `P4kValueOriginsTest`, `P4kReducedCellsTest`, `P4kValueOriginReaderTest`,
 `P4kValueOriginImportTest`, `GameItemStatWriterTest`, `P4kWeaponModeImportTest`,
 `GameItemWeaponModeWriterTest`, `P4kShipValueOriginImportTest`, `P4kLoadoutImportTest`,
-`LoadoutTreeDigestTest` · **Code:** `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`,
-`P4kReducedCells`, `P4kReducedShips`, `P4kReducedLoadouts`, `P4kItemReconciler`,
-`P4kManufacturerReconciler`, `GameItemStatWriter`, `GameItemWeaponModeWriter`, `P4kShipBaseData`,
-`P4kShipReconciler`, `P4kShipBrands`, `P4kLoadoutReconciler` · **ADR:**
+`LoadoutTreeDigestTest`, `P4kPlaceValueOriginReaderTest`, `P4kPlaceValueOriginImportTest` ·
+**Code:** `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`, `P4kReducedCells`, `P4kReducedShips`,
+`P4kReducedLoadouts`, `P4kReducedStarmap`, `P4kReducedStorage`, `P4kReducedListings`,
+`P4kItemReconciler`, `P4kManufacturerReconciler`, `GameItemStatWriter`, `GameItemWeaponModeWriter`,
+`P4kShipBaseData`, `P4kShipReconciler`, `P4kShipBrands`, `P4kLoadoutReconciler`,
+`P4kStarmapReconciler`, `P4kShopReconciler` · **ADR:**
 [ADR-0448](../adr/0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md) ·
 **Issues:** #3098, #4005
 
