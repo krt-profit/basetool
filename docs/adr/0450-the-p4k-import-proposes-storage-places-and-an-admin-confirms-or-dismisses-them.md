@@ -1,6 +1,6 @@
 # ADR-0450 — The P4K import proposes storage places, and an admin confirms or dismisses them
 
-- **Status:** Accepted
+- **Status:** Accepted — Amendment 1 puts a place whose player storage is gone up for review
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc), by merging the change that brings it
 - **Related:** [ADR-0345](0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) (the
@@ -48,3 +48,28 @@ hidden from players, impounds, and objects whose storage another object holds th
 - The gauge `basetool_catalogue_storage_place_proposals_open` shows how many proposals wait.
 - A place whose registration the game later drops stays a place; flagging it for review is a change
   of its own.
+
+## Amendment 1 (2026-12-13) — a place whose player storage is gone becomes a review case
+
+An APPLY that states the registrations completely checks every offered storage place against the
+starmap object it sits on, its own or through its city's or space station's link, and opens one
+review case `STORAGE_REGISTRATION_GONE` for an object that no longer offers player storage: one a
+complete starmap catalogue no longer lists, one with neither a registration of its own nor a
+redirect, or one whose registration is hidden from players or holds impounded goods
+(REQ-P4K-088).
+
+1. **Cities and stations are checked too.** In the LIVE catalogue of p4kx 0.5.1 every UEX city and
+   57 of the 59 live UEX space stations match a starmap object with a registration of its own; the
+   other two are asteroid bases the linker never links. Checking only the places an admin created
+   on a node would let a city or station whose storage the game drops pass unnoticed.
+2. **Unusable counts as gone.** A registration hidden from players or holding impounded goods is no
+   storage a member can use; the same rule keeps such an object out of the proposals.
+3. **Hide hides the places, not the object.** The case's row is the object, but its hide sets
+   „In Auswahllisten ausblenden" on the places and leaves the object's tree position and links.
+   Keep leaves the places offered, and like every admin decision on a case it is never reopened.
+4. **The run settles the case.** It closes once the storage is back or no offered place sits on
+   the object and reopens when the loss returns, like the link cases. Decision 6 stands: the case
+   is an import finding about an existing place, not a proposal.
+
+The queue gains at most one case per object; against the LIVE catalogue of this decision that is
+INS Jericho, whose storage the game hides from players, if a place sits on it.

@@ -99,5 +99,12 @@ public enum P4kReviewReason {
    * A material without a resource group after the APPLY: the P4K matched no record, or its record
    * names no group (REQ-P4K-025); the case's GUID is a name-based UUID of the material.
    */
-  NO_RESOURCE_GROUP
+  NO_RESOURCE_GROUP,
+
+  /**
+   * A starmap object an offered storage place sits on, directly or through its city or space
+   * station, whose player storage the game no longer offers (REQ-P4K-088); the case's GUID is the
+   * object's, and a hide hides the places instead of the object.
+   */
+  STORAGE_REGISTRATION_GONE
 }
