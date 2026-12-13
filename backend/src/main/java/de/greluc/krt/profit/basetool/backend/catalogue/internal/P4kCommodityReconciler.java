@@ -24,11 +24,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -59,9 +62,10 @@ import org.springframework.stereotype.Component;
  * becomes RAW and its resolved target REFINED. A group or refined-from link an admin overrides
  * ({@link MaterialP4kOverride}) is kept, and a differing P4K value is reported as {@code
  * P4K_DISAGREEMENT}. A material no record reconciles takes the group of its {@code ResourceType}
- * ({@link P4kMaterialTypeGroups}), and an APPLY settles the commodity cases it no longer raises.
- * Before the match the leftover materials nothing references are retired ({@link
- * P4kSeededCommodityRetirement}, {@link P4kMaterialTwins}).
+ * ({@link P4kMaterialTypeGroups}), and an APPLY attests the origin of each value a record states
+ * (REQ-P4K-085) and settles the commodity cases it no longer raises. Before the match the leftover
+ * materials nothing references are retired ({@link P4kSeededCommodityRetirement}, {@link
+ * P4kMaterialTwins}).
  */
 @Component
 @RequiredArgsConstructor
@@ -69,6 +73,21 @@ public class P4kCommodityReconciler {
 
   /** The {@code external_sync_report} aggregate of a commodity disagreement. */
   private static final String REPORT_AGGREGATE = "commodity";
+
+  /** The column of the name. */
+  private static final String NAME = "name";
+
+  /** The column of the material type. */
+  private static final String TYPE = "type";
+
+  /** The column of the density. */
+  private static final String DENSITY = "density_g_per_cc";
+
+  /** The column of the {@code subtypeGuid}. */
+  private static final String SUBTYPE = "p4k_subtype_uuid";
+
+  /** The column of the description. */
+  private static final String DESCRIPTION = "description";
 
   /** The reasons of the commodity cases a run settles itself (REQ-P4K-016). */
   private static final List<P4kReviewReason> SETTLED_REASONS =
@@ -120,7 +139,10 @@ public class P4kCommodityReconciler {
             join,
             P4kCommodityRules.of(catalogue.commodities(), join, stored, p4kUuid),
             context);
-    link(rows, join, context);
+    Refinements refinements = link(rows, join, context);
+    if (context.isApply()) {
+      rows.forEach((commodity, row) -> attest(row.row(), commodity, refinements, context));
+    }
     rows.values().stream()
         .map(Reconciled::writer)
         .filter(Objects::nonNull)
@@ -246,22 +268,117 @@ public class P4kCommodityReconciler {
    * @param rows the reconciled materials per record
    * @param join the run's join
    * @param context the run
+   * @return what the run states about refining
    */
-  private void link(
+  @NotNull
+  private Refinements link(
       @NotNull Map<P4kCommodityDto, Reconciled> rows,
       @NotNull P4kCommodityJoin join,
       @NotNull P4kImportContext context) {
     P4kResourceAssignments assignments =
         new P4kResourceAssignments(materialRepository, reviewCaseRepository);
+    Refinements refinements = new Refinements(new IdentityHashMap<>(), new IdentityHashMap<>());
     rows.forEach((commodity, source) -> {
-      P4kCommodityDto targetRecord = join.single(commodity.refinedSubtypeGuid());
+      P4kCommodityDto targetRecord = join.single(commodity.refinedSubtypeGuid().value());
       Reconciled target = targetRecord == null ? null : rows.get(targetRecord);
-      if (target != null) {
-        linkRefined(source, commodity, target, context);
+      if (targetRecord != null && target != null) {
+        P4kValueOrigin origin =
+            commodity.refinedSubtypeGuid().origin().and(targetRecord.subtypeGuid().origin());
+        linkRefined(source, commodity, target, origin, refinements, context);
       } else if (targetRecord == null) {
-        linkAssigned(source, commodity, assignments, context);
+        linkAssigned(source, commodity, assignments, refinements, context);
       }
     });
+    return refinements;
+  }
+
+  /**
+   * What a run states about refining, each statement with its origin (REQ-P4K-085).
+   *
+   * @param refinedInto the material each reconciled material refines into, by refining material
+   * @param refinedTargets the origin of the {@code REFINED} type the run writes, by material
+   */
+  private record Refinements(
+      @NotNull Map<Material, P4kSourced<Material>> refinedInto,
+      @NotNull Map<Material, P4kValueOrigin> refinedTargets) {
+
+    /**
+     * Returns the type the run states for a reconciled material: {@code REFINED} for a material
+     * another one refines into, else {@code RAW} for one with a {@code refinedSubtypeGuid}; a
+     * material UEX knows keeps its own type.
+     *
+     * @param row the material
+     * @param commodity its record
+     * @return the type with its origin, absent when the run states none
+     */
+    @NotNull
+    P4kSourced<MaterialType> typeOf(@NotNull Material row, @NotNull P4kCommodityDto commodity) {
+      if (row.getIdCommodity() != null) {
+        return P4kSourced.absent();
+      }
+      P4kValueOrigin refined = refinedTargets.get(row);
+      if (refined != null) {
+        return new P4kSourced<>(MaterialType.REFINED, refined);
+      }
+      P4kSourced<String> refinedSubtype = commodity.refinedSubtypeGuid();
+      return refinedSubtype.value() == null
+          ? P4kSourced.absent()
+          : new P4kSourced<>(MaterialType.RAW, refinedSubtype.origin());
+    }
+  }
+
+  /**
+   * Attests the origin of each column that holds the value the record states for it, and removes
+   * the attestation of each that holds another (REQ-P4K-085).
+   *
+   * @param row the material after the run's writes
+   * @param commodity the record
+   * @param refinements what the run states about refining
+   * @param context the run
+   */
+  private static void attest(
+      @NotNull Material row,
+      @NotNull P4kCommodityDto commodity,
+      @NotNull Refinements refinements,
+      @NotNull P4kImportContext context) {
+    P4kLocalisedText name = commodity.name();
+    P4kValueOrigin nameOrigin = P4kLocalisedText.originOf(name);
+    P4kLocalisedText description = commodity.description();
+    P4kSourced<String> group = commodity.typeGuid();
+    P4kSourced<String> subtype = commodity.subtypeGuid();
+    P4kSourced<Double> density = commodity.densityGramsPerCubicCentimetre();
+    P4kSourced<MaterialType> type = refinements.typeOf(row, commodity);
+    P4kSourced<Material> refinedInto =
+        refinements.refinedInto().getOrDefault(row, P4kSourced.absent());
+    row.setP4kValueOrigins(
+        row.getP4kValueOrigins()
+            .confirm(NAME, row.getName(), commodity.displayName(), commodity.displayNameOrigin())
+            .confirm(
+                P4kReportColumns.NAME_DE, row.getNameDe(), P4kFields.germanName(name), nameOrigin)
+            .confirm(
+                MaterialP4kOverride.RESOURCE_GROUP.getColumn(),
+                row.getCategory(),
+                context.resourceGroup(group.value()),
+                group.origin())
+            .confirm(DENSITY, row.getDensityGramPerCc(), density.value(), density.origin())
+            .confirm(
+                SUBTYPE, row.getP4kSubtypeUuid(), P4kGuids.parse(subtype.value()), subtype.origin())
+            .confirm(TYPE, row.getType(), type.value(), type.origin())
+            .confirm(
+                MaterialP4kOverride.REFINED_MATERIAL.getColumn(),
+                row.getRefinedMaterial(),
+                refinedInto.value(),
+                refinedInto.origin())
+            .confirm(
+                DESCRIPTION,
+                row.getDescription(),
+                StringNormalization.blankToNull(P4kLocalisedText.enOf(description)),
+                P4kLocalisedText.originOf(description))
+            .confirm(
+                "name_key",
+                row.getNameKey(),
+                P4kFields.storedNameKey(P4kLocalisedText.keyOf(name)),
+                nameOrigin));
   }
 
   /**
@@ -292,7 +409,7 @@ public class P4kCommodityReconciler {
       if (material.getId() != null) {
         known.add(material.getId());
       }
-      if (context.resourceGroup(commodity.typeGuid()) == null) {
+      if (context.resourceGroup(commodity.typeGuid().value()) == null) {
         if (row.writer() == null) {
           createdWithoutGroup.add(material);
         }
@@ -353,10 +470,10 @@ public class P4kCommodityReconciler {
             .getReport()
             .review(P4kKind.COMMODITY, commodity, guid, P4kReviewReason.GUID_CONFLICT, row.getId());
       } else {
-        writer.leadKey(P4kRowKey.NAME, "name", row, Material::getName, name, row::setName);
+        writer.leadKey(P4kRowKey.NAME, NAME, row, Material::getName, name, row::setName);
       }
     }
-    MaterialCategory group = context.resourceGroup(commodity.typeGuid());
+    MaterialCategory group = context.resourceGroup(commodity.typeGuid().value());
     if (!overridden(
         MaterialP4kOverride.RESOURCE_GROUP,
         row,
@@ -373,22 +490,22 @@ public class P4kCommodityReconciler {
           MaterialCategory::getName);
     }
     writer.lead(
-        "density_g_per_cc",
+        DENSITY,
         row.getDensityGramPerCc(),
-        commodity.densityGramsPerCubicCentimetre(),
+        commodity.densityGramsPerCubicCentimetre().value(),
         row::setDensityGramPerCc,
         String::valueOf);
     writer.lead(
-        "p4k_subtype_uuid",
+        SUBTYPE,
         row.getP4kSubtypeUuid(),
-        P4kGuids.parse(commodity.subtypeGuid()),
+        P4kGuids.parse(commodity.subtypeGuid().value()),
         row::setP4kSubtypeUuid,
         UUID::toString);
-    if (row.getIdCommodity() == null && commodity.refinedSubtypeGuid() != null) {
-      writer.lead("type", row.getType(), MaterialType.RAW, row::setType, MaterialType::name);
+    if (row.getIdCommodity() == null && commodity.refinedSubtypeGuid().value() != null) {
+      writer.lead(TYPE, row.getType(), MaterialType.RAW, row::setType, MaterialType::name);
     }
     writer.fillGameText(
-        "description",
+        DESCRIPTION,
         row.getDescription(),
         P4kLocalisedText.enOf(commodity.description()),
         row::setDescription);
@@ -428,15 +545,16 @@ public class P4kCommodityReconciler {
     Material row = new Material();
     row.setName(name);
     row.setNameDe(P4kFields.germanName(commodity.name()));
-    row.setType(commodity.refinedSubtypeGuid() == null ? MaterialType.NO_REFINE : MaterialType.RAW);
+    row.setType(
+        commodity.refinedSubtypeGuid().value() == null ? MaterialType.NO_REFINE : MaterialType.RAW);
     row.setSourceSystems(MaterialSourceSystem.P4K);
     row.setIsVisible(true);
-    row.setCategory(context.resourceGroup(commodity.typeGuid()));
-    Double density = commodity.densityGramsPerCubicCentimetre();
+    row.setCategory(context.resourceGroup(commodity.typeGuid().value()));
+    Double density = commodity.densityGramsPerCubicCentimetre().value();
     if (density != null) {
       row.setDensityGramPerCc(density);
     }
-    row.setP4kSubtypeUuid(P4kGuids.parse(commodity.subtypeGuid()));
+    row.setP4kSubtypeUuid(P4kGuids.parse(commodity.subtypeGuid().value()));
     row.setDescription(P4kLocalisedText.enOf(commodity.description()));
     row.setNameKey(P4kFields.storedNameKey(P4kLocalisedText.keyOf(commodity.name())));
     if (context.isApply()) {
@@ -455,17 +573,23 @@ public class P4kCommodityReconciler {
    * @param source the refining material
    * @param commodity the source's record
    * @param assignments the admins' resource assignments
+   * @param refinements collects what the run states about refining
    * @param context the run
    */
   private void linkAssigned(
       @NotNull Reconciled source,
       @NotNull P4kCommodityDto commodity,
       @NotNull P4kResourceAssignments assignments,
+      @NotNull Refinements refinements,
       @NotNull P4kImportContext context) {
-    UUID refinedSubtype = P4kGuids.parse(commodity.refinedSubtypeGuid());
+    P4kSourced<String> refinedSubtypeGuid = commodity.refinedSubtypeGuid();
+    UUID refinedSubtype = P4kGuids.parse(refinedSubtypeGuid.value());
     Material assigned = refinedSubtype == null ? null : assignments.material(refinedSubtype);
     if (assigned != null) {
       linkRefinedMaterial(source, commodity, assigned, context);
+      refinements
+          .refinedInto()
+          .put(source.row(), new P4kSourced<>(assigned, refinedSubtypeGuid.origin()));
     }
   }
 
@@ -476,23 +600,30 @@ public class P4kCommodityReconciler {
    * @param source the refining material
    * @param commodity the source's record
    * @param target the material its {@code refinedSubtypeGuid} joins
+   * @param origin the origin of the join: the source's {@code refinedSubtypeGuid} and the target's
+   *     {@code subtypeGuid}
+   * @param refinements collects what the run states about refining
    * @param context the run
    */
   private void linkRefined(
       @NotNull Reconciled source,
       @NotNull P4kCommodityDto commodity,
       @NotNull Reconciled target,
+      @NotNull P4kValueOrigin origin,
+      @NotNull Refinements refinements,
       @NotNull P4kImportContext context) {
-    linkRefinedMaterial(source, commodity, target.row(), context);
     Material refined = target.row();
+    linkRefinedMaterial(source, commodity, refined, context);
+    refinements.refinedInto().put(source.row(), new P4kSourced<>(refined, origin));
     if (refined.getIdCommodity() == null) {
       target.write(
-          "type",
+          TYPE,
           refined.getType(),
           MaterialType.REFINED,
           refined::setType,
           MaterialType::name,
           context);
+      refinements.refinedTargets().merge(refined, origin, P4kValueOrigin::and);
     }
   }
 

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingGlobalDto;
@@ -367,8 +368,11 @@ final class P4kReducedBlueprints {
     String guid = P4kReducedCells.text(row.get(GUID));
     String className = P4kReducedCells.text(row.get(CLASS_NAME));
     String recordPath = P4kReducedCells.text(row.get(RECORD_PATH));
+    P4kValueOrigin identityOrigin = P4kReducedCells.identityOrigin(row);
     P4kSourced<String> nameId = P4kReducedCells.sourcedText(row.get("name"));
-    return texts -> new P4kBlueprintCategoryDto(guid, className, recordPath, texts.resolve(nameId));
+    return texts ->
+        new P4kBlueprintCategoryDto(
+            guid, className, recordPath, identityOrigin, texts.resolve(nameId));
   }
 
   /**

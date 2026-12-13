@@ -249,7 +249,7 @@ text row; a value built from several cells takes the strictest of them, so an it
 the strictest of every stat row the item owns or links.
 
 An APPLY stores the origins of the item, blueprint stat, manufacturer, ship type, loadout port,
-starmap object, shop and link values it states:
+starmap object, shop, link, commodity, resource-group and blueprint-category values it states:
 
 - **Items, manufacturers and ship types** keep, per column, the origin and a digest of the value it
   describes in `p4k_value_origins` (`P4kValueOrigins`: the first 16 bytes of the value's SHA-256
@@ -278,6 +278,21 @@ starmap object, shop and link values it states:
 - **A shop** attests `shop_key`, `entity_guid`, `entity_name`, `registry_name`, `star_system`,
   `location_name`, `kind`, `brand`, `commodity_exchange`, `inventory` and `starmap_object_id`. A
   commodity-exchange flag p4kx leaves unstated is stored as `false` and has no origin.
+- **A commodity** (`material`) attests `name` (with the class name's origin while the class name
+  stands in for a missing name), `name_de`, `category_id` (the origin of `typeGuid`),
+  `density_g_per_cc`, `p4k_subtype_uuid`, `description`, `name_key`, `type` and
+  `refined_material_id`. `type` is attested as `RAW` with the origin of the `refinedSubtypeGuid`,
+  and as `REFINED` with the origin of the join that links another commodity to it: the stricter
+  origin of that commodity's `refinedSubtypeGuid` and of this one's `subtypeGuid`, the strictest
+  when several refine into it. `refined_material_id` takes the origin of the same join, or that of
+  the `refinedSubtypeGuid` alone for a material an administrator assigned to the resource
+  (REQ-P4K-024). A type UEX leads and the default `NO_REFINE` are not stated by the P4K and have
+  none. A material no record reconciles that takes the group of its `ResourceType` (REQ-P4K-073)
+  attests `category_id` with the stricter origin of the type's identity and its group list.
+- **A resource group** (`material_category`) attests `name` and `name_de`, which also take the
+  class name's origin where the class name tells a shared name apart (REQ-P4K-025) or stands in
+  for a missing name, `class_name` and `parent_id`. **A blueprint category** attests `class_name`,
+  `name` and `name_de`.
 - **A column's origin holds only while the column holds the attested value.** A value UEX, the SC
   Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
 - **Blueprint stat base values** keep the origin of the item's stats in
@@ -300,8 +315,8 @@ starmap object, shop and link values it states:
   well as of one it adds, and a changed origin rewrites an item's default mounts like changed
   counts. A row stored before has none.
 
-A preview stores no origin. Commodities, resource groups, blueprint categories, blueprints and the
-other kinds store none yet; a value without a stored origin counts as `ENCRYPTED`. The pledge
+A preview stores no origin. Blueprints and the other kinds store none yet; a value without a
+stored origin counts as `ENCRYPTED`. The pledge
 dataset and `shipStoreSlugs` are curated by p4kx and carry no marker, so the RSI identities and
 pledge facts built from them (REQ-P4K-087) have no origin to keep.
 
@@ -341,19 +356,30 @@ pledge facts built from them (REQ-P4K-087) have no origin to keep.
   origin of their own cells.
 - [x] An APPLY stores the origin on every shop item, paint link, default mount and ship variant
   row it writes, and a later APPLY that states another origin moves the kept rows to it.
+- [x] On the import fixture Borase's identity, name, group, subtype and density read
+  `UNENCRYPTED`, and a density marked `true` reads `ENCRYPTED` alone; a resource group's parent
+  and a resource type's group list read the origin of their own cells, and a group without a name
+  reads its class name's origin.
+- [x] An APPLY attests every listed column of a commodity, a resource group and a blueprint
+  category; a refined link and the `REFINED` type it sets take the strictest origin of the join;
+  a material that takes its type's group takes the origin of the type's group list; a later APPLY
+  moves an unchanged value to the origin it states now.
 - [x] A preview stores no origin.
 
 **Enforced by:** `P4kValueOriginsTest`, `P4kReducedCellsTest`, `P4kValueOriginReaderTest`,
 `P4kValueOriginImportTest`, `GameItemStatWriterTest`, `P4kWeaponModeImportTest`,
 `GameItemWeaponModeWriterTest`, `P4kShipValueOriginImportTest`, `P4kLoadoutImportTest`,
 `LoadoutTreeDigestTest`, `P4kPlaceValueOriginReaderTest`, `P4kPlaceValueOriginImportTest`,
-`P4kLinkValueOriginReaderTest`, `P4kLinkValueOriginImportTest` ·
+`P4kLinkValueOriginReaderTest`, `P4kLinkValueOriginImportTest`, `P4kResourceGroupNamesTest`,
+`P4kResourceValueOriginReaderTest`, `P4kResourceValueOriginImportTest` ·
 **Code:** `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`, `P4kReducedCells`, `P4kReducedShips`,
 `P4kReducedLoadouts`, `P4kReducedStarmap`, `P4kReducedStorage`, `P4kReducedListings`,
-`P4kItemReconciler`, `P4kManufacturerReconciler`, `GameItemStatWriter`, `GameItemWeaponModeWriter`,
-`P4kShipBaseData`, `P4kShipReconciler`, `P4kShipBrands`, `P4kLoadoutReconciler`,
-`P4kStarmapReconciler`, `P4kShopReconciler`, `P4kPaintReconciler`, `P4kDefaultMountReconciler`,
-`P4kShipVariants` · **ADR:**
+`P4kReducedResources`, `P4kReducedBlueprints`, `P4kItemReconciler`, `P4kManufacturerReconciler`,
+`GameItemStatWriter`, `GameItemWeaponModeWriter`, `P4kShipBaseData`, `P4kShipReconciler`,
+`P4kShipBrands`, `P4kLoadoutReconciler`, `P4kStarmapReconciler`, `P4kShopReconciler`,
+`P4kPaintReconciler`, `P4kDefaultMountReconciler`, `P4kShipVariants`, `P4kCommodityReconciler`,
+`P4kMaterialTypeGroups`, `P4kResourceTypes`, `P4kResourceGroupReconciler`,
+`P4kResourceGroupNames`, `P4kBlueprintCategoryReconciler` · **ADR:**
 [ADR-0448](../adr/0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md) ·
 **Issues:** #3098, #4005
 

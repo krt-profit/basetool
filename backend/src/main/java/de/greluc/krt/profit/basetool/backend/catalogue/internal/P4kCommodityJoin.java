@@ -105,7 +105,7 @@ final class P4kCommodityJoin {
         continue;
       }
       commodities.add(commodity);
-      UUID subtype = P4kGuids.parse(commodity.subtypeGuid());
+      UUID subtype = P4kGuids.parse(commodity.subtypeGuid().value());
       if (subtype != null) {
         bySubtype.computeIfAbsent(subtype, _ -> new ArrayList<>()).add(commodity);
       }
@@ -119,7 +119,7 @@ final class P4kCommodityJoin {
       }
     }
     for (P4kCommodityDto commodity : catalogue.commodities()) {
-      reference(referencedBy, commodity.refinedSubtypeGuid(), commodity);
+      reference(referencedBy, commodity.refinedSubtypeGuid().value(), commodity);
     }
     return new P4kCommodityJoin(bySubtype, leaders, List.copyOf(commodities), referencedBy);
   }
@@ -230,10 +230,10 @@ final class P4kCommodityJoin {
    * @return {@code true} when an unmatched record is created
    */
   boolean isCreatable(@NotNull P4kCommodityDto commodity) {
-    UUID subtype = P4kGuids.parse(commodity.subtypeGuid());
+    UUID subtype = P4kGuids.parse(commodity.subtypeGuid().value());
     return subtype != null
         && referencedBy.containsKey(subtype)
-        && commodity.equals(single(commodity.subtypeGuid()));
+        && commodity.equals(single(commodity.subtypeGuid().value()));
   }
 
   /**
@@ -273,12 +273,12 @@ final class P4kCommodityJoin {
      */
     @Nullable
     static PackagingKey of(@NotNull P4kCommodityDto record) {
-      UUID subtype = P4kGuids.parse(record.subtypeGuid());
+      UUID subtype = P4kGuids.parse(record.subtypeGuid().value());
       String name = P4kMatchKeys.fold(record.nameEn());
       if (subtype == null || name == null || name.isEmpty()) {
         return null;
       }
-      return new PackagingKey(subtype, name, P4kGuids.parse(record.typeGuid()));
+      return new PackagingKey(subtype, name, P4kGuids.parse(record.typeGuid().value()));
     }
   }
 }

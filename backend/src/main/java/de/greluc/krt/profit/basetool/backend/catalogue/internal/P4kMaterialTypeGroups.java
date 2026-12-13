@@ -55,7 +55,8 @@ final class P4kMaterialTypeGroups {
       @NotNull Collection<Material> materials, @NotNull P4kResourceTypes types) {
     Set<UUID> needed = new HashSet<>();
     for (Material material : materials) {
-      UUID group = needsGroup(material) ? groupOf(material, types) : null;
+      P4kResourceTypes.Type type = needsGroup(material) ? groupingType(material, types) : null;
+      UUID group = type == null ? null : type.groupGuid();
       if (group != null) {
         needed.add(group);
       }
@@ -65,7 +66,7 @@ final class P4kMaterialTypeGroups {
 
   /**
    * Gives each material without a resource group the group of its type, reported as {@code CHANGED
-   * category_id}; a preview writes nothing.
+   * category_id}, and attests the group's origin (REQ-P4K-085); a preview writes nothing.
    *
    * @param materials the materials no commodity record of the run reconciled
    * @param types the catalogue's resource types
@@ -80,9 +81,10 @@ final class P4kMaterialTypeGroups {
       @NotNull P4kImportContext context) {
     Set<UUID> grouped = new HashSet<>();
     for (Material material : materials) {
-      UUID guid = needsGroup(material) ? groupOf(material, types) : null;
+      P4kResourceTypes.Type type = needsGroup(material) ? groupingType(material, types) : null;
+      UUID guid = type == null ? null : type.groupGuid();
       MaterialCategory group = guid == null ? null : context.resourceGroup(guid.toString());
-      if (group == null || material.getId() == null) {
+      if (type == null || group == null || material.getId() == null) {
         continue;
       }
       MaterialCategory current = material.getCategory();
@@ -96,6 +98,14 @@ final class P4kMaterialTypeGroups {
               group.getName());
       if (context.isApply()) {
         material.setCategory(group);
+        material.setP4kValueOrigins(
+            material
+                .getP4kValueOrigins()
+                .confirm(
+                    MaterialP4kOverride.RESOURCE_GROUP.getColumn(),
+                    material.getCategory(),
+                    group,
+                    type.groupOrigin()));
       }
       grouped.add(material.getId());
     }
@@ -117,17 +127,18 @@ final class P4kMaterialTypeGroups {
   }
 
   /**
-   * Returns the group of the type a material stands for.
+   * Returns the type a material stands for when that type names the group the material may take.
    *
    * @param material the material
    * @param types the resource types
-   * @return the group's GUID, or {@code null} when the material stands for no type, its type for no
-   *     single group, or only for a placeholder group
+   * @return the type, or {@code null} when the material stands for no type or its type only for a
+   *     placeholder group; its {@code groupGuid} is {@code null} when no single group lists it
    */
   @Nullable
-  private static UUID groupOf(@NotNull Material material, @NotNull P4kResourceTypes types) {
+  private static P4kResourceTypes.Type groupingType(
+      @NotNull Material material, @NotNull P4kResourceTypes types) {
     P4kResourceTypes.Type type = types.typeOf(material);
-    return type == null || type.placeholder() ? null : type.groupGuid();
+    return type == null || type.placeholder() ? null : type;
   }
 
   /**

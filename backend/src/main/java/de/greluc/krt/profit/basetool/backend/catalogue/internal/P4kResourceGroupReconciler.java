@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodity
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -51,7 +52,8 @@ import org.springframework.stereotype.Component;
  * ancestor of such a group; every other unmatched group is only reported. A stored group holding
  * the GUID of another listed group is no class-name or name candidate (REQ-P4K-072). The parent
  * links never form a cycle: a link that would make a group its own ancestor is left out. An APPLY
- * settles the group cases it no longer raises (REQ-P4K-016).
+ * attests the origin of each value the record states (REQ-P4K-085) and settles the group cases it
+ * no longer raises (REQ-P4K-016).
  */
 @Component
 @RequiredArgsConstructor
@@ -61,13 +63,17 @@ public class P4kResourceGroupReconciler {
   private static final List<P4kReviewReason> SETTLED_REASONS =
       List.of(P4kReviewReason.GUID_CONFLICT);
 
+  /** The column of the English name. */
+  private static final String NAME = "name";
+
   private final MaterialCategoryRepository repository;
   private final MaterialRepository materialRepository;
   private final P4kRunResolvedCases resolvedCases;
 
   /**
    * Reconciles every resource group, indexes the matched and created ones for the commodities and,
-   * on an APPLY, settles the group cases the run no longer raises.
+   * on an APPLY, attests the stated values' origins and settles the group cases the run no longer
+   * raises.
    *
    * @param catalogue the catalogue, whose commodities decide which groups are created
    * @param types the catalogue's resource types, whose groups the materials without one need
@@ -132,6 +138,7 @@ public class P4kResourceGroupReconciler {
     }
     rows.forEach((group, row) -> linkParent(group, row, rows.size(), context));
     if (context.isApply()) {
+      rows.forEach((group, row) -> attest(group, row, names, context));
       resolvedCases.settleRun(
           P4kKind.RESOURCE_GROUP,
           SETTLED_REASONS,
@@ -156,11 +163,16 @@ public class P4kResourceGroupReconciler {
       @NotNull P4kResourceGroupDto group,
       @NotNull P4kResourceGroupNames names) {
     writer.leadKey(
-        P4kRowKey.NAME, "name", row, MaterialCategory::getName, names.english(group), row::setName);
+        P4kRowKey.NAME,
+        NAME,
+        row,
+        MaterialCategory::getName,
+        names.english(group).value(),
+        row::setName);
     writer.lead(
         P4kReportColumns.NAME_DE,
         row.getNameDe(),
-        names.german(group),
+        names.german(group).value(),
         row::setNameDe,
         Function.identity());
     writer.leadKey(
@@ -187,13 +199,13 @@ public class P4kResourceGroupReconciler {
       @NotNull P4kResourceGroupNames names,
       @Nullable UUID guid,
       @NotNull P4kImportContext context) {
-    String name = names.english(group);
+    String name = names.english(group).value();
     if (guid == null || name == null) {
       return null;
     }
     MaterialCategory row = new MaterialCategory();
     row.setName(name);
-    row.setNameDe(names.german(group));
+    row.setNameDe(names.german(group).value());
     row.setClassName(group.className());
     if (context.isApply()) {
       context.stamp(P4kKind.RESOURCE_GROUP, group, row, guid);
@@ -218,7 +230,7 @@ public class P4kResourceGroupReconciler {
       @NotNull MaterialCategory row,
       int maxDepth,
       @NotNull P4kImportContext context) {
-    MaterialCategory parent = context.resourceGroup(group.parentGuid());
+    MaterialCategory parent = context.resourceGroup(group.parentGuid().value());
     if (parent != null && isAncestorOrSelf(row, parent, maxDepth)) {
       return;
     }
@@ -237,6 +249,39 @@ public class P4kResourceGroupReconciler {
             P4kReportColumns.PARENT_ID,
             current == null ? null : current.getName(),
             parent == null ? null : parent.getName());
+  }
+
+  /**
+   * Attests the origin of each column that holds the value the record states for it, and removes
+   * the attestation of each that holds another (REQ-P4K-085).
+   *
+   * @param group the record
+   * @param row the group's row after the run's writes
+   * @param names the written names of the catalogue's groups
+   * @param context the run
+   */
+  private static void attest(
+      @NotNull P4kResourceGroupDto group,
+      @NotNull MaterialCategory row,
+      @NotNull P4kResourceGroupNames names,
+      @NotNull P4kImportContext context) {
+    P4kSourced<String> english = names.english(group);
+    P4kSourced<String> german = names.german(group);
+    P4kSourced<String> parent = group.parentGuid();
+    row.setP4kValueOrigins(
+        row.getP4kValueOrigins()
+            .confirm(NAME, row.getName(), english.value(), english.origin())
+            .confirm(P4kReportColumns.NAME_DE, row.getNameDe(), german.value(), german.origin())
+            .confirm(
+                P4kReportColumns.CLASS_NAME,
+                row.getClassName(),
+                group.className(),
+                group.identityOrigin())
+            .confirm(
+                P4kReportColumns.PARENT_ID,
+                row.getParent(),
+                context.resourceGroup(parent.value()),
+                parent.origin()));
   }
 
   /**
@@ -272,14 +317,14 @@ public class P4kResourceGroupReconciler {
     Map<UUID, UUID> parentOf = new HashMap<>();
     for (P4kResourceGroupDto group : catalogue.resourceGroups()) {
       UUID guid = group.parsedGuid();
-      UUID parent = P4kGuids.parse(group.parentGuid());
+      UUID parent = P4kGuids.parse(group.parentGuid().value());
       if (guid != null && parent != null) {
         parentOf.putIfAbsent(guid, parent);
       }
     }
     Set<UUID> starts = new HashSet<>(needed);
     for (P4kCommodityDto commodity : catalogue.commodities()) {
-      UUID group = P4kGuids.parse(commodity.typeGuid());
+      UUID group = P4kGuids.parse(commodity.typeGuid().value());
       if (group != null) {
         starts.add(group);
       }
