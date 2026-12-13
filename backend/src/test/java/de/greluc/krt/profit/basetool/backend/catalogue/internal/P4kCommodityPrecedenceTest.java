@@ -52,6 +52,12 @@ class P4kCommodityPrecedenceTest {
   private static final UUID SHARED_SUBTYPE =
       UUID.fromString("8950d9c5-8a54-4e2c-87a2-c56c1b9edd3c");
 
+  /** The fixture's light-armour blueprint, whose ingredients {@link #addIngredient} extends. */
+  private static final UUID ARMS = UUID.fromString("0037f308-adfc-4c4e-994f-cd477e895aab");
+
+  /** An option index below the mandatory root that no selection of the blueprint lists. */
+  private static final int UNLISTED_OPTION = 9;
+
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private MaterialRepository materialRepository;
@@ -78,19 +84,28 @@ class P4kCommodityPrecedenceTest {
   }
 
   private static UUID addCommodity(ObjectNode root, int n, String name, UUID subtype) {
-    ObjectNode copy = P4kTestCatalogues.record(root, "commodities", BORASE).deepCopy();
     UUID guid = UUID.fromString("0f000000-0000-4000-8000-0000000c000" + n);
-    copy.put("guid", guid.toString());
-    copy.put("className", "TestCommodity" + n);
-    ((ObjectNode) copy.get("name")).put("en", name);
-    copy.put("subtypeGuid", subtype.toString());
-    ((ArrayNode) root.get("commodities")).add(copy);
+    P4kCommodityFixtures.commodity(root, guid, "TestCommodity" + n, name, subtype, null);
     return guid;
   }
 
+  /**
+   * Lists one more ingredient of the light-armour blueprint: a resource cost of its first tier at a
+   * position no selection of the tier lists, so its cost tree stays as it is.
+   *
+   * @param root the catalogue tree
+   * @param resource the {@code ResourceType} the ingredient names
+   */
   private static void addIngredient(ObjectNode root, UUID resource) {
-    ArrayNode ingredients = (ArrayNode) root.get("blueprints").get(0).get("ingredients");
-    ingredients.addObject().put("resourceGuid", resource.toString());
+    ObjectNode tier = P4kReducedRecords.blueprintTiers(root, ARMS).getFirst();
+    ObjectNode position = P4kReducedRecords.costPosition(tier, UNLISTED_OPTION);
+    ObjectNode cost = P4kReducedRecords.costs(tier).addObject();
+    cost.set("position", position);
+    cost.putObject("meaning").put("type", "resource").put("resourceGuid", resource.toString());
+    ObjectNode presentation = P4kReducedRecords.blueprintPresentation(root, ARMS);
+    ((ArrayNode) P4kReducedRecords.value(presentation.get("ingredients")))
+        .addObject()
+        .set("cost", position.deepCopy());
   }
 
   private boolean hasCase(UUID guid, P4kReviewReason reason) {
@@ -160,7 +175,7 @@ class P4kCommodityPrecedenceTest {
   void theAdminsMaterialForARefinedSubtypeJoiningNoCommodity_becomesTheRefinedMaterial() {
     ObjectNode root = P4kTestCatalogues.tree();
     UUID unjoined = UUID.fromString("0f000000-0000-4000-8000-00000000e011");
-    P4kTestCatalogues.record(root, "commodities", BORASE)
+    P4kReducedRecords.commodityPresentation(root, BORASE)
         .put("refinedSubtypeGuid", unjoined.toString());
     Material borase = material("Borase", BORASE, null);
     Material assigned = material("Refined Borase", null, null);
@@ -193,7 +208,7 @@ class P4kCommodityPrecedenceTest {
   @Test
   void aMaterialUexDoesNotKnow_becomesRaw_andItsTargetRefined() {
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "commodities", BORASE)
+    P4kReducedRecords.commodityPresentation(root, BORASE)
         .put("refinedSubtypeGuid", P4kTestCatalogues.ASLARITE.toString());
     Material borase = material("Borase", null, null);
     Material aslarite = material("Aslarite", null, null);
@@ -208,7 +223,7 @@ class P4kCommodityPrecedenceTest {
   @Test
   void aMaterialUexKnows_keepsTheUexType() {
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "commodities", BORASE)
+    P4kReducedRecords.commodityPresentation(root, BORASE)
         .put("refinedSubtypeGuid", P4kTestCatalogues.ASLARITE.toString());
     Material borase = material("Borase", null, 17);
     Material aslarite = material("Aslarite", null, 18);

@@ -169,12 +169,13 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 
 An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts in the run's
 `unknownValues`. The fixture `p4k/catalogue-v2-live-trimmed.json` (a trimmed LIVE export) validates
-against the checked-in schema `p4k/basetool-catalog.schema.json` of p4kx 0.4.2, and
-`p4k/catalogue-reduced-live-trimmed.json` against `p4k/basetool-catalog-reduced.schema.json`, the
+against the checked-in schema `p4k/basetool-catalog.schema.json` of p4kx 0.4.2. The reduced
+fixtures `p4k/catalogue-reduced-live-trimmed.json` and `p4k/catalogue-reduced-import-trimmed.json`,
+the one the import tests share, validate against `p4k/basetool-catalog-reduced.schema.json`, the
 output of `p4kx catalog schema --profile basetool` of p4kx 0.5.1.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
-`P4kReducedCatalogueParityTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
+`P4kReducedCatalogueParityTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
 #2887
 
 ### REQ-P4K-082 — the reduced Basetool catalogue imports like the version-2 catalogue of its Build

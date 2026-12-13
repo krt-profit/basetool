@@ -64,7 +64,7 @@ class P4kImportControllerMvcTest {
   @ParameterizedTest
   @ValueSource(strings = {"PTU", "EPTU", "TECH-PREVIEW", "HOTFIX"})
   void aTestChannelCatalogue_isRefusedWithoutAJob(String channel) throws Exception {
-    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode root = P4kTestCatalogues.v2Tree();
     ((ObjectNode) root.get("source")).put("channel", channel);
     long jobsBefore = jobRepository.count();
 
@@ -91,7 +91,7 @@ class P4kImportControllerMvcTest {
   @ParameterizedTest
   @ValueSource(ints = {1, 3})
   void anotherSchemaVersion_isRefusedWithoutAJob(int version) throws Exception {
-    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode root = P4kTestCatalogues.v2Tree();
     root.put("schemaVersion", version);
     long jobsBefore = jobRepository.count();
 

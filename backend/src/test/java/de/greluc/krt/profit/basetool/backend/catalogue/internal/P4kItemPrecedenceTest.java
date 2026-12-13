@@ -154,7 +154,7 @@ class P4kItemPrecedenceTest {
     cooler.setGrade("B");
     gameItemRepository.save(cooler);
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.COOLER).put("grade", 6);
+    P4kReducedRecords.attachment(root, P4kTestCatalogues.COOLER).put("grade", 6);
     double before = counter(CatalogueMetricNames.CATALOGUE_ITEM_GRADE_UNKNOWN);
 
     P4kImportResultDto result = runs.apply(P4kTestCatalogues.bytes(root), false);
@@ -176,7 +176,7 @@ class P4kItemPrecedenceTest {
     shield.setItemClass(ShipComponentClass.STEALTH);
     gameItemRepository.save(shield);
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD).put("itemClass", "Prototype");
+    P4kReducedRecords.item(root, P4kTestCatalogues.SHIELD).put("itemClass", "Prototype");
     double before = counter(CatalogueMetricNames.CATALOGUE_ITEM_CLASS_UNKNOWN);
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
@@ -192,8 +192,8 @@ class P4kItemPrecedenceTest {
     gameItemRepository.save(item(P4kTestCatalogues.COOLER, "Unknown-grade cooler"));
     gameItemRepository.save(item(P4kTestCatalogues.SHIELD, "Unknown-class shield"));
     ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.COOLER).put("grade", 6);
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD).put("itemClass", "Prototype");
+    P4kReducedRecords.attachment(root, P4kTestCatalogues.COOLER).put("grade", 6);
+    P4kReducedRecords.item(root, P4kTestCatalogues.SHIELD).put("itemClass", "Prototype");
     SimpleMeterRegistry registry = new SimpleMeterRegistry();
     businessGauges.register(registry);
 
@@ -214,10 +214,9 @@ class P4kItemPrecedenceTest {
     gameItemRepository.save(shield);
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode record = P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD);
-    record.putNull("size");
-    record.putNull("mass");
-    record.putNull("itemClass");
+    P4kReducedRecords.attachment(root, P4kTestCatalogues.SHIELD).putNull("size");
+    P4kReducedRecords.physics(root, P4kTestCatalogues.SHIELD).putNull("mass");
+    P4kReducedRecords.item(root, P4kTestCatalogues.SHIELD).putNull("itemClass");
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
     GameItem stored = reload(shield);

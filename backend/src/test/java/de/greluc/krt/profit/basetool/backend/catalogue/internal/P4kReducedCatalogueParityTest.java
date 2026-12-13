@@ -21,10 +21,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.networknt.schema.Error;
-import com.networknt.schema.InputFormat;
-import com.networknt.schema.SchemaRegistry;
-import com.networknt.schema.SpecificationVersion;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
@@ -42,7 +38,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -64,9 +59,6 @@ class P4kReducedCatalogueParityTest {
 
   /** The version-2 fixture of the same records. */
   private static final String VERSION_2 = "/p4k/catalogue-v2-live-pair-trimmed.json";
-
-  /** The vendored schema of the reduced catalogue. */
-  private static final String SCHEMA = "/p4k/basetool-catalog-reduced.schema.json";
 
   /** The Build both fixtures come from. */
   private static final String CHANGE_NUMBER = "13220821";
@@ -97,16 +89,6 @@ class P4kReducedCatalogueParityTest {
   private static final P4kLocalisedText NO_TEXT = new P4kLocalisedText(null, null, null);
 
   private final P4kCatalogueReaders readers = P4kTestCatalogues.readers();
-
-  @Test
-  void theReducedFixture_validatesAgainstTheVendoredSchema() {
-    List<Error> errors =
-        SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12)
-            .getSchema(resource(SCHEMA), InputFormat.JSON)
-            .validate(resource(REDUCED), InputFormat.JSON);
-
-    assertThat(errors).isEmpty();
-  }
 
   @Test
   void theReducedHead_isACompleteLiveCatalogueOfTheSameBuild() throws IOException {
@@ -312,11 +294,6 @@ class P4kReducedCatalogueParityTest {
 
   private static byte @NotNull [] bytes(@NotNull String resource) {
     return P4kTestCatalogues.resourceBytes(resource);
-  }
-
-  @NotNull
-  private static String resource(@NotNull String resource) {
-    return new String(bytes(resource), StandardCharsets.UTF_8);
   }
 
   @NotNull

@@ -36,7 +36,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -63,6 +62,9 @@ class P4kPreviewRunGuidImportTest {
    * create the brand a preview cannot resolve.
    */
   private static final UUID AEGS = UUID.fromString("cf4a74bf-eb2c-462a-9b78-f7f2724c31d2");
+
+  /** The English name the test gives the fixture's shield before copying it. */
+  private static final String SHIELD_NAME = "Preview Run Guid Shield";
 
   /** A copy of the fixture's shield the test adds: same name, type, sub-type and size. */
   private static final UUID SHIELD_COPY = UUID.fromString("0f000000-0000-4000-8000-00000005c1d1");
@@ -97,7 +99,7 @@ class P4kPreviewRunGuidImportTest {
     ships.saveAndFlush(row);
     ObjectNode root =
         P4kTestCatalogues.withEdition(BASE, BASE_CLASS, EDITION, EDITION_CLASS, SHIP_NAME);
-    moveToEnd(root, "ships", EDITION);
+    moveToEnd(root, EDITION);
 
     assertPreviewAgrees(P4kTestCatalogues.bytes(root), P4kKind.SHIP, "COVERED " + EDITION_CLASS);
   }
@@ -105,15 +107,12 @@ class P4kPreviewRunGuidImportTest {
   @Test
   void aPreviewCoversACopyByTheRowItsItemMatched_asTheApplyDoes() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode shield = P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD);
+    P4kReducedRecords.itemName(root, P4kTestCatalogues.SHIELD, SHIELD_NAME);
     GameItem row = new GameItem();
-    row.setName(shield.get("name").get("en").asString());
+    row.setName(SHIELD_NAME);
     row.setClassName(P4kTestCatalogues.SHIELD_CLASS);
     items.saveAndFlush(row);
-    ObjectNode copy = shield.deepCopy();
-    copy.put("guid", SHIELD_COPY.toString());
-    copy.put("className", SHIELD_COPY_CLASS);
-    ((ArrayNode) root.get("items")).add(copy);
+    P4kReducedRecords.copyItem(root, P4kTestCatalogues.SHIELD, SHIELD_COPY, SHIELD_COPY_CLASS);
 
     assertPreviewAgrees(
         P4kTestCatalogues.bytes(root), P4kKind.ITEM, "COVERED " + SHIELD_COPY_CLASS);
@@ -138,20 +137,14 @@ class P4kPreviewRunGuidImportTest {
   }
 
   /**
-   * Moves the record of a GUID to the end of its kind, so every other record is matched first.
+   * Moves the row of a ship to the end of the ship list, so every other ship is matched first.
    *
    * @param root the catalogue tree
-   * @param kind the kind's field
-   * @param guid the record's GUID
+   * @param guid the ship's GUID
    */
-  private static void moveToEnd(ObjectNode root, String kind, UUID guid) {
-    ArrayNode records = (ArrayNode) root.get(kind);
-    for (int i = 0; i < records.size(); i++) {
-      if (guid.toString().equals(records.get(i).get("guid").asString())) {
-        records.add(records.remove(i));
-        return;
-      }
-    }
-    throw new IllegalArgumentException("No " + kind + " record " + guid);
+  private static void moveToEnd(ObjectNode root, UUID guid) {
+    ObjectNode ship = P4kReducedRecords.ship(root, guid);
+    P4kReducedRecords.remove(root, P4kReducedRecords.SHIPS, "guid", guid.toString());
+    P4kReducedRecords.rows(root, P4kReducedRecords.SHIPS).add(ship);
   }
 }

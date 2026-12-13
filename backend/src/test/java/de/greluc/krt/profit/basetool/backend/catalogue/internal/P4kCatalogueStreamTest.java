@@ -55,7 +55,7 @@ class P4kCatalogueStreamTest {
 
   @Test
   void theSameCatalogue_readsAlikeAsPlainGzipAndZstd() throws IOException {
-    byte[] plain = P4kTestCatalogues.fixtureBytes();
+    byte[] plain = P4kTestCatalogues.v2FixtureBytes();
 
     P4kCatalogue fromPlain = read(plain, Long.MAX_VALUE);
     P4kCatalogue fromGzip = read(P4kTestCatalogues.gzip(plain), Long.MAX_VALUE);
@@ -72,8 +72,15 @@ class P4kCatalogueStreamTest {
       throws IOException {
     UUID type = UUID.fromString("8950d9c5-8a54-4e2c-87a2-c56c1b9edd3c");
     UUID group = UUID.fromString("c1a21fd1-16e0-465f-9f51-f5f931de0dea");
-    ObjectNode root = P4kTestCatalogues.tree();
-    P4kCommodityFixtures.resourceType(root, type, "Slam", "SLAM", group);
+    ObjectNode root = P4kTestCatalogues.v2Tree();
+    ObjectNode row =
+        root.putArray("resourceTypes")
+            .addObject()
+            .put("guid", type.toString())
+            .put("className", "Slam")
+            .put("recordPath", "libs/foundry/records/resourcetypedatabase/resourcetypedatabase");
+    row.putObject("name").put("key", "@test_SLAM").put("en", "SLAM").putNull("de");
+    row.putArray("groupGuids").add(group.toString());
 
     P4kCatalogue catalogue = read(P4kTestCatalogues.bytes(root), Long.MAX_VALUE);
 
@@ -85,12 +92,12 @@ class P4kCatalogueStreamTest {
           assertThat(parsed.nameEn()).isEqualTo("SLAM");
           assertThat(parsed.groupGuids()).containsExactly(group.toString());
         });
-    assertThat(read(P4kTestCatalogues.fixtureBytes(), Long.MAX_VALUE).resourceTypes()).isEmpty();
+    assertThat(read(P4kTestCatalogues.v2FixtureBytes(), Long.MAX_VALUE).resourceTypes()).isEmpty();
   }
 
   @Test
   void theFormIsRecognisedByMagicBytes_notByName() {
-    byte[] plain = P4kTestCatalogues.fixtureBytes();
+    byte[] plain = P4kTestCatalogues.v2FixtureBytes();
 
     assertThat(P4kCompression.detect(plain)).isEqualTo(P4kCompression.PLAIN);
     assertThat(P4kCompression.detect(P4kTestCatalogues.gzip(plain))).isEqualTo(P4kCompression.GZIP);
@@ -99,15 +106,15 @@ class P4kCatalogueStreamTest {
 
   @Test
   void contentPastTheLimit_stopsTheRead() {
-    byte[] gzip = P4kTestCatalogues.gzip(P4kTestCatalogues.fixtureBytes());
+    byte[] gzip = P4kTestCatalogues.gzip(P4kTestCatalogues.v2FixtureBytes());
 
     assertThatThrownBy(() -> read(gzip, 4_096)).isInstanceOf(P4kContentTooLargeException.class);
   }
 
   @Test
   void theLimitReachedWhileARecordIsBound_isStillReportedAsTooLarge() {
-    ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD)
+    ObjectNode root = P4kTestCatalogues.v2Tree();
+    P4kTestCatalogues.v2Record(root, "items", P4kTestCatalogues.SHIELD)
         .put("className", "A".repeat(200_000));
     byte[] gzip = P4kTestCatalogues.gzip(P4kTestCatalogues.bytes(root));
     String json = new String(P4kTestCatalogues.bytes(root), StandardCharsets.UTF_8);
@@ -119,8 +126,8 @@ class P4kCatalogueStreamTest {
 
   @Test
   void heldKindsPastTheHeldLimit_stopTheReadBeforeTheEnd() throws IOException {
-    ObjectNode root = P4kTestCatalogues.tree();
-    P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD)
+    ObjectNode root = P4kTestCatalogues.v2Tree();
+    P4kTestCatalogues.v2Record(root, "items", P4kTestCatalogues.SHIELD)
         .put("className", "A".repeat(200_000));
     root.put("unreadTail", "L".repeat(1_000_000));
     byte[] plain = P4kTestCatalogues.bytes(root);
@@ -141,7 +148,7 @@ class P4kCatalogueStreamTest {
     long before = liveHeap();
     try (LiveHeapSampler sampler =
         new LiveHeapSampler(P4kCompression.openDecompressed(zstd, 1_000_000_000L))) {
-      P4kCatalogue catalogue = reader.read(sampler, P4kTestCatalogues.fixtureBytes().length);
+      P4kCatalogue catalogue = reader.read(sampler, P4kTestCatalogues.v2FixtureBytes().length);
 
       assertThat(catalogue.items()).hasSize(9);
       assertThat(sampler.bytesRead).isGreaterThan(LIVE_SIZE_BYTES - 1024);
@@ -195,7 +202,7 @@ class P4kCatalogueStreamTest {
    * @throws IOException never; the sink is in memory
    */
   private static byte @NotNull [] liveSizedZstd() throws IOException {
-    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode root = P4kTestCatalogues.v2Tree();
     root.putArray("loadouts");
     String json = new String(P4kTestCatalogues.bytes(root), StandardCharsets.UTF_8);
     String marker = "\"loadouts\":[]";

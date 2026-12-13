@@ -68,11 +68,11 @@ class P4kImportRunTest {
     assertThat(runRepository.count()).isEqualTo(before + 1);
     P4kImportRun run = runRepository.findById(applied.runId()).orElseThrow();
     assertThat(run.getChannel()).isEqualTo("LIVE");
-    assertThat(run.getBuildBranch()).isEqualTo("sc-alpha-4.10.2");
-    assertThat(run.getBuildVersion()).isEqualTo("4.10.197.2878");
-    assertThat(run.getChangeNumber()).isEqualTo(12_913_470L);
-    assertThat(run.getBuildId()).isEqualTo("2cae0dfc-a941-4dcc-b82a-543b08b52d97");
-    assertThat(run.getToolVersion()).isEqualTo("0.4.2");
+    assertThat(run.getBuildBranch()).isEqualTo("sc-alpha-4.10.0");
+    assertThat(run.getBuildVersion()).isEqualTo("4.10.201.48085");
+    assertThat(run.getChangeNumber()).isEqualTo(13_220_821L);
+    assertThat(run.getBuildId()).isEqualTo("80cee23f-e14a-4ecd-8ed8-3b32b208fcd0");
+    assertThat(run.getToolVersion()).isEqualTo("0.5.1");
     assertThat(run.getExportedAt()).isNotNull();
     assertThat(run.getCreatedBy()).isEqualTo(P4kImportRuns.ADMIN);
     assertThat(run.getKinds())
@@ -88,12 +88,15 @@ class P4kImportRunTest {
 
   @Test
   void aBranchLowerBound_isRecordedAsTheBranch() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kTestCatalogues.build(root).putNull("publicPatch");
+
     P4kImportRun run =
         runRepository
-            .findById(runs.apply(P4kTestCatalogues.fixtureBytes(), false).runId())
+            .findById(runs.apply(P4kTestCatalogues.bytes(root), false).runId())
             .orElseThrow();
 
-    assertThat(run.getPatchVersion()).isEqualTo("4.10.2");
+    assertThat(run.getPatchVersion()).isEqualTo("4.10.0");
     assertThat(run.getPatchVersionOrigin()).isEqualTo(P4kPatchVersionOrigin.BRANCH_LOWER_BOUND);
   }
 
@@ -151,10 +154,7 @@ class P4kImportRunTest {
   @Test
   void aPartialKind_isMatchedAndRecordedPartial() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ((ObjectNode) root.get("completeness"))
-        .putObject("items")
-        .put("status", "partial")
-        .put("filter", "type=Shield");
+    P4kReducedRecords.partial(root, P4kReducedRecords.ITEMS);
     GameItem shield = new GameItem();
     shield.setName("Partial test shield");
     shield.setClassName(P4kTestCatalogues.SHIELD_CLASS);
@@ -169,7 +169,7 @@ class P4kImportRunTest {
     assertThat(run.getKinds())
         .filteredOn(k -> k.getKind() == P4kKind.ITEM)
         .singleElement()
-        .satisfies(k -> assertThat(k.getCompletenessFilter()).isEqualTo("type=Shield"));
+        .satisfies(k -> assertThat(k.getCompleteness()).isEqualTo(P4kCompleteness.PARTIAL));
   }
 
   @Test

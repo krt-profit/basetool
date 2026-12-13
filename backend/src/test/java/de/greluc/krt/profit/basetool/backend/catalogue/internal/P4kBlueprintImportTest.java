@@ -34,12 +34,17 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
@@ -60,6 +65,12 @@ class P4kBlueprintImportTest {
   /** The {@code ResourceType} of the CASING line, which no commodity record carries. */
   private static final UUID CASING_RESOURCE =
       UUID.fromString("7f4599b0-a2b2-4178-8c7e-13292054ab20");
+
+  /** The class name of the LIVE stealth light-legs blueprint, whose cost chooses two of three. */
+  private static final String LEGS_KEY = "BP_CRAFT_thp_light_legs_01_01_01";
+
+  /** The legs blueprint's rows of the reduced LIVE export, by dataset path. */
+  private static final String LEGS_ROWS = "/p4k/blueprint-choose-2-of-3-live-reduced.json";
 
   private static final UUID ADMIN = UUID.fromString("00000000-0000-0000-0000-00000000a4d1");
 
@@ -93,13 +104,58 @@ class P4kBlueprintImportTest {
     return materialRepository.save(material);
   }
 
-  private static ObjectNode root(ObjectNode root) {
-    return (ObjectNode)
-        P4kTestCatalogues.record(root, "blueprints", ARMS).get("tiers").get(0).get("mandatory");
+  /**
+   * Finds the first tier of the light-armour blueprint.
+   *
+   * @param tree the catalogue
+   * @return its {@code configurations.blueprintTiers} row
+   */
+  private static ObjectNode tier(ObjectNode tree) {
+    return P4kReducedRecords.blueprintTiers(tree, ARMS).getFirst();
   }
 
-  private static ObjectNode casingLine(ObjectNode root) {
-    return (ObjectNode) root(root).get("options").get(0).get("options").get(0);
+  /**
+   * Appends a copy of a cost under another position of its tier.
+   *
+   * @param tier the tier row
+   * @param cost the cost to copy
+   * @param options the copy's option index at each level below the root
+   * @return the copy
+   */
+  private static ObjectNode copyCost(ObjectNode tier, ObjectNode cost, int... options) {
+    ObjectNode copy = cost.deepCopy();
+    copy.set("position", P4kReducedRecords.costPosition(tier, options));
+    P4kReducedRecords.costs(tier).add(copy);
+    return copy;
+  }
+
+  /**
+   * Names the slot of a selection cost.
+   *
+   * @param cost the selection
+   * @param slot its debug name, e.g. {@code CASING}
+   */
+  private static void slot(ObjectNode cost, String slot) {
+    P4kReducedRecords.meaning(cost)
+        .putObject("debugName")
+        .put("type", "gameText")
+        .put("sourceText", slot);
+  }
+
+  /**
+   * Lists one more option of a selection cost.
+   *
+   * @param tier the selection's tier row
+   * @param select the selection
+   * @param options the option's index at each level below the root
+   */
+  private static void addOption(ObjectNode tier, ObjectNode select, int... options) {
+    ((ArrayNode) P4kReducedRecords.value(P4kReducedRecords.meaning(select).get("options")))
+        .add(P4kReducedRecords.costPosition(tier, options));
+  }
+
+  private static ObjectNode casingLine(ObjectNode tree) {
+    return P4kReducedRecords.cost(tier(tree), 0, 0);
   }
 
   private static BlueprintIngredient line(Blueprint blueprint, UUID resource) {
@@ -112,7 +168,9 @@ class P4kBlueprintImportTest {
   @Test
   void aLineWithTwoScuAndAMultiplierOf1Point15_stores2Point3Scu() {
     ObjectNode tree = P4kTestCatalogues.tree();
-    casingLine(tree).put("quantityScu", 2).put("quantityMultiplier", 1.15);
+    ObjectNode casing = casingLine(tree);
+    P4kReducedRecords.meaning(casing).put("quantityScu", 2);
+    P4kReducedRecords.context(casing).put("quantityMultiplier", 1.15);
     Blueprint blueprint = wikiBlueprint();
 
     runs.apply(P4kTestCatalogues.bytes(tree), false);
@@ -123,10 +181,9 @@ class P4kBlueprintImportTest {
   @Test
   void aChoose2Of3Selection_isStoredAsOneSelectionWithThreeOptions() {
     ObjectNode tree = P4kTestCatalogues.tree();
-    ArrayNode options = (ArrayNode) root(tree).get("options");
-    ObjectNode third = (ObjectNode) options.get(0).deepCopy();
-    third.put("slot", "PANEL COVERING");
-    options.add(third);
+    ObjectNode tier = tier(tree);
+    slot(copyCost(tier, P4kReducedRecords.cost(tier, 0), 2), "PANEL COVERING");
+    addOption(tier, P4kReducedRecords.cost(tier), 2);
     Blueprint blueprint = wikiBlueprint();
 
     runs.apply(P4kTestCatalogues.bytes(tree), false);
@@ -144,10 +201,12 @@ class P4kBlueprintImportTest {
    * @return the root's modifier
    */
   private static ObjectNode withRootModifier(ObjectNode tree) {
-    ObjectNode root = root(tree);
-    ObjectNode modifier =
-        (ObjectNode) root.get("options").get(0).get("modifiers").get(0).deepCopy();
-    root.putArray("modifiers").add(modifier);
+    ObjectNode tier = tier(tree);
+    JsonNode casingModifiers =
+        P4kReducedRecords.value(
+            P4kReducedRecords.context(P4kReducedRecords.cost(tier, 0)).get("modifiers"));
+    ObjectNode modifier = (ObjectNode) casingModifiers.get(0).deepCopy();
+    P4kReducedRecords.context(P4kReducedRecords.cost(tier)).putArray("modifiers").add(modifier);
     return modifier;
   }
 
@@ -324,7 +383,8 @@ class P4kBlueprintImportTest {
     produced.setName("Current arms name");
     produced.setExternalUuid(
         UUID.fromString(
-            P4kTestCatalogues.record(tree, "blueprints", ARMS).get("producedItemGuid").asString()));
+            P4kReducedRecords.text(
+                P4kReducedRecords.blueprintPresentation(tree, ARMS), "producedItem")));
     gameItemRepository.save(produced);
     Blueprint blueprint = wikiBlueprint();
     blueprint.setOutputName("Stale Wiki arms name");
@@ -355,17 +415,31 @@ class P4kBlueprintImportTest {
     assertThat(line(blueprint, CASING_RESOURCE).getMaterial()).isEqualTo(assigned);
   }
 
-  @Test
-  void theLiveChoose2Of3Blueprint_importsAsTwoOfThreeOptionGroups() throws Exception {
-    ObjectNode tree = P4kTestCatalogues.tree();
-    try (java.io.InputStream in =
-        getClass().getResourceAsStream("/p4k/blueprint-choose-2-of-3-live.json")) {
-      ((ArrayNode) tree.get("blueprints"))
-          .add(tools.jackson.databind.json.JsonMapper.builder().build().readTree(in));
+  /**
+   * Adds the LIVE stealth light-legs blueprint of p4kx 0.5.1, which chooses two of SEGMENT
+   * PANELING, INSULATIVE LINER and PANEL COVERING: its record, presentation and tier rows as the
+   * reduced export holds them.
+   *
+   * @param tree the catalogue
+   * @throws IOException when the resource cannot be read
+   */
+  private static void addLegs(ObjectNode tree) throws IOException {
+    JsonNode rows;
+    try (InputStream in = P4kBlueprintImportTest.class.getResourceAsStream(LEGS_ROWS)) {
+      rows = JsonMapper.builder().build().readTree(in);
     }
+    for (Map.Entry<String, JsonNode> dataset : rows.properties()) {
+      P4kReducedRecords.rows(tree, dataset.getKey()).addAll((ArrayNode) dataset.getValue());
+    }
+  }
+
+  @Test
+  void theLiveChoose2Of3Blueprint_importsAsTwoOfThreeOptionGroups() throws IOException {
+    ObjectNode tree = P4kTestCatalogues.tree();
+    addLegs(tree);
     Blueprint legs = new Blueprint();
     legs.setScwikiUuid(UUID.randomUUID());
-    legs.setScwikiKey("BP_CRAFT_thp_light_legs_01_01_01");
+    legs.setScwikiKey(LEGS_KEY);
     blueprintRepository.save(legs);
 
     runs.apply(P4kTestCatalogues.bytes(tree), false);

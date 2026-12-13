@@ -34,7 +34,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
-import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** The first version-2 APPLY makes the P4K GUID the identity of every kind (REQ-P4K-007). */
@@ -132,13 +131,10 @@ class P4kIdentityCleanupTest {
   void aUniqueClassName_matches_althoughOtherRecordsShareItAsTheirName() {
     GameItem shield = item("Class-name shield", P4kTestCatalogues.SHIELD_CLASS);
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode original = P4kTestCatalogues.record(root, "items", P4kTestCatalogues.SHIELD);
     for (int i = 1; i <= 2; i++) {
-      ObjectNode twin = original.deepCopy();
-      twin.put("guid", "0f000000-0000-4000-8000-0000000000d" + i);
-      twin.put("className", "Shield_Name_Twin_" + i);
-      ((ObjectNode) twin.get("name")).put("en", P4kTestCatalogues.SHIELD_CLASS);
-      ((ArrayNode) root.get("items")).add(twin);
+      UUID twin = UUID.fromString("0f000000-0000-4000-8000-0000000000d" + i);
+      P4kReducedRecords.copyItem(root, P4kTestCatalogues.SHIELD, twin, "Shield_Name_Twin_" + i);
+      P4kReducedRecords.itemName(root, twin, P4kTestCatalogues.SHIELD_CLASS);
     }
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
@@ -160,13 +156,9 @@ class P4kIdentityCleanupTest {
             });
     UUID before = aslarite.getP4kUuid();
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode twin =
-        P4kTestCatalogues.record(root, "commodities", P4kTestCatalogues.ASLARITE).deepCopy();
     UUID twinGuid = UUID.fromString("0f000000-0000-4000-8000-0000000000c1");
-    twin.put("guid", twinGuid.toString());
-    twin.put("className", "Aslarite_Twin");
-    twin.put("subtypeGuid", "0f000000-0000-4000-8000-0000000000c2");
-    ((ArrayNode) root.get("commodities")).add(twin);
+    P4kReducedRecords.copyCommodity(root, P4kTestCatalogues.ASLARITE, twinGuid, "Aslarite_Twin")
+        .put("subtypeGuid", "0f000000-0000-4000-8000-0000000000c2");
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 

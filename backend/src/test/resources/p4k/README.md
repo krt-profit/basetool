@@ -33,8 +33,7 @@ fixed: other tests refer to it.
 The schema is structural: it fixes the envelope (`format`, `formatVersion`, `catalog`), the head
 and the shape of every dataset, while the fields inside a dataset row follow p4kx's selected-field
 contract. It carries no `x-gameText` annotations; the reduced catalogue keeps every game text in
-`texts.gameTexts`. Readers: `P4kReducedCatalogueParityTest` validates
-`catalogue-reduced-live-trimmed.json` against it.
+`texts.gameTexts`. Readers: `P4kReducedFixtureSchemaTest` validates both reduced fixtures against it.
 
 ## Fixtures
 
@@ -42,8 +41,9 @@ contract. It carries no `x-gameText` annotations; the reduced catalogue keeps ev
 | --- | --- |
 | `catalogue-v2-live-trimmed.json` | A trimmed version-2 LIVE export of p4kx 0.4.2. |
 | `catalogue-reduced-live-trimmed.json` | A trimmed reduced LIVE export of p4kx 0.5.1, Build change 13220821. |
+| `catalogue-reduced-import-trimmed.json` | The same reduced export trimmed to the records of `catalogue-v2-live-trimmed.json` and every row they are built from; the fixture the import tests share (`P4kTestCatalogues`). |
 | `catalogue-v2-live-pair-trimmed.json` | The version-2 export of p4kx 0.4.2 of the same Build, trimmed to the same records. |
-| `blueprint-choose-2-of-3-live.json` | One LIVE blueprint with a choose-2-of-3 cost. |
+| `blueprint-choose-2-of-3-live-reduced.json` | The rows of one LIVE blueprint with a choose-2-of-3 cost from the same reduced export (record, presentation and tiers), by dataset path. |
 
 The two pair fixtures hold the same records of one Build in both formats, so a test can read both
 and compare the import's model.
