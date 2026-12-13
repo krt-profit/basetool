@@ -43,7 +43,7 @@ class StarmapPlaceKindTest {
   private static Map<String, String> typesByName() {
     Map<String, String> types = new HashMap<>();
     P4kCatalogue catalogue =
-        P4kTestCatalogues.readers()
+        P4kTestCatalogues.reader()
             .read(new ByteArrayInputStream(P4kTestCatalogues.fixtureBytes()), Long.MAX_VALUE);
     for (P4kStarmapObjectDto object : catalogue.starmapObjects()) {
       P4kLocalisedText name = object.name();

@@ -29,7 +29,7 @@ import org.jetbrains.annotations.NotNull;
 public enum P4kRejectionReason {
 
   /**
-   * The content is neither a version-2 catalogue nor a reduced catalogue of a format version the
+   * The content is no reduced Basetool catalogue of the format, schema version and profile the
    * import reads, or its head cannot be read.
    */
   SCHEMA_VERSION,

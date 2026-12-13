@@ -19,12 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code ships} in catalogue version 2, bound to the fields the import writes or
- * decides on; every other field is skipped.
+ * A ship of the catalogue, with the fields the import writes or decides on.
  *
  * @param guid the Record GUID
  * @param className the Record name
@@ -49,7 +47,6 @@ import org.jetbrains.annotations.Nullable;
  * @param cargoGridsWithIssue the cargo grids without a readable capacity, or {@code null}
  * @param insurance the insurance facts, or {@code null}
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kShipDto(
     @Nullable String guid,
     @Nullable String className,

@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
@@ -44,7 +43,6 @@ import org.jetbrains.annotations.Nullable;
  *     null}
  * @param ports the nested ports
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kLoadoutPortDto(
     @Nullable String name,
     @Nullable String source,

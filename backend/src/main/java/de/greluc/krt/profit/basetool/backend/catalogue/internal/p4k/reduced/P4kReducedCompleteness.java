@@ -33,8 +33,8 @@ import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Maps the selections of the reduced catalogue's {@code completeness} rows onto the completeness
- * per kind of the version-2 shape: a kind is complete when the export is complete and every dataset
- * it is built from is listed with the full selection.
+ * per kind of the model: a kind is complete when the export is complete and every dataset it is
+ * built from is listed with the full selection.
  */
 final class P4kReducedCompleteness {
 
@@ -60,9 +60,9 @@ final class P4kReducedCompleteness {
           "boundStarmapObjects");
 
   /**
-   * The datasets each kind of the version-2 shape and the items' default mounts are built from; a
-   * kind counts as complete only when all of them are, because a complete kind lets the import
-   * retire records and remove values the catalogue no longer states.
+   * The datasets each kind of the model and the items' default mounts are built from; a kind counts
+   * as complete only when all of them are, because a complete kind lets the import retire records
+   * and remove values the catalogue no longer states.
    */
   private static final Map<String, Set<String>> SOURCES =
       Map.ofEntries(
@@ -131,7 +131,7 @@ final class P4kReducedCompleteness {
    *
    * @param selections the selection of each dataset, from its first completeness row
    * @param exportComplete whether the export read every entry it asked for
-   * @return the completeness per catalogue field of the version-2 shape
+   * @return the completeness per catalogue field of the model
    */
   @NotNull
   @Unmodifiable

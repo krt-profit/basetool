@@ -19,11 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code resourceGroups} in catalogue version 2, a commodity category (REQ-P4K-025).
+ * A resource group of the catalogue, a commodity category (REQ-P4K-025).
  *
  * @param guid the Record GUID
  * @param className the Record name, e.g. {@code Metal}
@@ -31,7 +30,6 @@ import org.jetbrains.annotations.Nullable;
  * @param name the localised name; {@code en} and {@code de} are {@code null} for a placeholder
  * @param parentGuid the GUID of the group that lists this one, {@code null} for a top-level group
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kResourceGroupDto(
     @Nullable String guid,
     @Nullable String className,

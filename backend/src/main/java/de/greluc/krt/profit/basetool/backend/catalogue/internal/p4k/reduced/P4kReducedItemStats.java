@@ -33,9 +33,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Collects the configuration rows an item's {@code stats} come from, keyed by their owner's GUID,
- * and builds the stat blocks of the version-2 contract from them (REQ-P4K-030). Of several rows for
- * one owner, ammunition record or resistance macro, the first counts; of a weapon's ammunition
- * selections, the first primary one that names an ammunition, else the first that names one.
+ * and builds the model's stat blocks from them (REQ-P4K-030). Of several rows for one owner,
+ * ammunition record or resistance macro, the first counts; of a weapon's ammunition selections, the
+ * first primary one that names an ammunition, else the first that names one.
  */
 final class P4kReducedItemStats {
 

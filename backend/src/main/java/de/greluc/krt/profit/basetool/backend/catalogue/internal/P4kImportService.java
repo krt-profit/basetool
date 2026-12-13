@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
@@ -56,10 +57,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The P4K import of catalogue version 2 (REQ-P4K-003…010, ADR-0335): it reads a stored upload,
- * hands it to the reconcilers ({@link P4kReconcilers}), sweeps the complete kinds and, on APPLY,
- * records the run, its counts per kind, its change report and its {@code CATALOGUE} audit event
- * (REQ-P4K-046).
+ * The P4K import of the reduced Basetool catalogue (REQ-P4K-003…010, ADR-0335, ADR-0446): it reads
+ * a stored upload, hands it to the reconcilers ({@link P4kReconcilers}), sweeps the complete kinds
+ * and, on APPLY, records the run, its counts per kind, its change report and its {@code CATALOGUE}
+ * audit event (REQ-P4K-046).
  *
  * <ul>
  *   <li>{@link #previewImport(byte[])} computes everything and writes nothing.
@@ -73,7 +74,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class P4kImportService {
 
-  private final P4kCatalogueReaders reader;
+  private final P4kCatalogueFormatReader reader;
   private final P4kImportProperties properties;
   private final P4kReconcilers reconcilers;
   private final P4kSweeper sweeper;
@@ -119,7 +120,7 @@ public class P4kImportService {
    *
    * @param payload the stored upload
    * @return the result with {@code dryRun = true} and no run, and the report rows
-   * @throws BadRequestException when the payload is no readable version-2 LIVE catalogue, or its
+   * @throws BadRequestException when the payload is no readable reduced LIVE catalogue, or its
    *     Build is older than that of the last applied run, which an APPLY would refuse
    */
   @NotNull

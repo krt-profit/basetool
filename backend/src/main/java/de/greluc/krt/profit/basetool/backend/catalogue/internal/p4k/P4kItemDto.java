@@ -19,12 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code items} in catalogue version 2, bound to the fields the import writes or
- * decides on; every other field is skipped.
+ * An item of the catalogue, with the fields the import writes or decides on.
  *
  * @param guid the Record GUID
  * @param className the Record name
@@ -45,10 +43,8 @@ import org.jetbrains.annotations.Nullable;
  * @param stats the stat blocks the blueprint stat base values come from (REQ-P4K-030), or {@code
  *     null} for an item without one
  * @param defaultMounts the item's default mounts per vehicle (REQ-P4K-084), or {@code null} when
- *     the catalogue states none: always in version 2, and for a reduced item whose cell holds no
- *     value
+ *     the item's cell holds no value
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kItemDto(
     @Nullable String guid,
     @Nullable String className,

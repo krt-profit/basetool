@@ -54,9 +54,6 @@ class P4kDefaultMountImportTest {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
-  /** The version-2 export of the reduced fixture's records. */
-  private static final String VERSION_2 = "/p4k/catalogue-v2-live-pair-trimmed.json";
-
   /** A {@code player} laser cannon of the reduced fixture with uneditable mounts only. */
   private static final UUID LASER = UUID.fromString("00ab31a0-7de2-44f7-a567-7ff88fdbad49");
 
@@ -143,7 +140,7 @@ class P4kDefaultMountImportTest {
   }
 
   @Test
-  void aPartialVehicleSurvey_andAVersion2Catalogue_keepTheStoredMounts() {
+  void aPartialVehicleSurvey_keepsTheStoredMounts() {
     runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
     Map<UUID, List<Integer>> laser = stored(LASER);
     GameItem unlisted = item("Krt Unlisted Turret");
@@ -157,11 +154,6 @@ class P4kDefaultMountImportTest {
     }
 
     runs.apply(P4kTestCatalogues.bytes(partial), true);
-
-    assertThat(stored(LASER)).isEqualTo(laser);
-    assertThat(storedById(unlisted.getId())).containsOnly(entry(HORNET, List.of(1, 0)));
-
-    runs.apply(P4kTestCatalogues.resourceBytes(VERSION_2), true);
 
     assertThat(stored(LASER)).isEqualTo(laser);
     assertThat(storedById(unlisted.getId())).containsOnly(entry(HORNET, List.of(1, 0)));

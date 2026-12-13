@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
 import org.jetbrains.annotations.Nullable;
 
@@ -34,7 +33,6 @@ import org.jetbrains.annotations.Nullable;
  * @param name the localised name
  * @param groupGuids the GUIDs of the resource groups that list the type, or {@code null}
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kResourceTypeDto(
     @Nullable String guid,
     @Nullable String className,

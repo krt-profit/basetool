@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kUploadRejectedException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
@@ -39,10 +40,10 @@ import org.springframework.stereotype.Component;
 
 /**
  * The synchronous upload gate (REQ-P4K-001, REQ-P4K-002, ADR-0335, ADR-0446): it accepts only a
- * complete LIVE catalogue in a format the import reads that names its Build, as plain, gzip or zstd
- * JSON within the size limits of the upload, its decompressed content, its held part and, in a
- * reduced catalogue, each of its loadout rows. The Channel rule is hard-wired; no property or
- * profile changes it.
+ * complete LIVE export of the reduced Basetool catalogue of p4kx 0.5.1 or later that names its
+ * Build, as plain, gzip or zstd JSON within the size limits of the upload, its decompressed
+ * content, its held part and each of its loadout rows. The Channel rule is hard-wired; no property
+ * or profile changes it.
  */
 @Component
 @RequiredArgsConstructor
@@ -54,7 +55,7 @@ public class P4kUploadGate {
   /** The only Channel the import reads. */
   static final String LIVE = "LIVE";
 
-  private final P4kCatalogueReaders reader;
+  private final P4kCatalogueFormatReader reader;
   private final P4kImportProperties properties;
   private final P4kRejections rejections;
 

@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -32,7 +31,6 @@ import org.jetbrains.annotations.Nullable;
  * @param mandatoryWaitTimeMinutes the shortest claim time in minutes
  * @param expediteFee the expedite fee in aUEC
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kShipInsurance(
     @Nullable Boolean restoreOnClaim,
     @Nullable String shipEntityClassName,

@@ -1,23 +1,8 @@
-# Vendored p4kx catalogue schemas
+# Vendored p4kx catalogue schema
 
-The two schemas here are verbatim copies of the JSON Schemas of the p4kx catalogue contracts the
-import reads. They are vendored files: never edit them by hand, never format them; replace each as
-a whole when the Basetool moves to another p4kx release, and update its table in the same commit.
-
-## `basetool-catalog.schema.json`: the version-2 catalogue
-
-| | |
-| --- | --- |
-| Repository | [p4kx-org/p4kx](https://github.com/p4kx-org/p4kx) |
-| Path | `schemas/basetool-catalog.schema.json` |
-| Tag | `v0.4.2` (tag object `27bc54cbfaad7b66d91eb2a259abc28a66994c77`) |
-| Size | 420,656 bytes |
-| SHA-256 | `1534e33bf4620771023e84b0712441ad75802f9a4525c4bdf99c848ac11c8f1f` |
-| Licence | `MIT OR Apache-2.0` (p4kx `Cargo.toml` at that tag); both texts are copied verbatim beside the schema as `LICENSE-MIT` and `LICENSE-APACHE` |
-
-Readers: `GameTextClassificationTest` reads its `"x-gameText": true` annotations (REQ-P4K-033);
-`P4kCatalogueContractTest` validates `catalogue-v2-live-trimmed.json` against it. The path is
-fixed: other tests refer to it.
+The schema here is a verbatim copy of the JSON Schema of the p4kx catalogue contract the import
+reads. It is a vendored file: never edit it by hand, never format it; replace it as a whole when the
+Basetool moves to another p4kx release, and update its table in the same commit.
 
 ## `basetool-catalog-reduced.schema.json`: the reduced Basetool catalogue
 
@@ -28,22 +13,24 @@ fixed: other tests refer to it.
 | Tag | `v0.5.1` (tag object `270deab49f013c03fff675ee094bc2f2eaf78193`) |
 | Size | 149,148 bytes |
 | SHA-256 | `a57054a765dfd2f4b8b44e80a174249bfa4121c5514750c680b66c2a5622b215` |
-| Licence | `MIT OR Apache-2.0`, as above |
+| Licence | `MIT OR Apache-2.0` (p4kx `Cargo.toml` at that tag); both texts are copied verbatim beside the schema as `LICENSE-MIT` and `LICENSE-APACHE` |
 
 The schema is structural: it fixes the envelope (`format`, `formatVersion`, `catalog`), the head
 and the shape of every dataset, while the fields inside a dataset row follow p4kx's selected-field
-contract. It carries no `x-gameText` annotations; the reduced catalogue keeps every game text in
-`texts.gameTexts`. Readers: `P4kReducedFixtureSchemaTest` validates both reduced fixtures against it.
+contract. Its only `"x-gameText": true` annotations mark the table `texts.gameTexts`: a record field
+holds a game text when its value is an id of that table (`text:…`).
+
+Readers: `P4kReducedFixtureSchemaTest` validates both reduced fixtures against it;
+`GameTextClassificationTest` reads its game-text annotations (REQ-P4K-033).
 
 ## Fixtures
 
 | File | What it is |
 | --- | --- |
-| `catalogue-v2-live-trimmed.json` | A trimmed version-2 LIVE export of p4kx 0.4.2. |
 | `catalogue-reduced-live-trimmed.json` | A trimmed reduced LIVE export of p4kx 0.5.1, Build change 13220821. |
-| `catalogue-reduced-import-trimmed.json` | The same reduced export trimmed to the records of `catalogue-v2-live-trimmed.json` and every row they are built from; the fixture the import tests share (`P4kTestCatalogues`). |
-| `catalogue-v2-live-pair-trimmed.json` | The version-2 export of p4kx 0.4.2 of the same Build, trimmed to the same records. |
+| `catalogue-reduced-live-stats.json` | The stat values and unstated stats each item of `catalogue-reduced-live-trimmed.json` yields, by item GUID; the import's stat rules (REQ-P4K-030) are pinned against it. |
+| `catalogue-reduced-import-trimmed.json` | The same reduced export trimmed to the records the import tests vary and every row they are built from; the fixture the import tests share (`P4kTestCatalogues`). |
 | `blueprint-choose-2-of-3-live-reduced.json` | The rows of one LIVE blueprint with a choose-2-of-3 cost from the same reduced export (record, presentation and tiers), by dataset path. |
 
-The two pair fixtures hold the same records of one Build in both formats, so a test can read both
-and compare the import's model.
+`catalogue-reduced-live-stats.json` changes only with a deliberate change of the stat rules: its
+diff shows the values that change.

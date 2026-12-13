@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
@@ -29,10 +28,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code shops} in catalogue version 2 (contract, "Shops"), bound to the fields the
- * import writes or links the shop by; every other field is skipped. Its identity is {@code key}, so
- * the GUID the shared P4K machinery keys it by is a name-based UUID of the key. Its names are names
- * of containers and entities, no game text.
+ * A shop of the catalogue, with the fields the import writes or links the shop by. Its identity is
+ * {@code key}, so the GUID the shared P4K machinery keys it by is a name-based UUID of the key. Its
+ * names are names of containers and entities, no game text.
  *
  * @param key the identity: the comma-separated CryGUID chain down to the shop entity
  * @param entityGuid the CryGUID of the shop entity, shared by every placement of a shop module
@@ -49,7 +47,6 @@ import org.jetbrains.annotations.Nullable;
  * @param containers the names of the containers from the system root down to the one holding the
  *     shop, or {@code null}
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record P4kShopDto(
     @Nullable String key,
     @Nullable String entityGuid,
