@@ -1,6 +1,6 @@
 # ADR-0446 — The P4K import reads the reduced Basetool catalogue of p4kx 0.5
 
-- **Status:** Accepted
+- **Status:** Accepted — Amendment 1 reads the profile of p4kx 0.5.1 only
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the import of the reduced catalogue of
   p4kx 0.5.0, with the version-2 import kept working
@@ -75,3 +75,30 @@ them to a beam they do not fire as their weapon (a multitool's 18 instead of its
 - The reduced catalogue's game texts are read and stored like those of version 2 (ADR-0344).
 - Two readers are maintained until version 2 is retired; the parity test over the paired fixtures
   of one Build catches a reader that drifts.
+
+## Amendment 1 (2026-12-13) — the import reads the profile of p4kx 0.5.1 only
+
+p4kx 0.5.1 keeps `formatVersion` 1 and `schemaVersion` 3 and states what 0.5.0 left as a gap:
+
+- an ammunition selection names its type and role: `noAmmunition` for a weapon that fires none
+  (mining lasers, props), `declaredPrimary`, and `role` `primary` or `secondary` on the selected
+  rows;
+- an attachable modifier's weapon modifier is a typed `weapon` effect, inside an
+  `itemPortTraversal` where the game applies it through a port; other authored effects carry their
+  `sourceType`;
+- the dataset `placements.locationInventories` is added.
+
+Compared record for record with the version-2 export of the same Build, the reduced export of
+0.5.1 read under these rules differs in stats only for 28 weapons whose ammunition comes through
+another magazine (`otherMagazineRoute`: multitools, salvage-repair tools), down from 317 weapons and
+43 modifiers.
+
+1. **The gate requires the 0.5.1 profile.** A reduced catalogue whose `exportHealth.scope` does not
+   list `placements.locationInventories` is refused as `schema_version`, as the contract marks an
+   addition to a version by path; an export of 0.5.0 states too few of its gaps to keep stored
+   values right.
+2. **The first primary ammunition counts**, else the first one named; `noAmmunition` and
+   `noAdmittedOwnContainer` are no gap.
+3. **Salvage values are read from the first `weapon` effect**, inside a traversal too. An authored
+   effect before it is a gap only when it may hold a weapon modifier: no `sourceType`, or
+   `ItemWeaponModifiersParams` or `ItemportTraversingModifiersParams`.

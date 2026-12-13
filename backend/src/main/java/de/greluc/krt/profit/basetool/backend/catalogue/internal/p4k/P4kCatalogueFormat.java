@@ -27,7 +27,7 @@ public enum P4kCatalogueFormat {
 
   /**
    * The reduced Basetool catalogue: envelope {@code p4kx-basetool-catalog} of {@code formatVersion}
-   * 1 around a catalogue of {@code schemaVersion} 3, written by p4kx 0.5.x.
+   * 1 around a catalogue of {@code schemaVersion} 3 whose profile is that of p4kx 0.5.1 or later.
    */
   REDUCED_V1
 }

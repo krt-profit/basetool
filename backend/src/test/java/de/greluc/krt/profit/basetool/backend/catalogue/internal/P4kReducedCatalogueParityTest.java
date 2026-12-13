@@ -53,9 +53,9 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 /**
- * The reduced catalogue of p4kx 0.5.0 yields the import's model the version-2 catalogue of p4kx
+ * The reduced catalogue of p4kx 0.5.1 yields the import's model the version-2 catalogue of p4kx
  * 0.4.2 yields for the same records of one Build, apart from the differences ADR-0446 names
- * (REQ-P4K-001, REQ-P4K-003).
+ * (REQ-P4K-001, REQ-P4K-003, REQ-P4K-030).
  */
 class P4kReducedCatalogueParityTest {
 
@@ -74,11 +74,17 @@ class P4kReducedCatalogueParityTest {
   /** An exosuit, which only the reduced catalogue lists as a vehicle. */
   private static final String EXOSUIT = "09c9fa95-5b5a-4200-9ff8-3b288df9925b";
 
-  /** A ship gun whose ammunition the reduced catalogue does not link. */
-  private static final String GUN_WITHOUT_AMMO = "00ab31a0-7de2-44f7-a567-7ff88fdbad49";
+  /** A multitool whose ammunition comes through another magazine the catalogue does not link. */
+  private static final String TOOL_WITHOUT_AMMO = "396ccb0d-c251-484d-998e-cc3616a37ee5";
 
-  /** An attachable modifier the reduced catalogue lists without its values. */
-  private static final String AUTHORED_MODIFIER = "01f9a25d-aea6-4cd9-a1b5-7e51eaf43247";
+  /** An attachable modifier whose salvage values sit in an item-port traversal. */
+  private static final String TRAVERSAL_MODIFIER = "01f9a25d-aea6-4cd9-a1b5-7e51eaf43247";
+
+  /** A salvage modifier with authored effects of other sources after its weapon modifier. */
+  private static final String SCRAPER = "81d7c828-42b2-46e8-b2e3-6798bdc32c23";
+
+  /** A shotgun whose secondary fire's ammunition is listed before its primary fire's. */
+  private static final String SHOTGUN = "7dd1988f-77cf-40f0-a29e-dac5e2186aad";
 
   /** A mining laser, whose damage is its mining beam's power. */
   private static final String MINING_LASER = "b4da575a-64cc-45c5-8936-a8ca4f62f181";
@@ -213,19 +219,43 @@ class P4kReducedCatalogueParityTest {
   void theGaps_leaveExactlyTheMissingSourcesUnstated() throws IOException {
     Map<String, P4kItemDto> reduced = byGuid(read(REDUCED).items(), P4kItemDto::guid);
 
-    P4kItemStats gun = reduced.get(GUN_WITHOUT_AMMO).stats();
-    assertThat(gun.lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
-    assertThat(P4kItemStatExtractor.unstated(gun))
+    P4kItemStats tool = reduced.get(TOOL_WITHOUT_AMMO).stats();
+    assertThat(tool.lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
+    assertThat(P4kItemStatExtractor.unstated(tool))
         .containsExactly(BlueprintStatProperty.WEAPON_DAMAGE);
-    assertThat(P4kItemStatExtractor.unstated(reduced.get(AUTHORED_MODIFIER).stats()))
-        .containsExactlyInAnyOrder(
-            BlueprintStatProperty.HULL_SCRAPING_RADIUS,
-            BlueprintStatProperty.HULL_SCRAPING_SPEED,
-            BlueprintStatProperty.HULL_SCRAPING_EFFICIENCY);
     P4kItemStats miningLaser = reduced.get(MINING_LASER).stats();
     assertThat(miningLaser.lacks(P4kStatGap.WEAPON_AMMO)).isFalse();
     assertThat(P4kItemStatExtractor.extract(miningLaser))
         .containsKey(BlueprintStatProperty.WEAPON_DAMAGE);
+  }
+
+  @Test
+  void theSalvageValues_areReadThroughATraversalAndPastAuthoredEffectsOfOtherSources()
+      throws IOException {
+    Map<String, P4kItemDto> reduced = byGuid(read(REDUCED).items(), P4kItemDto::guid);
+
+    for (String modifier : List.of(TRAVERSAL_MODIFIER, SCRAPER)) {
+      P4kItemStats stats = reduced.get(modifier).stats();
+      assertThat(stats.lacks(P4kStatGap.WEAPON_MODIFIER)).as(modifier).isFalse();
+      assertThat(P4kItemStatExtractor.extract(stats))
+          .as(modifier)
+          .containsKeys(
+              BlueprintStatProperty.HULL_SCRAPING_RADIUS,
+              BlueprintStatProperty.HULL_SCRAPING_SPEED,
+              BlueprintStatProperty.HULL_SCRAPING_EFFICIENCY);
+    }
+  }
+
+  @Test
+  void aWeaponTakesTheAmmunitionOfItsPrimaryFire_whereverItIsListed() throws IOException {
+    P4kItemDto version2 =
+        read(VERSION_2).items().stream()
+            .filter(item -> SHOTGUN.equals(item.guid()))
+            .findFirst()
+            .orElseThrow();
+    P4kItemStats stats = byGuid(read(REDUCED).items(), P4kItemDto::guid).get(SHOTGUN).stats();
+
+    assertThat(stats.weapon().ammo()).isEqualTo(version2.stats().weapon().ammo());
   }
 
   @Test

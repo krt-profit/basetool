@@ -33,6 +33,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
@@ -72,6 +73,12 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
 
   /** The only {@code catalog.schemaVersion} the import reads. */
   private static final int SCHEMA_VERSION = 3;
+
+  /**
+   * The dataset whose path in {@code exportHealth.scope} marks the profile of p4kx 0.5.1, the
+   * oldest profile the import reads; the contract marks additions to a version by path.
+   */
+  private static final String PROFILE_DATASET = "placements.locationInventories";
 
   /** The envelope field naming the format. */
   private static final String FORMAT_FIELD = "format";
@@ -517,12 +524,23 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
   }
 
   /**
-   * The field of {@code catalog.exportHealth} the head reads.
+   * The fields of {@code catalog.exportHealth} the head reads.
    *
    * @param status the export's health, {@code complete} for a complete one
+   * @param scope the dataset paths the export's profile holds, or {@code null}
    */
   @JsonIgnoreProperties(ignoreUnknown = true)
-  private record ExportHealth(@Nullable String status) {}
+  private record ExportHealth(@Nullable String status, @Nullable List<String> scope) {
+
+    /**
+     * Whether the export's profile is one the import reads.
+     *
+     * @return {@code true} when the scope lists {@link #PROFILE_DATASET}
+     */
+    private boolean readableProfile() {
+      return scope != null && scope.contains(PROFILE_DATASET);
+    }
+  }
 
   /**
    * The fields of a {@code catalog.completeness} row the head reads.
@@ -641,12 +659,14 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
      */
     @NotNull
     private P4kCatalogueHead build() {
+      Source read = source;
+      ExportHealth health = exportHealth;
       boolean reduced =
           FORMAT.equals(format)
               && Objects.equals(formatVersion, FORMAT_VERSION)
-              && Objects.equals(schemaVersion, SCHEMA_VERSION);
-      Source read = source;
-      ExportHealth health = exportHealth;
+              && Objects.equals(schemaVersion, SCHEMA_VERSION)
+              && health != null
+              && health.readableProfile();
       boolean exportComplete =
           health != null && COMPLETE.equals(health.status()) && read != null && read.readAll();
       Map<String, String> listed = selections;

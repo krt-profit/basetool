@@ -641,6 +641,1524 @@
   "properties": {
     "catalog": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "else": {
+            "properties": {
+              "completeness": {
+                "items": false,
+                "minItems": 65,
+                "prefixItems": [
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.attachableModifiers"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.blueprintTiers"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.cargoLoadingGlobals"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.clothing"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.craftingGlobal"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.durability"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.facilities"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.itemAttachmentConstraints"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.itemPorts"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.itemRadars"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.jumpPointConfigurations"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.missionBoards"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.quantumDrives"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.resourceComponents"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.shieldGenerators"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.shopCommodityGlobals"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.suitArmor"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.vehicleArmor"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.weaponActions"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "contractScenarios"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "declarations.blueprintRewardSources"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "declarations.resourceGroupMembers"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "declarations.shopInventoryResolution"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.ammoDefinitions"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.blueprintCategories"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.blueprintPools"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.blueprints"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.commodities"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.contractScopes"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.damageResistanceMacros"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.dismantleProcesses"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.factionReputations"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.factions"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.gameplayProperties"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.items"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.manufacturers"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.reputationContexts"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.reputationPerks"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.reputationScopes"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.reputationStandings"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.resourceGroups"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.resourceTypes"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.shopInventories"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.starmapAmenities"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.starmapObjects"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.starmapTypes"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "items"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "loadouts"
+                      },
+                      "selection": {
+                        "const": "shipAndVehicleRoots"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "paints"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "placements.facilityInstances"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "placements.jumpEndpoints"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "placements.starmapPlacements"
+                      },
+                      "selection": {
+                        "const": "boundStarmapObjects"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.blueprintPoolWeights"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.blueprintPresentation"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.commodityPresentation"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.contracts"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.jumpConnections"
+                      },
+                      "rows": {
+                        "const": 0
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.missionTitles"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.resourceGroupParents"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.shipBaseFacts"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.weaponCombatBases"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.weaponProjectileAmmoSelections"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "shipStoreSlugs"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "ships"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "shops"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  }
+                ]
+              },
+              "exportHealth": {
+                "properties": {
+                  "scope": {
+                    "const": [
+                      "completeness",
+                      "configurations",
+                      "configurations.attachableModifiers",
+                      "configurations.blueprintTiers",
+                      "configurations.cargoLoadingGlobals",
+                      "configurations.clothing",
+                      "configurations.craftingGlobal",
+                      "configurations.durability",
+                      "configurations.facilities",
+                      "configurations.itemAttachmentConstraints",
+                      "configurations.itemPorts",
+                      "configurations.itemRadars",
+                      "configurations.jumpPointConfigurations",
+                      "configurations.missionBoards",
+                      "configurations.quantumDrives",
+                      "configurations.resourceComponents",
+                      "configurations.shieldGenerators",
+                      "configurations.shopCommodityGlobals",
+                      "configurations.suitArmor",
+                      "configurations.vehicleArmor",
+                      "configurations.weaponActions",
+                      "contractScenarios",
+                      "declarations",
+                      "declarations.blueprintRewardSources",
+                      "declarations.resourceGroupMembers",
+                      "declarations.shopInventoryResolution",
+                      "definitions",
+                      "definitions.ammoDefinitions",
+                      "definitions.blueprintCategories",
+                      "definitions.blueprintPools",
+                      "definitions.blueprints",
+                      "definitions.commodities",
+                      "definitions.contractScopes",
+                      "definitions.damageResistanceMacros",
+                      "definitions.dismantleProcesses",
+                      "definitions.factionReputations",
+                      "definitions.factions",
+                      "definitions.gameplayProperties",
+                      "definitions.items",
+                      "definitions.manufacturers",
+                      "definitions.reputationContexts",
+                      "definitions.reputationPerks",
+                      "definitions.reputationScopes",
+                      "definitions.reputationStandings",
+                      "definitions.resourceGroups",
+                      "definitions.resourceTypes",
+                      "definitions.shopInventories",
+                      "definitions.starmapAmenities",
+                      "definitions.starmapObjects",
+                      "definitions.starmapTypes",
+                      "exportHealth",
+                      "items",
+                      "loadouts",
+                      "paints",
+                      "placements",
+                      "placements.facilityInstances",
+                      "placements.jumpEndpoints",
+                      "placements.starmapPlacements",
+                      "projections",
+                      "projections.blueprintPoolWeights",
+                      "projections.blueprintPresentation",
+                      "projections.commodityPresentation",
+                      "projections.contracts",
+                      "projections.jumpConnections",
+                      "projections.missionTitles",
+                      "projections.resourceGroupParents",
+                      "projections.shipBaseFacts",
+                      "projections.weaponCombatBases",
+                      "projections.weaponProjectileAmmoSelections",
+                      "schemaVersion",
+                      "shipStorePledges",
+                      "shipStoreSlugs",
+                      "ships",
+                      "shops",
+                      "source",
+                      "texts"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "if": {
+            "properties": {
+              "placements": {
+                "required": [
+                  "locationInventories"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "completeness": {
+                "items": false,
+                "minItems": 66,
+                "prefixItems": [
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.attachableModifiers"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.blueprintTiers"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.cargoLoadingGlobals"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.clothing"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.craftingGlobal"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.durability"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.facilities"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.itemAttachmentConstraints"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.itemPorts"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.itemRadars"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.jumpPointConfigurations"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.missionBoards"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.quantumDrives"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.resourceComponents"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.shieldGenerators"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.shopCommodityGlobals"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.suitArmor"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.vehicleArmor"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "configurations.weaponActions"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "contractScenarios"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "declarations.blueprintRewardSources"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "declarations.resourceGroupMembers"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "declarations.shopInventoryResolution"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.ammoDefinitions"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.blueprintCategories"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.blueprintPools"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.blueprints"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.commodities"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.contractScopes"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.damageResistanceMacros"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.dismantleProcesses"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.factionReputations"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.factions"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.gameplayProperties"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.items"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.manufacturers"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.reputationContexts"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.reputationPerks"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.reputationScopes"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.reputationStandings"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.resourceGroups"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.resourceTypes"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.shopInventories"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.starmapAmenities"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.starmapObjects"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "definitions.starmapTypes"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "items"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "loadouts"
+                      },
+                      "selection": {
+                        "const": "shipAndVehicleRoots"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "paints"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "placements.facilityInstances"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "placements.jumpEndpoints"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "placements.locationInventories"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "placements.starmapPlacements"
+                      },
+                      "selection": {
+                        "const": "boundStarmapObjects"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.blueprintPoolWeights"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.blueprintPresentation"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.commodityPresentation"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.contracts"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.jumpConnections"
+                      },
+                      "rows": {
+                        "const": 0
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.missionTitles"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.resourceGroupParents"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.shipBaseFacts"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.weaponCombatBases"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "projections.weaponProjectileAmmoSelections"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "shipStoreSlugs"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "ships"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "path": {
+                        "const": "shops"
+                      },
+                      "selection": {
+                        "const": "all"
+                      }
+                    }
+                  }
+                ]
+              },
+              "exportHealth": {
+                "properties": {
+                  "scope": {
+                    "const": [
+                      "completeness",
+                      "configurations",
+                      "configurations.attachableModifiers",
+                      "configurations.blueprintTiers",
+                      "configurations.cargoLoadingGlobals",
+                      "configurations.clothing",
+                      "configurations.craftingGlobal",
+                      "configurations.durability",
+                      "configurations.facilities",
+                      "configurations.itemAttachmentConstraints",
+                      "configurations.itemPorts",
+                      "configurations.itemRadars",
+                      "configurations.jumpPointConfigurations",
+                      "configurations.missionBoards",
+                      "configurations.quantumDrives",
+                      "configurations.resourceComponents",
+                      "configurations.shieldGenerators",
+                      "configurations.shopCommodityGlobals",
+                      "configurations.suitArmor",
+                      "configurations.vehicleArmor",
+                      "configurations.weaponActions",
+                      "contractScenarios",
+                      "declarations",
+                      "declarations.blueprintRewardSources",
+                      "declarations.resourceGroupMembers",
+                      "declarations.shopInventoryResolution",
+                      "definitions",
+                      "definitions.ammoDefinitions",
+                      "definitions.blueprintCategories",
+                      "definitions.blueprintPools",
+                      "definitions.blueprints",
+                      "definitions.commodities",
+                      "definitions.contractScopes",
+                      "definitions.damageResistanceMacros",
+                      "definitions.dismantleProcesses",
+                      "definitions.factionReputations",
+                      "definitions.factions",
+                      "definitions.gameplayProperties",
+                      "definitions.items",
+                      "definitions.manufacturers",
+                      "definitions.reputationContexts",
+                      "definitions.reputationPerks",
+                      "definitions.reputationScopes",
+                      "definitions.reputationStandings",
+                      "definitions.resourceGroups",
+                      "definitions.resourceTypes",
+                      "definitions.shopInventories",
+                      "definitions.starmapAmenities",
+                      "definitions.starmapObjects",
+                      "definitions.starmapTypes",
+                      "exportHealth",
+                      "items",
+                      "loadouts",
+                      "paints",
+                      "placements",
+                      "placements.facilityInstances",
+                      "placements.jumpEndpoints",
+                      "placements.locationInventories",
+                      "placements.starmapPlacements",
+                      "projections",
+                      "projections.blueprintPoolWeights",
+                      "projections.blueprintPresentation",
+                      "projections.commodityPresentation",
+                      "projections.contracts",
+                      "projections.jumpConnections",
+                      "projections.missionTitles",
+                      "projections.resourceGroupParents",
+                      "projections.shipBaseFacts",
+                      "projections.weaponCombatBases",
+                      "projections.weaponProjectileAmmoSelections",
+                      "schemaVersion",
+                      "shipStorePledges",
+                      "shipStoreSlugs",
+                      "ships",
+                      "shops",
+                      "source",
+                      "texts"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ],
       "else": {
         "not": {
           "properties": {
@@ -671,1374 +2189,27 @@
       },
       "properties": {
         "completeness": {
-          "items": false,
-          "minItems": 65,
-          "prefixItems": [
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.attachableModifiers"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.blueprintTiers"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.cargoLoadingGlobals"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.clothing"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.craftingGlobal"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.durability"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.facilities"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.itemAttachmentConstraints"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.itemPorts"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.itemRadars"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.jumpPointConfigurations"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.missionBoards"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.quantumDrives"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.resourceComponents"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.shieldGenerators"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.shopCommodityGlobals"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.suitArmor"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.vehicleArmor"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "configurations.weaponActions"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "contractScenarios"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "declarations.blueprintRewardSources"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "declarations.resourceGroupMembers"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "declarations.shopInventoryResolution"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.ammoDefinitions"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.blueprintCategories"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.blueprintPools"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.blueprints"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.commodities"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.contractScopes"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.damageResistanceMacros"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.dismantleProcesses"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.factionReputations"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.factions"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.gameplayProperties"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.items"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.manufacturers"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.reputationContexts"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.reputationPerks"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.reputationScopes"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.reputationStandings"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.resourceGroups"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.resourceTypes"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.shopInventories"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.starmapAmenities"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.starmapObjects"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "definitions.starmapTypes"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "items"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "loadouts"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "shipAndVehicleRoots"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "paints"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "placements.facilityInstances"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "placements.jumpEndpoints"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "placements.starmapPlacements"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "boundStarmapObjects"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "projections.blueprintPoolWeights"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "projections.blueprintPresentation"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "projections.commodityPresentation"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "projections.contracts"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "projections.jumpConnections"
-                },
-                "rows": {
-                  "const": 0
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "projections.missionTitles"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "projections.resourceGroupParents"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "projections.shipBaseFacts"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "projections.weaponCombatBases"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "projections.weaponProjectileAmmoSelections"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "shipStoreSlugs"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "ships"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            },
-            {
-              "additionalProperties": false,
-              "properties": {
-                "path": {
-                  "const": "shops"
-                },
-                "rows": {
-                  "minimum": 0,
-                  "type": "integer"
-                },
-                "selection": {
-                  "const": "all"
-                }
-              },
-              "required": [
-                "path",
-                "rows",
-                "selection"
-              ],
-              "type": "object"
-            }
-          ],
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "rows": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "selection": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "path",
+              "rows",
+              "selection"
+            ],
+            "type": "object"
+          },
           "type": "array"
         },
         "configurations": {
@@ -2449,84 +2620,7 @@
           "additionalProperties": false,
           "properties": {
             "scope": {
-              "const": [
-                "completeness",
-                "configurations",
-                "configurations.attachableModifiers",
-                "configurations.blueprintTiers",
-                "configurations.cargoLoadingGlobals",
-                "configurations.clothing",
-                "configurations.craftingGlobal",
-                "configurations.durability",
-                "configurations.facilities",
-                "configurations.itemAttachmentConstraints",
-                "configurations.itemPorts",
-                "configurations.itemRadars",
-                "configurations.jumpPointConfigurations",
-                "configurations.missionBoards",
-                "configurations.quantumDrives",
-                "configurations.resourceComponents",
-                "configurations.shieldGenerators",
-                "configurations.shopCommodityGlobals",
-                "configurations.suitArmor",
-                "configurations.vehicleArmor",
-                "configurations.weaponActions",
-                "contractScenarios",
-                "declarations",
-                "declarations.blueprintRewardSources",
-                "declarations.resourceGroupMembers",
-                "declarations.shopInventoryResolution",
-                "definitions",
-                "definitions.ammoDefinitions",
-                "definitions.blueprintCategories",
-                "definitions.blueprintPools",
-                "definitions.blueprints",
-                "definitions.commodities",
-                "definitions.contractScopes",
-                "definitions.damageResistanceMacros",
-                "definitions.dismantleProcesses",
-                "definitions.factionReputations",
-                "definitions.factions",
-                "definitions.gameplayProperties",
-                "definitions.items",
-                "definitions.manufacturers",
-                "definitions.reputationContexts",
-                "definitions.reputationPerks",
-                "definitions.reputationScopes",
-                "definitions.reputationStandings",
-                "definitions.resourceGroups",
-                "definitions.resourceTypes",
-                "definitions.shopInventories",
-                "definitions.starmapAmenities",
-                "definitions.starmapObjects",
-                "definitions.starmapTypes",
-                "exportHealth",
-                "items",
-                "loadouts",
-                "paints",
-                "placements",
-                "placements.facilityInstances",
-                "placements.jumpEndpoints",
-                "placements.starmapPlacements",
-                "projections",
-                "projections.blueprintPoolWeights",
-                "projections.blueprintPresentation",
-                "projections.commodityPresentation",
-                "projections.contracts",
-                "projections.jumpConnections",
-                "projections.missionTitles",
-                "projections.resourceGroupParents",
-                "projections.shipBaseFacts",
-                "projections.weaponCombatBases",
-                "projections.weaponProjectileAmmoSelections",
-                "schemaVersion",
-                "shipStorePledges",
-                "shipStoreSlugs",
-                "ships",
-                "shops",
-                "source",
-                "texts"
-              ]
+              "type": "array"
             },
             "status": {
               "const": "complete"
@@ -2601,6 +2695,9 @@
                   "type": "object"
                 }
               ]
+            },
+            "locationInventories": {
+              "$ref": "#/$defs/BasetoolDatasetTable"
             },
             "starmapPlacements": {
               "$ref": "#/$defs/BasetoolDatasetTable"
