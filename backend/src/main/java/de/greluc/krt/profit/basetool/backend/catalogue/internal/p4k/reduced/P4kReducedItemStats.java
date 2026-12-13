@@ -32,8 +32,8 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Collects the configuration rows an item's {@code stats} come from, keyed by their owner's GUID,
- * and builds the stat blocks of the version-2 contract from them (REQ-P4K-030). The first row of an
- * owner counts.
+ * and builds the stat blocks of the version-2 contract from them (REQ-P4K-030). Of several rows for
+ * one owner, ammunition record or resistance macro, the first counts.
  */
 final class P4kReducedItemStats {
 
@@ -171,22 +171,14 @@ final class P4kReducedItemStats {
     if (Paths.AMMO_DEFINITIONS.equals(path)) {
       Long index = P4kReducedCells.whole(row.get("recordIndex"));
       if (index != null) {
-        JsonNode kind = P4kReducedCells.field(row.get("projectileParams"), "kind");
-        ammoDefinitions.put(
-            index,
-            new P4kItemStats.Ammo(
-                P4kReducedWeaponActions.damage(
-                    P4kReducedCells.value(kind.get("value")).get("damage"))));
+        ammoDefinitions.computeIfAbsent(index, _ -> ammo(row));
       }
       return;
     }
     if (Paths.RESISTANCE_MACROS.equals(path)) {
       String guid = P4kReducedCells.text(P4kReducedCells.value(row.get("source")).get("guid"));
       if (guid != null) {
-        JsonNode physical =
-            P4kReducedCells.field(P4kReducedCells.value(row.get("damageResistance")), "physical");
-        resistances.put(
-            guid, new P4kItemStats.Resistance(P4kReducedCells.number(physical.get("multiplier"))));
+        resistances.computeIfAbsent(guid, _ -> resistance(row));
       }
       return;
     }
@@ -342,6 +334,32 @@ final class P4kReducedItemStats {
         armor.macroGuid() == null ? null : resistances.get(armor.macroGuid());
     return new P4kItemStats.Armor(
         physical == null ? null : new P4kItemStats.DamageResistance(physical));
+  }
+
+  /**
+   * Reads the damage of one projectile from an ammunition row.
+   *
+   * @param row the {@code definitions.ammoDefinitions} row
+   * @return the ammunition, with no damage for a projectile kind that states none
+   */
+  @NotNull
+  private static P4kItemStats.Ammo ammo(@NotNull JsonNode row) {
+    JsonNode kind = P4kReducedCells.field(row.get("projectileParams"), "kind");
+    return new P4kItemStats.Ammo(
+        P4kReducedWeaponActions.damage(P4kReducedCells.value(kind.get("value")).get("damage")));
+  }
+
+  /**
+   * Reads the physical resistance of a damage resistance macro row.
+   *
+   * @param row the {@code definitions.damageResistanceMacros} row
+   * @return the resistance
+   */
+  @NotNull
+  private static P4kItemStats.Resistance resistance(@NotNull JsonNode row) {
+    JsonNode physical =
+        P4kReducedCells.field(P4kReducedCells.value(row.get("damageResistance")), "physical");
+    return new P4kItemStats.Resistance(P4kReducedCells.number(physical.get("multiplier")));
   }
 
   /**

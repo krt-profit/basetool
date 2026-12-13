@@ -32,7 +32,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * Builds the starmap objects: {@code definitions.starmapObjects} with the name of their linked
  * {@code definitions.starmapTypes} row and their placement from {@code
- * placements.starmapPlacements}.
+ * placements.starmapPlacements}. Of several type or placement rows for one GUID, the first counts;
+ * a type row without a name leaves the name to a later row.
  */
 final class P4kReducedStarmap {
 
@@ -103,18 +104,19 @@ final class P4kReducedStarmap {
       case TYPES -> {
         String guid = P4kReducedCells.text(row.get("guid"));
         if (guid != null) {
-          typeNames.put(guid, P4kReducedCells.text(row.get("name")));
+          typeNames.computeIfAbsent(guid, _ -> P4kReducedCells.text(row.get("name")));
         }
       }
       case PLACEMENTS -> {
         String guid = P4kReducedCells.text(row.get("objectGuid"));
         if (guid != null) {
-          placements.put(
+          placements.computeIfAbsent(
               guid,
-              new Placement(
-                  P4kReducedCells.text(row.get("system")),
-                  P4kReducedCells.text(row.get("entityName")),
-                  position(row.get("position"))));
+              _ ->
+                  new Placement(
+                      P4kReducedCells.text(row.get("system")),
+                      P4kReducedCells.text(row.get("entityName")),
+                      position(row.get("position"))));
         }
       }
       default -> throw new IllegalArgumentException("Not a starmap dataset: " + path);

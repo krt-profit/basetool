@@ -64,6 +64,16 @@ class P4kReducedCellsTest {
     assertThat(P4kReducedCells.texts(absent)).isNull();
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"absent", "null", "unreadable", "unsupported", "invalid"})
+  void aCellWhoseStateIsNotPresent_yieldsNoValue_evenWhenItHoldsOne(String state) {
+    JsonNode cell = json("{'state':'" + state + "','value':-1,'containsEncryptedSource':false}");
+
+    assertThat(P4kReducedCells.value(cell).isMissingNode()).isTrue();
+    assertThat(P4kReducedCells.number(cell)).isNull();
+    assertThat(P4kReducedCells.number(json(cell(cell.toString(), false)))).isNull();
+  }
+
   @Test
   void onlyACellFlaggedSo_isEncrypted() {
     assertThat(P4kReducedCells.encrypted(json(cell("1", true)))).isTrue();

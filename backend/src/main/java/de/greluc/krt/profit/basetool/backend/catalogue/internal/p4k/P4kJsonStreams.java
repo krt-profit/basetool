@@ -21,9 +21,11 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
 import java.io.InputStream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.ObjectMapper;
 
 /** Opens a catalogue as a stream of JSON tokens and translates the parser's failures. */
@@ -49,6 +51,25 @@ public final class P4kJsonStreams {
           "The upload is not a JSON object.", new IllegalArgumentException("root"));
     }
     return parser;
+  }
+
+  /**
+   * Binds the value the parser stands on, leaving the parser on its last token; fields the type
+   * ignores are skipped without being read into memory.
+   *
+   * @param objectMapper the mapper that binds the value
+   * @param parser the parser on the value's first token
+   * @param type the value type
+   * @param <T> the value type
+   * @return the value, or {@code null} for a JSON {@code null}
+   */
+  @Nullable
+  public static <T> T bind(
+      @NotNull ObjectMapper objectMapper, @NotNull JsonParser parser, @NotNull Class<T> type) {
+    return objectMapper
+        .readerFor(type)
+        .without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+        .readValue(parser);
   }
 
   /**

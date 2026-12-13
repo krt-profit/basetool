@@ -33,7 +33,7 @@ import tools.jackson.databind.node.MissingNode;
  */
 final class P4kReducedCells {
 
-  /** The field naming a sourced cell's state. */
+  /** The field naming a sourced cell's state; only {@value #PRESENT} carries a value. */
   private static final String STATE = "state";
 
   /** The field holding a sourced cell's or a typed number's value. */
@@ -54,7 +54,7 @@ final class P4kReducedCells {
   /** The field telling whether a record link's target exists. */
   private static final String STATUS = "status";
 
-  /** The {@code status} of a link whose target exists. */
+  /** The {@code state} of a sourced cell that holds a value and the {@code status} of a link. */
   private static final String PRESENT = "present";
 
   /** The {@code kind} of a tagged link that points at a record. */
@@ -70,12 +70,16 @@ final class P4kReducedCells {
    * Unwraps sourced cells down to their value; any other node is returned as it is.
    *
    * @param node the node, or {@code null}
-   * @return the value, a missing node for {@code null}
+   * @return the value; a missing node for {@code null} and for a cell whose {@code state} is not
+   *     {@code present}, whatever value it holds
    */
   @NotNull
   static JsonNode value(@Nullable JsonNode node) {
     JsonNode current = node == null ? MissingNode.getInstance() : node;
     while (isCell(current)) {
+      if (!PRESENT.equals(current.path(STATE).stringValue())) {
+        return MissingNode.getInstance();
+      }
       current = current.path(VALUE);
     }
     return current;

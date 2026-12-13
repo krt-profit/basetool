@@ -69,8 +69,8 @@ final class P4kReducedBlueprints {
   static final Set<String> PATHS =
       Set.of(BLUEPRINTS, PRESENTATION, TIERS, CATEGORIES, PROPERTIES, PROCESSES, GLOBAL);
 
-  /** The deepest nesting of cost options followed; deeper options count as absent. */
-  private static final int MAX_DEPTH = 32;
+  /** The graph a tier's cost walk covers, named when it refuses the catalogue. */
+  private static final String COST_TREE = "The cost tree of a blueprint tier";
 
   /** The field holding a record's GUID. */
   private static final String GUID = "guid";
@@ -264,6 +264,9 @@ final class P4kReducedBlueprints {
    *
    * @param row the {@code configurations.blueprintTiers} row
    * @return the tier
+   * @throws
+   *     de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException
+   *     when the cost tree expands to more nodes than {@link P4kReducedGraphWalk} allows
    */
   @NotNull
   private static ReadTier tier(@NotNull JsonNode row) {
@@ -276,14 +279,15 @@ final class P4kReducedBlueprints {
           position,
           P4kReducedCells.link(P4kReducedCells.value(cost.get("meaning")).get("resourceGuid")));
     }
+    P4kReducedGraphWalk<JsonNode> walk = new P4kReducedGraphWalk<>(COST_TREE);
     List<P4kBlueprintDto.CostLine> optional = new ArrayList<>();
     P4kReducedCells.list(row.get("optional"))
-        .forEach(position -> optional.add(costLine(position, costs, 0)));
+        .forEach(position -> optional.add(costLine(position, costs, walk)));
     return new ReadTier(
         P4kReducedCells.whole(row.get("tierIndex")),
         new P4kBlueprintDto.Tier(
             P4kReducedCells.integer(row.get("craftTimeSeconds")),
-            costLine(P4kReducedCells.value(row.get("mandatory")), costs, 0),
+            costLine(P4kReducedCells.value(row.get("mandatory")), costs, walk),
             optional),
         resources);
   }
@@ -293,24 +297,28 @@ final class P4kReducedBlueprints {
    *
    * @param position the position
    * @param costs the tier's costs by position
-   * @param depth the nesting depth
-   * @return the cost line, or {@code null} when the tier has no cost there
+   * @param walk the walk over the tier's cost tree
+   * @return the cost line, or {@code null} when the tier has no cost there or the walk does not
+   *     enter it
    */
   @Nullable
   private static P4kBlueprintDto.CostLine costLine(
-      @NotNull JsonNode position, @NotNull Map<JsonNode, JsonNode> costs, int depth) {
+      @NotNull JsonNode position,
+      @NotNull Map<JsonNode, JsonNode> costs,
+      @NotNull P4kReducedGraphWalk<JsonNode> walk) {
     JsonNode cost = costs.get(position);
-    if (cost == null || depth > MAX_DEPTH) {
+    if (cost == null || !walk.enter(position)) {
       return null;
     }
     JsonNode meaning = P4kReducedCells.value(cost.get("meaning"));
-    JsonNode context = P4kReducedCells.value(cost.get("context"));
-    JsonNode debugName = P4kReducedCells.value(meaning.get("debugName"));
     List<P4kBlueprintDto.CostLine> options = new ArrayList<>();
     P4kReducedCells.list(meaning.get(OPTIONS))
-        .forEach(option -> options.add(costLine(option, costs, depth + 1)));
+        .forEach(option -> options.add(costLine(option, costs, walk)));
+    walk.leave(position);
+    JsonNode context = P4kReducedCells.value(cost.get("context"));
     List<P4kBlueprintDto.Modifier> modifiers = new ArrayList<>();
     P4kReducedCells.list(context.get("modifiers")).forEach(m -> modifiers.add(modifier(m)));
+    JsonNode debugName = P4kReducedCells.value(meaning.get("debugName"));
     return new P4kBlueprintDto.CostLine(
         P4kReducedCells.text(meaning.get("type")),
         P4kReducedCells.integer(meaning.get("count")),

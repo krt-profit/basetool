@@ -19,13 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import tools.jackson.core.JsonParser;
 
 /**
  * Counts the bytes of catalogue JSON the held fields of one read span, from the parser's byte
- * offsets, and refuses once they pass the limit (REQ-P4K-002).
+ * offsets, and refuses once they pass the limit (REQ-P4K-002). A new budget is empty.
  */
+@RequiredArgsConstructor
 public final class P4kHeldBudget {
 
   /** The most bytes the held fields may span together. */
@@ -36,15 +38,6 @@ public final class P4kHeldBudget {
 
   /** The byte offset where the open held field starts. */
   private long fieldStart;
-
-  /**
-   * Creates an empty budget.
-   *
-   * @param limitBytes the most bytes the held fields may span together
-   */
-  public P4kHeldBudget(long limitBytes) {
-    this.limitBytes = limitBytes;
-  }
 
   /**
    * Opens a held field at the token the parser stands on, its value's first token.

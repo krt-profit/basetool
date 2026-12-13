@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatReader;
@@ -30,11 +32,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -44,6 +48,7 @@ import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.MissingNode;
 
 /**
  * Streams the reduced Basetool catalogue of p4kx ({@link P4kCatalogueFormat#REDUCED_V1},
@@ -392,27 +397,17 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
   }
 
   /** Stops a walk once one dataset is read. */
+  @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
   private static final class StopAfter implements Visitor {
 
     /** The visitor that reads the rows. */
-    private final Visitor rows;
+    @NotNull private final Visitor rows;
 
     /** The dataset after which the walk stops. */
-    private final String last;
+    @NotNull private final String last;
 
     /** Whether the dataset was read. */
     private boolean done;
-
-    /**
-     * Wraps a visitor.
-     *
-     * @param rows the visitor that reads the rows
-     * @param last the dataset after which the walk stops
-     */
-    private StopAfter(@NotNull Visitor rows, @NotNull String last) {
-      this.rows = rows;
-      this.last = last;
-    }
 
     @Override
     public boolean reads(@NotNull String path) {
@@ -458,7 +453,90 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
     }
   }
 
-  /** Collects the envelope and head fields as the walk meets them. */
+  /**
+   * Reads a scalar value, skipping an object or an array.
+   *
+   * @param parser the parser on the value's first token
+   * @return the value, or a missing node for an object or an array
+   */
+  @NotNull
+  private static JsonNode scalar(@NotNull JsonParser parser) {
+    JsonToken token = parser.currentToken();
+    if (token == JsonToken.START_OBJECT || token == JsonToken.START_ARRAY) {
+      parser.skipChildren();
+      return MissingNode.getInstance();
+    }
+    return tree(parser);
+  }
+
+  /**
+   * Binds an object to a type that names the fields it keeps, skipping every other field and any
+   * value that is no object.
+   *
+   * @param parser the parser on the value's first token
+   * @param type the type
+   * @param <T> the type
+   * @return the object, or {@code null} for a value that is no object
+   */
+  @Nullable
+  private <T> T object(@NotNull JsonParser parser, @NotNull Class<T> type) {
+    if (parser.currentToken() != JsonToken.START_OBJECT) {
+      parser.skipChildren();
+      return null;
+    }
+    return P4kJsonStreams.bind(objectMapper, parser, type);
+  }
+
+  /**
+   * The fields of {@code catalog.source} the head reads.
+   *
+   * @param channel the Channel, or {@code null}
+   * @param build the Build, or {@code null}
+   * @param toolVersion the p4kx version that wrote the catalogue, or {@code null}
+   * @param exportedAt when the catalogue was written, or {@code null}
+   * @param archiveKey whether the export had the archive key, {@code given} when it did
+   * @param encryptedEntriesUnread how many encrypted entries the export could not read
+   */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  private record Source(
+      @Nullable String channel,
+      @Nullable P4kBuild build,
+      @Nullable String toolVersion,
+      @Nullable String exportedAt,
+      @Nullable String archiveKey,
+      @Nullable Long encryptedEntriesUnread) {
+
+    /**
+     * Whether the export read every entry of the archive.
+     *
+     * @return {@code true} when it had the key and left no encrypted entry unread
+     */
+    private boolean readAll() {
+      return KEY_GIVEN.equals(archiveKey) && Objects.equals(encryptedEntriesUnread, 0L);
+    }
+  }
+
+  /**
+   * The field of {@code catalog.exportHealth} the head reads.
+   *
+   * @param status the export's health, {@code complete} for a complete one
+   */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  private record ExportHealth(@Nullable String status) {}
+
+  /**
+   * The fields of a {@code catalog.completeness} row the head reads.
+   *
+   * @param path the dataset path
+   * @param selection the dataset's selection
+   */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  private record CompletenessRow(@Nullable String path, @Nullable String selection) {}
+
+  /**
+   * Collects the envelope and head fields as the walk meets them, binding each to the fields the
+   * head reads so that nothing else in them is held.
+   */
   private final class Head {
 
     /** The envelope's {@code format}, once read. */
@@ -470,14 +548,16 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
     /** The catalogue's {@code schemaVersion}, once read. */
     @Nullable private Integer schemaVersion;
 
-    /** The catalogue's {@code source}, once read. */
-    @Nullable private JsonNode source;
+    /** The catalogue's {@code source}, once read as an object. */
+    @Nullable private Source source;
 
-    /** The catalogue's {@code exportHealth}, once read. */
-    @Nullable private JsonNode exportHealth;
+    /** The catalogue's {@code exportHealth}, once read as an object. */
+    @Nullable private ExportHealth exportHealth;
 
-    /** The catalogue's {@code completeness}, once read. */
-    @Nullable private JsonNode completeness;
+    /**
+     * The first selection of each dataset a kind is built from, once {@code completeness} is read.
+     */
+    @Nullable private Map<String, String> selections;
 
     /**
      * Reads an envelope field the parser stands on the value of.
@@ -488,11 +568,11 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
      */
     private boolean offerEnvelope(@NotNull String field, @NotNull JsonParser parser) {
       if (FORMAT_FIELD.equals(field)) {
-        format = P4kReducedCells.text(tree(parser));
+        format = P4kReducedCells.text(scalar(parser));
         return true;
       }
       if (FORMAT_VERSION_FIELD.equals(field)) {
-        formatVersion = P4kReducedCells.integer(tree(parser));
+        formatVersion = P4kReducedCells.integer(scalar(parser));
         return true;
       }
       return false;
@@ -507,15 +587,41 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
      */
     private boolean offer(@NotNull String field, @NotNull JsonParser parser) {
       switch (field) {
-        case "schemaVersion" -> schemaVersion = P4kReducedCells.integer(tree(parser));
-        case "source" -> source = tree(parser);
-        case "exportHealth" -> exportHealth = tree(parser);
-        case "completeness" -> completeness = tree(parser);
+        case "schemaVersion" -> schemaVersion = P4kReducedCells.integer(scalar(parser));
+        case "source" -> source = object(parser, Source.class);
+        case "exportHealth" -> exportHealth = object(parser, ExportHealth.class);
+        case "completeness" -> selections = selections(parser);
         default -> {
           return false;
         }
       }
       return true;
+    }
+
+    /**
+     * Reads the {@code completeness} rows one at a time, keeping the first selection of each
+     * dataset a kind is built from.
+     *
+     * @param parser the parser on the value's first token
+     * @return the selections by dataset path, empty when the value is no array
+     */
+    @NotNull
+    private Map<String, String> selections(@NotNull JsonParser parser) {
+      Map<String, String> out = new HashMap<>();
+      if (parser.currentToken() != JsonToken.START_ARRAY) {
+        parser.skipChildren();
+        return out;
+      }
+      while (parser.nextToken() != JsonToken.END_ARRAY) {
+        CompletenessRow row = object(parser, CompletenessRow.class);
+        if (row != null
+            && row.path() != null
+            && row.selection() != null
+            && P4kReducedCompleteness.isSource(row.path())) {
+          out.putIfAbsent(row.path(), row.selection());
+        }
+      }
+      return out;
     }
 
     /**
@@ -539,18 +645,17 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
           FORMAT.equals(format)
               && Objects.equals(formatVersion, FORMAT_VERSION)
               && Objects.equals(schemaVersion, SCHEMA_VERSION);
+      Source read = source;
+      ExportHealth health = exportHealth;
       boolean exportComplete =
-          COMPLETE.equals(P4kReducedCells.text(P4kReducedCells.field(exportHealth, "status")))
-              && KEY_GIVEN.equals(P4kReducedCells.text(P4kReducedCells.field(source, "archiveKey")))
-              && Objects.equals(
-                  P4kReducedCells.whole(P4kReducedCells.field(source, "encryptedEntriesUnread")),
-                  0L);
+          health != null && COMPLETE.equals(health.status()) && read != null && read.readAll();
+      Map<String, String> listed = selections;
       return new P4kCatalogueHead(
           reduced ? P4kCatalogueFormat.REDUCED_V1 : null,
-          source == null || !source.isObject()
+          read == null
               ? null
-              : objectMapper.treeToValue(source, P4kSource.class),
-          completeness == null ? Map.of() : P4kReducedCompleteness.of(completeness, exportComplete),
+              : new P4kSource(read.channel(), read.build(), read.toolVersion(), read.exportedAt()),
+          listed == null ? Map.of() : P4kReducedCompleteness.of(listed, exportComplete),
           exportComplete);
     }
   }

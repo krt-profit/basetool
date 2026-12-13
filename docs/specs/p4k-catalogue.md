@@ -116,7 +116,9 @@ about 33 MB of JSON and about 40 MB of heap; an APPLY peaks about 135 MB of live
 application's baseline, a preview about 50 MB; the loadouts (108 MB there) stream and do not count.
 The reduced LIVE export (change 13220821, 549 MB decompressed) spells every value out as a sourced
 cell: its held datasets span about 166 MB of JSON, of which the reader keeps only the fields it
-maps, about 30 MB of heap; its loadouts stream as well.
+maps, about 30 MB of heap; its loadouts stream as well. Its head fields `source`, `exportHealth`
+and each `completeness` row are bound to the fields the gate and the completeness read; everything
+else in them is skipped unread, and only the rows of datasets a kind is built from are kept.
 The gate drains the decompressed stream once to enforce the decompressed limit and, in the same
 pass and without binding a record, the held limit; a file over either is refused as `too_large`.
 A plain upload is stored gzipped, a compressed one as it came. zstd-jni extracts its library to
@@ -132,9 +134,12 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 - [x] A LIVE-sized `.json.zst` fixture imports with a heap bound well below its decompressed size.
 - [x] A file whose held kinds pass the held limit is refused with `too_large` by the gate, and the
   reader stops before the end of the content; kinds the import skips do not count.
+- [x] A field the head does not read, inside the reduced catalogue's `source`, `exportHealth` or a
+  `completeness` row, is skipped without being held.
 
-**Enforced by:** `P4kCatalogueStreamTest`, `P4kUploadGateTest` · **Code:** `P4kCompression`,
-`P4kCatalogueReader`, `P4kImportProperties` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) ·
+**Enforced by:** `P4kCatalogueStreamTest`, `P4kUploadGateTest`, `P4kReducedCatalogueReaderTest` ·
+**Code:** `P4kCompression`, `P4kCatalogueReader`, `P4kReducedCatalogueReader`,
+`P4kImportProperties` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) ·
 **Issues:** #2887
 
 ### REQ-P4K-003 — the import reads the contracts' additive rules and nothing of the old format
@@ -155,6 +160,7 @@ and without `noexec`. A host that mounts it `noexec` sets `-DZstdTempFolder=<exe
 - [x] A catalogue with an extra kind and extra fields on every entity imports like one without.
 - [x] An item whose `playability` is `"crew"` (unknown) is treated as `null` and counted.
 - [x] No class of the old format remains (`P4kCatalogDto` and its siblings read version 2 only).
+- [x] A sourced cell whose `state` is not `present` reads as `null` even when it holds a value.
 
 An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts in the run's
 `unknownValues`. The fixture `p4k/catalogue-v2-live-trimmed.json` (a trimmed LIVE export) validates
@@ -187,6 +193,12 @@ dataset the kind is built from is listed in `completeness` with the selection `a
 of `shipAndVehicleRoots` and the starmap placements of `boundStarmapObjects` are every row the
 import stores and count as `all`.
 
+The reader joins datasets by key; of several rows for one key, the first counts. A weapon's action
+graph (`configurations.weaponActions`) and a blueprint tier's cost tree
+(`configurations.blueprintTiers`) are walked depth first from their roots: a node more than 32
+levels below a root or already on the path to it counts as absent, and a walk that enters more
+than 4,096 nodes makes the catalogue unreadable, so its PREVIEW or APPLY job fails.
+
 **Acceptance**
 
 - [x] The trimmed reduced and version-2 exports of one Build yield equal manufacturers,
@@ -195,10 +207,15 @@ import stores and count as `all`.
 - [x] An APPLY of the reduced export after APPLYs of the version-2 export of its Build reports
   what a repeated version-2 APPLY reports, plus the exosuit it adds.
 - [x] A dataset listed with a restricted selection makes only the kinds built from it `partial`.
+- [x] An action node or a cost option that names a node on its own path is absent, and an action
+  graph or a cost tree that expands past 4,096 nodes makes the catalogue unreadable.
+- [x] An ammunition, resistance, starmap type or placement row repeated for its key changes
+  nothing.
 
 **Enforced by:** `P4kReducedCatalogueParityTest`, `P4kReducedImportTest`,
-`P4kReducedCatalogueReaderTest` · **Code:** `P4kReducedCatalogueReader`, `P4kReducedParts`,
-`P4kReducedCompleteness` · **ADR:** [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md)
+`P4kReducedCatalogueReaderTest`, `P4kReducedWeaponActionsTest`, `P4kReducedBlueprintsTest` ·
+**Code:** `P4kReducedCatalogueReader`, `P4kReducedParts`, `P4kReducedCompleteness`,
+`P4kReducedGraphWalk` · **ADR:** [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md)
 
 ### REQ-P4K-004 — an APPLY never rolls the catalogue back to an older Build
 

@@ -26,15 +26,15 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
-import tools.jackson.databind.JsonNode;
 
 /**
- * Maps the reduced catalogue's {@code completeness} rows ({@code path}, {@code selection}) onto the
- * completeness per kind of the version-2 shape: a kind is complete when the export is complete and
- * every dataset it is built from is listed with the full selection.
+ * Maps the selections of the reduced catalogue's {@code completeness} rows onto the completeness
+ * per kind of the version-2 shape: a kind is complete when the export is complete and every dataset
+ * it is built from is listed with the full selection.
  */
 final class P4kReducedCompleteness {
 
@@ -93,6 +93,10 @@ final class P4kReducedCompleteness {
           Map.entry(P4kCatalogue.RESOURCE_TYPES, Set.of(P4kReducedResources.TYPES)),
           Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)));
 
+  /** Every dataset some kind is built from. */
+  private static final Set<String> SOURCE_PATHS =
+      SOURCES.values().stream().flatMap(Set::stream).collect(Collectors.toUnmodifiableSet());
+
   /** Non-instantiable holder of static helpers. */
   private P4kReducedCompleteness() {}
 
@@ -111,23 +115,26 @@ final class P4kReducedCompleteness {
   }
 
   /**
-   * Maps the completeness rows onto the kinds.
+   * Whether a dataset is one a kind is built from, so that its completeness row counts.
    *
-   * @param rows the {@code completeness} array
+   * @param path the dataset path
+   * @return {@code true} for a dataset of {@link #SOURCES}
+   */
+  static boolean isSource(@NotNull String path) {
+    return SOURCE_PATHS.contains(path);
+  }
+
+  /**
+   * Maps the selections of the completeness rows onto the kinds.
+   *
+   * @param selections the selection of each dataset, from its first completeness row
    * @param exportComplete whether the export read every entry it asked for
    * @return the completeness per catalogue field of the version-2 shape
    */
   @NotNull
   @Unmodifiable
-  static Map<String, P4kKindCompleteness> of(@NotNull JsonNode rows, boolean exportComplete) {
-    Map<String, String> selections = new HashMap<>();
-    for (JsonNode row : P4kReducedCells.list(rows)) {
-      String path = P4kReducedCells.text(row.get("path"));
-      String selection = P4kReducedCells.text(row.get("selection"));
-      if (path != null && selection != null) {
-        selections.putIfAbsent(path, selection);
-      }
-    }
+  static Map<String, P4kKindCompleteness> of(
+      @NotNull Map<String, String> selections, boolean exportComplete) {
     Map<String, P4kKindCompleteness> out = new HashMap<>();
     SOURCES.forEach((field, paths) -> {
       boolean complete =

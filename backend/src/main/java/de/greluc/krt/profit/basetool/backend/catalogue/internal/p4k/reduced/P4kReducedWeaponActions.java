@@ -30,12 +30,13 @@ import tools.jackson.databind.JsonNode;
 /**
  * Reads one row of {@code configurations.weaponActions}: the fire modes and the tractor beam of a
  * weapon. Its {@code actionNodes} form a graph by index: a {@code sequence} or {@code parallel}
- * node stands for its children, a {@code charged} or {@code wrapped} node fires its one child.
+ * node stands for its children, a {@code charged} or {@code wrapped} node fires its one child. Each
+ * walk over the graph is bounded by a {@link P4kReducedGraphWalk}.
  */
 final class P4kReducedWeaponActions {
 
-  /** The deepest nesting of action nodes followed; deeper links count as absent. */
-  private static final int MAX_DEPTH = 32;
+  /** The graph the walks cover, named when one refuses the catalogue. */
+  private static final String GRAPH = "The action graph of a weapon";
 
   /** The node kind whose children are fire modes of their own. */
   private static final Set<String> COMPOSITE = Set.of("sequence", "parallel");
@@ -89,6 +90,9 @@ final class P4kReducedWeaponActions {
    *
    * @param row the {@code configurations.weaponActions} row
    * @return what the row states
+   * @throws
+   *     de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException
+   *     when a walk over the graph enters more nodes than {@link P4kReducedGraphWalk} allows
    */
   @NotNull
   static Read read(@NotNull JsonNode row) {
@@ -97,10 +101,12 @@ final class P4kReducedWeaponActions {
     P4kReducedCells.list(row.get("fireActions"))
         .forEach(root -> fireRoots.add(P4kReducedCells.integer(root)));
     List<P4kItemStats.FireAction> fireActions = new ArrayList<>();
-    fireRoots.forEach(root -> actions.expand(root, 0, fireActions));
+    P4kReducedGraphWalk<Integer> fireModes = new P4kReducedGraphWalk<>(GRAPH);
+    fireRoots.forEach(root -> actions.expand(root, fireModes, fireActions));
     List<Integer> order = new ArrayList<>();
-    actions.walk(P4kReducedCells.integer(row.get("aimAction")), 0, order);
-    fireRoots.forEach(root -> actions.walk(root, 0, order));
+    P4kReducedGraphWalk<Integer> reach = new P4kReducedGraphWalk<>(GRAPH);
+    actions.walk(P4kReducedCells.integer(row.get("aimAction")), reach, order);
+    fireRoots.forEach(root -> actions.walk(root, reach, order));
     return new Read(List.copyOf(fireActions), actions.firstTractorBeam(order));
   }
 
@@ -136,20 +142,23 @@ final class P4kReducedWeaponActions {
    * Adds the fire modes a node stands for: its children for a composite node, else the node.
    *
    * @param index the node index, or {@code null}
-   * @param depth the nesting depth
+   * @param graph the walk the node belongs to
    * @param out the fire modes so far
    */
   private void expand(
-      @Nullable Integer index, int depth, @NotNull List<P4kItemStats.FireAction> out) {
+      @Nullable Integer index,
+      @NotNull P4kReducedGraphWalk<Integer> graph,
+      @NotNull List<P4kItemStats.FireAction> out) {
     JsonNode kind = kind(index);
-    if (kind == null || depth > MAX_DEPTH) {
+    if (index == null || kind == null || !graph.enter(index)) {
       return;
     }
     if (COMPOSITE.contains(type(kind))) {
-      children(kind).forEach(child -> expand(child, depth + 1, out));
+      children(kind).forEach(child -> expand(child, graph, out));
     } else {
       out.add(fireAction(kind));
     }
+    graph.leave(index);
   }
 
   /**
@@ -178,16 +187,20 @@ final class P4kReducedWeaponActions {
    * Lists the nodes reachable from one node depth first, the node before its children.
    *
    * @param index the node index, or {@code null}
-   * @param depth the nesting depth
+   * @param graph the walk the node belongs to
    * @param out the visited node indices in order
    */
-  private void walk(@Nullable Integer index, int depth, @NotNull List<Integer> out) {
+  private void walk(
+      @Nullable Integer index,
+      @NotNull P4kReducedGraphWalk<Integer> graph,
+      @NotNull List<Integer> out) {
     JsonNode kind = kind(index);
-    if (kind == null || depth > MAX_DEPTH) {
+    if (index == null || kind == null || !graph.enter(index)) {
       return;
     }
     out.add(index);
-    children(kind).forEach(child -> walk(child, depth + 1, out));
+    children(kind).forEach(child -> walk(child, graph, out));
+    graph.leave(index);
   }
 
   /**

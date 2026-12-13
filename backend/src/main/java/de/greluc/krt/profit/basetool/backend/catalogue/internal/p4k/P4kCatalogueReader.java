@@ -156,7 +156,7 @@ public class P4kCatalogueReader implements P4kCatalogueFormatReader {
           processes = readArray(parser, P4kDismantleProcessDto.class, budget);
         } else if (CRAFTING_GLOBAL.equals(field)) {
           budget.open(parser);
-          craftingGlobal = bind(parser, P4kCraftingGlobalDto.class);
+          craftingGlobal = P4kJsonStreams.bind(objectMapper, parser, P4kCraftingGlobalDto.class);
           budget.close(parser);
         } else {
           parser.skipChildren();
@@ -234,7 +234,7 @@ public class P4kCatalogueReader implements P4kCatalogueFormatReader {
           parser.skipChildren();
         } else if (parser.currentToken() == JsonToken.START_ARRAY) {
           while (parser.nextToken() != JsonToken.END_ARRAY) {
-            P4kLoadoutDto loadout = bind(parser, P4kLoadoutDto.class);
+            P4kLoadoutDto loadout = P4kJsonStreams.bind(objectMapper, parser, P4kLoadoutDto.class);
             if (loadout != null) {
               action.accept(loadout);
             }
@@ -267,7 +267,7 @@ public class P4kCatalogueReader implements P4kCatalogueFormatReader {
       parser.skipChildren();
     } else {
       while (parser.nextToken() != JsonToken.END_ARRAY) {
-        T element = bind(parser, type);
+        T element = P4kJsonStreams.bind(objectMapper, parser, type);
         budget.charge(parser);
         if (element != null) {
           out.add(element);
@@ -286,22 +286,6 @@ public class P4kCatalogueReader implements P4kCatalogueFormatReader {
    */
   private static boolean isHeld(@Nullable String field) {
     return kindOf(field) != null || HELD_EXTRAS.contains(field);
-  }
-
-  /**
-   * Binds the value the parser stands on, leaving the parser on its last token.
-   *
-   * @param parser the parser on the value's first token
-   * @param type the value type
-   * @param <T> the value type
-   * @return the value, or {@code null} for a JSON {@code null}
-   */
-  @Nullable
-  private <T> T bind(@NotNull JsonParser parser, @NotNull Class<T> type) {
-    return objectMapper
-        .readerFor(type)
-        .without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-        .readValue(parser);
   }
 
   /**
@@ -385,7 +369,7 @@ public class P4kCatalogueReader implements P4kCatalogueFormatReader {
       }
       if (SOURCE.equals(field)) {
         parser.nextToken();
-        source = bind(parser, P4kSource.class);
+        source = P4kJsonStreams.bind(objectMapper, parser, P4kSource.class);
         return true;
       }
       if (COMPLETENESS.equals(field)) {
