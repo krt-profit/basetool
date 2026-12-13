@@ -200,8 +200,8 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   List<UUID> findStarmapObjectIds();
 
   /**
-   * A native SQL expression for the starmap object the {@code location} row aliased {@code l}
-   * sits on: its own, else its city's ({@code c}), else its space station's ({@code s}).
+   * A native SQL expression for the starmap object the {@code location} row aliased {@code l} sits
+   * on: its own, else its city's ({@code c}), else its space station's ({@code s}).
    */
   String PLACE_STARMAP_OBJECT =
       "COALESCE(l.starmap_object_id, c.starmap_object_id, s.starmap_object_id)";
@@ -401,7 +401,10 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
     UUID getGuid();
   }
 
-  /** One offered storage place and its starmap object, as {@link #findOfferedStoragePlaces()} reads it. */
+  /**
+   * One offered storage place and its starmap object, as {@link #findOfferedStoragePlaces()} reads
+   * it.
+   */
   interface StoragePlaceObjectRow {
 
     /**

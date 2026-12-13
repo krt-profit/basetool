@@ -90,23 +90,24 @@ public class P4kStoragePlaceReview {
         objectById.put(id, object);
       }
     }
-    placeNamesByObject().forEach((objectId, names) -> {
-      StarmapObject object = objectById.get(objectId);
-      if (object == null) {
-        return;
-      }
-      P4kStarmapObjectDto record = recordByGuid.get(object.getP4kUuid());
-      if (record == null ? objectsComplete : !offersStorage(record, tree)) {
-        context
-            .getReport()
-            .review(
-                KIND,
-                new PlacesRecord(object, String.join(NAME_SEPARATOR, names)),
-                object.getP4kUuid(),
-                REASON,
-                objectId);
-      }
-    });
+    placeNamesByObject()
+        .forEach((objectId, names) -> {
+          StarmapObject object = objectById.get(objectId);
+          if (object == null) {
+            return;
+          }
+          P4kStarmapObjectDto record = recordByGuid.get(object.getP4kUuid());
+          if (record == null ? objectsComplete : !offersStorage(record, tree)) {
+            context
+                .getReport()
+                .review(
+                    KIND,
+                    new PlacesRecord(object, String.join(NAME_SEPARATOR, names)),
+                    object.getP4kUuid(),
+                    REASON,
+                    objectId);
+          }
+        });
     if (context.isApply()) {
       runResolvedCases.settleRun(KIND, List.of(REASON), records, objectsComplete, context);
     }
@@ -146,8 +147,8 @@ public class P4kStoragePlaceReview {
   }
 
   /**
-   * A starmap object as the record of its storage case: the object's identity, named by the
-   * storage places on it, which are curated names and no game text.
+   * A starmap object as the record of its storage case: the object's identity, named by the storage
+   * places on it, which are curated names and no game text.
    *
    * @param object the object
    * @param places the names of the offered places on it
