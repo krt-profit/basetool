@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderStatus;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderType;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
@@ -63,6 +64,51 @@ class JobOrderFingerprintsTest {
   @Test
   void aFingerprintIsTheSha256OfTheRead() {
     assertThat(JobOrderFingerprints.of(material())).hasSize(32);
+  }
+
+  /**
+   * Pins the stored fingerprint bytes: a changed encoding announces every order of the client set
+   * again (ADR-0406), so these values change only with a deliberate re-announcement.
+   */
+  @ParameterizedTest(name = "{argumentSetName}")
+  @MethodSource("pinnedFingerprints")
+  void theFingerprintBytesStayAsStored(JobOrderExchangeRead read, String sha256) {
+    assertThat(HexFormat.of().formatHex(JobOrderFingerprints.of(read))).isEqualTo(sha256);
+  }
+
+  static Stream<Arguments> pinnedFingerprints() {
+    return Stream.of(
+        Arguments.argumentSet(
+            "material",
+            material().toBuilder()
+                .progress(
+                    new MaterialProgress(
+                        List.of(
+                            materialLine(10.25, 4, 6.25, 1.5),
+                            new MaterialLine(OTHER, TIER, 1, 0, 1, 0))))
+                .build(),
+            "85dc6a234a50ef3536467177c50fe1caecd699f845911f46ab979cbb6b99b051"),
+        Arguments.argumentSet(
+            "item, terminal and without comment",
+            item().toBuilder()
+                .status(JobOrderStatus.COMPLETED)
+                .priority(null)
+                .comment(null)
+                .responsibilityInvalid(true)
+                .build(),
+            "ff59c9dccd5fe3aa4393baf39adfc274971d15b6ba0bc81f76017cec55d67f44"),
+        Arguments.argumentSet(
+            "aUEC with an open settlement",
+            auec().toBuilder()
+                .progress(
+                    new AuecProgress(
+                        new BigDecimal("1000.50"),
+                        new BigDecimal("400.00"),
+                        new BigDecimal("600.5"),
+                        BigDecimal.ZERO,
+                        true))
+                .build(),
+            "2b7980d9fa7122c7bb0355cf11d29017bc431be1364c889c8a9be9f0d699e8ab"));
   }
 
   @Test
