@@ -108,3 +108,23 @@ API and is a PDF/A-4, PDF/UA-2 and WTPDF (accessibility and reuse) file.**
   upgrade that changes either fails the conformance tests.
 - Strings outside Windows-1252 still cannot be shown (ADR-0409); WinAnsi is a standard encoding,
   so every glyph maps to Unicode.
+
+## Amendment 1 (2026-12-13) — the file-level claims come from OpenPDF's PDF/UA-2 mode
+
+OpenPDF 4.0.1 adds `PdfWriter.setPDFUAConformance(PdfWriter.PDFUA2)`, `PdfWriter.setLanguage`
+and structure namespaces (`PdfStructureTreeRoot.getNamespace`). **The layer hands the file-level
+part of PDF/UA-2 to OpenPDF and keeps the tagging itself.**
+
+- The PDF/UA-2 mode turns on tagging, writes the catalog's `DisplayDocTitle` and the XMP
+  identification `pdfuaid:part = 2`, `pdfuaid:rev = 2024`, and refuses to close a file without a
+  title or a language. `setLanguage` writes the catalog's `/Lang`. `PdfConformanceProfile` sets
+  both before the document opens, together with ADR-0409's PDF/A-4 mode, and adds only the
+  `pdfd:declarations` bag of decision 5 as an XMP schema of its own.
+- `PdfStructureTree` takes the PDF 2.0 namespace from `PdfStructureTreeRoot.getNamespace`; OpenPDF
+  writes the namespace dictionary and the root's `/Namespaces` array at close.
+- Decisions 1 to 4 stand. OpenPDF 4.0.1 still tags nothing that `Document.add` lays out, as the
+  Javadoc of `setPDFUAConformance` states, and still keeps every `PdfStructureElement` in its
+  parent until the file closes.
+- The layer relies on a third OpenPDF behaviour: the PDF/UA-2 mode moves a `Document` element into
+  the PDF 2.0 namespace only when it finds one in a root `K` array, so it leaves the reference the
+  layer puts there at close alone. The conformance tests fail on an upgrade that changes it.
