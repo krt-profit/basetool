@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
@@ -45,10 +46,13 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Component
 @RequiredArgsConstructor
-public class P4kCatalogueReader {
+public class P4kCatalogueReader implements P4kCatalogueFormatReader {
 
   /** The head field holding the shape version. */
   private static final String SCHEMA_VERSION = "schemaVersion";
+
+  /** The shape version of {@link P4kCatalogueFormat#CATALOGUE_V2}. */
+  private static final int CATALOGUE_SCHEMA_VERSION = 2;
 
   /** The head field holding the source. */
   private static final String SOURCE = "source";
@@ -89,8 +93,9 @@ public class P4kCatalogueReader {
    * @throws P4kCatalogueFormatException when the content is not a JSON object
    */
   @NotNull
+  @Override
   public P4kCatalogueHead readHead(@NotNull InputStream in) {
-    try (JsonParser parser = openObject(in)) {
+    try (JsonParser parser = P4kJsonStreams.openObject(objectMapper, in)) {
       HeadBuilder head = new HeadBuilder();
       while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
         if (!head.offer(parser)) {
@@ -99,7 +104,7 @@ public class P4kCatalogueReader {
       }
       return head.build();
     } catch (JacksonException e) {
-      throw notCatalogue(e);
+      throw P4kJsonStreams.notCatalogue(e);
     }
   }
 
@@ -118,10 +123,11 @@ public class P4kCatalogueReader {
    *     fields pass {@code heldLimitBytes}
    */
   @NotNull
+  @Override
   public P4kCatalogue read(@NotNull InputStream in, long heldLimitBytes) {
-    try (JsonParser parser = openObject(in)) {
+    try (JsonParser parser = P4kJsonStreams.openObject(objectMapper, in)) {
       HeadBuilder head = new HeadBuilder();
-      HeldBudget budget = new HeldBudget(heldLimitBytes);
+      P4kHeldBudget budget = new P4kHeldBudget(heldLimitBytes);
       Map<P4kKind, List<P4kRecord>> kinds = new EnumMap<>(P4kKind.class);
       List<P4kShipStoreSlug> storeSlugs = List.of();
       List<P4kPaintDto> paints = List.of();
@@ -150,7 +156,7 @@ public class P4kCatalogueReader {
           processes = readArray(parser, P4kDismantleProcessDto.class, budget);
         } else if (CRAFTING_GLOBAL.equals(field)) {
           budget.open(parser);
-          craftingGlobal = bind(parser, P4kCraftingGlobalDto.class);
+          craftingGlobal = P4kJsonStreams.bind(objectMapper, parser, P4kCraftingGlobalDto.class);
           budget.close(parser);
         } else {
           parser.skipChildren();
@@ -172,7 +178,7 @@ public class P4kCatalogueReader {
           listOf(kinds, P4kKind.BLUEPRINT_CATEGORY, P4kBlueprintCategoryDto.class),
           P4kCraftingReferences.of(properties, processes, craftingGlobal));
     } catch (JacksonException e) {
-      throw notCatalogue(e);
+      throw P4kJsonStreams.notCatalogue(e);
     }
   }
 
@@ -187,9 +193,10 @@ public class P4kCatalogueReader {
    * @throws P4kContentTooLargeException when the content passes the decompressed limit or the held
    *     fields pass {@code heldLimitBytes}
    */
+  @Override
   public void drainCountingHeld(@NotNull InputStream in, long heldLimitBytes) throws IOException {
-    try (JsonParser parser = openObject(in)) {
-      HeldBudget budget = new HeldBudget(heldLimitBytes);
+    try (JsonParser parser = P4kJsonStreams.openObject(objectMapper, in)) {
+      P4kHeldBudget budget = new P4kHeldBudget(heldLimitBytes);
       while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
         boolean held = isHeld(parser.currentName());
         parser.nextToken();
@@ -204,7 +211,7 @@ public class P4kCatalogueReader {
       // Bytes after the root object still count against the decompressed limit.
       in.transferTo(OutputStream.nullOutputStream());
     } catch (JacksonException e) {
-      throw notCatalogue(e);
+      throw P4kJsonStreams.notCatalogue(e);
     }
   }
 
@@ -217,8 +224,9 @@ public class P4kCatalogueReader {
    * @throws P4kCatalogueFormatException when the content is not catalogue JSON
    * @throws P4kContentTooLargeException when the content passes the decompressed limit
    */
+  @Override
   public void readLoadouts(@NotNull InputStream in, @NotNull Consumer<P4kLoadoutDto> action) {
-    try (JsonParser parser = openObject(in)) {
+    try (JsonParser parser = P4kJsonStreams.openObject(objectMapper, in)) {
       while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
         String field = parser.currentName();
         parser.nextToken();
@@ -226,7 +234,7 @@ public class P4kCatalogueReader {
           parser.skipChildren();
         } else if (parser.currentToken() == JsonToken.START_ARRAY) {
           while (parser.nextToken() != JsonToken.END_ARRAY) {
-            P4kLoadoutDto loadout = bind(parser, P4kLoadoutDto.class);
+            P4kLoadoutDto loadout = P4kJsonStreams.bind(objectMapper, parser, P4kLoadoutDto.class);
             if (loadout != null) {
               action.accept(loadout);
             }
@@ -235,44 +243,8 @@ public class P4kCatalogueReader {
         }
       }
     } catch (JacksonException e) {
-      throw notCatalogue(e);
+      throw P4kJsonStreams.notCatalogue(e);
     }
-  }
-
-  /**
-   * Translates a Jackson failure. Jackson wraps an exception the stream throws while it binds a
-   * record, so the decompressed limit reached mid-record arrives as a cause, not on its own.
-   *
-   * @param e the failure
-   * @return the limit's {@link P4kContentTooLargeException} when it caused the failure, else a
-   *     {@link P4kCatalogueFormatException}
-   */
-  @NotNull
-  private static RuntimeException notCatalogue(@NotNull JacksonException e) {
-    for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
-      if (cause instanceof P4kContentTooLargeException tooLarge) {
-        return tooLarge;
-      }
-    }
-    return new P4kCatalogueFormatException("The upload is not catalogue JSON.", e);
-  }
-
-  /**
-   * Opens a parser positioned on the root object.
-   *
-   * @param in the decompressed catalogue
-   * @return the parser after {@code START_OBJECT}
-   * @throws P4kCatalogueFormatException when the root is not an object
-   */
-  @NotNull
-  private JsonParser openObject(@NotNull InputStream in) {
-    JsonParser parser = objectMapper.createParser(in);
-    if (parser.nextToken() != JsonToken.START_OBJECT) {
-      parser.close();
-      throw new P4kCatalogueFormatException(
-          "The upload is not a JSON object.", new IllegalArgumentException("root"));
-    }
-    return parser;
   }
 
   /**
@@ -288,14 +260,14 @@ public class P4kCatalogueReader {
    */
   @NotNull
   private <T> List<T> readArray(
-      @NotNull JsonParser parser, @NotNull Class<? extends T> type, @NotNull HeldBudget budget) {
+      @NotNull JsonParser parser, @NotNull Class<? extends T> type, @NotNull P4kHeldBudget budget) {
     List<T> out = new ArrayList<>();
     budget.open(parser);
     if (parser.currentToken() != JsonToken.START_ARRAY) {
       parser.skipChildren();
     } else {
       while (parser.nextToken() != JsonToken.END_ARRAY) {
-        T element = bind(parser, type);
+        T element = P4kJsonStreams.bind(objectMapper, parser, type);
         budget.charge(parser);
         if (element != null) {
           out.add(element);
@@ -314,22 +286,6 @@ public class P4kCatalogueReader {
    */
   private static boolean isHeld(@Nullable String field) {
     return kindOf(field) != null || HELD_EXTRAS.contains(field);
-  }
-
-  /**
-   * Binds the value the parser stands on, leaving the parser on its last token.
-   *
-   * @param parser the parser on the value's first token
-   * @param type the value type
-   * @param <T> the value type
-   * @return the value, or {@code null} for a JSON {@code null}
-   */
-  @Nullable
-  private <T> T bind(@NotNull JsonParser parser, @NotNull Class<T> type) {
-    return objectMapper
-        .readerFor(type)
-        .without(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
-        .readValue(parser);
   }
 
   /**
@@ -385,66 +341,6 @@ public class P4kCatalogueReader {
     };
   }
 
-  /**
-   * Counts the bytes of catalogue JSON the held fields span, from the parser's byte offsets, and
-   * refuses once they pass the limit.
-   */
-  private static final class HeldBudget {
-
-    /** The most bytes the held fields may span together. */
-    private final long limitBytes;
-
-    /** The bytes of the held fields already closed. */
-    private long closedBytes;
-
-    /** The byte offset where the open held field starts. */
-    private long fieldStart;
-
-    /**
-     * Creates an empty budget.
-     *
-     * @param limitBytes the most bytes the held fields may span together
-     */
-    private HeldBudget(long limitBytes) {
-      this.limitBytes = limitBytes;
-    }
-
-    /**
-     * Opens a held field at the token the parser stands on, its value's first token.
-     *
-     * @param parser the parser
-     */
-    private void open(@NotNull JsonParser parser) {
-      fieldStart = parser.currentTokenLocation().getByteOffset();
-    }
-
-    /**
-     * Checks the closed fields plus the open one up to the parser's position against the limit.
-     *
-     * @param parser the parser
-     * @return the bytes counted so far
-     * @throws P4kContentTooLargeException when they pass the limit
-     */
-    private long charge(@NotNull JsonParser parser) {
-      long used = closedBytes + parser.currentLocation().getByteOffset() - fieldStart;
-      if (used > limitBytes) {
-        throw new P4kContentTooLargeException(
-            "The part of the catalogue held in memory", limitBytes);
-      }
-      return used;
-    }
-
-    /**
-     * Closes the open field at the parser's position, the end of its value.
-     *
-     * @param parser the parser
-     * @throws P4kContentTooLargeException when the held fields pass the limit
-     */
-    private void close(@NotNull JsonParser parser) {
-      closedBytes = charge(parser);
-    }
-  }
-
   /** Collects the head fields as the parser meets them. */
   private final class HeadBuilder {
 
@@ -473,7 +369,7 @@ public class P4kCatalogueReader {
       }
       if (SOURCE.equals(field)) {
         parser.nextToken();
-        source = bind(parser, P4kSource.class);
+        source = P4kJsonStreams.bind(objectMapper, parser, P4kSource.class);
         return true;
       }
       if (COMPLETENESS.equals(field)) {
@@ -496,7 +392,11 @@ public class P4kCatalogueReader {
      */
     @NotNull
     private P4kCatalogueHead build() {
-      return new P4kCatalogueHead(schemaVersion, source, completeness);
+      P4kCatalogueFormat format =
+          Objects.equals(schemaVersion, CATALOGUE_SCHEMA_VERSION)
+              ? P4kCatalogueFormat.CATALOGUE_V2
+              : null;
+      return new P4kCatalogueHead(format, source, completeness, true);
     }
   }
 }
