@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -63,9 +62,6 @@ final class P4kReducedCells {
 
   /** The field naming the kind of a tagged link. */
   private static final String KIND = "kind";
-
-  /** Decimal text the catalogue writes for a number. */
-  private static final Pattern DECIMAL = Pattern.compile("-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?");
 
   /** Non-instantiable holder of static helpers. */
   private P4kReducedCells() {}
@@ -142,11 +138,14 @@ final class P4kReducedCells {
   static Double number(@Nullable JsonNode node) {
     JsonNode value = value(node);
     if (value.isNumber()) {
-      return value.doubleValue();
+      return finite(value.doubleValue());
     }
     if (value.isString()) {
-      String text = value.stringValue();
-      return DECIMAL.matcher(text).matches() ? Double.valueOf(text) : null;
+      try {
+        return finite(Double.parseDouble(value.stringValue()));
+      } catch (NumberFormatException _) {
+        return null;
+      }
     }
     if (value.isObject()) {
       if (value.has(FINITE)) {
@@ -157,6 +156,17 @@ final class P4kReducedCells {
       }
     }
     return null;
+  }
+
+  /**
+   * Keeps a finite number.
+   *
+   * @param number the number
+   * @return the number, or {@code null} when it is infinite or not a number
+   */
+  @Nullable
+  private static Double finite(double number) {
+    return Double.isFinite(number) ? number : null;
   }
 
   /**

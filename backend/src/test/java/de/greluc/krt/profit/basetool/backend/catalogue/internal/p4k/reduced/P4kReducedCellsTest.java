@@ -82,7 +82,17 @@ class P4kReducedCellsTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"{'type':'f32','finite':null}", "'NaN'", "'12 m'", "true", "[1]"})
+  @ValueSource(
+      strings = {
+        "{'type':'f32','finite':null}",
+        "'NaN'",
+        "'12 m'",
+        "'1e400'",
+        "1e400",
+        "{'type':'f64','value':'-1e400'}",
+        "true",
+        "[1]"
+      })
   void aNonFiniteOrNonNumericValue_isNoNumber(String value) {
     assertThat(P4kReducedCells.number(json(value))).isNull();
   }
