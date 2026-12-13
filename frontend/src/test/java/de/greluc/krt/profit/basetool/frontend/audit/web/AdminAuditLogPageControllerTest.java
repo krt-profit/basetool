@@ -318,6 +318,50 @@ class AdminAuditLogPageControllerTest {
     }
   }
 
+  @Test
+  void everyOfferedBankAuditEventType_isProducedAndLabelledInBothBundles() throws Exception {
+    Set<String> produced = bankAuditEventTypesFromOpenApi();
+    Model model = new ConcurrentModel();
+    stubEveryTrailRead(new PageResponse<>(List.of(), 0, 50, 0, 0, List.of()));
+    controller.auditLog("BANK", null, null, null, null, null, 0, null, model);
+    List<String> offered = (List<String>) model.getAttribute("eventTypes");
+    assertNotNull(offered);
+
+    for (String type : offered) {
+      assertTrue(
+          produced.contains(type),
+          "The BANK tab (AdminAuditLogPageController) offers event type "
+              + type
+              + ", which is no bank audit event type");
+    }
+    assertEveryTypeLabelled(offered, "admin.bank.audit.event.");
+  }
+
+  @Test
+  void everyOfferedGenericAuditEventType_isLabelledInBothBundles() throws Exception {
+    assertEveryTypeLabelled(offeredGenericEventTypes(), "admin.audit.event.");
+  }
+
+  /**
+   * Asserts that the German and the English bundle each carry a label for every given event type
+   * under the given key prefix.
+   *
+   * @param types the event-type names a filter dropdown offers
+   * @param prefix the message-key prefix the page resolves those labels under
+   * @throws Exception when a bundle cannot be read
+   */
+  private static void assertEveryTypeLabelled(Iterable<String> types, String prefix)
+      throws Exception {
+    for (String bundleName : List.of("/messages_de.properties", "/messages_en.properties")) {
+      Properties bundle = loadBundle(bundleName);
+      for (String type : types) {
+        assertTrue(
+            bundle.containsKey(prefix + type),
+            "Missing i18n label " + prefix + type + " in " + bundleName);
+      }
+    }
+  }
+
   /**
    * The event types the generic area tabs offer as filters, collected over every tab of {@link
    * #GENERIC_DOMAINS}.
@@ -405,10 +449,20 @@ class AdminAuditLogPageControllerTest {
    * @throws Exception when the bundle cannot be read
    */
   private static Properties loadDefaultBundle() throws Exception {
+    return loadBundle("/messages.properties");
+  }
+
+  /**
+   * Loads one message bundle from the test classpath, decoding its {@code \\uXXXX} escapes.
+   *
+   * @param resource the classpath resource, e.g. {@code /messages_en.properties}
+   * @return the loaded bundle
+   * @throws Exception when the bundle cannot be read
+   */
+  private static Properties loadBundle(String resource) throws Exception {
     Properties bundle = new Properties();
-    try (InputStream in =
-        AdminAuditLogPageControllerTest.class.getResourceAsStream("/messages.properties")) {
-      assertNotNull(in, "messages.properties not on the test classpath");
+    try (InputStream in = AdminAuditLogPageControllerTest.class.getResourceAsStream(resource)) {
+      assertNotNull(in, resource + " not on the test classpath");
       bundle.load(in);
     }
     return bundle;
