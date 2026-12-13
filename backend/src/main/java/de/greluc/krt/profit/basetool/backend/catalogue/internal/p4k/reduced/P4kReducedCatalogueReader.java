@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kHeldBudge
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kJsonStreams;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStreamedRowLimit;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -160,27 +161,26 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
 
   /**
    * Reads the content to its end without keeping a row, counting the bytes the datasets {@link
-   * #read} holds span.
+   * #read} holds span and measuring every row of each {@code loadouts} dataset.
    *
    * @param in the decompressed catalogue
    * @param heldLimitBytes the most bytes of catalogue JSON the held datasets may span together
+   * @param loadoutRows the limit one loadout row is measured against
    * @throws IOException when the stream cannot be read
    * @throws
    *     de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException
    *     when the content is not catalogue JSON
    * @throws
    *     de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException
-   *     when the content passes the decompressed limit or the held datasets pass {@code
-   *     heldLimitBytes}
+   *     when the content passes the decompressed limit, the held datasets pass {@code
+   *     heldLimitBytes}, or a loadout row passes {@code loadoutRows}
    */
   @Override
-  public void drainCountingHeld(@NotNull InputStream in, long heldLimitBytes) throws IOException {
+  public void drain(
+      @NotNull InputStream in, long heldLimitBytes, @NotNull P4kStreamedRowLimit loadoutRows)
+      throws IOException {
     try (JsonParser parser = P4kJsonStreams.openObject(objectMapper, in)) {
-      walk(
-          parser,
-          new Head(),
-          new Rows(P4kReducedParts::isHeld, (_, p) -> p.skipChildren()),
-          new P4kHeldBudget(heldLimitBytes));
+      walk(parser, new Head(), new Drain(loadoutRows), new P4kHeldBudget(heldLimitBytes));
       // Bytes after the root object still count against the decompressed limit.
       in.transferTo(OutputStream.nullOutputStream());
     } catch (JacksonException e) {
@@ -314,7 +314,7 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
 
   /**
    * Hands the rows of one dataset to the visitor when it reads them, counting a held dataset
-   * against the budget after every row; skips the dataset otherwise.
+   * against the budget after every row; lets the visitor skip the dataset otherwise.
    *
    * @param parser the parser on the dataset's {@code START_ARRAY}
    * @param path the dataset path
@@ -327,7 +327,7 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
       @NotNull Visitor visitor,
       @Nullable P4kHeldBudget budget) {
     if (!visitor.reads(path)) {
-      parser.skipChildren();
+      visitor.skip(path, parser);
       return;
     }
     P4kHeldBudget counted = budget != null && P4kReducedParts.isHeld(path) ? budget : null;
@@ -366,6 +366,17 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
     void row(@NotNull String path, @NotNull JsonParser parser);
 
     /**
+     * Skips a dataset the walk does not read.
+     *
+     * @param path the dataset path
+     * @param parser the parser on the dataset's {@code START_ARRAY}; it must end on the {@code
+     *     END_ARRAY}
+     */
+    default void skip(@NotNull String path, @NotNull JsonParser parser) {
+      parser.skipChildren();
+    }
+
+    /**
      * Notes that a read dataset ended.
      *
      * @param path the dataset path
@@ -400,6 +411,34 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
     @Override
     public void row(@NotNull String path, @NotNull JsonParser parser) {
       handler.accept(path, parser);
+    }
+  }
+
+  /**
+   * Reads the held datasets' rows without keeping them and measures every row of the loadouts while
+   * skipping them.
+   *
+   * @param loadoutRows the limit one loadout row is measured against
+   */
+  private record Drain(@NotNull P4kStreamedRowLimit loadoutRows) implements Visitor {
+
+    @Override
+    public boolean reads(@NotNull String path) {
+      return P4kReducedParts.isHeld(path);
+    }
+
+    @Override
+    public void row(@NotNull String path, @NotNull JsonParser parser) {
+      parser.skipChildren();
+    }
+
+    @Override
+    public void skip(@NotNull String path, @NotNull JsonParser parser) {
+      if (P4kCatalogue.LOADOUTS.equals(path)) {
+        loadoutRows.skipRows(parser);
+      } else {
+        parser.skipChildren();
+      }
     }
   }
 

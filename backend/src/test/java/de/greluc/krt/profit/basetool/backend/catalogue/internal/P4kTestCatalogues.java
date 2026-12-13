@@ -93,6 +93,12 @@ public final class P4kTestCatalogues {
   /** The window log p4kx writes the LIVE catalogue with ({@code --long=27}). */
   public static final int LIVE_WINDOW_LOG = 27;
 
+  /** The default of {@code krt.p4k-import.loadout-row-limit-bytes}. */
+  public static final long LOADOUT_ROW_LIMIT = 16_000_000L;
+
+  /** The largest loadout row of the reduced LIVE export of change 13220821 by p4kx 0.5.1. */
+  public static final int LARGEST_LIVE_LOADOUT_ROW_BYTES = 1_735_922;
+
   /** Shared mapper for building variants. */
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 

@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStreamedRowLimit;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -39,8 +40,9 @@ import org.springframework.stereotype.Component;
 /**
  * The synchronous upload gate (REQ-P4K-001, REQ-P4K-002, ADR-0335, ADR-0446): it accepts only a
  * complete LIVE catalogue in a format the import reads that names its Build, as plain, gzip or zstd
- * JSON within the two size limits. The Channel rule is hard-wired; no property or profile changes
- * it.
+ * JSON within the size limits of the upload, its decompressed content, its held part and, in a
+ * reduced catalogue, each of its loadout rows. The Channel rule is hard-wired; no property or
+ * profile changes it.
  */
 @Component
 @RequiredArgsConstructor
@@ -121,7 +123,10 @@ public class P4kUploadGate {
         return Inspection.refused(headRefusal);
       }
       try (InputStream in = P4kCompression.openDecompressed(upload, limit)) {
-        reader.drainCountingHeld(in, properties.heldLimitBytes());
+        reader.drain(
+            in,
+            properties.heldLimitBytes(),
+            new P4kStreamedRowLimit(properties.loadoutRowLimitBytes()));
       }
       return new Inspection(null, head.build());
     } catch (P4kContentTooLargeException _) {
