@@ -36,6 +36,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * The base value of one blueprint stat on a crafted game item, before any ingredient quality
@@ -73,4 +74,13 @@ public class GameItemStat extends AbstractEntity<UUID> {
   @Enumerated(EnumType.STRING)
   @Column(name = "source", nullable = false, length = 16)
   private GameItemStatSource source;
+
+  /**
+   * The origin of a P4K base value (REQ-P4K-085); {@code null} for an SC Wiki value and for a P4K
+   * value the import has not attested.
+   */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "p4k_value_origin", length = 16)
+  @Nullable
+  private P4kValueOrigin p4kValueOrigin;
 }

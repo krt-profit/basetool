@@ -35,6 +35,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -186,4 +189,10 @@ public class Manufacturer extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "p4k_seen_run_id")
   @Nullable
   private UUID p4kSeenRunId;
+
+  /** The origins of the values the P4K import attested in this row's columns (REQ-P4K-085). */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "p4k_value_origins", columnDefinition = "jsonb", nullable = false)
+  @NotNull
+  private P4kValueOrigins p4kValueOrigins = P4kValueOrigins.NONE;
 }

@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -32,7 +34,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * Joins {@code items} with {@code definitions.items} by GUID into the catalogue's items: the item
  * row names the record, its attachment component the type, size, grade, manufacturer and texts, its
- * physics component the mass.
+ * physics component the mass. Each value keeps the origin of the cell it is read from
+ * (REQ-P4K-085).
  */
 final class P4kReducedItems {
 
@@ -44,6 +47,18 @@ final class P4kReducedItems {
 
   /** The datasets this part reads besides the stat sources. */
   static final Set<String> PATHS = Set.of(ITEMS, DEFINITIONS);
+
+  /** The definition of an item {@code definitions.items} does not list. */
+  private static final Definition EMPTY =
+      new Definition(
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent(),
+          P4kSourced.absent());
 
   /** The items in catalogue order. */
   private final List<Item> items = new ArrayList<>();
@@ -57,14 +72,16 @@ final class P4kReducedItems {
    * @param guid the GUID
    * @param className the record name
    * @param recordPath the record path
-   * @param itemClass the item class, or {@code null}
+   * @param identityOrigin the origin of the GUID, the record name and the record path
+   * @param itemClass the item class
    * @param playability the playability, or {@code null}
    */
   private record Item(
       @Nullable String guid,
       @Nullable String className,
       @Nullable String recordPath,
-      @Nullable String itemClass,
+      @NotNull P4kValueOrigin identityOrigin,
+      @NotNull P4kSourced<String> itemClass,
       @Nullable String playability) {}
 
   /**
@@ -80,14 +97,14 @@ final class P4kReducedItems {
    * @param mass the physics mass
    */
   private record Definition(
-      @Nullable String type,
-      @Nullable String subType,
-      @Nullable Integer size,
-      @Nullable Integer grade,
-      @Nullable String manufacturerGuid,
-      @Nullable String nameId,
-      @Nullable String descriptionId,
-      @Nullable Double mass) {}
+      @NotNull P4kSourced<String> type,
+      @NotNull P4kSourced<String> subType,
+      @NotNull P4kSourced<Integer> size,
+      @NotNull P4kSourced<Integer> grade,
+      @NotNull P4kSourced<String> manufacturerGuid,
+      @NotNull P4kSourced<String> nameId,
+      @NotNull P4kSourced<String> descriptionId,
+      @NotNull P4kSourced<Double> mass) {}
 
   /**
    * Takes one row.
@@ -102,7 +119,8 @@ final class P4kReducedItems {
               P4kReducedCells.text(row.get("guid")),
               P4kReducedCells.text(row.get("className")),
               P4kReducedCells.text(row.get("recordPath")),
-              P4kReducedCells.text(row.get("itemClass")),
+              P4kReducedCells.identityOrigin(row),
+              P4kReducedCells.sourcedText(row.get("itemClass")),
               P4kReducedCells.text(row.get("playability"))));
       return;
     }
@@ -122,15 +140,15 @@ final class P4kReducedItems {
   @NotNull
   List<P4kItemDto> build(@NotNull P4kReducedTexts texts, @NotNull P4kReducedItemStats stats) {
     List<P4kItemDto> out = new ArrayList<>(items.size());
-    Definition empty = new Definition(null, null, null, null, null, null, null, null);
     for (Item item : items) {
       Definition definition =
-          item.guid() == null ? empty : definitions.getOrDefault(item.guid(), empty);
+          item.guid() == null ? EMPTY : definitions.getOrDefault(item.guid(), EMPTY);
       out.add(
           new P4kItemDto(
               item.guid(),
               item.className(),
               item.recordPath(),
+              item.identityOrigin(),
               texts.resolve(definition.nameId()),
               texts.resolve(definition.descriptionId()),
               definition.type(),
@@ -141,7 +159,7 @@ final class P4kReducedItems {
               definition.mass(),
               definition.manufacturerGuid(),
               item.playability(),
-              item.guid() == null ? null : stats.build(item.guid(), definition.type())));
+              item.guid() == null ? null : stats.build(item.guid(), definition.type().value())));
     }
     return out;
   }
@@ -159,20 +177,20 @@ final class P4kReducedItems {
     for (JsonNode component : P4kReducedCells.list(row.get("components"))) {
       String kind = P4kReducedCells.text(component.get("kind"));
       if (attachment == null && "attachment".equals(kind)) {
-        attachment = P4kReducedCells.value(component.get("value"));
+        attachment = component.get("value");
       } else if (physics == null && "physics".equals(kind)) {
-        physics = P4kReducedCells.value(component.get("value"));
+        physics = component.get("value");
       }
     }
     JsonNode localization = P4kReducedCells.field(attachment, "localization");
     return new Definition(
-        P4kReducedCells.text(P4kReducedCells.field(attachment, "itemType")),
-        P4kReducedCells.text(P4kReducedCells.field(attachment, "itemSubtype")),
-        P4kReducedCells.integer(P4kReducedCells.field(attachment, "size")),
-        P4kReducedCells.integer(P4kReducedCells.field(attachment, "grade")),
-        P4kReducedCells.link(P4kReducedCells.value(attachment).get("manufacturer")),
-        P4kReducedCells.text(localization.get("name")),
-        P4kReducedCells.text(localization.get("description")),
-        P4kReducedCells.number(P4kReducedCells.field(physics, "mass")));
+        P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "itemType")),
+        P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "itemSubtype")),
+        P4kReducedCells.sourcedInteger(P4kReducedCells.child(attachment, "size")),
+        P4kReducedCells.sourcedInteger(P4kReducedCells.child(attachment, "grade")),
+        P4kReducedCells.sourcedLink(P4kReducedCells.child(attachment, "manufacturer")),
+        P4kReducedCells.sourcedText(localization.get("name")),
+        P4kReducedCells.sourcedText(localization.get("description")),
+        P4kReducedCells.sourcedNumber(P4kReducedCells.child(physics, "mass")));
   }
 }

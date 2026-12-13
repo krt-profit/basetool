@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -42,6 +43,8 @@ import org.jetbrains.annotations.Nullable;
  * @param weaponModifier the attachable weapon modifier block
  * @param gaps the stat sources the item has whose values the catalogue does not carry; {@code null}
  *     or empty for none
+ * @param origin the origin of every value of the stats: the strictest marker of the stat rows they
+ *     are read from (REQ-P4K-085)
  */
 public record P4kItemStats(
     @Nullable Double health,
@@ -55,7 +58,8 @@ public record P4kItemStats(
     @Nullable Radar radar,
     @Nullable TractorBeam tractorBeam,
     @Nullable WeaponModifier weaponModifier,
-    @Nullable Set<P4kStatGap> gaps) {
+    @Nullable Set<P4kStatGap> gaps,
+    @NotNull P4kValueOrigin origin) {
 
   /**
    * Whether the catalogue lacks the values of one of the item's stat sources.
