@@ -5,6 +5,7 @@ GAUGE|basetool.catalogue.concept.overrides.contradicted|{}|null
 GAUGE|basetool.catalogue.items.unobtainable|{}|null
 GAUGE|basetool.catalogue.items.with.stats|{source=P4K}|null
 GAUGE|basetool.catalogue.items.with.stats|{source=SCWIKI}|null
+GAUGE|basetool.catalogue.weapons.with.fire.modes|{}|null
 GAUGE|basetool.deletion.request.pending.count|{}|null
 GAUGE|basetool.deletion.request.pending.oldest.age|{}|seconds
 GAUGE|basetool.erasure.register.pending.count|{}|null
@@ -27,6 +28,7 @@ GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=COMMODITY}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=ITEM}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=MANUFACTURER}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=RESOURCE_GROUP}|null
+GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=SHIP_PLEDGE}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=SHIP}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=SHOP}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=STARMAP_OBJECT}|null
@@ -36,6 +38,7 @@ GAUGE|basetool.p4k.import.job.pending.count|{status=RUNNING}|null
 GAUGE|basetool.p4k.import.job.pending.oldest.age|{}|seconds
 GAUGE|basetool.p4k.import.last.run.item.class.null.ratio.change|{}|null
 GAUGE|basetool.p4k.import.last.run.item.class.null.ratio|{}|null
+GAUGE|basetool.p4k.import.last.run.pledge.dataset.held|{}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT, outcome=added}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT, outcome=changed}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT, outcome=matched}|null
@@ -78,6 +81,12 @@ GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP, outcome=matched}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP, outcome=reappeared}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP, outcome=unmatched}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP, outcome=vanished}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP_PLEDGE, outcome=added}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP_PLEDGE, outcome=changed}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP_PLEDGE, outcome=matched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP_PLEDGE, outcome=reappeared}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP_PLEDGE, outcome=unmatched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP_PLEDGE, outcome=vanished}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=SHOP, outcome=added}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=SHOP, outcome=changed}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=SHOP, outcome=matched}|null
@@ -99,6 +108,7 @@ GAUGE|basetool.p4k.review.cases.open|{kind=COMMODITY}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=ITEM}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=MANUFACTURER}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=RESOURCE_GROUP}|null
+GAUGE|basetool.p4k.review.cases.open|{kind=SHIP_PLEDGE}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=SHIP}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=SHOP}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=STARMAP_OBJECT}|null

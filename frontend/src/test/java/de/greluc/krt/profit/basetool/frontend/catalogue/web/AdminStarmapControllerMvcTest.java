@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatchers.anyTypeRef;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -33,7 +34,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapLinkRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectAdminDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectRefDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
@@ -56,9 +60,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * The admin starmap page over MVC (REQ-P4K-034…038): the page shell for an admin, the object and
- * link lists relayed with their filters, the visibility override, the link change and the storage
- * place create relayed to the backend, and a stale write passed through as {@code 409}.
+ * The admin starmap page over MVC (REQ-P4K-034…038, REQ-P4K-086): the page shell for an admin, the
+ * object, link and proposal lists relayed with their filters, the visibility override, the link
+ * change, the storage place create and the proposal dismissal relayed to the backend, and a stale
+ * write passed through as {@code 409}.
  */
 @SpringBootTest
 class AdminStarmapControllerMvcTest {
@@ -118,7 +123,7 @@ class AdminStarmapControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "ADMIN")
-  void thePage_carriesBothListsBothDialogsAndTheScript() throws Exception {
+  void thePage_carriesEveryListBothDialogsAndTheScript() throws Exception {
     String html =
         mockMvc
             .perform(get("/admin/starmap").locale(Locale.GERMAN))
@@ -129,6 +134,10 @@ class AdminStarmapControllerMvcTest {
 
     assertThat(html)
         .contains(
+            "id=\"starmap-proposals\"",
+            "id=\"starmap-proposals-pager\"",
+            "Lagerort-Vorschläge",
+            "'proposalDismissText'",
             "id=\"starmap-objects\"",
             "id=\"starmap-objects-pager\"",
             "id=\"starmap-links\"",
@@ -149,6 +158,10 @@ class AdminStarmapControllerMvcTest {
   void aMember_isRefused() throws Exception {
     mockMvc.perform(get("/admin/starmap")).andExpect(status().isForbidden());
     mockMvc.perform(get("/admin/starmap/objects")).andExpect(status().isForbidden());
+    mockMvc.perform(get("/admin/starmap/storage-proposals")).andExpect(status().isForbidden());
+    mockMvc
+        .perform(post("/admin/starmap/storage-proposals/" + OBJECT + "/dismissal").with(csrf()))
+        .andExpect(status().isForbidden());
   }
 
   @Test
@@ -333,6 +346,48 @@ class AdminStarmapControllerMvcTest {
                     "{\"action\":\"RELEASE\",\"expectedStarmapObjectId\":\""
                         + OBJECT
                         + "\",\"expectedManual\":true}"))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theProposalList_relaysItsPage() throws Exception {
+    StarmapStorageProposalDto restStop =
+        new StarmapStorageProposalDto(
+            OBJECT,
+            UUID.fromString("00000000-0000-4000-8000-0000000000c5"),
+            "RestStop_Daymar",
+            "Outpost",
+            "Stanton",
+            "Rest Stop",
+            "Rastplatz",
+            new StarmapStorageDto(2, true, true, false),
+            List.of(new StarmapObjectRefDto(ROW, "Apron_Daymar", "Apron", null)));
+    when(backendApiClient.get(
+            eq(BASE + "/storage-proposals" + PAGING), anyTypeRef(), eq(1), eq(25)))
+        .thenReturn(page(List.of(restStop), 1));
+
+    mockMvc
+        .perform(get("/admin/starmap/storage-proposals").param("page", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].className").value("RestStop_Daymar"))
+        .andExpect(jsonPath("$.content[0].storage.slots").value(2))
+        .andExpect(jsonPath("$.content[0].sharedBy[0].name").value("Apron"));
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void aDismissal_isNoContent_andASettledProposalIsAConflict() throws Exception {
+    String dismissal = BASE + "/storage-proposals/{id}/dismissal";
+    when(backendApiClient.post(dismissal, null, Void.class, ROW))
+        .thenThrow(new BackendServiceException("settled", null, 409));
+
+    mockMvc
+        .perform(post("/admin/starmap/storage-proposals/" + OBJECT + "/dismissal").with(csrf()))
+        .andExpect(status().isNoContent());
+    verify(backendApiClient).post(dismissal, null, Void.class, OBJECT);
+    mockMvc
+        .perform(post("/admin/starmap/storage-proposals/" + ROW + "/dismissal").with(csrf()))
         .andExpect(status().isConflict());
   }
 }

@@ -53,6 +53,7 @@ public interface ShipTypeMapper {
           "java(new ConceptOverrideDto(shipType.getConceptOverride(),"
               + " shipType.getConceptOverrideVersion(),"
               + " ConceptShips.contradictsSources(shipType),"
-              + " shipType.isLoanerMatrixGrants()))")
+              + " shipType.isLoanerMatrixGrants(), shipType.isRsiPledgeListed(),"
+              + " shipType.getRsiProductionStatus()))")
   ShipTypeDto toDto(ShipType shipType);
 }

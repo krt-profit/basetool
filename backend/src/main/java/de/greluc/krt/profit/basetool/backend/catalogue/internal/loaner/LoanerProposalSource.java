@@ -22,6 +22,9 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 /** Where the proposed ship type of an open text comes from (REQ-HANGAR-028). */
 public enum LoanerProposalSource {
 
+  /** A store name of the type's RSI identities (REQ-P4K-087). */
+  RSI_IDENTITY,
+
   /** The name matching of the hangar import (REQ-HANGAR-019). */
   NAME_MATCH
 }

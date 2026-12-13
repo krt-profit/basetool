@@ -541,6 +541,7 @@ class ArchitectureTest {
           de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeStatus.class,
           de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverrideDto.class,
           de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride.class,
+          de.greluc.krt.profit.basetool.backend.catalogue.api.RsiProductionStatus.class,
           ManufacturerDto.class,
           MissionDto.class,
           MissionParticipantDto.class,

@@ -233,6 +233,15 @@ groups:
           summary: "No game item carries a blueprint stat base value"
           description: "For two days no game item has a row in game_item_stat from either source, neither source=\"P4K\" nor source=\"SCWIKI\", so the blueprint recipe view in Mein Inventar shows only the quality factors instead of the crafted item's values (REQ-P4K-030, REQ-OBS-023, ADR-0342). The P4K import writes the values of every catalogue item from the item's stats; the SC-Wiki item sync fills the items the catalogue does not cover. Check that a P4K APPLY ran and that its catalogue still carries stats blocks (P4kItemStatExtractor); for the Wiki, fetch one blueprint output with GET https://api.star-citizen.wiki/api/items/{uuid} and compare its fields with ScWikiItemStatExtractor."
 
+      - alert: P4kWeaponFireModesMissing
+        expr: max(basetool_catalogue_weapons_with_fire_modes) == 0 and on() max(basetool_catalogue_items_with_stats{source="P4K"}) > 0
+        for: 48h
+        labels:
+          severity: warning
+        annotations:
+          summary: "No weapon carries its values per fire mode"
+          description: "For two days game items carry P4K stat base values but no weapon has a row in game_item_weapon_mode, so the blueprint recipe view falls back to one damage and one fire rate per weapon (REQ-P4K-030, REQ-OBS-023, ADR-0449). The P4K import writes the rows from the reduced catalogue's projections.weaponCombatBases. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that the export's weaponCombatBases rows of model nominalBullet carry values and that P4kReducedWeaponModes reads them."
+
       - alert: ScheduledJobStale
         expr: (time() - (basetool_scheduled_job_last_success_timestamp_seconds{task=~"notification_retention|default_blueprint_provisioning|rejected_registration_retention|audit_retention|exchange_change_retention|exchange_connection_retention|name_retention|erasure_register|job_order_exchange_window|loaner_reconcile"} > 0)) > 93600 or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="notification_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="notification_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="default_blueprint_provisioning"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="default_blueprint_provisioning"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="rejected_registration_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="rejected_registration_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="audit_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="audit_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_change_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_change_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_connection_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="exchange_connection_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="name_retention"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="name_retention"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="erasure_register"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="erasure_register"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="job_order_exchange_window"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="job_order_exchange_window"} == 1)) or (absent(basetool_scheduled_job_last_success_timestamp_seconds{task="loaner_reconcile"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 93600 and on() (basetool_scheduled_job_enabled{task="loaner_reconcile"} == 1))
         for: 10m
@@ -831,6 +840,15 @@ groups:
         annotations:
           summary: "P4K review case open for more than 30 days"
           description: "The oldest open P4K review case is older than 30 days. Open /admin/p4k-import and review the oldest open group and its available source actions (REQ-OBS-022, REQ-P4K-049)."
+
+      - alert: P4kPledgeDatasetHeld
+        expr: max(basetool_p4k_import_last_run_pledge_dataset_held{job="basetool-backend"}) == 1
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Last P4K APPLY held the pledge dataset"
+          description: "The mass guard held the pledge dataset (shipStorePledges) in the last P4K APPLY: it would have removed more than half of the pledge marks in force or newly marked more than 5 ship types holding a P4K GUID, so the run wrote none of its RSI identities and marks and the marks in force stay. Open /admin/p4k-import, check the preview's sweep line for SHIP_PLEDGE, then import again with the mass-guard override ticked or fix the dataset in p4kx (REQ-OBS-022, REQ-P4K-087)."
 
       - alert: P4kImportChannelRejected
         expr: sum(increase(basetool_p4k_import_rejected_total{job="basetool-backend",reason="channel"}[24h])) > 0

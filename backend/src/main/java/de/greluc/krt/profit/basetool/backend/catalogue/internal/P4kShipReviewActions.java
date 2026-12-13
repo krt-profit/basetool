@@ -311,7 +311,7 @@ class P4kShipReviewActions implements P4kReviewActionProvider {
           adminUserId);
       return;
     }
-    P4kConceptMarks.GuidHolders guids = conceptMarks.before();
+    P4kConceptMarks.MarkHolders guids = conceptMarks.before();
     ship.setP4kUuid(review.guid());
     ships.saveAndFlush(ship);
     conceptMarks.settle(guids);

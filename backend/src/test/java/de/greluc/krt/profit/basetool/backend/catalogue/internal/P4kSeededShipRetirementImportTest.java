@@ -34,7 +34,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
-/** A seeded NPC ship type nothing references retires itself (REQ-P4K-052). */
+/**
+ * A seeded NPC ship type nothing references retires itself (REQ-P4K-052); one the pledge dataset
+ * created is no seeded type (REQ-P4K-087).
+ */
 @SpringBootTest
 @Transactional
 class P4kSeededShipRetirementImportTest {
@@ -57,6 +60,22 @@ class P4kSeededShipRetirementImportTest {
 
     assertThat(seeded.getP4kHiddenAt()).isNotNull();
     assertThat(seeded.getName()).isEqualTo(P4kTestCatalogues.AI_SHIP_CLASS);
+    assertThat(seededCase()).isFalse();
+  }
+
+  @Test
+  void aShipTypeThePledgeDatasetCreatedIsNeitherRetiredNorACase() {
+    ShipType pledged = seededNpc();
+    pledged.setRsiPledgeCreated(true);
+    ShipType created = ships.saveAndFlush(pledged);
+    P4kImportRuns runs = new P4kImportRuns(imports, jobs);
+
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    assertThat(created.getP4kHiddenAt()).isNull();
+    assertThat(created.getP4kDeletedAt()).isNull();
+    assertThat(created.getName()).isEqualTo(HORNET);
     assertThat(seededCase()).isFalse();
   }
 

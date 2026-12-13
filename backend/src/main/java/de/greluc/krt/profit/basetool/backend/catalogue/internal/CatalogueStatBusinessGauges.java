@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.BusinessGaugeSource;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -33,8 +34,9 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * The gauge {@code basetool_catalogue_items_with_stats{source}}: the game items with a stored
- * blueprint stat base value per {@link GameItemStatSource} (REQ-OBS-023, ADR-0342).
+ * The gauges {@code basetool_catalogue_items_with_stats{source}}, the game items with a stored
+ * blueprint stat base value per {@link GameItemStatSource} (REQ-OBS-023, ADR-0342), and {@code
+ * basetool_catalogue_weapons_with_fire_modes}, the game items with stored fire modes (ADR-0449).
  */
 @Component
 @RequiredArgsConstructor
@@ -42,8 +44,12 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
 
   private final GameItemStatRepository gameItemStatRepository;
 
+  private final GameItemWeaponModeRepository gameItemWeaponModeRepository;
+
   private final Map<GameItemStatSource, AtomicLong> itemsWithStats =
       new EnumMap<>(GameItemStatSource.class);
+
+  private final AtomicLong weaponsWithFireModes = new AtomicLong();
 
   @Override
   public void register(@NotNull MeterRegistry registry) {
@@ -54,11 +60,17 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
           .tag(CatalogueMetricNames.TAG_SOURCE, source.name())
           .register(registry);
     }
+    Gauge.builder(
+            CatalogueMetricNames.CATALOGUE_WEAPONS_WITH_FIRE_MODES,
+            weaponsWithFireModes,
+            AtomicLong::doubleValue)
+        .register(registry);
   }
 
   @Override
   public void sample() {
     itemsWithStats.forEach(
         (source, holder) -> holder.set(gameItemStatRepository.countItemsWithStatsBySource(source)));
+    weaponsWithFireModes.set(gameItemWeaponModeRepository.countWeapons());
   }
 }

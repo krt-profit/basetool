@@ -28,7 +28,7 @@ import java.util.UUID;
 /**
  * One reference to resolve, in the shape of the published {@code item-ref.schema.json}; the server
  * tries its fields in the order {@code guid}, {@code bt}, {@code scRecord}, {@code scGuid}, {@code
- * uexId}, {@code locKey}, {@code name} (REQ-XCH-012).
+ * uexId}, {@code locKey}, {@code rsiName}, {@code name} (REQ-XCH-012).
  *
  * @param guid a blueprint product's produced-item DataForge GUID, its key (REQ-INV-070), or {@code
  *     null}; other catalogues ignore it
@@ -38,6 +38,8 @@ import java.util.UUID;
  * @param scGuid the game entity GUID, or {@code null}
  * @param uexId the UEX id, or {@code null}
  * @param locKey the name key from the game's {@code global.ini}, or {@code null}
+ * @param rsiName RSI's store name of a ship type, compared case-insensitively, or {@code null};
+ *     other catalogues ignore it
  * @param name the display name as the game shows it, or {@code null}
  * @param nameLocale the language of {@code name}, or {@code null} for English
  */
@@ -49,5 +51,6 @@ public record ExchangeItemRef(
     UUID scGuid,
     @Positive Integer uexId,
     @Size(min = 1, max = 200) @Pattern(regexp = "^[^@\\s]+$") String locKey,
+    @Size(min = 1, max = 200) String rsiName,
     @Size(min = 1, max = 200) String name,
     @Pattern(regexp = "^[a-z]{2}(-[A-Z]{2})?$") String nameLocale) {}

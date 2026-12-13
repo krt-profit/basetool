@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Damage;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireAction;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import java.util.EnumMap;
 import java.util.EnumSet;
@@ -93,6 +94,29 @@ final class P4kItemStatExtractor {
       }
     }
     return unstated;
+  }
+
+  /**
+   * Reads a weapon's base values per fire mode and ammunition (ADR-0449).
+   *
+   * @param stats the item's {@code stats}, may be {@code null}
+   * @return the entries in list order, empty when the stats hold no fire mode
+   */
+  @NotNull
+  static List<FireMode> fireModes(@Nullable P4kItemStats stats) {
+    P4kItemStats.Weapon weapon = stats == null ? null : stats.weapon();
+    return weapon == null || weapon.fireModes() == null ? List.of() : weapon.fireModes();
+  }
+
+  /**
+   * Whether the stats leave a weapon's fire modes unstated: the catalogue lacks the weapon's
+   * ammunition, so the values of its modes are unknown.
+   *
+   * @param stats the item's {@code stats}, may be {@code null}
+   * @return {@code true} when the stats name the {@link P4kStatGap#WEAPON_AMMO} gap
+   */
+  static boolean fireModesUnstated(@Nullable P4kItemStats stats) {
+    return stats != null && stats.lacks(P4kStatGap.WEAPON_AMMO);
   }
 
   /**

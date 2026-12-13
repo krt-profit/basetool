@@ -22,10 +22,13 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutPortDto;
@@ -49,9 +52,9 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The trimmed reduced LIVE export of p4kx 0.5.1 reads into the import's model with the facts its
  * records carry: a complete LIVE head, the exosuit as a vehicle, resource types with their group,
- * the stat values recorded in {@code p4k/catalogue-reduced-live-stats.json}, the stat gaps where a
- * source is missing and the subtypes of vehicle ports (REQ-P4K-001, REQ-P4K-030, REQ-P4K-031,
- * REQ-P4K-040).
+ * the stat values recorded in {@code p4k/catalogue-reduced-live-stats.json}, its weapons' values
+ * per fire mode and ammunition, the stat gaps where a source is missing and the subtypes of vehicle
+ * ports (REQ-P4K-001, REQ-P4K-030, REQ-P4K-031, REQ-P4K-040).
  */
 class P4kReducedLiveCatalogueTest {
 
@@ -78,6 +81,9 @@ class P4kReducedLiveCatalogueTest {
 
   /** The energy damage of one projectile of the shotgun's primary fire. */
   private static final double SHOTGUN_PRIMARY_DAMAGE = 5.75;
+
+  /** A ship laser cannon with one fire mode, a sequence of one bullet. */
+  private static final String LASER_CANNON = "00ab31a0-7de2-44f7-a567-7ff88fdbad49";
 
   /** A mining laser, whose damage is its mining beam's power. */
   private static final String MINING_LASER = "b4da575a-64cc-45c5-8936-a8ca4f62f181";
@@ -175,6 +181,42 @@ class P4kReducedLiveCatalogueTest {
     P4kItemStats stats = byGuid(read().items(), P4kItemDto::guid).get(SHOTGUN).stats();
 
     assertThat(stats.weapon().ammo().damage().energy()).isEqualTo(SHOTGUN_PRIMARY_DAMAGE);
+  }
+
+  @Test
+  void aShotgun_listsEachAmmunitionOfItsModeWithPelletsAndDamagePerPellet_thePrimaryFirst() {
+    P4kItemStats stats = byGuid(read().items(), P4kItemDto::guid).get(SHOTGUN).stats();
+
+    assertThat(P4kItemStatExtractor.fireModes(stats))
+        .containsExactly(
+            new FireMode(
+                0,
+                WeaponFireModeKind.CONDITIONAL,
+                WeaponAmmunitionRole.PRIMARY,
+                8,
+                SHOTGUN_PRIMARY_DAMAGE,
+                385.0),
+            new FireMode(
+                0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.SECONDARY, 1, 50.0, 200.0));
+  }
+
+  @Test
+  void everyWeaponOfTheFixture_listsTheRecordedFireModes() {
+    Map<String, List<FireMode>> modes = new TreeMap<>();
+    for (P4kItemDto item : read().items()) {
+      List<FireMode> listed = P4kItemStatExtractor.fireModes(item.stats());
+      if (!listed.isEmpty()) {
+        modes.put(item.guid(), listed);
+      }
+    }
+
+    assertThat(modes)
+        .containsOnlyKeys(SHOTGUN, LASER_CANNON)
+        .containsEntry(
+            LASER_CANNON,
+            List.of(
+                new FireMode(
+                    0, WeaponFireModeKind.SEQUENCE, WeaponAmmunitionRole.PRIMARY, 1, 50.0, 350.0)));
   }
 
   @Test

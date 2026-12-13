@@ -26,6 +26,7 @@ entry:
 | `scGuid` | The game entity GUID. |
 | `uexId` | The UEX id. |
 | `locKey` | The `global.ini` name key without its `@`, case-insensitive. |
+| `rsiName` | RSI's store name of a ship, case-insensitive, matched against the store names of the ship types' RSI identities. Ship types only; other kinds ignore it. |
 | `name` + `nameLocale` | The name as the game shows it. `nameLocale` is accepted; names are matched regardless of it, so prefer `locKey` for a non-English name. |
 
 When no field resolves to exactly one entry, the first that resolved to several decides: the answer

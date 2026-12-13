@@ -83,6 +83,35 @@ class P4kCatalogueBusinessGaugesTest {
     assertThat(value(CatalogueMetricNames.P4K_IMPORT_LAST_RUN_ITEM_CLASS_NULL_RATIO)).isNaN();
     assertThat(value(CatalogueMetricNames.P4K_IMPORT_LAST_RUN_ITEM_CLASS_NULL_RATIO_CHANGE))
         .isZero();
+    assertThat(pledgeDatasetHeld()).isZero();
+  }
+
+  @Test
+  void aPledgeDatasetTheMassGuardHeld_readsAsHeldUntilARunAppliesIt() {
+    P4kImportRun held = run(null);
+    held.setKinds(List.of(swept(P4kKind.SHIP_PLEDGE, P4kSweepOutcome.SKIPPED_MASS_GUARD)));
+    P4kImportRun applied = run(null);
+    applied.setKinds(List.of(swept(P4kKind.SHIP_PLEDGE, P4kSweepOutcome.SWEPT)));
+    when(runRepository.findTop2ByOrderByAppliedAtDesc()).thenReturn(List.of(held));
+
+    gauges.sample();
+    assertThat(pledgeDatasetHeld()).isEqualTo(1.0d);
+
+    when(runRepository.findTop2ByOrderByAppliedAtDesc()).thenReturn(List.of(applied, held));
+    revision.changed();
+    gauges.sample();
+    assertThat(pledgeDatasetHeld()).isZero();
+  }
+
+  @Test
+  void anotherKindsMassGuard_inARunWithoutThePledgeDataset_readsAsNotHeld() {
+    P4kImportRun last = run(null);
+    last.setKinds(List.of(swept(P4kKind.SHIP, P4kSweepOutcome.SKIPPED_MASS_GUARD)));
+    when(runRepository.findTop2ByOrderByAppliedAtDesc()).thenReturn(List.of(last));
+
+    gauges.sample();
+
+    assertThat(pledgeDatasetHeld()).isZero();
   }
 
   @Test
@@ -213,8 +242,18 @@ class P4kCatalogueBusinessGaugesTest {
     return row;
   }
 
+  private static P4kImportRunKind swept(P4kKind kind, P4kSweepOutcome sweep) {
+    P4kImportRunKind row = kind(kind, 0, 0, 0, 0, 0, 0);
+    row.setSweep(sweep);
+    return row;
+  }
+
   private double value(String name) {
     return registry.get(name).gauge().value();
+  }
+
+  private double pledgeDatasetHeld() {
+    return value(CatalogueMetricNames.P4K_IMPORT_LAST_RUN_PLEDGE_DATASET_HELD);
   }
 
   private double rows(P4kKind kind, String outcome) {

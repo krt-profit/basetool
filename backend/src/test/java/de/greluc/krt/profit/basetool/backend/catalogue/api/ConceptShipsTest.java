@@ -28,9 +28,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * The concept-ship mark, the holdable ship types and the type status (REQ-P4K-080, REQ-P4K-081):
- * the override decides, a concept ship is held but never offered, and every type carries one
- * status.
+ * The concept-ship mark, the holdable ship types and the type status (REQ-P4K-080, REQ-P4K-081,
+ * REQ-P4K-087): the override decides, a concept ship is held but never offered, and every type
+ * carries one status.
  */
 class ConceptShipsTest {
 
@@ -60,6 +60,19 @@ class ConceptShipsTest {
   private static ShipType withoutGuid(ConceptOverride override) {
     ShipType shipType = listed(override);
     shipType.setP4kUuid(null);
+    return shipType;
+  }
+
+  /**
+   * Marks a ship type as listed by the pledge dataset with RSI's production stage.
+   *
+   * @param shipType the ship type
+   * @param stage RSI's production stage, or {@code null}
+   * @return {@code shipType}
+   */
+  private static ShipType pledgeListed(ShipType shipType, RsiProductionStatus stage) {
+    shipType.setRsiPledgeListed(true);
+    shipType.setRsiProductionStatus(stage);
     return shipType;
   }
 
@@ -193,5 +206,115 @@ class ConceptShipsTest {
       ConceptOverride override, boolean sourcesMark, boolean concept, boolean contradicts) {
     assertThat(override.resolve(sourcesMark)).isEqualTo(concept);
     assertThat(override.contradicts(sourcesMark)).isEqualTo(contradicts);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "false, false, false, false",
+    "true, false, false, true",
+    "true, true, false, false",
+    "false, true, false, false",
+    "false, false, true, true",
+    "false, true, true, true",
+    "true, true, true, true",
+    "true, false, true, true"
+  })
+  void theMatrixMarksOnlyWithoutAGuid_andThePledgeDatasetMarksRegardlessOfTheGuid(
+      boolean matrixGrants, boolean holdsGuid, boolean pledgeListed, boolean expected) {
+    assertThat(ConceptShips.markOf(matrixGrants, holdsGuid, pledgeListed)).isEqualTo(expected);
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "true, IN_CONCEPT, IN_CONCEPT",
+    "true, IN_PRODUCTION, IN_PRODUCTION",
+    "true, , CONCEPT_SHIP",
+    "false, IN_CONCEPT, CONCEPT_SHIP",
+    "false, IN_PRODUCTION, CONCEPT_SHIP",
+    "false, , CONCEPT_SHIP"
+  })
+  void aConceptShipCarriesRsisStageOnlyWhileThePledgeDatasetListsItWithOne(
+      boolean pledgeListed, RsiProductionStatus stage, ShipTypeStatus expected) {
+    assertThat(ConceptShips.conceptStatus(pledgeListed, stage)).isEqualTo(expected);
+  }
+
+  @Test
+  void thePledgeDatasetMarksATypeTheGameFilesList_withRsisStage() {
+    ShipType polaris =
+        pledgeListed(listed(ConceptOverride.AUTOMATIC), RsiProductionStatus.IN_PRODUCTION);
+
+    assertThat(ConceptShips.sourcesMark(polaris)).isTrue();
+    assertThat(ConceptShips.isConceptShip(polaris)).isTrue();
+    assertThat(ConceptShips.typeStatus(polaris)).isEqualTo(ShipTypeStatus.IN_PRODUCTION);
+    assertThat(ConceptShips.sourcesStatus(polaris)).isEqualTo(ShipTypeStatus.IN_PRODUCTION);
+    assertThat(ConceptShips.contradictsSources(polaris)).isFalse();
+    assertThat(OfferedShipTypes.isOffered(polaris)).isFalse();
+    assertThat(OfferedShipTypes.isHoldable(polaris)).isTrue();
+  }
+
+  @Test
+  void thePledgeDatasetMarksATypeWithoutAGuid_withRsisStage() {
+    ShipType pioneer =
+        pledgeListed(withoutGuid(ConceptOverride.AUTOMATIC), RsiProductionStatus.IN_CONCEPT);
+
+    assertThat(ConceptShips.sourcesMark(pioneer)).isTrue();
+    assertThat(ConceptShips.typeStatus(pioneer)).isEqualTo(ShipTypeStatus.IN_CONCEPT);
+    assertThat(ConceptShips.sourcesStatus(pioneer)).isEqualTo(ShipTypeStatus.IN_CONCEPT);
+    assertThat(OfferedShipTypes.isHoldable(pioneer)).isTrue();
+  }
+
+  @Test
+  void aPledgeListedTypeWithoutAKnownStageIsAPlainConceptShip() {
+    ShipType orion = pledgeListed(listed(ConceptOverride.AUTOMATIC), null);
+
+    assertThat(ConceptShips.typeStatus(orion)).isEqualTo(ShipTypeStatus.CONCEPT_SHIP);
+    assertThat(ConceptShips.sourcesStatus(orion)).isEqualTo(ShipTypeStatus.CONCEPT_SHIP);
+  }
+
+  @Test
+  void theOverrideConceptShipKeepsRsisStageOfAPledgeListedType() {
+    ShipType endeavor =
+        pledgeListed(listed(ConceptOverride.CONCEPT_SHIP), RsiProductionStatus.IN_CONCEPT);
+
+    assertThat(ConceptShips.typeStatus(endeavor)).isEqualTo(ShipTypeStatus.IN_CONCEPT);
+    assertThat(ConceptShips.contradictsSources(endeavor)).isFalse();
+    assertThat(OfferedShipTypes.isOffered(endeavor)).isFalse();
+  }
+
+  @Test
+  void theOverrideFlightReadyOverrulesThePledgeDataset_andContradictsIt() {
+    ShipType withGuid =
+        pledgeListed(listed(ConceptOverride.FLIGHT_READY), RsiProductionStatus.IN_PRODUCTION);
+    ShipType noGuid =
+        pledgeListed(withoutGuid(ConceptOverride.FLIGHT_READY), RsiProductionStatus.IN_CONCEPT);
+
+    assertThat(ConceptShips.isConceptShip(withGuid)).isFalse();
+    assertThat(ConceptShips.typeStatus(withGuid)).isEqualTo(ShipTypeStatus.FLIGHT_READY);
+    assertThat(ConceptShips.sourcesStatus(withGuid)).isEqualTo(ShipTypeStatus.IN_PRODUCTION);
+    assertThat(ConceptShips.contradictsSources(withGuid)).isTrue();
+    assertThat(OfferedShipTypes.isOffered(withGuid)).isTrue();
+    assertThat(ConceptShips.typeStatus(noGuid)).isEqualTo(ShipTypeStatus.NOT_IN_GAME);
+    assertThat(ConceptShips.sourcesStatus(noGuid)).isEqualTo(ShipTypeStatus.IN_CONCEPT);
+  }
+
+  @Test
+  void aPendingMatrixRevisionDoesNotLiftThePledgeDatasetsMark() {
+    ShipType galaxy =
+        pledgeListed(withoutGuid(ConceptOverride.AUTOMATIC), RsiProductionStatus.IN_PRODUCTION);
+    galaxy.setLoanerMatrixGrants(true);
+
+    assertThat(ConceptShips.isConceptShipUnder(galaxy, false)).isTrue();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "FLIGHT_READY, false",
+    "CONCEPT_SHIP, true",
+    "IN_CONCEPT, true",
+    "IN_PRODUCTION, true",
+    "NOT_IN_GAME, false"
+  })
+  void everyConceptStageIsAConceptShipStatus(ShipTypeStatus status, boolean conceptShip) {
+    assertThat(status.isConceptShip()).isEqualTo(conceptShip);
   }
 }

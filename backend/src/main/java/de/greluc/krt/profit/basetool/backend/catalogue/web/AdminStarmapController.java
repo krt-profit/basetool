@@ -24,6 +24,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapLinkActio
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectAdminDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceLinkDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposalDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposals;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapVisibilityOverride;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
@@ -40,13 +42,16 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -57,9 +62,12 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li>{@code PUT /objects/{id}/visibility} — set or clear an object's visibility override.
  *   <li>{@code GET /places/{kind}} — one UEX location table's rows with their links.
  *   <li>{@code PUT /places/{kind}/{id}/link} — set, clear or release a row's link by hand.
+ *   <li>{@code GET /storage-proposals} — the open storage-place proposals (REQ-P4K-086).
+ *   <li>{@code POST /storage-proposals/{id}/dismissal} — dismiss a proposal for good.
  * </ul>
  *
- * <p>A storage place on an object is created through {@code POST /api/v1/locations}.
+ * <p>A storage place on an object, a proposed one included, is created through {@code POST
+ * /api/v1/locations}.
  */
 @RestController
 @RequestMapping("/api/v1/catalog/admin/starmap")
@@ -74,6 +82,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminStarmapController {
 
   private final StarmapAdminService service;
+  private final StarmapStorageProposals storageProposals;
 
   /**
    * An admin's visibility override.
@@ -206,5 +215,45 @@ public class AdminStarmapController {
         request.starmapObjectId(),
         request.expectedStarmapObjectId(),
         request.expectedManual());
+  }
+
+  /**
+   * Pages the open storage-place proposals.
+   *
+   * @param page zero-based page index
+   * @param size page size
+   * @return the page of proposals, ordered by star system and name
+   */
+  @GetMapping("/storage-proposals")
+  @Operation(summary = "List the storage places the game's player storage proposes.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "The open proposals."),
+    @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
+  })
+  public PageResponse<StarmapStorageProposalDto> storageProposals(
+      @RequestParam(required = false) @Nullable Integer page,
+      @RequestParam(required = false) @Nullable Integer size) {
+    return PageResponse.of(
+        storageProposals.proposals(PaginationUtil.createUnsortedPageRequest(page, size)));
+  }
+
+  /**
+   * Dismisses a storage-place proposal for good.
+   *
+   * @param id the starmap object the proposal is on
+   */
+  @PostMapping("/storage-proposals/{id}/dismissal")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(summary = "Dismiss a storage-place proposal for good.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "204", description = "The proposal is dismissed."),
+    @ApiResponse(responseCode = "403", description = "Caller is not an administrator."),
+    @ApiResponse(responseCode = "404", description = "No object with the given id."),
+    @ApiResponse(
+        responseCode = "409",
+        description = "The proposal was dismissed, confirmed or withdrawn since it was read.")
+  })
+  public void dismissStorageProposal(@PathVariable("id") UUID id) {
+    storageProposals.dismiss(id);
   }
 }

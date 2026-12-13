@@ -419,6 +419,7 @@ function createdTotal(result) {
         result.shops,
         result.resourceGroups,
         result.blueprintCategories,
+        result.shipPledges,
     ];
     let sum = 0;
     blocks.forEach((c) => {
@@ -428,7 +429,8 @@ function createdTotal(result) {
 }
 
 /**
- * The items and ships a preview would create with the "create new items and ships" box ticked.
+ * The items and ships a preview would create with the "create new items and ships" box ticked,
+ * the concept ships of the pledge dataset's unmatched entries included (REQ-P4K-087).
  *
  * @param {P4kResult | undefined} result the preview result
  * @returns {number} the would-be count of new items and ships
@@ -437,7 +439,8 @@ function wouldCreate(result) {
     if (!result) return 0;
     const items = result.items ? result.items.created || 0 : 0;
     const ships = result.ships ? result.ships.created || 0 : 0;
-    return items + ships;
+    const pledges = result.shipPledges ? result.shipPledges.created || 0 : 0;
+    return items + ships + pledges;
 }
 
 /**
@@ -615,6 +618,10 @@ function renderResult(result) {
         [
             krtI18nText(i18n().rowBlueprintCategories, 'krtP4kImportI18n.rowBlueprintCategories'),
             result.blueprintCategories || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowShipPledges, 'krtP4kImportI18n.rowShipPledges'),
+            result.shipPledges || undefined,
         ],
     ];
     const body = $('krt-p4k-rows');

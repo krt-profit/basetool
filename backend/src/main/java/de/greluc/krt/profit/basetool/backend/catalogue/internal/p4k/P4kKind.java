@@ -57,8 +57,25 @@ public enum P4kKind {
    * {@code blueprintCategories}, the blueprint categories, imported into {@code
    * blueprint_category}.
    */
-  BLUEPRINT_CATEGORY("blueprintCategories");
+  BLUEPRINT_CATEGORY("blueprintCategories"),
+
+  /**
+   * {@code shipStorePledges}, p4kx's curated ships players cannot fly yet, matched against {@code
+   * ship_type} by RSI identity (REQ-P4K-087); its rows carry no GUID, and no sweep stamps a row of
+   * it.
+   */
+  SHIP_PLEDGE("shipStorePledges");
 
   /** The top-level field of the catalogue that holds this kind, also its completeness key. */
   @Getter @NotNull private final String catalogueField;
+
+  /**
+   * Whether the orphan sweep stamps rows of this kind by GUID (REQ-P4K-011); the pledge dataset's
+   * entries leave through their own rule (REQ-P4K-087).
+   *
+   * @return {@code false} for {@link #SHIP_PLEDGE}, else {@code true}
+   */
+  public boolean isSwept() {
+    return this != SHIP_PLEDGE;
+  }
 }

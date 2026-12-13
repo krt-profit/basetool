@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OfferedShipTypes;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.RsiProductionStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -54,9 +55,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * The administrator's concept-ship override end to end (REQ-P4K-081): an admin marks a ship type a
- * concept ship and the pickers drop it, the override carries a counter of its own, each change
- * records its events, and no other role reaches the endpoint.
+ * The administrator's concept-ship override end to end (REQ-P4K-081, REQ-P4K-087): an admin marks a
+ * ship type a concept ship and the pickers drop it, the override carries a counter of its own, each
+ * change records its events, and no other role reaches the endpoint.
  */
 @SpringBootTest
 @Transactional
@@ -210,6 +211,45 @@ class ShipTypeConceptOverrideControllerTest {
   }
 
   @Test
+  void aTypeThePledgeDatasetLists_isAConceptShip_heldButNotOffered() {
+    listByPledgeDataset();
+
+    assertThat(shipTypeRepository.findConceptShipIds()).contains(javelin.getId());
+    assertThat(shipTypeRepository.searchOfferedByName(TAG, PageRequest.of(0, 10)))
+        .extracting(ShipType::getId)
+        .doesNotContain(javelin.getId());
+    assertThat(shipTypeRepository.searchHoldableByName(TAG, PageRequest.of(0, 10)))
+        .extracting(ShipType::getId)
+        .containsExactly(javelin.getId());
+    assertThat(OfferedShipTypes.isOffered(javelin)).isFalse();
+    assertThat(OfferedShipTypes.isHoldable(javelin)).isTrue();
+  }
+
+  @Test
+  void theOverrideFlightReadyOffersATypeThePledgeDatasetLists() throws Exception {
+    listByPledgeDataset();
+
+    change(admin(), "FLIGHT_READY", 0)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.typeStatus").value("FLIGHT_READY"))
+        .andExpect(jsonPath("$.conceptOverride.contradictsSources").value(true));
+
+    assertThat(shipTypeRepository.findConceptShipIds()).doesNotContain(javelin.getId());
+    assertThat(shipTypeRepository.searchOfferedByName(TAG, PageRequest.of(0, 10)))
+        .extracting(ShipType::getId)
+        .containsExactly(javelin.getId());
+    assertThat(shipTypeRepository.searchHoldableByName(TAG, PageRequest.of(0, 10)))
+        .extracting(ShipType::getId)
+        .containsExactly(javelin.getId());
+    assertThat(events(MARK_CHANGED))
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.get("details").toString())
+                .contains("from=IN_PRODUCTION")
+                .contains("to=FLIGHT_READY"));
+  }
+
+  @Test
   void aRequestWithoutAStateOrCounterIsABadRequest_andAnUnknownTypeIsNotFound() throws Exception {
     send(admin(), javelin.getId(), "{\"version\":0}").andExpect(status().isBadRequest());
     send(admin(), javelin.getId(), "{\"state\":\"CONCEPT_SHIP\"}")
@@ -231,6 +271,16 @@ class ShipTypeConceptOverrideControllerTest {
 
     assertThat(shipTypeRepository.findById(javelin.getId()).orElseThrow().getConceptOverride())
         .isEqualTo(ConceptOverride.AUTOMATIC);
+  }
+
+  /**
+   * Lists the test's ship type in the pledge dataset, in production, through the one write of the
+   * restricted columns, and re-reads it.
+   */
+  private void listByPledgeDataset() {
+    shipTypeRepository.changeRsiPledge(
+        List.of(javelin.getId()), true, RsiProductionStatus.IN_PRODUCTION);
+    entityManager.refresh(javelin);
   }
 
   /**

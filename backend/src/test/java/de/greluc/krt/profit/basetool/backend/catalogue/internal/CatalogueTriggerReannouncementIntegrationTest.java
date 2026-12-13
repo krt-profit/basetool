@@ -120,7 +120,7 @@ class CatalogueTriggerReannouncementIntegrationTest {
 
     inTransaction(() -> matrix.mapShip("Hull D", hullD));
     inTransaction(() -> {
-      P4kConceptMarks.GuidHolders guids = conceptMarks.before();
+      P4kConceptMarks.MarkHolders guids = conceptMarks.before();
       jdbc.update(
           "UPDATE ship_type SET p4k_uuid = ? WHERE id = ?", UUID.randomUUID(), hullD.getId());
       conceptMarks.settle(guids);

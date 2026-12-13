@@ -30,3 +30,18 @@ export function formatTimestamp(iso) {
         ? iso
         : d.toLocaleString(document.documentElement.lang || undefined);
 }
+
+/**
+ * Formats an ISO calendar date as a date in the page language; the day is read in UTC, so the
+ * browser's time zone never moves it.
+ *
+ * @param {string | null | undefined} iso the date, `yyyy-mm-dd`
+ * @returns {string} the formatted date, the input when it is unparseable, or an empty string
+ */
+export function formatDate(iso) {
+    if (!iso) return '';
+    const d = new Date(`${iso}T00:00:00Z`);
+    return Number.isNaN(d.getTime())
+        ? iso
+        : d.toLocaleDateString(document.documentElement.lang || undefined, { timeZone: 'UTC' });
+}

@@ -109,7 +109,7 @@ enum P4kSweepTarget {
   @NotNull private final String liveElsewhere;
 
   /**
-   * Returns the target of a kind.
+   * Returns the target of a kind; the pledge dataset's entries are ship types.
    *
    * @param kind the kind
    * @return its target
@@ -118,7 +118,7 @@ enum P4kSweepTarget {
   static P4kSweepTarget of(@NotNull P4kKind kind) {
     return switch (kind) {
       case ITEM -> ITEM;
-      case SHIP -> SHIP;
+      case SHIP, SHIP_PLEDGE -> SHIP;
       case MANUFACTURER -> MANUFACTURER;
       case COMMODITY -> COMMODITY;
       case BLUEPRINT -> BLUEPRINT;

@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import java.time.Instant;
@@ -56,6 +57,7 @@ class ItemReconciliationServiceTest {
   @Mock private CatalogueItemReassignmentRepository recipes;
   @Mock private GameItemPriceRepository prices;
   @Mock private GameItemStatRepository stats;
+  @Mock private GameItemWeaponModeRepository weaponModes;
   @Mock private SyncReportService reports;
   @Mock private P4kMergeConflictRecorder p4kConflicts;
   @Mock private AuditRecorder auditRecorder;
@@ -499,7 +501,16 @@ class ItemReconciliationServiceTest {
 
   private ItemReconciliationService service() {
     return new ItemReconciliationService(
-        items, redirects, recipes, prices, stats, List.of(), reports, p4kConflicts, auditRecorder);
+        items,
+        redirects,
+        recipes,
+        prices,
+        stats,
+        weaponModes,
+        List.of(),
+        reports,
+        p4kConflicts,
+        auditRecorder);
   }
 
   private static ItemReconciliationService.WikiIdentity sameItem() {

@@ -3,6 +3,17 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive
 ([versioning](versioning.md)).
 
+## 2026-12-13
+
+- **New: a ship type resolves by RSI's store name.** An `item-ref` takes the optional field
+  `rsiName`, tried after `locKey` and before `name`. For `SHIP_TYPE` it is compared, ignoring case,
+  with the store names of the ship types' RSI identities, which the Basetool reads from a curated
+  pledge dataset, so it also finds a concept ship no game file lists; a store name several types
+  share is `ambiguous`. `catalog/resolve` and the ship change sets' `shipType` take it, and every
+  other kind ignores it ([catalogue](resources/catalog.md), [formats](formats.md),
+  [ships](resources/ships.md)). Additive: one optional field of `item-ref`, and a reference with
+  only `rsiName` is valid.
+
 ## 2026-12-04
 
 - **Clarified: a ship type's `name` keeps its manufacturer word.** `catalog/resolve` and the ship
