@@ -33,6 +33,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -64,8 +65,10 @@ public class P4kManufacturerReconciler {
   public void reconcile(
       @NotNull List<P4kManufacturerDto> manufacturers, @NotNull P4kImportContext context) {
     List<Manufacturer> stored = manufacturerRepository.findAll();
+    Function<Manufacturer, UUID> p4kUuid = context.p4kUuids(P4kKind.MANUFACTURER);
     P4kRowIndex<Manufacturer> rows =
-        new P4kRowIndex<>(stored, Manufacturer::getScwikiUuid, _ -> null, Manufacturer::getName);
+        new P4kRowIndex<>(
+            stored, p4kUuid, Manufacturer::getScwikiUuid, _ -> null, Manufacturer::getName);
     context.indexManufacturerRows(rows);
     Set<UUID> aliasGuids = new HashSet<>();
     for (ManufacturerP4kAlias alias : p4kAliases.findLinkedAliases()) {
@@ -98,7 +101,7 @@ public class P4kManufacturerReconciler {
             _ -> List.of(),
             rows::byName,
             _ -> false,
-            new P4kManufacturerRules(families, stored, rows::byP4kUuid));
+            new P4kManufacturerRules(families, stored, rows::byP4kUuid, p4kUuid));
     matcher.forEachMovesFirst(
         siblingsLast(manufacturers, families),
         stored,

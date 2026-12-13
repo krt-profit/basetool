@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -117,15 +118,16 @@ public class P4kShipReconciler {
     Set<UUID> repairRows = moves.keySet();
     List<ShipType> all = withoutRows(found, twins.merge(twinRows, moves, context));
     List<ShipType> stored = withoutRows(all, repairRows);
+    Function<ShipType, UUID> p4kUuid = context.p4kUuids(P4kKind.SHIP);
     P4kRowIndex<ShipType> rows =
         new P4kRowIndex<>(
-            stored, ShipType::getExternalUuid, ShipType::getClassName, ShipType::getName);
+            stored, p4kUuid, ShipType::getExternalUuid, ShipType::getClassName, ShipType::getName);
     context.indexShipRows(rows);
     repairs.forEach(repair -> repair(repair, context));
     if (!repairRows.isEmpty()) {
       aliased.replaceAll((_, matches) -> withoutRows(matches, repairRows));
     }
-    P4kShipCoverage coverage = P4kShipCoverage.of(catalogue.ships());
+    P4kShipCoverage coverage = P4kShipCoverage.of(catalogue.ships(), p4kUuid);
     P4kRowMatcher<ShipType> matcher =
         new P4kRowMatcher<>(
             P4kKind.SHIP,

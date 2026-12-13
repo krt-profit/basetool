@@ -292,13 +292,10 @@ public record P4kRowMatcher<T extends P4kKeyedRow>(
       return new Unmatched<>(null);
     }
     Optional<T> holder = byP4kUuid.apply(guid);
-    if (holder.isPresent() && followsAnother(holder.get(), guid)) {
-      if (rules.covers(guid, holder.get())) {
-        return new Covered<>(holder.get());
-      }
-      if (movedAway(holder.get(), context)) {
-        holder = Optional.empty();
-      }
+    if (holder.isPresent()
+        && followsAnother(holder.get(), guid)
+        && rules.covers(guid, holder.get())) {
+      return new Covered<>(holder.get());
     }
     Optional<T> found =
         holder.or(() -> rules.follower(guid)).or(() -> byWikiUuid.apply(rules.wikiKey(guid)));
@@ -378,18 +375,6 @@ public record P4kRowMatcher<T extends P4kKeyedRow>(
   }
 
   /**
-   * Tells whether this run matched a row to the record its own facts move it to (REQ-P4K-055): an
-   * APPLY has then written the new GUID onto it, a preview has recorded the match.
-   *
-   * @param row a row that follows another record than the GUID it holds
-   * @param context the run
-   * @return {@code true} when the move happened, so the GUID the row holds is free for another row
-   */
-  private boolean movedAway(@NotNull T row, @NotNull P4kImportContext context) {
-    return context.isStampedWith(kind, rules.followedGuid(row), row);
-  }
-
-  /**
    * Accepts a found row unless another GUID holds or claimed it or it is held for review, and
    * reports a SC Wiki UUID that is neither the GUID nor the record's Wiki key; a row whose own
    * facts name the record takes its GUID instead of the one it holds and reports the change
@@ -410,7 +395,7 @@ public record P4kRowMatcher<T extends P4kKeyedRow>(
       boolean creatable,
       @NotNull P4kImportContext context) {
     P4kImportReport report = context.getReport();
-    UUID held = row.getP4kUuid();
+    UUID held = context.p4kUuid(kind, row);
     boolean foreign = held != null && !held.equals(guid);
     if (foreign && rules.covers(guid, row)) {
       return new Covered<>(row);

@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -54,15 +55,22 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
   /** The P4K GUIDs the stored items hold when the run starts. */
   @NotNull private final Set<UUID> held;
 
+  /** Reads the P4K GUID an item holds within the run. */
+  @NotNull private final Function<GameItem, UUID> p4kUuid;
+
   /**
    * Indexes the catalogue's items and the GUIDs the stored items hold.
    *
    * @param items the catalogue's items
    * @param rows the stored items
+   * @param p4kUuid reads the P4K GUID an item holds within the run
    * @return the item rules over them
    */
   @NotNull
-  static P4kItemCoverage of(@NotNull List<P4kItemDto> items, @NotNull Collection<GameItem> rows) {
+  static P4kItemCoverage of(
+      @NotNull List<P4kItemDto> items,
+      @NotNull Collection<GameItem> rows,
+      @NotNull Function<GameItem, UUID> p4kUuid) {
     Map<UUID, P4kItemDto> records = new HashMap<>();
     Map<String, List<P4kItemDto>> byClass = new HashMap<>();
     for (P4kItemDto item : items) {
@@ -81,7 +89,7 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
         held.add(row.getP4kUuid());
       }
     }
-    return new P4kItemCoverage(records, byClass, held);
+    return new P4kItemCoverage(records, byClass, held, p4kUuid);
   }
 
   /**
@@ -133,7 +141,7 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
   @Override
   @Nullable
   public UUID followedGuid(@NotNull GameItem row) {
-    UUID heldGuid = row.getP4kUuid();
+    UUID heldGuid = p4kUuid.apply(row);
     P4kItemDto named = heldGuid == null ? null : namedRecord(row);
     UUID guid = named == null ? null : named.parsedGuid();
     if (guid == null || guid.equals(heldGuid) || held.contains(guid)) {
@@ -155,7 +163,7 @@ final class P4kItemCoverage implements P4kMatchRules<GameItem> {
     if (followed != null) {
       return followed;
     }
-    UUID heldGuid = row.getP4kUuid();
+    UUID heldGuid = p4kUuid.apply(row);
     return heldGuid != null && records.containsKey(heldGuid) ? heldGuid : null;
   }
 
