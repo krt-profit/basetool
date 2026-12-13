@@ -26,11 +26,9 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Bounds one depth-first walk over a graph a catalogue row states by reference: a node deeper than
- * {@link #MAX_DEPTH} or already on the path from the root counts as absent, and a walk that enters
- * more than {@link #MAX_VISITS} nodes refuses the catalogue.
- *
- * @param <K> the type of a node's reference
+ * Bounds one depth-first walk over a graph a catalogue row states by reference, a node being named
+ * by a {@code K}: a node deeper than {@link #MAX_DEPTH} or already on the path from the root counts
+ * as absent, and a walk that enters more than {@link #MAX_VISITS} nodes refuses the catalogue.
  */
 @RequiredArgsConstructor
 final class P4kReducedGraphWalk<K> {
