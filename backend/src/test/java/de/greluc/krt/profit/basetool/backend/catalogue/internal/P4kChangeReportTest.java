@@ -185,7 +185,8 @@ class P4kChangeReportTest {
         change.className(),
         change.nameEn(),
         change.recordPath(),
-        change.stillLiveElsewhere());
+        change.stillLiveElsewhere(),
+        change.matchKey());
   }
 
   /**

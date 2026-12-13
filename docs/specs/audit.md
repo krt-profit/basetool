@@ -570,7 +570,10 @@ in `AdminAuditLogPageController.EVENT_TYPES_BY_DOMAIN` and the `admin.audit.even
 bundles are the two mirror points, and `AdminAuditLogPageControllerTest` pins them
 by reading the `AuditEventDto.eventType` enum out of the committed `openapi.json` and asserting that
 **every** produced type is offered by one of the tabs *and* carries a label, and that every type a
-non-bank tab offers is still produced, so a removed type leaves the filter in the same change.
+non-bank tab offers is still produced, so a removed type leaves the filter in the same change. In the
+other direction it asserts that every type the bank tab offers is a `BankAuditEventDto.eventType`,
+and that every offered type of every tab has its label under that tab's prefix in the German and the
+English bundle, so no dropdown entry renders as an unresolved key.
 
 **Enforced by:** `AuditServiceTest`, `AuditQueryIntegrationTest`, `AuditAdminControllerSecurityTest`,
 `RoleServiceTest`, `AdminAuditLogPageControllerTest`,
@@ -644,7 +647,9 @@ The coverage list holds the **Katalog** area
     failed settlement, then naming the newest run it settles), `marks` (the concept marks it moved)
     and the loaner totals `members`, `loanersAdded` and `loanersRemoved`;
   - `CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN`, one event per kind whose sweep ran on the admin's "apply
-    marking anyway" override, with the kind, the rows to stamp and their share in percent; and the
+    marking anyway" override, with the kind, the rows to stamp and their share in percent (for the
+    pledge dataset `SHIP_PLEDGE`, the marks it removes and their share of the marks in force,
+    REQ-P4K-087); and the
     resolution of a review case, `CATALOGUE_P4K_REVIEW_KEPT`, `CATALOGUE_P4K_REVIEW_HIDDEN` or, for a
     material without a resource group, `CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED` (with `groupId`,
     REQ-P4K-025), or, for a resource that joins no single commodity,

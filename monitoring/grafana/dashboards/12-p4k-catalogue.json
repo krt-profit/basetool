@@ -274,7 +274,7 @@
       "type": "stat",
       "gridPos": {
         "h": 6,
-        "w": 6,
+        "w": 4,
         "x": 12,
         "y": 10
       },
@@ -333,8 +333,8 @@
       "type": "stat",
       "gridPos": {
         "h": 6,
-        "w": 6,
-        "x": 18,
+        "w": 4,
+        "x": 16,
         "y": 10
       },
       "fieldConfig": {
@@ -376,6 +376,65 @@
             "uid": "prometheus"
           },
           "expr": "max(basetool_p4k_import_last_run_unknown_classes{job=\"basetool-backend\"})",
+          "legendFormat": "",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "1 when the mass guard held the pledge dataset (SHIP_PLEDGE) in the last APPLY run. P4kPledgeDatasetHeld alerts after 1 hour. REQ-OBS-022, REQ-P4K-087.",
+      "id": 29,
+      "title": "Pledge dataset held",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 4,
+        "x": 20,
+        "y": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(basetool_p4k_import_last_run_pledge_dataset_held{job=\"basetool-backend\"})",
           "legendFormat": "",
           "refId": "A"
         }

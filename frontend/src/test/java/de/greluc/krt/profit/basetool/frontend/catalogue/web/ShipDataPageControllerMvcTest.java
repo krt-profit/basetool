@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixRevisi
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerMatrixWaitingDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LoanerWaitingReason;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.RsiProductionStatus;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
@@ -497,7 +498,7 @@ class ShipDataPageControllerMvcTest {
   void aMemberSeesTheConceptChipButNoOverrideRow() throws Exception {
     stubConceptShipType(
         ShipTypeStatus.CONCEPT_SHIP,
-        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true, false));
+        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true, false, false, null));
 
     String html =
         mockMvc
@@ -526,7 +527,7 @@ class ShipDataPageControllerMvcTest {
   void anAdminSeesTheOverrideRowWithItsSourcesAndTheDisagreement() throws Exception {
     stubConceptShipType(
         ShipTypeStatus.CONCEPT_SHIP,
-        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true, false));
+        new ConceptOverrideDto(ConceptOverride.CONCEPT_SHIP, 3L, true, false, false, null));
 
     for (String fragment : List.of("", "results")) {
       String html =
@@ -588,7 +589,7 @@ class ShipDataPageControllerMvcTest {
   void aTypeWithoutAGuidShowsNotInGame_andAnAgreeingOverrideIsNotFlagged() throws Exception {
     stubConceptShipType(
         ShipTypeStatus.NOT_IN_GAME,
-        new ConceptOverrideDto(ConceptOverride.FLIGHT_READY, 1L, false, false));
+        new ConceptOverrideDto(ConceptOverride.FLIGHT_READY, 1L, false, false, false, null));
 
     String html =
         mockMvc
@@ -601,8 +602,100 @@ class ShipDataPageControllerMvcTest {
     assertThat(html)
         .contains("data-testid=\"type-status-not-in-game\"")
         .contains("P4K-GUID: nein")
+        .contains("Pledge-Datensatz: nicht gelistet")
         .doesNotContain("data-testid=\"type-status-concept-ship\"")
         .doesNotContain("data-testid=\"ship-type-concept-contradicted\"");
+  }
+
+  /**
+   * A concept ship the pledge dataset lists in production carries the info chip of that stage, and
+   * the administrator's sources line says what the dataset lists, also in the swapped results
+   * fragment (REQ-P4K-087).
+   *
+   * @throws Exception if a request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void anAdminSeesTheInProductionChipAndWhatThePledgeDatasetLists() throws Exception {
+    stubConceptShipType(
+        ShipTypeStatus.IN_PRODUCTION,
+        new ConceptOverrideDto(
+            ConceptOverride.AUTOMATIC, 0L, false, false, true, RsiProductionStatus.IN_PRODUCTION));
+
+    for (String fragment : List.of("", "results")) {
+      String html =
+          mockMvc
+              .perform(get("/ship-data").param("fragment", fragment))
+              .andExpect(status().isOk())
+              .andReturn()
+              .getResponse()
+              .getContentAsString();
+
+      assertThat(html)
+          .containsPattern(
+              "class=\"chip chip--info\" data-testid=\"type-status-in-production\"[^>]*>"
+                  + "In Produktion</span>")
+          .doesNotContain("data-testid=\"type-status-concept-ship\"")
+          .contains("data-testid=\"ship-type-concept-source-pledge\"")
+          .contains("Pledge-Datensatz: gelistet, in Produktion")
+          .contains("P4K-GUID: ja");
+    }
+  }
+
+  /**
+   * A dataset listing without a stage says only that the dataset lists the type (REQ-P4K-087).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theSourcesLineNamesAListingWithoutAStage() throws Exception {
+    stubConceptShipType(
+        ShipTypeStatus.CONCEPT_SHIP,
+        new ConceptOverrideDto(ConceptOverride.AUTOMATIC, 0L, false, false, true, null));
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("Pledge-Datensatz: gelistet")
+        .doesNotContain("Pledge-Datensatz: gelistet,")
+        .doesNotContain("Pledge-Datensatz: nicht gelistet");
+  }
+
+  /**
+   * A member sees the warning chip of a concept ship RSI shows as a concept but not what the pledge
+   * dataset lists, which only the administrator's row shows (REQ-P4K-087).
+   *
+   * @throws Exception if the request fails
+   */
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aMemberSeesTheInConceptChipButNotThePledgeDataset() throws Exception {
+    stubConceptShipType(
+        ShipTypeStatus.IN_CONCEPT,
+        new ConceptOverrideDto(
+            ConceptOverride.AUTOMATIC, 0L, false, false, true, RsiProductionStatus.IN_CONCEPT));
+
+    String html =
+        mockMvc
+            .perform(get("/ship-data"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .containsPattern(
+            "class=\"chip chip--warning\" data-testid=\"type-status-in-concept\"[^>]*>"
+                + "Im Konzept</span>")
+        .doesNotContain("ship-type-concept-source-pledge")
+        .doesNotContain("Pledge-Datensatz");
   }
 
   /**
@@ -616,7 +709,7 @@ class ShipDataPageControllerMvcTest {
   void theSourcesLineNamesTheMatrixThatGrantsTheTypeLoaners() throws Exception {
     stubConceptShipType(
         ShipTypeStatus.CONCEPT_SHIP,
-        new ConceptOverrideDto(ConceptOverride.AUTOMATIC, 0L, false, true));
+        new ConceptOverrideDto(ConceptOverride.AUTOMATIC, 0L, false, true, false, null));
 
     String html =
         mockMvc

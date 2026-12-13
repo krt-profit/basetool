@@ -24,18 +24,18 @@ The body is a [`resolve-request`](../schemas/): one `kind` and 1 to 500
 
 What each field is matched against, per kind:
 
-| `kind` | `guid` | `bt` | `scRecord` | `scGuid` | `uexId` | `locKey` | `name` |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `BLUEPRINT` | the produced item's GUID, the product's key | the product key, the same value as a blueprint's feed `key`, or a name key stored earlier (deprecated) | the blueprint's Wiki key | the blueprint's Wiki or game-file UUID, or its output item's | the output item's UEX id | the output item's name key | the web import's chain: exact, alias, pack-tag strip, fuzzy |
-| `ITEM` | — | the item id, or the id of an item merged into it | the class name | the Wiki or game-file UUID | the UEX item id | the name key | exact, ignoring case; current items before retired ones |
-| `MATERIAL` | — | the material id, or the id of a material merged into it | the Wiki key | the Wiki or game-file UUID | the UEX commodity id | the name key | exact, canonical, alias, fuzzy |
-| `SHIP_TYPE` | — | the ship type id, or the id of a ship type merged into it | the class name, else the base of its variant group | the game-file GUID or the Wiki UUID | the UEX vehicle id, else its curated class-name alias | the name key | the full name, manufacturer word included: exact ignoring case, folded, then word by word (below); a name several ship types share is `ambiguous` |
+| `kind` | `guid` | `bt` | `scRecord` | `scGuid` | `uexId` | `locKey` | `rsiName` | `name` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `BLUEPRINT` | the produced item's GUID, the product's key | the product key, the same value as a blueprint's feed `key`, or a name key stored earlier (deprecated) | the blueprint's Wiki key | the blueprint's Wiki or game-file UUID, or its output item's | the output item's UEX id | the output item's name key | — | the web import's chain: exact, alias, pack-tag strip, fuzzy |
+| `ITEM` | — | the item id, or the id of an item merged into it | the class name | the Wiki or game-file UUID | the UEX item id | the name key | — | exact, ignoring case; current items before retired ones |
+| `MATERIAL` | — | the material id, or the id of a material merged into it | the Wiki key | the Wiki or game-file UUID | the UEX commodity id | the name key | — | exact, canonical, alias, fuzzy |
+| `SHIP_TYPE` | — | the ship type id, or the id of a ship type merged into it | the class name, else the base of its variant group | the game-file GUID or the Wiki UUID | the UEX vehicle id, else its curated class-name alias | the name key | the store name of one of the type's RSI identities, ignoring case (below) | the full name, manufacturer word included: exact ignoring case, folded, then word by word (below); a name several ship types share is `ambiguous` |
 
 A reference takes the first of its fields, in the order `guid`, `bt`, `scRecord`, `scGuid`, `uexId`,
-`locKey`, that resolves to exactly one entry. If none does, a `name` that resolves to exactly one
-entry wins; otherwise the first field that resolved to several decides, and a reference with
-nothing that resolved is `unmatched`. `v1` accepts `nameLocale` but does not use it for matching:
-send `locKey`, which is the same in every language, whenever you have it.
+`locKey`, `rsiName`, that resolves to exactly one entry. If none does, a `name` that resolves to
+exactly one entry wins; otherwise the first field that resolved to several decides, and a reference
+with nothing that resolved is `unmatched`. `v1` accepts `nameLocale` but does not use it for
+matching: send `locKey`, which is the same in every language, whenever you have it.
 
 For `ITEM`, an item the game no longer has, or one the Basetool hid, counts under `scRecord`,
 `scGuid`, `uexId`, `locKey` and `name` only when no current item carries the same value. Such a
@@ -52,6 +52,14 @@ the manufacturer word, so a bare model name such as `Carrack` is found only word
 `ambiguous` between `Anvil Carrack` and `Anvil Carrack Expedition`. Send the name with its
 manufacturer word, as the game spells it. A type found word by word resolves under a `name` other
 than the one you sent: compare `ref.name` with yours when only an exact match may be taken.
+
+For `SHIP_TYPE`, `rsiName` is RSI's store name of a ship, as the pledge store and the RSI hangar
+show it, such as `Ironclad Assault`. It is compared, ignoring case, with the store names of the
+ship types' RSI identities, which the Basetool reads from a curated pledge dataset, so it also finds
+a concept ship that no game file lists yet. A store name several ship types share is `ambiguous`; a
+type the game no longer has, or one the Basetool hid, counts under it only when no current type
+holds the same store name. Send `rsiName` for a ship you read from the RSI hangar. Every other
+`kind` ignores it.
 
 When the Basetool merges two entries of one thing, such as a commodity UEX listed twice, the `bt`
 of the merged entry keeps resolving to the one that stays. The answer carries the current `bt`;

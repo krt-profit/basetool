@@ -43,8 +43,9 @@ import org.springframework.stereotype.Component;
 /**
  * The P4K catalogue's business gauges (REQ-OBS-022): whether an import is due, what the last APPLY
  * run did per kind and outcome, its unknown grade and class values, its {@code itemClass} null
- * share and that share's change against the previous run, the stamped rows and the open review
- * cases. Tags are the bounded {@code kind} and {@code outcome} only; the mass guard has no gauge.
+ * share and that share's change against the previous run, whether its mass guard held the pledge
+ * dataset (REQ-P4K-087), the stamped rows and the open review cases. Tags are the bounded {@code
+ * kind} and {@code outcome} only; the orphan sweep's mass guard has no gauge.
  */
 @Component
 @RequiredArgsConstructor
@@ -75,6 +76,7 @@ public class P4kCatalogueBusinessGauges implements BusinessGaugeSource {
   private final AtomicLong unknownClasses = new AtomicLong();
   private final AtomicReference<Double> classNullRatio = new AtomicReference<>(Double.NaN);
   private final AtomicReference<Double> classNullRatioChange = new AtomicReference<>(0.0d);
+  private final AtomicLong pledgeDatasetHeld = new AtomicLong();
   private final AtomicLong oldestOpenCaseAge = new AtomicLong();
 
   @Override
@@ -112,6 +114,8 @@ public class P4kCatalogueBusinessGauges implements BusinessGaugeSource {
             classNullRatioChange,
             AtomicReference::get)
         .register(registry);
+    BusinessGauges.countGauge(
+        registry, CatalogueMetricNames.P4K_IMPORT_LAST_RUN_PLEDGE_DATASET_HELD, pledgeDatasetHeld);
     BusinessGauges.ageGauge(
         registry, CatalogueMetricNames.P4K_REVIEW_CASE_OPEN_OLDEST_AGE, oldestOpenCaseAge);
   }
@@ -146,6 +150,7 @@ public class P4kCatalogueBusinessGauges implements BusinessGaugeSource {
     if (last != null) {
       last.getKinds().forEach(row -> lastRows.put(row.getKind(), row));
     }
+    samplePledgeDatasetHeld(lastRows.get(P4kKind.SHIP_PLEDGE));
     for (KindGauges gauges : kindGauges) {
       P4kImportRunKind row = lastRows.get(gauges.kind());
       gauges.rows().forEach((outcome, holder) -> holder.set(row == null ? 0L : outcome.count(row)));
@@ -186,6 +191,16 @@ public class P4kCatalogueBusinessGauges implements BusinessGaugeSource {
     classNullRatio.set(lastShare == null ? Double.NaN : lastShare);
     classNullRatioChange.set(
         lastShare == null || previousShare == null ? 0.0d : lastShare - previousShare);
+  }
+
+  /**
+   * Writes {@code 1} when the mass guard held the pledge dataset in the last run, else {@code 0}.
+   *
+   * @param pledgeRow the last run's pledge-dataset row, or {@code null} without a run or a row
+   */
+  private void samplePledgeDatasetHeld(@Nullable P4kImportRunKind pledgeRow) {
+    pledgeDatasetHeld.set(
+        pledgeRow != null && pledgeRow.getSweep() == P4kSweepOutcome.SKIPPED_MASS_GUARD ? 1L : 0L);
   }
 
   @NotNull

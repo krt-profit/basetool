@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.model;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.BackendEnumAsString;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Frontend mirror of the backend {@code P4kImportChangeDto}: one row of a P4K change report
@@ -37,6 +38,8 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  * @param nameEn the record's English short name, or {@code null}
  * @param recordPath the record's path in the archive, or {@code null}
  * @param stillLiveElsewhere whether a vanished row is still live in UEX or the SC Wiki
+ * @param matchKey the key a pledge-dataset entry found its ship type by, {@code RSI_ID}, {@code
+ *     SLUG} or {@code STORE_NAME} (REQ-P4K-087), or {@code null}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror
@@ -50,4 +53,5 @@ public record P4kImportChangeDto(
     String className,
     String nameEn,
     String recordPath,
-    boolean stillLiveElsewhere) {}
+    boolean stillLiveElsewhere,
+    @Nullable @BackendEnumAsString String matchKey) {}

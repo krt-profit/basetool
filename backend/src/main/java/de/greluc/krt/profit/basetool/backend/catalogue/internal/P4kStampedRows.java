@@ -36,9 +36,13 @@ public class P4kStampedRows {
    * Counts the stamped rows of one kind.
    *
    * @param kind the kind
-   * @return the rows with a P4K GUID and a {@code p4k_deleted_at} stamp
+   * @return the rows with a P4K GUID and a {@code p4k_deleted_at} stamp; {@code 0} for a kind the
+   *     orphan sweep does not cover
    */
   public long count(@NotNull P4kKind kind) {
+    if (!kind.isSwept()) {
+      return 0L;
+    }
     return entityManager
         .createQuery(P4kSweepTarget.of(kind).stampedRowsCountQuery(), Long.class)
         .getSingleResult();

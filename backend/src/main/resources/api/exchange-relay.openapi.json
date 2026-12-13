@@ -5487,7 +5487,7 @@
           },
           "typeStatus" : {
             "type" : "string",
-            "enum" : [ "FLIGHT_READY", "CONCEPT_SHIP", "NOT_IN_GAME" ]
+            "enum" : [ "FLIGHT_READY", "CONCEPT_SHIP", "IN_CONCEPT", "IN_PRODUCTION", "NOT_IN_GAME" ]
           }
         }
       },
@@ -6539,6 +6539,11 @@
           "nameLocale" : {
             "type" : "string",
             "pattern" : "^[a-z]{2}(-[A-Z]{2})?$"
+          },
+          "rsiName" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 1
           },
           "scGuid" : {
             "type" : "string",
@@ -7964,7 +7969,7 @@
           },
           "typeStatus" : {
             "type" : "string",
-            "enum" : [ "FLIGHT_READY", "CONCEPT_SHIP", "NOT_IN_GAME" ]
+            "enum" : [ "FLIGHT_READY", "CONCEPT_SHIP", "IN_CONCEPT", "IN_PRODUCTION", "NOT_IN_GAME" ]
           },
           "version" : {
             "type" : "integer",

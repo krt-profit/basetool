@@ -25,10 +25,10 @@ import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * The parts of a catalogue the import holds in memory: the head, the five base kinds, the starmap
- * objects, the shops, the curated ship store slugs, the paints, the resource groups, the resource
- * types, the blueprint categories and the crafting records the blueprints refer to. The loadouts
- * are streamed in a pass of their own ({@link P4kCatalogueFormatReader#readLoadouts}); every other
- * kind of the file is skipped while reading.
+ * objects, the shops, the curated ship store slugs and pledges, the paints, the resource groups,
+ * the resource types, the blueprint categories and the crafting records the blueprints refer to.
+ * The loadouts are streamed in a pass of their own ({@link P4kCatalogueFormatReader#readLoadouts});
+ * every other kind of the file is skipped while reading.
  *
  * @param head the head
  * @param manufacturers the manufacturers, empty when the file has none
@@ -39,6 +39,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param starmapObjects the starmap objects, empty when the file has none
  * @param shops the shops, empty when the file has none
  * @param shipStoreSlugs the curated ship store slugs, empty when the file has none
+ * @param shipStorePledges the curated ships players cannot fly yet, {@link
+ *     P4kShipStorePledges#ABSENT} when the file holds none
  * @param paints the paints, empty when the file has none
  * @param resourceGroups the resource groups, empty when the file has none
  * @param resourceTypes the resource types, empty when the file has none
@@ -55,6 +57,7 @@ public record P4kCatalogue(
     @NotNull @Unmodifiable List<P4kStarmapObjectDto> starmapObjects,
     @NotNull @Unmodifiable List<P4kShopDto> shops,
     @NotNull @Unmodifiable List<P4kShipStoreSlug> shipStoreSlugs,
+    @NotNull P4kShipStorePledges shipStorePledges,
     @NotNull @Unmodifiable List<P4kPaintDto> paints,
     @NotNull @Unmodifiable List<P4kResourceGroupDto> resourceGroups,
     @NotNull @Unmodifiable List<P4kResourceTypeDto> resourceTypes,
@@ -95,6 +98,7 @@ public record P4kCatalogue(
    * @param starmapObjects the starmap objects
    * @param shops the shops
    * @param shipStoreSlugs the ship store slugs
+   * @param shipStorePledges the curated ships players cannot fly yet
    * @param paints the paints
    * @param resourceGroups the resource groups
    * @param resourceTypes the resource types
@@ -135,6 +139,7 @@ public record P4kCatalogue(
       case SHOP -> shops;
       case RESOURCE_GROUP -> resourceGroups;
       case BLUEPRINT_CATEGORY -> blueprintCategories;
+      case SHIP_PLEDGE -> shipStorePledges.rows();
     };
   }
 }

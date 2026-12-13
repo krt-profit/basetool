@@ -102,6 +102,31 @@ public enum P4kReviewReason {
   NO_RESOURCE_GROUP,
 
   /**
+   * A pledge-dataset entry several ship types match, or one whose row another entry reaches by name
+   * only (REQ-P4K-087); the case's GUID derives from the entry's RSI ship id.
+   */
+  PLEDGE_AMBIGUOUS,
+
+  /**
+   * A pledge-dataset entry no row matches and none can be created for: its manufacturer code is
+   * unknown or a ship type holds its name already (REQ-P4K-087); the case's GUID derives from the
+   * entry's RSI ship id.
+   */
+  PLEDGE_NOT_CREATABLE,
+
+  /**
+   * A pledge-dataset entry whose row holds the P4K GUID of a playable ship, which is never marked
+   * (REQ-P4K-087); the case's GUID derives from the entry's RSI ship id.
+   */
+  PLEDGE_PLAYABLE_SHIP,
+
+  /**
+   * A pledge-dataset entry whose row the P4K retired or an admin hid through a review case, which
+   * is not marked (REQ-P4K-087); the case's GUID derives from the entry's RSI ship id.
+   */
+  PLEDGE_RETIRED_ROW,
+
+  /**
    * A starmap object an offered storage place sits on, directly or through its city or space
    * station, whose player storage the game no longer offers (REQ-P4K-088); the case's GUID is the
    * object's, and a hide hides the places instead of the object.

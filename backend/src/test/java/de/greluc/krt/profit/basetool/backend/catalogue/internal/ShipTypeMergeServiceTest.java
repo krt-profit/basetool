@@ -29,22 +29,30 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Two ship types of one game ship merge without breaking a reference (REQ-DATA-042). */
+/**
+ * Two ship types of one game ship merge without breaking a reference, their RSI identities included
+ * (REQ-DATA-042, REQ-P4K-087).
+ */
 @SpringBootTest
 @Transactional
 class ShipTypeMergeServiceTest {
 
   private static final int TWIN_UEX_ID = 990_001;
 
+  /** The lowest RSI id the merge probes draw, far above the ids other fixtures use. */
+  private static final int RSI_ID_FLOOR = 1_000_000_000;
+
   @Autowired private ShipTypeMergeService merges;
   @Autowired private ShipTypeRepository ships;
   @Autowired private ShipTypeRedirectRepository redirects;
+  @Autowired private ShipTypeRsiIdentityRepository rsiIdentities;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
 
@@ -92,6 +100,36 @@ class ShipTypeMergeServiceTest {
             "HANGAR_SHIP_CATALOGUE_REASSIGNED",
             "MISSION_CATALOGUE_REASSIGNED",
             "CATALOGUE_SHIP_TYPE_MERGED");
+  }
+
+  @Test
+  void theMergedTypesRsiIdentitiesMoveOntoTheSurvivor_andCountAsReferences() {
+    UUID guid = UUID.randomUUID();
+    ShipType survivor = ships.saveAndFlush(shipType("Aegis Nautilus", guid, null));
+    ShipType twin = ships.saveAndFlush(wikiTwin("Nautilus", guid));
+    int rsiId = ThreadLocalRandom.current().nextInt(RSI_ID_FLOOR, Integer.MAX_VALUE - 2);
+    identity(survivor.getId(), rsiId);
+    identity(twin.getId(), rsiId + 1);
+    identity(twin.getId(), rsiId + 2);
+
+    assertThat(
+            merges.merge(
+                twin.getId(), survivor.getId(), guid, ShipTypeMergeReason.WIKI_UUID_IS_P4K_GUID))
+        .isTrue();
+    entityManager.flush();
+    entityManager.clear();
+
+    assertThat(rsiIdentities.findByShipTypeIdOrderByRsiId(survivor.getId()))
+        .extracting(ShipTypeRsiIdentity::getRsiId)
+        .containsExactly(rsiId, rsiId + 1, rsiId + 2);
+    assertThat(rsiIdentities.findByShipTypeIdOrderByRsiId(twin.getId())).isEmpty();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT details FROM audit_event WHERE event_type = 'CATALOGUE_SHIP_TYPE_MERGED'"
+                    + " AND subject_id = ?",
+                String.class,
+                survivor.getId()))
+        .contains("references=2");
   }
 
   @Test
@@ -243,6 +281,18 @@ class ShipTypeMergeServiceTest {
     twin.setScwikiSyncedAt(Instant.parse("2026-11-09T13:27:00Z"));
     twin.setUexVehicleId(TWIN_UEX_ID);
     return twin;
+  }
+
+  /**
+   * Saves an RSI identity of a ship type, as the pledge dataset writes one.
+   *
+   * @param shipTypeId the ship type holding it
+   * @param rsiId RSI's Ship Matrix id
+   */
+  private void identity(UUID shipTypeId, int rsiId) {
+    rsiIdentities.saveAndFlush(
+        ShipTypeRsiIdentityFixtures.identity(
+            shipTypeId, rsiId, "merge-probe-" + rsiId, "Merge probe " + rsiId));
   }
 
   private UUID shipTypeOf(String sql, UUID id) {

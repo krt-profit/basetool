@@ -36,9 +36,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The catalogue's own ship type references: the vehicle a catalogue item belongs to (REQ-P4K-052),
- * moved onto the ship type that stays when two are merged (REQ-DATA-042); the merge's own audit
- * event counts them.
+ * The catalogue's own ship type references: the vehicle a catalogue item belongs to (REQ-P4K-052)
+ * and a type's RSI identities (REQ-P4K-087), moved onto the ship type that stays when two are
+ * merged (REQ-DATA-042); the merge's own audit event counts them.
  */
 @Component
 @RequiredArgsConstructor
@@ -46,6 +46,7 @@ public class CatalogueShipTypeReferences
     implements ShipTypeReferenceParticipant, ShipTypeReassignmentParticipant {
 
   private final EntityManager entityManager;
+  private final ShipTypeRsiIdentityRepository rsiIdentities;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
@@ -75,9 +76,11 @@ public class CatalogueShipTypeReferences
             .getResultList();
     ShipType survivor = entityManager.getReference(ShipType.class, survivorId);
     items.forEach(item -> item.setLinkedShipType(survivor));
-    if (!items.isEmpty()) {
+    List<ShipTypeRsiIdentity> identities = rsiIdentities.findByShipTypeIdOrderByRsiId(retiredId);
+    identities.forEach(identity -> identity.setShipTypeId(survivorId));
+    if (!items.isEmpty() || !identities.isEmpty()) {
       entityManager.flush();
     }
-    return items.size();
+    return items.size() + identities.size();
   }
 }

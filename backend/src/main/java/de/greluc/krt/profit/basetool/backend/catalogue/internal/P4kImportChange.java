@@ -106,4 +106,10 @@ public class P4kImportChange {
   /** Whether a {@code VANISHED} row is still live in UEX or the SC Wiki (REQ-P4K-013). */
   @Column(name = "still_live_elsewhere", nullable = false)
   private boolean stillLiveElsewhere;
+
+  /** The key a pledge-dataset entry found its row by (REQ-P4K-087), {@code null} on other rows. */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "match_key", length = 16)
+  @Nullable
+  private P4kPledgeMatchKey matchKey;
 }

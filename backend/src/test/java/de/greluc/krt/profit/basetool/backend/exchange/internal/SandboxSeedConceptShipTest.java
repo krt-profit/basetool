@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeItemR
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse.Entry;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse.Result;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeResolveResponse.Status;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeShipDto;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
@@ -51,8 +52,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Cruiser One of {@code sandbox-member} reads {@code CONCEPT_SHIP} and {@code PLEDGE} in the ship
  * snapshot, and a dry-run change set answers {@code ORIGIN_SET_BY_TYPE} and, once the override
  * marks the type flight ready, {@code SHIP_TYPE_NOT_HOLDABLE}, as the scenarios of the sandbox page
- * say. The applied loaner matrix revision marks the type, as a real apply does. The seed runs in
- * the test's transaction and is rolled back afterwards.
+ * say. The type resolves by the store name of its RSI identity as well, in {@code catalog/resolve}
+ * and in a change set. The applied loaner matrix revision marks the type, as a real apply does. The
+ * seed runs in the test's transaction and is rolled back afterwards.
  */
 @SpringBootTest
 @Transactional
@@ -160,8 +162,38 @@ class SandboxSeedConceptShipTest {
         });
   }
 
+  @Test
+  void theConceptTypeResolvesByTheStoreNameOfItsRsiIdentityWhateverItsCase() {
+    Result result =
+        resolveService
+            .resolve(
+                new ExchangeResolveRequest(
+                    ExchangeCatalogKind.SHIP_TYPE, List.of(byRsiName("SANDBOX cruiser"))))
+            .results()
+            .getFirst();
+
+    assertThat(result.status()).isEqualTo(Status.RESOLVED);
+    assertThat(Objects.requireNonNull(result.ref()))
+        .extracting(Entry::bt, Entry::name, Entry::typeStatus)
+        .containsExactly(CONCEPT_TYPE, "Sandbox Concept Cruiser", ShipTypeStatus.CONCEPT_SHIP);
+  }
+
+  @Test
+  void aChangeSetCreatesAShipOfTheConceptTypeItNamesByItsRsiStoreName() {
+    ExchangeChangeResultDto result =
+        shipWrites.apply(
+            CALLER,
+            new ExchangeShipChangeSet(
+                List.of(upsert(byRsiName("Sandbox Cruiser"), "sbx-rsi", null, null)), true));
+
+    assertThat(result.applied()).isEqualTo(1);
+    assertThat(result.notApplied()).isZero();
+    assertThat(result.results()).isEmpty();
+  }
+
   /**
-   * Builds an upsert of a Sandbox Concept Cruiser, as the sandbox page's scenario sends it.
+   * Builds an upsert of a Sandbox Concept Cruiser by its name, as the sandbox page's scenario sends
+   * it.
    *
    * @param externalId the installation's id
    * @param shipId SBX Concept Cruiser One's id at version 0, or {@code null} for a create
@@ -170,13 +202,30 @@ class SandboxSeedConceptShipTest {
    */
   private static @NotNull ExchangeShipChangeSet.Op upsert(
       @NotNull String externalId, @Nullable String shipId, @Nullable String origin) {
+    return upsert(byName("Sandbox Concept Cruiser"), externalId, shipId, origin);
+  }
+
+  /**
+   * Builds an upsert of a Sandbox Concept Cruiser.
+   *
+   * @param shipType the reference naming the type
+   * @param externalId the installation's id
+   * @param shipId SBX Concept Cruiser One's id at version 0, or {@code null} for a create
+   * @param origin the origin, or {@code null} to send none
+   * @return the op
+   */
+  private static @NotNull ExchangeShipChangeSet.Op upsert(
+      @NotNull ExchangeItemRef shipType,
+      @NotNull String externalId,
+      @Nullable String shipId,
+      @Nullable String origin) {
     return new ExchangeShipChangeSet.Op(
         null,
         ExchangeShipChangeSet.UPSERT,
         externalId,
         shipId,
         shipId == null ? null : 0L,
-        byName("Sandbox Concept Cruiser"),
+        shipType,
         "SBX Concept Cruiser One",
         new ExchangeShipChangeSet.Insurance("LTI", null),
         null,
@@ -194,6 +243,16 @@ class SandboxSeedConceptShipTest {
    * @return the reference
    */
   private static @NotNull ExchangeItemRef byName(@NotNull String name) {
-    return new ExchangeItemRef(null, null, null, null, null, null, name, null);
+    return new ExchangeItemRef(null, null, null, null, null, null, null, name, null);
+  }
+
+  /**
+   * Builds a ship-type reference by an RSI store name.
+   *
+   * @param rsiName the store name
+   * @return the reference
+   */
+  private static @NotNull ExchangeItemRef byRsiName(@NotNull String rsiName) {
+    return new ExchangeItemRef(null, null, null, null, null, null, rsiName, null, null);
   }
 }

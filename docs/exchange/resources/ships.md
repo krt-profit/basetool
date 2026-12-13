@@ -108,7 +108,9 @@ An `upsert` writes `shipType`, `name`, `insurance` and `location` as sent: leavi
 them — with every `upsert`. Only an absent `fitted` or `origin` keeps the ship's value; a new ship
 without `fitted` is not fitted, and one without `origin` is `UNKNOWN`, or `PLEDGE` for a concept
 type. `shipType` resolves as a `SHIP_TYPE` reference, `location` as in
-[the catalogue](catalog.md#warehouse-locations--get-exchangev1cataloglocations).
+[the catalogue](catalog.md#warehouse-locations--get-exchangev1cataloglocations). For a ship you read
+from the RSI hangar, send its store name as `rsiName`, such as `{"rsiName": "Ironclad Assault"}`;
+it also finds a concept ship that no game file lists ([the catalogue](catalog.md)).
 
 **Ship types.** A create, or a change of a ship's type, may name every ship type that
 `catalog/resolve` answers with `holdable: true`: a flight-ready type, or a concept ship the

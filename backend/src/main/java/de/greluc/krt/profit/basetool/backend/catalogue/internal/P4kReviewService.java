@@ -217,6 +217,9 @@ public class P4kReviewService {
     if (reviewCase.isShipRepairPending()) {
       throw new BusinessConflictException("The ship identity repair is waiting for an import.");
     }
+    if (reviewCase.getKind() == P4kKind.SHIP_PLEDGE && resolution == P4kReviewResolution.HIDE) {
+      throw new BadRequestException("A pledge-dataset case is resolved as keep.");
+    }
     boolean groupCase = reviewCase.getReason() == P4kReviewReason.NO_RESOURCE_GROUP;
     boolean resourceCase = RESOURCE_JOINS.contains(reviewCase.getReason());
     if ((groupCase && resolution != P4kReviewResolution.ASSIGN)

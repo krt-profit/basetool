@@ -78,6 +78,7 @@ public class P4kImportService {
   private final P4kImportProperties properties;
   private final P4kReconcilers reconcilers;
   private final P4kSweeper sweeper;
+  private final P4kPledgeReconciler pledgeReconciler;
   private final P4kProductKeyReview productKeyReview;
   private final P4kConceptOverrideCheck conceptOverrideCheck;
   private final P4kConceptMarks conceptMarks;
@@ -160,10 +161,12 @@ public class P4kImportService {
     P4kCatalogue catalogue = read(payload);
     P4kBuild build = requireBuild(catalogue.head());
     long changeNumber = refuseOlderBuild(build);
-    final P4kConceptMarks.GuidHolders guids = conceptMarks.holders();
+    final P4kConceptMarks.MarkHolders guids = conceptMarks.holders();
     Instant now = Instant.now();
     P4kImportRun run =
-        runRepository.save(newRun(catalogue.head(), build, changeNumber, request, now));
+        runRepository.save(
+            newRun(catalogue.head(), build, changeNumber, request, now)
+                .stampPledges(catalogue.shipStorePledges().snapshot()));
     run.setItemClassNullShare(P4kItemClassShare.of(catalogue.items()));
     P4kImportContext context =
         P4kImportContext.forApply(
@@ -200,9 +203,10 @@ public class P4kImportService {
   }
 
   /**
-   * Sweeps the complete kinds, reviews the remaining materials, hands the blueprints' produced-item
-   * GUIDs to the modules keyed by them (REQ-P4K-029) and reports the concept-ship overrides that
-   * contradict the run's result (REQ-P4K-081).
+   * Sweeps the complete kinds, reads the RSI identities and the pledge dataset (REQ-P4K-087),
+   * reviews the remaining materials, hands the blueprints' produced-item GUIDs to the modules keyed
+   * by them (REQ-P4K-029) and reports the concept-ship overrides that contradict the run's result
+   * (REQ-P4K-081).
    *
    * @param catalogue the catalogue
    * @param context the run
@@ -216,7 +220,11 @@ public class P4kImportService {
       @NotNull P4kImportContext context,
       @NotNull P4kReconcilers.Outcome reconciled,
       boolean overrideMassGuard) {
-    final List<P4kKind> overridden = sweeper.sweep(catalogue, context, overrideMassGuard);
+    final List<P4kKind> overridden =
+        new ArrayList<>(sweeper.sweep(catalogue, context, overrideMassGuard));
+    if (pledgeReconciler.reconcile(catalogue, context, overrideMassGuard)) {
+      overridden.add(P4kKind.SHIP_PLEDGE);
+    }
     reconcilers.reviewMaterials(reconciled, context);
     productKeyReview.follow(context, context.getNow());
     conceptOverrideCheck.report(context.getReport());
@@ -432,6 +440,7 @@ public class P4kImportService {
         report.counts(P4kKind.SHOP, completeness(head, P4kKind.SHOP)),
         report.counts(P4kKind.RESOURCE_GROUP, completeness(head, P4kKind.RESOURCE_GROUP)),
         report.counts(P4kKind.BLUEPRINT_CATEGORY, completeness(head, P4kKind.BLUEPRINT_CATEGORY)),
+        report.counts(P4kKind.SHIP_PLEDGE, completeness(head, P4kKind.SHIP_PLEDGE)),
         ingredientsResolved,
         context.getRunId(),
         Arrays.stream(P4kKind.values()).map(report::sweepResult).toList(),

@@ -103,4 +103,16 @@ public interface P4kMatchRules<T> {
   default Optional<T> follower(@NotNull UUID guid) {
     return Optional.empty();
   }
+
+  /**
+   * Finds the row holding an RSI identity the catalogue binds to the record of a GUID; the match
+   * takes it after the GUID and Wiki steps (REQ-P4K-087).
+   *
+   * @param guid the record's GUID
+   * @return the bound row, empty when there is none
+   */
+  @NotNull
+  default Optional<T> rsiBound(@NotNull UUID guid) {
+    return Optional.empty();
+  }
 }

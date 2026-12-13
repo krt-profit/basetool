@@ -41,8 +41,8 @@ public final class ConceptShipJpql {
           + OVERRIDE
           + "CONCEPT_SHIP OR (conceptType.conceptOverride ="
           + OVERRIDE
-          + "AUTOMATIC AND conceptType.loanerMatrixGrants = true"
-          + " AND conceptType.p4kUuid IS NULL)) ";
+          + "AUTOMATIC AND ((conceptType.loanerMatrixGrants = true"
+          + " AND conceptType.p4kUuid IS NULL) OR conceptType.rsiPledgeListed = true))) ";
 
   /** Non-instantiable constant holder. */
   private ConceptShipJpql() {}

@@ -157,7 +157,7 @@ class ExchangeResolveCorpusTest {
                 entries.stream()
                     .map(e ->
                         new ExchangeItemRef(
-                            null, null, null, null, null, null, e.externalName(), null))
+                            null, null, null, null, null, null, null, e.externalName(), null))
                     .toList()));
 
     assertThat(entries).hasSize(31);
