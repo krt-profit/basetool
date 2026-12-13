@@ -51,7 +51,12 @@ public class P4kBlueprintCategoryReconciler {
   public void reconcile(
       @NotNull List<P4kBlueprintCategoryDto> categories, @NotNull P4kImportContext context) {
     P4kRowIndex<BlueprintCategory> stored =
-        new P4kRowIndex<>(repository.findAll(), _ -> null, _ -> null, _ -> null);
+        new P4kRowIndex<>(
+            repository.findAll(),
+            context.p4kUuids(P4kKind.BLUEPRINT_CATEGORY),
+            _ -> null,
+            _ -> null,
+            _ -> null);
     for (P4kBlueprintCategoryDto category : categories) {
       UUID guid = category.parsedGuid();
       String className = category.className();

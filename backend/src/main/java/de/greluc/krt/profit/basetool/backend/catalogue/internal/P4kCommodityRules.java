@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -57,19 +58,24 @@ final class P4kCommodityRules implements P4kMatchRules<Material> {
   /** The P4K GUIDs the stored materials hold when the run starts. */
   @NotNull private final Set<UUID> held;
 
+  /** Reads the P4K GUID a material holds within the run. */
+  @NotNull private final Function<Material, UUID> p4kUuid;
+
   /**
    * Indexes the catalogue's commodity records and the GUIDs the stored materials hold.
    *
    * @param commodities the catalogue's commodity records
    * @param join the run's join
    * @param rows the stored materials
+   * @param p4kUuid reads the P4K GUID a material holds within the run
    * @return the commodity rules over them
    */
   @NotNull
   static P4kCommodityRules of(
       @NotNull List<P4kCommodityDto> commodities,
       @NotNull P4kCommodityJoin join,
-      @NotNull Collection<Material> rows) {
+      @NotNull Collection<Material> rows,
+      @NotNull Function<Material, UUID> p4kUuid) {
     Map<UUID, P4kCommodityDto> records = new HashMap<>();
     for (P4kCommodityDto commodity : commodities) {
       UUID guid = commodity.parsedGuid();
@@ -91,7 +97,7 @@ final class P4kCommodityRules implements P4kMatchRules<Material> {
         held.add(row.getP4kUuid());
       }
     }
-    return new P4kCommodityRules(join, records, keyed, held);
+    return new P4kCommodityRules(join, records, keyed, held, p4kUuid);
   }
 
   /**
@@ -147,7 +153,8 @@ final class P4kCommodityRules implements P4kMatchRules<Material> {
   @Override
   @Nullable
   public UUID followedGuid(@NotNull Material row) {
-    P4kCommodityDto record = row.getP4kUuid() == null ? null : records.get(row.getP4kUuid());
+    UUID heldGuid = p4kUuid.apply(row);
+    P4kCommodityDto record = heldGuid == null ? null : records.get(heldGuid);
     if (record == null || join.leads(record)) {
       return null;
     }
@@ -180,7 +187,7 @@ final class P4kCommodityRules implements P4kMatchRules<Material> {
     if (followed != null) {
       return followed;
     }
-    UUID heldGuid = row.getP4kUuid();
+    UUID heldGuid = p4kUuid.apply(row);
     if (heldGuid != null && records.containsKey(heldGuid)) {
       return heldGuid;
     }

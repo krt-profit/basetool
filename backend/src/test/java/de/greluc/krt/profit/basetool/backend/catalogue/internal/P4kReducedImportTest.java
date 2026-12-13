@@ -87,7 +87,6 @@ class P4kReducedImportTest {
   void theReducedApply_reportsWhatARepeatedVersion2ApplyReports_plusTheExosuit() {
     byte[] version2 = P4kTestCatalogues.resourceBytes(VERSION_2);
     runs.apply(version2, true);
-    runs.apply(version2, true);
     List<String> repeated = report(runs.apply(version2, true).runId());
 
     List<String> reduced =

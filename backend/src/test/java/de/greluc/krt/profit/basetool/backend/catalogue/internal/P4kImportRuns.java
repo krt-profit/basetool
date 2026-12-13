@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -109,5 +110,25 @@ record P4kImportRuns(
   static List<P4kImportChange> report(
       @NotNull P4kImportChangeRepository changeRepository, @NotNull UUID runId) {
     return changeRepository.findPage(runId, null, null, Pageable.unpaged()).getContent();
+  }
+
+  /**
+   * Describes the report rows of one kind by their change type, class name and column, so a
+   * preview's report compares with the stored report of an APPLY.
+   *
+   * @param changes report rows of a preview or an APPLY
+   * @param kind the kind
+   * @return one {@code "TYPE className[ column]"} line per row of the kind, in report order
+   */
+  @NotNull
+  static List<String> lines(@NotNull List<P4kImportChange> changes, @NotNull P4kKind kind) {
+    return changes.stream()
+        .filter(change -> change.getKind() == kind)
+        .map(change ->
+            change.getChangeType()
+                + " "
+                + change.getClassName()
+                + (change.getFieldName() == null ? "" : " " + change.getFieldName()))
+        .toList();
   }
 }
