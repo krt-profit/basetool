@@ -55,7 +55,7 @@ import org.springframework.util.StringUtils;
  *       while no other UEX vehicle carries it; a hit backfills {@code external_uuid} and {@code
  *       uex_vehicle_id} (REQ-DATA-041);
  *   <li>the one ship type holding an RSI identity whose slug is the last path segment of {@code
- *       dto.url_store} (REQ-P4K-085);
+ *       dto.url_store} (REQ-P4K-086);
  *   <li>a new row stamped {@link GameItemSourceSystem#UEX_ONLY}.
  * </ol>
  *
@@ -96,7 +96,7 @@ public class UexVehicleService {
   /** Knows the UEX vehicle ids a ship-type merge left behind (REQ-DATA-043). */
   private final ShipTypeRedirectRepository shipTypeRedirects;
 
-  /** Finds a ship type by the RSI slug of a vehicle's store URL (REQ-P4K-085). */
+  /** Finds a ship type by the RSI slug of a vehicle's store URL (REQ-P4K-086). */
   private final ShipTypeRsiIdentityRepository rsiIdentities;
 
   private final ManufacturerRepository manufacturerRepository;
@@ -351,7 +351,7 @@ public class UexVehicleService {
 
   /**
    * Finds the one ship type holding an RSI identity whose slug is the vehicle's store slug
-   * (REQ-P4K-085).
+   * (REQ-P4K-086).
    *
    * @param dto inbound UEX row
    * @return the ship type, or empty when no identity or several types carry the slug

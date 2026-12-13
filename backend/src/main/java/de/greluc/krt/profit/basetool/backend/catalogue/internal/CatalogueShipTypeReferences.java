@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The catalogue's own ship type references: the vehicle a catalogue item belongs to (REQ-P4K-052)
- * and a type's RSI identities (REQ-P4K-085), moved onto the ship type that stays when two are
+ * and a type's RSI identities (REQ-P4K-086), moved onto the ship type that stays when two are
  * merged (REQ-DATA-042); the merge's own audit event counts them.
  */
 @Component

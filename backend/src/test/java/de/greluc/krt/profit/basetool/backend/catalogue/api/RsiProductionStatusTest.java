@@ -26,7 +26,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
-/** RSI's production stage of a pledge-listed ship type and the status it gives (REQ-P4K-085). */
+/** RSI's production stage of a pledge-listed ship type and the status it gives (REQ-P4K-086). */
 class RsiProductionStatusTest {
 
   @ParameterizedTest

@@ -25,7 +25,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** The RSI identities of the ship types (REQ-P4K-085). */
+/** The RSI identities of the ship types (REQ-P4K-086). */
 public interface ShipTypeRsiIdentityRepository extends JpaRepository<ShipTypeRsiIdentity, UUID> {
 
   /**

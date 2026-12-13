@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-/** The p4kx source that last wrote a ship type's RSI identity (REQ-P4K-085). */
+/** The p4kx source that last wrote a ship type's RSI identity (REQ-P4K-086). */
 public enum RsiIdentitySource {
 
   /** The curated dataset of ships players cannot fly yet ({@code shipStorePledges}). */

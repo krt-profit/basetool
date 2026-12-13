@@ -31,7 +31,7 @@ import org.jetbrains.annotations.Nullable;
  * @param matrixGrantsLoaners whether the applied loaner matrix revision lists the type as granting
  *     loaners, the matrix's share of the sources (REQ-HANGAR-032)
  * @param pledgeListed whether p4kx's pledge dataset lists the type, the dataset's share of the
- *     sources (REQ-P4K-085)
+ *     sources (REQ-P4K-086)
  * @param pledgeStage RSI's production stage the dataset names, or {@code null}
  */
 public record ConceptOverrideDto(

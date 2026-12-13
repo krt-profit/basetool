@@ -269,7 +269,7 @@ public final class CatalogueMetricNames {
 
   /**
    * Gauge {@code basetool_p4k_import_last_run_pledge_dataset_held}: {@code 1} when the mass guard
-   * held the pledge dataset in the last APPLY run, else {@code 0} (REQ-OBS-022, REQ-P4K-085).
+   * held the pledge dataset in the last APPLY run, else {@code 0} (REQ-OBS-022, REQ-P4K-086).
    */
   public static final String P4K_IMPORT_LAST_RUN_PLEDGE_DATASET_HELD =
       "basetool.p4k.import.last.run.pledge.dataset.held";

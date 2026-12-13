@@ -430,7 +430,7 @@ function createdTotal(result) {
 
 /**
  * The items and ships a preview would create with the "create new items and ships" box ticked,
- * the concept ships of the pledge dataset's unmatched entries included (REQ-P4K-085).
+ * the concept ships of the pledge dataset's unmatched entries included (REQ-P4K-086).
  *
  * @param {P4kResult | undefined} result the preview result
  * @returns {number} the would-be count of new items and ships

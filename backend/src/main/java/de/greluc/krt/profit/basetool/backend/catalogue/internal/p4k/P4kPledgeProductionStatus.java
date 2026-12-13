@@ -24,7 +24,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
-/** The production stages a pledge-dataset entry names (REQ-P4K-085), with their wire values. */
+/** The production stages a pledge-dataset entry names (REQ-P4K-086), with their wire values. */
 @RequiredArgsConstructor
 public enum P4kPledgeProductionStatus implements P4kClosedSet {
 

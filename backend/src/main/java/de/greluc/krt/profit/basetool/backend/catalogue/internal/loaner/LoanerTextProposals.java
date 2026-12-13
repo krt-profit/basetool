@@ -37,7 +37,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Proposes the ship type of an open text (REQ-HANGAR-028): first through the RSI identities, whose
- * store name, with or without the manufacturer word, is the text (REQ-P4K-085); then through the
+ * store name, with or without the manufacturer word, is the text (REQ-P4K-086); then through the
  * name matching of the hangar import (REQ-HANGAR-019). A ship text is matched against every ship
  * type, a loaner text only against the flight-ready game types; a text that finds no ship or
  * several proposes none.

@@ -39,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
  * @param patchVersionOrigin {@code PUBLIC_PATCH}, {@code BRANCH_LOWER_BOUND} or {@code null}
  * @param createdBy the uploading admin's user id
  * @param kinds the counts per kind
- * @param pledges the snapshot stamp of the pledge dataset the run read (REQ-P4K-085), or {@code
+ * @param pledges the snapshot stamp of the pledge dataset the run read (REQ-P4K-086), or {@code
  *     null} without one
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
@@ -58,7 +58,7 @@ public record P4kImportRunDto(
     @Nullable Pledges pledges) {
 
   /**
-   * The snapshot stamp of the pledge dataset a run read (REQ-P4K-085); the days are ISO-8601 dates.
+   * The snapshot stamp of the pledge dataset a run read (REQ-P4K-086); the days are ISO-8601 dates.
    *
    * @param source where p4kx took the dataset from, or {@code null}
    * @param sourceRevision the source's revision, or {@code null}

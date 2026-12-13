@@ -131,7 +131,7 @@ ON CONFLICT (id) DO UPDATE SET concept_override = EXCLUDED.concept_override,
                                loaner_matrix_grants = EXCLUDED.loaner_matrix_grants;
 
 -- The concept type's RSI identity, whose store name resolves an Exchange rsiName (REQ-XCH-012,
--- REQ-P4K-085).
+-- REQ-P4K-086).
 INSERT INTO ship_type_rsi_identity (id, ship_type_id, rsi_id, slug, store_name, source, created_at,
                                     updated_at)
 VALUES ('5a4d0000-0000-4000-8000-000000001381', '5a4d0000-0000-4000-8000-000000001303', 990103,

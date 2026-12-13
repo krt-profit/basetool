@@ -882,7 +882,7 @@ materials and ship types (migration `V250`; `LOC_` placeholders are not stored),
 blueprint takes from its output item; a `locKey` that resolves to no single entry falls through to
 the name with a warning. `rsiName` counts for `SHIP_TYPE` only: it is compared case-insensitively
 with the store names of the type's RSI identities (`ship_type_rsi_identity.store_name`,
-REQ-P4K-085), and a store name several ship types share resolves `ambiguous`; every other catalogue
+REQ-P4K-086), and a store name several ship types share resolves `ambiguous`; every other catalogue
 ignores it. Places resolve against the Lager's `location` table; a place without a row is
 `LOCATION_UNKNOWN`.
 

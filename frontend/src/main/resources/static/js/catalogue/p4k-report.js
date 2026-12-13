@@ -140,7 +140,7 @@ function runCounts(run) {
 }
 
 /**
- * The snapshot stamp of the pledge dataset a run read as text (REQ-P4K-085): the kind, the source
+ * The snapshot stamp of the pledge dataset a run read as text (REQ-P4K-086): the kind, the source
  * revision, shortened, the capture and review days and the dataset's revision, each only when the
  * run names it.
  *
@@ -313,7 +313,7 @@ function renderReport(rows) {
 }
 
 /**
- * The key a pledge-dataset entry found its ship type by, as a line below the record (REQ-P4K-085).
+ * The key a pledge-dataset entry found its ship type by, as a line below the record (REQ-P4K-086).
  *
  * @param {P4kChange} row the row
  * @returns {KrtHtml | string} the line, empty for a row without a match key

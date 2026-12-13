@@ -192,7 +192,7 @@ public interface ShipTypeRepository
   int changeLoanerMatrixGrants(@Param("ids") Collection<UUID> ids, @Param("grants") boolean grants);
 
   /**
-   * Writes the pledge dataset's share of the concept mark and RSI's production stage (REQ-P4K-085),
+   * Writes the pledge dataset's share of the concept mark and RSI's production stage (REQ-P4K-086),
    * the only write of both columns.
    *
    * @param ids the ship types
@@ -210,7 +210,7 @@ public interface ShipTypeRepository
       @Param("status") @Nullable RsiProductionStatus status);
 
   /**
-   * Lists the ship types the applied pledge dataset lists (REQ-P4K-085).
+   * Lists the ship types the applied pledge dataset lists (REQ-P4K-086).
    *
    * @return the ids of every ship type whose {@code rsi_pledge_listed} is set
    */
@@ -219,7 +219,7 @@ public interface ShipTypeRepository
 
   /**
    * Lists the ship types holding an RSI identity whose store name is one of the given lower-cased
-   * names (REQ-P4K-085, REQ-XCH-012).
+   * names (REQ-P4K-086, REQ-XCH-012).
    *
    * @param storeNames the lower-cased store names
    * @return one pair per identity found, its lower-cased store name with its ship type

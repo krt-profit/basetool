@@ -62,7 +62,7 @@ public final class P4kImportReport {
   /** The ship links of the listed paints. */
   private int paintLinks;
 
-  /** The field a pledge mark's report row names (REQ-P4K-085). */
+  /** The field a pledge mark's report row names (REQ-P4K-086). */
   static final String PLEDGE_LISTED_FIELD = "rsiPledgeListed";
 
   /** The report rows, in the order the run found them. */
@@ -332,7 +332,7 @@ public final class P4kImportReport {
 
   /**
    * Records a write of the pledge dataset or a {@code shipStoreSlugs} binding onto a ship type
-   * (REQ-P4K-085), with the key a dataset entry found the row by.
+   * (REQ-P4K-086), with the key a dataset entry found the row by.
    *
    * @param entry the entry or binding, as a pledge record
    * @param key the key that found the row, {@code null} for a binding or a created row
@@ -355,7 +355,7 @@ public final class P4kImportReport {
   }
 
   /**
-   * Records a ship type the complete pledge dataset no longer lists (REQ-P4K-085): {@code VANISHED}
+   * Records a ship type the complete pledge dataset no longer lists (REQ-P4K-086): {@code VANISHED}
    * once for a type the dataset created that no source lists any more, else the mark's removal.
    *
    * @param entry the type's RSI identity, as a pledge record

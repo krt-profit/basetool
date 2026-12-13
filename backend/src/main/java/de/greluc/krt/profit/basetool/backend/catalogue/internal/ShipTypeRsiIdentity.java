@@ -36,7 +36,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One RSI identity of a ship type (REQ-P4K-085): RSI's Ship Matrix id, unique across types, with
+ * One RSI identity of a ship type (REQ-P4K-086): RSI's Ship Matrix id, unique across types, with
  * its store slug and short store name. Only the P4K import writes it; a ship-type merge moves it to
  * the surviving type.
  */

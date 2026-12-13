@@ -23,7 +23,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * RSI's production stage of a ship type the pledge dataset of p4kx lists (REQ-P4K-085); the earlier
+ * RSI's production stage of a ship type the pledge dataset of p4kx lists (REQ-P4K-086); the earlier
  * stage comes first.
  */
 public enum RsiProductionStatus {

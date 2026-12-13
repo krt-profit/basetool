@@ -40,7 +40,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * A ship type without a P4K GUID is the twin of the single unretired row holding an RSI identity
- * whose slug is the slug of its UEX store URL (REQ-P4K-053, REQ-P4K-085).
+ * whose slug is the slug of its UEX store URL (REQ-P4K-053, REQ-P4K-086).
  */
 @ExtendWith(MockitoExtension.class)
 class P4kShipTwinsRsiSlugTest {

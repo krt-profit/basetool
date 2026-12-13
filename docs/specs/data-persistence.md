@@ -1577,7 +1577,7 @@ request and no sync writes it.
 - **The UEX vehicle sync** resolves by `external_uuid`, then `uex_vehicle_id`, then the aliased
   class name when exactly one ship type carries it, then the name and the full name
   (REQ-DATA-041), then the one ship type holding an RSI identity whose slug is the last path
-  segment of the vehicle's store URL (REQ-P4K-085), and only then seeds.
+  segment of the vehicle's store URL (REQ-P4K-086), and only then seeds.
 - **The SC Wiki vehicle sync** resolves by `external_uuid`, then the ship type whose `p4k_uuid` is
   the Wiki vehicle's UUID, then the ship type that holds the UEX vehicle id aliased to its class
   name, then the name or the in-game name when only one Wiki vehicle carries it (ADR-0379,

@@ -29,7 +29,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 /**
  * A type RSI's pledge dataset lists in concept or in production is a concept ship like one whose
  * stage it does not give, so the pickers and the readiness treat all three alike (REQ-P4K-081,
- * REQ-P4K-085).
+ * REQ-P4K-086).
  */
 class ShipTypeStatusTest {
 

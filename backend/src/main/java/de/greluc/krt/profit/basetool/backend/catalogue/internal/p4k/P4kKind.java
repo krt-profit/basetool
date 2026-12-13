@@ -61,7 +61,7 @@ public enum P4kKind {
 
   /**
    * {@code shipStorePledges}, p4kx's curated ships players cannot fly yet, matched against {@code
-   * ship_type} by RSI identity (REQ-P4K-085); its rows carry no GUID, and no sweep stamps a row of
+   * ship_type} by RSI identity (REQ-P4K-086); its rows carry no GUID, and no sweep stamps a row of
    * it.
    */
   SHIP_PLEDGE("shipStorePledges");
@@ -71,7 +71,7 @@ public enum P4kKind {
 
   /**
    * Whether the orphan sweep stamps rows of this kind by GUID (REQ-P4K-011); the pledge dataset's
-   * entries leave through their own rule (REQ-P4K-085).
+   * entries leave through their own rule (REQ-P4K-086).
    *
    * @return {@code false} for {@link #SHIP_PLEDGE}, else {@code true}
    */

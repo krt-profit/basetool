@@ -39,7 +39,7 @@ import org.jetbrains.annotations.Nullable;
  * @param recordPath the record's path in the archive, or {@code null}
  * @param stillLiveElsewhere whether a vanished row is still live in UEX or the SC Wiki
  * @param matchKey the key a pledge-dataset entry found its ship type by, {@code RSI_ID}, {@code
- *     SLUG} or {@code STORE_NAME} (REQ-P4K-085), or {@code null}
+ *     SLUG} or {@code STORE_NAME} (REQ-P4K-086), or {@code null}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror

@@ -44,7 +44,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Makes a P4K write of ship-type GUIDs and pledge-dataset marks a catalogue trigger (REQ-P4K-081,
- * REQ-P4K-085, REQ-HANGAR-036): a GUID arriving on a ship type the loaner matrix marks makes it
+ * REQ-P4K-086, REQ-HANGAR-036): a GUID arriving on a ship type the loaner matrix marks makes it
  * flight ready, one leaving makes it a concept ship again, the pledge dataset listing a type or no
  * longer listing it moves its mark, and a GUID decides whether a type may be lent. Every type whose
  * concept mark the GUIDs moved goes to the status observers as {@link ConceptMarkCause#P4K}, and

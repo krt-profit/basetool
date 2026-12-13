@@ -30,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 /**
- * The RSI step of the P4K ship match (REQ-P4K-085): an active {@code shipStoreSlugs} binding ties
+ * The RSI step of the P4K ship match (REQ-P4K-086): an active {@code shipStoreSlugs} binding ties
  * its ship GUID to the one stored ship type holding the binding's RSI identity.
  */
 class P4kShipRsiBindingTest {

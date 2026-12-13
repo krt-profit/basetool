@@ -106,7 +106,7 @@ public interface P4kMatchRules<T> {
 
   /**
    * Finds the row holding an RSI identity the catalogue binds to the record of a GUID; the match
-   * takes it after the GUID and Wiki steps (REQ-P4K-085).
+   * takes it after the GUID and Wiki steps (REQ-P4K-086).
    *
    * @param guid the record's GUID
    * @return the bound row, empty when there is none

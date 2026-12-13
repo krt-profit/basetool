@@ -63,7 +63,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * A review case is a lasting status, resolved as keep or hide by an admin, audited, and a hide
- * outlives every later match (REQ-P4K-016); a pledge-dataset case is only kept (REQ-P4K-085).
+ * outlives every later match (REQ-P4K-016); a pledge-dataset case is only kept (REQ-P4K-086).
  */
 @SpringBootTest
 @Transactional

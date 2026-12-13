@@ -103,26 +103,26 @@ public enum P4kReviewReason {
 
   /**
    * A pledge-dataset entry several ship types match, or one whose row another entry reaches by name
-   * only (REQ-P4K-085); the case's GUID derives from the entry's RSI ship id.
+   * only (REQ-P4K-086); the case's GUID derives from the entry's RSI ship id.
    */
   PLEDGE_AMBIGUOUS,
 
   /**
    * A pledge-dataset entry no row matches and none can be created for: its manufacturer code is
-   * unknown or a ship type holds its name already (REQ-P4K-085); the case's GUID derives from the
+   * unknown or a ship type holds its name already (REQ-P4K-086); the case's GUID derives from the
    * entry's RSI ship id.
    */
   PLEDGE_NOT_CREATABLE,
 
   /**
    * A pledge-dataset entry whose row holds the P4K GUID of a playable ship, which is never marked
-   * (REQ-P4K-085); the case's GUID derives from the entry's RSI ship id.
+   * (REQ-P4K-086); the case's GUID derives from the entry's RSI ship id.
    */
   PLEDGE_PLAYABLE_SHIP,
 
   /**
    * A pledge-dataset entry whose row the P4K retired or an admin hid through a review case, which
-   * is not marked (REQ-P4K-085); the case's GUID derives from the entry's RSI ship id.
+   * is not marked (REQ-P4K-086); the case's GUID derives from the entry's RSI ship id.
    */
   PLEDGE_RETIRED_ROW
 }

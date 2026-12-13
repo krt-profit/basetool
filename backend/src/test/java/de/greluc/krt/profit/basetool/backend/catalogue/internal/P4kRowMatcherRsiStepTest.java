@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The ship match's RSI step (REQ-P4K-085): a record whose GUID an active {@code shipStoreSlugs}
+ * The ship match's RSI step (REQ-P4K-086): a record whose GUID an active {@code shipStoreSlugs}
  * binding ties to an RSI identity matches the row holding that identity, after the GUID and Wiki
  * steps and before the class-name and name steps.
  */

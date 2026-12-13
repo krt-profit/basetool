@@ -4643,7 +4643,7 @@ alerts never carry `source="P4K"`.
     the last run's share minus the previous run's, `0` when either is unknown.
   - `basetool_p4k_import_last_run_pledge_dataset_held`: `1` when the last run's sweep result lists
     the pledge dataset (`kind` `SHIP_PLEDGE`) as `SKIPPED_MASS_GUARD`, so its mass guard held the
-    dataset part and the admin did not override it (REQ-P4K-085); `0` otherwise, before the first
+    dataset part and the admin did not override it (REQ-P4K-086); `0` otherwise, before the first
     run and for a run without that kind.
   - `basetool_p4k_catalogue_stamped_rows{kind}`: the P4K-known rows a sweep stamped as gone and no
     later run matched again.
@@ -4658,7 +4658,7 @@ alerts never carry `source="P4K"`.
   open link reviews
   ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md)). The blueprint categories
   are `kind="BLUEPRINT_CATEGORY"` (REQ-P4K-027). The pledge dataset is `kind="SHIP_PLEDGE"`
-  (REQ-P4K-085): its rows count the dataset's entries, `basetool_p4k_review_cases_open` its open
+  (REQ-P4K-086): its rows count the dataset's entries, `basetool_p4k_review_cases_open` its open
   review cases (`PLEDGE_AMBIGUOUS`, `PLEDGE_NOT_CREATABLE`, `PLEDGE_PLAYABLE_SHIP`,
   `PLEDGE_RETIRED_ROW`), and `basetool_p4k_catalogue_stamped_rows` reads 0 for it, since no sweep
   stamps a row of it. Labels are the bounded enums `kind` and `outcome` only (REQ-OBS-006). The
@@ -4754,7 +4754,7 @@ alerts never carry `source="P4K"`.
   `P4kImportItemClassNullShareRose`, the `itemClass` `null` share rose by more than 5 percentage
   points against the previous run; `P4kReviewCaseStale`, the oldest open review case is older than
   30 days; `P4kPledgeDatasetHeld`, the last APPLY held the pledge dataset at its mass guard for an
-  hour, so an admin re-runs the import with the override or has the dataset fixed (REQ-P4K-085);
+  hour, so an admin re-runs the import with the override or has the dataset fixed (REQ-P4K-086);
   `P4kImportChannelRejected`, a `reason="channel"` refusal within 24 h, which means a
   test-Channel catalogue was uploaded to production; `P4kImportIncompleteExportRejected`, a
   `reason="incomplete_export"` refusal within 24 h, a catalogue p4kx exported without the archive
@@ -4794,7 +4794,7 @@ alerts never carry `source="P4K"`.
 `AdminP4kImportDueMvcTest` · `monitoring/prometheus/alerts/business.yml`,
 `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`,
 `monitoring/grafana/dashboards/12-p4k-catalogue.json` · **Related:** REQ-OBS-006, REQ-OBS-011,
-REQ-OBS-023, REQ-P4K-085 · **Issues:** #2895, #2896, #3034, #3729
+REQ-OBS-023, REQ-P4K-086 · **Issues:** #2895, #2896, #3034, #3729
 
 ### REQ-OBS-023 — The catalogue's precedence is visible: unknown grades and classes, stat sources
 

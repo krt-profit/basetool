@@ -30,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Reads p4kx's curated {@code shipStorePledges} dataset (REQ-P4K-085): an object holding its {@code
+ * Reads p4kx's curated {@code shipStorePledges} dataset (REQ-P4K-086): an object holding its {@code
  * snapshot} stamp and its {@code rows}.
  */
 final class P4kReducedPledges {

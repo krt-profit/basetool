@@ -129,7 +129,7 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   @Nullable
   private Double itemClassNullShare;
 
-  /** The source of the pledge dataset the run read (REQ-P4K-085), or {@code null} without one. */
+  /** The source of the pledge dataset the run read (REQ-P4K-086), or {@code null} without one. */
   @Column(name = "pledge_source", length = 512)
   @Nullable
   private String pledgeSource;
@@ -175,7 +175,7 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   }
 
   /**
-   * Stamps the snapshot of the pledge dataset the run read (REQ-P4K-085); a date that does not
+   * Stamps the snapshot of the pledge dataset the run read (REQ-P4K-086); a date that does not
    * parse as an ISO day stays empty.
    *
    * @param snapshot the dataset's snapshot, or {@code null} without a dataset
@@ -194,7 +194,7 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   }
 
   /**
-   * Whether the run read a pledge dataset and stamped its snapshot (REQ-P4K-085).
+   * Whether the run read a pledge dataset and stamped its snapshot (REQ-P4K-086).
    *
    * @return {@code true} when any part of the stamp is set
    */

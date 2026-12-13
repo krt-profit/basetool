@@ -38,7 +38,7 @@ public final class ConceptShips {
   /**
    * Whether the sources mark the ship type a concept ship: the applied loaner matrix revision lists
    * it as granting loaners and it holds no P4K GUID (REQ-HANGAR-032), or the applied pledge dataset
-   * of p4kx lists it (REQ-P4K-085). The GUID guard keeps out a type that became flight ready while
+   * of p4kx lists it (REQ-P4K-086). The GUID guard keeps out a type that became flight ready while
    * its matrix row lingers, and the matrix's rows of game ships.
    *
    * @param shipType the ship type

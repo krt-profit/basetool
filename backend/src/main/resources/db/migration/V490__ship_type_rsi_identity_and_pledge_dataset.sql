@@ -1,4 +1,4 @@
--- REQ-P4K-085: the RSI identities of a ship type, from p4kx's curated pledge dataset and from the
+-- REQ-P4K-086: the RSI identities of a ship type, from p4kx's curated pledge dataset and from the
 -- active shipStoreSlugs bindings. An RSI ship id names one ship type; a type may hold several.
 CREATE TABLE ship_type_rsi_identity (
     id           UUID                     PRIMARY KEY,
@@ -20,7 +20,7 @@ CREATE INDEX idx_ship_type_rsi_identity_slug ON ship_type_rsi_identity (lower(sl
 CREATE INDEX idx_ship_type_rsi_identity_store_name ON ship_type_rsi_identity (lower(store_name));
 
 COMMENT ON TABLE ship_type_rsi_identity IS
-    'The RSI identities of a ship type from p4kx''s curated sources (REQ-P4K-085).';
+    'The RSI identities of a ship type from p4kx''s curated sources (REQ-P4K-086).';
 COMMENT ON COLUMN ship_type_rsi_identity.rsi_id IS 'RSI''s Ship Matrix id, unique across ship types.';
 COMMENT ON COLUMN ship_type_rsi_identity.slug IS 'RSI''s store slug, the last path segment of the pledge store URL.';
 COMMENT ON COLUMN ship_type_rsi_identity.store_name IS 'RSI''s short store name; resolves an Exchange rsiName (REQ-XCH-012).';
@@ -38,7 +38,7 @@ ALTER TABLE ship_type
         CHECK (rsi_production_status IS NULL OR rsi_pledge_listed);
 
 COMMENT ON COLUMN ship_type.rsi_pledge_listed IS
-    'Whether the applied pledge dataset lists the type, its share of the concept mark (REQ-P4K-085).';
+    'Whether the applied pledge dataset lists the type, its share of the concept mark (REQ-P4K-086).';
 COMMENT ON COLUMN ship_type.rsi_production_status IS
     'RSI''s production stage of a listed type; NULL for a stage the import does not know.';
 COMMENT ON COLUMN ship_type.rsi_pledge_created IS

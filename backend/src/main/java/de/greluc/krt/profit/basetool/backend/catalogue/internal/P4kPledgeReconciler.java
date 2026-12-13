@@ -54,7 +54,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * Reads p4kx's RSI identities into the catalogue (REQ-P4K-085): the active {@code shipStoreSlugs}
+ * Reads p4kx's RSI identities into the catalogue (REQ-P4K-086): the active {@code shipStoreSlugs}
  * bindings give the rows holding their GUID an identity, and the pledge dataset finds, marks or
  * creates the ship types players cannot fly yet ({@link P4kPledgeMatcher}). A row holding a
  * playable ship's GUID, a retired row and an entry several rows match go to review; only a present

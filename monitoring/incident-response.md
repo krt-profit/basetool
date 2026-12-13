@@ -632,7 +632,7 @@ Open the oldest unresolved review group on `/admin/p4k-import` and inspect its s
 
 ### P4kPledgeDatasetHeld
 
-The mass guard held the pledge dataset in the last APPLY (REQ-P4K-085): it would have removed more than half of the pledge marks in force or newly marked more than five types holding a P4K GUID, so the run wrote none of its identities and marks. On `/admin/p4k-import` read the run's sweep line for `SHIP_PLEDGE` and its report rows. A real store change: import the catalogue again with the mass-guard override ticked. A broken dataset: fix it in p4kx and import a new export. The alert clears with the next APPLY that does not hold it.
+The mass guard held the pledge dataset in the last APPLY (REQ-P4K-086): it would have removed more than half of the pledge marks in force or newly marked more than five types holding a P4K GUID, so the run wrote none of its identities and marks. On `/admin/p4k-import` read the run's sweep line for `SHIP_PLEDGE` and its report rows. A real store change: import the catalogue again with the mass-guard override ticked. A broken dataset: fix it in p4kx and import a new export. The alert clears with the next APPLY that does not hold it.
 
 ### JobOrderStale / RefineryOrderStale / OperationStale
 

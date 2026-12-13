@@ -55,7 +55,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * The administrator's concept-ship override end to end (REQ-P4K-081, REQ-P4K-085): an admin marks a
+ * The administrator's concept-ship override end to end (REQ-P4K-081, REQ-P4K-086): an admin marks a
  * ship type a concept ship and the pickers drop it, the override carries a counter of its own, each
  * change records its events, and no other role reaches the endpoint.
  */

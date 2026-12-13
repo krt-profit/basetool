@@ -42,7 +42,7 @@ import org.jetbrains.annotations.Nullable;
  * @param patchVersionOrigin where the patch version comes from, or {@code null}
  * @param createdBy the uploading admin's user id
  * @param kinds the completeness, counts and sweep outcome per kind, in the order of the kinds
- * @param pledges the snapshot of the pledge dataset the run read (REQ-P4K-085), or {@code null}
+ * @param pledges the snapshot of the pledge dataset the run read (REQ-P4K-086), or {@code null}
  *     without one
  */
 public record P4kImportRunDto(
@@ -59,7 +59,7 @@ public record P4kImportRunDto(
     @Nullable Pledges pledges) {
 
   /**
-   * The snapshot stamp of the pledge dataset a run read (REQ-P4K-085).
+   * The snapshot stamp of the pledge dataset a run read (REQ-P4K-086).
    *
    * @param source where p4kx took the dataset from, or {@code null}
    * @param sourceRevision the source's revision, or {@code null}

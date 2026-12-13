@@ -107,7 +107,7 @@ public class P4kImportChange {
   @Column(name = "still_live_elsewhere", nullable = false)
   private boolean stillLiveElsewhere;
 
-  /** The key a pledge-dataset entry found its row by (REQ-P4K-085), {@code null} on other rows. */
+  /** The key a pledge-dataset entry found its row by (REQ-P4K-086), {@code null} on other rows. */
   @Enumerated(EnumType.STRING)
   @Column(name = "match_key", length = 16)
   @Nullable
