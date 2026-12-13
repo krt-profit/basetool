@@ -5037,3 +5037,43 @@ writes panel counts the target changes.
 REQ-OBS-024, REQ-OXCH-002, REQ-OXCH-003, REQ-OXCH-004, REQ-OXCH-005, REQ-OXCH-006, REQ-OXCH-007,
 REQ-OXCH-008, REQ-OXCH-009, REQ-OXCH-010 · **Issues:** #3618, #3642, #3643, #3644, #3646, #3647,
 #3649, #3650, #3651, #3652
+
+
+### REQ-OBS-026 — A missing index or a database outgrowing its cache warns before it is felt
+
+`db-backend` is a small, fully cached OLTP database (REQ-DATA-016): its tables are small enough that
+a sequential scan costs little, so an index is added when a table needs one, not in advance. That
+holds only while two things are measured. The postgres-exporter's `stat_user_tables` and `database`
+collectors and its `pg_settings` series already provide both on the `postgres-backend` job; nothing
+new is scraped.
+
+- **Sequential-scan volume per table.** `PostgresTableSeqScanHeavy` (warning, 1 h) fires when
+  `rate(pg_stat_user_tables_seq_tup_read[30m])` of a `db-backend` table exceeds **1000 rows/s** while
+  its `pg_stat_user_tables_n_live_tup` exceeds **2000**. 1000 rows/s is a full scan of a
+  15 000-row table every 15 seconds and four times the largest steady scanner measured in production
+  (a per-minute gauge scanning `game_item`, about 240 rows/s); tables under 2000 rows, such as
+  `refinery_order` with tens of thousands of scans a day, are cheaper to scan than to index and never
+  qualify. The PostgreSQL dashboard (`04-postgres.json`) plots the ten tables with the most rows read
+  by sequential scans per second, with the threshold as a line.
+- **Database size against `shared_buffers`.** `PostgresDatabaseOutgrowsSharedBuffers` (warning, 1 h)
+  fires when the application database's `pg_database_size_bytes` exceeds **80 %** of
+  `pg_settings_shared_buffers_bytes`; the maintenance and template databases are left out. The
+  dashboard plots each database's size beside `shared_buffers` and the 80 % line.
+
+Both alerts read only the exporter's bounded labels (`datname`, `schemaname`, `relname`, REQ-OBS-006)
+and are scoped to the `basetool-backend` target; the Keycloak database is not the application's to
+index or size. Their runbook notes are in `monitoring/incident-response.md`.
+
+**Acceptance**
+
+- [x] `PostgresTableSeqScanHeavy` fires for a table of more than 2000 rows read at over 1000 rows/s
+  for an hour, and stays silent for the production steady state, for a scan that stops within the
+  hour, for a table under 2000 rows and for the Keycloak database.
+- [x] `PostgresDatabaseOutgrowsSharedBuffers` fires above 80 % after an hour and stays silent at the
+  production size of 285 MiB against 384 MiB.
+- [x] The PostgreSQL dashboard shows both panels.
+
+**Enforced by:** `monitoring/prometheus/alerts/infrastructure.yml` ·
+`monitoring/prometheus/tests/postgres_growth_early_warning_test.yml` ·
+`monitoring/grafana/dashboards/04-postgres.json` · **Related:** REQ-DATA-016, REQ-OBS-006,
+REQ-OBS-014
