@@ -250,6 +250,10 @@ with the player storage the game registers for each object (`P4kReducedStorage`,
 admin's final dismissal; an admin confirms one by creating the place (REQ-P4K-086, ADR-0450).
 `P4kStoragePlaceReview` opens a review case for a storage place whose player storage the game no
 longer offers, and its hide hides the places through `LocationService` (REQ-P4K-088).
+`catalogue.internal.correction` holds the corrections of single P4K values: `P4kCorrectionOverlay`
+applies the live ones to the parsed catalogue before `P4kReconcilers` reads it, which knows nothing
+of them, `P4kCorrectionRunSettlement` records what each did and settles its review cases, and
+`P4kCorrectionService` serves the curators' writes (REQ-P4K-091…095, ADR-0454).
 `GameItemAdminService` serves the admin's hide of a game item as not obtainable, a state of its own
 that the item pickers and `SelectableGameItems` read beside the P4K retirement (REQ-P4K-048,
 ADR-0373). `OfferedShipTypes` is the one rule which ship types the pickers offer (a P4K GUID, neither
@@ -471,18 +475,20 @@ that has to cross that boundary — the active-OrgUnit pin, the correlation id �
 - **`keycloak-spi`** — a provider JAR, deliberately free of the application stack: no Spring Boot,
   Java-21 bytecode for the Keycloak JVM, its own Lombok pin, `@JBossLog` rather than `@Slf4j`. It
   holds the Discord identity provider and its mappers, the guild/role gate authenticator, the
-  guild-nickname reader, the backend account checker, the `basetool-exchange` admin extension
-  that ends one client inside a member's shared sessions (ADR-0226, REQ-XCH-008), and the
+  guild-nickname reader, the backend account checker, the public `basetool-notice` page that
+  shows the gate's denials (ADR-0030 amendment 1, REQ-SEC-016), the `basetool-exchange` admin
+  extension that ends one client inside a member's shared sessions (ADR-0226, REQ-XCH-008), and the
   `krt-freemarker` login forms provider that hands a device login's user code to the consent page
   (ADR-0228, REQ-XCH-005); every Discord call
   goes through one shared HTTP client, and a first login reads the guild-member object once. Analysed by SpotBugs +
   FindSecBugs and held to its own JaCoCo floor like the applications (since 2026-09-22;
   `build-settings.properties`, REQ-OPS-037). Shipped as its
-  own signed artifact (ADR-0055). Three sub-packages by concern: `discord` (the identity provider,
+  own signed artifact (ADR-0055). Four sub-packages by concern: `discord` (the identity provider,
   its two mappers, the shared Discord client and the nickname reader), `gate` (the first-login
-  authenticator, the membership checker and the backend account precheck with its truststore) and
-  `exchange` (the `basetool-exchange` admin extension and the `krt-freemarker` login forms); `gate`
-  uses `discord`, nothing else crosses. `ServiceRegistrationsTest` pins the six
+  authenticator, the membership checker and the backend account precheck with its truststore),
+  `notice` (the denial notice page) and `exchange` (the `basetool-exchange` admin extension and the
+  `krt-freemarker` login forms); `gate` uses `discord` and `notice`, nothing else crosses.
+  `ServiceRegistrationsTest` pins the seven
   `META-INF/services` registrations, and `repo-lint.yml` ties the compile version to the image
   (REQ-OPS-040).
 - **`keycloak-theme/krt-theme`** — not a Gradle module: the `login` and `account` themes in the

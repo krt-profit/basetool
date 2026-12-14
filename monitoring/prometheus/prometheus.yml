@@ -271,6 +271,24 @@ scrape_configs:
       - target_label: __address__
         replacement: blackbox-exporter:9115
 
+  - job_name: blackbox-public-login-notice
+    metrics_path: /probe
+    scrape_timeout: 15s
+    scheme: https
+    tls_config: *internal-mtls
+    params:
+      module: [http_login_notice_403]
+    static_configs:
+      - targets:
+          - https://profit-base.online/auth/realms/basetool/basetool-notice/discord-membership-denied
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
   - job_name: blackbox-force-ssl
     metrics_path: /probe
     scrape_timeout: 15s

@@ -37,7 +37,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Owns the writes of {@code user_roles} for the four assignable roles (REQ-SEC-088, ADR-0355).
+ * Owns the writes of {@code user_roles} for the five assignable roles (REQ-SEC-088, ADR-0355).
  *
  * <p>Every change is guarded by the user's role-set counter, which the row {@code @Version} does
  * not share, so a role change never collides with an edit of the user record. Who may assign which
