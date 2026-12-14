@@ -136,6 +136,12 @@ class InventoryOperationsE2eTest {
   /** Own SCU material of {@link #einbuchenOffersTheMergeOptInOnlyWhenAMatchingRowExists()}. */
   private static String mergeProbeMatId;
 
+  /** First material of {@link #einbuchenBooksSeveralEntriesInOneGo()}. */
+  private static String multiFirstMatId;
+
+  /** Second material of {@link #einbuchenBooksSeveralEntriesInOneGo()}. */
+  private static String multiSecondMatId;
+
   /** The member the on-behalf owner-picker flow books for: one Staffel and one SK of its own. */
   private static String ownerTargetUserId;
 
@@ -253,6 +259,10 @@ class InventoryOperationsE2eTest {
 
     mergeProbeMatId = seeder.createRefineryMaterial(USERNAME, PASSWORD, "E2E Inv Merge Probe Mat");
     seeder.createInventoryItem(USERNAME, PASSWORD, mergeProbeMatId, opsHubLocId, SEED_QUALITY, 30);
+
+    multiFirstMatId = seeder.createRefineryMaterial(USERNAME, PASSWORD, "E2E Inv Multi First Mat");
+    multiSecondMatId =
+        seeder.createRefineryMaterial(USERNAME, PASSWORD, "E2E Inv Multi Second Mat");
 
     seeder.createMission(USERNAME, PASSWORD, "E2E Inv Mission B", true);
 
@@ -421,6 +431,68 @@ class InventoryOperationsE2eTest {
           page.locator("#quality").fill(String.valueOf(SEED_QUALITY));
           assertThat(mergeRow).isVisible();
           assertThat(mergeBox).not().isChecked();
+        });
+  }
+
+  /**
+   * <em>Einbuchen, several entries (REQ-INV-073).</em> A second entry starts at the first entry's
+   * location with its material focused, hides the allocations behind their hint, can be removed
+   * again, and one submit books both materials.
+   */
+  @Test
+  void einbuchenBooksSeveralEntriesInOneGo() {
+    runFlow(
+        "inventory-einbuchen-several",
+        page -> {
+          E2eSupport.navigate(page, STACK.baseUrl() + "/inventory/input?source=my");
+          page.waitForLoadState();
+          Locator entries = page.getByTestId("inventory-entry-row");
+          Locator allocHint = page.getByTestId("alloc-single-entry-hint");
+          assertThat(entries).hasCount(1);
+          assertThat(allocHint).isHidden();
+
+          E2eSupport.selectComboboxByValue(
+              page.locator(".krt-combobox:has(#materialId) .krt-combobox__input"),
+              multiFirstMatId,
+              "E2E Inv Multi First Mat");
+          E2eSupport.selectComboboxByValue(
+              page.locator(".krt-combobox:has(#locationId) .krt-combobox__input"),
+              opsHubLocId,
+              "E2E Inv Ops Hub");
+          page.locator("#quality").fill(String.valueOf(SEED_QUALITY));
+          page.locator("#amount").fill("12");
+
+          page.getByTestId("inventory-entry-add").click();
+          assertThat(entries).hasCount(2);
+          assertThat(page.locator("#locationId-1")).hasValue(opsHubLocId);
+          assertThat(page.locator(".krt-combobox:has(#materialId-1) .krt-combobox__input"))
+              .isFocused();
+          assertThat(allocHint).isVisible();
+          assertThat(page.locator("#jobOrderAllocGroup")).isHidden();
+          assertThat(page.locator("#missionAllocGroup")).isHidden();
+
+          page.getByTestId("inventory-entry-add-head").click();
+          assertThat(entries).hasCount(3);
+          entries.nth(2).getByTestId("inventory-entry-remove").click();
+          assertThat(entries).hasCount(2);
+
+          E2eSupport.selectComboboxByValue(
+              page.locator(".krt-combobox:has(#materialId-1) .krt-combobox__input"),
+              multiSecondMatId,
+              "E2E Inv Multi Second Mat");
+          page.locator("#quality-1").fill(String.valueOf(SEED_QUALITY));
+          page.locator("#amount-1").fill("7");
+
+          page.evaluate(
+              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
+                  + " 'none'; } }");
+          page.waitForResponse(
+              r -> r.url().contains("/inventory/input") && "POST".equals(r.request().method()),
+              () -> page.locator("form[action$='/inventory/input'] button[type='submit']").click());
+          page.waitForURL(url -> !url.contains("/inventory/input"));
+
+          assertEquals(12.0, totalAmount(stacksForMaterial(multiFirstMatId)), AMOUNT_DELTA);
+          assertEquals(7.0, totalAmount(stacksForMaterial(multiSecondMatId)), AMOUNT_DELTA);
         });
   }
 

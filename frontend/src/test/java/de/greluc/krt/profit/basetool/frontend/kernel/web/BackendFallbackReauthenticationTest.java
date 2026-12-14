@@ -250,9 +250,10 @@ class BackendFallbackReauthenticationTest {
         case INVENTORY ->
             () -> {
               InventoryForm form = new InventoryForm();
-              form.setGameItemId(ID);
-              form.setLocationId(ID);
-              form.setAmount(1.0);
+              InventoryForm.Entry entry = form.getEntries().getFirst();
+              entry.setGameItemId(ID);
+              entry.setLocationId(ID);
+              entry.setAmount(1.0);
               new InventoryWriteController(
                       rejecting(InventoryBackendClient.class, failure),
                       mock(InventoryInputPageController.class),
