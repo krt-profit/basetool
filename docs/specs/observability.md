@@ -2685,7 +2685,7 @@ counters carry a bounded `topic_class` label (one of the `LiveSyncTopicClass` la
 `materialboard`, `inventory_all`, since #1235 `missions_list`, `refinery_queue`, `members_roster`,
 the role tab's `member`,
 `org_structure`, since #1238 `refinery_order`, and since WP 4.4 of the exchange epic the personal
-`hangar_own` and `blueprints_own`, the unit template room `mission_templates` (REQ-MISSION-035),
+`hangar_own` and `blueprints_own`, the personal standings room `reputation_own` (REQ-REP-006), the unit template room `mission_templates` (REQ-MISSION-035),
 and the unit hangar rooms `hangar_unit` and `hangar_units`,
 ADR-0260, the admin dashboard room `admin_dashboard`, ADR-0328, the member catalogue room
 `catalogue`, the admin starmap, shops and P4K import room `catalogue_admin`, the owner rooms `supply_needs`, `supply_donations` and `purchasing_deals`, and the admin patch-change room `patch_change` of REQ-PATCH-008), and

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageDates=false, pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
+<head>
+    <title th:text="#{admin.memberReputation.title.plain} + ' - ' + ${appTitle}">Ruf des Mitglieds - Profit Basetool</title>
+    <th:block th:fragment="extraLinks">
+        <th:block th:replace="~{reputation/fragments/reputation-links :: reputationLinks}"></th:block>
+    </th:block>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main data-testid="member-reputation-page">
+    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.members', eyebrowHref=@{/members/{id}/edit(id=${memberId})},
+        titleText=${memberName != null ? #messages.msg('admin.memberReputation.title', memberName) : #messages.msg('admin.memberReputation.title.plain')},
+        count=${#lists.size(reputation.rows())}, countId='reputation-count', countFor='reputation-results')}"></th:block>
+
+    <th:block th:replace="~{identity/fragments/member-tabs :: tabs(${memberId}, 'reputation')}"></th:block>
+
+    <th:block th:replace="~{reputation/fragments/standings :: panel}"></th:block>
+</main>
+</th:block>
+<th:block th:fragment="pageTail">
+<script type="module" th:src="@{/js/reputation/reputation.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

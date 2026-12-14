@@ -179,6 +179,14 @@ class LiveSyncSectionMapParityTest {
   }
 
   @Test
+  void reputationSeamMap_matchesTheOwnReputationTopicWhitelist() throws IOException {
+    Set<String> jsKeys = seamMapKeys("/static/js/reputation/reputation.js", "sections");
+    assertThat(jsKeys)
+        .as("sections keys in reputation.js vs LiveSyncTopicClass.REPUTATION_OWN whitelist")
+        .containsExactlyInAnyOrderElementsOf(LiveSyncTopicClass.REPUTATION_OWN.allowedSections());
+  }
+
+  @Test
   void unitHangarSeamMap_matchesBothUnitHangarTopicWhitelists() throws IOException {
     Set<String> jsKeys = seamMapKeys("/static/js/hangar/hangar-squadron.js", "sections");
     assertThat(jsKeys)

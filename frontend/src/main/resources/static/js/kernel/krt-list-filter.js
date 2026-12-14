@@ -23,11 +23,10 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 const SEARCH_PAUSE_MS = 300;
 
 /**
- * Binds the filter form of a hangar list, „Meine Schiffe" and the admin member hangar alike
- * (REQ-HANGAR-002, REQ-HANGAR-011): the ship-type/manufacturer search filters a pause after the
- * last keystroke, every other control at once, and the empty state's „Filter zurücksetzen" clears
- * the form. Each swaps the list in place and writes the filter into the address bar, which paging
- * and the list's live re-pull read (REQ-FE-001).
+ * Binds the filter form of a server-filtered list (REQ-FE-001): the search box filters a pause
+ * after the last keystroke, every other control at once, and the empty state's „Filter
+ * zurücksetzen" clears the form. Each swaps the list in place and writes the filter into the
+ * address bar, which paging and the list's live re-pull read.
  *
  * @param {object} options the list's parts
  * @param {HTMLFormElement | null} options.form the filter form
@@ -35,7 +34,7 @@ const SEARCH_PAUSE_MS = 300;
  * @param {string} options.searchId the id of the form's search box
  * @param {string} options.listPath the list's path, without a query
  */
-export function bindHangarListFilter({ form, results, searchId, listPath }) {
+export function bindListFilter({ form, results, searchId, listPath }) {
     if (!form || !results) return;
     const filterForm = form;
     const list = results;

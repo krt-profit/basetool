@@ -235,6 +235,23 @@ public enum LiveSyncTopicClass {
       "blueprints", true, Set.of("list"), false, "blueprints_own", null, null, null, null, true),
 
   /**
+   * A member's own standings room for „Mein Ruf" and the admin's member tab, keyed by the member's
+   * id, with the {@code standings} section; that member or an admin may subscribe ({@link
+   * #personal}, {@link #requiredAnyRole}, REQ-REP-006).
+   */
+  REPUTATION_OWN(
+      "reputation",
+      true,
+      Set.of("standings"),
+      false,
+      "reputation_own",
+      null,
+      null,
+      null,
+      Set.of(Roles.authority(Roles.ADMIN)),
+      true),
+
+  /**
    * Global mission-list room for {@code /missions} with the {@code list} section, authorized by the
    * socket's authentication alone; distinct from the per-mission {@link #MISSION} room.
    */

@@ -89,7 +89,6 @@
     "hangar": [
       "hangar/hangar-import.js",
       "hangar/hangar-kind-filter.js",
-      "hangar/hangar-list-filter.js",
       "hangar/hangar-squadron.js",
       "hangar/hangar.js",
       "hangar/loaner-dialog.js",
@@ -200,6 +199,7 @@
       "kernel/krt-html.js",
       "kernel/krt-i18n.js",
       "kernel/krt-list-count.js",
+      "kernel/krt-list-filter.js",
       "kernel/krt-live-sync.js",
       "kernel/krt-localised-name.js",
       "kernel/krt-maintenance.js",
@@ -335,6 +335,9 @@
       "refinery/refinery-orders-details.js",
       "refinery/refinery-orders-index.js",
       "refinery/refinery-yield-badge.js"
+    ],
+    "reputation": [
+      "reputation/reputation.js"
     ],
     "settings": [
       "settings/admin-settings.js"

@@ -86,6 +86,9 @@
 /admin/members/{userId}/hangar/{shipId}/update POST headers=[X-Requested-With=XMLHttpRequest] -> MemberHangarShipProxyController#updateShip gate=class:hasRole('ADMIN') layout=no
 /admin/members/{userId}/home-location GET -> AdminMemberHomeLocationPageController#page gate=class:hasRole('ADMIN') layout=yes
 /admin/members/{userId}/home-location POST headers=[X-Requested-With=XMLHttpRequest] -> AdminMemberHomeLocationRelayController#chooseHomeLocation gate=class:hasRole('ADMIN') layout=no
+/admin/members/{userId}/reputation GET -> AdminMemberReputationPageController#page gate=class:hasRole('ADMIN') layout=yes
+/admin/members/{userId}/reputation/factions/{factionId}/scopes/{scopeId} DELETE headers=[X-Requested-With=XMLHttpRequest] -> AdminMemberReputationRelayController#clearMemberStanding gate=class:hasRole('ADMIN') layout=no
+/admin/members/{userId}/reputation/factions/{factionId}/scopes/{scopeId} PUT headers=[X-Requested-With=XMLHttpRequest] -> AdminMemberReputationRelayController#setMemberStanding gate=class:hasRole('ADMIN') layout=no
 /admin/mission-data GET -> AdminMissionDataPageController#listData gate=class:hasRole('ADMIN') layout=yes
 /admin/mission-data GET params=[kind=squadrons] headers=[!X-Requested-With] -> LegacyAdminRedirectController#squadrons gate=class:hasRole('ADMIN') layout=yes
 /admin/mission-data/frequency-types POST -> AdminMissionDataPageController#createFrequencyType gate=class:hasRole('ADMIN') layout=yes
@@ -729,6 +732,9 @@
 /refinery-orders/{id}/presence GET -> RefineryOrderPresenceController#presence gate=method:isAuthenticated() layout=no
 /refinery-orders/{id}/store POST -> RefineryOrderWriteController#storeOrder gate=method:isAuthenticated() layout=yes
 /refinery-orders/{id}/store POST headers=[X-Requested-With=XMLHttpRequest] -> RefineryOrderWriteController#storeOrderAjax gate=method:isAuthenticated() layout=yes
+/reputation GET -> ReputationPageController#page gate=class:isAuthenticated() layout=yes
+/reputation/factions/{factionId}/scopes/{scopeId} DELETE headers=[X-Requested-With=XMLHttpRequest] -> ReputationRelayController#clearOwnStanding gate=class:isAuthenticated() layout=no
+/reputation/factions/{factionId}/scopes/{scopeId} PUT headers=[X-Requested-With=XMLHttpRequest] -> ReputationRelayController#setOwnStanding gate=class:isAuthenticated() layout=no
 /sc-links GET -> ScLinksPageController#showLinks gate=class:isAuthenticated() layout=yes
 /ship-data GET -> ShipDataPageController#listData gate=method:isAuthenticated() layout=yes
 /ship-data/manufacturers/{id}/visibility POST -> ShipDataPageController#toggleManufacturerVisibility gate=method:hasRole('ADMIN') layout=yes

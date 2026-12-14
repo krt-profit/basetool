@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="panel" class="list-panel" data-testid="reputation-panel">
+    <form id="reputation-filter-form" class="no-track" role="search" method="get" th:action="${reputationListUrl}">
+        <div class="toolbar">
+            <th:block th:replace="~{kernel/fragments/components :: toolbarSearch('reputation-search', 'search', ${search}, 'reputation.filter.placeholder')}"></th:block>
+            <th:block th:replace="~{kernel/fragments/components :: segmented(name='state', labelKey='reputation.filter.state', selected=${state},
+                options=${ {{value: '', labelKey: 'filter.all'}, {value: 'RECORDED', labelKey: 'reputation.filter.recorded', count: reputation.recorded()}, {value: 'OPEN', labelKey: 'reputation.filter.open', count: reputation.open()}} })}"></th:block>
+        </div>
+    </form>
+
+    <div id="reputation-results" class="card card--flush" data-testid="reputation-results"
+         th:data-live-sync-topic="${reputationLiveSyncTopic}"
+         th:data-list-url="${reputationListUrl}"
+         th:attr="data-saved=#{reputation.saved},data-cleared=#{reputation.cleared},data-conflict=#{reputation.conflict},data-load-error=#{reputation.error.refresh}">
+        <th:block th:replace="~{reputation/fragments/standings :: results}"></th:block>
+    </div>
+</section>
+
+<th:block th:fragment="results">
+    <div hidden id="reputation-stats" data-testid="reputation-stats"
+         th:data-list-total="${#lists.size(reputation.rows())}"
+         th:data-recorded="${reputation.recorded()}" th:data-open="${reputation.open()}"></div>
+
+    <div th:if="${error != null}" class="alert alert-danger" role="alert" data-testid="reputation-load-error"
+         th:text="#{${error}}">Dein Ruf konnte nicht geladen werden.</div>
+
+    <div class="table-responsive" th:if="${!#lists.isEmpty(reputation.rows())}">
+        <table class="data-table data-table--stack reputation-table">
+            <thead>
+                <tr>
+                    <th th:text="#{reputation.column.faction}">Fraktion</th>
+                    <th class="reputation-cell-standing" th:text="#{reputation.column.standing}">Rufstufe</th>
+                    <th class="reputation-cell-updated" th:text="#{reputation.column.updated}">Aktualisiert</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="row : ${reputation.rows()}" data-testid="reputation-row"
+                    th:attr="data-faction-id=${row.factionId()},data-scope-id=${row.scopeId()},data-version=${row.entry() != null ? row.entry().version() : null}">
+                    <td>
+                        <span class="cell-title" th:text="${row.faction()}">Crusader Security</span>
+                        <span class="cell-sub" th:text="${row.scope()}">Security</span>
+                    </td>
+                    <td class="reputation-cell-standing cell-block" th:attr="data-label=#{reputation.column.standing}">
+                        <select class="reputation-standing" data-testid="reputation-standing"
+                                th:attr="aria-label=#{reputation.standing.aria(${row.faction()}, ${row.scope()})}">
+                            <option value="" th:selected="${!row.recorded()}" th:text="#{reputation.standing.none}">Nicht erfasst</option>
+                            <option th:each="standing : ${row.standings()}" th:value="${standing.id()}"
+                                    th:selected="${row.holds(standing)}" th:text="${standing.displayName(#locale)}">Neutral</option>
+                        </select>
+                    </td>
+                    <td class="reputation-cell-updated" th:attr="data-label=#{reputation.column.updated}">
+                        <time th:if="${row.entry() != null}" data-testid="reputation-updated"
+                              th:datetime="${row.entry().updatedAt()}"
+                              th:text="${#temporals.format(@relativeDays.local(row.entry().updatedAt()), 'dd.MM.yyyy HH:mm')}">14.12.2026 18:30</time>
+                        <span th:if="${row.entry() == null}" class="text-muted">&ndash;</span>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <th:block th:if="${#lists.isEmpty(reputation.rows()) and error == null and !reputation.narrowed()}">
+        <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='reputation.empty', textKey='reputation.empty.text')}"></th:block>
+    </th:block>
+    <th:block th:if="${#lists.isEmpty(reputation.rows()) and error == null and reputation.narrowed()}">
+        <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='reputation.filter.noResults', textKey='reputation.filter.noResults.text',
+            actionHref=${reputationListUrl}, actionKey='reputation.filter.clear')}"></th:block>
+    </th:block>
+</th:block>
+</body>
+</html>
