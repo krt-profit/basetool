@@ -102,7 +102,7 @@ public class AdminP4kImportController {
     @ApiResponse(
         responseCode = "400",
         description =
-            "Refused by the gate (P4K_UPLOAD_REJECTED): no reduced catalogue of p4kx 0.5.1 or"
+            "Refused by the gate (P4K_UPLOAD_REJECTED): no reduced catalogue of p4kx 0.5.2 or"
                 + " later, not LIVE, no Build, an incomplete export, or too large."),
     @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
   })

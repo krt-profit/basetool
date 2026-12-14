@@ -29,7 +29,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Builds rows of the reduced catalogue's {@code placements.locationInventories} in the shape p4kx
- * 0.5.1 writes them (REQ-P4K-083), for the reduced fixture's two starmap objects.
+ * 0.5.2 writes them (REQ-P4K-083), for the reduced fixture's two starmap objects.
  */
 final class P4kStorageRows {
 

@@ -83,11 +83,23 @@ final class P4kReducedCompleteness {
           Map.entry(
               P4kKind.BLUEPRINT_CATEGORY.getCatalogueField(),
               Set.of(P4kReducedBlueprints.CATEGORIES)),
+          Map.entry(
+              P4kKind.REPUTATION_STANDING.getCatalogueField(),
+              Set.of(P4kReducedReputation.STANDINGS)),
+          Map.entry(
+              P4kKind.REPUTATION_SCOPE.getCatalogueField(), Set.of(P4kReducedReputation.SCOPES)),
+          Map.entry(
+              P4kKind.REPUTATION_CONTEXT.getCatalogueField(),
+              Set.of(P4kReducedReputation.CONTEXTS)),
+          Map.entry(
+              P4kKind.FACTION_REPUTATION.getCatalogueField(),
+              Set.of(P4kReducedReputation.FACTIONS)),
           Map.entry(P4kCatalogue.PAINTS, Set.of(P4kReducedListings.PAINTS)),
           Map.entry(P4kCatalogue.RESOURCE_TYPES, Set.of(P4kReducedResources.TYPES)),
           Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(P4kCatalogue.DEFAULT_MOUNTS, Set.of(P4kCatalogue.LOADOUTS)),
-          Map.entry(P4kCatalogue.STORAGE_REGISTRATIONS, Set.of(P4kReducedStorage.INVENTORIES)));
+          Map.entry(P4kCatalogue.STORAGE_REGISTRATIONS, Set.of(P4kReducedStorage.INVENTORIES)),
+          Map.entry(P4kCatalogue.EARNED_SCOPES, Set.of(P4kReducedReputation.CONTRACTS)));
 
   /** Every dataset some kind is built from. */
   private static final Set<String> SOURCE_PATHS =

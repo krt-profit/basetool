@@ -12258,7 +12258,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION" ]
           }
         }, {
           "in" : "query",
@@ -12900,7 +12900,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION" ]
           }
         }, {
           "in" : "query",
@@ -13705,7 +13705,7 @@
           "required" : false,
           "schema" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION" ]
           }
         }, {
           "in" : "query",
@@ -102182,7 +102182,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION" ]
           },
           "matched" : {
             "type" : "integer",
@@ -107062,7 +107062,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION" ]
           },
           "matchKey" : {
             "type" : "string",
@@ -107179,6 +107179,9 @@
           "dryRun" : {
             "type" : "boolean"
           },
+          "factionReputations" : {
+            "$ref" : "#/components/schemas/Counts"
+          },
           "ingredientsResolved" : {
             "type" : "integer",
             "format" : "int32"
@@ -107192,6 +107195,15 @@
           "massGuardPercent" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "reputationContexts" : {
+            "$ref" : "#/components/schemas/Counts"
+          },
+          "reputationScopes" : {
+            "$ref" : "#/components/schemas/Counts"
+          },
+          "reputationStandings" : {
+            "$ref" : "#/components/schemas/Counts"
           },
           "resourceGroups" : {
             "$ref" : "#/components/schemas/Counts"
@@ -107397,7 +107409,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION" ]
           },
           "lastRunId" : {
             "type" : "string",
@@ -107458,7 +107470,7 @@
           },
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION" ]
           },
           "name" : {
             "type" : "string"
@@ -113839,7 +113851,7 @@
         "properties" : {
           "kind" : {
             "type" : "string",
-            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE" ]
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION" ]
           },
           "known" : {
             "type" : "integer",

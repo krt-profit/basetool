@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import jakarta.persistence.Column;
@@ -36,6 +37,9 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -117,6 +121,12 @@ public class Shop extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "starmap_object_id")
   @Nullable
   private UUID starmapObjectId;
+
+  /** The origins of the values the P4K import attested in this row's columns (REQ-P4K-085). */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "p4k_value_origins", columnDefinition = "jsonb", nullable = false)
+  @NotNull
+  private P4kValueOrigins p4kValueOrigins = P4kValueOrigins.NONE;
 
   /** The linked UEX terminal, read only: {@link ShopRepository} writes it. */
   @Column(name = "terminal_id", insertable = false, updatable = false)

@@ -64,7 +64,31 @@ public enum P4kKind {
    * ship_type} by RSI identity (REQ-P4K-087); its rows carry no GUID, and no sweep stamps a row of
    * it.
    */
-  SHIP_PLEDGE("shipStorePledges");
+  SHIP_PLEDGE("shipStorePledges"),
+
+  /**
+   * {@code reputationStandings}, the ranks of the reputation ladders, imported into {@code
+   * reputation_standing} (REQ-P4K-089).
+   */
+  REPUTATION_STANDING("reputationStandings"),
+
+  /**
+   * {@code reputationScopes}, the reputation tracks with their ladders, imported into {@code
+   * reputation_scope} (REQ-P4K-089).
+   */
+  REPUTATION_SCOPE("reputationScopes"),
+
+  /**
+   * {@code reputationContexts}, the scopes a faction is shown with, imported into {@code
+   * reputation_context} (REQ-P4K-089).
+   */
+  REPUTATION_CONTEXT("reputationContexts"),
+
+  /**
+   * {@code factionReputations}, the factions of the reputation system, imported into {@code
+   * faction_reputation} (REQ-P4K-089).
+   */
+  FACTION_REPUTATION("factionReputations");
 
   /** The top-level field of the catalogue that holds this kind, also its completeness key. */
   @Getter @NotNull private final String catalogueField;

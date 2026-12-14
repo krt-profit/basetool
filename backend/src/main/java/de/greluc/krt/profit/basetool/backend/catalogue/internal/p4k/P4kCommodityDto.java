@@ -19,30 +19,34 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A commodity of the catalogue, with the fields the import writes or matches on.
+ * A commodity of the catalogue, with the fields the import writes or matches on; each stored value
+ * carries its origin (REQ-P4K-085).
  *
  * @param guid the Record GUID, the commodity's identity
  * @param className the Record name
  * @param recordPath the record path without {@code .xml}
+ * @param identityOrigin the origin of the GUID, the class name and the record path
  * @param name the localised name
  * @param description the localised description, a game text
- * @param typeGuid the GUID of its resource group, or {@code null}
- * @param subtypeGuid the GUID of its {@code ResourceType}, an n:1 join and not a key, or {@code
- *     null}
- * @param densityGramsPerCubicCentimetre the density in g/cm³, or {@code null}
- * @param refinedSubtypeGuid the {@code ResourceType} it refines into, or {@code null}
+ * @param typeGuid the GUID of its resource group
+ * @param subtypeGuid the GUID of its {@code ResourceType}, an n:1 join and not a key
+ * @param densityGramsPerCubicCentimetre the density in g/cm³
+ * @param refinedSubtypeGuid the {@code ResourceType} it refines into
  */
 public record P4kCommodityDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
+    @NotNull P4kValueOrigin identityOrigin,
     @Nullable P4kLocalisedText name,
     @Nullable P4kLocalisedText description,
-    @Nullable String typeGuid,
-    @Nullable String subtypeGuid,
-    @Nullable Double densityGramsPerCubicCentimetre,
-    @Nullable String refinedSubtypeGuid)
+    @NotNull P4kSourced<String> typeGuid,
+    @NotNull P4kSourced<String> subtypeGuid,
+    @NotNull P4kSourced<Double> densityGramsPerCubicCentimetre,
+    @NotNull P4kSourced<String> refinedSubtypeGuid)
     implements P4kRecord {}

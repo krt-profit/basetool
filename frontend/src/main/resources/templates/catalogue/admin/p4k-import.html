@@ -23,7 +23,7 @@
             <h2 id="krt-p4k-upload-title" class="card-title" th:text="#{admin.p4kImport.upload.title}">Katalog hochladen</h2>
         </div>
         <p th:text="#{admin.p4kImport.intro}">Der Katalog wird im Hintergrund analysiert.</p>
-        <p class="form-hint" th:text="#{admin.p4kImport.upload.hint}">Nur reduzierte LIVE-Kataloge von p4kx 0.5.1 oder neuer.</p>
+        <p class="form-hint" th:text="#{admin.p4kImport.upload.hint}">Nur reduzierte LIVE-Kataloge von p4kx 0.5.2 oder neuer.</p>
 
         <div class="cluster">
             <input type="file" id="krt-p4k-file" accept=".json,.gz,.zst,application/json,application/gzip,application/zstd" hidden>
@@ -354,6 +354,10 @@
         rowResourceGroups: /*[[#{admin.p4kImport.row.resourceGroups}]]*/ 'Commodity categories',
         rowBlueprintCategories: /*[[#{admin.p4kImport.row.blueprintCategories}]]*/ 'Blueprint categories',
         rowShipPledges: /*[[#{admin.p4kImport.row.shipPledges}]]*/ 'Pledge dataset',
+        rowReputationStandings: /*[[#{admin.p4kImport.row.reputationStandings}]]*/ 'Reputation standings',
+        rowReputationScopes: /*[[#{admin.p4kImport.row.reputationScopes}]]*/ 'Reputation scopes',
+        rowReputationContexts: /*[[#{admin.p4kImport.row.reputationContexts}]]*/ 'Reputation contexts',
+        rowFactionReputations: /*[[#{admin.p4kImport.row.factionReputations}]]*/ 'Faction reputations',
         toastUploaded:    /*[[#{admin.p4kImport.toast.uploaded}]]*/ 'Uploaded.',
         toastApplyStarted:/*[[#{admin.p4kImport.toast.applyStarted}]]*/ 'Apply started.',
         error:            /*[[#{admin.p4kImport.toast.error}]]*/ 'Import failed.',
@@ -480,6 +484,10 @@
         'kind.RESOURCE_GROUP': /*[[#{admin.p4kImport.kind.RESOURCE_GROUP}]]*/ 'RESOURCE_GROUP',
         'kind.BLUEPRINT_CATEGORY': /*[[#{admin.p4kImport.kind.BLUEPRINT_CATEGORY}]]*/ 'BLUEPRINT_CATEGORY',
         'kind.SHIP_PLEDGE': /*[[#{admin.p4kImport.kind.SHIP_PLEDGE}]]*/ 'SHIP_PLEDGE',
+        'kind.REPUTATION_STANDING': /*[[#{admin.p4kImport.kind.REPUTATION_STANDING}]]*/ 'REPUTATION_STANDING',
+        'kind.REPUTATION_SCOPE': /*[[#{admin.p4kImport.kind.REPUTATION_SCOPE}]]*/ 'REPUTATION_SCOPE',
+        'kind.REPUTATION_CONTEXT': /*[[#{admin.p4kImport.kind.REPUTATION_CONTEXT}]]*/ 'REPUTATION_CONTEXT',
+        'kind.FACTION_REPUTATION': /*[[#{admin.p4kImport.kind.FACTION_REPUTATION}]]*/ 'FACTION_REPUTATION',
         'type.ADDED': /*[[#{admin.p4kImport.change.ADDED}]]*/ 'ADDED',
         'type.CHANGED': /*[[#{admin.p4kImport.change.CHANGED}]]*/ 'CHANGED',
         'type.VANISHED': /*[[#{admin.p4kImport.change.VANISHED}]]*/ 'VANISHED',

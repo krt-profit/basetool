@@ -16,7 +16,7 @@ the SC Wiki fills gaps and cross-checks, and disagreements are reported, never o
 silence (REQ-DATA-015's `external_sync_report`).
 
 The catalogue's shape is its contract, read and not restated here. The import reads one format
-(ADR-0446): the reduced Basetool catalogue p4kx 0.5.1 and later write with `p4kx catalog
+(ADR-0446): the reduced Basetool catalogue p4kx 0.5.2 and later write with `p4kx catalog
 basetool`, an envelope `{format: "p4kx-basetool-catalog", formatVersion: 1, catalog}` whose
 `catalog` is `schemaVersion` 3 and holds only the datasets the Basetool reads. Field names below
 name the import's model; REQ-P4K-082 says which datasets of the reduced catalogue fill it.
@@ -49,16 +49,17 @@ the page-walking syncs stays REQ-DATA-014; the P4K sweep has its own rule here (
 
 ## Upload and import runs
 
-### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.1 or later that names its Build
+### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.2 or later that names its Build
 
 The upload endpoint reads only the head of the file with a streaming parser and answers `400`
 problem+json, creating no job and storing no payload, when the head is no reduced Basetool
 catalogue (`format` `p4kx-basetool-catalog` and `formatVersion` `1` ahead of `catalog`, whose
 `schemaVersion` is `3`, then its `source` and `exportHealth`), when `source.channel` is not
-`LIVE`, or when `source.build` is `null`. The catalogue is read in the profile of p4kx 0.5.1 or
-later only: its `exportHealth.scope` lists the dataset `placements.locationInventories`, the
-addition that marks that profile; a reduced catalogue of an older p4kx is refused as
-`schema_version`, and so is every other format, the version-2 catalogue of p4kx 0.4 included. A
+`LIVE`, or when `source.build` is `null`. The catalogue is read only when p4kx 0.5.2 or later
+wrote it: `source.toolVersion` is a semantic version not older than `0.5.2`, a pre-release of
+0.5.2 counting as older, and `exportHealth.scope` lists the dataset
+`placements.locationInventories`, which marks the reduced profile. A reduced catalogue of an
+older p4kx, or one that names no version, is refused as `schema_version`, and so is every other format, the version-2 catalogue of p4kx 0.4 included. A
 catalogue is also refused when p4kx did not read the whole archive: `exportHealth.status` is not
 `complete`, `source.archiveKey` is not `given`, or `source.encryptedEntriesUnread` is not 0. The Channel
 rule is hard-wired in every profile: no property, no allow-list; tests use LIVE fixtures. A
@@ -78,6 +79,9 @@ REQ-OBS-023).
   `catalog.schemaVersion` 2 or 4 is a `400` `schema_version`.
 - [x] A reduced catalogue whose `exportHealth.scope` does not list `placements.locationInventories`,
   or that has no scope, is a `400` `schema_version`.
+- [x] A reduced catalogue whose `source.toolVersion` is `0.5.1`, a pre-release of `0.5.2`, no
+  semantic version or absent is a `400` `schema_version`; one of `0.5.3`, `0.6.0` or `1.0.0` is
+  accepted.
 - [x] A reduced catalogue read without the archive key, with encrypted entries unread or with an
   export health other than `complete` is a `400` `incomplete_export`.
 
@@ -85,8 +89,9 @@ The refusal is the problem code `P4K_UPLOAD_REJECTED` with the extension propert
 head that cannot be read (not JSON, a broken compressed stream) counts as `schema_version`, and
 a `changeNumber` that is no decimal integer as `build_missing`.
 
-**Enforced by:** `P4kUploadGateTest`, `P4kReducedCatalogueReaderTest`,
+**Enforced by:** `P4kUploadGateTest`, `P4kReducedCatalogueReaderTest`, `P4kToolVersionTest`,
 `P4kImportControllerMvcTest` · **Code:** `P4kUploadGate`, `P4kReducedCatalogueReader`,
+`P4kToolVersion`,
 `P4kRejections`, `P4kUploadRejectedException` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) ·
 **Issues:** #2885
 
@@ -101,7 +106,7 @@ every image platform (`linux/amd64`, `linux/arm64`, glibc and musl), with a wind
 2^27 = 128 MiB, the window p4kx writes (`--long=27`); a larger window is unreadable and refused as
 `schema_version`. A file above either limit is refused by the gate with reason `too_large`. In practice a
 LIVE catalogue arrives as `.json.zst` (p4kx writes level 19 with long-distance matching): the
-reduced LIVE export of p4kx 0.5.1 is 555 MB as JSON and 6.0 MB as `.json.zst`.
+reduced LIVE export of p4kx 0.5.2 is 555 MB as JSON and 6.0 MB as `.json.zst`.
 
 The upload limit is the contract's `UPLOAD_LIMIT`, 64,000,000 bytes (`P4kUploadGate`), and the
 multipart `max-file-size` of the frontend and the backend is the same 64,000,000 bytes, so a larger
@@ -111,15 +116,17 @@ decompressed limit is `krt.p4k-import.decompressed-limit-bytes` (`P4kImportPrope
 reader holds (everything but the streamed loadouts and the skipped datasets) may span at most
 `krt.p4k-import.held-limit-bytes` of catalogue JSON (`P4kImportProperties`, 256,000,000 bytes).
 The reader counts them after every row, so a preview or APPLY never holds more than that plus one
-row. The reduced LIVE export of p4kx 0.5.1 (change 13220821, 555 MB decompressed) spells every
+row. The reduced LIVE export of p4kx 0.5.2 (change 13220821, 555 MB decompressed) spells every
 value out as a sourced cell: its held datasets span 160 to 192 MB of JSON, of which the reader
-keeps only the fields it maps, about 30 MB of heap; its loadouts stream and do not count. Its head fields `source`, `exportHealth`
+keeps only the fields it maps, about 30 MB of heap; its loadouts stream and do not count. Of
+`projections.contracts` (42.6 MB) the reader reads and counts only each row's reputation gains
+and release flags, 3.0 MB (REQ-P4K-089). Its head fields `source`, `exportHealth`
 and each `completeness` row are bound to the fields the gate and the completeness read; everything
 else in them is skipped unread, and only the rows of datasets a kind is built from are kept.
 A fourth limit bounds one loadout of the reduced catalogue: an APPLY builds each streamed loadout
 row whole, so every row of `catalog.loadouts` may span at most
 `krt.p4k-import.loadout-row-limit-bytes` of catalogue JSON (`P4kImportProperties`, 16,000,000
-bytes). On the reduced LIVE export of change 13220821 by p4kx 0.5.1 the largest loadout row is
+bytes). On the reduced LIVE export of change 13220821 by p4kx 0.5.2 the largest loadout row is
 1,735,922 bytes, the median 161,158; the limit leaves about nine times the largest. A row counts
 from its first byte up to the token after it (`P4kStreamedRowLimit`), so a string row counts in
 full although it is skipped unread.
@@ -175,7 +182,7 @@ An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts i
 `unknownValues`. The reduced
 fixtures `p4k/catalogue-reduced-live-trimmed.json` and `p4k/catalogue-reduced-import-trimmed.json`,
 the one the import tests share, validate against `p4k/basetool-catalog-reduced.schema.json`, the
-output of `p4kx catalog schema --profile basetool` of p4kx 0.5.1.
+output of `p4kx catalog schema --profile basetool` of p4kx 0.5.2.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
 `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
@@ -228,8 +235,11 @@ than 4,096 nodes makes the catalogue unreadable, so its PREVIEW or APPLY job fai
   nothing.
 - [x] A weapon whose secondary fire's ammunition is listed before its primary fire's takes the
   primary fire's.
-- [x] A weapon stated to fire no ammunition names no gap; one whose ammunition comes through
-  another magazine (`otherMagazineRoute`) or is missing names it.
+- [x] A weapon stated to fire no ammunition names no gap. A weapon that fires the magazine
+  attached to it (`otherMagazineRoute` for the reason `attachmentMagazine`) takes the ammunition
+  its default attachments agree on while their list is complete; one whose attachments disagree,
+  name no ammunition or are listed incompletely, one of another magazine route and one whose
+  ammunition is missing name the gap.
 - [x] Salvage values inside an item-port traversal are read; an authored effect of another source
   names no gap.
 
@@ -248,8 +258,9 @@ for a value outside a cell. A text takes the stricter origin of the record's tex
 text row; a value built from several cells takes the strictest of them, so an item's stats take
 the strictest of every stat row the item owns or links.
 
-An APPLY stores the origins of the item, blueprint stat, manufacturer, ship type and loadout port
-values it states:
+An APPLY stores the origins of the item, blueprint stat, manufacturer, ship type, loadout port,
+starmap object, shop, link, commodity, resource-group, blueprint-category and blueprint values it
+states:
 
 - **Items, manufacturers and ship types** keep, per column, the origin and a digest of the value it
   describes in `p4k_value_origins` (`P4kValueOrigins`: the first 16 bytes of the value's SHA-256
@@ -267,6 +278,47 @@ values it states:
   carries the brand word. The insurance facts take the strictest origin of the insurance cell; a
   record without insurance withdraws their attestations. `scu` is attested only while p4kx states
   the cargo total complete (REQ-P4K-031).
+- **A starmap object** attests `class_name`, `record_path`, `type` (the stricter origin of the type
+  link and the type's name), `star_system`, `hide_in_starmap`, `position_x`, `position_y` and
+  `position_z` (the strictest origin of the position), `name`, `name_de` and `parent_id`. While the
+  catalogue states the storage registrations completely (REQ-P4K-083), it also attests
+  `storage_slots`, the three storage flags, which take the strictest origin of every slot folded
+  into the registration, and `storage_inventory_id`, which takes the strictest of its redirect;
+  otherwise those columns keep their values and lose their attestations. A storage place proposal
+  (REQ-P4K-086) reads these columns, so it has their origins.
+- **A shop** attests `shop_key`, `entity_guid`, `entity_name`, `registry_name`, `star_system`,
+  `location_name`, `kind`, `brand`, `commodity_exchange`, `inventory` and `starmap_object_id`. A
+  commodity-exchange flag p4kx leaves unstated is stored as `false` and has no origin.
+- **A commodity** (`material`) attests `name` (with the class name's origin while the class name
+  stands in for a missing name), `name_de`, `category_id` (the origin of `typeGuid`),
+  `density_g_per_cc`, `p4k_subtype_uuid`, `description`, `name_key`, `type` and
+  `refined_material_id`. `type` is attested as `RAW` with the origin of the `refinedSubtypeGuid`,
+  and as `REFINED` with the origin of the join that links another commodity to it: the stricter
+  origin of that commodity's `refinedSubtypeGuid` and of this one's `subtypeGuid`, the strictest
+  when several refine into it. `refined_material_id` takes the origin of the same join, or that of
+  the `refinedSubtypeGuid` alone for a material an administrator assigned to the resource
+  (REQ-P4K-024). A type UEX leads and the default `NO_REFINE` are not stated by the P4K and have
+  none. A material no record reconciles that takes the group of its `ResourceType` (REQ-P4K-073)
+  attests `category_id` with the stricter origin of the type's identity and its group list.
+- **A resource group** (`material_category`) attests `name` and `name_de`, which also take the
+  class name's origin where the class name tells a shared name apart (REQ-P4K-025) or stands in
+  for a missing name, `class_name` and `parent_id`. **A blueprint category** attests `class_name`,
+  `name` and `name_de`.
+- **A blueprint** attests `scwiki_key` (the identity's origin), `output_item_id` and
+  `produced_item_guid` (the produced-item link), `output_name` (the stricter origin of that link
+  and of the item's own attested name), `category_id`, `craft_time_seconds` and
+  `is_available_by_default` with their `p4k_*` mirrors, and `dismantle_time_seconds` and
+  `dismantle_efficiency` with their mirrors (the stricter origin of the dismantle link and of the
+  process's value). **The recipe** is attested as one value, `requirement_groups`, and **the
+  dismantle returns** as another, `dismantle_returns`. Each covers only the values the P4K alone
+  writes on a recipe it owns (REQ-P4K-027): the required group count, per group its key, whether
+  it is optional and its required count, per modifier its stat GUID, value kind, quality bounds,
+  values and segments, per line its kind, GUIDs, quantities and minimum quality, and per return
+  its resource GUID and quantity. The names, stat keys, labels, directions and links the SC Wiki
+  may fill have no origin, so a filled gap keeps the attestation. The recipe takes the strictest
+  origin of every cell of its tier; the returns take the strictest of the dismantle link, the
+  process's efficiency, the cells of the tier the dismantle names and the excluded resources of
+  the crafting globals.
 - **A column's origin holds only while the column holds the attested value.** A value UEX, the SC
   Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
 - **Blueprint stat base values** keep the origin of the item's stats in
@@ -280,10 +332,18 @@ values it states:
   `displayNameKey`, `itemGuid`), its nested ports left out; an empty port whose absent item p4kx
   leaves unmarked is `ENCRYPTED`. The origin enters the tree digest of REQ-P4K-040, so a changed
   origin rewrites the tree; a port stored before has none.
+- **Link rows only the P4K import writes** keep their origin in `p4k_value_origin`: a shop's item
+  row (`shop_item`) the origin of the item's GUID cell; a paint's ship link (`ship_type_paint`) the
+  stricter origin of the paint's and the ship's GUID, which p4kx states in the paint row's
+  `fieldOrigins`; an item's default mounts (`game_item_default_mount`) the strictest origin of its
+  `defaultMountEditability` cell; a ship variant (`ship_type_p4k_variant`) the stricter origin of
+  the variant's identity and its `variantOf` link. An APPLY sets the origin of a row it keeps as
+  well as of one it adds, and a changed origin rewrites an item's default mounts like changed
+  counts. A row stored before has none.
 
-A preview stores no origin. Ship variants, an item's default mounts, the starmap with its storage
-registrations, shops, commodities, blueprints and the other kinds store none yet; a value without
-a stored origin counts as `ENCRYPTED`.
+A preview stores no origin, and a value without a stored origin counts as `ENCRYPTED`. The pledge
+dataset and `shipStoreSlugs` are curated by p4kx and carry no marker, so the RSI identities and
+pledge facts built from them (REQ-P4K-087) have no origin to keep.
 
 **Acceptance**
 
@@ -309,15 +369,52 @@ a stored origin counts as `ENCRYPTED`.
   encrypted manufacturer name carrying the brand word makes it `ENCRYPTED`.
 - [x] Each loadout port stores the origin of its own cells, whatever its nested ports hold; a
   changed origin rewrites the tree.
+- [x] On the reduced fixture the rest stop's identity, type, parent and starmap flag read
+  `UNENCRYPTED` and its star system and position, whose markers p4kx leaves `null`, `ENCRYPTED`;
+  an encrypted type name makes the type `ENCRYPTED`; one encrypted slot makes the whole storage
+  registration `ENCRYPTED`. The shop's key, names, system, location and flag read `UNENCRYPTED`,
+  its starmap link and inventory `ENCRYPTED`.
+- [x] An APPLY attests every listed column of a starmap object and a shop; a storage registration
+  a later catalogue does not state completely keeps its values and loses its attestations.
+- [x] A paint's GUIDs read the origin its `fieldOrigins` state, a GUID without an entry
+  `ENCRYPTED`; a shop's item GUIDs, an item's default mounts and a ship's `variantOf` read the
+  origin of their own cells.
+- [x] An APPLY stores the origin on every shop item, paint link, default mount and ship variant
+  row it writes, and a later APPLY that states another origin moves the kept rows to it.
+- [x] On the import fixture Borase's identity, name, group, subtype and density read
+  `UNENCRYPTED`, and a density marked `true` reads `ENCRYPTED` alone; a resource group's parent
+  and a resource type's group list read the origin of their own cells, and a group without a name
+  reads its class name's origin.
+- [x] An APPLY attests every listed column of a commodity, a resource group and a blueprint
+  category; a refined link and the `REFINED` type it sets take the strictest origin of the join;
+  a material that takes its type's group takes the origin of the type's group list; a later APPLY
+  moves an unchanged value to the origin it states now.
+- [x] On the import fixture a blueprint's identity, links, craft time, default availability,
+  dismantle link, tiers, dismantle process and crafting globals read `UNENCRYPTED`; an encrypted
+  cost makes its tier `ENCRYPTED` and leaves the craft time; an encrypted efficiency leaves the
+  dismantle time.
+- [x] An APPLY attests every listed column, the recipe and the dismantle returns of a matched and
+  of a created blueprint; an encrypted cost makes the recipe and the returns of its tier
+  `ENCRYPTED`; a slot name or stat label the SC Wiki fills keeps the recipe attested and a changed
+  quantity removes it; a later run without a dismantle removes the dismantle attestations.
 - [x] A preview stores no origin.
 
 **Enforced by:** `P4kValueOriginsTest`, `P4kReducedCellsTest`, `P4kValueOriginReaderTest`,
 `P4kValueOriginImportTest`, `GameItemStatWriterTest`, `P4kWeaponModeImportTest`,
 `GameItemWeaponModeWriterTest`, `P4kShipValueOriginImportTest`, `P4kLoadoutImportTest`,
-`LoadoutTreeDigestTest` · **Code:** `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`,
-`P4kReducedCells`, `P4kReducedShips`, `P4kReducedLoadouts`, `P4kItemReconciler`,
-`P4kManufacturerReconciler`, `GameItemStatWriter`, `GameItemWeaponModeWriter`, `P4kShipBaseData`,
-`P4kShipReconciler`, `P4kShipBrands`, `P4kLoadoutReconciler` · **ADR:**
+`LoadoutTreeDigestTest`, `P4kPlaceValueOriginReaderTest`, `P4kPlaceValueOriginImportTest`,
+`P4kLinkValueOriginReaderTest`, `P4kLinkValueOriginImportTest`, `P4kResourceGroupNamesTest`,
+`P4kResourceValueOriginReaderTest`, `P4kResourceValueOriginImportTest`,
+`P4kBlueprintValueOriginReaderTest`, `P4kBlueprintValueOriginImportTest` ·
+**Code:** `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`, `P4kReducedCells`, `P4kReducedShips`,
+`P4kReducedLoadouts`, `P4kReducedStarmap`, `P4kReducedStorage`, `P4kReducedListings`,
+`P4kReducedResources`, `P4kReducedBlueprints`, `P4kItemReconciler`, `P4kManufacturerReconciler`,
+`GameItemStatWriter`, `GameItemWeaponModeWriter`, `P4kShipBaseData`, `P4kShipReconciler`,
+`P4kShipBrands`, `P4kLoadoutReconciler`, `P4kStarmapReconciler`, `P4kShopReconciler`,
+`P4kPaintReconciler`, `P4kDefaultMountReconciler`, `P4kShipVariants`, `P4kCommodityReconciler`,
+`P4kMaterialTypeGroups`, `P4kResourceTypes`, `P4kResourceGroupReconciler`,
+`P4kResourceGroupNames`, `P4kBlueprintCategoryReconciler`, `P4kBlueprintValues`,
+`P4kRecipeOriginValues`, `P4kBlueprintRecipeReader` · **ADR:**
 [ADR-0448](../adr/0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md) ·
 **Issues:** #3098, #4005
 
@@ -1933,8 +2030,12 @@ column (`P4K`, `SCWIKI`):
   `projections.weaponCombatBases`: one entry per ammunition a mode fires, the primary first, with
   the mode's slot and kind, the ammunition's role, the projectiles per discharge, the damage of one
   projectile (its stated damage types times the launcher multiplier), the discharges per minute
-  and the origin of the weapon's stats (REQ-P4K-085).
-  A charged mode and a mode without a bullet model list one entry without values; a weapon none of
+  and the origin of the weapon's stats (REQ-P4K-085). A row of model `nominalBullet` or `burst`
+  carries values; a burst's discharges per minute are the rate within the burst, and a burst of a
+  projectile without damage states its rate only. A charged mode lists the shot its `charge` row
+  links at full charge: the shot's damage times `maxChargeModifier.damageMultiplier`, with no
+  fire rate, which the charge time decides. A charged mode without a charge, a multiplier or a
+  linked shot, and a mode of another model, list one entry without values; a weapon none of
   whose modes states a value lists none. A weapon whose ammunition is unstated keeps its stored
   entries, and a list the weapon no longer carries is removed while `items` are `complete`.
   `GPP_Weapon_Damage` and `GPP_Weapon_FireRate` stay the single value beside it, the one the SC Wiki
@@ -1959,7 +2060,8 @@ column (`P4K`, `SCWIKI`):
   where the table names no stat field.
 - [x] A stored P4K weapon damage stays when the reduced catalogue lacks the weapon's ammunition.
 - [x] A shotgun's mode lists each ammunition, the primary first, with its projectiles per discharge,
-  damage per projectile and fire rate; a charged mode lists one entry without values.
+  damage per projectile and fire rate; a charged mode lists its shot at full charge without a
+  fire rate, and a burst its rate within the burst.
 - [x] An unchanged catalogue keeps the same entries; an unstated ammunition keeps the stored ones; a
   list the weapon no longer carries is removed only from a complete catalogue.
 
@@ -2675,7 +2777,7 @@ nobody's).
 
 - [x] Every entity field filled from a game-text field of the reduced catalogue carries
   `@GameText`. *The schema vendored at
-  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.1`,
+  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.2`,
   provenance in the `README.md` beside it) marks the table `texts.gameTexts`; every record field
   of the reduced fixtures that holds an id of it is mapped to the fields it fills or listed as not
   imported, so a new one fails the test until it is classified.*
@@ -2839,6 +2941,62 @@ path. V494 adds the reason to `p4k_review_case`; the open cases count in
 `LocationService`, `P4kReviewService`, `P4kStarmapReviewActions` (V494) · **ADR:**
 [ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md)
 amendment 1 · **Issues:** #4020
+
+### REQ-P4K-089 — the import keeps the game's reputation ladders and faction reputations
+
+The import reads the reduced catalogue's reputation datasets into four tables, each keyed by the
+record's P4K GUID: `definitions.reputationStandings` into `reputation_standing` (the record name,
+the display name, the perk text, the minimum reputation, whether the standing is gated, the drift
+per period and the period in hours), `definitions.reputationScopes` into `reputation_scope` (the
+scope key, the display name, the starting reputation, the ceiling and the ladder of standings,
+lowest first, in `reputation_scope_standing`), `definitions.reputationContexts` into
+`reputation_context` (the sort scope, the primary scope and the scopes the context shows, in
+`reputation_context_scope`) and `definitions.factionReputations` into `faction_reputation` (the
+record name, the display name, lawful, NPC, the context, the hostility and alliance thresholds as a
+source type, a scope and a standing, and the allies and enemies in `faction_reputation_ally` and
+`faction_reputation_enemy`). A list keeps the catalogue's order.
+
+From `projections.contracts` the import keeps, for each faction reputation, the scopes a released
+contract grants its reputation in, in GUID order, in `faction_reputation_earned_scope`. A contract
+is released when none of `notForRelease`, `workInProgress`, `handlerNotForRelease` and
+`handlerWorkInProgress` is set. The game ranks some factions in scopes their context does not name
+(the United Wayfarers Club and Rayari in `FactionReputation`), so these scopes complete the ones
+the context shows. The reader keeps only those fields of a contract (REQ-P4K-002). The earned
+scopes count as stated only while the contracts are complete (completeness key `earnedScopes`);
+otherwise a faction keeps its stored ones.
+
+No other source lists these records, so every record with a GUID and a class name is matched by its
+GUID or added, and one without is `UNMATCHED`. The P4K's values are mirrored onto the row. The
+display names and the perk text are game texts (REQ-P4K-033); a text the game does not localise
+keeps the stored one. The standings are written first, then the scopes, the contexts and the faction
+reputations; a link to a record the catalogue does not list is left out. A changed link is a
+`CHANGED` row named by the GUID it points at, a changed list by its length. The sweep stamps a row a
+complete catalogue no longer lists (REQ-P4K-011), and the report names a row by its class name. The
+import opens no review case for these kinds and links no faction reputation to the UEX factions.
+
+The faction and scope descriptions, the faction background, icons and marker settings are not
+stored. The kinds count in the run's result, its report filter and the per-kind gauges
+(`basetool_p4k_import_last_run_rows`, `basetool_p4k_catalogue_stamped_rows`). V499 creates the
+tables and adds the kinds to `p4k_import_run_kind`, `p4k_import_change` and `p4k_review_case`.
+
+**Acceptance**
+
+- [x] An APPLY of the LIVE fixture creates the standings, scopes, contexts and faction reputations
+  it lists, with each scope's ladder in order and each faction's context, thresholds, allies and
+  enemies.
+- [x] A second APPLY of the same catalogue matches every row and changes none.
+- [x] A ladder that gains a standing is one `CHANGED` row; a link to an unlisted record is left out.
+- [x] A preview reports what the APPLY writes and writes nothing.
+- [x] A complete catalogue that no longer lists a faction reputation stamps its row.
+- [x] A faction reputation keeps the scopes its released contracts grant; a contract not for
+  release grants none, and partial contracts keep the stored scopes.
+- [x] Of a contract, only the kept fields count against the held limit, and a skipped field is
+  not built.
+
+**Enforced by:** `P4kReputationImportTest`, `P4kReducedCatalogueReaderTest`,
+`GameTextClassificationTest` · **Code:** `P4kReducedReputation`, `P4kReducedCatalogueReader`,
+`P4kReputationReconciler`, `P4kGuidRows`, `P4kSweepTarget` (V499) · **Decision:** ADR-0452 ·
+**Issues:** #3096, #3601
 
 ### REQ-P4K-035 — the UEX locations link to the starmap tree; ambiguity goes to review, manual links win
 

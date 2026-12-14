@@ -174,7 +174,7 @@ class P4kPaintImportTest {
   @Test
   void aPartialKindKeepsTheLinksOfUnlistedPaintsAndACompleteKindRemovesThem() {
     GameItem lone = paint(LONE_PAINT, "Lone Paint");
-    paintRepository.save(new ShipTypePaint(javelin.getId(), lone.getId()));
+    paintRepository.save(new ShipTypePaint(javelin.getId(), lone.getId(), null));
     ObjectNode partial = P4kTestCatalogues.tree();
     P4kReducedRecords.partial(partial, P4kReducedRecords.PAINTS);
 
@@ -191,9 +191,9 @@ class P4kPaintImportTest {
   void aMergedPaintItemHandsItsLinksToTheSurvivorWithoutDuplicates() {
     GameItem retired = paint(PAINT, "Avenger Copernicus Paint");
     GameItem survivor = paint(LONE_PAINT, "Survivor Paint");
-    paintRepository.save(new ShipTypePaint(titan.getId(), retired.getId()));
-    paintRepository.save(new ShipTypePaint(javelin.getId(), retired.getId()));
-    paintRepository.save(new ShipTypePaint(javelin.getId(), survivor.getId()));
+    paintRepository.save(new ShipTypePaint(titan.getId(), retired.getId(), null));
+    paintRepository.save(new ShipTypePaint(javelin.getId(), retired.getId(), null));
+    paintRepository.save(new ShipTypePaint(javelin.getId(), survivor.getId(), null));
     entityManager.flush();
 
     int moved = reassignments.paints(retired.getId(), survivor.getId());

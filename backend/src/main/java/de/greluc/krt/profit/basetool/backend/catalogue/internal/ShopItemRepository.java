@@ -19,10 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -32,11 +34,13 @@ import org.springframework.data.repository.query.Param;
 public interface ShopItemRepository extends JpaRepository<ShopItem, ShopItem.Key> {
 
   /**
-   * Reads every link as a key pair, without loading an entity.
+   * Reads every link as a key pair with its origin, without loading an entity.
    *
    * @return one pair per stored link
    */
-  @Query("SELECT si.shopId AS shopId, si.gameItemId AS gameItemId FROM ShopItem si")
+  @Query(
+      "SELECT si.shopId AS shopId, si.gameItemId AS gameItemId,"
+          + " si.p4kValueOrigin AS p4kValueOrigin FROM ShopItem si")
   @NotNull
   List<ShopItemLink> findAllLinks();
 
@@ -51,6 +55,23 @@ public interface ShopItemRepository extends JpaRepository<ShopItem, ShopItem.Key
   @Query("DELETE FROM ShopItem si WHERE si.shopId = :shopId AND si.gameItemId IN :gameItemIds")
   int deleteLinks(
       @Param("shopId") @NotNull UUID shopId,
+      @Param("gameItemIds") @NotNull Collection<UUID> gameItemIds);
+
+  /**
+   * Sets the origin of some of one shop's links in one statement (REQ-P4K-085).
+   *
+   * @param shopId the shop
+   * @param origin the origin the links take
+   * @param gameItemIds the items whose links take it; never empty
+   * @return the number of updated links
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      "UPDATE ShopItem si SET si.p4kValueOrigin = :origin"
+          + " WHERE si.shopId = :shopId AND si.gameItemId IN :gameItemIds")
+  int setOrigin(
+      @Param("shopId") @NotNull UUID shopId,
+      @Param("origin") @NotNull P4kValueOrigin origin,
       @Param("gameItemIds") @NotNull Collection<UUID> gameItemIds);
 
   /** One stored link of a shop to an item. */
@@ -69,5 +90,13 @@ public interface ShopItemRepository extends JpaRepository<ShopItem, ShopItem.Key
      * @return the item's id
      */
     UUID getGameItemId();
+
+    /**
+     * Returns the origin of the link.
+     *
+     * @return the origin, {@code null} for a link no APPLY attested
+     */
+    @Nullable
+    P4kValueOrigin getP4kValueOrigin();
   }
 }

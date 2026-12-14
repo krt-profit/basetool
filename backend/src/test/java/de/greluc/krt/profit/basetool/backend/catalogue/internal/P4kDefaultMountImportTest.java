@@ -131,7 +131,7 @@ class P4kDefaultMountImportTest {
   @Test
   void aCompleteItemKind_dropsTheMountsOfAnItemItNoLongerLists() {
     GameItem unlisted = item("Krt Unlisted Turret");
-    mountRepository.save(new GameItemDefaultMount(unlisted.getId(), HORNET, 1, 0));
+    mountRepository.save(new GameItemDefaultMount(unlisted.getId(), HORNET, 1, 0, null));
 
     runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
 
@@ -144,7 +144,7 @@ class P4kDefaultMountImportTest {
     runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true);
     Map<UUID, List<Integer>> laser = stored(LASER);
     GameItem unlisted = item("Krt Unlisted Turret");
-    mountRepository.save(new GameItemDefaultMount(unlisted.getId(), HORNET, 1, 0));
+    mountRepository.save(new GameItemDefaultMount(unlisted.getId(), HORNET, 1, 0, null));
     ObjectNode partial = P4kTestCatalogues.reducedTree();
     mounts(partial, LASER, "{'byVehicle':[" + vehicle(RELIANT, "'editable':1") + "]}");
     for (JsonNode completeness : partial.get("catalog").get("completeness")) {
@@ -196,9 +196,9 @@ class P4kDefaultMountImportTest {
   void anItemMerge_movesTheMountsOntoTheSurvivor_keepingTheSurvivorsRowOfASharedVehicle() {
     GameItem retired = item("Krt Retired Turret");
     GameItem survivor = item("Krt Surviving Turret");
-    mountRepository.save(new GameItemDefaultMount(retired.getId(), HORNET, 1, 0));
-    mountRepository.save(new GameItemDefaultMount(retired.getId(), RELIANT, 0, 2));
-    mountRepository.save(new GameItemDefaultMount(survivor.getId(), RELIANT, 0, 5));
+    mountRepository.save(new GameItemDefaultMount(retired.getId(), HORNET, 1, 0, null));
+    mountRepository.save(new GameItemDefaultMount(retired.getId(), RELIANT, 0, 2, null));
+    mountRepository.save(new GameItemDefaultMount(survivor.getId(), RELIANT, 0, 5, null));
     mountRepository.flush();
 
     int moved = reassignments.defaultMounts(retired.getId(), survivor.getId());

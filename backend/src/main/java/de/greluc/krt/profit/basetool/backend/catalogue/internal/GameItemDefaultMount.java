@@ -19,8 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.IdClass;
 import jakarta.persistence.Table;
@@ -67,6 +70,12 @@ public class GameItemDefaultMount {
   /** The mounts on a port flagged uneditable. */
   @Column(name = "fixed_mounts", nullable = false)
   private int fixedMounts;
+
+  /** The origin of the row's values (REQ-P4K-085), {@code null} for a row no APPLY attested. */
+  @Enumerated(EnumType.STRING)
+  @Column(name = "p4k_value_origin", length = 16)
+  @Nullable
+  private P4kValueOrigin p4kValueOrigin;
 
   /** The composite key of a row; both halves are {@code null} only while JPA fills a new key. */
   @Getter

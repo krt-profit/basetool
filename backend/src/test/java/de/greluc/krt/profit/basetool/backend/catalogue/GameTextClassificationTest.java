@@ -110,14 +110,32 @@ class GameTextClassificationTest {
           "projections.commodityPresentation:description",
           List.of("Material.description"),
           "definitions.starmapObjects:name",
-          List.of("StarmapObject.name", "StarmapObject.nameDe"));
+          List.of("StarmapObject.name", "StarmapObject.nameDe"),
+          "definitions.reputationStandings:displayName",
+          List.of("ReputationStanding.name", "ReputationStanding.nameDe"),
+          "definitions.reputationStandings:perkDescription",
+          List.of("ReputationStanding.perkDescription", "ReputationStanding.perkDescriptionDe"),
+          "definitions.reputationScopes:displayName",
+          List.of("ReputationScope.name", "ReputationScope.nameDe"),
+          "definitions.factionReputations:displayName",
+          List.of("FactionReputation.name", "FactionReputation.nameDe"));
 
   /** The record fields holding a game text that the Basetool does not store. */
   private static final Set<String> NOT_IMPORTED =
       Set.of(
           "definitions.items:components[].value.displayType",
           "definitions.starmapObjects:description",
-          "projections.commodityPresentation:displayType");
+          "projections.commodityPresentation:displayType",
+          "definitions.reputationScopes:description",
+          "definitions.factionReputations:entityDescription",
+          "definitions.factionReputations:hostilityParams.markerParams.description.reference",
+          "definitions.factionReputations:alliedParams.markerParams.description.reference",
+          "projections.contracts:title",
+          "projections.contracts:missionType",
+          "projections.contracts:contractor",
+          "projections.contracts:faction.displayName",
+          "projections.contracts:giverFaction.faction.displayName",
+          "projections.contracts:pickupPlaces[].place");
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
