@@ -518,3 +518,4 @@ either end.
 | [0449](0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) | A weapon's damage and fire rate are stored per fire mode and ammunition | Accepted |
 | [0450](0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md) | The P4K import proposes storage places, and an admin confirms or dismisses them | Accepted |
 | [0451](0451-ship-types-carry-rsi-identities-from-p4kxs-curated-sources.md) | Ship types carry RSI identities from p4kx's curated sources | Accepted |
+| [0453](0453-catalogue-upkeep-is-a-permission-the-catalogue-curator-role-carries.md) | Catalogue upkeep is a permission the Catalogue Curator role carries | Accepted |

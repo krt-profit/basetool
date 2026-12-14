@@ -46,7 +46,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Admin-only endpoints of the game items' obtainability (REQ-P4K-048, ADR-0373).
+ * Catalogue-curator endpoints of the game items' obtainability (REQ-P4K-048, ADR-0373,
+ * REQ-SEC-095).
  *
  * <ul>
  *   <li>{@code GET} — the game items with their obtainability, filtered and paged.
@@ -56,7 +57,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/catalog/admin/game-items")
 @RequiredArgsConstructor
-@PreAuthorize(Roles.HAS_ROLE_ADMIN)
+@PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
 @Tag(
     name = "Admin – Game items",
     description =
@@ -93,7 +94,7 @@ public class AdminGameItemController {
               + " obtainable, retired ones included.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The items."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
   })
   public PageResponse<GameItemAdminDto> items(
       @RequestParam(required = false) @Nullable String query,
@@ -125,7 +126,7 @@ public class AdminGameItemController {
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The item."),
     @ApiResponse(responseCode = "400", description = "The request names no state."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
     @ApiResponse(responseCode = "404", description = "No item with the given id."),
     @ApiResponse(
         responseCode = "409",

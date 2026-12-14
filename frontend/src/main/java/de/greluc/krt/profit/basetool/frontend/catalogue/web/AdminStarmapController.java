@@ -64,7 +64,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/admin/starmap")
 @RequiredArgsConstructor
 @Slf4j
-@PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+@PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
 public class AdminStarmapController {
 
   /** The page size of every list and of the link picker. */

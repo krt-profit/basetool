@@ -55,7 +55,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Admin-only starmap endpoints (REQ-P4K-034…038, ADR-0345).
+ * Catalogue-curator starmap endpoints (REQ-P4K-034…038, ADR-0345, REQ-SEC-095).
  *
  * <ul>
  *   <li>{@code GET /objects} — the starmap objects with their visibility, filtered and paged.
@@ -72,7 +72,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/catalog/admin/starmap")
 @RequiredArgsConstructor
-@PreAuthorize(Roles.HAS_ROLE_ADMIN)
+@PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
 @Tag(
     name = "Admin – Starmap",
     description =
@@ -122,7 +122,7 @@ public class AdminStarmapController {
   @Operation(summary = "List the P4K starmap objects with their visibility.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The objects."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
   })
   public PageResponse<StarmapObjectAdminDto> objects(
       @RequestParam(required = false) @Nullable String starSystem,
@@ -151,7 +151,7 @@ public class AdminStarmapController {
   @Operation(summary = "Set a starmap object visible or hidden, or back to the rule.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The object."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
     @ApiResponse(responseCode = "404", description = "No object with the given id."),
     @ApiResponse(responseCode = "409", description = "The object changed since it was read.")
   })
@@ -174,7 +174,7 @@ public class AdminStarmapController {
   @Operation(summary = "List one UEX location table's rows with their starmap links.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The rows."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
   })
   public PageResponse<StarmapPlaceLinkDto> places(
       @PathVariable("kind") StarmapPlaceKind kind,
@@ -200,7 +200,7 @@ public class AdminStarmapController {
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The row."),
     @ApiResponse(responseCode = "400", description = "A link names no object."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
     @ApiResponse(responseCode = "404", description = "No row or object with the given id."),
     @ApiResponse(responseCode = "409", description = "The row's link changed since it was read.")
   })
@@ -228,7 +228,7 @@ public class AdminStarmapController {
   @Operation(summary = "List the storage places the game's player storage proposes.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The open proposals."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
   })
   public PageResponse<StarmapStorageProposalDto> storageProposals(
       @RequestParam(required = false) @Nullable Integer page,
@@ -247,7 +247,7 @@ public class AdminStarmapController {
   @Operation(summary = "Dismiss a storage-place proposal for good.")
   @ApiResponses({
     @ApiResponse(responseCode = "204", description = "The proposal is dismissed."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
     @ApiResponse(responseCode = "404", description = "No object with the given id."),
     @ApiResponse(
         responseCode = "409",
