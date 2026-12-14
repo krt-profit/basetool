@@ -82,6 +82,40 @@ betas. `ubuntu-24.04-arm` is the newest arm64 runner GitHub hosts, and the JWKS 
 clients wait for a Spring Security API (spring-security#19027 is open), not a release; @greluc
 chose not to replace them in this sweep.
 
+The 2026-12-14 sweep took every stable release published since: `flyway` 13.14.0, `semver4j`
+6.2.0, `springdocOpenapi` 3.3.0, `zstdJni` 1.6.0-2, `resteasy` 7.0.7.Final, keycloak-spi's
+`protobuf` floor 4.37.0, `handlebars` 4.6.0, `jackson2` and `jackson2Plugins` 2.23.1, `jackson3`
+3.3.1, keycloak-spi's `opentelemetry` floor 1.69.0, `ruff` 0.17.7, Node.js 26.15.0, Gradle 9.9.4,
+the Prometheus v3.17.0, redis_exporter v1.100.0 and lego v5.10.2 images, the rebuilt
+`postgres:18-alpine`, `redis:8-alpine`, BuildKit, `ubi10:10.3` and
+`eclipse-temurin:25-jre-ubi10-minimal` digests, `gradle/actions` v6.5.0, hadolint 2.16.1, ESLint
+10.17.0, Prettier 3.10.3, glob 15.0.3 in the override and the npm and pip lockfile patches. nginx
+1.31.11 went out on its own as a security fix (#4057); Grafana 13.4.0, Tempo 3.1.2, Alloy v1.22.1
+and `github/codeql-action` v4.39.6 came through Dependabot the same day. Spring Boot 4.2.0, Spring
+Modulith 2.2.0, Keycloak 26.8.2, the Temurin 27 images, Loki and lokitool 3.7.11, Alertmanager
+v0.35.1, blackbox-exporter v0.30.0, node-exporter v1.13.1, postgres-exporter v0.21.1, Trivy
+v0.77.0, actionlint 1.7.12, gitleaks 8.30.1, cosign v3.1.6, Redoc 3.3.0, the Ansible collections,
+the Python tools and every other action were already the newest stable release. The Compose
+ecosystem of Dependabot had reached its limit of five open pull requests, so Prometheus and
+redis_exporter came from the sweep, not from Dependabot. GitHub now hosts `ubuntu-26.04-arm`, so
+the arm64 hold's revisit condition was met; the label moved in #4058.
+
+Not taken:
+
+- **PostgreSQL 19.0 for `db-backend`.** The full backend suite ran on `postgres:19-alpine`
+  (13,086 tests); only the assertions that pin the major failed. postgres_exporter v0.21.1 scraped
+  19 as it scrapes 18, losing only the `pg_settings_*` series of the two removed settings, and
+  `pg_stat_statements`, `pg_trgm` and `btree_gist` installed. No incompatibility in the release
+  notes' migration section touches the stack. @greluc chose to wait for 19.1 all the same: the move
+  is a dump-and-restore release that holds back every later promotion until its window, and
+  Keycloak 26.8 lists PostgreSQL 18 as its newest, so `db-keycloak` stays on 18 in any case.
+- **plexus-xml 4.2.2.** The SBOMs and licensee reports of every module came out identical to
+  3.1.2, but plexus-xml 4 depends on Maven 4's XML modules, which exist only as `4.0.0-rc-7`; it
+  waits for Maven 4.0.0.
+- **Keycloak on Java 27.** Keycloak supports JDK 17, 21 and 25; the image stays on 25
+  ([ADR-0443](../adr/0443-keycloak-runs-on-an-image-of-our-own-on-the-java-25-lts.md)).
+- **`mapstruct` 1.7.0.** Betas only.
+
 | Entry | Refused proposals | Reason |
 |---|---|---|
 | `mapstruct` | 1.7.0.Beta1, 1.7.0.Beta2 | Betas only. |

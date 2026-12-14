@@ -1,10 +1,10 @@
 FROM quay.io/keycloak/keycloak:26.8@sha256:b12c63c23040beff917078db3d32acfefae21383dc96362cd4b47dd7a9e3ec43 AS dist
 
-FROM eclipse-temurin:25-jre-ubi10-minimal@sha256:c45dfd851f8f65f3e5841f5113989d9e25402c6c20fa5e983396bea7feff0bdb AS jre
+FROM eclipse-temurin:25-jre-ubi10-minimal@sha256:eb54ab9fe732eadbd68a10252d959cdc5be7bf568e3cb54f89fd8d9fedcf131c AS jre
 
 FROM registry.access.redhat.com/ubi10-micro:10.3@sha256:ac15ee06158c6e68d17dafba8725ffd865d06fa7f809e3ff62d87342d16709c5 AS micro
 
-FROM registry.access.redhat.com/ubi10:10.3@sha256:ded6adfa7b51d83bb97f5584dca763f72f4a9c3aa2fb3a210f17c3195159ad07 AS rootfs
+FROM registry.access.redhat.com/ubi10:10.3@sha256:8af12a3b34033f8dc1fdfc60bbcec06f3443dcb20f38827cf788f1b16ea0d28f AS rootfs
 COPY --from=micro / /mnt/rootfs/
 # The upgrade brings the micro root to the UBI 10 repositories' current packages; the pinned digest is only
 # the starting point, so an image is as patched as its build day.
@@ -20,7 +20,7 @@ RUN set -eu; \
     echo "keycloak:x:0:root" >> /mnt/rootfs/etc/group; \
     echo "keycloak:x:1000:0:keycloak user:/opt/keycloak:/sbin/nologin" >> /mnt/rootfs/etc/passwd
 
-FROM registry.access.redhat.com/ubi10:10.3@sha256:ded6adfa7b51d83bb97f5584dca763f72f4a9c3aa2fb3a210f17c3195159ad07 AS dist-patched
+FROM registry.access.redhat.com/ubi10:10.3@sha256:8af12a3b34033f8dc1fdfc60bbcec06f3443dcb20f38827cf788f1b16ea0d28f AS dist-patched
 COPY --from=dist /opt/keycloak /opt/keycloak
 # Keycloak 26.8 ships Guava 33.6.0 (CVE-2026-102554); a fixed Guava with the same package set replaces it.
 # It keeps the shipped file name, which quarkus-application.dat indexes. The build fails once Keycloak

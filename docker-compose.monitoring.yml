@@ -20,7 +20,7 @@ services:
   prometheus:
     <<: *mon-base
     container_name: prometheus
-    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     cap_drop: [ALL]
     environment:
       GOMEMLIMIT: "900MiB"
@@ -56,7 +56,7 @@ services:
   grafana:
     <<: *mon-base
     container_name: grafana
-    image: grafana/grafana:13.3.2@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
     cap_drop: [ALL]
     environment:
       GOMEMLIMIT: "768MiB"
@@ -147,7 +147,7 @@ services:
   tempo:
     <<: *mon-base
     container_name: tempo
-    image: grafana/tempo:3.1.1@sha256:64e2fbd56d9c2b3412a4b430a58ea59e91a670b1e75f920a0c702213ad145044
+    image: grafana/tempo:3.1.2@sha256:9864b014568ad47fb5e8aab0a7b177c93fd4c0de73d80b2d7375a17cf0b0a731
     cap_drop: [ALL]
     command: ["-target=all", "-config.expand-env=true", "-config.file=/etc/tempo/tempo.yaml"]
     environment:
@@ -171,7 +171,7 @@ services:
   alloy:
     <<: *mon-base
     container_name: alloy
-    image: grafana/alloy:v1.22.0@sha256:9acc2529bc1edb7f5b2bd801dd8334ebc80c158e3a9e5526ecd7c9a273d43189
+    image: grafana/alloy:v1.22.1@sha256:74a1164f67d9ca7aa08e2d83cbe757bfcc1347376f89b90ac41ab1b668881ee9
     cap_drop: [ALL]
     group_add: ["473", "4"]
     environment:
@@ -319,7 +319,7 @@ services:
   redis-session-exporter:
     <<: *mon-base
     container_name: redis-session-exporter
-    image: oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
+    image: oliver006/redis_exporter:v1.100.0@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9
     cap_drop: [ALL]
     environment:
       GOMEMLIMIT: "24MiB"
@@ -352,7 +352,7 @@ services:
   redis-shared-exporter:
     <<: *mon-base
     container_name: redis-shared-exporter
-    image: oliver006/redis_exporter:v1.99.0@sha256:2c0cdc2452096b5af460d870e72fa6ee2ebb971780f443a616885685d2c0ebad
+    image: oliver006/redis_exporter:v1.100.0@sha256:726d1dfe7f19aba7118541081a4991e367f6e6fda012756ab3cea3a3a9852ea9
     cap_drop: [ALL]
     environment:
       GOMEMLIMIT: "24MiB"

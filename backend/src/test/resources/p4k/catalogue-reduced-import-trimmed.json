@@ -16,8 +16,8 @@
    "archiveModified": "2026-12-02T14:50:13Z",
    "archiveKey": "given",
    "encryptedEntriesUnread": 0,
-   "toolVersion": "0.5.1",
-   "exportedAt": "2026-12-13T16:11:44Z"
+   "toolVersion": "0.5.2",
+   "exportedAt": "2026-12-14T05:28:42Z"
   },
   "exportHealth": {
    "status": "complete",
@@ -13025,12 +13025,12 @@
     "kind": {
      "state": "present",
      "value": "shopfood",
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "brand": {
      "state": "absent",
      "value": null,
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "commodityExchange": {
      "state": "present",
@@ -13040,7 +13040,7 @@
     "inventory": {
      "state": "absent",
      "value": null,
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "containers": {
      "state": "present",
@@ -13076,7 +13076,7 @@
     "itemGuids": {
      "state": "absent",
      "value": null,
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     }
    },
    {
@@ -13093,7 +13093,7 @@
     "starmapObjectGuid": {
      "state": "present",
      "value": "c6535844-c615-494e-9dc1-c2d0c6e7190a",
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "system": {
      "state": "present",
@@ -13118,12 +13118,12 @@
     "kind": {
      "state": "present",
      "value": "personalweapon",
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "brand": {
      "state": "present",
      "value": "cubbyblast",
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "commodityExchange": {
      "state": "present",
@@ -14162,7 +14162,7 @@
     "starmapObjectGuid": {
      "state": "present",
      "value": "c6535844-c615-494e-9dc1-c2d0c6e7190a",
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "system": {
      "state": "present",
@@ -14187,12 +14187,12 @@
     "kind": {
      "state": "present",
      "value": "shippart",
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "brand": {
      "state": "present",
      "value": "dumpersdepot",
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "commodityExchange": {
      "state": "present",
@@ -14556,7 +14556,7 @@
     "starmapObjectGuid": {
      "state": "present",
      "value": "122e8057-831d-4517-a23b-0eb8382b90a2",
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "system": {
      "state": "present",
@@ -14581,12 +14581,12 @@
     "kind": {
      "state": "present",
      "value": "commex",
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "brand": {
      "state": "present",
      "value": "tdd",
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "commodityExchange": {
      "state": "present",
@@ -14596,7 +14596,7 @@
     "inventory": {
      "state": "invalid",
      "value": null,
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "containers": {
      "state": "present",
@@ -14642,7 +14642,7 @@
     "itemGuids": {
      "state": "invalid",
      "value": null,
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     }
    }
   ],
@@ -17469,6 +17469,11 @@
           "weaponAction": {
            "state": "present",
            "value": 3,
+           "containsEncryptedSource": false
+          },
+          "actionSourceValueOrdinal": {
+           "state": "present",
+           "value": "3772",
            "containsEncryptedSource": false
           }
          }
@@ -31228,7 +31233,12 @@
     "rows": [],
     "diagnostic": {
      "kind": "verifiedMissingContainerTargets",
-     "occurrences": 3
+     "occurrences": 3,
+     "missingContainerPaths": [
+      "Data/objectcontainers/apexsandvalakkarevent.socpak",
+      "Data/objectcontainers/pu/loc/flagship/stanton/newbab/newbab_iae_analytics.socpak",
+      "Data/objectcontainers/pu/loc/mod/munwrk/util_a/int/module/ow/entry/ow_entry_a18.socpak"
+     ]
     }
    },
    "locationInventories": {
@@ -31252,17 +31262,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "PrivateMiningAsteroid_S4_L4-002",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "604eea8b-24e4-4425-806d-922a277ff308",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31271,7 +31281,7 @@
         38056068134.811,
         -11846444.619
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31288,17 +31298,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "s3b_asd_facility_006",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "d6f1ccd9-fbfb-4086-9608-8466ef2c1c93",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31307,7 +31317,7 @@
         -22000201126.959,
         55102.039
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31324,17 +31334,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "ab_collector_gas_Stanton1",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "34ff378f-faee-47bb-b5fe-f505e665c5ca",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31343,7 +31353,7 @@
         2001161588.504,
         0.0
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31360,17 +31370,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "NewBabbage_LOC",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "5a529db7-1a4e-45b0-bdcb-a5a0c7a7fc57",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31379,7 +31389,7 @@
         37185325600.517,
         743654.685
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31396,17 +31406,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "OOC_JumpPoint_stanton_magnus",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "34ff378f-faee-47bb-b5fe-f505e665c5ca",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31415,7 +31425,7 @@
         23467602586.872,
         20198396608.0
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31432,17 +31442,17 @@
       "system": {
        "state": "present",
        "value": "pyro",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "STMGN_ResearchLab_05_RastarLE",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "bd473b11-e20d-415f-bac3-e9e8099582b2",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31451,7 +31461,7 @@
         -2387210335.247,
         -212216.799
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31468,17 +31478,17 @@
       "system": {
        "state": "present",
        "value": "nyx",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "Nyx1",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "77ed5653-bd14-4952-b904-afd79faeef60",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31487,7 +31497,7 @@
         -3749995462.199,
         0.0
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31504,17 +31514,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "OOC_Stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "absent",
        "value": null,
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31523,7 +31533,7 @@
         0.0,
         0.0
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31540,17 +31550,17 @@
       "system": {
        "state": "present",
        "value": "nyx",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "levski_all-001",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "77ed5653-bd14-4952-b904-afd79faeef60",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31559,7 +31569,7 @@
         -11490734473.54,
         -93642.551
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31576,17 +31586,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "OOC_Stanton_1_Hurston",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "34ff378f-faee-47bb-b5fe-f505e665c5ca",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31595,7 +31605,7 @@
         0.0,
         0.0
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31612,17 +31622,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "LOC_RR_S3_L1",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "0b8b226a-076f-44fb-a522-dee6b0c4be4c",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31631,7 +31641,7 @@
         -19942048185.735,
         2239765.215
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31648,17 +31658,17 @@
       "system": {
        "state": "present",
        "value": "pyro",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "jumppoint_pyro_stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "a14bec87-5801-4440-8ca8-35597487ac9a",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31667,7 +31677,7 @@
         40591998290.601,
         0.0
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31684,17 +31694,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "ObjectContainer_RestStop",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "551af60b-7727-4936-acc7-763d25d7a1de",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31703,7 +31713,7 @@
         -903464.438,
         496489.063
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31720,17 +31730,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "racing_static_st3_xgrclubtrack",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "35a9f8f5-8f80-4796-83db-7d7362baeb9a",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31739,7 +31749,7 @@
         -22152072356.313,
         -245264.0
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31756,17 +31766,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "shubin_cluster_001_sand_{B8AA34E0-BBDC-4000-A3AE-3705210EE06E}.socpak",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "e658b2b1-fae7-4945-89b8-b332f235d59b",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31775,7 +31785,7 @@
         -2610308346.968,
         221253.344
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31792,17 +31802,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "OOC_Stanton_2b_Daymar",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "c15033ab-2eb3-4d6d-b882-0cb336e67ed8",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31811,7 +31821,7 @@
         -2610158765.499,
         0.0
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31828,17 +31838,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "ObjectContainer_Lorville_City",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "551af60b-7727-4936-acc7-763d25d7a1de",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31847,7 +31857,7 @@
         -752434.616,
         572120.274
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31864,17 +31874,17 @@
       "system": {
        "state": "present",
        "value": "stanton",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "racing_static_st4c_icebreaker",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "732dedf3-9530-4972-98ab-2fcae64669db",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31883,7 +31893,7 @@
         37081321702.622,
         66610.567
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -31900,17 +31910,17 @@
       "system": {
        "state": "present",
        "value": "pyro",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "STMGN_ResearchLab_04_RastarLE",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "bd473b11-e20d-415f-bac3-e9e8099582b2",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -31919,7 +31929,7 @@
         -2387126929.586,
         -211553.669
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      }
     ]
@@ -33021,7 +33031,12 @@
     "rows": [],
     "diagnostic": {
      "kind": "verifiedMissingContainerTargets",
-     "occurrences": 3
+     "occurrences": 3,
+     "missingContainerPaths": [
+      "Data/objectcontainers/apexsandvalakkarevent.socpak",
+      "Data/objectcontainers/pu/loc/flagship/stanton/newbab/newbab_iae_analytics.socpak",
+      "Data/objectcontainers/pu/loc/mod/munwrk/util_a/int/module/ow/entry/ow_entry_a18.socpak"
+     ]
     }
    },
    "missionTitles": {
@@ -33068,13 +33083,13 @@
        "scu": {
         "state": "present",
         "value": 2.0,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        },
        "scuComplete": true,
        "gridsWithIssue": {
         "state": "present",
         "value": 0,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        },
        "unresolvedLoadout": false,
        "mounts": [
@@ -33088,7 +33103,7 @@
             0
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "present",
@@ -33100,7 +33115,7 @@
        "freight": {
         "scu": 2.0,
         "complete": true,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        }
       }
      },
@@ -33138,7 +33153,7 @@
             37
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "present",
@@ -33188,7 +33203,7 @@
             83
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "present",
@@ -33205,7 +33220,7 @@
             84
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "present",
@@ -33222,7 +33237,7 @@
             85
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "present",
@@ -33239,7 +33254,7 @@
             86
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "present",
@@ -33256,7 +33271,7 @@
             87
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "present",
@@ -33273,7 +33288,7 @@
             88
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "present",
@@ -33341,7 +33356,7 @@
             108
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33358,7 +33373,7 @@
             109
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33375,7 +33390,7 @@
             110
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33392,7 +33407,7 @@
             111
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33409,7 +33424,7 @@
             112
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33426,7 +33441,7 @@
             113
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33443,7 +33458,7 @@
             114
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33460,7 +33475,7 @@
             115
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33477,7 +33492,7 @@
             116
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33494,7 +33509,7 @@
             117
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33511,7 +33526,7 @@
             118
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33528,7 +33543,7 @@
             119
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33545,7 +33560,7 @@
             120
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33562,7 +33577,7 @@
             121
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33579,7 +33594,7 @@
             122
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33596,7 +33611,7 @@
             123
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33613,7 +33628,7 @@
             124
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "unreadable",
@@ -33911,7 +33926,59 @@
       "model": {
        "state": "present",
        "value": {
-        "type": "charge"
+        "type": "charge",
+        "values": {
+         "weaponAction": {
+          "state": "present",
+          "value": 3,
+          "containsEncryptedSource": false
+         },
+         "actionSourceValueOrdinal": {
+          "state": "present",
+          "value": "3772",
+          "containsEncryptedSource": false
+         },
+         "chargeTime": {
+          "state": "present",
+          "value": {
+           "type": "f32",
+           "finite": 3.0
+          },
+          "containsEncryptedSource": false
+         },
+         "cooldownTime": {
+          "state": "present",
+          "value": {
+           "type": "f32",
+           "finite": 0.8
+          },
+          "containsEncryptedSource": false
+         },
+         "interpolateChargeBonus": {
+          "state": "present",
+          "value": true,
+          "containsEncryptedSource": false
+         },
+         "fireOnlyOnFullCharge": {
+          "state": "present",
+          "value": false,
+          "containsEncryptedSource": false
+         },
+         "maxChargeModifier": {
+          "state": "present",
+          "value": {
+           "damageMultiplier": {
+            "state": "present",
+            "value": {
+             "type": "f32",
+             "finite": 1.2
+            },
+            "containsEncryptedSource": false
+           }
+          },
+          "containsEncryptedSource": false
+         }
+        }
        },
        "containsEncryptedSource": false
       }
@@ -33962,7 +34029,204 @@
       "model": {
        "state": "present",
        "value": {
-        "type": "burst"
+        "type": "burst",
+        "values": {
+         "shotCount": {
+          "state": "present",
+          "value": 3,
+          "containsEncryptedSource": false
+         },
+         "cooldownTime": {
+          "state": "present",
+          "value": {
+           "type": "f32",
+           "finite": 0.3
+          },
+          "containsEncryptedSource": false
+         },
+         "fireRateRpm": {
+          "state": "present",
+          "value": 900,
+          "containsEncryptedSource": false
+         },
+         "projectilesPerDischarge": {
+          "state": "present",
+          "value": 1,
+          "containsEncryptedSource": false
+         },
+         "launcherDamageMultiplier": {
+          "state": "present",
+          "value": {
+           "type": "f32",
+           "finite": 1.0
+          },
+          "containsEncryptedSource": false
+         },
+         "nominalFlightDistance": {
+          "state": "present",
+          "value": {
+           "type": "f64",
+           "finite": 1200.0
+          },
+          "containsEncryptedSource": false
+         },
+         "damage": {
+          "state": "present",
+          "value": {
+           "perProjectile": {
+            "physical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "energy": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 13.0
+             },
+             "containsEncryptedSource": false
+            },
+            "distortion": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "thermal": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "biochemical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "stun": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            }
+           },
+           "alpha": {
+            "physical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "energy": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 13.0
+             },
+             "containsEncryptedSource": false
+            },
+            "distortion": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "thermal": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "biochemical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "stun": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            }
+           },
+           "nominalDps": {
+            "physical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "energy": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 195.0
+             },
+             "containsEncryptedSource": false
+            },
+            "distortion": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "thermal": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "biochemical": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            },
+            "stun": {
+             "state": "present",
+             "value": {
+              "type": "f64",
+              "finite": 0.0
+             },
+             "containsEncryptedSource": false
+            }
+           }
+          },
+          "containsEncryptedSource": false
+         }
+        }
        },
        "containsEncryptedSource": false
       }

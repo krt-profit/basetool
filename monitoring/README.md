@@ -934,7 +934,7 @@ scripts/check-monitoring-configs.test.sh
 # with the directory elsewhere it matches nothing and promtool silently checks no rule file at all.
 docker run --rm --entrypoint promtool \
   -v "$PWD/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
-  -v "$PWD/monitoring/prometheus/alerts:/etc/prometheus/alerts:ro" prom/prometheus:v3.16.0 \
+  -v "$PWD/monitoring/prometheus/alerts:/etc/prometheus/alerts:ro" prom/prometheus:v3.17.0 \
   check config /etc/prometheus/prometheus.yml
 # Rule syntax and every alert-rule unit test use the compose image's exact digest.
 ./gradlew testPrometheusRules
@@ -965,9 +965,9 @@ done
 docker rm -f bb-lint
 
 # Alloy — format check + validate. `validate` exits 0 even on failure: read its output.
-docker run --rm -v "$PWD/monitoring/alloy:/cfg" grafana/alloy:v1.22.0 \
+docker run --rm -v "$PWD/monitoring/alloy:/cfg" grafana/alloy:v1.22.1 \
   fmt --test /cfg/config.alloy
-docker run --rm -v "$PWD/monitoring/alloy:/cfg" grafana/alloy:v1.22.0 \
+docker run --rm -v "$PWD/monitoring/alloy:/cfg" grafana/alloy:v1.22.1 \
   validate /cfg/config.alloy
 # The shipper-side masks (CI: repo-lint -> alloy-log-masking)
 python3 scripts/check-alloy-log-masking.py

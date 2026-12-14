@@ -48,7 +48,7 @@ class StarmapPlaceKindTest {
     for (P4kStarmapObjectDto object : catalogue.starmapObjects()) {
       P4kLocalisedText name = object.name();
       if (name != null && name.en() != null) {
-        types.putIfAbsent(name.en(), object.type());
+        types.putIfAbsent(name.en(), object.type().value());
       }
     }
     return types;
