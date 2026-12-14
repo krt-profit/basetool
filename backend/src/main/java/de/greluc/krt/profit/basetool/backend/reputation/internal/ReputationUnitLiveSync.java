@@ -23,15 +23,16 @@ import de.greluc.krt.profit.basetool.backend.identity.api.events.AccountErasedEv
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.events.OrgUnitMembershipChangedEvent;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * Tells the open unit reputation overviews that standings changed (REQ-REP-007): one frame to the
- * all-units room after the commit, never for a rolled-back write. Each viewer re-reads its own
- * scoped view, so the frame names no unit.
+ * Tells the open unit reputation overviews that standings or a unit's members changed (REQ-REP-007,
+ * REQ-ORG-033): one frame to the all-units room after the commit, never for a rolled-back write.
+ * Each viewer re-reads its own scoped view, so the frame names no unit.
  */
 @Component
 @RequiredArgsConstructor
@@ -51,6 +52,12 @@ public class ReputationUnitLiveSync {
   /** Announces an erased account, whose standings the deletion removed with it. */
   @EventListener(AccountErasedEvent.class)
   public void onAccountErased() {
+    standingsChanged();
+  }
+
+  /** Announces a member who joined or left an org unit, which changes whose standings it lists. */
+  @EventListener(OrgUnitMembershipChangedEvent.class)
+  public void onMembershipChanged() {
     standingsChanged();
   }
 }

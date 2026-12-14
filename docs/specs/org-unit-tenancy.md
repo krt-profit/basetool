@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-13.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-14.
 > **Owner area:** ORG · **Related:** [`security-and-access.md`](security-and-access.md) · issues #214, #340–#344, #500
 
 # Multi-org-unit tenancy & scope (CRITICAL)
@@ -1274,6 +1274,29 @@ detail gates, create-time stamping, role powers and the oversight reach (ADR-037
 `static/js/kernel/org-unit-context-sync.js` · **ADR:** ADR-0374, ADR-0329 · **Related:**
 REQ-ORG-002, REQ-ORG-008, REQ-ORG-017, REQ-ORG-024, REQ-ORG-031, REQ-SEC-005, REQ-SEC-015,
 REQ-SEC-065, REQ-INV-027, REQ-SUP-003, REQ-PUR-023, REQ-UI-026, REQ-FE-001
+
+### REQ-ORG-033 — Joining and leaving an org unit is announced
+
+Every membership row that is inserted or deleted publishes
+`orgunit.api.events.OrgUnitMembershipChangedEvent`, which names the account and the unit. The event
+goes out inside the writing transaction, whatever wrote the row: an admin's or a leader's
+membership edit, the Staffel reconciliation or a seat change. `OrgUnitMembershipListener` publishes
+it from the row's lifecycle.
+
+- An update of a row's flags or rank keeps the member in the unit and publishes nothing.
+- A consumer that answers with a live-sync frame sends it after the commit, so a rolled-back write
+  announces nothing.
+- The account merge moves rows by SQL and the account erasure deletes them, so neither goes through
+  the listener. The consumers announce both through their own paths (REQ-DATA-048).
+- The reputation unit room (REQ-REP-007) consumes the event.
+
+**Acceptance:** inserting a membership publishes one event naming the account and the unit, and so
+does deleting one. Changing a membership's flags publishes none. A committed join or leave sends
+the reputation unit room one frame. A rolled-back join sends none.
+
+**Enforced by:** `OrgUnitMembershipListenerTest`, `ReputationUnitMembershipLiveSyncIntegrationTest` ·
+**Code:** `orgunit.api.OrgUnitMembershipListener`, `orgunit.api.events.OrgUnitMembershipChangedEvent`,
+`reputation.internal.ReputationUnitLiveSync` · **Related:** REQ-REP-007, REQ-ORG-017, REQ-FE-001
 
 ### JobOrder hierarchy foundation
 

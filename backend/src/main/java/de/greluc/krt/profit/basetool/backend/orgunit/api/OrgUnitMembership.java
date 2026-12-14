@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EntityListeners;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
@@ -49,9 +50,11 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Carries the per-link state that decides what the user may do in the org unit: the capability
  * flags, the {@link #role} rank, the Kommandogruppe and {@code joined_at}. The {@link #kind} column
- * mirrors {@code org_unit.kind} via a database trigger and is read-only here.
+ * mirrors {@code org_unit.kind} via a database trigger and is read-only here. Each inserted or
+ * deleted row is announced by {@link OrgUnitMembershipListener} (REQ-ORG-033).
  */
 @Entity
+@EntityListeners(OrgUnitMembershipListener.class)
 @Table(name = "org_unit_membership")
 @Getter
 @Setter
