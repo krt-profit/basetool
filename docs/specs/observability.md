@@ -3341,6 +3341,15 @@ monitoring plane therefore **asserts** that posture continuously from where a cl
   probe naming one type would assert content negotiation rather than reachability. The probe
   declares itself with `X-Basetool-Probe: public-surface` so the frontend's request cache does not
   mint a Redis session per hit, for the same reason as the members-only probe.
+- **Discord login denial page** (REQ-SEC-016, ADR-0030 amendment 1) — the
+  `blackbox-public-login-notice` job probes the provider JAR's public notice page
+  `/auth/realms/basetool/basetool-notice/discord-membership-denied` with `http_login_notice_403`:
+  exactly `403`, redirects not followed, and the German denial text in the body.
+  `KeycloakLoginNoticeBroken` (warning, 15 min) fires when it fails while the discovery document
+  answers, so a Keycloak outage pages once, as `BlackboxProbeFailed`. The page is the only place a
+  person refused by the membership gate learns why; a provider JAR without the resource answers
+  `404` and a theme without the message renders a generic error, and neither shows up anywhere
+  else, because a denied sign-in is an expected outcome.
 - **HSTS** — the `blackbox-hsts` job asserts `Strict-Transport-Security` on the **first**
   response of `https://profit-base.online` (app-side HSTS, security-audit finding H-9);
   `EdgeHstsHeaderMissing` (warning, `job="blackbox-hsts"`). The grafana and ingest vhosts are not
@@ -3411,13 +3420,14 @@ The posture jobs are separate from the `blackbox-http` liveness job; `BlackboxPr
 scoped to liveness, and every posture alert carries an `and on()` guard on the main-page probe so
 a full edge outage pages once (liveness), not once per posture assertion.
 
-**The identity probe targets are gated in CI, because `prometheus.yml` cannot be derived.** Four
-targets name the identity base — the OIDC discovery document (`blackbox-http` and its IPv6 twin) and
-Keycloak's `/auth/health` and `/auth/metrics` management-surface denies. Since ADR-0167 the app stack
+**The identity probe targets are gated in CI, because `prometheus.yml` cannot be derived.** Five
+targets name the identity base — the OIDC discovery document (`blackbox-http` and its IPv6 twin), the
+Discord login denial page and Keycloak's `/auth/health` and `/auth/metrics` management-surface
+denies. Since ADR-0167 the app stack
 and Grafana both compose that base from `BASETOOL_KEYCLOAK_HOSTNAME`, but this file is static: nothing
 interpolates it, so a domain move never reaches it on its own. `scripts/check-keycloak-issuer.py`
 therefore compares instead, in **both** directions — no target under the identity path may sit on
-another base, **and** all three required probes must still be present. The second half is not
+another base, **and** all four required probes must still be present. The second half is not
 redundant: a probe relocated to another host *and* another path shape
 (`https://keycloak.example/health`) leaves the scan entirely, so a one-directional check would report
 success over a shrinking list. An uncovered probe is indistinguishable from a passing one, which is
@@ -3468,7 +3478,7 @@ DNS-only regression is invisible to the IPv4 liveness job.
 job carries its own `scrape_timeout: 15s` (> the 10s module timeout, well under the 30s interval), and
 the generic `TargetDown` alert is scoped to
 `up{job!~"blackbox-(http|edge|force|members|public|hsts|internal|dns|app|api).*"} == 0` — excluding
-all 18 `/probe` jobs while keeping the `blackbox-exporter` self-scrape and every non-probe target in
+all 19 `/probe` jobs while keeping the `blackbox-exporter` self-scrape and every non-probe target in
 scope. A new probe job whose name matches none of those prefixes must widen the regex in the same
 change, or its scrape-timeout artifacts page as `TargetDown`. On a `/probe` job `up==0` is a **scrape-timeout artifact**, not a
 target-down signal: the module timeout previously equalled the global `scrape_timeout` (both 10s), so a
@@ -3512,6 +3522,9 @@ off the probe jobs removes only the false page, not any real signal. (2026-07-12
   accepts a connection on the public address, or when a live edge hostname answers `/api/v1/**` with
   a `2xx` or with the backend's own problem document — and aborts instead of passing when the runner
   cannot resolve the apex or reach port `443`.
+- [ ] `KeycloakLoginNoticeBroken` fires when the Discord login denial page stops answering `403`
+  with its text for 15 minutes while the discovery document answers, and stays silent during a
+  Keycloak outage (`keycloak_login_notice_alert_test.yml`).
 - [ ] `TargetDown` does **not** fire for any blackbox `/probe` job whose `up==0` (scrape-timeout
   artifact), but still fires for the `blackbox-exporter` self-scrape and every non-probe job
   (`targetdown_probe_scope_test.yml`).
@@ -3521,15 +3534,17 @@ off the probe jobs removes only the false page, not any real signal. (2026-07-12
 
 **Enforced by:** `monitoring/blackbox/blackbox.yml` (`http_deny_404` / `http_force_ssl_redirect` /
 `http_2xx_hsts`; `https_public_h2_tls13` / `https_public_h1_tls12` / `https_public_tls_legacy`; the `http_2xx_ipv6` / `http_2xx_or_401_ipv6` / `dns_apex_a` / `dns_apex_aaaa`
-reachability modules; the inverted `dns_api_absent` / `dns_api_absent_aaaa`) · `monitoring/prometheus/prometheus.yml` (the three posture jobs; `blackbox-edge-h2` /
+reachability modules; the inverted `dns_api_absent` / `dns_api_absent_aaaa`; `http_login_notice_403`) · `monitoring/prometheus/prometheus.yml` (the three posture jobs; `blackbox-public-login-notice`; `blackbox-edge-h2` /
 `blackbox-edge-h1-tls12` / `blackbox-edge-tls-legacy`; the
 `blackbox-http-ipv6` / `blackbox-http-auth-ipv6` / `blackbox-dns-a` / `blackbox-dns-aaaa`
 reachability jobs; `blackbox-api-absent` / `blackbox-api-absent-aaaa`; the per-`/probe`-job `scrape_timeout: 15s`) · `monitoring/prometheus/alerts/infrastructure.yml`
 (`EdgeActuatorDenyBroken`, `EdgeForceSslRedirectBroken`, `EdgeHstsHeaderMissing`, `EdgeIpv6Unreachable`,
-`EdgeClientProtocolRefused`, `EdgeLegacyTlsAccepted`, `DnsResolutionFailed`, `PublicApiHostResolvesAgain`, scoped `BlackboxProbeFailed`, and the
+`EdgeClientProtocolRefused`, `EdgeLegacyTlsAccepted`, `DnsResolutionFailed`, `PublicApiHostResolvesAgain`, `KeycloakLoginNoticeBroken`, scoped `BlackboxProbeFailed`, and the
 `TargetDown` regex that excludes the
 `/probe` jobs) · `monitoring/prometheus/tests/targetdown_probe_scope_test.yml` and
-`public_api_host_resolves_again_test.yml`, `edge_protocols_test.yml` (promtool unit tests) ·
+`public_api_host_resolves_again_test.yml`, `edge_protocols_test.yml`,
+`keycloak_login_notice_alert_test.yml` (promtool unit tests) · `scripts/check-keycloak-issuer.py`
+(the required identity probes) ·
 `monitoring/loki/rules/fake/basetool-log-alerts.yml` (`EdgePostQuantumKeyExchangeAbsent`) and
 `scripts/check-loki-rule-signatures.py` · `monitoring/grafana/dashboards/08-edge.json` ·
 `scripts/check-edge-nginx.sh` (the group at the end of the access line) ·

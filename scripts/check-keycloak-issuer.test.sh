@@ -221,6 +221,14 @@ rm -rf "$FIXTURE"
 
 FIXTURE="$(new_fixture)"
 rewrite_or_die "${FIXTURE}/monitoring/prometheus/prometheus.yml" \
+  '\|/basetool-notice/discord-membership-denied|d' \
+  "login-notice probe removed"
+run_checker "$FIXTURE" --only prometheus-targets
+expect_failure "a dropped login-notice probe is reported" "discord-membership-denied is not probed"
+rm -rf "$FIXTURE"
+
+FIXTURE="$(new_fixture)"
+rewrite_or_die "${FIXTURE}/monitoring/prometheus/prometheus.yml" \
   's|- https://profit-base.online/robots.txt|- https://profit-base.online/authors|' \
   "an /authors route added beside the identity targets"
 run_checker "$FIXTURE" --only prometheus-targets

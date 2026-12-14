@@ -21,9 +21,8 @@ package de.greluc.krt.profit.basetool.keycloak.spi.gate;
 
 import de.greluc.krt.profit.basetool.keycloak.spi.discord.DiscordGuildNicknameReader;
 import de.greluc.krt.profit.basetool.keycloak.spi.discord.DiscordHttp;
+import de.greluc.krt.profit.basetool.keycloak.spi.notice.LoginNotice;
 import jakarta.ws.rs.core.Response;
-import jakarta.ws.rs.core.UriBuilder;
-import java.net.URI;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.jbosslog.JBossLog;
@@ -37,15 +36,11 @@ import org.keycloak.authentication.authenticators.broker.AbstractIdpAuthenticato
 import org.keycloak.authentication.authenticators.broker.util.SerializedBrokeredIdentityContext;
 import org.keycloak.broker.oidc.AbstractOAuth2IdentityProvider;
 import org.keycloak.broker.provider.BrokeredIdentityContext;
-import org.keycloak.forms.login.MessageType;
-import org.keycloak.forms.login.freemarker.DetachedInfoStateChecker;
-import org.keycloak.forms.login.freemarker.DetachedInfoStateCookie;
 import org.keycloak.models.AuthenticatorConfigModel;
 import org.keycloak.models.ClientModel;
 import org.keycloak.models.KeycloakSession;
 import org.keycloak.models.RealmModel;
 import org.keycloak.models.UserModel;
-import org.keycloak.services.Urls;
 import org.keycloak.sessions.AuthenticationSessionModel;
 
 /**
@@ -54,32 +49,21 @@ import org.keycloak.sessions.AuthenticationSessionModel;
  *
  * <ol>
  *   <li>Membership gate (REQ-SEC-016), fail-closed via {@link DiscordMembershipChecker}: a denial
- *       renders {@code discordMembershipDenied} and ends with {@link
+ *       shows {@link LoginNotice#DISCORD_MEMBERSHIP_DENIED} and ends with {@link
  *       AuthenticationFlowError#ACCESS_DENIED}.
  *   <li>Account-existence gate (REQ-SEC-022), fail-open via {@link BackendAccountChecker}: a
- *       confident match renders {@code discordAccountAlreadyExists}; skipped when unconfigured,
- *       uncertain or while an existing account is linking Discord.
+ *       confident match shows {@link LoginNotice#DISCORD_ACCOUNT_EXISTS}; skipped when
+ *       unconfigured, uncertain or while an existing account is linking Discord.
  * </ol>
  *
- * <p>Every denial drops the brokered Discord context, so a retry in the same browser starts over.
+ * <p>Every denial drops the brokered Discord context, so a retry in the same browser starts over,
+ * and redirects the browser to the notice page, which needs no cookie.
  *
  * <p>Logs only the coarse decision, never tokens, names, e-mails or Discord ids.
  */
 @JBossLog
 @RequiredArgsConstructor
 public class DiscordGuildRoleGateAuthenticator implements Authenticator {
-
-  /**
-   * Login-theme message key for the membership denial page. Add a localized entry to the krt-theme
-   * login messages; an absent key renders as the key itself (still a hard denial).
-   */
-  static final String ERROR_MESSAGE_KEY = "discordMembershipDenied";
-
-  /**
-   * Login-theme message key for the "account already exists, link it instead" denial page
-   * (REQ-SEC-022). Localized in the krt-theme login messages alongside {@link #ERROR_MESSAGE_KEY}.
-   */
-  static final String ACCOUNT_EXISTS_MESSAGE_KEY = "discordAccountAlreadyExists";
 
   /** Environment variable holding the HTTPS URL of the backend account-existence endpoint. */
   static final String BACKEND_PRECHECK_URL_ENV = "KRT_BACKEND_PRECHECK_URL";
@@ -115,21 +99,21 @@ public class DiscordGuildRoleGateAuthenticator implements Authenticator {
     if (guildId == null || roleId == null) {
       log.error(
           "Discord guild/role gate is misconfigured (missing guildId/roleId); failing closed.");
-      deny(context, ERROR_MESSAGE_KEY);
+      deny(context, LoginNotice.DISCORD_MEMBERSHIP_DENIED);
       return;
     }
     if (!DiscordHttp.isDiscordApi(apiBaseUrl)) {
       log.error(
           "Discord guild/role gate is misconfigured (apiBaseUrl is not https://discord.com);"
               + " failing closed without sending the user's token.");
-      deny(context, ERROR_MESSAGE_KEY);
+      deny(context, LoginNotice.DISCORD_MEMBERSHIP_DENIED);
       return;
     }
 
     Brokered brokered = brokered(context);
     if (brokered == null || brokered.accessToken() == null) {
       log.warn("No federated Discord access token on the auth session; failing closed.");
-      deny(context, ERROR_MESSAGE_KEY);
+      deny(context, LoginNotice.DISCORD_MEMBERSHIP_DENIED);
       return;
     }
 
@@ -137,7 +121,7 @@ public class DiscordGuildRoleGateAuthenticator implements Authenticator {
         checker.lookup(apiBaseUrl, guildId, roleId, brokered.accessToken());
     if (lookup.result() != DiscordMembershipChecker.Result.ALLOWED) {
       log.infof("Discord membership gate denied login (reason=%s).", lookup.result());
-      deny(context, ERROR_MESSAGE_KEY);
+      deny(context, LoginNotice.DISCORD_MEMBERSHIP_DENIED);
       return;
     }
 
@@ -145,7 +129,7 @@ public class DiscordGuildRoleGateAuthenticator implements Authenticator {
       log.info(
           "Discord first-login denied: a Basetool account already exists for this identity; "
               + "directing the user to link instead.");
-      deny(context, ACCOUNT_EXISTS_MESSAGE_KEY);
+      deny(context, LoginNotice.DISCORD_ACCOUNT_EXISTS);
       return;
     }
 
@@ -183,37 +167,26 @@ public class DiscordGuildRoleGateAuthenticator implements Authenticator {
   }
 
   /**
-   * Clears the broker context and sends the browser to Keycloak's refreshable denial page.
+   * Clears the broker context and redirects the browser to the notice page, which renders without
+   * any cookie and survives a reload.
    *
    * @param context the current first-broker-login execution
-   * @param messageKey the localized reason shown on the forbidden page
+   * @param notice the denial the page shows
    */
-  private void deny(@NotNull AuthenticationFlowContext context, @NotNull String messageKey) {
+  private void deny(@NotNull AuthenticationFlowContext context, @NotNull LoginNotice notice) {
     AuthenticationSessionModel authSession = context.getAuthenticationSession();
-    if (authSession == null) {
-      context.failure(
-          AuthenticationFlowError.ACCESS_DENIED,
-          context.form().setError(messageKey).createErrorPage(Response.Status.FORBIDDEN));
-      return;
+    String clientId = null;
+    if (authSession != null) {
+      authSession.removeAuthNote(AbstractIdpAuthenticator.BROKERED_CONTEXT_NOTE);
+      ClientModel client = authSession.getClient();
+      clientId = client == null ? null : client.getClientId();
     }
-
-    authSession.removeAuthNote(AbstractIdpAuthenticator.BROKERED_CONTEXT_NOTE);
-    RealmModel realm = context.getRealm();
-    ClientModel client = authSession.getClient();
-    DetachedInfoStateCookie notice =
-        new DetachedInfoStateChecker(context.getSession(), realm)
-            .generateAndSetCookie(
-                messageKey,
-                MessageType.ERROR.name(),
-                Response.Status.FORBIDDEN.getStatusCode(),
-                client == null ? null : client.getId(),
-                null);
-    URI location =
-        UriBuilder.fromUri(
-                Urls.loginActionsDetachedInfo(context.getUriInfo().getBaseUri(), realm.getName()))
-            .queryParam(DetachedInfoStateChecker.STATE_CHECKER_PARAM, notice.getRenderedUrlState())
-            .build();
-    context.failure(AuthenticationFlowError.ACCESS_DENIED, Response.seeOther(location).build());
+    context.failure(
+        AuthenticationFlowError.ACCESS_DENIED,
+        Response.seeOther(
+                notice.location(
+                    context.getUriInfo().getBaseUri(), context.getRealm().getName(), clientId))
+            .build());
   }
 
   private @NotNull Map<String, String> config(@NotNull AuthenticationFlowContext context) {

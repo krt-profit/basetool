@@ -248,8 +248,10 @@ ambiguity (5xx / timeout / malformed / rate-limited), distinct from a clean 404 
 - A Discord account **in** das-kartell **with** KRT-Mitglied → federation completes, lands the user
   PENDING (admin approval required, T1.3), and writes `discord_user_id`.
 - A Discord account **not** in the guild, or **without** KRT-Mitglied → login denied, no session.
-  The gate records the expected membership denial at INFO. Refresh the displayed page immediately:
-  it should show the same localized HTTP 403. After granting the role, start a new Discord login.
+  The gate records the expected membership denial at INFO and redirects the browser to
+  `/auth/realms/basetool/basetool-notice/discord-membership-denied?client_id=<client>`, which shows
+  the localized HTTP 403 with *"Zurück zur Applikation"*. Refresh it: it shows the same page, at any
+  time later too. After granting the role, start a new Discord login.
 - If the optional nickname capture (§3d) is configured, the admin approval queue shows the user's
   das-kartell server nickname; otherwise that column stays blank (the login is unaffected either way).
 - Keycloak/SPI logs contain **no** Discord ids, tokens or profile payloads.
@@ -292,8 +294,10 @@ if `basetool-frontend` has a `baseUrl` — the realm provisioner sets it (ADR-02
 Stops a member who already has a Basetool account from creating a duplicate by signing in with
 Discord: a brand-new Discord first-login whose Discord username, per-guild server nickname, or e-mail
 already matches an existing account is denied with a localized "link your existing account instead"
-page (`discordAccountAlreadyExists`). It is the **second stage** of the same first-login gate (after
-the guild/role gate), runs only at first-broker-login, and is **fail-open** — leave it unconfigured
+page (`discordAccountAlreadyExists`, served at
+`/auth/realms/basetool/basetool-notice/discord-account-exists`). It is the **second stage** of the
+same first-login gate (after the guild/role gate), runs only at first-broker-login, and is
+**fail-open** — leave it unconfigured
 and nothing changes. It is **HTTPS only**; certificate validation is never disabled.
 
 ### 7.1 Shared secret (both services)
