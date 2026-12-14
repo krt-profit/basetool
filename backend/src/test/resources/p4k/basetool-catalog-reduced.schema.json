@@ -155,6 +155,18 @@
         "kind": {
           "const": "verifiedMissingContainerTargets"
         },
+        "missingContainerPaths": {
+          "description": "Original relative Archive paths in byte order, one per missing occurrence including repeats.",
+          "items": {
+            "minLength": 1,
+            "not": {
+              "pattern": "[\\u0000-\\u001f\\u007f-\\u009f:*?<>|]|(?:^|[/\\\\])\\.{0,2}(?:$|[/\\\\])"
+            },
+            "type": "string"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
         "occurrences": {
           "minimum": 1,
           "type": "integer"
@@ -202,6 +214,2246 @@
       ],
       "type": "object"
     },
+    "BasetoolModeInputs": {
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "charge"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "values": {
+                "allOf": [
+                  {
+                    "properties": {
+                      "actionSourceValueOrdinal": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "else": {
+                              "properties": {
+                                "value": {
+                                  "type": "null"
+                                }
+                              }
+                            },
+                            "if": {
+                              "properties": {
+                                "state": {
+                                  "const": "present"
+                                }
+                              }
+                            },
+                            "properties": {
+                              "containsEncryptedSource": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "$ref": "#/$defs/SourceValueState"
+                              },
+                              "value": true
+                            },
+                            "required": [
+                              "state",
+                              "value",
+                              "containsEncryptedSource"
+                            ],
+                            "then": {
+                              "properties": {
+                                "value": {
+                                  "$ref": "#/$defs/DecimalU64"
+                                }
+                              }
+                            },
+                            "type": "object"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "weaponAction": {
+                        "additionalProperties": false,
+                        "else": {
+                          "properties": {
+                            "value": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "if": {
+                          "properties": {
+                            "state": {
+                              "const": "present"
+                            }
+                          }
+                        },
+                        "properties": {
+                          "containsEncryptedSource": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "$ref": "#/$defs/SourceValueState"
+                          },
+                          "value": true
+                        },
+                        "required": [
+                          "state",
+                          "value",
+                          "containsEncryptedSource"
+                        ],
+                        "then": {
+                          "properties": {
+                            "value": {
+                              "maximum": 4294967295,
+                              "minimum": 0,
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "type": "object"
+                      }
+                    },
+                    "required": [
+                      "weaponAction",
+                      "actionSourceValueOrdinal"
+                    ],
+                    "type": "object"
+                  }
+                ],
+                "properties": {
+                  "chargeTime": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "else": {
+                            "not": {
+                              "required": [
+                                "nonFinite"
+                              ]
+                            }
+                          },
+                          "if": {
+                            "properties": {
+                              "finite": {
+                                "type": "null"
+                              }
+                            }
+                          },
+                          "properties": {
+                            "finite": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "nonFinite": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "f32"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "finite"
+                          ],
+                          "then": {
+                            "required": [
+                              "nonFinite"
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "cooldownTime": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "else": {
+                            "not": {
+                              "required": [
+                                "nonFinite"
+                              ]
+                            }
+                          },
+                          "if": {
+                            "properties": {
+                              "finite": {
+                                "type": "null"
+                              }
+                            }
+                          },
+                          "properties": {
+                            "finite": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "nonFinite": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "f32"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "finite"
+                          ],
+                          "then": {
+                            "required": [
+                              "nonFinite"
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "fireOnlyOnFullCharge": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "interpolateChargeBonus": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "type": "boolean"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "maxChargeModifier": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "properties": {
+                            "damageMultiplier": {
+                              "additionalProperties": false,
+                              "else": {
+                                "properties": {
+                                  "value": {
+                                    "type": "null"
+                                  }
+                                }
+                              },
+                              "if": {
+                                "properties": {
+                                  "state": {
+                                    "const": "present"
+                                  }
+                                }
+                              },
+                              "properties": {
+                                "containsEncryptedSource": {
+                                  "type": [
+                                    "boolean",
+                                    "null"
+                                  ]
+                                },
+                                "state": {
+                                  "$ref": "#/$defs/SourceValueState"
+                                },
+                                "value": true
+                              },
+                              "required": [
+                                "state",
+                                "value",
+                                "containsEncryptedSource"
+                              ],
+                              "then": {
+                                "properties": {
+                                  "value": {
+                                    "else": {
+                                      "not": {
+                                        "required": [
+                                          "nonFinite"
+                                        ]
+                                      }
+                                    },
+                                    "if": {
+                                      "properties": {
+                                        "finite": {
+                                          "type": "null"
+                                        }
+                                      }
+                                    },
+                                    "properties": {
+                                      "finite": {
+                                        "type": [
+                                          "number",
+                                          "null"
+                                        ]
+                                      },
+                                      "nonFinite": {
+                                        "type": "string"
+                                      },
+                                      "type": {
+                                        "const": "f32"
+                                      }
+                                    },
+                                    "required": [
+                                      "type",
+                                      "finite"
+                                    ],
+                                    "then": {
+                                      "required": [
+                                        "nonFinite"
+                                      ]
+                                    },
+                                    "type": "object"
+                                  }
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "damageMultiplier"
+                          ],
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "chargeTime",
+                  "cooldownTime",
+                  "interpolateChargeBonus",
+                  "fireOnlyOnFullCharge",
+                  "maxChargeModifier"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "conditional"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "values": {
+                "properties": {
+                  "conditionalWeaponActions": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "items": {
+                            "additionalProperties": false,
+                            "else": {
+                              "properties": {
+                                "value": {
+                                  "type": "null"
+                                }
+                              }
+                            },
+                            "if": {
+                              "properties": {
+                                "state": {
+                                  "const": "present"
+                                }
+                              }
+                            },
+                            "properties": {
+                              "containsEncryptedSource": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "state": {
+                                "$ref": "#/$defs/SourceValueState"
+                              },
+                              "value": true
+                            },
+                            "required": [
+                              "state",
+                              "value",
+                              "containsEncryptedSource"
+                            ],
+                            "then": {
+                              "properties": {
+                                "value": {
+                                  "properties": {
+                                    "actionSourceValueOrdinal": {
+                                      "anyOf": [
+                                        {
+                                          "additionalProperties": false,
+                                          "else": {
+                                            "properties": {
+                                              "value": {
+                                                "type": "null"
+                                              }
+                                            }
+                                          },
+                                          "if": {
+                                            "properties": {
+                                              "state": {
+                                                "const": "present"
+                                              }
+                                            }
+                                          },
+                                          "properties": {
+                                            "containsEncryptedSource": {
+                                              "type": [
+                                                "boolean",
+                                                "null"
+                                              ]
+                                            },
+                                            "state": {
+                                              "$ref": "#/$defs/SourceValueState"
+                                            },
+                                            "value": true
+                                          },
+                                          "required": [
+                                            "state",
+                                            "value",
+                                            "containsEncryptedSource"
+                                          ],
+                                          "then": {
+                                            "properties": {
+                                              "value": {
+                                                "$ref": "#/$defs/DecimalU64"
+                                              }
+                                            }
+                                          },
+                                          "type": "object"
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
+                                    },
+                                    "weaponAction": {
+                                      "additionalProperties": false,
+                                      "else": {
+                                        "properties": {
+                                          "value": {
+                                            "type": "null"
+                                          }
+                                        }
+                                      },
+                                      "if": {
+                                        "properties": {
+                                          "state": {
+                                            "const": "present"
+                                          }
+                                        }
+                                      },
+                                      "properties": {
+                                        "containsEncryptedSource": {
+                                          "type": [
+                                            "boolean",
+                                            "null"
+                                          ]
+                                        },
+                                        "state": {
+                                          "$ref": "#/$defs/SourceValueState"
+                                        },
+                                        "value": true
+                                      },
+                                      "required": [
+                                        "state",
+                                        "value",
+                                        "containsEncryptedSource"
+                                      ],
+                                      "then": {
+                                        "properties": {
+                                          "value": {
+                                            "maximum": 4294967295,
+                                            "minimum": 0,
+                                            "type": "integer"
+                                          }
+                                        }
+                                      },
+                                      "type": "object"
+                                    }
+                                  },
+                                  "required": [
+                                    "weaponAction",
+                                    "actionSourceValueOrdinal"
+                                  ],
+                                  "type": "object"
+                                }
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "type": "array"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "defaultActionSourceValueOrdinal": {
+                    "anyOf": [
+                      {
+                        "additionalProperties": false,
+                        "else": {
+                          "properties": {
+                            "value": {
+                              "type": "null"
+                            }
+                          }
+                        },
+                        "if": {
+                          "properties": {
+                            "state": {
+                              "const": "present"
+                            }
+                          }
+                        },
+                        "properties": {
+                          "containsEncryptedSource": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "$ref": "#/$defs/SourceValueState"
+                          },
+                          "value": true
+                        },
+                        "required": [
+                          "state",
+                          "value",
+                          "containsEncryptedSource"
+                        ],
+                        "then": {
+                          "properties": {
+                            "value": {
+                              "$ref": "#/$defs/DecimalU64"
+                            }
+                          }
+                        },
+                        "type": "object"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "defaultWeaponAction": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "maximum": 4294967295,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "conditionalWeaponActions",
+                  "defaultWeaponAction",
+                  "defaultActionSourceValueOrdinal"
+                ],
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "const": "burst"
+              }
+            },
+            "required": [
+              "type"
+            ],
+            "type": "object"
+          },
+          "then": {
+            "properties": {
+              "values": {
+                "else": {
+                  "properties": {
+                    "launcherDamageMultiplier": {
+                      "additionalProperties": false,
+                      "else": {
+                        "properties": {
+                          "value": {
+                            "type": "null"
+                          }
+                        }
+                      },
+                      "if": {
+                        "properties": {
+                          "state": {
+                            "const": "present"
+                          }
+                        }
+                      },
+                      "properties": {
+                        "containsEncryptedSource": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "$ref": "#/$defs/SourceValueState"
+                        },
+                        "value": true
+                      },
+                      "required": [
+                        "state",
+                        "value",
+                        "containsEncryptedSource"
+                      ],
+                      "then": {
+                        "properties": {
+                          "value": {
+                            "else": {
+                              "not": {
+                                "required": [
+                                  "nonFinite"
+                                ]
+                              }
+                            },
+                            "if": {
+                              "properties": {
+                                "finite": {
+                                  "type": "null"
+                                }
+                              }
+                            },
+                            "properties": {
+                              "finite": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "nonFinite": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "const": "f32"
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "finite"
+                            ],
+                            "then": {
+                              "required": [
+                                "nonFinite"
+                              ]
+                            },
+                            "type": "object"
+                          }
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "projectilesPerDischarge": {
+                      "additionalProperties": false,
+                      "else": {
+                        "properties": {
+                          "value": {
+                            "type": "null"
+                          }
+                        }
+                      },
+                      "if": {
+                        "properties": {
+                          "state": {
+                            "const": "present"
+                          }
+                        }
+                      },
+                      "properties": {
+                        "containsEncryptedSource": {
+                          "type": [
+                            "boolean",
+                            "null"
+                          ]
+                        },
+                        "state": {
+                          "$ref": "#/$defs/SourceValueState"
+                        },
+                        "value": true
+                      },
+                      "required": [
+                        "state",
+                        "value",
+                        "containsEncryptedSource"
+                      ],
+                      "then": {
+                        "properties": {
+                          "value": {
+                            "maximum": 2147483647,
+                            "minimum": -2147483648,
+                            "type": "integer"
+                          }
+                        }
+                      },
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "nominalFlightDistance",
+                    "damage"
+                  ]
+                },
+                "if": {
+                  "required": [
+                    "projectileOutcome"
+                  ]
+                },
+                "properties": {
+                  "cooldownTime": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "else": {
+                            "not": {
+                              "required": [
+                                "nonFinite"
+                              ]
+                            }
+                          },
+                          "if": {
+                            "properties": {
+                              "finite": {
+                                "type": "null"
+                              }
+                            }
+                          },
+                          "properties": {
+                            "finite": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "nonFinite": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "f32"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "finite"
+                          ],
+                          "then": {
+                            "required": [
+                              "nonFinite"
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "damage": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "properties": {
+                            "alpha": {
+                              "additionalProperties": {
+                                "additionalProperties": false,
+                                "else": {
+                                  "properties": {
+                                    "value": {
+                                      "type": "null"
+                                    }
+                                  }
+                                },
+                                "if": {
+                                  "properties": {
+                                    "state": {
+                                      "const": "present"
+                                    }
+                                  }
+                                },
+                                "properties": {
+                                  "containsEncryptedSource": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "state": {
+                                    "$ref": "#/$defs/SourceValueState"
+                                  },
+                                  "value": true
+                                },
+                                "required": [
+                                  "state",
+                                  "value",
+                                  "containsEncryptedSource"
+                                ],
+                                "then": {
+                                  "properties": {
+                                    "value": {
+                                      "else": {
+                                        "not": {
+                                          "required": [
+                                            "nonFinite"
+                                          ]
+                                        }
+                                      },
+                                      "if": {
+                                        "properties": {
+                                          "finite": {
+                                            "type": "null"
+                                          }
+                                        }
+                                      },
+                                      "properties": {
+                                        "finite": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "nonFinite": {
+                                          "type": "string"
+                                        },
+                                        "type": {
+                                          "const": "f64"
+                                        }
+                                      },
+                                      "required": [
+                                        "type",
+                                        "finite"
+                                      ],
+                                      "then": {
+                                        "required": [
+                                          "nonFinite"
+                                        ]
+                                      },
+                                      "type": "object"
+                                    }
+                                  }
+                                },
+                                "type": "object"
+                              },
+                              "type": "object"
+                            },
+                            "nominalDps": {
+                              "additionalProperties": {
+                                "additionalProperties": false,
+                                "else": {
+                                  "properties": {
+                                    "value": {
+                                      "type": "null"
+                                    }
+                                  }
+                                },
+                                "if": {
+                                  "properties": {
+                                    "state": {
+                                      "const": "present"
+                                    }
+                                  }
+                                },
+                                "properties": {
+                                  "containsEncryptedSource": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "state": {
+                                    "$ref": "#/$defs/SourceValueState"
+                                  },
+                                  "value": true
+                                },
+                                "required": [
+                                  "state",
+                                  "value",
+                                  "containsEncryptedSource"
+                                ],
+                                "then": {
+                                  "properties": {
+                                    "value": {
+                                      "else": {
+                                        "not": {
+                                          "required": [
+                                            "nonFinite"
+                                          ]
+                                        }
+                                      },
+                                      "if": {
+                                        "properties": {
+                                          "finite": {
+                                            "type": "null"
+                                          }
+                                        }
+                                      },
+                                      "properties": {
+                                        "finite": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "nonFinite": {
+                                          "type": "string"
+                                        },
+                                        "type": {
+                                          "const": "f64"
+                                        }
+                                      },
+                                      "required": [
+                                        "type",
+                                        "finite"
+                                      ],
+                                      "then": {
+                                        "required": [
+                                          "nonFinite"
+                                        ]
+                                      },
+                                      "type": "object"
+                                    }
+                                  }
+                                },
+                                "type": "object"
+                              },
+                              "type": "object"
+                            },
+                            "perProjectile": {
+                              "additionalProperties": {
+                                "additionalProperties": false,
+                                "else": {
+                                  "properties": {
+                                    "value": {
+                                      "type": "null"
+                                    }
+                                  }
+                                },
+                                "if": {
+                                  "properties": {
+                                    "state": {
+                                      "const": "present"
+                                    }
+                                  }
+                                },
+                                "properties": {
+                                  "containsEncryptedSource": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "state": {
+                                    "$ref": "#/$defs/SourceValueState"
+                                  },
+                                  "value": true
+                                },
+                                "required": [
+                                  "state",
+                                  "value",
+                                  "containsEncryptedSource"
+                                ],
+                                "then": {
+                                  "properties": {
+                                    "value": {
+                                      "else": {
+                                        "not": {
+                                          "required": [
+                                            "nonFinite"
+                                          ]
+                                        }
+                                      },
+                                      "if": {
+                                        "properties": {
+                                          "finite": {
+                                            "type": "null"
+                                          }
+                                        }
+                                      },
+                                      "properties": {
+                                        "finite": {
+                                          "type": [
+                                            "number",
+                                            "null"
+                                          ]
+                                        },
+                                        "nonFinite": {
+                                          "type": "string"
+                                        },
+                                        "type": {
+                                          "const": "f64"
+                                        }
+                                      },
+                                      "required": [
+                                        "type",
+                                        "finite"
+                                      ],
+                                      "then": {
+                                        "required": [
+                                          "nonFinite"
+                                        ]
+                                      },
+                                      "type": "object"
+                                    }
+                                  }
+                                },
+                                "type": "object"
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "perProjectile",
+                            "alpha",
+                            "nominalDps"
+                          ],
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "fireRateRpm": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "maximum": 2147483647,
+                          "minimum": -2147483648,
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "nominalFlightDistance": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "else": {
+                            "not": {
+                              "required": [
+                                "nonFinite"
+                              ]
+                            }
+                          },
+                          "if": {
+                            "properties": {
+                              "finite": {
+                                "type": "null"
+                              }
+                            }
+                          },
+                          "properties": {
+                            "finite": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "nonFinite": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "f64"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "finite"
+                          ],
+                          "then": {
+                            "required": [
+                              "nonFinite"
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "projectileOutcome": {
+                    "properties": {
+                      "type": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ],
+                    "type": "object"
+                  },
+                  "shotCount": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "maximum": 255,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "shotCount",
+                  "cooldownTime",
+                  "fireRateRpm",
+                  "projectilesPerDischarge",
+                  "launcherDamageMultiplier"
+                ],
+                "then": {
+                  "properties": {
+                    "launcherDamageMultiplier": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "else": {
+                            "properties": {
+                              "value": {
+                                "type": "null"
+                              }
+                            }
+                          },
+                          "if": {
+                            "properties": {
+                              "state": {
+                                "const": "present"
+                              }
+                            }
+                          },
+                          "properties": {
+                            "containsEncryptedSource": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "state": {
+                              "$ref": "#/$defs/SourceValueState"
+                            },
+                            "value": true
+                          },
+                          "required": [
+                            "state",
+                            "value",
+                            "containsEncryptedSource"
+                          ],
+                          "then": {
+                            "properties": {
+                              "value": {
+                                "else": {
+                                  "not": {
+                                    "required": [
+                                      "nonFinite"
+                                    ]
+                                  }
+                                },
+                                "if": {
+                                  "properties": {
+                                    "finite": {
+                                      "type": "null"
+                                    }
+                                  }
+                                },
+                                "properties": {
+                                  "finite": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "nonFinite": {
+                                    "type": "string"
+                                  },
+                                  "type": {
+                                    "const": "f32"
+                                  }
+                                },
+                                "required": [
+                                  "type",
+                                  "finite"
+                                ],
+                                "then": {
+                                  "required": [
+                                    "nonFinite"
+                                  ]
+                                },
+                                "type": "object"
+                              }
+                            }
+                          },
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "projectilesPerDischarge": {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "else": {
+                            "properties": {
+                              "value": {
+                                "type": "null"
+                              }
+                            }
+                          },
+                          "if": {
+                            "properties": {
+                              "state": {
+                                "const": "present"
+                              }
+                            }
+                          },
+                          "properties": {
+                            "containsEncryptedSource": {
+                              "type": [
+                                "boolean",
+                                "null"
+                              ]
+                            },
+                            "state": {
+                              "$ref": "#/$defs/SourceValueState"
+                            },
+                            "value": true
+                          },
+                          "required": [
+                            "state",
+                            "value",
+                            "containsEncryptedSource"
+                          ],
+                          "then": {
+                            "properties": {
+                              "value": {
+                                "maximum": 2147483647,
+                                "minimum": -2147483648,
+                                "type": "integer"
+                              }
+                            }
+                          },
+                          "type": "object"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "BasetoolSelectionInputs": {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "otherMagazineRoute"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
+      "then": {
+        "dependentRequired": {
+          "defaultAttachments": [
+            "defaultAttachmentsComplete"
+          ],
+          "defaultAttachmentsComplete": [
+            "defaultAttachments"
+          ]
+        },
+        "properties": {
+          "ammoRecordIndex": {
+            "additionalProperties": false,
+            "else": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "present"
+                }
+              }
+            },
+            "properties": {
+              "containsEncryptedSource": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "state": {
+                "$ref": "#/$defs/SourceValueState"
+              },
+              "value": true
+            },
+            "required": [
+              "state",
+              "value",
+              "containsEncryptedSource"
+            ],
+            "then": {
+              "properties": {
+                "value": {
+                  "maximum": 4294967295,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            },
+            "type": "object"
+          },
+          "defaultAttachments": {
+            "items": {
+              "properties": {
+                "ammoRecordIndex": {
+                  "additionalProperties": false,
+                  "else": {
+                    "properties": {
+                      "value": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "const": "present"
+                      }
+                    }
+                  },
+                  "properties": {
+                    "containsEncryptedSource": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "$ref": "#/$defs/SourceValueState"
+                    },
+                    "value": true
+                  },
+                  "required": [
+                    "state",
+                    "value",
+                    "containsEncryptedSource"
+                  ],
+                  "then": {
+                    "properties": {
+                      "value": {
+                        "maximum": 4294967295,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "type": "object"
+                },
+                "attachmentGuid": {
+                  "additionalProperties": false,
+                  "else": {
+                    "properties": {
+                      "value": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "const": "present"
+                      }
+                    }
+                  },
+                  "properties": {
+                    "containsEncryptedSource": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "$ref": "#/$defs/SourceValueState"
+                    },
+                    "value": true
+                  },
+                  "required": [
+                    "state",
+                    "value",
+                    "containsEncryptedSource"
+                  ],
+                  "then": {
+                    "properties": {
+                      "value": {
+                        "$ref": "#/$defs/Guid"
+                      }
+                    }
+                  },
+                  "type": "object"
+                },
+                "magazineRecordIndex": {
+                  "additionalProperties": false,
+                  "else": {
+                    "properties": {
+                      "value": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "const": "present"
+                      }
+                    }
+                  },
+                  "properties": {
+                    "containsEncryptedSource": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "$ref": "#/$defs/SourceValueState"
+                    },
+                    "value": true
+                  },
+                  "required": [
+                    "state",
+                    "value",
+                    "containsEncryptedSource"
+                  ],
+                  "then": {
+                    "properties": {
+                      "value": {
+                        "maximum": 4294967295,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "type": "object"
+                },
+                "port": {
+                  "$ref": "#/$defs/PhysicalPort"
+                },
+                "portName": {
+                  "additionalProperties": false,
+                  "else": {
+                    "properties": {
+                      "value": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  "if": {
+                    "properties": {
+                      "state": {
+                        "const": "present"
+                      }
+                    }
+                  },
+                  "properties": {
+                    "containsEncryptedSource": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "state": {
+                      "$ref": "#/$defs/SourceValueState"
+                    },
+                    "value": true
+                  },
+                  "required": [
+                    "state",
+                    "value",
+                    "containsEncryptedSource"
+                  ],
+                  "then": {
+                    "properties": {
+                      "value": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "required": [
+                "port",
+                "portName",
+                "attachmentGuid",
+                "magazineRecordIndex",
+                "ammoRecordIndex"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "defaultAttachmentsComplete": {
+            "type": "boolean"
+          },
+          "directAmmoRecordIndex": {
+            "additionalProperties": false,
+            "else": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "present"
+                }
+              }
+            },
+            "properties": {
+              "containsEncryptedSource": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "state": {
+                "$ref": "#/$defs/SourceValueState"
+              },
+              "value": true
+            },
+            "required": [
+              "state",
+              "value",
+              "containsEncryptedSource"
+            ],
+            "then": {
+              "properties": {
+                "value": {
+                  "maximum": 4294967295,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            },
+            "type": "object"
+          },
+          "linkedAmmoRecordIndex": {
+            "additionalProperties": false,
+            "else": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "present"
+                }
+              }
+            },
+            "properties": {
+              "containsEncryptedSource": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "state": {
+                "$ref": "#/$defs/SourceValueState"
+              },
+              "value": true
+            },
+            "required": [
+              "state",
+              "value",
+              "containsEncryptedSource"
+            ],
+            "then": {
+              "properties": {
+                "value": {
+                  "maximum": 4294967295,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            },
+            "type": "object"
+          },
+          "magazineRecordIndex": {
+            "additionalProperties": false,
+            "else": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "present"
+                }
+              }
+            },
+            "properties": {
+              "containsEncryptedSource": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "state": {
+                "$ref": "#/$defs/SourceValueState"
+              },
+              "value": true
+            },
+            "required": [
+              "state",
+              "value",
+              "containsEncryptedSource"
+            ],
+            "then": {
+              "properties": {
+                "value": {
+                  "maximum": 4294967295,
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              }
+            },
+            "type": "object"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "secondaryMagazines": {
+            "additionalProperties": false,
+            "else": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "present"
+                }
+              }
+            },
+            "properties": {
+              "containsEncryptedSource": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "state": {
+                "$ref": "#/$defs/SourceValueState"
+              },
+              "value": true
+            },
+            "required": [
+              "state",
+              "value",
+              "containsEncryptedSource"
+            ],
+            "then": {
+              "properties": {
+                "value": {
+                  "items": {
+                    "additionalProperties": false,
+                    "else": {
+                      "properties": {
+                        "value": {
+                          "type": "null"
+                        }
+                      }
+                    },
+                    "if": {
+                      "properties": {
+                        "state": {
+                          "const": "present"
+                        }
+                      }
+                    },
+                    "properties": {
+                      "containsEncryptedSource": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "$ref": "#/$defs/SourceValueState"
+                      },
+                      "value": true
+                    },
+                    "required": [
+                      "state",
+                      "value",
+                      "containsEncryptedSource"
+                    ],
+                    "then": {
+                      "properties": {
+                        "value": {
+                          "properties": {
+                            "conditionState": {
+                              "$ref": "#/$defs/SourceValueState"
+                            },
+                            "magazineRecordIndex": {
+                              "additionalProperties": false,
+                              "else": {
+                                "properties": {
+                                  "value": {
+                                    "type": "null"
+                                  }
+                                }
+                              },
+                              "if": {
+                                "properties": {
+                                  "state": {
+                                    "const": "present"
+                                  }
+                                }
+                              },
+                              "properties": {
+                                "containsEncryptedSource": {
+                                  "type": [
+                                    "boolean",
+                                    "null"
+                                  ]
+                                },
+                                "state": {
+                                  "$ref": "#/$defs/SourceValueState"
+                                },
+                                "value": true
+                              },
+                              "required": [
+                                "state",
+                                "value",
+                                "containsEncryptedSource"
+                              ],
+                              "then": {
+                                "properties": {
+                                  "value": {
+                                    "maximum": 4294967295,
+                                    "minimum": 0,
+                                    "type": "integer"
+                                  }
+                                }
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "conditionState"
+                          ],
+                          "type": "object"
+                        }
+                      }
+                    },
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "type": "object"
+          },
+          "shouldIgnorePrimaryAmmoContainer": {
+            "additionalProperties": false,
+            "else": {
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            },
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "present"
+                }
+              }
+            },
+            "properties": {
+              "containsEncryptedSource": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "state": {
+                "$ref": "#/$defs/SourceValueState"
+              },
+              "value": true
+            },
+            "required": [
+              "state",
+              "value",
+              "containsEncryptedSource"
+            ],
+            "then": {
+              "properties": {
+                "value": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "type": "object"
+          }
+        }
+      }
+    },
     "BuildSource": {
       "description": "The Build of the Archive.",
       "properties": {
@@ -237,6 +2489,15 @@
         "version"
       ],
       "type": "object"
+    },
+    "DecimalU64": {
+      "description": "Canonical unsigned 64-bit decimal text, from 0 through 18446744073709551615.",
+      "maxLength": 20,
+      "not": {
+        "pattern": "[^0-9]"
+      },
+      "pattern": "^(?:0|[1-9][0-9]{0,18}|1[0-7][0-9]{18}|18[0-3][0-9]{17}|184[0-3][0-9]{16}|1844[0-5][0-9]{15}|18446[0-6][0-9]{14}|184467[0-3][0-9]{13}|1844674[0-3][0-9]{12}|184467440[0-6][0-9]{10}|1844674407[0-2][0-9]{9}|18446744073[0-6][0-9]{8}|1844674407370[0-8][0-9]{6}|18446744073709[0-4][0-9]{5}|184467440737095[0-4][0-9]{4}|1844674407370955[0-0][0-9]{3}|18446744073709551[0-5][0-9]{2}|184467440737095516[0-0][0-9]{1}|1844674407370955161[0-4][0-9]{0}|18446744073709551615)$",
+      "type": "string"
     },
     "Guid": {
       "description": "A GUID as canonical lower-case UUID text.",
@@ -325,6 +2586,32 @@
         "conflicting",
         "unreadableFlags",
         "swapOnly"
+      ],
+      "type": "object"
+    },
+    "PhysicalPort": {
+      "description": "The coordinates of an original port in the canonical item-port table.",
+      "properties": {
+        "componentOrdinal": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ownerRecordIndex": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "portOrdinal": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "componentOrdinal",
+        "ownerRecordIndex",
+        "portOrdinal"
       ],
       "type": "object"
     },
@@ -637,7 +2924,7 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "Validates the versioned envelope, source metadata, required selected datasets, coverage shape, selected text containers, observed default mount counts and specified source diagnostics for Ships, Loadouts, Jump tables, Shop resolutions, Blueprint presentations, mission titles and their template-dependent contract fields. Other dataset row interiors follow the selected-field contract.",
+  "description": "Validates the versioned envelope, source metadata, required selected datasets, coverage shape, selected text containers, observed default mount counts, optional mode and declaration inputs and specified source diagnostics for Ships, Loadouts, Jump tables, Shop resolutions, Blueprint presentations, mission titles and their template-dependent contract fields. Other dataset row interiors follow the selected-field contract.",
   "properties": {
     "catalog": {
       "additionalProperties": false,
@@ -3337,10 +5624,52 @@
               "$ref": "#/$defs/BasetoolDatasetTable"
             },
             "weaponCombatBases": {
-              "$ref": "#/$defs/BasetoolDatasetTable"
+              "allOf": [
+                {
+                  "$ref": "#/$defs/BasetoolDatasetTable"
+                },
+                {
+                  "properties": {
+                    "rows": {
+                      "items": {
+                        "properties": {
+                          "model": {
+                            "properties": {
+                              "value": {
+                                "$ref": "#/$defs/BasetoolModeInputs"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
             },
             "weaponProjectileAmmoSelections": {
-              "$ref": "#/$defs/BasetoolDatasetTable"
+              "allOf": [
+                {
+                  "$ref": "#/$defs/BasetoolDatasetTable"
+                },
+                {
+                  "properties": {
+                    "rows": {
+                      "items": {
+                        "properties": {
+                          "selection": {
+                            "properties": {
+                              "value": {
+                                "$ref": "#/$defs/BasetoolSelectionInputs"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
             }
           },
           "required": [
@@ -4182,6 +6511,42 @@
         "texts"
       ],
       "then": {
+        "else": {
+          "not": {
+            "properties": {
+              "projections": {
+                "properties": {
+                  "jumpConnections": {
+                    "properties": {
+                      "diagnostic": {
+                        "required": [
+                          "missingContainerPaths"
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "if": {
+          "properties": {
+            "placements": {
+              "properties": {
+                "jumpEndpoints": {
+                  "properties": {
+                    "diagnostic": {
+                      "required": [
+                        "missingContainerPaths"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
         "properties": {
           "projections": {
             "properties": {
@@ -4189,6 +6554,23 @@
                 "required": [
                   "diagnostic"
                 ]
+              }
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "projections": {
+              "properties": {
+                "jumpConnections": {
+                  "properties": {
+                    "diagnostic": {
+                      "required": [
+                        "missingContainerPaths"
+                      ]
+                    }
+                  }
+                }
               }
             }
           }

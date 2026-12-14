@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * An APPLY of the reduced LIVE fixture records the export, keeps a stat the catalogue leaves
@@ -48,9 +49,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class P4kReducedImportTest {
 
-  /** A multitool whose ammunition comes through another magazine the catalogue does not link. */
-  private static final UUID TOOL_WITHOUT_AMMO =
-      UUID.fromString("396ccb0d-c251-484d-998e-cc3616a37ee5");
+  /** A multitool that fires the ammunition of the magazine attached to it. */
+  private static final UUID TOOL = UUID.fromString("396ccb0d-c251-484d-998e-cc3616a37ee5");
+
+  /** The energy damage of the ammunition the multitool's default attachment names. */
+  private static final double TOOL_DAMAGE = 18.0;
 
   /** An exosuit, which the reduced catalogue lists as a vehicle. */
   private static final UUID EXOSUIT = UUID.fromString("09c9fa95-5b5a-4200-9ff8-3b288df9925b");
@@ -74,15 +77,19 @@ class P4kReducedImportTest {
 
   @NotNull
   private UUID apply() {
-    return runs.apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE), true)
-        .runId();
+    return apply(P4kTestCatalogues.resourceBytes(P4kTestCatalogues.REDUCED_FIXTURE));
+  }
+
+  @NotNull
+  private UUID apply(byte @NotNull [] catalogue) {
+    return runs.apply(catalogue, true).runId();
   }
 
   @Test
   void theRun_recordsTheReducedExport_withEveryKindComplete() {
     P4kImportRun run = runRepository.findById(apply()).orElseThrow();
 
-    assertThat(run.getToolVersion()).isEqualTo("0.5.1");
+    assertThat(run.getToolVersion()).isEqualTo("0.5.2");
     assertThat(run.getChangeNumber()).isEqualTo(13_220_821L);
     assertThat(run.getKinds())
         .extracting(P4kImportRunKind::getKind)
@@ -92,9 +99,32 @@ class P4kReducedImportTest {
   }
 
   @Test
-  void aStatTheReducedCatalogueLeavesUnstated_keepsTheStoredValue() {
+  void aWeaponFiringItsAttachedMagazine_storesTheDamageOfItsAmmunition() {
     apply();
-    GameItem tool = gameItemRepository.findByP4kUuid(TOOL_WITHOUT_AMMO).orElseThrow();
+    GameItem tool = gameItemRepository.findByP4kUuid(TOOL).orElseThrow();
+
+    assertThat(statRepository.findByGameItemId(tool.getId()))
+        .filteredOn(stat -> stat.getProperty() == BlueprintStatProperty.WEAPON_DAMAGE)
+        .singleElement()
+        .extracting(GameItemStat::getBaseValue)
+        .isEqualTo(TOOL_DAMAGE);
+  }
+
+  @Test
+  void aStatTheReducedCatalogueLeavesUnstated_keepsTheStoredValue() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode)
+            P4kReducedRecords.row(
+                    root,
+                    "projections.weaponProjectileAmmoSelections",
+                    "ownerGuid",
+                    TOOL.toString())
+                .get("selection")
+                .get("value"))
+        .put("defaultAttachmentsComplete", false);
+    byte[] withoutAmmo = P4kTestCatalogues.bytes(root);
+    apply(withoutAmmo);
+    GameItem tool = gameItemRepository.findByP4kUuid(TOOL).orElseThrow();
     assertThat(statRepository.findByGameItemId(tool.getId()))
         .noneMatch(stat -> stat.getProperty() == BlueprintStatProperty.WEAPON_DAMAGE);
     GameItemStat stored = new GameItemStat();
@@ -104,7 +134,7 @@ class P4kReducedImportTest {
     stored.setSource(GameItemStatSource.P4K);
     statRepository.save(stored);
 
-    apply();
+    apply(withoutAmmo);
 
     assertThat(statRepository.findByGameItemId(tool.getId()))
         .filteredOn(stat -> stat.getProperty() == BlueprintStatProperty.WEAPON_DAMAGE)

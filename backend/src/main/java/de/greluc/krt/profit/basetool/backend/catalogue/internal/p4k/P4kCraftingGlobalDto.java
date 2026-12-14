@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -27,5 +29,7 @@ import org.jetbrains.annotations.Nullable;
  * that cannot be dismantled already has no {@code dismantle} on its blueprint.
  *
  * @param dismantleExcludedResourceGuids the {@code ResourceType} GUIDs a dismantle never returns
+ * @param origin the origin of the excluded resources (REQ-P4K-085)
  */
-public record P4kCraftingGlobalDto(@Nullable List<String> dismantleExcludedResourceGuids) {}
+public record P4kCraftingGlobalDto(
+    @Nullable List<String> dismantleExcludedResourceGuids, @NotNull P4kValueOrigin origin) {}

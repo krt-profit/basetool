@@ -307,7 +307,8 @@ class InventoryBookableItemsTest {
     mounts(item("Mining Gimbal", "UtilityTurret", "UNDEFINED"), hornet, 1, 3);
     mounts(item("Idris Remote Camera Turret", "Turret", "GunTurret"), hornet, 0, 26);
     GameItem spinal = item("Buccaneer Spinal Mount", "Turret", "GunTurret");
-    defaultMountRepository.save(new GameItemDefaultMount(spinal.getId(), UUID.randomUUID(), 1, 0));
+    defaultMountRepository.save(
+        new GameItemDefaultMount(spinal.getId(), UUID.randomUUID(), 1, 0, null));
     mounts(item("Concept Ship Turret", "Turret", "GunTurret"), concept, 1, 0);
     mounts(item("Hidden Ship Turret", "Turret", "GunTurret"), hiddenShip, 1, 0);
     mounts(item("Swept Ship Turret", "Turret", "GunTurret"), sweptShip, 1, 0);
@@ -459,7 +460,7 @@ class InventoryBookableItemsTest {
    */
   private void mounts(GameItem item, ShipType ship, int editable, int fixed) {
     defaultMountRepository.save(
-        new GameItemDefaultMount(item.getId(), ship.getP4kUuid(), editable, fixed));
+        new GameItemDefaultMount(item.getId(), ship.getP4kUuid(), editable, fixed, null));
   }
 
   /**
@@ -481,7 +482,7 @@ class InventoryBookableItemsTest {
    * @param item the item the list names
    */
   private void sells(Shop shop, GameItem item) {
-    shopItemRepository.save(new ShopItem(shop.getId(), item.getId()));
+    shopItemRepository.save(new ShopItem(shop.getId(), item.getId(), null));
   }
 
   /**

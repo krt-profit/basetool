@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
@@ -89,12 +90,14 @@ class P4kDefaultMountReconciler {
         outdated.add(itemId);
       }
       mounts.forEach((vehicle, counts) ->
-          fresh.add(new GameItemDefaultMount(itemId, vehicle, counts.editable(), counts.fixed())));
+          fresh.add(
+              new GameItemDefaultMount(
+                  itemId, vehicle, counts.editable(), counts.fixed(), counts.origin())));
     });
     if (catalogue.head().isComplete(P4kKind.ITEM) && !catalogue.items().isEmpty()) {
       stored.keySet().stream().filter(itemId -> !listed.containsKey(itemId)).forEach(outdated::add);
     }
-    P4kLinkDiff.deleteInChunks(outdated, mountRepository::deleteByItems);
+    P4kLinkDiff.inChunks(outdated, mountRepository::deleteByItems);
     write(fresh);
     log.info(
         "P4K default mounts stored: rows of {} items deleted, {} rows written",
@@ -136,7 +139,8 @@ class P4kDefaultMountReconciler {
     for (P4kVehicleMounts vehicle : mounts.vehicles()) {
       UUID guid = P4kGuids.parse(vehicle.vehicleGuid());
       if (guid != null && (vehicle.editable() > 0 || vehicle.fixed() > 0)) {
-        byVehicle.merge(guid, new Mounts(vehicle.editable(), vehicle.fixed()), Mounts::plus);
+        byVehicle.merge(
+            guid, new Mounts(vehicle.editable(), vehicle.fixed(), mounts.origin()), Mounts::plus);
       }
     }
     return byVehicle;
@@ -153,7 +157,9 @@ class P4kDefaultMountReconciler {
     for (GameItemDefaultMountRepository.StoredMount row : mountRepository.findAllMounts()) {
       stored
           .computeIfAbsent(row.getGameItemId(), _ -> new HashMap<>())
-          .put(row.getVehicleGuid(), new Mounts(row.getEditableMounts(), row.getFixedMounts()));
+          .put(
+              row.getVehicleGuid(),
+              new Mounts(row.getEditableMounts(), row.getFixedMounts(), row.getP4kValueOrigin()));
     }
     return stored;
   }
@@ -175,15 +181,18 @@ class P4kDefaultMountReconciler {
   }
 
   /**
-   * The mounts of an item on one vehicle.
+   * The mounts of an item on one vehicle, with their origin; a changed origin rewrites the item's
+   * rows like changed counts (REQ-P4K-085).
    *
    * @param editable the mounts on a port flagged editable
    * @param fixed the mounts on a port flagged uneditable
+   * @param origin the origin of the item's mounts value, {@code null} for a row no APPLY attested
    */
-  private record Mounts(int editable, int fixed) {
+  private record Mounts(int editable, int fixed, @Nullable P4kValueOrigin origin) {
 
     /**
-     * Adds the mounts of another breakdown row of the same vehicle GUID.
+     * Adds the mounts of another breakdown row of the same vehicle GUID, which comes from the same
+     * value and so has the same origin.
      *
      * @param other the other row's mounts
      * @return the summed mounts
@@ -191,7 +200,8 @@ class P4kDefaultMountReconciler {
      */
     @NotNull
     private Mounts plus(@NotNull Mounts other) {
-      return new Mounts(Math.addExact(editable, other.editable), Math.addExact(fixed, other.fixed));
+      return new Mounts(
+          Math.addExact(editable, other.editable), Math.addExact(fixed, other.fixed), origin);
     }
   }
 }

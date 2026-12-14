@@ -124,7 +124,7 @@ jobs:
             matrix=$(jq -cn --argjson r "$reused" --arg all "$MODULES" '
               [($all | split(" "))[] | select(. as $m | $r | index($m) | not)
                | {module: ., platform: "linux/amd64", "runs-on": "ubuntu-latest"},
-                 {module: ., platform: "linux/arm64", "runs-on": "ubuntu-24.04-arm"}]')
+                 {module: ., platform: "linux/arm64", "runs-on": "ubuntu-26.04-arm"}]')
             {
               printf 'reused_modules=%s\n' "$reused"
               printf 'digests=%s\n' "$2"
@@ -430,7 +430,7 @@ jobs:
           exit-code: '0'
 
       - name: Upload Trivy SARIF to GitHub Security
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3
         with:
           sarif_file: trivy-${{ matrix.module }}-${{ env.PLATFORM_PAIR }}.sarif
           category: trivy-${{ matrix.module }}-${{ env.PLATFORM_PAIR }}

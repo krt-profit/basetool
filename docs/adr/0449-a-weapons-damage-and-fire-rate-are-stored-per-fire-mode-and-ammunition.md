@@ -1,10 +1,11 @@
 # ADR-0449 — A weapon's damage and fire rate are stored per fire mode and ammunition
 
-- **Status:** Accepted
+- **Status:** Accepted — Amendment 1 reads burst values and a charged mode at full charge
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the values per fire mode and ammunition
   (#4005); chose one entry per mode even where the catalogue states no value, the single value as
-  the fallback beside the list, and the backend and the display as two changes
+  the fallback beside the list, and the backend and the display as two changes; chose to show a
+  charged mode's damage at full charge (Amendment 1)
 - **Related:** REQ-P4K-030 · REQ-P4K-085 ([`p4k-catalogue.md`](../specs/p4k-catalogue.md)) ·
   REQ-OBS-023 · REQ-INV-069 · ADR-0342 · ADR-0446 · ADR-0448
 
@@ -80,3 +81,30 @@ a primary or secondary role. A charged root's children describe the uncharged sh
   merge or a query by kind would parse JSON.
 - **Only the modes with values.** Rejected by the owner: a weapon's charged or burst mode would vanish
   from the view instead of showing that the catalogue states no value for it.
+
+## Amendment 1 (2026-12-14) — burst values and the full charge
+
+p4kx 0.5.2 (ADR-0446, Amendment 3) computes two of the models Decision 2 left without values. On
+the LIVE Build 13220821:
+
+- **`burst`** carries the fields of `nominalBullet`. Its `fireRateRpm` is the rate within a burst,
+  without the cooldown after it; `shotCount` and `cooldownTime` say how many shots a burst fires and
+  how long it rests. Of 179 burst rows 79 state a damage; the other 100 are countermeasure launchers
+  whose projectile p4kx does not compute, and they state only the rate.
+- **`charge`** is the root row of a charged mode. It links the shot it charges by
+  `actionSourceValueOrdinal`, a `nominalBullet` (58) or `burst` (15) child under the same mode, and
+  states `chargeTime`, `cooldownTime` and `maxChargeModifier.damageMultiplier`, the factor on the
+  shot's damage at full charge: from 0.25 to 300, 1.0 for seven of the 73.
+
+Decisions 2 and 3 change:
+
+2. **The entries of a mode** come from its `nominalBullet` and `burst` rows alike; a burst's fire
+   rate is the rate within the burst.
+3. **A charged mode lists its shot at full charge.** Its entries are those of the shot its `charge`
+   row links, with the shot's damage of one projectile times the multiplier at full charge and no
+   fire rate, which the charge time decides. The owner chose the full charge over the uncharged shot
+   and over one entry each. A charged mode without a charge row, a multiplier or a linked shot, and a
+   mode of another model, still list one entry without values.
+
+The consequence that a charged or burst mode shows no values is void. A charged entry states the
+damage of a full charge only; a burst entry states no burst length or cooldown.

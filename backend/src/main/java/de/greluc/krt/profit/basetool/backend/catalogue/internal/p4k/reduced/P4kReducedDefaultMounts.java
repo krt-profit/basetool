@@ -94,7 +94,7 @@ final class P4kReducedDefaultMounts {
         unknownStates.add(field.getKey());
       }
     }
-    return new P4kDefaultMounts(vehicles, unknownStates);
+    return new P4kDefaultMounts(vehicles, unknownStates, P4kReducedCells.strictest(cell));
   }
 
   /**
