@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.keycloak.spi.discord.DiscordUserAttributeMa
 import de.greluc.krt.profit.basetool.keycloak.spi.exchange.DeviceConsentLoginFormsProviderFactory;
 import de.greluc.krt.profit.basetool.keycloak.spi.exchange.ExchangeClientSessionResourceProviderFactory;
 import de.greluc.krt.profit.basetool.keycloak.spi.gate.DiscordGuildRoleGateAuthenticatorFactory;
+import de.greluc.krt.profit.basetool.keycloak.spi.notice.LoginNoticeResourceProviderFactory;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
@@ -56,6 +57,7 @@ import org.keycloak.models.KeycloakSessionFactory;
 import org.keycloak.protocol.ProtocolMapper;
 import org.keycloak.provider.Provider;
 import org.keycloak.provider.ProviderFactory;
+import org.keycloak.services.resource.RealmResourceProviderFactory;
 import org.keycloak.services.resources.admin.ext.AdminRealmResourceProviderFactory;
 
 /**
@@ -87,7 +89,9 @@ class ServiceRegistrationsTest {
               DiscordFederatedIdentityMapper.class.getName(), "discord-federated-identity-mapper"),
           AdminRealmResourceProviderFactory.class.getName(),
           new Registration(
-              ExchangeClientSessionResourceProviderFactory.class.getName(), "basetool-exchange"));
+              ExchangeClientSessionResourceProviderFactory.class.getName(), "basetool-exchange"),
+          RealmResourceProviderFactory.class.getName(),
+          new Registration(LoginNoticeResourceProviderFactory.class.getName(), "basetool-notice"));
 
   @Test
   void everyShippedRegistrationLoads() {

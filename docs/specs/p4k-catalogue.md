@@ -1,7 +1,7 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-13.
 > **Owner area:** P4K · **Related ADRs:** ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0339,
 > ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373,
-> ADR-0404, ADR-0420, ADR-0446
+> ADR-0404, ADR-0420, ADR-0446, ADR-0454
 
 # P4K catalogue import
 
@@ -30,7 +30,7 @@ The decisions come from the wayfinder map #2884 and its tickets (#2885–#2897, 
 > REQ-P4K-028 (#3038), REQ-P4K-029 (#3039), REQ-P4K-030 (#3040), REQ-P4K-031 and REQ-P4K-032
 > (#3042), REQ-P4K-033 (#3041), REQ-P4K-034…038 (#3044), REQ-P4K-039 (#3043), REQ-P4K-040 and
 > REQ-P4K-041 (#3045), REQ-P4K-042…044 (#3046), REQ-P4K-046 (#3032), REQ-P4K-047 (#3034) and
-> REQ-P4K-048 (ADR-0373). The
+> REQ-P4K-048 (ADR-0373) and REQ-P4K-091…095 (#3092, ADR-0454). The
 > import is `P4kImportService`, which hands the kinds to `P4kReconcilers` in dependency order, with one reconciler per kind (`P4kManufacturerReconciler`,
 > `P4kItemReconciler`, `P4kShipReconciler`, `P4kResourceGroupReconciler`, `P4kCommodityReconciler`,
 > `P4kBlueprintCategoryReconciler`, `P4kBlueprintReconciler`) sharing `P4kRowMatcher`, then
@@ -897,7 +897,9 @@ assign) is neither counted nor logged again, so the report and the open list agr
 - a pledge-dataset entry that finds several rows, a row holding a playable ship's GUID or a retired
   row, or that cannot create its type (REQ-P4K-087); such a case is resolved as keep only;
 - a starmap object an offered storage place sits on whose player storage the game no longer
-  offers (REQ-P4K-088), which an APPLY settles itself; its hide hides the places, not the object.
+  offers (REQ-P4K-088), which an APPLY settles itself; its hide hides the places, not the object;
+- a correction whose value the export now carries, whose raw value changed or whose path reaches
+  nothing (REQ-P4K-094), resolved as keep or lift (REQ-P4K-095).
 
 An admin resolves a case as **keep** or **hide**. Hide works like the P4K stamp (REQ-P4K-013): the
 row leaves the pickers and its references stay. A hide is an admin decision a later match never
@@ -3566,8 +3568,9 @@ manual starmap link (REQ-P4K-035), shop link (REQ-P4K-043) and visibility overri
 each storage place an admin creates on a non-UEX node (REQ-P4K-036), each storage-place proposal
 an admin dismisses (REQ-P4K-086), each item an admin hides
 as not obtainable or offers again (REQ-P4K-048), each concept-ship override an admin changes and
-each concept mark that moves with it (REQ-P4K-081), and each material an APPLY hides as sourceless
-(REQ-P4K-075) or retires as a leftover (REQ-P4K-076…078). `p4k_import_change` stays the
+each concept mark that moves with it (REQ-P4K-081), each material an APPLY hides as sourceless
+(REQ-P4K-075) or retires as a leftover (REQ-P4K-076…078), and each correction a curator makes,
+changes or lifts (REQ-P4K-093). `p4k_import_change` stays the
 never-pruned detail record; the audit event carries no free text.
 
 **Acceptance**
@@ -3614,6 +3617,159 @@ the share of the catalogue's items without `itemClass` (`p4k_import_run.item_cla
 
 **Enforced by:** `P4kImportDueTest`, `P4kItemClassShareTest`, `AdminP4kImportDueMvcTest` ·
 **Issues:** #2895, #3034
+
+## Corrections
+
+A **correction** replaces one value of the P4K export with the value a curator or scmdb says is
+right, on every import until it is lifted. The **raw value** is the value the export carries, the
+**corrected value** the one the import uses instead; to **lift** a correction ends it, so the next
+APPLY imports the raw value again (ADR-0454).
+
+### REQ-P4K-091 — a correction addresses one value of the export and keeps its reasons
+
+A correction's address is the record's kind and GUID, a field path through the import's parsed
+record and, for a list, the index of one entry. The path names record components separated by
+`.`, and a list on the way narrows to one entry by its position (`tiers[1].craftTimeSeconds`) or by
+the one entry whose plain component holds a value (`optional[slot=second].count`); it has at most
+255 characters, never names the record's GUID or a value's origin, and ends at a plain value, a
+record, or, with an index, one list entry. Every kind but the pledge dataset is correctable. A
+value is stored as the canonical JSON of the field's type, so two equal values have equal text; a
+dangling reference is a valid value.
+
+A correction stores the corrected value, the raw value it stands against (set by the first run
+that applies it), the raw value the last run saw, its source (`CURATOR` or `SCMDB`), the reason in
+German and English, an optional `http(s)` evidence link, its author, its creation time, the run it
+was made against and the last run that applied it. A curator's reasons are mandatory, one line and
+at most 300 characters each; an scmdb correction carries scmdb's note as the English reason only.
+One correction per address and source is live (`uq_p4k_correction_live`); a lifted correction stays
+with who lifted it and when. A changed reason or evidence keeps the earlier one in the
+correction's reason history (`p4k_correction_reason_history`) with who replaced it and when.
+
+The author, the lifter and who replaced a reason outlive their accounts as catalogue acts: never
+merged, exported to the member as their own acts (`catalogueCorrectionsMade`,
+`catalogueCorrectionReasonsReplaced`, REQ-SEC-058) and set to the sentinel id three years after
+the act (`catalogue_acts`, REQ-DATA-047). The reasons and the link are searched by the
+Personensuche and reviewed by hand on an erasure. The live corrections per source are the gauge
+`basetool_p4k_corrections_live{source}` (REQ-OBS-022).
+
+**Acceptance**
+
+- [x] A path reaches a component, a list entry by position or by selector, and a sourced value
+  or list entry through to its value; a replaced value lands in a copy of the record and keeps its
+  origin.
+- [x] A path to the GUID, to an origin, to a missing component, a list without an index, an index
+  on a plain value and a selector on a record value are refused.
+- [x] A second live correction on the same address and source is refused; a lifted one does not
+  block a new one.
+
+**Enforced by:** `P4kRecordPathsTest`, `AdminP4kCorrectionControllerMvcTest`,
+`P4kCorrectionBusinessGaugesTest`, `GdprParticipantCoverageTest`, `DataExportEndStateTest`,
+`P4kCorrectionImportTest` (every kind but the pledge dataset is stored and applied) ·
+**Code:** `P4kCorrection`, `P4kCorrectionPath`, `P4kRecordPaths`, `P4kCorrectionValues`,
+`P4kCorrectableKinds`, `CatalogueActorNameRetention` (V502) · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
+
+### REQ-P4K-092 — the corrections overlay applies before any reconciler
+
+An APPLY and a preview apply the live corrections to the parsed catalogue before any reconciler
+reads it (`P4kCorrectionOverlay`); the reconcilers read the corrected records unchanged. A
+curator's correction wins over an scmdb one on the same address, which then rests. Within a record
+the replacements apply in the order they were made, then the removals from the highest index down.
+A list entry is replaced, or removed by a corrected value of `null`; nothing is inserted. A
+correction changes only the record it names; what other rows derive from it follows through the
+reconcilers.
+
+Each replaced value is a `CORRECTED` row of the run's change report with the field path and index,
+the raw and the corrected value; a game text's row carries neither value. A preview applies and
+reports the corrections and stores nothing of them.
+
+**Acceptance**
+
+- [x] A correction replaces its value on every APPLY, and the run reports it as `CORRECTED`.
+- [x] A curator's correction wins over an scmdb one on the same address.
+- [x] A list entry is replaced or removed.
+- [x] A preview reports the corrected value and writes neither the row nor the correction.
+
+**Enforced by:** `P4kCorrectionImportTest`, `P4kRecordPathsTest` · **Code:**
+`P4kCorrectionOverlay`, `P4kImportService`, `P4kImportReport` · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
+
+### REQ-P4K-093 — curators make, change and lift corrections through the API, audited
+
+`/api/v1/catalog/admin/import/p4k/corrections` lists the live corrections, or the lifted ones,
+page by page, reads one, creates a curator's correction (`201`), changes its value, reasons or
+evidence, and lifts it (`DELETE`, with the version); all of it under `CATALOGUE_CORRECT`
+(REQ-SEC-095). A change and a lift echo the version (`409` when stale) and reach only a live
+curator's correction: an scmdb correction is written by its sync alone (#3108). A path or a value
+that does not fit the kind's record, a reason that is blank or longer than one line, and a link
+that is not `http(s)` are refused with `400`. Every write takes the `SyncCoordinator` lock without
+waiting and is refused with `409` while an import or a sync runs.
+
+Each write is one `CATALOGUE` audit event about the correction: `CATALOGUE_CORRECTION_CREATED`,
+`CATALOGUE_CORRECTION_CHANGED` (with the changed fields) and `CATALOGUE_CORRECTION_LIFTED`. The
+details carry the kind, path, index, source, the lengths of the reasons and whether a link is set,
+never the reasons or the link.
+
+**Acceptance**
+
+- [x] A curator creates, changes and lifts a correction; a change of the reason keeps the earlier
+  one in the history; a stale version is `409`.
+- [x] Each write writes one audit event whose details hold no reason or link.
+- [x] An invalid path, value, reason or link is `400`; a member without `CATALOGUE_CORRECT` is
+  `403`.
+
+**Enforced by:** `AdminP4kCorrectionControllerMvcTest`, `AuthorizationMatrixTest` · **Code:**
+`AdminP4kCorrectionController`, `P4kCorrectionService` · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md),
+[ADR-0453](../adr/0453-catalogue-upkeep-is-a-permission-the-catalogue-curator-role-carries.md) ·
+**Issues:** #3092
+
+### REQ-P4K-094 — a run opens a correction's case on its condition and settles it
+
+An APPLY opens a review case (REQ-P4K-016) about a correction, of the corrected record's kind and
+naming the correction, when the export carries the corrected value (`CORRECTION_SOURCE_FIXED`; the
+correction changes nothing), when the raw value differs from the one the correction stands against
+(`CORRECTION_RAW_CHANGED`; the correction still applies) or when the path reaches nothing in the
+record (`CORRECTION_TARGET_MISSING`). One case stands per correction, reason and raw value, so a raw
+value that moves again opens a case anew. A correction whose record the export does not list
+rests: it opens no case and its cases stay as they are. The run records the raw value it saw on
+every correction it reaches and itself on every correction it applied.
+
+The run settles the correction cases like the item cases: an open case it no longer raises closes
+as `RESOLVED`, a `RESOLVED` case it raises again reopens, a case a curator decided stays decided;
+the case of a lifted correction closes at the next APPLY. V502 adds the reasons and `LIFT` to
+`p4k_review_case` and `CORRECTED` to `p4k_import_change`.
+
+**Acceptance**
+
+- [x] Each of the three cases opens on its condition.
+- [x] A resting correction opens no case.
+- [x] A case the next run no longer raises closes as resolved and reopens when a run raises it
+  again; the case of a lifted correction closes.
+
+**Enforced by:** `P4kCorrectionImportTest` · **Code:** `P4kCorrectionOverlay`,
+`P4kCorrectionRunSettlement`, `P4kRunResolvedCases` (V502) · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
+
+### REQ-P4K-095 — a correction's case is kept or lifts its correction
+
+A curator resolves a correction's case as **keep** or **lift**. Keep leaves the correction live;
+for a changed raw value it takes the raw value the last run saw as the one the correction stands
+against. Lift lifts the correction, as the API's lift does, and is the audit event
+`CATALOGUE_P4K_REVIEW_LIFTED` (with `correctionId`) beside `CATALOGUE_CORRECTION_LIFTED`. A
+correction's case is never hidden or assigned, and no other case is lifted (`400`). The review
+page offers lift on a correction's case and labels the three reasons and the `CORRECTED` change.
+
+**Acceptance**
+
+- [x] Lift lifts the correction and writes both events; hide is refused.
+- [x] Keep of a changed raw value makes it the one the correction stands against.
+- [x] Lift on another case is refused.
+
+**Enforced by:** `AdminP4kCorrectionControllerMvcTest`, `AdminP4kImportPageControllerMvcTest`,
+`frontend/scripts/catalogue-admin.test.mjs` · **Code:** `P4kReviewService`, `P4kCorrectionService`,
+`p4k-review.js` · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
 
 ## Out of scope
 

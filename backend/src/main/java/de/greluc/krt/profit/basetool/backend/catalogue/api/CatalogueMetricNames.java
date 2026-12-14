@@ -301,5 +301,11 @@ public final class CatalogueMetricNames {
   public static final String P4K_REVIEW_CASE_OPEN_OLDEST_AGE =
       "basetool.p4k.review.case.open.oldest.age";
 
+  /**
+   * Gauge {@code basetool_p4k_corrections_live} — tag {@code source}: the live corrections of P4K
+   * values per source, {@code CURATOR} or {@code SCMDB} (REQ-OBS-022, REQ-P4K-091).
+   */
+  public static final String P4K_CORRECTIONS_LIVE = "basetool.p4k.corrections.live";
+
   private CatalogueMetricNames() {}
 }

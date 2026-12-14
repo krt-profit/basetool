@@ -24,7 +24,9 @@ without `--import-realm` — the Keycloak database, not `realm-export.json`, is 
 
 The `discord` identity provider and the membership gate come from the `keycloak-spi` module
 (provider JAR delivered by `deploy.sh`, ADR-0055) — set up per
-[`DISCORD_KEYCLOAK_SETUP.md`](DISCORD_KEYCLOAK_SETUP.md). The same JAR replaces the realm's login
+[`DISCORD_KEYCLOAK_SETUP.md`](DISCORD_KEYCLOAK_SETUP.md). The gate's denial pages are the public
+realm resource `basetool-notice` of the same JAR (`/auth/realms/basetool/basetool-notice/…`, ADR-0030
+amendment 1), which needs no realm setting. The same JAR replaces the realm's login
 forms with `krt-freemarker`, which adds a device login's user code to the consent page
 ([ADR-0228](../adr/0228-a-login-forms-provider-shows-the-device-code-on-the-consent-page.md)). It
 becomes the `login` SPI's default by its `order()`, so no `KC_SPI_LOGIN__PROVIDER` is set anywhere;

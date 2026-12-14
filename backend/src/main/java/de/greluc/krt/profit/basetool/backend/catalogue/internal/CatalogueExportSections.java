@@ -28,7 +28,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The catalogue's part of the Art. 15 / Art. 20 data export: the material aliases the member's
- * account created (REQ-SEC-058).
+ * account created, the imports and review cases they acted on and the P4K corrections they made
+ * (REQ-SEC-058).
  */
 @Component
 public class CatalogueExportSections implements PersonalDataExportSection {
@@ -89,6 +90,37 @@ public class CatalogueExportSections implements PersonalDataExportSection {
                 FROM p4k_review_case
                 WHERE resolved_by = :userId OR ship_repair_by = :userId ORDER BY created_at
                 """)
-            .processedAs(Activity.OPERATIONS, Retention.ADMIN_ACT_PERMANENT, Source.MEMBER));
+            .processedAs(Activity.OPERATIONS, Retention.ADMIN_ACT_PERMANENT, Source.MEMBER),
+        new Section(
+                673,
+                "catalogueCorrectionsMade",
+                ART_15,
+                "Corrections of single P4K values the member made or lifted as a curator, with"
+                    + " the reasons they wrote, kept as evidence of an act on the organisation's"
+                    + " catalogue.",
+                """
+                SELECT kind, record_guid, field_path, list_index, corrected_value, reason_de,
+                       reason_en, evidence_url, created_at, lifted_at,
+                       created_by IS NOT DISTINCT FROM :userId AS made_by_member,
+                       lifted_by IS NOT DISTINCT FROM :userId AS lifted_by_member
+                FROM p4k_correction
+                WHERE created_by = :userId OR lifted_by = :userId ORDER BY created_at
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ADMIN_ACT_PERMANENT, Source.MEMBER)
+            .scrubbing("reason_de", "reason_en", "evidence_url"),
+        new Section(
+                674,
+                "catalogueCorrectionReasonsReplaced",
+                ART_15,
+                "Earlier reasons of P4K corrections the member replaced as a curator.",
+                """
+                SELECT c.kind, c.record_guid, c.field_path, h.reason_de, h.reason_en,
+                       h.evidence_url, h.replaced_at
+                FROM p4k_correction_reason_history h
+                JOIN p4k_correction c ON c.id = h.correction_id
+                WHERE h.replaced_by = :userId ORDER BY h.replaced_at
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ADMIN_ACT_PERMANENT, Source.MEMBER)
+            .scrubbing("reason_de", "reason_en", "evidence_url"));
   }
 }

@@ -828,6 +828,41 @@ await test('a pledge-dataset case offers KEEP but never HIDE', async () => {
     assert.match(JSON.stringify(cases.markup[1]), /data-resolution=\\"HIDE\\"/);
 });
 
+await test("a correction's case offers KEEP and LIFT but never HIDE", async () => {
+    const cases = new FakeElement('krt-p4k-cases');
+    const report = p4kReport({ [cases.id]: cases });
+    report.fn('refreshAfterApply')();
+    await report.answer('/resource-groups', []);
+    await report.answer('/materials', []);
+    await report.answer('/review-workspace?', {
+        content: [
+            {
+                count: 1,
+                representative: {
+                    id: 'c-fixed',
+                    kind: 'MANUFACTURER',
+                    reason: 'CORRECTION_SOURCE_FIXED',
+                },
+            },
+            {
+                count: 1,
+                representative: {
+                    id: 'c-missing',
+                    kind: 'SHOP',
+                    reason: 'CORRECTION_TARGET_MISSING',
+                },
+            },
+        ],
+        page: 0,
+        totalPages: 1,
+    });
+    for (const markup of cases.markup.slice(0, 2).map((row) => JSON.stringify(row))) {
+        assert.match(markup, /data-resolution=\\"KEEP\\"/);
+        assert.match(markup, /data-resolution=\\"LIFT\\"/);
+        assert.doesNotMatch(markup, /data-resolution=\\"HIDE\\"/, 'the backend refuses HIDE');
+    }
+});
+
 /** The link-admin stand-ins with a dictionary that reads the page's labels. */
 const LINK_ADMIN_WITH_LABELS = LINK_ADMIN_AS_IMPORTED.replace(
     'const dictionaryLabels = () => (key) => key;',
