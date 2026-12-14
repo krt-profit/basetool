@@ -40,17 +40,18 @@ Der User öffnet `/inventory/my` (bzw. das Einbuchen-Formular `/inventory/input?
 8. **Herkunft-Picker, mehrdeutig** — 70 von 100 SCU sind einem Auftrag zugeordnet (Rest 30); beim Ausbuchen von 50 sperrt der Picker den Absenden-Button mit Warnung, bis 40 dem Auftrag zugewiesen sind.
 9. **Herkunft-Picker, eindeutig** — die ganzen 60 SCU sind einem Einsatz zugeordnet (Rest 0); im Umbuchen-Dialog ist das Einsatz-Feld vorbelegt und gesperrt, folgt einer auf 40 gesenkten Menge und lässt den Absenden-Button aktiv.
 10. **Restmenge an der Auftragsoption** (REQ-INV-039) — im Einbuchen-Formular trägt die Auftragsoption der Zuordnungszeile den offenen Bedarf (`· noch 400 SCU`); unterschreitet die eingegebene Qualität die Untergrenze des Auftrags, trägt sie zusätzlich einen Hinweis.
+11. **Mehrere Einträge in einer Buchung** (REQ-INV-073) — nach dem ersten Eintrag fügt „Weiteren Eintrag hinzufügen" einen zweiten hinzu: Er übernimmt den Lagerort des ersten, sein Material-Feld hat den Fokus, und die Zuordnungen weichen ihrem Hinweis. Ein dritter Eintrag über „Eintrag" im Abschnittskopf lässt sich wieder entfernen; ein Absenden bucht beide Materialien (geseedet ohne Bestand) mit genau ihrer Menge ein.
 
 ### Edge Cases und Ansichtszustand
 
-11. Ausbuchen über den Bestand hinaus.
-12. Umbuchen auf dieselbe Location und denselben Nutzer (No-op).
-13. Ein persönlicher Eintrag mit Zuordnung: das Häkchen „persönlich" im Einbuchen-Formular blendet die Zuordnungszeilen aus und leert sie.
-14. **Aufgeklappter Baum bleibt erhalten** (REQ-INV-002) — Materialgruppe und Stack aufklappen, in place ausbuchen; dieselbe Blattzeile ist danach ohne erneutes Aufklappen wieder sichtbar.
+12. Ausbuchen über den Bestand hinaus.
+13. Umbuchen auf dieselbe Location und denselben Nutzer (No-op).
+14. Ein persönlicher Eintrag mit Zuordnung: das Häkchen „persönlich" im Einbuchen-Formular blendet die Zuordnungszeilen aus und leert sie.
+15. **Aufgeklappter Baum bleibt erhalten** (REQ-INV-002) — Materialgruppe und Stack aufklappen, in place ausbuchen; dieselbe Blattzeile ist danach ohne erneutes Aufklappen wieder sichtbar.
 
 ## Erwartetes Ergebnis
 
-Bestandsänderungen werden über die UI getrieben und anschließend **über dieselbe gruppierte API verifiziert, die `/inventory/my` selbst nutzt** (`GET /api/v1/inventory/my-inventory/grouped?materialIds=…`): Einbuchen erhöht den Bestand um genau die eingegebene Menge (als Delta gemessen), Teil-Ausbuchen senkt ihn auf 60, volles Ausbuchen entfernt den Stack, Umbuchen hinterlässt zwei Stacks (70 Quelle / 30 Ziel), Verkauf senkt auf 50. Die Zuordnungen werden am gerenderten Chip geprüft, weil die gruppierte API die Zuordnung pro Eintrag seit Variante C nicht mehr trägt. Nach dem Herkunft-Ausbuchen hält die Zeile 50 und der Auftrags-Chip ist von 70 auf 30 geschrumpft; nach der vorbelegten Umbuchung ist der Einsatz-Chip von 60 auf 20 geschrumpft — die Menge kam also aus der gewählten Zuordnung und nicht still aus dem Rest. Die Edge Cases lassen den Bestand unverändert (Übermenge: Fehler-Toast ohne Navigation).
+Bestandsänderungen werden über die UI getrieben und anschließend **über dieselbe gruppierte API verifiziert, die `/inventory/my` selbst nutzt** (`GET /api/v1/inventory/my-inventory/grouped?materialIds=…`): Einbuchen erhöht den Bestand um genau die eingegebene Menge (als Delta gemessen), die Buchung mit zwei Einträgen legt 12 und 7 SCU der beiden Materialien an, Teil-Ausbuchen senkt ihn auf 60, volles Ausbuchen entfernt den Stack, Umbuchen hinterlässt zwei Stacks (70 Quelle / 30 Ziel), Verkauf senkt auf 50. Die Zuordnungen werden am gerenderten Chip geprüft, weil die gruppierte API die Zuordnung pro Eintrag seit Variante C nicht mehr trägt. Nach dem Herkunft-Ausbuchen hält die Zeile 50 und der Auftrags-Chip ist von 70 auf 30 geschrumpft; nach der vorbelegten Umbuchung ist der Einsatz-Chip von 60 auf 20 geschrumpft — die Menge kam also aus der gewählten Zuordnung und nicht still aus dem Rest. Die Edge Cases lassen den Bestand unverändert (Übermenge: Fehler-Toast ohne Navigation).
 
 ## Sonderfälle & Lehren
 

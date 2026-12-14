@@ -121,6 +121,7 @@
       "inventory/inventory-hooks.js",
       "inventory/inventory-index.js",
       "inventory/inventory-input.js",
+      "inventory/inventory-input-entries.js",
       "inventory/inventory-provision.js",
       "inventory/inventory-material.js",
       "inventory/inventory-materialboerse.js",
