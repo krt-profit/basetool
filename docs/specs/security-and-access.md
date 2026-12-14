@@ -5195,6 +5195,8 @@ organisation and describe other people's affairs, so Art. 20 does not reach them
 | `catalogueImportsStarted` | `p4k_import_job.created_by` | kind, status, file size, options, when; not the file name or the result | 7 days |
 | `catalogueImportsApplied` | `p4k_import_run.created_by` | channel, build, patch and tool version, when | permanent |
 | `catalogueReviewsResolved` | `p4k_review_case.resolved_by`, `ship_repair_by` | kind, reason, resolution, status, when, which the member did | permanent |
+| `catalogueCorrectionsMade` | `p4k_correction.created_by`, `lifted_by` | the corrected value's address and value, the reasons and evidence link with other people's names scrubbed, when, which the member did | permanent |
+| `catalogueCorrectionReasonsReplaced` | `p4k_correction_reason_history.replaced_by` | the correction's address, the earlier reasons and link with other people's names scrubbed, when | permanent |
 | `patchChangesTriggered` | `patch_change.triggered_by`, `phase_ended_by` | label, kind, dates, options, which the member did | permanent |
 | `defaultBlueprintsAdded` | `default_blueprint.created_by` (the id as text) | blueprint name, when | permanent |
 
@@ -7499,7 +7501,7 @@ in the role hierarchy.
   `/api/v1/catalog/admin/import/p4k/**`, `…/shops/**`, `…/starmap/**` and `…/game-items/**`, ahead of
   the generic `/api/v1/*/admin/**` rule; the handler gate decides.
 - **What it opens:** the P4K run list and run reports, the review cases and the review workspace
-  (REQ-P4K-014…016), the shop terminal links (REQ-P4K-042), the starmap links, visibility, storage
+  (REQ-P4K-014…016), the corrections of single P4K values (REQ-P4K-093), the shop terminal links (REQ-P4K-042), the starmap links, visibility, storage
   places and storage proposals (REQ-P4K-034…038), item obtainability (REQ-P4K-048), the release of a
   `MaterialP4kOverride`, the writes of materials (create and change) and locations, ship-type and
   manufacturer visibility and the concept-ship override; in the web, the pages *P4K-Import* (without the import

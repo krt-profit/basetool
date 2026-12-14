@@ -201,9 +201,9 @@ the no-role page. Every "Admin" column below assumes the second factor.
 
 **`Catalogue Curator` keeps the catalogue up to date without the rest of the admin area**
 (REQ-SEC-095, ADR-0453). Its one permission `CATALOGUE_CORRECT`, which Admin also holds, opens
-the P4K review, the shop terminal links, the starmap links and storage proposals, item
-obtainability and the master-data writes of materials (without the delete), locations, ship types
-and manufacturers;
+the P4K review, the corrections of single P4K values (REQ-P4K-093), the shop terminal links, the
+starmap links and storage proposals, item obtainability and the master-data writes of materials
+(without the delete), locations, ship types and manufacturers;
 the gate is `hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN')` (`Roles.CAN_CORRECT_CATALOGUE`).
 The P4K import itself, UEX data, sync reports, the loaner matrix and the other admin surfaces stay
 `hasRole('ADMIN')`. The role needs no second factor; an admin without it loses the permission
@@ -878,7 +878,7 @@ OL seat (REQ-ROLE-005) does not count.
 | **Admin-only** master data – also to read (cities, space stations, outposts, POIs, material aliases, blueprints) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **Write** materials (create, change) and locations, ship-type and manufacturer visibility, the concept-ship override, release a material's P4K override (`CAN_CORRECT_CATALOGUE`: also the `Catalogue Curator`, REQ-SEC-095) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **Write** the other master data (delete a material — it removes every unit's minimum stock levels of it —, star systems, refining methods, frequency/job types, cities, stations, outposts, POIs, terminals) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
-| P4K run reports, review cases and review workspace (`/api/v1/catalog/admin/import/p4k/runs/**`, `…/review-cases/**`, `…/review-workspace/**`, `…/resource-groups`, `…/materials`), shop terminal links (`/api/v1/catalog/admin/shops/**`), starmap links, visibility and storage proposals (`/api/v1/catalog/admin/starmap/**`), item obtainability (`/api/v1/catalog/admin/game-items/**`) and the pages `/admin/p4k-import` (without the import panels), `/admin/starmap`, `/admin/shops`, `/admin/items` (`CAN_CORRECT_CATALOGUE`: also the `Catalogue Curator`, REQ-SEC-095) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| P4K run reports, review cases and review workspace (`/api/v1/catalog/admin/import/p4k/runs/**`, `…/review-cases/**`, `…/review-workspace/**`, `…/resource-groups`, `…/materials`), P4K corrections (`…/corrections/**`, REQ-P4K-093), shop terminal links (`/api/v1/catalog/admin/shops/**`), starmap links, visibility and storage proposals (`/api/v1/catalog/admin/starmap/**`), item obtainability (`/api/v1/catalog/admin/game-items/**`) and the pages `/admin/p4k-import` (without the import panels), `/admin/starmap`, `/admin/shops`, `/admin/items` (`CAN_CORRECT_CATALOGUE`: also the `Catalogue Curator`, REQ-SEC-095) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | UEX location typeahead / blueprint product search (`isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Read** announcement (`GET /announcements/current`, `isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Write/delete** announcement (incl. raw read view `GET /announcements/current/admin`) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |

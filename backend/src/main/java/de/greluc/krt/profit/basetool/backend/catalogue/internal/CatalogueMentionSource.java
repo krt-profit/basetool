@@ -38,7 +38,28 @@ public class CatalogueMentionSource implements PersonMentionSource {
         new Target("LOCATION", "location", "description", "id", null),
         new Target("LOCATION", "location", "name", "id", null),
         new Target("MATERIAL", "material_external_alias", "created_by", "id", null),
-        new Target("MATERIAL", "material_external_alias", "note", "id", null));
+        new Target("MATERIAL", "material_external_alias", "note", "id", null),
+        new Target("CATALOGUE_CORRECTION", "p4k_correction", "reason_de", "id", null),
+        new Target("CATALOGUE_CORRECTION", "p4k_correction", "reason_en", "id", null),
+        new Target("CATALOGUE_CORRECTION", "p4k_correction", "evidence_url", "id", null),
+        new Target(
+            "CATALOGUE_CORRECTION",
+            "p4k_correction_reason_history",
+            "reason_de",
+            "correction_id",
+            null),
+        new Target(
+            "CATALOGUE_CORRECTION",
+            "p4k_correction_reason_history",
+            "reason_en",
+            "correction_id",
+            null),
+        new Target(
+            "CATALOGUE_CORRECTION",
+            "p4k_correction_reason_history",
+            "evidence_url",
+            "correction_id",
+            null));
   }
 
   @Override
@@ -87,6 +108,12 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "p4k_import_job.result_json",
         "p4k_import_job.source_filename",
         "p4k_import_job.status",
+        "p4k_correction.corrected_value",
+        "p4k_correction.field_path",
+        "p4k_correction.kind",
+        "p4k_correction.last_seen_raw_value",
+        "p4k_correction.raw_value",
+        "p4k_correction.source",
         "quality_tier.code",
         "quality_tier.label_de",
         "quality_tier.label_en");

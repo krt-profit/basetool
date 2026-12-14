@@ -19,6 +19,8 @@ tests:
         values: "0x10"
       - series: 'up{job="blackbox-public-surface", instance="https://profit-base.online/manifest.webmanifest"}'
         values: "0x10"
+      - series: 'up{job="blackbox-public-login-notice", instance="https://profit-base.online/auth/realms/basetool/basetool-notice/discord-membership-denied"}'
+        values: "0x10"
       - series: 'up{job="blackbox-hsts", instance="https://profit-base.online"}'
         values: "0x10"
       - series: 'up{job="blackbox-internal-tls", instance="https://backend:11261"}'
