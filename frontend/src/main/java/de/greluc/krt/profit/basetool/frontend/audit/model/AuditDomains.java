@@ -51,7 +51,8 @@ public final class AuditDomains {
           "SUPPLY",
           "PURCHASING",
           "CATALOGUE",
-          "PATCH_CHANGE");
+          "PATCH_CHANGE",
+          "REPUTATION");
 
   /** Non-instantiable holder of the shared tab list. */
   private AuditDomains() {}

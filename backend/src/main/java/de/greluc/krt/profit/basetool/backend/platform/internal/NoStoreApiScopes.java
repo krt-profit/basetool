@@ -83,6 +83,7 @@ public final class NoStoreApiScopes {
           "/api/v1/personal-inventory/**",
           "/api/v1/purchasing/**",
           "/api/v1/refinery-orders/**",
+          "/api/v1/reputation/**",
           "/api/v1/roles/**",
           "/api/v1/settings/**",
           "/api/v1/special-commands/*/members/**",

@@ -165,6 +165,7 @@ GAUGE|basetool.refinery.order.open.count|{status=OPEN}|null
 GAUGE|basetool.refinery.order.open.oldest.age|{}|seconds
 GAUGE|basetool.registration.pending.count|{}|null
 GAUGE|basetool.registration.pending.oldest.age|{}|seconds
+GAUGE|basetool.reputation.standings|{}|null
 GAUGE|basetool.scheduled.job.enabled|{task=business_metrics}|null
 GAUGE|basetool.users.pending.deletion.count|{}|null
 GAUGE|basetool.users.pending.deletion.oldest.age|{}|seconds

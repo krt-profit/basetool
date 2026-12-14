@@ -526,9 +526,9 @@ removed with the `/v1` routes on 2026-09-28.)*
 
 ## 8.8 Audit
 
-Fifteen audited areas (Bank, Lager, Aufträge, Raffinerie, Mein Inventar, Missionen, Operationen,
+Seventeen audited areas (Bank, Lager, Aufträge, Raffinerie, Mein Inventar, Missionen, Operationen,
 Rollen, Materialbörse, Hangar, Blueprints, Verbundene Anwendungen, Bedarf & Spenden, Ankauf,
-Katalog) log **every** state-mutating activity to an append-only trail. Adding a
+Katalog, Patchwechsel, Ruf) log **every** state-mutating activity to an append-only trail. Adding a
 mutation to an audited area without its audit event is an incomplete change — including the event
 type, the recording call, the viewer's per-area filter, the DE/EN labels and the coverage list. No
 user free text and no personal data in the details payload.
@@ -727,7 +727,7 @@ third-party view is published from `docs/exchange/`.
 
 The backend is cut into domain modules inside its one Gradle module (plan
 [`DOMAIN_MODULARISATION_PLAN.md`](../archive/DOMAIN_MODULARISATION_PLAN.md)); every domain class lies
-in a module package, and the domain map declares 29 modules
+in a module package, and the domain map declares 30 modules
 ([`module-boundaries.md`](../specs/module-boundaries.md)). Five rules hold for every module:
 
 - **One package per domain, with a rank.** A module depends only on lower ranks or on what its

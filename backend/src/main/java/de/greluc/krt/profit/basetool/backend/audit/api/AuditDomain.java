@@ -107,5 +107,12 @@ public enum AuditDomain {
    * subject is the patch change labelled by its patch label; there is no target user and the
    * details carry enums, instants and counts only.
    */
-  PATCH_CHANGE
+  PATCH_CHANGE,
+
+  /**
+   * Ruf, the standings members record (REQ-REP-004): a member's or an admin's set and clear of a
+   * standing. The subject is the standing row labelled by faction and scope; the target user is the
+   * member and the details carry catalogue row ids only.
+   */
+  REPUTATION
 }
