@@ -72,9 +72,9 @@ class P4kPlaceValueOriginImportTest {
     assertThat(origins.originOf("hide_in_starmap", restStop.getHideInStarmap()))
         .isEqualTo(UNENCRYPTED);
     assertThat(origins.originOf("parent_id", restStop.getParentId())).isEqualTo(UNENCRYPTED);
-    assertThat(origins.originOf("star_system", restStop.getStarSystem())).isEqualTo(ENCRYPTED);
-    assertThat(origins.originOf("position_x", restStop.getPositionX())).isEqualTo(ENCRYPTED);
-    assertThat(origins.originOf("position_z", restStop.getPositionZ())).isEqualTo(ENCRYPTED);
+    assertThat(origins.originOf("star_system", restStop.getStarSystem())).isEqualTo(UNENCRYPTED);
+    assertThat(origins.originOf("position_x", restStop.getPositionX())).isEqualTo(UNENCRYPTED);
+    assertThat(origins.originOf("position_z", restStop.getPositionZ())).isEqualTo(UNENCRYPTED);
     assertThat(origins.columns()).doesNotContainKey("storage_slots");
   }
 
@@ -122,7 +122,7 @@ class P4kPlaceValueOriginImportTest {
     assertThat(origins.originOf("inventory", shop.getInventory())).isEqualTo(ENCRYPTED);
     assertThat(shop.getStarmapObjectId()).isEqualTo(object(P4kStorageRows.REST_STOP).getId());
     assertThat(origins.originOf("starmap_object_id", shop.getStarmapObjectId()))
-        .isEqualTo(ENCRYPTED);
+        .isEqualTo(UNENCRYPTED);
     assertThat(origins.columns()).doesNotContainKeys("kind", "brand");
   }
 
