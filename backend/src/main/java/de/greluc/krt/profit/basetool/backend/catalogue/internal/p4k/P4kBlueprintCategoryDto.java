@@ -19,14 +19,18 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A blueprint category of the catalogue (REQ-P4K-027); categories do not nest.
+ * A blueprint category of the catalogue (REQ-P4K-027); categories do not nest. Each stored value
+ * carries its origin (REQ-P4K-085).
  *
  * @param guid the Record GUID
  * @param className the Record name, e.g. {@code FPSArmours}
  * @param recordPath the record path without {@code .xml}
+ * @param identityOrigin the origin of the GUID, the class name and the record path
  * @param name the localised name; {@code en} and {@code de} stay {@code null} while the game
  *     localises no category
  */
@@ -34,5 +38,6 @@ public record P4kBlueprintCategoryDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
+    @NotNull P4kValueOrigin identityOrigin,
     @Nullable P4kLocalisedText name)
     implements P4kRecord {}

@@ -2874,7 +2874,7 @@ that has no entry at all, before it is used.
   resolution, detached ones included, so a plugin probe that resolves without the Boot BOM reports
   versions nothing uses. PIT's `addJUnitPlatformLauncher` probe is switched off for that reason; the
   launcher reaches PIT through the test runtime classpath ([`dependency-pins.md`](../dependency-pins.md)).
-- **The Gradle Wrapper pins Gradle 9.9.3.** Its `distributionSha256Sum` verifies the binary
+- **The Gradle Wrapper pins Gradle 9.9.4.** Its `distributionSha256Sum` verifies the binary
   distribution against Gradle's published SHA-256 before extraction; wrapper upgrades regenerate
   the wrapper JAR and launch scripts with the pinned release.
 - **Checksums only.** PGP signatures are not verified (ADR-0208 says why and when to revisit).
@@ -3219,13 +3219,13 @@ but is not registered fails only at login, so both are checked at build time.
   Dockerfile's `FROM` (REQ-UI-021). A Dependabot bump of the distribution to another minor therefore
   stays red until the catalog moves with it and the SPI is rebuilt and re-tested against it; a digest
   bump within the minor passes.
-- **Every registration loads.** `ServiceRegistrationsTest` reads the six files under
+- **Every registration loads.** `ServiceRegistrationsTest` reads the seven files under
   `keycloak-spi/src/main/resources/META-INF/services/` and fails when a file is missing or
   unexpected, an entry does not resolve, does not implement the SPI interface it is registered for,
   cannot be instantiated through its public no-arg constructor as the service loader does, or reports
   another provider id than the realm and the backend use (`discord`, `discord-user-attribute-mapper`,
   `discord-federated-identity-mapper`, `discord-guild-role-gate`, `krt-freemarker`,
-  `basetool-exchange`); it also asserts the `ServiceLoader` discovers each one.
+  `basetool-exchange`, `basetool-notice`); it also asserts the `ServiceLoader` discovers each one.
 
 **Acceptance**
 

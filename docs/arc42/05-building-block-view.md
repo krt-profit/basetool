@@ -269,7 +269,14 @@ terminal at or around its place (`ShopPlaces`) by name, tie-break or alias (`Sho
 manual links; `ItemCatalogueDetailsService` shows an item's shops as "available at"
 (REQ-P4K-042…044). `P4kDefaultMountReconciler` stores an item's editable and fixed default mounts
 per vehicle (`GameItemDefaultMount`), which the Lager's turret group reads (REQ-P4K-084,
-REQ-INV-029). The loaner matrix lives in `catalogue.internal.loaner`: the weekly read of the
+REQ-INV-029). `P4kReputationReconciler` imports the game's reputation standings, scopes, contexts
+and faction reputations (`ReputationStanding`, `ReputationScope`, `ReputationContext`,
+`FactionReputation`), each kind through `P4kGuidRows`, which matches by GUID and resolves the links
+between them, and keeps the scopes released contracts grant each faction; the reader reads only
+those fields of `projections.contracts` (REQ-P4K-089, ADR-0452). It hands the perk lists and the
+game's factions (`ReputationPerkList`, `GameFaction`) to `P4kPerkListReconciler` and
+`P4kGameFactionReconciler` (REQ-P4K-090). The loaner matrix lives in
+`catalogue.internal.loaner`: the weekly read of the
 RSI loaner article through `LoanerArticleClient`, the third outbound client; the kept revisions
 with their texts, the administrators' mappings and pair overrides; and the application of a
 revision as a whole with the matrix's share of the concept mark. The hangar reads the revision in
@@ -471,18 +478,20 @@ that has to cross that boundary — the active-OrgUnit pin, the correlation id �
 - **`keycloak-spi`** — a provider JAR, deliberately free of the application stack: no Spring Boot,
   Java-21 bytecode for the Keycloak JVM, its own Lombok pin, `@JBossLog` rather than `@Slf4j`. It
   holds the Discord identity provider and its mappers, the guild/role gate authenticator, the
-  guild-nickname reader, the backend account checker, the `basetool-exchange` admin extension
-  that ends one client inside a member's shared sessions (ADR-0226, REQ-XCH-008), and the
+  guild-nickname reader, the backend account checker, the public `basetool-notice` page that
+  shows the gate's denials (ADR-0030 amendment 1, REQ-SEC-016), the `basetool-exchange` admin
+  extension that ends one client inside a member's shared sessions (ADR-0226, REQ-XCH-008), and the
   `krt-freemarker` login forms provider that hands a device login's user code to the consent page
   (ADR-0228, REQ-XCH-005); every Discord call
   goes through one shared HTTP client, and a first login reads the guild-member object once. Analysed by SpotBugs +
   FindSecBugs and held to its own JaCoCo floor like the applications (since 2026-09-22;
   `build-settings.properties`, REQ-OPS-037). Shipped as its
-  own signed artifact (ADR-0055). Three sub-packages by concern: `discord` (the identity provider,
+  own signed artifact (ADR-0055). Four sub-packages by concern: `discord` (the identity provider,
   its two mappers, the shared Discord client and the nickname reader), `gate` (the first-login
-  authenticator, the membership checker and the backend account precheck with its truststore) and
-  `exchange` (the `basetool-exchange` admin extension and the `krt-freemarker` login forms); `gate`
-  uses `discord`, nothing else crosses. `ServiceRegistrationsTest` pins the six
+  authenticator, the membership checker and the backend account precheck with its truststore),
+  `notice` (the denial notice page) and `exchange` (the `basetool-exchange` admin extension and the
+  `krt-freemarker` login forms); `gate` uses `discord` and `notice`, nothing else crosses.
+  `ServiceRegistrationsTest` pins the seven
   `META-INF/services` registrations, and `repo-lint.yml` ties the compile version to the image
   (REQ-OPS-040).
 - **`keycloak-theme/krt-theme`** — not a Gradle module: the `login` and `account` themes in the

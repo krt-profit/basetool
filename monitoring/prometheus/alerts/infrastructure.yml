@@ -563,6 +563,17 @@ groups:
           summary: "Public path no longer answers 200: {{ $labels.instance }}"
           description: "{{ $labels.instance }} stopped answering 200 on its first response. REQ-SEC-052 lists it as permitAll, so this is either a lost SecurityConfig entry (the path now 302s into /oauth2/authorization/keycloak) or an edge rule ahead of the app. For /manifest.webmanifest this is user-visible: new installs take their name and icon from whatever the redirect returns (REQ-UI-020, ADR-0164). Note http_2xx would NOT catch this — it follows redirects and would report the Keycloak 200 as success."
 
+      - alert: KeycloakLoginNoticeBroken
+        expr: >-
+          probe_success{job="blackbox-public-login-notice"} == 0
+          and on() (probe_success{job="blackbox-http", instance="https://profit-base.online/auth/realms/basetool/.well-known/openid-configuration"} == 1)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Discord login denial page broken: {{ $labels.instance }}"
+          description: "{{ $labels.instance }} no longer answers 403 with the KRT-Mitglied text while Keycloak serves its discovery document. Every Discord login the gate denies redirects there (REQ-SEC-016, ADR-0030 amendment 1), so a denied user now sees an error without the reason. A 404 means Keycloak runs without the basetool-notice resource of the keycloak-spi provider JAR; a 403 without the text means the krt-theme lost its discordMembershipDenied message."
+
       - alert: EdgeHstsHeaderMissing
         expr: >-
           probe_success{job="blackbox-hsts"} == 0

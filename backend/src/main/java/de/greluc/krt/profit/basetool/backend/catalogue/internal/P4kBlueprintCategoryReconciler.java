@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintCategory;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
@@ -34,7 +35,8 @@ import org.springframework.stereotype.Component;
 /**
  * Imports the catalogue's {@code blueprintCategories} into {@code blueprint_category} (REQ-P4K-027,
  * ADR-0340): the P4K GUID is the identity, the P4K leads the class name and the names, and every
- * listed category is created, as no other source lists one.
+ * listed category is created, as no other source lists one. An APPLY attests the origin of each
+ * value the record states (REQ-P4K-085).
  */
 @Component
 @RequiredArgsConstructor
@@ -76,13 +78,21 @@ public class P4kBlueprintCategoryReconciler {
           category.className(),
           row::setClassName,
           Function.identity());
-      writer.lead("name", row.getName(), category.nameEn(), row::setName, Function.identity());
+      writer.lead(
+          P4kReportColumns.NAME,
+          row.getName(),
+          category.nameEn(),
+          row::setName,
+          Function.identity());
       writer.lead(
           P4kReportColumns.NAME_DE,
           row.getNameDe(),
           P4kFields.germanName(category.name()),
           row::setNameDe,
           Function.identity());
+      if (context.isApply()) {
+        attest(row, category);
+      }
       context.stamp(P4kKind.BLUEPRINT_CATEGORY, category, row, guid);
       context.indexBlueprintCategory(guid, row);
       context.getReport().matched(P4kKind.BLUEPRINT_CATEGORY, writer.isChanged());
@@ -109,11 +119,37 @@ public class P4kBlueprintCategoryReconciler {
     row.setName(P4kLocalisedText.enOf(category.name()));
     row.setNameDe(P4kFields.germanName(category.name()));
     if (context.isApply()) {
+      attest(row, category);
       context.stamp(P4kKind.BLUEPRINT_CATEGORY, category, row, guid);
       repository.save(row);
     }
     context.indexBlueprintCategory(guid, row);
     context.getReport().added(P4kKind.BLUEPRINT_CATEGORY, category);
     return context.isApply() ? Optional.of(row) : Optional.empty();
+  }
+
+  /**
+   * Attests the origin of each column that holds the value the record states for it, and removes
+   * the attestation of each that holds another (REQ-P4K-085).
+   *
+   * @param row the category after the run's writes
+   * @param category the record
+   */
+  private static void attest(
+      @NotNull BlueprintCategory row, @NotNull P4kBlueprintCategoryDto category) {
+    P4kValueOrigin name = P4kLocalisedText.originOf(category.name());
+    row.setP4kValueOrigins(
+        row.getP4kValueOrigins()
+            .confirm(
+                P4kReportColumns.CLASS_NAME,
+                row.getClassName(),
+                category.className(),
+                category.identityOrigin())
+            .confirm(P4kReportColumns.NAME, row.getName(), category.nameEn(), name)
+            .confirm(
+                P4kReportColumns.NAME_DE,
+                row.getNameDe(),
+                P4kFields.germanName(category.name()),
+                name));
   }
 }

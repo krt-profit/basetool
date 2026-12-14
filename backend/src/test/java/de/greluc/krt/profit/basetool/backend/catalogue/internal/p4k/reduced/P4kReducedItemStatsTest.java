@@ -193,6 +193,70 @@ class P4kReducedItemStatsTest {
   }
 
   @Test
+  void aWeaponFiringItsAttachedMagazine_takesTheAmmunitionItsDefaultAttachmentsAgreeOn() {
+    weapon();
+    selection(attachmentMagazine(true, "{'ammoRecordIndex':2}", "{'ammoRecordIndex':2}"));
+
+    P4kItemStats built = build();
+
+    assertThat(built.weapon().ammo().damage().energy()).isEqualTo(SECONDARY_DAMAGE);
+    assertThat(built.lacks(P4kStatGap.WEAPON_AMMO)).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{'ammoRecordIndex':1}|{'ammoRecordIndex':2}",
+        "{'ammoRecordIndex':1}|{'magazineRecordIndex':9}",
+        ""
+      })
+  void defaultAttachmentsThatDisagreeOrNameNoAmmunition_leaveTheAmmunitionGap(
+      @NotNull String attachments) {
+    weapon();
+    selection(
+        attachmentMagazine(
+            true, attachments.isEmpty() ? new String[0] : attachments.split("\\|", -1)));
+
+    assertThat(build().lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
+  }
+
+  @Test
+  void anIncompleteListOfDefaultAttachments_leavesTheAmmunitionGap() {
+    weapon();
+    selection(attachmentMagazine(false, "{'ammoRecordIndex':2}"));
+
+    assertThat(build().lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
+  }
+
+  @Test
+  void defaultAttachmentsOfAnotherReason_areNotRead() {
+    weapon();
+    selection(
+        "{'type':'otherMagazineRoute','reason':'conflictingAlternatives',"
+            + "'defaultAttachments':[{'ammoRecordIndex':2}],'defaultAttachmentsComplete':true}");
+
+    assertThat(build().lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
+  }
+
+  /**
+   * An {@code otherMagazineRoute} selection whose weapon fires the magazine attached to it.
+   *
+   * @param complete whether the list of default attachments is complete
+   * @param attachments the default attachments
+   * @return the selection
+   */
+  @NotNull
+  private static String attachmentMagazine(boolean complete, @NotNull String... attachments) {
+    return "{'type':'otherMagazineRoute','reason':'attachmentMagazine',"
+        + "'shouldIgnorePrimaryAmmoContainer':true,'linkedAmmoRecordIndex':1,"
+        + "'defaultAttachments':["
+        + String.join(",", attachments)
+        + "],'defaultAttachmentsComplete':"
+        + complete
+        + "}";
+  }
+
+  @Test
   void aSalvageModifierInsideATraversal_isRead() {
     modifiers(traversal(SALVAGE));
 

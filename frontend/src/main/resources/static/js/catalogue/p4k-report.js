@@ -30,6 +30,12 @@ const KINDS = [
     'RESOURCE_GROUP',
     'BLUEPRINT_CATEGORY',
     'SHIP_PLEDGE',
+    'REPUTATION_STANDING',
+    'REPUTATION_SCOPE',
+    'REPUTATION_CONTEXT',
+    'FACTION_REPUTATION',
+    'REPUTATION_PERK_LIST',
+    'GAME_FACTION',
 ];
 
 /** The leading characters of the pledge dataset's source revision a run row shows. */

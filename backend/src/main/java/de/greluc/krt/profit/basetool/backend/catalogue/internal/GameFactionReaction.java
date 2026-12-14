@@ -1,0 +1,55 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * How a game faction reacts to a player, as {@code definitions.factions} writes it in {@code
+ * defaultReaction} and in a friendly-fire override (REQ-P4K-090).
+ */
+@RequiredArgsConstructor
+public enum GameFactionReaction implements P4kClosedSet {
+
+  /** The faction is friendly. */
+  FRIENDLY("Friendly"),
+
+  /** The faction is neutral. */
+  NEUTRAL("Neutral"),
+
+  /** The faction is hostile. */
+  HOSTILE("Hostile");
+
+  /** The value as the catalogue writes it. */
+  @NotNull private final String wireValue;
+
+  /**
+   * Returns the value as the catalogue writes it.
+   *
+   * @return the wire value
+   */
+  @NotNull
+  @Override
+  public String wireValue() {
+    return wireValue;
+  }
+}

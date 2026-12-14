@@ -48,6 +48,18 @@ import java.util.List;
  *     result stored before they were imported
  * @param shipPledges per-kind tallies for the entries of the pledge dataset (REQ-P4K-087), or
  *     {@code null} in a result stored before the dataset was read
+ * @param reputationStandings per-kind tallies for the reputation standings (REQ-P4K-089), or {@code
+ *     null} in a result stored before reputation was imported
+ * @param reputationScopes per-kind tallies for the reputation scopes, or {@code null} in a result
+ *     stored before reputation was imported
+ * @param reputationContexts per-kind tallies for the reputation contexts, or {@code null} in a
+ *     result stored before reputation was imported
+ * @param factionReputations per-kind tallies for the faction reputations, or {@code null} in a
+ *     result stored before reputation was imported
+ * @param reputationPerkLists per-kind tallies for the perk lists (REQ-P4K-090), or {@code null} in
+ *     a result stored before perk lists were imported
+ * @param gameFactions per-kind tallies for the factions (REQ-P4K-090), or {@code null} in a result
+ *     stored before factions were imported
  * @param ingredientsResolved number of blueprint ingredient links repaired
  * @param runId id of the recorded import run, or {@code null} for a preview
  * @param sweeps what the sweep did per kind, or {@code null} in a result stored before the sweep
@@ -71,6 +83,12 @@ public record P4kImportResultDto(
     Counts resourceGroups,
     Counts blueprintCategories,
     Counts shipPledges,
+    Counts reputationStandings,
+    Counts reputationScopes,
+    Counts reputationContexts,
+    Counts factionReputations,
+    Counts reputationPerkLists,
+    Counts gameFactions,
     long ingredientsResolved,
     String runId,
     List<Sweep> sweeps,

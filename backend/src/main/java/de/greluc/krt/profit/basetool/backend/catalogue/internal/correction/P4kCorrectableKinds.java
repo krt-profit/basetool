@@ -22,9 +22,15 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFactionReputationDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFactionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationContextDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationScopeDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationStandingDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
@@ -69,6 +75,12 @@ final class P4kCorrectableKinds {
       case SHOP -> P4kShopDto.class;
       case RESOURCE_GROUP -> P4kResourceGroupDto.class;
       case BLUEPRINT_CATEGORY -> P4kBlueprintCategoryDto.class;
+      case REPUTATION_STANDING -> P4kReputationStandingDto.class;
+      case REPUTATION_SCOPE -> P4kReputationScopeDto.class;
+      case REPUTATION_CONTEXT -> P4kReputationContextDto.class;
+      case REPUTATION_PERK_LIST -> P4kReputationPerkListDto.class;
+      case FACTION_REPUTATION -> P4kFactionReputationDto.class;
+      case GAME_FACTION -> P4kGameFactionDto.class;
       case SHIP_PLEDGE ->
           throw new IllegalArgumentException("The pledge dataset is not correctable.");
     };

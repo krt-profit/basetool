@@ -37,10 +37,10 @@ import org.jetbrains.annotations.UnmodifiableView;
 
 /**
  * Reads and replaces the value a correction path reaches in a parsed P4K record (REQ-P4K-091): it
- * walks the record components by name, sees through a {@link P4kSourced} to its value, narrows a
- * list to the entry a selector names, and rebuilds every record on the way through its canonical
- * constructor, so the records stay immutable. A {@link P4kSourced} keeps its origin when its value
- * is replaced.
+ * walks the record components by name, sees through a {@link P4kSourced} component or list entry to
+ * its value, narrows a list to the entry a selector names, and rebuilds every record on the way
+ * through its canonical constructor, so the records stay immutable. A {@link P4kSourced} keeps its
+ * origin when its value is replaced.
  */
 final class P4kRecordPaths {
 
@@ -102,7 +102,7 @@ final class P4kRecordPaths {
       type = unwrap(component.getGenericType());
       gameText |= type == P4kLocalisedText.class && !DISPLAY_NAME.equals(segment.component());
       if (segment.selector() != null) {
-        type = elementType(type, path);
+        type = unwrap(elementType(type, path));
         if (segment.selector() instanceof P4kCorrectionPath.Where where) {
           Type keyType =
               unwrap(component(recordClass(type, segment), where.component()).getGenericType());
@@ -113,7 +113,7 @@ final class P4kRecordPaths {
       }
     }
     if (index != null) {
-      type = elementType(type, path);
+      type = unwrap(elementType(type, path));
     } else if (List.class.isAssignableFrom(rawClass(type))) {
       throw new IllegalArgumentException("A list is corrected one entry at a time: " + path.text());
     }
@@ -152,7 +152,7 @@ final class P4kRecordPaths {
         if (position < 0) {
           return null;
         }
-        node = list.get(position);
+        node = unwrapValue(list.get(position));
       }
     }
     if (index == null) {
@@ -161,7 +161,7 @@ final class P4kRecordPaths {
     if (!(node instanceof List<?> list) || index >= list.size()) {
       return null;
     }
-    return new Located(list.get(index));
+    return new Located(unwrapValue(list.get(index)));
   }
 
   /**
@@ -226,9 +226,11 @@ final class P4kRecordPaths {
     } else {
       List<?> list = (List<?>) Objects.requireNonNull(value);
       int position = position(list, segment.selector());
-      Object entry = list.get(position);
+      Object entry = unwrapValue(list.get(position));
       Object entryReplaced =
-          last ? leaf.apply(entry) : rebuild((Record) entry, segments, i + 1, leaf);
+          last
+              ? leaf.apply(entry)
+              : rebuild((Record) Objects.requireNonNull(entry), segments, i + 1, leaf);
       replaced = edited(list, position, entryReplaced, false);
     }
     return with(
@@ -240,11 +242,12 @@ final class P4kRecordPaths {
   }
 
   /**
-   * Copies a list with one entry replaced or removed.
+   * Copies a list with one entry replaced or removed; a replaced {@link P4kSourced} entry keeps its
+   * origin.
    *
    * @param list the list
    * @param index the entry
-   * @param value the replacement, ignored on a removal
+   * @param value the replacement value, ignored on a removal
    * @param remove whether the entry is removed
    * @return the unmodifiable copy, which may hold {@code null} entries as the original did
    */
@@ -256,7 +259,11 @@ final class P4kRecordPaths {
     if (remove) {
       copy.remove(index);
     } else {
-      copy.set(index, value);
+      copy.set(
+          index,
+          copy.get(index) instanceof P4kSourced<?> sourced
+              ? new P4kSourced<>(value, sourced.origin())
+              : value);
     }
     return Collections.unmodifiableList(copy);
   }
@@ -285,7 +292,7 @@ final class P4kRecordPaths {
   private static int matching(@NotNull List<?> list, @NotNull P4kCorrectionPath.Where where) {
     int found = -1;
     for (int i = 0; i < list.size(); i++) {
-      if (list.get(i) instanceof Record entry
+      if (unwrapValue(list.get(i)) instanceof Record entry
           && where
               .value()
               .equals(

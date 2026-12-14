@@ -50,7 +50,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The trimmed reduced LIVE export of p4kx 0.5.1 reads into the import's model with the facts its
+ * The trimmed reduced LIVE export of p4kx 0.5.2 reads into the import's model with the facts its
  * records carry: a complete LIVE head, the exosuit as a vehicle, resource types with their group,
  * the stat values recorded in {@code p4k/catalogue-reduced-live-stats.json}, its weapons' values
  * per fire mode and ammunition, the stat gaps where a source is missing and the subtypes of vehicle
@@ -67,8 +67,11 @@ class P4kReducedLiveCatalogueTest {
   /** An exosuit, which the reduced catalogue lists as a vehicle. */
   private static final String EXOSUIT = "09c9fa95-5b5a-4200-9ff8-3b288df9925b";
 
-  /** A multitool whose ammunition comes through another magazine the catalogue does not link. */
-  private static final String TOOL_WITHOUT_AMMO = "396ccb0d-c251-484d-998e-cc3616a37ee5";
+  /** A multitool that fires the ammunition of the magazine attached to it. */
+  private static final String TOOL = "396ccb0d-c251-484d-998e-cc3616a37ee5";
+
+  /** The energy damage of the ammunition the multitool's default attachment names. */
+  private static final double TOOL_DAMAGE = 18.0;
 
   /** An attachable modifier whose salvage values sit in an item-port traversal. */
   private static final String TRAVERSAL_MODIFIER = "01f9a25d-aea6-4cd9-a1b5-7e51eaf43247";
@@ -147,13 +150,13 @@ class P4kReducedLiveCatalogueTest {
   }
 
   @Test
-  void theGaps_leaveExactlyTheMissingSourcesUnstated() {
+  void theMultitool_firesTheAmmunitionOfItsAttachedMagazine_andTheMiningLaserItsBeam() {
     Map<String, P4kItemDto> items = byGuid(read().items(), P4kItemDto::guid);
 
-    P4kItemStats tool = items.get(TOOL_WITHOUT_AMMO).stats();
-    assertThat(tool.lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
-    assertThat(P4kItemStatExtractor.unstated(tool))
-        .containsExactly(BlueprintStatProperty.WEAPON_DAMAGE);
+    P4kItemStats tool = items.get(TOOL).stats();
+    assertThat(tool.lacks(P4kStatGap.WEAPON_AMMO)).isFalse();
+    assertThat(tool.weapon().ammo().damage().energy()).isEqualTo(TOOL_DAMAGE);
+    assertThat(P4kItemStatExtractor.unstated(tool)).isEmpty();
     P4kItemStats miningLaser = items.get(MINING_LASER).stats();
     assertThat(miningLaser.lacks(P4kStatGap.WEAPON_AMMO)).isFalse();
     assertThat(P4kItemStatExtractor.extract(miningLaser))

@@ -66,7 +66,9 @@ class P4kEnumCheckConstraintTest {
           "starmap_object",
           "ship_type",
           "ship_type_loadout_port",
-          "game_item_weapon_mode");
+          "game_item_weapon_mode",
+          "game_faction",
+          "game_faction_friendly_fire");
 
   /** Columns that must be found, so a mapping change cannot make the test pass on nothing. */
   private static final Set<String> REQUIRED_COLUMNS =
@@ -81,7 +83,10 @@ class P4kEnumCheckConstraintTest {
           "ship_type.vehicle_kind",
           "game_item_weapon_mode.mode_kind",
           "game_item_weapon_mode.ammunition_role",
-          "game_item_weapon_mode.p4k_value_origin");
+          "game_item_weapon_mode.p4k_value_origin",
+          "game_faction.faction_type",
+          "game_faction.default_reaction",
+          "game_faction_friendly_fire.reaction");
 
   /**
    * The definitions of the single-column check constraints on one column; a multi-column check such

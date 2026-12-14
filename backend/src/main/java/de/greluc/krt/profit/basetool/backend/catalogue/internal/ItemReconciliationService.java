@@ -313,6 +313,7 @@ public class ItemReconciliationService {
     references += recipes.paints(retiredId, survivorId);
     references += recipes.shopItems(retiredId, survivorId);
     references += recipes.defaultMounts(retiredId, survivorId);
+    references += recipes.perkRewards(retiredId, survivorId);
     movePrices(source, target, sourcePriceWins);
     moveStats(source, target);
     moveWeaponModes(source, target);

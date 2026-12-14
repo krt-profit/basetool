@@ -161,6 +161,17 @@ that graphs two `@OneToMany`s produces a `|childA| × |childB|` cartesian result
 other batch-load under `hibernate.default_batch_fetch_size` (`MissionRepository.findById` graphs only
 `participants`; `assignedUnits` batch-loads — #1138).
 
+**A list load does not join the catalogue rows its lines repeat.** A job order's item lines and
+their derived material rows reference game items, blueprints and materials, and those rows are wide:
+a game item carries kilobytes of TOASTed wiki text. Joined into a list load, each is detoasted and
+sent once per joined row, not once per distinct row — about 2 MB per active-order lookup on
+production data. The job-order list loads (`JobOrderRepository.findAllActiveWithMaterials`,
+`findReadableActiveWithMaterials`, `findOpenForExchangeDemand`, `findRequestedBy`,
+`findAllWithMaterialRequirements`, `findScopedOrdersWithMaterialRequirements`) therefore graph the
+orders' own lines only. A caller that needs only a catalogue id reads it from the uninitialised proxy
+without a statement; a caller that reads more loads each catalogue type in one batched statement,
+once per distinct row (`JobOrderListLoadCatalogueRowsTest`).
+
 **A paged query fetches no collection** (BE-PERF-02, 2026-09-22). Its rows are the page; any
 `@OneToMany` / `@ManyToMany` the mapper reads batch-loads under `default_batch_fetch_size`. The paged
 `User`, `Role`, `Mission` and `JobOrder` finders were brought into line (the job-order list fetch-joined
@@ -205,7 +216,9 @@ initialised), `UserPlainLookupIntegrationTest` (`findPlainById` leaves `roles` l
 path using it still returns the roles, without a test transaction), `HangarImportServiceTest` (one
 grouped per-type count per import), `OrgRoleManagementSecurityServiceTest` (one membership read per
 request across verdicts), `OrgUnitBankResponsibilityServiceTest` (one statement for every Profit
-Bereich).
+Bereich), `JobOrderListLoadCatalogueRowsTest` (every job-order list load leaves the game items,
+blueprints and materials of its lines uninitialised with readable ids, and reading them costs one
+statement per type).
 
 ### REQ-DATA-004 — UEX duplicate companies of one brand merge onto a single manufacturer; the sync is per-company resilient
 
@@ -1273,7 +1286,7 @@ once the transitional `privacy` module dissolves (plan §7.6).
 | `identity` | 9 | `app_user`, `deletion_request`, `erased_account`, `member_home_location`, `role`, `role_permissions`, `terms_acceptance`, `user_approval_event`, `user_roles` |
 | `audit` | 1 | `audit_event` |
 | `notification` | 5 | `notification`, `notification_cause_receipt`, `notification_mute`, `notification_rule`, `notification_rule_selector` |
-| `catalogue` | 75 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `frequency_type`, `game_item`, `game_item_default_mount`, `game_item_price`, `game_item_redirect`, `game_item_stat`, `game_item_weapon_mode`, `job_type`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `outpost`, `p4k_concept_mark_pending`, `p4k_correction`, `p4k_correction_reason_history`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `p4k_scmdb_disable`, `p4k_scmdb_state`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `ship_type`, `ship_type_loadout_digest`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_rsi_identity`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `starmap_storage_proposal_dismissal`, `terminal`, `uex_category` |
+| `catalogue` | 91 | `blueprint`, `blueprint_category`, `blueprint_dismantle_return`, `blueprint_former_name`, `blueprint_ingredient`, `blueprint_modifier_segment`, `blueprint_requirement_group`, `blueprint_requirement_modifier`, `blueprint_summary_property`, `city`, `external_sync_report`, `external_sync_run`, `faction`, `faction_reputation`, `faction_reputation_ally`, `faction_reputation_earned_scope`, `faction_reputation_enemy`, `faction_reputation_perk_list`, `frequency_type`, `game_faction`, `game_faction_ally`, `game_faction_enemy`, `game_faction_friendly_fire`, `game_item`, `game_item_default_mount`, `game_item_price`, `game_item_redirect`, `game_item_stat`, `game_item_weapon_mode`, `job_type`, `jurisdiction`, `loaner_matrix_application`, `loaner_matrix_revision`, `loaner_matrix_row`, `loaner_matrix_row_loaner`, `loaner_matrix_text`, `loaner_matrix_text_ship_type`, `loaner_pair_override`, `location`, `manufacturer`, `manufacturer_p4k_alias`, `manufacturer_scwiki_identity`, `manufacturer_uex_company`, `material`, `material_category`, `material_external_alias`, `material_occurrence`, `material_price`, `material_redirect`, `moon`, `orbit`, `outpost`, `p4k_concept_mark_pending`, `p4k_correction`, `p4k_correction_reason_history`, `p4k_import_change`, `p4k_import_job`, `p4k_import_job_payload`, `p4k_import_run`, `p4k_import_run_kind`, `p4k_review_case`, `p4k_scmdb_disable`, `p4k_scmdb_state`, `planet`, `poi`, `quality_tier`, `refinery_yield`, `refining_method`, `reputation_context`, `reputation_context_scope`, `reputation_perk`, `reputation_perk_list`, `reputation_scope`, `reputation_scope_standing`, `reputation_standing`, `ship_type`, `ship_type_loadout_digest`, `ship_type_loadout_port`, `ship_type_p4k_variant`, `ship_type_paint`, `ship_type_redirect`, `ship_type_rsi_identity`, `ship_type_uex_alias`, `shop`, `shop_item`, `space_station`, `star_system`, `starmap_object`, `starmap_storage_proposal_dismissal`, `terminal`, `uex_category` |
 | `orgunit` | 3 | `kommando_group`, `org_unit`, `org_unit_membership` |
 | `scope` | 1 | `member_active_org_unit` |
 | `admin` | 1 | `system_setting` |

@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStore
 import java.util.HashSet;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -53,6 +54,9 @@ final class P4kReducedParts {
   private final P4kReducedBlueprints blueprints = new P4kReducedBlueprints();
   private final P4kReducedListings listings = new P4kReducedListings();
   private final P4kReducedPledges pledges = new P4kReducedPledges();
+  private final P4kReducedReputation reputation = new P4kReducedReputation();
+  private final P4kReducedPerkLists perkLists = new P4kReducedPerkLists();
+  private final P4kReducedGameFactions gameFactions = new P4kReducedGameFactions();
 
   /**
    * Whether a read holds the rows of a dataset.
@@ -62,6 +66,28 @@ final class P4kReducedParts {
    */
   static boolean isHeld(@NotNull String path) {
     return HELD.contains(path);
+  }
+
+  /**
+   * Returns the fields a part keeps of each row of a dataset it reads in part; only those fields
+   * are read into memory and counted against the held budget.
+   *
+   * @param path the dataset path
+   * @return the kept fields, or {@code null} for a dataset no part reads in part
+   */
+  @Nullable
+  static Set<String> keptFields(@NotNull String path) {
+    return P4kReducedReputation.KEPT_FIELDS.get(path);
+  }
+
+  /**
+   * Whether a read hands the rows of a dataset to a part, whole or in part.
+   *
+   * @param path the dataset path
+   * @return {@code true} for a held dataset and one a part reads in part
+   */
+  static boolean isRead(@NotNull String path) {
+    return isHeld(path) || keptFields(path) != null;
   }
 
   /**
@@ -75,10 +101,10 @@ final class P4kReducedParts {
   }
 
   /**
-   * Hands one row of a held dataset to its part.
+   * Hands one row of a dataset a read hands to a part to that part.
    *
-   * @param path the dataset path, one {@link #isHeld} accepts
-   * @param row the row
+   * @param path the dataset path, one {@link #isRead} accepts
+   * @param row the row; for a dataset read in part, its {@link #keptFields} only
    */
   void accept(@NotNull String path, @NotNull JsonNode row) {
     if (PUBLIC_NAMES.equals(path) || GAME_TEXTS.equals(path)) {
@@ -101,8 +127,15 @@ final class P4kReducedParts {
       listings.accept(path, row);
     } else if (P4kReducedPledges.PATHS.contains(path)) {
       pledges.accept(path, row);
+    } else if (P4kReducedReputation.PATHS.contains(path)
+        || P4kReducedReputation.KEPT_FIELDS.containsKey(path)) {
+      reputation.accept(path, row);
+    } else if (P4kReducedPerkLists.PERK_LISTS.equals(path)) {
+      perkLists.accept(row);
+    } else if (P4kReducedGameFactions.FACTIONS.equals(path)) {
+      gameFactions.accept(row);
     } else {
-      throw new IllegalArgumentException("Not a held dataset: " + path);
+      throw new IllegalArgumentException("Not a read dataset: " + path);
     }
   }
 
@@ -132,7 +165,8 @@ final class P4kReducedParts {
         resources.groups(texts),
         resources.types(texts),
         blueprints.categories(texts),
-        blueprints.references(texts));
+        blueprints.references(texts),
+        reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)));
   }
 
   /**
@@ -152,6 +186,9 @@ final class P4kReducedParts {
     held.add(P4kReducedStorage.INVENTORIES);
     held.addAll(P4kReducedBlueprints.PATHS);
     held.addAll(P4kReducedListings.PATHS);
+    held.addAll(P4kReducedReputation.PATHS);
+    held.add(P4kReducedPerkLists.PERK_LISTS);
+    held.add(P4kReducedGameFactions.FACTIONS);
     return Set.copyOf(held);
   }
 }

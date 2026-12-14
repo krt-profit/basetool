@@ -20,15 +20,25 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.management.ThreadMXBean;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFactionReputationDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFriendlyFireOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFactionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerk;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
@@ -58,7 +68,8 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The head of the reduced catalogue: which files it recognises, which kinds a reduced export lists
- * completely (REQ-P4K-001, REQ-P4K-003), and how it reads the storage registrations (REQ-P4K-083).
+ * completely (REQ-P4K-001, REQ-P4K-003), how it reads the storage registrations (REQ-P4K-083) and
+ * the reputation records with the fields it keeps of the contracts (REQ-P4K-089).
  */
 class P4kReducedCatalogueReaderTest {
 
@@ -70,7 +81,10 @@ class P4kReducedCatalogueReaderTest {
   /** The record index of the ammunition the countermeasure launcher selects. */
   private static final long CHAFF_AMMUNITION = 79_764L;
 
-  /** The text a padded head field holds until {@link #padded} replaces it. */
+  /** The contracts, of which the reader keeps the reputation gains and the release flags. */
+  private static final String CONTRACTS = "projections.contracts";
+
+  /** The text a padded field holds until {@link #padded} replaces it. */
   private static final String PADDING_MARK = "padding-mark";
 
   /** The zeros of a padding array: 16 MiB of JSON, an array of eight million nodes as a tree. */
@@ -110,6 +124,7 @@ class P4kReducedCatalogueReaderTest {
     assertThat(head.isComplete(P4kCatalogue.PAINTS)).isTrue();
     assertThat(head.isComplete(P4kCatalogue.RESOURCE_TYPES)).isTrue();
     assertThat(head.isComplete(P4kCatalogue.STORAGE_REGISTRATIONS)).isTrue();
+    assertThat(head.isComplete(P4kCatalogue.EARNED_SCOPES)).isTrue();
   }
 
   @Test
@@ -147,9 +162,10 @@ class P4kReducedCatalogueReaderTest {
 
     P4kStarmapObjectDto restStop = objects.get(P4kStorageRows.REST_STOP.toString());
     P4kStarmapObjectDto star = objects.get(P4kStorageRows.PYRO_STAR.toString());
-    assertThat(restStop.storage()).isEqualTo(new P4kStorageRegistration(2, true, null, false));
-    assertThat(restStop.storageInventoryGuid()).isNull();
-    assertThat(star.storage()).isNull();
+    assertThat(restStop.storage().value())
+        .isEqualTo(new P4kStorageRegistration(2, true, null, false));
+    assertThat(restStop.storageInventoryGuid().value()).isNull();
+    assertThat(star.storage().value()).isNull();
     assertThat(star.parsedStorageInventoryGuid()).isEqualTo(P4kStorageRows.REST_STOP);
   }
 
@@ -310,6 +326,131 @@ class P4kReducedCatalogueReaderTest {
         .isEqualTo(read(P4kTestCatalogues.reducedTree()));
   }
 
+  @Test
+  void theFactionReputations_earnTheScopesOfTheirReleasedContractsOnly() {
+    P4kReputationCatalogue reputation = read(P4kTestCatalogues.reducedTree()).reputation();
+
+    assertThat(reputation.standings()).hasSize(16);
+    assertThat(reputation.scopes()).hasSize(2);
+    assertThat(reputation.contexts()).hasSize(2);
+    assertThat(reputation.factionReputations())
+        .extracting(P4kFactionReputationDto::className, P4kFactionReputationDto::earnedScopeGuids)
+        .containsExactlyInAnyOrder(
+            tuple("FactionReputation_Lawful_BountyHuntersGuild", List.of()),
+            tuple("FactionReputation_CDF", List.of()),
+            tuple(
+                "FactionReputation_Lawful_UnitedWayfarersClub",
+                List.of("d31bd373-35ab-4ea4-b0a7-0ccc867ef082")));
+  }
+
+  @Test
+  void theFactionsAndThePerkLists_areReadWithTheirLinksTextsAndPerks() {
+    P4kReputationCatalogue reputation = read(P4kTestCatalogues.reducedTree()).reputation();
+
+    assertThat(reputation.gameFactions()).hasSize(5);
+    P4kGameFactionDto blacJac =
+        reputation.gameFactions().stream()
+            .filter(faction -> "Faction_LawfulSecurity_BlacJac".equals(faction.className()))
+            .findFirst()
+            .orElseThrow();
+    assertThat(blacJac.nameEn()).isEqualTo("BlacJac");
+    assertThat(blacJac.factionType()).isEqualTo("PrivateSecurity");
+    assertThat(blacJac.defaultReaction()).isEqualTo("Neutral");
+    assertThat(blacJac.ableToArrest()).isTrue();
+    assertThat(blacJac.noLegalRights()).isFalse();
+    assertThat(blacJac.allyGuids()).containsExactly("ab3bd2c5-60c2-4763-8589-0b0a318cf9b8");
+    assertThat(blacJac.enemyGuids()).containsExactly("06f294ce-5a79-49c3-88b9-e6ba023887a4");
+    assertThat(blacJac.friendlyFire())
+        .containsExactly(new P4kFriendlyFireOverride("Neutral", false));
+    assertThat(blacJac.factionReputationGuid()).isNull();
+
+    assertThat(reputation.perkLists())
+        .extracting(P4kReputationPerkListDto::className, list -> list.perks().size())
+        .containsExactlyInAnyOrder(
+            tuple("PerkReputationList_TEMPLATE", 0), tuple("PerkReputationList_Wikelo", 5));
+    P4kReputationPerk helmet =
+        reputation.perkLists().stream()
+            .filter(list -> "PerkReputationList_Wikelo".equals(list.className()))
+            .findFirst()
+            .orElseThrow()
+            .perks()
+            .getFirst();
+    assertThat(helmet.scopeGuid()).isEqualTo("041cce33-d883-4d0b-8ae6-2f4928f2e590");
+    assertThat(helmet.standingGuid()).isEqualTo("c7709b23-ddf7-4f3a-8ac9-fb4e0821d6b8");
+    assertThat(helmet.perkType()).isEqualTo("SPerkParamsItem");
+    assertThat(helmet.perkName()).isEqualTo("Helmet");
+    assertThat(P4kLocalisedText.enOf(helmet.name())).isEqualTo("Expo-hall Day 01");
+    assertThat(P4kLocalisedText.enOf(helmet.description())).isNull();
+    assertThat(helmet.rewardItemGuid()).isEqualTo("6e0b78ef-3bab-49d1-abb0-aa8f092918de");
+  }
+
+  @Test
+  void aRestrictedContractSelection_leavesOnlyTheEarnedScopesPartial() {
+    ObjectNode root =
+        P4kTestCatalogues.withSelection(P4kTestCatalogues.reducedTree(), CONTRACTS, "explicit");
+
+    P4kCatalogueHead head = read(root).head();
+
+    assertThat(head.isComplete(P4kCatalogue.EARNED_SCOPES)).isFalse();
+    assertThat(P4kKind.values())
+        .allSatisfy(kind -> assertThat(head.isComplete(kind)).as(kind.name()).isTrue());
+  }
+
+  @Test
+  void aKeptContractField_countsAgainstTheHeldBudget_aSkippedOneDoesNot() {
+    long limit = P4kTestCatalogues.bytes(P4kTestCatalogues.reducedTree()).length;
+    ObjectNode skipped = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) rows(skipped, CONTRACTS).get(0)).put("debugName", PADDING_MARK);
+    ObjectNode kept = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) contractGain(kept)).put("padding", PADDING_MARK);
+
+    assertThat(
+            reader
+                .read(new ByteArrayInputStream(padded(P4kTestCatalogues.bytes(skipped))), limit)
+                .reputation()
+                .factionReputations())
+        .hasSize(3);
+    assertThatThrownBy(() ->
+            reader.read(new ByteArrayInputStream(padded(P4kTestCatalogues.bytes(kept))), limit))
+        .isInstanceOf(P4kContentTooLargeException.class);
+  }
+
+  @Test
+  void theDrain_countsAKeptContractField_andNotASkippedOne() throws IOException {
+    long limit = P4kTestCatalogues.bytes(P4kTestCatalogues.reducedTree()).length;
+    ObjectNode skipped = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) rows(skipped, CONTRACTS).get(0)).put("debugName", PADDING_MARK);
+    ObjectNode kept = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) contractGain(kept)).put("padding", PADDING_MARK);
+    P4kStreamedRowLimit loadoutRows = new P4kStreamedRowLimit(Long.MAX_VALUE);
+
+    reader.drain(
+        new ByteArrayInputStream(padded(P4kTestCatalogues.bytes(skipped))), limit, loadoutRows);
+    assertThatThrownBy(() ->
+            reader.drain(
+                new ByteArrayInputStream(padded(P4kTestCatalogues.bytes(kept))),
+                limit,
+                loadoutRows))
+        .isInstanceOf(P4kContentTooLargeException.class);
+  }
+
+  @Test
+  void aContractFieldItDoesNotKeep_isSkippedWithoutBuildingIt() throws IOException {
+    ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+    assumeTrue(
+        threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ((ObjectNode) rows(root, CONTRACTS).get(0)).put("debugName", PADDING_MARK);
+    byte[] padded = padded(P4kTestCatalogues.bytes(root));
+    drain(P4kTestCatalogues.bytes(P4kTestCatalogues.reducedTree()));
+
+    long before = threads.getCurrentThreadAllocatedBytes();
+    drain(padded);
+    long allocated = threads.getCurrentThreadAllocatedBytes() - before;
+
+    assertThat(allocated).isLessThan(PADDING_ELEMENTS / 2L);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"source", "exportHealth", "completeness"})
   void aHeadFieldItDoesNotRead_isSkippedWithoutBuildingIt(String field) throws IOException {
@@ -365,6 +506,23 @@ class P4kReducedCatalogueReaderTest {
     String[] parts = path.split("\\.", 2);
     JsonNode dataset = root.get("catalog").get(parts[0]).get(parts[1]);
     return (ArrayNode) (dataset.isArray() ? dataset : dataset.get("rows"));
+  }
+
+  /**
+   * Returns the first reputation gain of the fixture's first contract that lists one.
+   *
+   * @param root the reduced fixture
+   * @return the gain, mutable
+   */
+  @NotNull
+  private static JsonNode contractGain(@NotNull ObjectNode root) {
+    for (JsonNode contract : rows(root, CONTRACTS)) {
+      JsonNode gains = contract.get("reputationGains").get("value");
+      if (!gains.isEmpty()) {
+        return gains.get(0);
+      }
+    }
+    throw new IllegalStateException("No contract of the fixture grants reputation");
   }
 
   /**
