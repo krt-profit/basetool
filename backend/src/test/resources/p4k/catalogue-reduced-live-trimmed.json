@@ -16,8 +16,8 @@
    "archiveModified": "2026-12-02T14:50:13Z",
    "archiveKey": "given",
    "encryptedEntriesUnread": 0,
-   "toolVersion": "0.5.1",
-   "exportedAt": "2026-12-13T16:11:44Z"
+   "toolVersion": "0.5.2",
+   "exportedAt": "2026-12-14T05:28:42Z"
   },
   "exportHealth": {
    "status": "complete",
@@ -3618,7 +3618,7 @@
    },
    {
     "path": "definitions.ammoDefinitions",
-    "rows": 5,
+    "rows": 6,
     "selection": "all"
    },
    {
@@ -10648,7 +10648,7 @@
     "starmapObjectGuid": {
      "state": "present",
      "value": "beaadc7f-9f3c-4a2d-8dd6-f56d57de1c60",
-     "containsEncryptedSource": null
+     "containsEncryptedSource": false
     },
     "system": {
      "state": "present",
@@ -15039,6 +15039,11 @@
                "state": "present",
                "value": 7,
                "containsEncryptedSource": false
+              },
+              "actionSourceValueOrdinal": {
+               "state": "present",
+               "value": "3192",
+               "containsEncryptedSource": false
               }
              },
              "containsEncryptedSource": false
@@ -15049,6 +15054,11 @@
               "weaponAction": {
                "state": "present",
                "value": 8,
+               "containsEncryptedSource": false
+              },
+              "actionSourceValueOrdinal": {
+               "state": "present",
+               "value": "3382",
                "containsEncryptedSource": false
               }
              },
@@ -15061,6 +15071,11 @@
                "state": "present",
                "value": 9,
                "containsEncryptedSource": false
+              },
+              "actionSourceValueOrdinal": {
+               "state": "present",
+               "value": "3514",
+               "containsEncryptedSource": false
               }
              },
              "containsEncryptedSource": false
@@ -15071,6 +15086,11 @@
               "weaponAction": {
                "state": "present",
                "value": 10,
+               "containsEncryptedSource": false
+              },
+              "actionSourceValueOrdinal": {
+               "state": "present",
+               "value": "3532",
                "containsEncryptedSource": false
               }
              },
@@ -15083,7 +15103,8 @@
            "state": "null",
            "value": null,
            "containsEncryptedSource": false
-          }
+          },
+          "defaultActionSourceValueOrdinal": null
          }
         }
        },
@@ -15417,6 +15438,11 @@
                "state": "present",
                "value": 2,
                "containsEncryptedSource": false
+              },
+              "actionSourceValueOrdinal": {
+               "state": "present",
+               "value": "3607",
+               "containsEncryptedSource": false
               }
              },
              "containsEncryptedSource": false
@@ -15427,6 +15453,11 @@
           "defaultWeaponAction": {
            "state": "present",
            "value": 3,
+           "containsEncryptedSource": false
+          },
+          "defaultActionSourceValueOrdinal": {
+           "state": "present",
+           "value": "3681",
            "containsEncryptedSource": false
           }
          }
@@ -15556,6 +15587,11 @@
               "weaponAction": {
                "state": "present",
                "value": 1,
+               "containsEncryptedSource": false
+              },
+              "actionSourceValueOrdinal": {
+               "state": "present",
+               "value": "1169",
                "containsEncryptedSource": false
               }
              },
@@ -16231,6 +16267,96 @@
        "value": {
         "kind": {
          "type": "countermeasure"
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "3df54597-132f-4817-ac0c-337c6410c620",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 84963,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "klwe_pistol_energy_01_ammo_laser",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/ammoparams/fps/klwe_pistol_energy_01_ammo_laser",
+       "containsEncryptedSource": false
+      },
+      "projectileParams": {
+       "state": "present",
+       "value": {
+        "kind": {
+         "type": "bullet",
+         "value": {
+          "damage": {
+           "state": "present",
+           "value": {
+            "type": "info",
+            "value": {
+             "physical": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "energy": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 18.0
+              },
+              "containsEncryptedSource": false
+             },
+             "distortion": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "thermal": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "biochemical": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             },
+             "stun": {
+              "state": "present",
+              "value": {
+               "type": "f32",
+               "finite": 0.0
+              },
+              "containsEncryptedSource": false
+             }
+            }
+           },
+           "containsEncryptedSource": false
+          }
+         }
         }
        },
        "containsEncryptedSource": false
@@ -22031,7 +22157,12 @@
     "rows": [],
     "diagnostic": {
      "kind": "verifiedMissingContainerTargets",
-     "occurrences": 3
+     "occurrences": 3,
+     "missingContainerPaths": [
+      "Data/objectcontainers/apexsandvalakkarevent.socpak",
+      "Data/objectcontainers/pu/loc/flagship/stanton/newbab/newbab_iae_analytics.socpak",
+      "Data/objectcontainers/pu/loc/mod/munwrk/util_a/int/module/ow/entry/ow_entry_a18.socpak"
+     ]
     }
    },
    "locationInventories": {
@@ -22055,17 +22186,17 @@
       "system": {
        "state": "present",
        "value": "pyro",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "pyrostar",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "absent",
        "value": null,
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -22074,7 +22205,7 @@
         0.0,
         0.0
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      },
      {
@@ -22091,17 +22222,17 @@
       "system": {
        "state": "present",
        "value": "pyro",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "entityName": {
        "state": "present",
        "value": "rs_ext_pyro5_l2",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "placedUnderGuid": {
        "state": "present",
        "value": "4e0a8e98-61b9-4fd3-8552-f43cad1c38c9",
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       },
       "position": {
        "state": "present",
@@ -22110,7 +22241,7 @@
         -47014547322.605,
         17665446.105
        ],
-       "containsEncryptedSource": null
+       "containsEncryptedSource": false
       }
      }
     ]
@@ -22245,7 +22376,12 @@
     "rows": [],
     "diagnostic": {
      "kind": "verifiedMissingContainerTargets",
-     "occurrences": 3
+     "occurrences": 3,
+     "missingContainerPaths": [
+      "Data/objectcontainers/apexsandvalakkarevent.socpak",
+      "Data/objectcontainers/pu/loc/flagship/stanton/newbab/newbab_iae_analytics.socpak",
+      "Data/objectcontainers/pu/loc/mod/munwrk/util_a/int/module/ow/entry/ow_entry_a18.socpak"
+     ]
     }
    },
    "missionTitles": {
@@ -22348,20 +22484,20 @@
        "scu": {
         "state": "present",
         "value": 0.0,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        },
        "scuComplete": true,
        "gridsWithIssue": {
         "state": "present",
         "value": 0,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        },
        "unresolvedLoadout": false,
        "mounts": [],
        "freight": {
         "scu": 0.0,
         "complete": true,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        }
       }
      },
@@ -22380,20 +22516,20 @@
        "scu": {
         "state": "present",
         "value": 0.0,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        },
        "scuComplete": true,
        "gridsWithIssue": {
         "state": "present",
         "value": 0,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        },
        "unresolvedLoadout": false,
        "mounts": [],
        "freight": {
         "scu": 0.0,
         "complete": true,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        }
       }
      },
@@ -22412,20 +22548,20 @@
        "scu": {
         "state": "present",
         "value": 0.0,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        },
        "scuComplete": true,
        "gridsWithIssue": {
         "state": "present",
         "value": 0,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        },
        "unresolvedLoadout": false,
        "mounts": [],
        "freight": {
         "scu": 0.0,
         "complete": true,
-        "containsEncryptedSource": null
+        "containsEncryptedSource": false
        }
       }
      },
@@ -22464,7 +22600,7 @@
             0
            ]
           },
-          "containsEncryptedSource": null
+          "containsEncryptedSource": false
          },
          "capacityScu": {
           "state": "present",
@@ -22860,7 +22996,41 @@
       "model": {
        "state": "present",
        "value": {
-        "type": "conditional"
+        "type": "conditional",
+        "values": {
+         "conditionalWeaponActions": {
+          "state": "present",
+          "value": [
+           {
+            "state": "present",
+            "value": {
+             "weaponAction": {
+              "state": "present",
+              "value": 2,
+              "containsEncryptedSource": false
+             },
+             "actionSourceValueOrdinal": {
+              "state": "present",
+              "value": "3607",
+              "containsEncryptedSource": false
+             }
+            },
+            "containsEncryptedSource": false
+           }
+          ],
+          "containsEncryptedSource": false
+         },
+         "defaultWeaponAction": {
+          "state": "present",
+          "value": 3,
+          "containsEncryptedSource": false
+         },
+         "defaultActionSourceValueOrdinal": {
+          "state": "present",
+          "value": "3681",
+          "containsEncryptedSource": false
+         }
+        }
        },
        "containsEncryptedSource": false
       }
@@ -23823,7 +23993,83 @@
       "selection": {
        "state": "present",
        "value": {
-        "type": "otherMagazineRoute"
+        "type": "otherMagazineRoute",
+        "reason": "attachmentMagazine",
+        "shouldIgnorePrimaryAmmoContainer": {
+         "state": "present",
+         "value": true,
+         "containsEncryptedSource": false
+        },
+        "magazineRecordIndex": {
+         "state": "present",
+         "value": 81934,
+         "containsEncryptedSource": false
+        },
+        "linkedAmmoRecordIndex": {
+         "state": "present",
+         "value": 84963,
+         "containsEncryptedSource": false
+        },
+        "secondaryMagazines": {
+         "state": "present",
+         "value": [
+          {
+           "state": "present",
+           "value": {
+            "magazineRecordIndex": {
+             "state": "present",
+             "value": 81926,
+             "containsEncryptedSource": false
+            },
+            "conditionState": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "magazineRecordIndex": {
+             "state": "present",
+             "value": 94302,
+             "containsEncryptedSource": false
+            },
+            "conditionState": "present"
+           },
+           "containsEncryptedSource": false
+          }
+         ],
+         "containsEncryptedSource": false
+        },
+        "defaultAttachments": [
+         {
+          "port": {
+           "ownerRecordIndex": 104413,
+           "componentOrdinal": 20,
+           "portOrdinal": 0
+          },
+          "portName": {
+           "state": "present",
+           "value": "magazine_attach",
+           "containsEncryptedSource": false
+          },
+          "attachmentGuid": {
+           "state": "present",
+           "value": "f1073c2c-900c-4c62-a866-46aa402ee1b2",
+           "containsEncryptedSource": false
+          },
+          "magazineRecordIndex": {
+           "state": "present",
+           "value": 81934,
+           "containsEncryptedSource": false
+          },
+          "ammoRecordIndex": {
+           "state": "present",
+           "value": 84963,
+           "containsEncryptedSource": false
+          }
+         }
+        ],
+        "defaultAttachmentsComplete": true
        },
        "containsEncryptedSource": false
       }

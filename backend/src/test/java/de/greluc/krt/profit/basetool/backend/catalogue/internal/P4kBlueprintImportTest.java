@@ -416,7 +416,7 @@ class P4kBlueprintImportTest {
   }
 
   /**
-   * Adds the LIVE stealth light-legs blueprint of p4kx 0.5.1, which chooses two of SEGMENT
+   * Adds the LIVE stealth light-legs blueprint of p4kx 0.5.2, which chooses two of SEGMENT
    * PANELING, INSULATIVE LINER and PANEL COVERING: its record, presentation and tier rows as the
    * reduced export holds them.
    *

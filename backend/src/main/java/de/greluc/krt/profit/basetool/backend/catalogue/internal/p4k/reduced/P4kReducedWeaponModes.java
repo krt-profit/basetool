@@ -37,17 +37,21 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Builds a weapon's base values per fire mode and ammunition from {@code
- * projections.weaponCombatBases} (REQ-P4K-030, ADR-0449). Only a row of model {@code nominalBullet}
- * carries values. A mode lists one entry per ammunition its rows fire, the primary one first;
- * identical rows of one ammunition are one entry, and those of a parallel mode fire together, so
- * their projectiles add up. A charged mode, whose rows describe the uncharged shot, and a mode
- * without such a row list one entry without values; a weapon none of whose modes states a value
- * lists none.
+ * projections.weaponCombatBases} (REQ-P4K-030, ADR-0449). A row of model {@code nominalBullet} or
+ * {@code burst} carries values; a burst's fire rate is the rate within the burst. A mode lists one
+ * entry per ammunition its rows fire, the primary one first; identical rows of one ammunition are
+ * one entry, and those of a parallel mode fire together, so their projectiles add up. A charged
+ * mode lists the shot its {@code charge} row links at full charge: the damage times the maximum
+ * charge multiplier, without a fire rate. A mode without values lists one entry without values; a
+ * weapon none of whose modes states a value lists none.
  */
 final class P4kReducedWeaponModes {
 
-  /** The model of a combat base that carries values. */
-  private static final String NOMINAL_BULLET = "nominalBullet";
+  /** The models of a combat base that carry values, with the same fields. */
+  private static final Set<String> VALUED = Set.of("nominalBullet", "burst");
+
+  /** The model of a charged mode's root, which links the shot it charges. */
+  private static final String CHARGE = "charge";
 
   /** The ammunition selection that declares the weapon's primary ammunition. */
   private static final String DECLARED_PRIMARY = "declaredPrimary";
@@ -64,11 +68,15 @@ final class P4kReducedWeaponModes {
   private static final Comparator<Entry> BY_ROLE =
       Comparator.comparing(Entry::role, Comparator.nullsLast(Comparator.naturalOrder()));
 
+  /** The field of a combat base and of a charge naming the action it describes or links. */
+  private static final String ACTION = "actionSourceValueOrdinal";
+
   private final Map<String, List<Base>> bases = new HashMap<>();
+  private final Map<String, List<Charge>> charges = new HashMap<>();
   private final Map<String, Map<String, WeaponAmmunitionRole>> roles = new HashMap<>();
 
   /**
-   * The values of one combat base row of model {@code nominalBullet}.
+   * The values of one combat base row of a {@link #VALUED} model.
    *
    * @param modeIndex the fire mode's slot
    * @param action the source ordinal of the action the row describes, or {@code null}
@@ -77,6 +85,15 @@ final class P4kReducedWeaponModes {
    */
   private record Base(
       int modeIndex, @Nullable String action, @Nullable Long ammunition, @NotNull Values values) {}
+
+  /**
+   * The {@code charge} row of a fire mode.
+   *
+   * @param modeIndex the fire mode's slot
+   * @param shot the source ordinal of the action it charges, or {@code null}
+   * @param damageMultiplier the damage multiplier at full charge, or {@code null}
+   */
+  private record Charge(int modeIndex, @Nullable String shot, @Nullable Double damageMultiplier) {}
 
   /**
    * The values of one entry.
@@ -90,6 +107,19 @@ final class P4kReducedWeaponModes {
 
     /** The values of a mode the catalogue states none for. */
     private static final Values NONE = new Values(null, null, null);
+
+    /**
+     * The values of this shot at full charge: the damage times the multiplier, without a fire rate,
+     * which the charge time decides.
+     *
+     * @param multiplier the damage multiplier at full charge
+     * @return the charged values
+     */
+    @NotNull
+    private Values charged(double multiplier) {
+      return new Values(
+          pellets, damagePerPellet == null ? null : positive(damagePerPellet * multiplier), null);
+    }
   }
 
   /**
@@ -101,8 +131,8 @@ final class P4kReducedWeaponModes {
   private record Entry(@Nullable WeaponAmmunitionRole role, @NotNull Values values) {}
 
   /**
-   * Takes one row of {@code projections.weaponCombatBases}; a row of another model than {@code
-   * nominalBullet} or without a mode is dropped.
+   * Takes one row of {@code projections.weaponCombatBases}; a row without a mode, and one of
+   * another model than a {@link #VALUED} one or {@link #CHARGE}, is dropped.
    *
    * @param owner the weapon's GUID
    * @param row the row
@@ -110,17 +140,32 @@ final class P4kReducedWeaponModes {
   void acceptBase(@NotNull String owner, @NotNull JsonNode row) {
     Integer modeIndex = P4kReducedCells.integer(row.get("modeIndex"));
     JsonNode model = P4kReducedCells.value(row.get("model"));
-    if (modeIndex == null || !NOMINAL_BULLET.equals(P4kReducedCells.text(model.get("type")))) {
+    String type = P4kReducedCells.text(model.get("type"));
+    if (modeIndex == null || type == null) {
       return;
     }
-    bases
-        .computeIfAbsent(owner, _ -> new ArrayList<>())
-        .add(
-            new Base(
-                modeIndex,
-                P4kReducedCells.text(row.get("actionSourceValueOrdinal")),
-                P4kReducedCells.whole(row.get("ammunitionRecordIndex")),
-                values(P4kReducedCells.value(model.get("values")))));
+    JsonNode values = P4kReducedCells.value(model.get("values"));
+    if (CHARGE.equals(type)) {
+      charges
+          .computeIfAbsent(owner, _ -> new ArrayList<>())
+          .add(
+              new Charge(
+                  modeIndex,
+                  P4kReducedCells.text(values.get(ACTION)),
+                  P4kReducedCells.number(
+                      P4kReducedCells.field(
+                          P4kReducedCells.field(values, "maxChargeModifier"),
+                          "damageMultiplier"))));
+    } else if (VALUED.contains(type)) {
+      bases
+          .computeIfAbsent(owner, _ -> new ArrayList<>())
+          .add(
+              new Base(
+                  modeIndex,
+                  P4kReducedCells.text(row.get(ACTION)),
+                  P4kReducedCells.whole(row.get("ammunitionRecordIndex")),
+                  values(values)));
+    }
   }
 
   /**
@@ -131,7 +176,7 @@ final class P4kReducedWeaponModes {
    * @param row the row
    */
   void acceptSelection(@NotNull String owner, @NotNull JsonNode row) {
-    String action = P4kReducedCells.text(row.get("actionSourceValueOrdinal"));
+    String action = P4kReducedCells.text(row.get(ACTION));
     JsonNode selection = P4kReducedCells.value(row.get("selection"));
     String stated = P4kReducedCells.text(selection.get("role"));
     WeaponAmmunitionRole role =
@@ -153,13 +198,11 @@ final class P4kReducedWeaponModes {
   @Nullable
   List<P4kItemStats.FireMode> build(
       @NotNull String guid, @NotNull List<WeaponFireModeKind> modeKinds) {
-    List<Base> rows = bases.getOrDefault(guid, List.of());
-    Map<String, WeaponAmmunitionRole> actionRoles = roles.getOrDefault(guid, Map.of());
     List<P4kItemStats.FireMode> out = new ArrayList<>();
     boolean stated = false;
     for (int mode = 0; mode < modeKinds.size(); mode++) {
       WeaponFireModeKind kind = modeKinds.get(mode);
-      for (Entry entry : entries(kind, of(rows, mode), actionRoles)) {
+      for (Entry entry : modeEntries(guid, mode, kind)) {
         Values values = entry.values();
         stated |= !Values.NONE.equals(values);
         out.add(
@@ -176,7 +219,50 @@ final class P4kReducedWeaponModes {
   }
 
   /**
-   * Builds the entries of one mode.
+   * Builds the entries of one mode of a weapon.
+   *
+   * @param guid the weapon's GUID
+   * @param mode the mode's slot
+   * @param kind the mode's kind
+   * @return the entries, at least one
+   */
+  @NotNull
+  private List<Entry> modeEntries(
+      @NotNull String guid, int mode, @NotNull WeaponFireModeKind kind) {
+    List<Base> rows = of(bases.getOrDefault(guid, List.of()), mode);
+    Map<String, WeaponAmmunitionRole> actionRoles = roles.getOrDefault(guid, Map.of());
+    return kind == WeaponFireModeKind.CHARGED
+        ? charged(rows, chargeOf(charges.getOrDefault(guid, List.of()), mode), actionRoles)
+        : entries(kind, rows, actionRoles);
+  }
+
+  /**
+   * Builds the entries of a charged mode: those of the shot its charge links, at full charge.
+   *
+   * @param rows the mode's rows in stored order
+   * @param charge the mode's charge, or {@code null}
+   * @param actionRoles the ammunition role of each of the weapon's actions
+   * @return the entries, at least one; one without values when the mode has no charge, the charge
+   *     states no multiplier or the linked shot no values
+   */
+  @NotNull
+  private static List<Entry> charged(
+      @NotNull List<Base> rows,
+      @Nullable Charge charge,
+      @NotNull Map<String, WeaponAmmunitionRole> actionRoles) {
+    Double multiplier = charge == null ? null : charge.damageMultiplier();
+    String shot = charge == null ? null : charge.shot();
+    if (multiplier == null || shot == null) {
+      return List.of(new Entry(null, Values.NONE));
+    }
+    List<Base> shots = rows.stream().filter(row -> shot.equals(row.action())).toList();
+    return entries(WeaponFireModeKind.CHARGED, shots, actionRoles).stream()
+        .map(entry -> new Entry(entry.role(), entry.values().charged(multiplier)))
+        .toList();
+  }
+
+  /**
+   * Builds the entries of one mode from its rows.
    *
    * @param kind the mode's kind
    * @param rows the mode's rows in stored order
@@ -188,7 +274,7 @@ final class P4kReducedWeaponModes {
       @NotNull WeaponFireModeKind kind,
       @NotNull List<Base> rows,
       @NotNull Map<String, WeaponAmmunitionRole> actionRoles) {
-    if (kind == WeaponFireModeKind.CHARGED || rows.isEmpty()) {
+    if (rows.isEmpty()) {
       return List.of(new Entry(null, Values.NONE));
     }
     Map<Long, List<Base>> byAmmunition = new LinkedHashMap<>();
@@ -212,6 +298,18 @@ final class P4kReducedWeaponModes {
     }
     out.sort(BY_ROLE);
     return out;
+  }
+
+  /**
+   * Finds the charge of one mode.
+   *
+   * @param charges the weapon's charges
+   * @param mode the mode's slot
+   * @return the mode's first charge, or {@code null} when it has none
+   */
+  @Nullable
+  private static Charge chargeOf(@NotNull List<Charge> charges, int mode) {
+    return charges.stream().filter(charge -> charge.modeIndex() == mode).findFirst().orElse(null);
   }
 
   /**
@@ -240,7 +338,7 @@ final class P4kReducedWeaponModes {
   }
 
   /**
-   * Reads the values of a {@code nominalBullet} model.
+   * Reads the values of a {@code nominalBullet} or {@code burst} model, whose fields are the same.
    *
    * @param values the model's {@code values}
    * @return the values; a value that is absent, not positive or not finite is {@code null}
