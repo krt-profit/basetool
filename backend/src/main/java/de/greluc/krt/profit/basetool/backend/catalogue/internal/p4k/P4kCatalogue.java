@@ -217,9 +217,21 @@ public record P4kCatalogue(
                 mapper),
             mapped(
                 kind,
+                P4kKind.REPUTATION_PERK_LIST,
+                reputation.perkLists(),
+                P4kReputationPerkListDto.class,
+                mapper),
+            mapped(
+                kind,
                 P4kKind.FACTION_REPUTATION,
                 reputation.factionReputations(),
                 P4kFactionReputationDto.class,
+                mapper),
+            mapped(
+                kind,
+                P4kKind.GAME_FACTION,
+                reputation.gameFactions(),
+                P4kGameFactionDto.class,
                 mapper)));
   }
 

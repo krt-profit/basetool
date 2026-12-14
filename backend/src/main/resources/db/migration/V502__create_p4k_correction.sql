@@ -24,7 +24,7 @@ CREATE TABLE p4k_correction (
         CHECK (kind IN ('MANUFACTURER', 'ITEM', 'SHIP', 'COMMODITY', 'BLUEPRINT',
                         'STARMAP_OBJECT', 'SHOP', 'RESOURCE_GROUP', 'BLUEPRINT_CATEGORY',
                         'REPUTATION_STANDING', 'REPUTATION_SCOPE', 'REPUTATION_CONTEXT',
-                        'FACTION_REPUTATION')),
+                        'REPUTATION_PERK_LIST', 'FACTION_REPUTATION', 'GAME_FACTION')),
     CONSTRAINT chk_p4k_correction_source CHECK (source IN ('CURATOR', 'SCMDB')),
     CONSTRAINT chk_p4k_correction_list_index CHECK (list_index IS NULL OR list_index >= 0),
     CONSTRAINT chk_p4k_correction_curator
