@@ -203,7 +203,7 @@ public class P4kShopLinker {
   private static P4kReviewReason caseReason(@NotNull Match match, @NotNull Set<UUID> taken) {
     P4kShopDto record = match.shop().record();
     List<String> items = record.itemGuids();
-    if (record.starmapObjectGuid() == null || items == null || items.isEmpty()) {
+    if (record.starmapObjectGuid().value() == null || items == null || items.isEmpty()) {
       return null;
     }
     if (!match.candidates().isEmpty()) {
