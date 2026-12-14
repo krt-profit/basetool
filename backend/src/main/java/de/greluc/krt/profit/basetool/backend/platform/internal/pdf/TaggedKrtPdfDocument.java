@@ -157,7 +157,7 @@ public final class TaggedKrtPdfDocument implements KrtPdfDocument {
    *
    * @param target the stream receiving the PDF bytes
    * @param title the (already uppercase) document title
-   * @param generatedAt the generation instant, written as the metadata's creation date
+   * @param generatedAt the generation instant, written as every date of the metadata
    * @param footerLine the localized footer line naming {@code generatedAt}, drawn by {@link
    *     #footer()}
    * @return the open document; the caller must close it
@@ -177,11 +177,10 @@ public final class TaggedKrtPdfDocument implements KrtPdfDocument {
     PdfWriter writer = PdfWriter.getInstance(document, target);
     // Flate streams in object streams keep a 100 000-row table near 26 MB (REQ-API-029).
     writer.setFullCompression();
-    writer.setTagged();
     writer.setPageEvent(new KrtPageDecoration());
-    PdfConformanceProfile.beforeOpen(writer);
+    PdfConformanceProfile.beforeOpen(document, writer, title, generatedAt);
     document.open();
-    PdfConformanceProfile.afterOpen(writer, title, generatedAt);
+    PdfConformanceProfile.afterOpen(writer);
     TaggedKrtPdfDocument pdf = new TaggedKrtPdfDocument(document, writer, footerLine);
     pdf.title(title);
     return pdf;

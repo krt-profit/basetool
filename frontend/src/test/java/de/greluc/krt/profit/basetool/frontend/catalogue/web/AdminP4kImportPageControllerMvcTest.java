@@ -144,7 +144,7 @@ class AdminP4kImportPageControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "ADMIN")
-  void thePage_labelsTheStarmapCountsKindAndLinkReasons() throws Exception {
+  void thePage_labelsTheStarmapCountsKindLinkAndStorageReasons() throws Exception {
     String html =
         mockMvc
             .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
@@ -158,7 +158,8 @@ class AdminP4kImportPageControllerMvcTest {
             "rowStarmapObjects: \"Sternenkarte\"",
             "'kind.STARMAP_OBJECT': \"Sternenkarten-Objekt\"",
             "'reason.STARMAP_LINK_AMBIGUOUS': \"UEX-Ort passt zu mehreren Sternenkarten-Objekten\"",
-            "'reason.STARMAP_LINK_NOT_FOUND': \"UEX-Ort passt zu keinem Sternenkarten-Objekt\"");
+            "'reason.STARMAP_LINK_NOT_FOUND': \"UEX-Ort passt zu keinem Sternenkarten-Objekt\"",
+            "'reason.STORAGE_REGISTRATION_GONE': \"Lagerort ohne Spielerlager im Spiel\"");
   }
 
   @Test

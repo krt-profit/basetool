@@ -91,3 +91,25 @@ found these deviations:
 - The backend's test classpath gains veraPDF with Saxon-HE; its rules load once per test JVM.
 - A character outside Windows-1252 still cannot be shown, because Lato is embedded with the
   WinAnsi encoding (REQ-BANK-017). That is a content limit, not a format deviation.
+
+## Amendment 1 (2026-12-13) — OpenPDF's PDF/A-4 mode writes the file-level profile
+
+OpenPDF 4.0.1 adds a PDF/A-4 conformance level to `PdfWriter`. With
+`setPDFXConformance(PdfWriter.PDFA4)` it writes the `%PDF-2.0` header, writes no trailer `Info`
+dictionary while the catalog has no `PieceInfo`, and builds the XMP packet from the document
+properties: `dc:title`, `xmp:CreatorTool`, `pdf:Producer`, the creation and modification dates
+and `pdfaid:part = 4`, `pdfaid:rev = 2020`. Decision 3 therefore takes its own exit: **the
+`PieceInfo` entry and the reduced `Info` dictionary are gone, and every backend PDF is written in
+OpenPDF's PDF/A-4 mode.**
+
+- `PdfConformanceProfile` sets the mode, the title, the creator tool and the generation instant as
+  both dates before the document opens, and adds the sRGB output intent through
+  `PdfWriter.setOutputIntents` once it is open.
+- What OpenPDF does not write, the profile adds as XMP schemas through `PdfWriter.addXmpSchema`:
+  `dc:language` and `xmp:MetadataDate`. Each is a description of its own beside OpenPDF's `dc` and
+  `xmp` descriptions, holding no property twice.
+- The mode also checks at write time that every font is embedded, and it gives every page a
+  `/TrimBox` equal to its media box, a PDF/X rule OpenPDF applies to every ISO profile. PDF/A-4
+  allows the box.
+- veraPDF keeps validating every document kind (decision 4); `PdfConformanceProfileTest` asserts
+  that the trailer has no `Info` and the catalog no `PieceInfo`.

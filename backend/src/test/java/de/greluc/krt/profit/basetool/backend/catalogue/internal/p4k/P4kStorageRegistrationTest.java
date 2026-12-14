@@ -23,7 +23,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 
-/** Folding the storage slots of one starmap object into one registration (REQ-P4K-083). */
+/**
+ * Folding the storage slots of one starmap object into one registration (REQ-P4K-083), and whether
+ * players can use it (REQ-P4K-088).
+ */
 class P4kStorageRegistrationTest {
 
   @Test
@@ -51,6 +54,14 @@ class P4kStorageRegistrationTest {
             .plus(P4kStorageRegistration.slot(null, null, null));
 
     assertThat(folded).isEqualTo(new P4kStorageRegistration(2, null, null, null));
+  }
+
+  @Test
+  void aStorageHiddenFromPlayersOrHoldingImpoundedGoods_isNotOffered() {
+    assertThat(P4kStorageRegistration.slot(true, true, false).offeredToPlayers()).isTrue();
+    assertThat(P4kStorageRegistration.slot(null, null, null).offeredToPlayers()).isTrue();
+    assertThat(P4kStorageRegistration.slot(false, true, false).offeredToPlayers()).isFalse();
+    assertThat(P4kStorageRegistration.slot(true, true, true).offeredToPlayers()).isFalse();
   }
 
   @Test

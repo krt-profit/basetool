@@ -834,7 +834,9 @@ assign) is neither counted nor logged again, so the report and the open list agr
   a group (REQ-P4K-025, REQ-P4K-074);
 - a personal-blueprint row that resolves to no produced-item GUID or to several (REQ-P4K-029);
 - a pledge-dataset entry that finds several rows, a row holding a playable ship's GUID or a retired
-  row, or that cannot create its type (REQ-P4K-087); such a case is resolved as keep only.
+  row, or that cannot create its type (REQ-P4K-087); such a case is resolved as keep only;
+- a starmap object an offered storage place sits on whose player storage the game no longer
+  offers (REQ-P4K-088), which an APPLY settles itself; its hide hides the places, not the object.
 
 An admin resolves a case as **keep** or **hide**. Hide works like the P4K stamp (REQ-P4K-013): the
 row leaves the pickers and its references stay. A hide is an admin decision a later match never
@@ -2828,6 +2830,52 @@ the open proposals.
 [ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md) ·
 **Issues:** #4020
 
+### REQ-P4K-088 — a storage place whose player storage the game no longer offers becomes a review case
+
+An APPLY that states the registrations completely (REQ-P4K-083) checks every offered storage
+place, neither hidden nor kept for reference only (REQ-P4K-039), against the starmap object it sits
+on: its own (REQ-P4K-036), else its city's, else its space station's link (REQ-P4K-035). That object
+no longer offers player storage when a complete starmap catalogue does not list it, when it has
+neither a registration of its own nor a redirect to a known object, or when its own registration
+is hidden from players (`visibleToPlayer` `false`) or holds impounded goods (`impoundLocation`
+`true`). Such an object opens one review case `STORAGE_REGISTRATION_GONE` of kind
+`STARMAP_OBJECT` (REQ-P4K-016) with the object's GUID and row; the report names it by the curated
+names of its places, and the places of a city and a space station linked to the same object share
+the case. A run closes the case once the storage is back or no offered place sits on the object,
+and reopens a case it closed; a run that does not state the registrations opens and closes none,
+and a partial starmap catalogue settles only the objects it lists. The import never deletes or
+hides a place.
+
+An admin resolves the case as **keep**, which leaves the places offered and is never reopened, or
+**hide**, which sets „In Auswahllisten ausblenden" (`location.hidden`) on every offered place on
+the object instead of hiding the object. Each place a hide hides records
+`CATALOGUE_LOCATION_UPDATED`, the review event `CATALOGUE_P4K_REVIEW_HIDDEN` carries
+`placesHidden`, and the catalogue event evicts the location caches of backend and frontend
+(REQ-DATA-011). The review workspace offers no proposal for the case and shows the object's starmap
+path. V494 adds the reason to `p4k_review_case`; the open cases count in
+`basetool_p4k_review_cases_open{kind="STARMAP_OBJECT"}`.
+
+**Acceptance**
+
+- [x] A place on an object whose registration a later APPLY drops opens one case; an APPLY that
+  brings the registration back closes it.
+- [x] A registration hidden from players or holding impounded goods opens the case; a redirect to a
+  known object opens none.
+- [x] A hidden place opens no case.
+- [x] The places of a city and a space station linked to the same object share one case, named by
+  both places.
+- [x] An object a complete starmap catalogue no longer lists opens the case for the place on it.
+- [x] A run that does not state the registrations opens no case and leaves an open one open.
+- [x] Hide hides the places, not the object, and audits the case and each place; keep leaves them
+  offered, and the next APPLY does not reopen the case.
+- [x] The workspace shows the object's starmap path, offers no proposal and asks for a decision.
+
+**Enforced by:** `P4kStoragePlaceReviewTest`, `P4kStorageRegistrationTest`,
+`AdminP4kImportPageControllerMvcTest` · **Code:** `P4kStoragePlaceReview`, `LocationRepository`,
+`LocationService`, `P4kReviewService`, `P4kStarmapReviewActions` (V494) · **ADR:**
+[ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md)
+amendment 1 · **Issues:** #4020
+
 ### REQ-P4K-035 — the UEX locations link to the starmap tree; ambiguity goes to review, manual links win
 
 The nine UEX tables (`star_system`, `orbit`, `planet`, `moon`, `city`, `outpost`, `space_station`,
@@ -2915,7 +2963,8 @@ every APPLY leaves alone.
 `location` gains a nullable `starmap_object_id` beside `city_id` and `space_station_id`; at least one
 of the three is set. Cities and stations are still created by the UEX sync. Any other starmap node
 becomes a storage place only when an admin creates it on a visible object (REQ-P4K-038), as an audit
-event; the import never creates storage places, it may propose them (REQ-P4K-086). The refinery
+event; the import never creates storage places, it may propose them (REQ-P4K-086) and puts one
+whose player storage is gone up for review (REQ-P4K-088). The refinery
 rule (REQ-REFINERY-020) and the exchange `uex` reference keep running through city and station.
 
 **Acceptance**
@@ -3342,7 +3391,8 @@ REQ-DATA-025
 
 The catalogue admin area is the audited area `AuditDomain.CATALOGUE` (REQ-AUDIT-001). Within this
 spec that covers: a P4K preview enqueued (one event per job, with the Build) and an APPLY (one event
-per run, with Build, run id and counts per kind; actor the admin who enqueued it), each mass-guard override (REQ-P4K-012), each review resolution (REQ-P4K-016), each
+per run, with Build, run id and counts per kind; actor the admin who enqueued it), each mass-guard override (REQ-P4K-012), each review resolution (REQ-P4K-016) and each place a
+storage case's hide hides (REQ-P4K-088), each
 manual starmap link (REQ-P4K-035), shop link (REQ-P4K-043) and visibility override (REQ-P4K-038),
 each storage place an admin creates on a non-UEX node (REQ-P4K-036), each storage-place proposal
 an admin dismisses (REQ-P4K-086), each item an admin hides
