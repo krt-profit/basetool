@@ -20,7 +20,6 @@ Use this record to decide whether to move a dependency or drop an override. The 
 | --- | --- | --- |
 | `mapstruct` | Use the stable line; the candidate upgrade is a beta. | 1.7.0 final is released. |
 | `postgres:` image major (`docker-compose.yml`, `docker-compose.sandbox.yml`, `TestImages.POSTGRES`, the backend's Testcontainers URL) | Major upgrades use a dedicated dump-and-restore release, normally starting with the first minor. Keycloak must also list the major for its database. Digest refreshes continue. [Upgrade procedure](postgres-major-upgrade.md) | 19.1 is released. |
-| Arm64 runner label in the promotion, release and sandbox image workflows | `ubuntu-24.04-arm` is the newest arm64 image GitHub hosts: the [partner runner images](https://github.com/actions/partner-runner-images) offer 22.04 and 24.04 only, and the pinned actionlint knows the same two labels. | GitHub hosts an Ubuntu 26.04 arm64 image. |
 | Pinned JWKS and userinfo HTTP clients | Spring Security's JWKS builder and `DefaultOAuth2UserService` accept only `RestOperations` for the custom TLS client. The frontend's ID-token JWKS and userinfo clients and the ingest's JWKS decoder use `RestTemplate` despite its removal warning (REQ-SEC-024/-087; #3564, #3565). The backend, whose `compileJava` fails on any warning (ADR-0444), fetches its JWK set through `RestClientJwkSetSource` behind Nimbus's cache instead. | Spring Security ships a `RestClient` successor ([spring-security#19027](https://github.com/spring-projects/spring-security/issues/19027)); the backend then moves back to Spring Security's builder and drops `RestClientJwkSetSource`. |
 
 ## Pinned to match another component
@@ -64,6 +63,7 @@ Use this record to decide whether to move a dependency or drop an override. The 
 | `node` | The Node Gradle plugin downloads a native runtime. The native-tool workflow updates both verification entries (REQ-OPS-059). | Move to the next active LTS line by hand; the exchange-docs workflow's `setup-node` major moves with it. |
 | pitest `addJUnitPlatformLauncher` (`build-logic`, `basetool.mutation-conventions`) | Keep the detached launcher probe off. It omits the Boot BOM and produces a false dependency graph. The real test runtime classpath already supplies the Boot-managed JUnit Platform launcher (Dependabot #40–#46). | A pitest module's test runtime classpath loses the launcher. |
 | refreshVersions plugin (`settings.gradle.kts`) | Declared `apply false` so it still resolves, stays pinned and stays in the dependency verification metadata; applied only with `-PrefreshVersions` because it is not configuration-cache compatible. | Bump by hand. |
+| `ubuntu-26.04-arm` in [`.github/actionlint.yaml`](../.github/actionlint.yaml) | The arm64 jobs of the promotion, release, Keycloak and sandbox image workflows run on `ubuntu-26.04-arm`, the newest arm64 image GitHub hosts. actionlint 1.7.12 knows only the 22.04 and 24.04 arm64 labels, so the config lists this GitHub-hosted label beside them. | An actionlint release knows `ubuntu-26.04-arm`; then the config file goes. |
 
 ## Deliberate exclusions
 | Where | Excluded | Reason | Revisit when |
