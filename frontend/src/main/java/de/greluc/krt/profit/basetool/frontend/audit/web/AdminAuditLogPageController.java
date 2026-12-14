@@ -582,7 +582,14 @@ public class AdminAuditLogPageController {
                   "PATCH_CHANGE_RELOCATED",
                   "HOME_LOCATION_PREFERENCE_SET",
                   "PATCH_CHANGE_AUDIT_EXPORTED",
-                  "PATCH_CHANGE_AUDIT_PURGED")));
+                  "PATCH_CHANGE_AUDIT_PURGED")),
+          Map.entry(
+              "REPUTATION",
+              List.of(
+                  "REPUTATION_STANDING_SET",
+                  "REPUTATION_STANDING_CLEARED",
+                  "REPUTATION_AUDIT_EXPORTED",
+                  "REPUTATION_AUDIT_PURGED")));
 
   /** Reads the audit trails and the exchange registry. */
   private final AuditBackendClient auditClient;

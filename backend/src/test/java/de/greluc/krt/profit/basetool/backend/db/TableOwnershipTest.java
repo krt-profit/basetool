@@ -97,6 +97,7 @@ class TableOwnershipTest {
           "dashboard",
           "leadership",
           "personalinventory",
+          "reputation",
           "hangar",
           "blueprint",
           "inventory",

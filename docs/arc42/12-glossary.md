@@ -53,6 +53,7 @@ worth reading even if you know the domain.
 | **Mein Inventar** | A member's own item list and unlocked crafting blueprints. |
 | **Blueprints** | Crafting recipes a member has unlocked (**Meine Blueprints**), and who across the organisation can craft an item; **Standard-Blueprints** are granted to every account automatically. |
 | **Hangar** | Ship tracking, per member and per org unit. |
+| **Ruf / Rufstufe / faction standing** | A member's rank in one scope of a game faction's reputation (Rufbereich, e.g. the faction's general reputation or its security work), picked from the ladder the P4K import keeps; one per member, faction and scope (`REQ-REP-001`, `REQ-REP-002`). |
 | **Materialien** | The material catalogue everything points at, with its units and aliases; fed partly from UEX and the SC Wiki. |
 | **Buchungsantrag / Anträge** | An org unit's deposit or withdrawal request in the Kartellbank, confirmed or rejected by the bank officers. The **Bank** tab of **Meine Einheit** (`/org-unit-bank`) is a unit's own view of its account and requests. |
 | **Benachrichtigungen** | A per-user inbox fed by admin-maintained **Benachrichtigungsregeln** and pushed live. |
@@ -68,7 +69,7 @@ worth reading even if you know the domain.
 
 | Term | Means |
 | --- | --- |
-| **Audited area** | One of the sixteen areas (the bank and fifteen `AuditDomain` values) whose every state-mutating activity is written to the append-only trail (`REQ-AUDIT-001`). |
+| **Audited area** | One of the seventeen areas (the bank and sixteen `AuditDomain` values) whose every state-mutating activity is written to the append-only trail (`REQ-AUDIT-001`). |
 | **Live update** | A single client's own mutation updating the DOM **in place**, with no full-page reload (`REQ-FE-*`). |
 | **Live sync** | A *peer's* change propagating to other viewers over `/ws/sync`, fanned across replicas by Redis pub/sub. Not the same thing as live update, and both are required. The backend's parallel SSE bridge for the app is discontinued (ADR-0274) — see §12.5. |
 | **Discord-Registrierung / approval queue** | A self-service sign-up through Discord waits here as `PENDING` and sees nothing until an admin approves, rejects or links it to an existing account. |

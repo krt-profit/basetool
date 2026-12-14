@@ -399,11 +399,13 @@ gets past the public surface of §1. The tables carried an `Anonymous` column un
 | Live updates of another member's hangar on the web (`hangar:{userId}` room, `ROLE_ADMIN`; the app bridge keeps it self-only, ADR-0260) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Personal inventory / personal blueprints (own) (`isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Manage personal inventory/blueprints of **others** (`/admin/...`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Read and record own faction standings (`/api/v1/reputation/me`, `isAuthenticated()`, the caller from the token, REQ-REP-002) | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read and edit a member's faction standings (`/api/v1/reputation/admin/users/{userId}`, `hasRole('ADMIN')`, REQ-REP-003) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Read blueprint availability of the org unit (`/blueprint-overview`, `canAccessBlueprintOverview`) | ❌ | ❌¹ | ❌ | ✅ | ✅ |
 
 ¹ `canAccessBlueprintOverview` admits Admin and any membership holding a leadership rank (anything but `MEMBER`; the `OFFICER` realm role alone no longer counts) — never the plain Logistician / Mission-Manager flag. The rows it aggregates follow `currentOversightScope()`, the units of the caller's leadership seats (a plain membership of another Staffel adds none): an SK lead their SK, a Staffel rank its own Staffel, a Bereichsleitung its Bereich and every Staffel/SK in it, an OL member every org unit (the Phase-6 cascade, REQ-ORG-015); Admins without a pin all org units, with a pin only the pinned one. The overview also counts owners who opted into global blueprint sharing. Search matches product names and the display names of the owners included in those results (REQ-INV-013, REQ-INV-018).
 
-Every hangar mutation in this table — by the owner, by an admin on another member's hangar, the import and the fitted reset — is audited under `AuditDomain.HANGAR`; detaching a deleted ship from a mission unit also writes `MISSION_UNIT_UPDATED`. Every change to a member's own or another member's blueprints, the sharing opt-in, the default set and its provisioning is audited under `AuditDomain.BLUEPRINT` (see [`docs/specs/audit.md`](docs/specs/audit.md)).
+Every hangar mutation in this table — by the owner, by an admin on another member's hangar, the import and the fitted reset — is audited under `AuditDomain.HANGAR`; detaching a deleted ship from a mission unit also writes `MISSION_UNIT_UPDATED`. Every change to a member's own or another member's blueprints, the sharing opt-in, the default set and its provisioning is audited under `AuditDomain.BLUEPRINT`; every set or cleared faction standing, by the member or an admin, under `AuditDomain.REPUTATION` (see [`docs/specs/audit.md`](docs/specs/audit.md)).
 
 ³ Backend only: the one UI control that calls it (`/ship-data`, „Alle unfitted") is `hasRole('ADMIN')` in the frontend, so an Officer has no button for it.
 

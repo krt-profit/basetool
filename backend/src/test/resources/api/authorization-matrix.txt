@@ -677,6 +677,12 @@ POST /api/v1/refining-methods | RefiningMethodController#createRefiningMethod | 
 DELETE /api/v1/refining-methods/{id} | RefiningMethodController#deleteRefiningMethod | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/refining-methods/{id} | RefiningMethodController#getRefiningMethod | pre=isAuthenticated() | url=anyRequest -> authenticated
 PUT /api/v1/refining-methods/{id} | RefiningMethodController#updateRefiningMethod | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
+GET /api/v1/reputation/admin/users/{userId} | AdminMemberReputationController#viewMemberReputation | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+DELETE /api/v1/reputation/admin/users/{userId}/factions/{factionId}/scopes/{scopeId} | AdminMemberReputationController#clearMemberStanding | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+PUT /api/v1/reputation/admin/users/{userId}/factions/{factionId}/scopes/{scopeId} | AdminMemberReputationController#setMemberStanding | pre=hasRole('ADMIN') | url=/api/v1/*/admin/** -> hasAnyAuthority(ROLE_ADMIN)
+GET /api/v1/reputation/me | MemberReputationController#viewOwnReputation | pre=isAuthenticated() | url=anyRequest -> authenticated
+DELETE /api/v1/reputation/me/factions/{factionId}/scopes/{scopeId} | MemberReputationController#clearOwnStanding | pre=isAuthenticated() | url=anyRequest -> authenticated
+PUT /api/v1/reputation/me/factions/{factionId}/scopes/{scopeId} | MemberReputationController#setOwnStanding | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/roles | AdminController#getAllRoles | pre=hasRole('ADMIN') | url=/api/v1/roles -> hasAnyAuthority(ROLE_ADMIN)
 PUT /api/v1/roles/{name}/description | AdminController#updateRoleDescription | pre=hasRole('ADMIN') | url=/api/v1/roles/** -> hasAnyAuthority(ROLE_ADMIN)
 PUT /api/v1/roles/{name}/permissions | AdminController#updatePermissions | pre=hasRole('ADMIN') | url=/api/v1/roles/** -> hasAnyAuthority(ROLE_ADMIN)

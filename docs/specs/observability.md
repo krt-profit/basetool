@@ -1456,7 +1456,7 @@ tag values several modules share or the platform owns; every other name sits in 
 `<Module>MetricNames` in its `api` package (`BankMetricNames`, `ExchangeMetricNames`, …). A module
 with no published API keeps its holder in `internal` (`NavigationMetricNames`). The frontend (package `metrics`) and the ingest
 (`observability`) each have their own `MetricNames`. Scheduled-job health flows through the
-shared `platform.api.TaskMetrics` wrapper; queue depth is sampled by the `app.internal.BusinessMetricsCollector`, which runs the `platform.api.BusinessGaugeSource` each owning module publishes (`IdentityBusinessGauges`, `DeletionRequestBusinessGauges`, `BankBusinessGauges`, `JobOrderBusinessGauges`, `OperationBusinessGauges`, `RefineryBusinessGauges`, `P4kImportBusinessGauges`, `MaterialExchangeBusinessGauges`, `SupplyBusinessGauges`, `ExchangeJobOrderBusinessGauges`),
+shared `platform.api.TaskMetrics` wrapper; queue depth is sampled by the `app.internal.BusinessMetricsCollector`, which runs the `platform.api.BusinessGaugeSource` each owning module publishes (`IdentityBusinessGauges`, `DeletionRequestBusinessGauges`, `BankBusinessGauges`, `JobOrderBusinessGauges`, `OperationBusinessGauges`, `RefineryBusinessGauges`, `P4kImportBusinessGauges`, `MaterialExchangeBusinessGauges`, `SupplyBusinessGauges`, `ExchangeJobOrderBusinessGauges`, `ReputationBusinessGauges`),
 on a fixed timer (`app.monitoring.business-metrics.interval-ms`, default 60 s, one read-only
 transaction per pass) rather than per-scrape.
 
@@ -2431,6 +2431,15 @@ reports.
   label. The operations dashboard `07-basetool-operations.json` shows it in the panel "Members still
   to relocate after a patch change"; there is no alert rule, because the phase ends by itself once
   everyone has chosen or an admin ends it.
+- The `REPUTATION` audit domain ([REQ-REP-004](member-reputation.md#req-rep-004--the-audit-area-ruf))
+  is excluded from `AuditDomainSilenceAnomaly`: members record a standing when they choose to, so a
+  quiet month is normal (`audit_domain_silence_alerts_quiet_month_test.yml`).
+- `basetool_reputation_standings` gauge, sampled by the reputation module's `BusinessGaugeSource`
+  (`ReputationBusinessGauges`): the faction standings stored across all members
+  ([REQ-REP-005](member-reputation.md#req-rep-005--privacy-erasure-and-monitoring)). A count only,
+  no label. The operations dashboard `07-basetool-operations.json` shows it in the panel "Faction
+  standings recorded by members"; there is no alert rule, because the number follows what members
+  choose to record.
 - `basetool_bank_audit_events_total{event_type}` counter at the single `BankAuditService.record`
   choke point (`event_type` = the bounded `BankAuditEventType` enum). The bank keeps a physically
   separate `bank_audit_event` table excluded from `AuditDomain`, so before #1041 item 10 the most

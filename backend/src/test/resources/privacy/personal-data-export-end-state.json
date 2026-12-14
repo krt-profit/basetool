@@ -531,6 +531,20 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "reputationStandings",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "faction" : "Export Test Guild",
+      "scope" : "Export Test Scope",
+      "standing" : "Export Test Friendly",
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "personalBlueprints",
     "right" : "ART_15_20",
     "activity" : "OPERATIONS",
