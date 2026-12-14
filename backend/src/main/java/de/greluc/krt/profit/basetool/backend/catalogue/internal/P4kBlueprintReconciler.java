@@ -109,12 +109,12 @@ public class P4kBlueprintReconciler {
       if (match instanceof P4kRowMatcher.Matched<Blueprint>(Blueprint row, UUID guid)) {
         P4kBlueprintValues values = values(blueprint, reader, items, context);
         boolean changed = enrich(row, blueprint, values, context);
+        context.getReport().matched(P4kKind.BLUEPRINT, changed);
         if (context.isApply()) {
           values.attestOn(row, blueprint);
         }
         context.stamp(P4kKind.BLUEPRINT, blueprint, row, guid);
         stored.add(row);
-        context.getReport().matched(P4kKind.BLUEPRINT, changed);
         resolved +=
             values.recipe() == null
                 ? resolveWikiIngredients(row, context)
