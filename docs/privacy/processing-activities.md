@@ -65,6 +65,9 @@ requires it and duplicating it into further files spreads personal data for no g
   text; the members and leaders of the member's org units see it with the member's name, the
   organisation's leadership every member's, REQ-REP-007; exported, erased with the account,
   REQ-REP-005),
+  `member_reputation_sharing` (the member's choice to show their standings to every org unit,
+  off by default; while on, every member sees them with the member's name, REQ-REP-008;
+  exported, erased with the account),
   `navigation_preferences`, `navigation_favourite`, `navigation_hidden`, `navigation_order`,
   `navigation_tab_bar` (the member's own favourites, hidden pages, group and link order and
   tab-bar slots as entry keys, no free text),

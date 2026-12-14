@@ -177,6 +177,7 @@ public final class ApiDomains {
           Map.entry("PersonalBlueprintController", "blueprint"),
           Map.entry("PersonalBlueprintOverviewController", "blueprint"),
           Map.entry("MemberReputationController", "reputation"),
+          Map.entry("MemberReputationSharingController", "reputation"),
           Map.entry("ReputationUnitOverviewController", "reputation"),
           Map.entry("PersonalInventoryController", "personalinventory"),
           Map.entry("PoiController", "catalogue"),

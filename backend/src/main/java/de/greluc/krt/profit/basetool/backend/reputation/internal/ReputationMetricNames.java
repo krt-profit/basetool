@@ -30,5 +30,11 @@ public final class ReputationMetricNames {
    */
   public static final String STANDINGS = "basetool.reputation.standings";
 
+  /**
+   * Gauge {@code basetool_reputation_sharing_members}, no labels — the members who show their
+   * standings to every org unit (REQ-REP-008).
+   */
+  public static final String SHARING_MEMBERS = "basetool.reputation.sharing.members";
+
   private ReputationMetricNames() {}
 }

@@ -2434,6 +2434,12 @@ reports.
   no label. The operations dashboard `07-basetool-operations.json` shows it in the panel "Faction
   standings recorded by members"; there is no alert rule, because the number follows what members
   choose to record.
+- `basetool_reputation_sharing_members` gauge, sampled by the same `ReputationBusinessGauges`: the
+  members who show their standings to every org unit
+  ([REQ-REP-008](member-reputation.md#req-rep-008--kartell-wide-sharing)). A count only, no label.
+  The operations dashboard shows it in the panel "Members sharing their faction standings" beside
+  the standings; there is no alert rule, because the number follows what members choose on their
+  profile.
 - `basetool_bank_audit_events_total{event_type}` counter at the single `BankAuditService.record`
   choke point (`event_type` = the bounded `BankAuditEventType` enum). The bank keeps a physically
   separate `bank_audit_event` table excluded from `AuditDomain`, so before #1041 item 10 the most

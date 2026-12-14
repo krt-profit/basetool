@@ -79,7 +79,7 @@ function ownersUrl(productKey) {
 function ownerChip(owner) {
     const chip = el('span', 'chip bpo-chip', owner.ownerName);
     if (owner.orgUnitMember === false) {
-        chip.classList.add('bpo-chip--external');
+        chip.classList.add('chip--external');
         const tip = i18n().notMemberHint;
         if (tip) {
             chip.title = tip;

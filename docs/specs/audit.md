@@ -866,8 +866,11 @@ The coverage list holds the **Ruf** area
   admin stores or changes a faction standing and `REPUTATION_STANDING_CLEARED` when one is removed
   (subject the stored row, labelled „faction · scope“; target the member; details `faction`,
   `scope`, `standing` and, on a set, `previous`, all catalogue row ids);
-  `REPUTATION_AUDIT_EXPORTED` and `REPUTATION_AUDIT_PURGED` as every area records its export and
-  purge. Storing the standing already stored records nothing.
+  `REPUTATION_SHARING_CHANGED` when a member switches the Kartell-wide sharing on or off
+  ([REQ-REP-008](member-reputation.md#req-rep-008--kartell-wide-sharing); no subject, target the
+  member, details `enabled`); `REPUTATION_AUDIT_EXPORTED` and `REPUTATION_AUDIT_PURGED` as every
+  area records its export and purge. Storing the standing or the sharing already stored records
+  nothing.
 
 The types are offered by the viewer's per-area event-type list and labelled in DE/EN
 (`admin.audit.domain.REPUTATION`, `admin.audit.event.*`, `pdf.audit.title.REPUTATION`); both
@@ -876,7 +879,8 @@ exhaustive domain switches carry the case. The area is exempt from `AuditDomainS
 **Acceptance**
 
 - [x] A change records one `REPUTATION_STANDING_SET`, a clear one `REPUTATION_STANDING_CLEARED`,
-  each with the member as target (`MemberReputationServiceTest`).
+  each with the member as target (`MemberReputationServiceTest`); a sharing change records one
+  `REPUTATION_SHARING_CHANGED` (`MemberReputationSharingsTest`).
 
 ### REQ-AUDIT-002 — Unified admin audit viewer
 

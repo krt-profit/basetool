@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param scope the scope's shown name
  * @param standingId the {@code reputation_standing.id}
  * @param standing the standing's shown name
- * @param holders the holders' names, sorted; never empty
+ * @param holders the holders, sorted by name; never empty
  */
 public record ReputationUnitRow(
     @NotNull UUID factionId,
@@ -43,7 +43,7 @@ public record ReputationUnitRow(
     @NotNull String scope,
     @NotNull UUID standingId,
     @NotNull String standing,
-    @NotNull @Unmodifiable List<String> holders) {
+    @NotNull @Unmodifiable List<ReputationUnitHolderDto> holders) {
 
   /** How many holders the row shows as chips before it folds the rest away. */
   public static final int SHOWN_HOLDERS = 4;
@@ -57,7 +57,7 @@ public record ReputationUnitRow(
    * @param scope the scope's shown name
    * @param standingId the {@code reputation_standing.id}
    * @param standing the standing's shown name
-   * @param holders the holders' names, sorted
+   * @param holders the holders, sorted by name
    */
   public ReputationUnitRow {
     holders = List.copyOf(holders);
@@ -66,18 +66,18 @@ public record ReputationUnitRow(
   /**
    * Returns the holders the row shows at once.
    *
-   * @return at most {@link #SHOWN_HOLDERS} names
+   * @return at most {@link #SHOWN_HOLDERS} holders
    */
-  public @NotNull @Unmodifiable List<String> shownHolders() {
+  public @NotNull @Unmodifiable List<ReputationUnitHolderDto> shownHolders() {
     return holders.subList(0, Math.min(SHOWN_HOLDERS, holders.size()));
   }
 
   /**
    * Returns the holders the row folds away until „+ n weitere" opens them.
    *
-   * @return the names past {@link #SHOWN_HOLDERS}, empty when there are none
+   * @return the holders past {@link #SHOWN_HOLDERS}, empty when there are none
    */
-  public @NotNull @Unmodifiable List<String> moreHolders() {
+  public @NotNull @Unmodifiable List<ReputationUnitHolderDto> moreHolders() {
     return holders.subList(Math.min(SHOWN_HOLDERS, holders.size()), holders.size());
   }
 }

@@ -92,7 +92,8 @@ class ReputationUnitListTest {
   private static ReputationUnitStandingDto step(
       MemberReputationStandingDto standing, String... holders) {
     return new ReputationUnitStandingDto(
-        standing, Arrays.stream(holders).map(ReputationUnitHolderDto::new).toList());
+        standing,
+        Arrays.stream(holders).map(name -> new ReputationUnitHolderDto(name, true)).toList());
   }
 
   /**
@@ -135,8 +136,12 @@ class ReputationUnitListTest {
             tuple("Eckhart Security", "Security", "Liked"));
     ReputationUnitRow trusted = list.rows().getFirst();
     assertThat(trusted.standingId()).isEqualTo(TRUSTED.id());
-    assertThat(trusted.shownHolders()).containsExactly("Ada", "Bob", "Cy", "Dee");
-    assertThat(trusted.moreHolders()).containsExactly("Eve");
+    assertThat(trusted.shownHolders())
+        .extracting(ReputationUnitHolderDto::name)
+        .containsExactly("Ada", "Bob", "Cy", "Dee");
+    assertThat(trusted.moreHolders())
+        .extracting(ReputationUnitHolderDto::name)
+        .containsExactly("Eve");
     assertThat(list.rows().get(1).moreHolders()).isEmpty();
     assertThat(list.narrowed()).isFalse();
   }

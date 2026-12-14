@@ -5503,6 +5503,55 @@
         }
       ],
       "description": "Faction standings stored across all members, one per member, faction and scope (REQ-REP-005). Follows what members choose to record; not an alert."
+    },
+    {
+      "id": 116,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 384
+      },
+      "type": "timeseries",
+      "title": "Members sharing their faction standings",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "max(basetool_reputation_sharing_members)",
+          "refId": "A",
+          "legendFormat": "sharing members",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "description": "Members who show their faction standings to every org unit (REQ-REP-008). Follows what members choose on their profile; not an alert."
     }
   ]
 }

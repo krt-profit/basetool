@@ -17,11 +17,6 @@
         gap: var(--space-2);
     }
 
-    .bpo-chip--external {
-        border-style: dashed;
-        color: var(--color-gray-2-text);
-    }
-
     .bpo-note {
         font-size: var(--fs-xs);
         color: var(--color-gray-2-text);

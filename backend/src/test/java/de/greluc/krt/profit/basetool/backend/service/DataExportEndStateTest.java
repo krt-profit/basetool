@@ -401,6 +401,9 @@ class DataExportEndStateTest {
           faction,
           scope,
           standing);
+      jdbc.update(
+          "INSERT INTO member_reputation_sharing (user_id, share_globally) VALUES (?, TRUE)",
+          owner.getId());
     }
   }
 

@@ -27,6 +27,8 @@ import org.jetbrains.annotations.NotNull;
  * in the unit overview (REQ-REP-007).
  *
  * @param name the member's display name
+ * @param unitMember {@code false} for a member outside the caller's reach who shares their
+ *     standings with every org unit (REQ-REP-008)
  */
 @DtoMirror
-public record ReputationUnitHolderDto(@NotNull String name) {}
+public record ReputationUnitHolderDto(@NotNull String name, boolean unitMember) {}

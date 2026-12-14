@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.reputation.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.never;
@@ -50,7 +51,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 /**
  * The unit reputation overview (REQ-REP-007): it reaches as far as the hangar unit overview, lists
  * every faction and scope with its whole ladder, and names the holders in reach of every step in
- * order.
+ * order; a member who shares their standings is listed beyond the reach and marked (REQ-REP-008).
  */
 @ExtendWith(MockitoExtension.class)
 class ReputationUnitOverviewServiceTest {
@@ -83,6 +84,7 @@ class ReputationUnitOverviewServiceTest {
   @Mock private RequestScopeResolver scopeResolver;
   @Mock private OrgUnitMembershipRepository membershipRepository;
   @Mock private UserRepository userRepository;
+  @Mock private MemberReputationSharings sharings;
 
   private ReputationUnitOverviewService service;
 
@@ -90,7 +92,7 @@ class ReputationUnitOverviewServiceTest {
   void setUp() {
     service =
         new ReputationUnitOverviewService(
-            repository, ladders, scopeResolver, membershipRepository, userRepository);
+            repository, ladders, scopeResolver, membershipRepository, userRepository, sharings);
   }
 
   @Test
@@ -164,13 +166,15 @@ class ReputationUnitOverviewServiceTest {
 
     ReputationUnitOverviewResponse overview = service.overview();
 
-    assertThat(holderNames(overview.factions().getFirst())).containsExactly("bob");
-    verifyNoInteractions(membershipRepository);
+    assertThat(holders(overview.factions().getFirst()))
+        .extracting(ReputationUnitHolderDto::name, ReputationUnitHolderDto::unitMember)
+        .containsExactly(tuple("bob", true));
+    verifyNoInteractions(membershipRepository, sharings);
     verify(repository, never()).findHoldingsByUserIdIn(anyCollection());
   }
 
   @Test
-  void aCallerWithoutAUnit_seesTheLaddersWithoutHolders_andNoStandingIsRead() {
+  void aCallerWithoutAUnit_seesTheLaddersWithoutHolders_andNoStandingIsRead_whenNobodyShares() {
     when(scopeResolver.currentUnitOverviewScope())
         .thenReturn(new ScopePredicate(false, null, Set.of()));
     when(ladders.factions()).thenReturn(List.of(CRUSADER));
@@ -201,6 +205,46 @@ class ReputationUnitOverviewServiceTest {
     assertThat(holderNames(service.overview().factions().getFirst())).isEmpty();
   }
 
+  @Test
+  void aSharerOutsideTheReach_isListedAndMarked_whileASharingUnitMemberIsNot() {
+    when(scopeResolver.currentUnitOverviewScope())
+        .thenReturn(new ScopePredicate(false, UNIT, Set.of(UNIT)));
+    when(membershipRepository.findDistinctUserIdsByOrgUnitIdIn(Set.of(UNIT)))
+        .thenReturn(Set.of(ADA));
+    when(sharings.userIdsSharingGlobally()).thenReturn(Set.of(ADA, BOB));
+    when(repository.findHoldingsByUserIdIn(Set.of(ADA, BOB)))
+        .thenReturn(
+            List.of(
+                holding(ADA, COVALEX, HAULING, NEUTRAL), holding(BOB, COVALEX, HAULING, NEUTRAL)));
+    when(userRepository.findAllById(anyCollection()))
+        .thenReturn(List.of(user(ADA, "ada", null), user(BOB, "bob", null)));
+    when(ladders.factions()).thenReturn(List.of(COVALEX));
+
+    ReputationUnitOverviewResponse overview = service.overview();
+
+    assertThat(holders(overview.factions().getFirst()))
+        .extracting(ReputationUnitHolderDto::name, ReputationUnitHolderDto::unitMember)
+        .containsExactly(tuple("ada", true), tuple("bob", false));
+  }
+
+  @Test
+  void aCallerWithoutAUnit_seesTheSharers_markedAsNoUnitMembers() {
+    when(scopeResolver.currentUnitOverviewScope())
+        .thenReturn(new ScopePredicate(false, null, Set.of()));
+    when(sharings.userIdsSharingGlobally()).thenReturn(Set.of(CYD));
+    when(repository.findHoldingsByUserIdIn(Set.of(CYD)))
+        .thenReturn(List.of(holding(CYD, CRUSADER, SECURITY, TRUSTED)));
+    when(userRepository.findAllById(anyCollection())).thenReturn(List.of(user(CYD, "Cyd", null)));
+    when(ladders.factions()).thenReturn(List.of(CRUSADER));
+
+    ReputationUnitOverviewResponse overview = service.overview();
+
+    assertThat(holders(overview.factions().getFirst()))
+        .extracting(ReputationUnitHolderDto::name, ReputationUnitHolderDto::unitMember)
+        .containsExactly(tuple("Cyd", false));
+    verifyNoInteractions(membershipRepository);
+  }
+
   /**
    * Collects the holders of every step of a faction.
    *
@@ -208,10 +252,20 @@ class ReputationUnitOverviewServiceTest {
    * @return the holders' names, scope by scope and step by step
    */
   private static @NotNull List<String> holderNames(@NotNull ReputationUnitFactionDto faction) {
+    return holders(faction).stream().map(ReputationUnitHolderDto::name).toList();
+  }
+
+  /**
+   * Collects the holders of every step of a faction, with their unit marks.
+   *
+   * @param faction the faction in the overview
+   * @return the holders, scope by scope and step by step
+   */
+  private static @NotNull List<ReputationUnitHolderDto> holders(
+      @NotNull ReputationUnitFactionDto faction) {
     return faction.scopes().stream()
         .flatMap(scope -> scope.standings().stream())
         .flatMap(standing -> standing.holders().stream())
-        .map(ReputationUnitHolderDto::name)
         .toList();
   }
 

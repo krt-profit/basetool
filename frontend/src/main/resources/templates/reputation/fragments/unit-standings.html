@@ -87,7 +87,7 @@
                     </td>
                     <td class="reputation-cell-holders cell-block" th:attr="data-label=#{reputation.unit.column.holders}">
                         <div class="chip-line" data-testid="reputation-unit-holders">
-                            <span th:each="name : ${row.shownHolders()}" class="chip" th:text="${name}">Ada</span>
+                            <th:block th:each="holder : ${row.shownHolders()}"><th:block th:replace="~{reputation/fragments/unit-standings :: holderChip(${holder})}"></th:block></th:block>
                             <button th:unless="${#lists.isEmpty(row.moreHolders())}" type="button"
                                     class="chip chip--primary chip-more" data-testid="reputation-unit-more" aria-expanded="false"
                                     th:attr="aria-controls=${'reputation-unit-more-' + iter.index},data-more=#{reputation.unit.holders.more(${#lists.size(row.moreHolders())})}"
@@ -99,7 +99,7 @@
                     th:id="${'reputation-unit-more-' + iter.index}" data-testid="reputation-unit-more-row">
                     <td colspan="4">
                         <div class="chip-line">
-                            <span th:each="name : ${row.moreHolders()}" class="chip" th:text="${name}">Bob</span>
+                            <th:block th:each="holder : ${row.moreHolders()}"><th:block th:replace="~{reputation/fragments/unit-standings :: holderChip(${holder})}"></th:block></th:block>
                         </div>
                     </td>
                 </tr>
@@ -116,5 +116,9 @@
             actionHref=${unitReputationListUrl}, actionKey='reputation.filter.clear')}"></th:block>
     </th:block>
 </th:block>
+<span th:fragment="holderChip(holder)" class="chip"
+      th:classappend="${holder.unitMember()} ? '' : 'chip--external'"
+      th:title="${holder.unitMember()} ? null : #{reputation.unit.holder.notMember.hint}"><th:block th:text="${holder.name()}">Ada</th:block><span
+        th:unless="${holder.unitMember()}" class="visually-hidden" th:text="| (#{reputation.unit.holder.notMember})|"> (kein Einheitsmitglied)</span></span>
 </body>
 </html>

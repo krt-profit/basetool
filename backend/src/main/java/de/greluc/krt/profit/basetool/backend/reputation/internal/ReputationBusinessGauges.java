@@ -27,21 +27,28 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
-/** Samples the number of standings members have recorded (REQ-OBS-011, REQ-REP-005). */
+/**
+ * Samples the number of standings members have recorded and of members who share them (REQ-OBS-011,
+ * REQ-REP-005, REQ-REP-008).
+ */
 @Component
 @RequiredArgsConstructor
 public class ReputationBusinessGauges implements BusinessGaugeSource {
 
   private final MemberReputationRepository standings;
+  private final MemberReputationSharingRepository sharings;
   private final AtomicLong recorded = new AtomicLong();
+  private final AtomicLong sharing = new AtomicLong();
 
   @Override
   public void register(@NotNull MeterRegistry registry) {
     BusinessGauges.countGauge(registry, ReputationMetricNames.STANDINGS, recorded);
+    BusinessGauges.countGauge(registry, ReputationMetricNames.SHARING_MEMBERS, sharing);
   }
 
   @Override
   public void sample() {
     recorded.set(standings.count());
+    sharing.set(sharings.countByShareGloballyTrue());
   }
 }

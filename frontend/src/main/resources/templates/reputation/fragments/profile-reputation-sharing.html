@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<form th:fragment="section(position)" id="profile-reputation-sharing-form" th:action="@{/profile/reputation-sharing}" method="post"
+      th:object="${profileReputationSharingForm}" th:data-section-name="#{profile.reputationSharing.label}"
+      data-krt-draft="profile-reputation-sharing" data-krt-draft-version="1" data-testid="profile-reputation-sharing-form">
+    <th:block th:replace="~{kernel/fragments/draft-offer :: draftOffer}" />
+    <input type="hidden" name="version" th:field="*{version}" data-krt-draft-base>
+    <fieldset class="form-section" id="profile-section-reputation-sharing">
+        <legend class="form-section__head" th:text="${position} + ' · ' + #{profile.reputationSharing.label}">8 · Ruf freigeben</legend>
+        <div class="check-row">
+            <input type="checkbox" id="shareGlobally" th:field="*{shareGlobally}" data-testid="profile-reputation-sharing-toggle" />
+            <div>
+                <label for="shareGlobally" th:text="#{profile.reputationSharing.toggle}">Meinen Ruf dem ganzen Kartell zeigen</label>
+                <p class="form-hint" th:text="#{profile.reputationSharing.hint}">Ist das an, sieht jede Org-Einheit deine Rufstufen im Tab „Org-Einheit“, mit dem Hinweis „kein Einheitsmitglied“.</p>
+            </div>
+        </div>
+        <noscript>
+            <button type="submit" class="btn btn-ghost btn-xs" th:text="#{profile.reputationSharing.save}">Speichern</button>
+        </noscript>
+    </fieldset>
+</form>
+</body>
+</html>

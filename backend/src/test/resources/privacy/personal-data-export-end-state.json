@@ -545,6 +545,18 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "reputationSharing",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "share_globally" : true,
+      "created_at" : "<instant>",
+      "updated_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "personalBlueprints",
     "right" : "ART_15_20",
     "activity" : "OPERATIONS",

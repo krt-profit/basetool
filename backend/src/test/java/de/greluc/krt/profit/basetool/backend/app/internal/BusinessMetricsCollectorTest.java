@@ -78,6 +78,7 @@ import de.greluc.krt.profit.basetool.backend.privacy.internal.DeletionRequestBus
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderRepository;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationRepository;
+import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationSharingRepository;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationBusinessGauges;
 import io.micrometer.core.instrument.Meter;
 import io.micrometer.core.instrument.Tag;
@@ -107,6 +108,7 @@ class BusinessMetricsCollectorTest {
   @Mock private UserRepository userRepository;
   @Mock private BlueprintExternalAliasRepository blueprintAliases;
   @Mock private MemberReputationRepository memberReputations;
+  @Mock private MemberReputationSharingRepository memberReputationSharings;
   @Mock private BankBookingRequestRepository bankBookingRequestRepository;
   @Mock private JobOrderRepository jobOrderRepository;
   @Mock private DeletionRequestRepository deletionRequestRepository;
@@ -141,7 +143,7 @@ class BusinessMetricsCollectorTest {
                 new IdentityBusinessGauges(userRepository, erasedAccountRepository),
                 new DeletionRequestBusinessGauges(deletionRequestRepository),
                 new BlueprintAliasBusinessGauges(blueprintAliases),
-                new ReputationBusinessGauges(memberReputations),
+                new ReputationBusinessGauges(memberReputations, memberReputationSharings),
                 new BankBusinessGauges(bankBookingRequestRepository),
                 new JobOrderBusinessGauges(jobOrderRepository),
                 new OperationBusinessGauges(operationRepository),
