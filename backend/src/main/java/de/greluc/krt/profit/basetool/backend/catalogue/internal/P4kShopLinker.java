@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import java.util.ArrayList;
@@ -202,8 +203,8 @@ public class P4kShopLinker {
   @Nullable
   private static P4kReviewReason caseReason(@NotNull Match match, @NotNull Set<UUID> taken) {
     P4kShopDto record = match.shop().record();
-    List<String> items = record.itemGuids();
-    if (record.starmapObjectGuid() == null || items == null || items.isEmpty()) {
+    List<P4kSourced<String>> items = record.itemGuids();
+    if (record.starmapObjectGuid().value() == null || items == null || items.isEmpty()) {
       return null;
     }
     if (!match.candidates().isEmpty()) {

@@ -250,8 +250,9 @@ for a value outside a cell. A text takes the stricter origin of the record's tex
 text row; a value built from several cells takes the strictest of them, so an item's stats take
 the strictest of every stat row the item owns or links.
 
-An APPLY stores the origins of the item, blueprint stat, manufacturer, ship type and loadout port
-values it states:
+An APPLY stores the origins of the item, blueprint stat, manufacturer, ship type, loadout port,
+starmap object, shop, link, commodity, resource-group, blueprint-category and blueprint values it
+states:
 
 - **Items, manufacturers and ship types** keep, per column, the origin and a digest of the value it
   describes in `p4k_value_origins` (`P4kValueOrigins`: the first 16 bytes of the value's SHA-256
@@ -269,6 +270,47 @@ values it states:
   carries the brand word. The insurance facts take the strictest origin of the insurance cell; a
   record without insurance withdraws their attestations. `scu` is attested only while p4kx states
   the cargo total complete (REQ-P4K-031).
+- **A starmap object** attests `class_name`, `record_path`, `type` (the stricter origin of the type
+  link and the type's name), `star_system`, `hide_in_starmap`, `position_x`, `position_y` and
+  `position_z` (the strictest origin of the position), `name`, `name_de` and `parent_id`. While the
+  catalogue states the storage registrations completely (REQ-P4K-083), it also attests
+  `storage_slots`, the three storage flags, which take the strictest origin of every slot folded
+  into the registration, and `storage_inventory_id`, which takes the strictest of its redirect;
+  otherwise those columns keep their values and lose their attestations. A storage place proposal
+  (REQ-P4K-086) reads these columns, so it has their origins.
+- **A shop** attests `shop_key`, `entity_guid`, `entity_name`, `registry_name`, `star_system`,
+  `location_name`, `kind`, `brand`, `commodity_exchange`, `inventory` and `starmap_object_id`. A
+  commodity-exchange flag p4kx leaves unstated is stored as `false` and has no origin.
+- **A commodity** (`material`) attests `name` (with the class name's origin while the class name
+  stands in for a missing name), `name_de`, `category_id` (the origin of `typeGuid`),
+  `density_g_per_cc`, `p4k_subtype_uuid`, `description`, `name_key`, `type` and
+  `refined_material_id`. `type` is attested as `RAW` with the origin of the `refinedSubtypeGuid`,
+  and as `REFINED` with the origin of the join that links another commodity to it: the stricter
+  origin of that commodity's `refinedSubtypeGuid` and of this one's `subtypeGuid`, the strictest
+  when several refine into it. `refined_material_id` takes the origin of the same join, or that of
+  the `refinedSubtypeGuid` alone for a material an administrator assigned to the resource
+  (REQ-P4K-024). A type UEX leads and the default `NO_REFINE` are not stated by the P4K and have
+  none. A material no record reconciles that takes the group of its `ResourceType` (REQ-P4K-073)
+  attests `category_id` with the stricter origin of the type's identity and its group list.
+- **A resource group** (`material_category`) attests `name` and `name_de`, which also take the
+  class name's origin where the class name tells a shared name apart (REQ-P4K-025) or stands in
+  for a missing name, `class_name` and `parent_id`. **A blueprint category** attests `class_name`,
+  `name` and `name_de`.
+- **A blueprint** attests `scwiki_key` (the identity's origin), `output_item_id` and
+  `produced_item_guid` (the produced-item link), `output_name` (the stricter origin of that link
+  and of the item's own attested name), `category_id`, `craft_time_seconds` and
+  `is_available_by_default` with their `p4k_*` mirrors, and `dismantle_time_seconds` and
+  `dismantle_efficiency` with their mirrors (the stricter origin of the dismantle link and of the
+  process's value). **The recipe** is attested as one value, `requirement_groups`, and **the
+  dismantle returns** as another, `dismantle_returns`. Each covers only the values the P4K alone
+  writes on a recipe it owns (REQ-P4K-027): the required group count, per group its key, whether
+  it is optional and its required count, per modifier its stat GUID, value kind, quality bounds,
+  values and segments, per line its kind, GUIDs, quantities and minimum quality, and per return
+  its resource GUID and quantity. The names, stat keys, labels, directions and links the SC Wiki
+  may fill have no origin, so a filled gap keeps the attestation. The recipe takes the strictest
+  origin of every cell of its tier; the returns take the strictest of the dismantle link, the
+  process's efficiency, the cells of the tier the dismantle names and the excluded resources of
+  the crafting globals.
 - **A column's origin holds only while the column holds the attested value.** A value UEX, the SC
   Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
 - **Blueprint stat base values** keep the origin of the item's stats in
@@ -282,10 +324,18 @@ values it states:
   `displayNameKey`, `itemGuid`), its nested ports left out; an empty port whose absent item p4kx
   leaves unmarked is `ENCRYPTED`. The origin enters the tree digest of REQ-P4K-040, so a changed
   origin rewrites the tree; a port stored before has none.
+- **Link rows only the P4K import writes** keep their origin in `p4k_value_origin`: a shop's item
+  row (`shop_item`) the origin of the item's GUID cell; a paint's ship link (`ship_type_paint`) the
+  stricter origin of the paint's and the ship's GUID, which p4kx states in the paint row's
+  `fieldOrigins`; an item's default mounts (`game_item_default_mount`) the strictest origin of its
+  `defaultMountEditability` cell; a ship variant (`ship_type_p4k_variant`) the stricter origin of
+  the variant's identity and its `variantOf` link. An APPLY sets the origin of a row it keeps as
+  well as of one it adds, and a changed origin rewrites an item's default mounts like changed
+  counts. A row stored before has none.
 
-A preview stores no origin. Ship variants, an item's default mounts, the starmap with its storage
-registrations, shops, commodities, blueprints and the other kinds store none yet; a value without
-a stored origin counts as `ENCRYPTED`.
+A preview stores no origin, and a value without a stored origin counts as `ENCRYPTED`. The pledge
+dataset and `shipStoreSlugs` are curated by p4kx and carry no marker, so the RSI identities and
+pledge facts built from them (REQ-P4K-087) have no origin to keep.
 
 **Acceptance**
 
@@ -311,15 +361,52 @@ a stored origin counts as `ENCRYPTED`.
   encrypted manufacturer name carrying the brand word makes it `ENCRYPTED`.
 - [x] Each loadout port stores the origin of its own cells, whatever its nested ports hold; a
   changed origin rewrites the tree.
+- [x] On the reduced fixture the rest stop's identity, type, parent and starmap flag read
+  `UNENCRYPTED` and its star system and position, whose markers p4kx leaves `null`, `ENCRYPTED`;
+  an encrypted type name makes the type `ENCRYPTED`; one encrypted slot makes the whole storage
+  registration `ENCRYPTED`. The shop's key, names, system, location and flag read `UNENCRYPTED`,
+  its starmap link and inventory `ENCRYPTED`.
+- [x] An APPLY attests every listed column of a starmap object and a shop; a storage registration
+  a later catalogue does not state completely keeps its values and loses its attestations.
+- [x] A paint's GUIDs read the origin its `fieldOrigins` state, a GUID without an entry
+  `ENCRYPTED`; a shop's item GUIDs, an item's default mounts and a ship's `variantOf` read the
+  origin of their own cells.
+- [x] An APPLY stores the origin on every shop item, paint link, default mount and ship variant
+  row it writes, and a later APPLY that states another origin moves the kept rows to it.
+- [x] On the import fixture Borase's identity, name, group, subtype and density read
+  `UNENCRYPTED`, and a density marked `true` reads `ENCRYPTED` alone; a resource group's parent
+  and a resource type's group list read the origin of their own cells, and a group without a name
+  reads its class name's origin.
+- [x] An APPLY attests every listed column of a commodity, a resource group and a blueprint
+  category; a refined link and the `REFINED` type it sets take the strictest origin of the join;
+  a material that takes its type's group takes the origin of the type's group list; a later APPLY
+  moves an unchanged value to the origin it states now.
+- [x] On the import fixture a blueprint's identity, links, craft time, default availability,
+  dismantle link, tiers, dismantle process and crafting globals read `UNENCRYPTED`; an encrypted
+  cost makes its tier `ENCRYPTED` and leaves the craft time; an encrypted efficiency leaves the
+  dismantle time.
+- [x] An APPLY attests every listed column, the recipe and the dismantle returns of a matched and
+  of a created blueprint; an encrypted cost makes the recipe and the returns of its tier
+  `ENCRYPTED`; a slot name or stat label the SC Wiki fills keeps the recipe attested and a changed
+  quantity removes it; a later run without a dismantle removes the dismantle attestations.
 - [x] A preview stores no origin.
 
 **Enforced by:** `P4kValueOriginsTest`, `P4kReducedCellsTest`, `P4kValueOriginReaderTest`,
 `P4kValueOriginImportTest`, `GameItemStatWriterTest`, `P4kWeaponModeImportTest`,
 `GameItemWeaponModeWriterTest`, `P4kShipValueOriginImportTest`, `P4kLoadoutImportTest`,
-`LoadoutTreeDigestTest` · **Code:** `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`,
-`P4kReducedCells`, `P4kReducedShips`, `P4kReducedLoadouts`, `P4kItemReconciler`,
-`P4kManufacturerReconciler`, `GameItemStatWriter`, `GameItemWeaponModeWriter`, `P4kShipBaseData`,
-`P4kShipReconciler`, `P4kShipBrands`, `P4kLoadoutReconciler` · **ADR:**
+`LoadoutTreeDigestTest`, `P4kPlaceValueOriginReaderTest`, `P4kPlaceValueOriginImportTest`,
+`P4kLinkValueOriginReaderTest`, `P4kLinkValueOriginImportTest`, `P4kResourceGroupNamesTest`,
+`P4kResourceValueOriginReaderTest`, `P4kResourceValueOriginImportTest`,
+`P4kBlueprintValueOriginReaderTest`, `P4kBlueprintValueOriginImportTest` ·
+**Code:** `P4kValueOrigin`, `P4kValueOrigins`, `P4kSourced`, `P4kReducedCells`, `P4kReducedShips`,
+`P4kReducedLoadouts`, `P4kReducedStarmap`, `P4kReducedStorage`, `P4kReducedListings`,
+`P4kReducedResources`, `P4kReducedBlueprints`, `P4kItemReconciler`, `P4kManufacturerReconciler`,
+`GameItemStatWriter`, `GameItemWeaponModeWriter`, `P4kShipBaseData`, `P4kShipReconciler`,
+`P4kShipBrands`, `P4kLoadoutReconciler`, `P4kStarmapReconciler`, `P4kShopReconciler`,
+`P4kPaintReconciler`, `P4kDefaultMountReconciler`, `P4kShipVariants`, `P4kCommodityReconciler`,
+`P4kMaterialTypeGroups`, `P4kResourceTypes`, `P4kResourceGroupReconciler`,
+`P4kResourceGroupNames`, `P4kBlueprintCategoryReconciler`, `P4kBlueprintValues`,
+`P4kRecipeOriginValues`, `P4kBlueprintRecipeReader` · **ADR:**
 [ADR-0448](../adr/0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md) ·
 **Issues:** #3098, #4005
 

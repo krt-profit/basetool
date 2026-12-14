@@ -58,7 +58,7 @@ jobs:
 
       - name: wrapper / Validate the Gradle wrapper JAR checksum
         if: ${{ !cancelled() && steps.range.outcome == 'success' }}
-        uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c
+        uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
 
       - name: dco / Verify each commit carries a matching Signed-off-by trailer
         if: ${{ !cancelled() && steps.range.outcome == 'success' && steps.range.outputs.base != '' }}

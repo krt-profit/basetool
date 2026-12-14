@@ -72,3 +72,63 @@ column would still claim an origin the new value does not have.
   ports left out, so an encrypted child does not hide an unencrypted parent. The origin enters the
   tree digest of REQ-P4K-040, so a changed origin rewrites the tree and the first APPLY after the
   change rewrites every tree once.
+
+## Amendment 2 (2026-12-13) — starmap objects and shops
+
+- **A starmap object and a shop store their origins per column, with the digest**, in
+  `p4k_value_origins`, although only the P4K writes their data columns. Their columns carry
+  different origins (p4kx leaves a placement's markers `null` while the object's identity is
+  unencrypted), so one plain column per row would hide every unencrypted value behind one
+  encrypted one; the digest keeps the rule of decision 2 for every row with several values.
+- **A storage registration takes the strictest origin of every slot folded into it**, as the
+  registration is built from all of them. A catalogue that does not state the registrations
+  completely keeps the stored registration (REQ-P4K-083) but states nothing to attest, so the
+  storage columns lose their attestations until a complete catalogue confirms them again.
+
+## Amendment 3 (2026-12-13) — link rows
+
+- **A link row only the P4K writes keeps one origin in a plain column**, as a loadout port does:
+  a shop's item row, a paint's ship link, an item's default mounts per vehicle and a ship variant.
+  Each row holds the values of one catalogue fact (a GUID, a pair of GUIDs, one mounts cell), so
+  one origin per row hides nothing, and no other writer changes it.
+- **A row the APPLY keeps takes the origin the catalogue states now.** The link diffs write only
+  added and removed rows; they also update the origin of a kept row whose origin changed, and the
+  default mounts compare the origin with the counts, so a changed origin rewrites them.
+- **A paint reads its markers from `fieldOrigins`**, the map of JSON Pointers p4kx writes on a row
+  whose values are plain JSON; a field without an entry is `ENCRYPTED`, as a value outside a cell
+  is.
+
+## Amendment 4 (2026-12-14) — commodities, resource groups and blueprint categories
+
+- **Commodities, resource groups and blueprint categories store their origins per column, with
+  the digest**, in `p4k_value_origins`. UEX, the SC Wiki and administrators write the same
+  `material` and `material_category` columns, so decision 2 holds for them as for items.
+- **A value built from a join takes the strictest origin of both sides.** A material's refined
+  material and the `REFINED` type it gives the target come from one commodity's
+  `refinedSubtypeGuid` meeting another's `subtypeGuid`. A resource-group name the class name tells
+  apart, and a group a material takes from its `ResourceType`, are built the same way.
+- **A value the P4K does not state has no origin**, even where the import writes it: the default
+  type `NO_REFINE` of a created commodity is a rule of the import, not a fact of the game files,
+  and a type UEX leads is UEX's.
+
+## Amendment 5 (2026-12-14) — blueprints and their recipes
+
+- **A blueprint stores its origins per column, with the digest**, in `p4k_value_origins`: the SC
+  Wiki writes the same led columns where the P4K states nothing (REQ-P4K-027).
+- **The recipe and the dismantle returns are attested as one value each**, as
+  `requirement_groups` and `dismantle_returns` in the blueprint's origins, not per row of the
+  five recipe tables. The SC Wiki writes into the same rows: it fills slot names, stat labels,
+  directions and links on a recipe the P4K owns and writes whole recipes where the P4K has none.
+  A plain origin per row would need every such writer to clear it, which decision 2 rejects; a
+  digest per row and column would put the mechanism on five tables. One digest per recipe fails
+  closed with no new column, and on the LIVE export every recipe cell is unencrypted, so the
+  coarser grain hides nothing today. Considered and rejected: an origin per recipe row, and a
+  digest per recipe row and column.
+- **The digest covers only the values the P4K alone writes on its recipe**: structure, keys,
+  counts, GUIDs, quantities, qualities and modifier values. A gap the SC Wiki fills keeps the
+  attestation; the filled names, labels and links have no origin. A value the P4K changes, or a
+  recipe that stops being the P4K's, removes it.
+- **A recipe takes the strictest origin of every cell of its tier**; the plain type tags p4kx
+  writes outside the cells count through the cells around them. The returns take the strictest of the
+  dismantle link, the process's efficiency, the cells of the tier the dismantle names and the
+  excluded resources of the crafting globals, since each decides which lines return how much.

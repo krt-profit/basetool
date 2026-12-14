@@ -19,13 +19,20 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One entry of {@code paints} (contract, "Paints"): a paint item and the ships it fits.
+ * One entry of {@code paints} (contract, "Paints"): a paint item and the ships it fits, each GUID
+ * with the origin the row's {@code fieldOrigins} state for it (REQ-P4K-085).
  *
  * @param itemGuid the GUID of the paint's entry in {@code items}
+ * @param itemOrigin the origin of {@code itemGuid}
  * @param shipGuids the GUIDs of the ships the paint fits; empty or {@code null} when it fits none
  */
-public record P4kPaintDto(@Nullable String itemGuid, @Nullable List<String> shipGuids) {}
+public record P4kPaintDto(
+    @Nullable String itemGuid,
+    @NotNull P4kValueOrigin itemOrigin,
+    @Nullable List<P4kSourced<String>> shipGuids) {}

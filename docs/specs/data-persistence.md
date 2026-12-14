@@ -161,6 +161,17 @@ that graphs two `@OneToMany`s produces a `|childA| × |childB|` cartesian result
 other batch-load under `hibernate.default_batch_fetch_size` (`MissionRepository.findById` graphs only
 `participants`; `assignedUnits` batch-loads — #1138).
 
+**A list load does not join the catalogue rows its lines repeat.** A job order's item lines and
+their derived material rows reference game items, blueprints and materials, and those rows are wide:
+a game item carries kilobytes of TOASTed wiki text. Joined into a list load, each is detoasted and
+sent once per joined row, not once per distinct row — about 2 MB per active-order lookup on
+production data. The job-order list loads (`JobOrderRepository.findAllActiveWithMaterials`,
+`findReadableActiveWithMaterials`, `findOpenForExchangeDemand`, `findRequestedBy`,
+`findAllWithMaterialRequirements`, `findScopedOrdersWithMaterialRequirements`) therefore graph the
+orders' own lines only. A caller that needs only a catalogue id reads it from the uninitialised proxy
+without a statement; a caller that reads more loads each catalogue type in one batched statement,
+once per distinct row (`JobOrderListLoadCatalogueRowsTest`).
+
 **A paged query fetches no collection** (BE-PERF-02, 2026-09-22). Its rows are the page; any
 `@OneToMany` / `@ManyToMany` the mapper reads batch-loads under `default_batch_fetch_size`. The paged
 `User`, `Role`, `Mission` and `JobOrder` finders were brought into line (the job-order list fetch-joined
@@ -205,7 +216,9 @@ initialised), `UserPlainLookupIntegrationTest` (`findPlainById` leaves `roles` l
 path using it still returns the roles, without a test transaction), `HangarImportServiceTest` (one
 grouped per-type count per import), `OrgRoleManagementSecurityServiceTest` (one membership read per
 request across verdicts), `OrgUnitBankResponsibilityServiceTest` (one statement for every Profit
-Bereich).
+Bereich), `JobOrderListLoadCatalogueRowsTest` (every job-order list load leaves the game items,
+blueprints and materials of its lines uninitialised with readable ids, and reading them costs one
+statement per type).
 
 ### REQ-DATA-004 — UEX duplicate companies of one brand merge onto a single manufacturer; the sync is per-company resilient
 

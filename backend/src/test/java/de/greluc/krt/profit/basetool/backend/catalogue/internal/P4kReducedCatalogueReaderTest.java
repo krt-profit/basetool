@@ -157,9 +157,10 @@ class P4kReducedCatalogueReaderTest {
 
     P4kStarmapObjectDto restStop = objects.get(P4kStorageRows.REST_STOP.toString());
     P4kStarmapObjectDto star = objects.get(P4kStorageRows.PYRO_STAR.toString());
-    assertThat(restStop.storage()).isEqualTo(new P4kStorageRegistration(2, true, null, false));
-    assertThat(restStop.storageInventoryGuid()).isNull();
-    assertThat(star.storage()).isNull();
+    assertThat(restStop.storage().value())
+        .isEqualTo(new P4kStorageRegistration(2, true, null, false));
+    assertThat(restStop.storageInventoryGuid().value()).isNull();
+    assertThat(star.storage().value()).isNull();
     assertThat(star.parsedStorageInventoryGuid()).isEqualTo(P4kStorageRows.REST_STOP);
   }
 
