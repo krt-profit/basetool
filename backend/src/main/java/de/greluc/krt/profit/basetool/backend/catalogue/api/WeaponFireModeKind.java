@@ -34,7 +34,7 @@ public enum WeaponFireModeKind {
   RAPID,
   /** A fixed number of discharges per trigger pull. */
   BURST,
-  /** A discharge after a charge; its values depend on the charge, which the catalogue omits. */
+  /** A discharge after a charge; its damage is that of a full charge, its fire rate unstated. */
   CHARGED,
   /** A continuous beam. */
   BEAM,

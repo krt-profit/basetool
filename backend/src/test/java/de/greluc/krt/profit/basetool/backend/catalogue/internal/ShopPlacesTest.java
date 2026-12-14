@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import java.util.List;
 import java.util.UUID;
@@ -51,7 +53,19 @@ class ShopPlacesTest {
 
   private static P4kStarmapObjectDto placedBy(UUID guid, String entityName) {
     return new P4kStarmapObjectDto(
-        guid.toString(), null, null, null, null, null, null, null, null, entityName, null, null);
+        guid.toString(),
+        null,
+        null,
+        P4kValueOrigin.ENCRYPTED,
+        null,
+        P4kSourced.absent(),
+        P4kSourced.absent(),
+        P4kSourced.absent(),
+        P4kSourced.absent(),
+        P4kSourced.absent(),
+        entityName,
+        P4kSourced.absent(),
+        P4kSourced.absent());
   }
 
   @Test

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -38,11 +39,14 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param gameplayProperties the stats by GUID
  * @param dismantleProcesses the dismantle processes by GUID
  * @param dismantleExcludedResources the {@code ResourceType} GUIDs a dismantle never returns
+ * @param dismantleExclusionOrigin the origin of {@code dismantleExcludedResources} (REQ-P4K-085);
+ *     {@link P4kValueOrigin#ENCRYPTED} without crafting globals
  */
 public record P4kCraftingReferences(
     @NotNull @Unmodifiable Map<UUID, P4kGameplayPropertyDto> gameplayProperties,
     @NotNull @Unmodifiable Map<UUID, P4kDismantleProcessDto> dismantleProcesses,
-    @NotNull @Unmodifiable Set<UUID> dismantleExcludedResources) {
+    @NotNull @Unmodifiable Set<UUID> dismantleExcludedResources,
+    @NotNull P4kValueOrigin dismantleExclusionOrigin) {
 
   /**
    * Copies every collection.
@@ -50,6 +54,7 @@ public record P4kCraftingReferences(
    * @param gameplayProperties the stats by GUID
    * @param dismantleProcesses the dismantle processes by GUID
    * @param dismantleExcludedResources the resources a dismantle never returns
+   * @param dismantleExclusionOrigin the origin of the excluded resources
    */
   public P4kCraftingReferences {
     gameplayProperties = Map.copyOf(gameplayProperties);
@@ -82,7 +87,8 @@ public record P4kCraftingReferences(
     return new P4kCraftingReferences(
         byGuid(properties, P4kGameplayPropertyDto::guid),
         byGuid(processes, P4kDismantleProcessDto::guid),
-        excluded);
+        excluded,
+        global == null ? P4kValueOrigin.ENCRYPTED : global.origin());
   }
 
   /**

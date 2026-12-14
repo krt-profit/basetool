@@ -37,7 +37,7 @@ public final class TestImages {
    * digest for the reader; the digest is what Docker resolves.
    */
   public static final String REDIS =
-      "redis:8-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434";
+      "redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2";
 
   /**
    * The production PostgreSQL image: the {@code 18-alpine} tag pinned to its multi-arch index
@@ -46,5 +46,5 @@ public final class TestImages {
    * substitutor maps the URL's {@code postgres:18-alpine} onto this reference.
    */
   public static final String POSTGRES =
-      "postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71";
+      "postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58";
 }

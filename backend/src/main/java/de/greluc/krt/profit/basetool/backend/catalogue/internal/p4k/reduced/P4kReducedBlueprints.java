@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingGlobalDto;
@@ -108,12 +109,14 @@ final class P4kReducedBlueprints {
    * @param guid the GUID
    * @param className the record name
    * @param recordPath the record path
+   * @param origin the strictest origin of the GUID, the record name and the record path
    */
   private record Identity(
       @Nullable Long recordIndex,
       @Nullable String guid,
       @Nullable String className,
-      @Nullable String recordPath) {}
+      @Nullable String recordPath,
+      @NotNull P4kValueOrigin origin) {}
 
   /**
    * One tier as read, with the resource each of its costs names by position.
@@ -141,7 +144,8 @@ final class P4kReducedBlueprints {
                   P4kReducedCells.whole(row.get(RECORD_INDEX)),
                   P4kReducedCells.text(row.get(GUID)),
                   P4kReducedCells.text(row.get(CLASS_NAME)),
-                  P4kReducedCells.text(row.get(RECORD_PATH))));
+                  P4kReducedCells.text(row.get(RECORD_PATH)),
+                  P4kReducedCells.identityOrigin(row)));
       case PRESENTATION -> {
         Long index = blueprintIndex(row);
         if (index != null) {
@@ -159,9 +163,10 @@ final class P4kReducedBlueprints {
       case PROCESSES -> processes.add(process(row));
       case GLOBAL -> {
         if (global == null) {
+          JsonNode excluded = row.get("dismantleBlacklistResources");
           global =
               new P4kCraftingGlobalDto(
-                  P4kReducedCells.links(row.get("dismantleBlacklistResources")));
+                  P4kReducedCells.links(excluded), P4kReducedCells.strictest(excluded));
         }
       }
       default -> throw new IllegalArgumentException("Not a blueprint dataset: " + path);
@@ -190,24 +195,29 @@ final class P4kReducedBlueprints {
           P4kReducedCells.value(
               blueprint.recordIndex() == null ? null : presentations.get(blueprint.recordIndex()));
       List<P4kBlueprintDto.Tier> blueprintTiers = read.stream().map(ReadTier::tier).toList();
-      JsonNode dismantle = P4kReducedCells.value(presentation.get("dismantle"));
+      JsonNode dismantleCell = presentation.get("dismantle");
+      JsonNode dismantle = P4kReducedCells.value(dismantleCell);
       out.add(
           new P4kBlueprintDto(
               blueprint.guid(),
               blueprint.className(),
               blueprint.recordPath(),
+              blueprint.origin(),
               blueprint.className(),
               texts.resolve(P4kReducedCells.sourcedText(presentation.get("name"))),
-              P4kReducedCells.link(presentation.get("category")),
-              P4kReducedCells.link(presentation.get("producedItem")),
-              blueprintTiers.isEmpty() ? null : blueprintTiers.getFirst().craftTimeSeconds(),
+              P4kReducedCells.sourcedLink(presentation.get("category")),
+              P4kReducedCells.sourcedLink(presentation.get("producedItem")),
+              blueprintTiers.isEmpty()
+                  ? P4kSourced.absent()
+                  : blueprintTiers.getFirst().craftTimeSeconds(),
               ingredients(presentation, read),
               blueprintTiers,
-              P4kReducedCells.bool(presentation.get("defaultAvailable")),
+              P4kReducedCells.sourcedBool(presentation.get("defaultAvailable")),
               dismantle.isObject()
                   ? new P4kBlueprintDto.Dismantle(
                       P4kReducedCells.text(dismantle.get("processGuid")),
-                      P4kReducedCells.integer(dismantle.get("tier")))
+                      P4kReducedCells.integer(dismantle.get("tier")),
+                      P4kReducedCells.origin(dismantleCell))
                   : null));
     }
     return out;
@@ -287,9 +297,10 @@ final class P4kReducedBlueprints {
     return new ReadTier(
         P4kReducedCells.whole(row.get("tierIndex")),
         new P4kBlueprintDto.Tier(
-            P4kReducedCells.integer(row.get("craftTimeSeconds")),
+            P4kReducedCells.sourcedInteger(row.get("craftTimeSeconds")),
             costLine(P4kReducedCells.value(row.get("mandatory")), costs, walk),
-            optional),
+            optional,
+            P4kReducedCells.strictest(row)),
         resources);
   }
 
@@ -367,8 +378,11 @@ final class P4kReducedBlueprints {
     String guid = P4kReducedCells.text(row.get(GUID));
     String className = P4kReducedCells.text(row.get(CLASS_NAME));
     String recordPath = P4kReducedCells.text(row.get(RECORD_PATH));
+    P4kValueOrigin identityOrigin = P4kReducedCells.identityOrigin(row);
     P4kSourced<String> nameId = P4kReducedCells.sourcedText(row.get("name"));
-    return texts -> new P4kBlueprintCategoryDto(guid, className, recordPath, texts.resolve(nameId));
+    return texts ->
+        new P4kBlueprintCategoryDto(
+            guid, className, recordPath, identityOrigin, texts.resolve(nameId));
   }
 
   /**
@@ -397,8 +411,8 @@ final class P4kReducedBlueprints {
         P4kReducedCells.field(P4kReducedCells.value(row.get(BLUEPRINT)), "processSpecificData");
     return new P4kDismantleProcessDto(
         P4kReducedCells.text(row.get(GUID)),
-        P4kReducedCells.number(data.get("efficiency")),
-        P4kReducedCells.integer(data.get("timeSeconds")));
+        P4kReducedCells.sourcedNumber(data.get("efficiency")),
+        P4kReducedCells.sourcedInteger(data.get("timeSeconds")));
   }
 
   /**

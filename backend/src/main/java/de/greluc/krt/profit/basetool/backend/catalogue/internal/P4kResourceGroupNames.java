@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -33,13 +35,13 @@ import java.util.regex.Pattern;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * The English and German names the import writes for the resource groups of one catalogue
- * (REQ-P4K-025): the catalogue's name, except that of groups sharing a name, ignoring case, only
- * the one of the lowest GUID keeps it plain and every other takes its class name in readable form
- * in parentheses ("Hergestellte Produkte (Bulk Supplies)"), so the categories stay distinguishable.
+ * (REQ-P4K-025), each with its origin (REQ-P4K-085): the catalogue's name, except that of groups
+ * sharing a name, ignoring case, only the one of the lowest GUID keeps it plain and every other
+ * takes its class name in readable form in parentheses ("Hergestellte Produkte (Bulk Supplies)"),
+ * so the categories stay distinguishable; such a name carries the class name's origin as well.
  */
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class P4kResourceGroupNames {
@@ -48,10 +50,10 @@ final class P4kResourceGroupNames {
   private static final Pattern CAMEL_BOUNDARY = Pattern.compile("(?<=[a-z0-9])(?=[A-Z])");
 
   /** The written English name per group GUID. */
-  @NotNull private final Map<UUID, String> english;
+  @NotNull private final Map<UUID, P4kSourced<String>> english;
 
   /** The written German name per group GUID. */
-  @NotNull private final Map<UUID, String> german;
+  @NotNull private final Map<UUID, P4kSourced<String>> german;
 
   /**
    * Derives the written names of a catalogue's groups.
@@ -62,30 +64,30 @@ final class P4kResourceGroupNames {
   @NotNull
   static P4kResourceGroupNames of(@NotNull List<P4kResourceGroupDto> groups) {
     return new P4kResourceGroupNames(
-        distinct(groups, P4kResourceGroupDto::displayName),
-        distinct(groups, group -> P4kLocalisedText.deOf(group.name())));
+        distinct(groups, P4kResourceGroupNames::catalogueEnglish),
+        distinct(groups, P4kResourceGroupNames::catalogueGerman));
   }
 
   /**
    * Returns the English name to write for a group.
    *
    * @param group a group of the catalogue
-   * @return the name, or {@code null} when the group has neither a name nor a class name
+   * @return the name with its origin; absent when the group has neither a name nor a class name
    */
-  @Nullable
-  String english(@NotNull P4kResourceGroupDto group) {
-    return written(english, group, group.displayName());
+  @NotNull
+  P4kSourced<String> english(@NotNull P4kResourceGroupDto group) {
+    return written(english, group, catalogueEnglish(group));
   }
 
   /**
    * Returns the German name to write for a group.
    *
    * @param group a group of the catalogue
-   * @return the name, or {@code null} when the group has none
+   * @return the name with its origin; absent when the group has none
    */
-  @Nullable
-  String german(@NotNull P4kResourceGroupDto group) {
-    return written(german, group, P4kLocalisedText.deOf(group.name()));
+  @NotNull
+  P4kSourced<String> german(@NotNull P4kResourceGroupDto group) {
+    return written(german, group, catalogueGerman(group));
   }
 
   /**
@@ -105,6 +107,29 @@ final class P4kResourceGroupNames {
   }
 
   /**
+   * Returns a group's English name as the catalogue states it.
+   *
+   * @param group the group
+   * @return the display name with its origin
+   */
+  @NotNull
+  private static P4kSourced<String> catalogueEnglish(@NotNull P4kResourceGroupDto group) {
+    return P4kSourced.of(group.displayName(), group.displayNameOrigin());
+  }
+
+  /**
+   * Returns a group's German name as the catalogue states it.
+   *
+   * @param group the group
+   * @return the German name with the origin of the localised name
+   */
+  @NotNull
+  private static P4kSourced<String> catalogueGerman(@NotNull P4kResourceGroupDto group) {
+    return P4kSourced.of(
+        P4kLocalisedText.deOf(group.name()), P4kLocalisedText.originOf(group.name()));
+  }
+
+  /**
    * Looks a group's written name up, falling back to the catalogue's name for a group without a
    * GUID.
    *
@@ -113,9 +138,11 @@ final class P4kResourceGroupNames {
    * @param name the catalogue's name
    * @return the written name
    */
-  @Nullable
-  private static String written(
-      @NotNull Map<UUID, String> names, @NotNull P4kResourceGroupDto group, @Nullable String name) {
+  @NotNull
+  private static P4kSourced<String> written(
+      @NotNull Map<UUID, P4kSourced<String>> names,
+      @NotNull P4kResourceGroupDto group,
+      @NotNull P4kSourced<String> name) {
     UUID guid = group.parsedGuid();
     return guid == null ? name : names.getOrDefault(guid, name);
   }
@@ -125,24 +152,25 @@ final class P4kResourceGroupNames {
    * parentheses.
    *
    * @param groups the groups
-   * @param name reads a group's name in one language
+   * @param name reads a group's name in one language with its origin
    * @return the written name per group GUID; groups without a name or a GUID are left out
    */
   @NotNull
-  private static Map<UUID, String> distinct(
+  private static Map<UUID, P4kSourced<String>> distinct(
       @NotNull List<P4kResourceGroupDto> groups,
-      @NotNull Function<P4kResourceGroupDto, String> name) {
+      @NotNull Function<P4kResourceGroupDto, P4kSourced<String>> name) {
     Map<String, List<Named>> byName = new LinkedHashMap<>();
     for (P4kResourceGroupDto group : groups) {
       UUID guid = group.parsedGuid();
-      String text = name.apply(group);
+      P4kSourced<String> stated = name.apply(group);
+      String text = stated.value();
       if (guid != null && text != null && !text.isBlank()) {
         byName
             .computeIfAbsent(P4kMatchKeys.fold(text), _ -> new ArrayList<>())
-            .add(new Named(guid, text, group.className()));
+            .add(new Named(group, guid, text, stated.origin()));
       }
     }
-    Map<UUID, String> written = new HashMap<>();
+    Map<UUID, P4kSourced<String>> written = new HashMap<>();
     byName
         .values()
         .forEach(namesakes -> {
@@ -152,12 +180,14 @@ final class P4kResourceGroupNames {
                   .toList();
           for (int index = 0; index < ordered.size(); index++) {
             Named named = ordered.get(index);
-            String className = named.className();
+            String className = named.group().className();
             written.put(
                 named.guid(),
                 index == 0 || className == null || className.isBlank()
-                    ? named.text()
-                    : named.text().strip() + " (" + readable(className) + ")");
+                    ? new P4kSourced<>(named.text(), named.origin())
+                    : new P4kSourced<>(
+                        named.text().strip() + " (" + readable(className) + ")",
+                        named.origin().and(named.group().identityOrigin())));
           }
         });
     return written;
@@ -166,9 +196,14 @@ final class P4kResourceGroupNames {
   /**
    * A group's name in one language.
    *
+   * @param group the group
    * @param guid the group's GUID
    * @param text the catalogue's name
-   * @param className the group's class name, or {@code null}
+   * @param origin the name's origin
    */
-  private record Named(@NotNull UUID guid, @NotNull String text, @Nullable String className) {}
+  private record Named(
+      @NotNull P4kResourceGroupDto group,
+      @NotNull UUID guid,
+      @NotNull String text,
+      @NotNull P4kValueOrigin origin) {}
 }

@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
@@ -69,6 +70,7 @@ final class P4kResourceTypes {
    * @param className its Record name, or {@code null} when the catalogue does not list the type
    * @param groupGuid the GUID of the one resource group that lists it, or {@code null} when none or
    *     several do
+   * @param groupOrigin the origin of {@code groupGuid} (REQ-P4K-085)
    * @param placeholder whether that group is a placeholder group, so the type stands for no group a
    *     material may take
    */
@@ -76,6 +78,7 @@ final class P4kResourceTypes {
       @NotNull UUID guid,
       @Nullable String className,
       @Nullable UUID groupGuid,
+      @NotNull P4kValueOrigin groupOrigin,
       boolean placeholder) {}
 
   /**
@@ -98,7 +101,12 @@ final class P4kResourceTypes {
       List<String> groups = record.groupGuids();
       UUID group = groups != null && groups.size() == 1 ? P4kGuids.parse(groups.getFirst()) : null;
       Type type =
-          new Type(guid, record.className(), group, group != null && placeholders.contains(group));
+          new Type(
+              guid,
+              record.className(),
+              group,
+              record.identityOrigin().and(record.groupsOrigin()),
+              group != null && placeholders.contains(group));
       byGuid.put(guid, type);
       String name = reduce(record.nameEn());
       if (name != null) {
@@ -107,16 +115,22 @@ final class P4kResourceTypes {
     }
     Map<UUID, Type> named = new HashMap<>();
     for (P4kCommodityDto commodity : catalogue.commodities()) {
-      UUID subtype = P4kGuids.parse(commodity.subtypeGuid());
+      UUID subtype = P4kGuids.parse(commodity.subtypeGuid().value());
       if (subtype != null && !byGuid.containsKey(subtype)) {
-        UUID group = P4kGuids.parse(commodity.typeGuid());
+        UUID group = P4kGuids.parse(commodity.typeGuid().value());
+        P4kValueOrigin origin = commodity.subtypeGuid().origin().and(commodity.typeGuid().origin());
         named.merge(
             subtype,
-            new Type(subtype, null, group, false),
+            new Type(subtype, null, group, origin, false),
             (first, next) ->
                 Objects.equals(first.groupGuid(), next.groupGuid())
-                    ? first
-                    : new Type(subtype, null, null, false));
+                    ? new Type(
+                        subtype,
+                        null,
+                        first.groupGuid(),
+                        first.groupOrigin().and(next.groupOrigin()),
+                        false)
+                    : new Type(subtype, null, null, P4kValueOrigin.ENCRYPTED, false));
       }
     }
     byGuid.putAll(named);
@@ -134,7 +148,7 @@ final class P4kResourceTypes {
   private static Set<UUID> placeholderGroups(@NotNull P4kCatalogue catalogue) {
     Set<UUID> used = new HashSet<>();
     for (P4kCommodityDto commodity : catalogue.commodities()) {
-      UUID group = P4kGuids.parse(commodity.typeGuid());
+      UUID group = P4kGuids.parse(commodity.typeGuid().value());
       if (group != null) {
         used.add(group);
       }
