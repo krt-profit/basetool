@@ -38,10 +38,23 @@ class P4kToolVersionTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"", "0.5", "0.5.2.1", "v0.5.2", "0.5.x", "0.5.2-", "1234567890.0.0"})
+  @ValueSource(strings = {"", "0.5", "0.5.2.1", "v0.5.2", "0.5.x", "0.5.2-"})
   void aTextThatIsNoSemanticVersion_isNoVersion(String text) {
     assertThat(P4kToolVersion.parse(text)).isNull();
     assertThat(P4kToolVersion.isRead(text)).isFalse();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"2147483648.0.0", "0.2147483648.0", "0.5.99999999999"})
+  void aVersionWithANumberBeyondAnInt_isNoVersion(String text) {
+    assertThat(P4kToolVersion.parse(text)).isNull();
+    assertThat(P4kToolVersion.isRead(text)).isFalse();
+  }
+
+  @Test
+  void aVersionWithTenDigits_isRead() {
+    assertThat(P4kToolVersion.parse("1234567890.0.0"))
+        .isEqualTo(new P4kToolVersion(1234567890, 0, 0, false));
   }
 
   @Test

@@ -42,9 +42,9 @@ record P4kToolVersion(int major, int minor, int patch, boolean preRelease)
   /** The oldest p4kx version whose reduced catalogue the import reads. */
   static final P4kToolVersion OLDEST_READ = new P4kToolVersion(0, 5, 2, false);
 
-  /** A semantic version; each number has at most nine digits, so it fits an {@code int}. */
+  /** A semantic version: three numbers, an optional pre-release and optional build metadata. */
   private static final Pattern FORMAT =
-      Pattern.compile("(\\d{1,9})\\.(\\d{1,9})\\.(\\d{1,9})(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?");
+      Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?");
 
   /** Orders versions by their numbers, a pre-release before its release. */
   private static final Comparator<P4kToolVersion> ORDER =
@@ -57,7 +57,8 @@ record P4kToolVersion(int major, int minor, int patch, boolean preRelease)
    * Reads a version.
    *
    * @param text the version text, or {@code null}
-   * @return the version, or {@code null} when the text is absent or no semantic version
+   * @return the version, or {@code null} when the text is absent, no semantic version or holds a
+   *     number beyond an {@code int}
    */
   @Nullable
   @Contract(pure = true)
@@ -69,11 +70,15 @@ record P4kToolVersion(int major, int minor, int patch, boolean preRelease)
     if (!matcher.matches()) {
       return null;
     }
-    return new P4kToolVersion(
-        Integer.parseInt(matcher.group(1)),
-        Integer.parseInt(matcher.group(2)),
-        Integer.parseInt(matcher.group(3)),
-        matcher.group(4) != null);
+    try {
+      return new P4kToolVersion(
+          Integer.parseInt(matcher.group(1)),
+          Integer.parseInt(matcher.group(2)),
+          Integer.parseInt(matcher.group(3)),
+          matcher.group(4) != null);
+    } catch (NumberFormatException _) {
+      return null;
+    }
   }
 
   /**
