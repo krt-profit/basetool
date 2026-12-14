@@ -91,6 +91,12 @@ class P4kReducedLiveCatalogueTest {
   /** A mining laser, whose damage is its mining beam's power. */
   private static final String MINING_LASER = "b4da575a-64cc-45c5-8936-a8ca4f62f181";
 
+  /** The energy damage per second of the mining laser's mining beam, its first fire mode. */
+  private static final double MINING_BEAM_POWER = 3150.0;
+
+  /** The energy damage per second of the mining laser's extraction beam, its second fire mode. */
+  private static final double EXTRACTION_BEAM_POWER = 1295.0;
+
   private final P4kReducedCatalogueReader reader = P4kTestCatalogues.reader();
 
   /**
@@ -198,9 +204,16 @@ class P4kReducedLiveCatalogueTest {
                 WeaponAmmunitionRole.PRIMARY,
                 8,
                 SHOTGUN_PRIMARY_DAMAGE,
-                385.0),
+                385.0,
+                null),
             new FireMode(
-                0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.SECONDARY, 1, 50.0, 200.0));
+                0,
+                WeaponFireModeKind.CONDITIONAL,
+                WeaponAmmunitionRole.SECONDARY,
+                1,
+                50.0,
+                200.0,
+                null));
   }
 
   @Test
@@ -214,12 +227,24 @@ class P4kReducedLiveCatalogueTest {
     }
 
     assertThat(modes)
-        .containsOnlyKeys(SHOTGUN, LASER_CANNON)
+        .containsOnlyKeys(SHOTGUN, LASER_CANNON, MINING_LASER)
         .containsEntry(
             LASER_CANNON,
             List.of(
                 new FireMode(
-                    0, WeaponFireModeKind.SEQUENCE, WeaponAmmunitionRole.PRIMARY, 1, 50.0, 350.0)));
+                    0,
+                    WeaponFireModeKind.SEQUENCE,
+                    WeaponAmmunitionRole.PRIMARY,
+                    1,
+                    50.0,
+                    350.0,
+                    null)))
+        .containsEntry(
+            MINING_LASER,
+            List.of(
+                new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, MINING_BEAM_POWER),
+                new FireMode(
+                    1, WeaponFireModeKind.BEAM, null, null, null, null, EXTRACTION_BEAM_POWER)));
   }
 
   @Test

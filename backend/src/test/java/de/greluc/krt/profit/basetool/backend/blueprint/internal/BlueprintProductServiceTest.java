@@ -450,8 +450,15 @@ class BlueprintProductServiceTest {
     assertEquals(
         List.of(
             new BlueprintWeaponModeDto(
-                0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 385.0),
-            new BlueprintWeaponModeDto(1, WeaponFireModeKind.CHARGED, null, null, null, 385.0)),
+                0,
+                WeaponFireModeKind.CONDITIONAL,
+                WeaponAmmunitionRole.PRIMARY,
+                8,
+                5.75,
+                385.0,
+                null),
+            new BlueprintWeaponModeDto(
+                1, WeaponFireModeKind.CHARGED, null, null, null, 385.0, null)),
         result.weaponModes());
   }
 

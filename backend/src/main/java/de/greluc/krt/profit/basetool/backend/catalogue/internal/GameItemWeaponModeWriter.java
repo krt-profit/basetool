@@ -109,6 +109,7 @@ public class GameItemWeaponModeWriter {
             && Objects.equals(row.getPellets(), mode.pellets())
             && Objects.equals(row.getDamagePerPellet(), mode.damagePerPellet())
             && Objects.equals(row.getFireRate(), mode.fireRate())
+            && Objects.equals(row.getDamagePerSecond(), mode.damagePerSecond())
             && row.getP4kValueOrigin() == origin;
     if (same) {
       return false;
@@ -120,6 +121,7 @@ public class GameItemWeaponModeWriter {
     row.setPellets(mode.pellets());
     row.setDamagePerPellet(mode.damagePerPellet());
     row.setFireRate(mode.fireRate());
+    row.setDamagePerSecond(mode.damagePerSecond());
     row.setP4kValueOrigin(origin);
     return true;
   }

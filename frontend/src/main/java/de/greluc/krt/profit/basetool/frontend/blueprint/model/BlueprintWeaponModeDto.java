@@ -33,6 +33,7 @@ import org.jetbrains.annotations.Nullable;
  * @param pellets the projectiles per discharge, or {@code null} when not stated
  * @param damagePerPellet the damage of one projectile, or {@code null} when not stated
  * @param fireRate the discharges per minute, or {@code null} when not stated
+ * @param damagePerSecond the damage per second of a beam, or {@code null} when not stated
  */
 @DtoMirror
 public record BlueprintWeaponModeDto(
@@ -41,4 +42,5 @@ public record BlueprintWeaponModeDto(
     @Nullable @BackendEnumAsString String ammunitionRole,
     @Nullable Integer pellets,
     @Nullable Double damagePerPellet,
-    @Nullable Double fireRate) {}
+    @Nullable Double fireRate,
+    @Nullable Double damagePerSecond) {}

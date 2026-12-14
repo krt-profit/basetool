@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.ENCRYPTED;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole.PRIMARY;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.BEAM;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.CHARGED;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.RAPID;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,6 +42,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -70,6 +73,38 @@ class P4kWeaponModeImportTest {
 
   /** The marker p4kx sets on a cell read from an encrypted archive entry. */
   private static final String MARKER = "containsEncryptedSource";
+
+  /** The action nodes of each weapon, keyed by owner GUID. */
+  private static final String WEAPON_ACTIONS = "configurations.weaponActions";
+
+  /** The field naming the action a combat base or an ammunition selection belongs to. */
+  private static final String ACTION = "actionSourceValueOrdinal";
+
+  /** The source ordinal of the SMG's rapid action, its first node and mode 0's action. */
+  private static final String RAPID_ACTION = "3451";
+
+  /** The damage per second of {@link #BEAM_KIND}: 1500 energy and 250 distortion. */
+  private static final double BEAM_DAMAGE_PER_SECOND = 1750;
+
+  /** A beam node's kind in the shape p4kx exports, with the damage types as channels. */
+  private static final String BEAM_KIND =
+      """
+      {"type":"beam","value":{
+        "hitType":{"state":"present","value":"ElectricArc","containsEncryptedSource":false},
+        "damagePerSecond":{"state":"present","containsEncryptedSource":false,"value":{
+          "sourceType":{"state":"present","value":"DamageInfo","containsEncryptedSource":false},
+          "type":"channels","value":{
+            "physical":{"state":"present","value":0,"containsEncryptedSource":false},
+            "energy":{"state":"present","value":1500,"containsEncryptedSource":false},
+            "distortion":{"state":"present","value":250,"containsEncryptedSource":false},
+            "thermal":{"state":"present","value":0,"containsEncryptedSource":false},
+            "biochemical":{"state":"present","value":0,"containsEncryptedSource":false},
+            "stun":{"state":"present","value":0,"containsEncryptedSource":false}}}},
+        "damagePerSecondUnit":"damagePointsPerSecond"}}
+      """;
+
+  /** Parses the replacement nodes the beam test puts into the fixture. */
+  private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -103,6 +138,38 @@ class P4kWeaponModeImportTest {
         .containsExactly(
             tuple(0, 0, RAPID, PRIMARY, 1, 13.0, 800.0, UNENCRYPTED),
             tuple(1, 1, CHARGED, PRIMARY, 1, SMG_FULL_CHARGE_DAMAGE, null, UNENCRYPTED));
+  }
+
+  @Test
+  void aBeamMode_storesTheDamagePerSecondOfItsBeamNode_withoutProjectilesOrFireRate() {
+    GameItem smg = item();
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode actions = P4kReducedRecords.row(root, WEAPON_ACTIONS, OWNER, SMG.toString());
+    ((ObjectNode) actions.get("actionNodes").get(0)).set("kind", MAPPER.readTree(BEAM_KIND));
+    ObjectNode base = P4kReducedRecords.row(root, COMBAT_BASES, OWNER, SMG.toString());
+    ((ObjectNode) base.get("model")).set("value", MAPPER.readTree("{\"type\":\"beam\"}"));
+    base.putNull("ammunitionRecordIndex");
+    ArrayNode selections = P4kReducedRecords.rows(root, AMMO_SELECTIONS);
+    for (int index = selections.size() - 1; index >= 0; index--) {
+      if (RAPID_ACTION.equals(P4kReducedRecords.text(selections.get(index), ACTION))) {
+        selections.remove(index);
+      }
+    }
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(modes(smg))
+        .extracting(
+            GameItemWeaponMode::getModeIndex,
+            GameItemWeaponMode::getModeKind,
+            GameItemWeaponMode::getAmmunitionRole,
+            GameItemWeaponMode::getPellets,
+            GameItemWeaponMode::getDamagePerPellet,
+            GameItemWeaponMode::getFireRate,
+            GameItemWeaponMode::getDamagePerSecond)
+        .containsExactly(
+            tuple(0, BEAM, null, null, null, null, BEAM_DAMAGE_PER_SECOND),
+            tuple(1, CHARGED, PRIMARY, 1, SMG_FULL_CHARGE_DAMAGE, null, null));
   }
 
   @Test

@@ -22,17 +22,20 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Reads one row of {@code configurations.weaponActions}: the fire modes, their kinds and the
- * tractor beam of a weapon. Its {@code actionNodes} form a graph by index: a {@code sequence} or
- * {@code parallel} node stands for its children, a {@code charged} or {@code wrapped} node fires
- * its one child. Each walk over the graph is bounded by a {@link P4kReducedGraphWalk}.
+ * Reads one row of {@code configurations.weaponActions}: the fire modes, their kinds, the tractor
+ * beam and the damage per second of each beam of a weapon. Its {@code actionNodes} form a graph by
+ * index: a {@code sequence} or {@code parallel} node stands for its children, a {@code charged} or
+ * {@code wrapped} node fires its one child. Each walk over the graph is bounded by a {@link
+ * P4kReducedGraphWalk}.
  */
 final class P4kReducedWeaponActions {
 
@@ -50,6 +53,18 @@ final class P4kReducedWeaponActions {
 
   /** The node kind of a tractor beam. */
   private static final String TRACTOR_BEAM = "tractorBeam";
+
+  /** The node kind of a damage or mining beam. */
+  private static final String BEAM = "beam";
+
+  /** The one unit a beam's {@code damagePerSecond} is read in. */
+  private static final String DAMAGE_POINTS_PER_SECOND = "damagePointsPerSecond";
+
+  /** The beam damage payload that states one amount per damage type. */
+  private static final String CHANNELS_PAYLOAD = "channels";
+
+  /** The beam damage payload that states the total of a damage parameter set. */
+  private static final String PARAMETERS_PAYLOAD = "parameters";
 
   /** The field of a node's kind and of a tagged union holding its type. */
   private static final String TYPE = "type";
@@ -142,6 +157,75 @@ final class P4kReducedWeaponActions {
         amounts.get(3),
         amounts.get(4),
         amounts.get(5));
+  }
+
+  /**
+   * Reads the damage per second of every beam node of one row.
+   *
+   * @param row the {@code configurations.weaponActions} row
+   * @return the positive damage per second by the node's {@code sourceValueOrdinal}, the first node
+   *     of an ordinal counting; a beam whose damage {@link #perSecond(JsonNode)} leaves unstated is
+   *     left out
+   */
+  @NotNull
+  static Map<String, Double> beamDamagePerSecond(@NotNull JsonNode row) {
+    Map<String, Double> out = new HashMap<>();
+    for (JsonNode node : P4kReducedCells.list(row.get("actionNodes"))) {
+      JsonNode kind = P4kReducedCells.field(node, "kind");
+      String ordinal = P4kReducedCells.text(node.get("sourceValueOrdinal"));
+      if (ordinal != null && BEAM.equals(P4kReducedCells.text(kind.get(TYPE)))) {
+        Double perSecond = perSecond(P4kReducedCells.value(kind.get(VALUE)));
+        if (perSecond != null) {
+          out.putIfAbsent(ordinal, perSecond);
+        }
+      }
+    }
+    return Map.copyOf(out);
+  }
+
+  /**
+   * Reads the damage per second of one beam: the sum of its six damage types for a {@code channels}
+   * payload, its {@code damageTotal} for a {@code parameters} payload.
+   *
+   * @param beam the beam node's {@code kind.value}
+   * @return the damage in damage points per second, or {@code null} when the beam states another
+   *     unit or payload, leaves a damage type unstated, states a negative one or a total that is
+   *     not positive
+   */
+  @Nullable
+  private static Double perSecond(@NotNull JsonNode beam) {
+    if (!DAMAGE_POINTS_PER_SECOND.equals(P4kReducedCells.text(beam.get("damagePerSecondUnit")))) {
+      return null;
+    }
+    JsonNode damage = P4kReducedCells.field(beam, "damagePerSecond");
+    String payload = P4kReducedCells.text(damage.get(TYPE));
+    JsonNode inputs = P4kReducedCells.value(damage.get(VALUE));
+    Double total = null;
+    if (CHANNELS_PAYLOAD.equals(payload)) {
+      total = channelSum(inputs);
+    } else if (PARAMETERS_PAYLOAD.equals(payload)) {
+      total = P4kReducedCells.number(inputs.get("damageTotal"));
+    }
+    return total == null || total <= 0 ? null : total;
+  }
+
+  /**
+   * Sums the six damage types of a {@code channels} payload.
+   *
+   * @param channels the payload's value
+   * @return the sum, or {@code null} when a type is unstated or negative
+   */
+  @Nullable
+  private static Double channelSum(@NotNull JsonNode channels) {
+    double sum = 0;
+    for (String channel : CHANNELS) {
+      Double amount = P4kReducedCells.number(channels.get(channel));
+      if (amount == null || amount < 0) {
+        return null;
+      }
+      sum += amount;
+    }
+    return sum;
   }
 
   /**

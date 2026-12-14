@@ -2027,14 +2027,22 @@ column (`P4K`, `SCWIKI`):
   `game_item_weapon_mode` (ADR-0449), written by the P4K import only, from
   `projections.weaponCombatBases`: one entry per ammunition a mode fires, the primary first, with
   the mode's slot and kind, the ammunition's role, the projectiles per discharge, the damage of one
-  projectile (its stated damage types times the launcher multiplier), the discharges per minute
-  and the origin of the weapon's stats (REQ-P4K-085). A row of model `nominalBullet` or `burst`
+  projectile (its stated damage types times the launcher multiplier), the discharges per minute,
+  a beam's damage per second and the origin of the weapon's stats (REQ-P4K-085). A row of model `nominalBullet` or `burst`
   carries values; a burst's discharges per minute are the rate within the burst, and a burst of a
   projectile without damage states its rate only. A charged mode lists the shot its `charge` row
   links at full charge: the shot's damage times `maxChargeModifier.damageMultiplier`, with no
-  fire rate, which the charge time decides. A charged mode without a charge, a multiplier or a
-  linked shot, and a mode of another model, list one entry without values; a weapon none of
-  whose modes states a value lists none. A weapon whose ammunition is unstated keeps its stored
+  fire rate, which the charge time decides. A row of model `beam` carries no values of its own:
+  its entry states the damage per second (`damage_per_second`) of the beam node it names in
+  `configurations.weaponActions` — joined by `ownerGuid` and `componentOrdinal`, the row's
+  `actionSourceValueOrdinal` matching the node's `sourceValueOrdinal` — read from
+  `kind.value.damagePerSecond` in `damagePointsPerSecond`: the sum of a `channels` payload's six
+  damage types or a `parameters` payload's `damageTotal`, without projectiles, damage per
+  projectile or fire rate. Another payload or unit, an unstated or negative damage type, a total
+  that is not positive and a node that is not there state none; identical beams of a parallel mode
+  add up, and a charged beam states none. The reduced catalogue carries no damage range of a
+  beam. A charged mode without a charge, a multiplier or a linked shot, and a mode of another
+  model, list one entry without values; a weapon none of whose modes states a value lists none. A weapon whose ammunition is unstated keeps its stored
   entries, and a list the weapon no longer carries is removed while `items` are `complete`.
   `GPP_Weapon_Damage` and `GPP_Weapon_FireRate` stay the single value beside it, the one the SC Wiki
   is compared with; a duplicate merge moves the retired item's entries to a survivor without any
@@ -2060,6 +2068,9 @@ column (`P4K`, `SCWIKI`):
 - [x] A shotgun's mode lists each ammunition, the primary first, with its projectiles per discharge,
   damage per projectile and fire rate; a charged mode lists its shot at full charge without a
   fire rate, and a burst its rate within the burst.
+- [x] A beam mode lists the damage per second of the beam node it names, its summed channels or its
+  parameters' total; a node that is not there, an absent payload and another payload or unit state
+  none, never zero.
 - [x] An unchanged catalogue keeps the same entries; an unstated ammunition keeps the stored ones; a
   list the weapon no longer carries is removed only from a complete catalogue.
 
@@ -2068,8 +2079,8 @@ column (`P4K`, `SCWIKI`):
 `P4kReducedImportTest`, `P4kReducedWeaponModesTest`, `P4kReducedLiveCatalogueTest`,
 `GameItemWeaponModeWriterTest`, `P4kWeaponModeImportTest`, `BlueprintProductServiceTest` ·
 **Code:** `GameItemStatSource`, `P4kItemStatExtractor`, `P4kItemStatReconciler`,
-`GameItemStatWriter`, `P4kReducedWeaponModes`, `GameItemWeaponModeWriter`, `GameItemWeaponMode`,
-V356, V490 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
+`GameItemStatWriter`, `P4kReducedWeaponModes`, `P4kReducedWeaponActions`,
+`GameItemWeaponModeWriter`, `GameItemWeaponMode`, V356, V490, V507 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
 REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) · **Issues:** #2927, #3040, #4005
 
 ## Ships

@@ -40,8 +40,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The base damage and fire rate of one fire mode and ammunition of a weapon, before any ingredient
- * quality applies (REQ-P4K-030, ADR-0449). Written by the P4K import only; a value the catalogue
- * does not state for the mode is {@code null}.
+ * quality applies (REQ-P4K-030, ADR-0449): a projectile's damage per pellet and fire rate, or a
+ * beam's damage per second. Written by the P4K import only; a value the catalogue does not state
+ * for the mode is {@code null}.
  */
 @Entity
 @Table(name = "game_item_weapon_mode")
@@ -94,6 +95,13 @@ public class GameItemWeaponMode extends AbstractEntity<UUID> {
   @Nullable
   @Column(name = "fire_rate")
   private Double fireRate;
+
+  /**
+   * The damage per second of a beam summed over its damage types, or {@code null} when unstated.
+   */
+  @Nullable
+  @Column(name = "damage_per_second")
+  private Double damagePerSecond;
 
   /** The origin of the entry's values, that of the item's stats (REQ-P4K-085). */
   @Enumerated(EnumType.STRING)

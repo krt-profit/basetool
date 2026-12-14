@@ -20,7 +20,7 @@
 /**
  * Regression tests for the blueprint recipe's fire-mode lines (REQ-INV-069, ADR-0449): which stat
  * the entries replace, each line's key, the values per projectile and per discharge at a quality,
- * and an entry without values.
+ * a beam's damage per second, and an entry without values.
  */
 
 import assert from 'node:assert/strict';
@@ -98,6 +98,8 @@ const DICT = {
     modeDamage: 'Damage',
     modeDamagePerPellet: 'Damage per projectile',
     modeDamagePerShot: 'Damage per shot',
+    modeDamagePerSecond: 'Damage per second',
+    modeKindBEAM: 'Beam',
     modeFireRate: 'Fire rate',
     modeNoValue: 'no value in the catalogue',
     statValueTitle: 'Base value → value at the chosen quality',
@@ -136,6 +138,15 @@ const rapid = {
     damagePerPellet: 13,
     fireRate: null,
 };
+const beam = {
+    modeIndex: 1,
+    modeKind: 'BEAM',
+    ammunitionRole: null,
+    pellets: null,
+    damagePerPellet: null,
+    fireRate: null,
+    damagePerSecond: 1750,
+};
 
 assert.equal(modeStatOf('weapon_damage'), 'damage');
 assert.equal(modeStatOf('weapon_firerate'), 'fireRate');
@@ -146,6 +157,8 @@ assert.equal(modesStateValue([charged, rapid], 'damage'), true);
 assert.equal(modesStateValue([charged, rapid], 'fireRate'), false, 'no entry states a fire rate');
 assert.equal(modesStateValue([], 'damage'), false);
 assert.equal(modesStateValue(null, 'damage'), false);
+assert.equal(modesStateValue([charged, beam], 'damage'), true, 'a beam states its damage');
+assert.equal(modesStateValue([beam], 'fireRate'), false, 'a beam states no fire rate');
 
 assert.equal(namesSeveralAmmunitions([shotgunPrimary, shotgunSecondary]), true);
 assert.equal(namesSeveralAmmunitions([rapid, { ...rapid, modeIndex: 1 }]), false);
@@ -208,5 +221,19 @@ assert.equal(
     rateOnly.element.children[0].textContent,
     'Mode 1 · Automatic' + 'no value in the catalogue',
     'an entry without the shown stat names no value',
+);
+
+const beamLines = renderWeaponModeLines([rapid, beam], ['damage', 'fireRate'], DICT, 'en', 'rpm');
+beamLines.show('damage', 1.2, false);
+beamLines.show('fireRate', 1.2, false);
+assert.equal(
+    beamLines.element.children[1].textContent,
+    'Mode 2 · Beam' + 'Damage per second 1,750 → 2,100',
+    'a beam shows its damage per second, scaled by the damage modifier, and no fire rate',
+);
+assert.equal(
+    beamLines.element.children[0].textContent,
+    'Mode 1 · Automatic · Primary ammunition' + 'Damage 13 → 15.6',
+    'a projectile keeps its damage label beside a beam',
 );
 console.log('blueprint-weapon-modes: all assertions passed');

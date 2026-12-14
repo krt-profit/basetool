@@ -279,8 +279,10 @@ final class P4kReducedItemStats {
       return;
     }
     switch (path) {
-      case Paths.WEAPON_ACTIONS ->
-          weapons.computeIfAbsent(owner, _ -> P4kReducedWeaponActions.read(row));
+      case Paths.WEAPON_ACTIONS -> {
+        weapons.computeIfAbsent(owner, _ -> P4kReducedWeaponActions.read(row));
+        weaponModes.acceptActions(owner, row);
+      }
       case Paths.SHIELDS ->
           shields.computeIfAbsent(
               owner, _ -> new P4kItemStats.Shield(P4kReducedCells.number(row.get("maxHealth"))));
