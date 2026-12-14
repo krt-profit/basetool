@@ -40,7 +40,10 @@ import tools.jackson.databind.node.ObjectNode;
  * p4kx 0.5.1 (change 13220821): its head unchanged and the records the import tests vary, with
  * every row they are built from. Its loadouts are the player ship's with four of its ports and the
  * special ship's with one unresolved port; its one paint is an Avenger paint whose item is not
- * among its items; its four shops are described in {@link P4kShopFixtures}. {@link
+ * among its items; its four shops are described in {@link P4kShopFixtures}. Its reputation records
+ * are the Bounty Hunters Guild's, the United Wayfarers Club's and the Civilian Defense Force's with
+ * their contexts, the two scopes they show or earn with those scopes' standings, and two contracts:
+ * a released one of the United Wayfarers Club and one of the guild not for release. {@link
  * P4kReducedRecords} finds and varies its records. The gzip and zstd forms are made here, so they
  * always match the JSON.
  */

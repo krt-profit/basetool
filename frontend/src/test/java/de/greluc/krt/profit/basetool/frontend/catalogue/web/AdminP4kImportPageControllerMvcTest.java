@@ -164,6 +164,29 @@ class AdminP4kImportPageControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "ADMIN")
+  void thePage_labelsTheReputationKinds() throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains(
+            "rowReputationStandings: \"Rufstufen\"",
+            "rowReputationScopes: \"Rufbereiche\"",
+            "rowReputationContexts: \"Rufkontexte\"",
+            "rowFactionReputations: \"Fraktionen (Ruf)\"",
+            "'kind.REPUTATION_STANDING': \"Rufstufe\"",
+            "'kind.REPUTATION_SCOPE': \"Rufbereich\"",
+            "'kind.REPUTATION_CONTEXT': \"Rufkontext\"",
+            "'kind.FACTION_REPUTATION': \"Fraktion (Ruf)\"");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
   void thePage_labelsThePledgeDatasetItsReasonsMatchKeysAndStages() throws Exception {
     String html =
         mockMvc

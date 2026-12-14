@@ -37,6 +37,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -50,7 +51,9 @@ import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.MissingNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * Streams the reduced Basetool catalogue of p4kx ({@link P4kCatalogueFormat#REDUCED_V1},
@@ -131,7 +134,7 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
   /**
    * Reads the head and every dataset the import's model is built from, skipping the rest, the
    * loadouts included, and joins them. The held datasets are counted against {@code heldLimitBytes}
-   * after every row.
+   * after every row; of a dataset read in part, only the kept fields are read and counted.
    *
    * @param in the decompressed catalogue
    * @param heldLimitBytes the most bytes of catalogue JSON the held datasets may span together
@@ -150,11 +153,12 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
     try (JsonParser parser = P4kJsonStreams.openObject(objectMapper, in)) {
       Head head = new Head();
       P4kReducedParts parts = new P4kReducedParts();
+      P4kHeldBudget budget = new P4kHeldBudget(heldLimitBytes);
       walk(
           parser,
           head,
-          new Rows(P4kReducedParts::isHeld, (path, p) -> parts.accept(path, tree(p))),
-          new P4kHeldBudget(heldLimitBytes));
+          new Rows(P4kReducedParts::isRead, (path, p) -> parts.accept(path, row(path, p, budget))),
+          budget);
       return parts.build(head.build());
     } catch (JacksonException e) {
       throw P4kJsonStreams.notCatalogue(e);
@@ -182,7 +186,8 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
       @NotNull InputStream in, long heldLimitBytes, @NotNull P4kStreamedRowLimit loadoutRows)
       throws IOException {
     try (JsonParser parser = P4kJsonStreams.openObject(objectMapper, in)) {
-      walk(parser, new Head(), new Drain(loadoutRows), new P4kHeldBudget(heldLimitBytes));
+      P4kHeldBudget budget = new P4kHeldBudget(heldLimitBytes);
+      walk(parser, new Head(), new Drain(loadoutRows, budget), budget);
       // Bytes after the root object still count against the decompressed limit.
       in.transferTo(OutputStream.nullOutputStream());
     } catch (JacksonException e) {
@@ -225,6 +230,62 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
   private static JsonNode tree(@NotNull JsonParser parser) {
     JsonNode node = parser.readValueAsTree();
     return Objects.requireNonNull(node, "row");
+  }
+
+  /**
+   * Reads a row of a dataset a read hands to a part: a held dataset's row whole, a row of a dataset
+   * read in part as its kept fields.
+   *
+   * @param path the dataset path
+   * @param parser the parser on the row's first token
+   * @param budget the budget the kept fields are counted against
+   * @return the row
+   */
+  @NotNull
+  private static JsonNode row(
+      @NotNull String path, @NotNull JsonParser parser, @NotNull P4kHeldBudget budget) {
+    Set<String> kept = P4kReducedParts.keptFields(path);
+    if (kept == null) {
+      return tree(parser);
+    }
+    ObjectNode row = JsonNodeFactory.instance.objectNode();
+    keptFields(parser, kept, budget, (field, value) -> row.set(field, tree(value)));
+    return row;
+  }
+
+  /**
+   * Hands each kept field of a row to the reader, counting its value against the budget, and skips
+   * the other fields and a row that is no object; the parser ends on the row's last token.
+   *
+   * @param parser the parser on the row's first token
+   * @param kept the fields to keep
+   * @param budget the budget the kept fields are counted against
+   * @param reader reads or skips a kept field's value, the parser on its first token and left on
+   *     its last
+   * @throws
+   *     de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException
+   *     when the held part passes the budget
+   */
+  private static void keptFields(
+      @NotNull JsonParser parser,
+      @NotNull Set<String> kept,
+      @NotNull P4kHeldBudget budget,
+      @NotNull BiConsumer<String, JsonParser> reader) {
+    if (parser.currentToken() != JsonToken.START_OBJECT) {
+      parser.skipChildren();
+      return;
+    }
+    while (parser.nextToken() == JsonToken.PROPERTY_NAME) {
+      String field = parser.currentName();
+      parser.nextToken();
+      if (kept.contains(field)) {
+        budget.open(parser);
+        reader.accept(field, parser);
+        budget.close(parser);
+      } else {
+        parser.skipChildren();
+      }
+    }
   }
 
   /**
@@ -449,21 +510,29 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
   }
 
   /**
-   * Reads the held datasets' rows without keeping them and measures every row of the loadouts while
-   * skipping them.
+   * Reads the held datasets' rows without keeping them, counts the kept fields of the datasets read
+   * in part as {@link #read} does without building them, and measures every row of the loadouts
+   * while skipping them.
    *
    * @param loadoutRows the limit one loadout row is measured against
+   * @param budget the budget the kept fields are counted against
    */
-  private record Drain(@NotNull P4kStreamedRowLimit loadoutRows) implements Visitor {
+  private record Drain(@NotNull P4kStreamedRowLimit loadoutRows, @NotNull P4kHeldBudget budget)
+      implements Visitor {
 
     @Override
     public boolean reads(@NotNull String path) {
-      return P4kReducedParts.isHeld(path);
+      return P4kReducedParts.isRead(path);
     }
 
     @Override
     public void row(@NotNull String path, @NotNull JsonParser parser) {
-      parser.skipChildren();
+      Set<String> kept = P4kReducedParts.keptFields(path);
+      if (kept == null) {
+        parser.skipChildren();
+      } else {
+        keptFields(parser, kept, budget, (_, value) -> value.skipChildren());
+      }
     }
 
     @Override

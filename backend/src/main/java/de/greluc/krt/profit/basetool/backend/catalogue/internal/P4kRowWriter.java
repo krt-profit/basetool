@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -36,7 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * nothing; the run keeps the class names and names it would write ({@link #leadKey}, {@link
  * #fillKey}), so its later match steps read them.
  */
-@RequiredArgsConstructor
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class P4kRowWriter {
 
   /** The run. */
@@ -48,8 +49,38 @@ final class P4kRowWriter {
   /** The record the values come from. */
   @NotNull private final P4kRecord record;
 
+  /** Whether a written field is logged; the report lists a row the run adds as added instead. */
+  private final boolean logged;
+
   /** Whether at least one field changes. */
   @Getter private boolean changed;
+
+  /**
+   * Creates the writer of a matched row, which logs every written field.
+   *
+   * @param context the run
+   * @param kind the kind of the row
+   * @param record the record the values come from
+   */
+  P4kRowWriter(
+      @NotNull P4kImportContext context, @NotNull P4kKind kind, @NotNull P4kRecord record) {
+    this(context, kind, record, true);
+  }
+
+  /**
+   * Creates the writer of a row the run adds: it writes every value the record holds onto the empty
+   * row in an APPLY and logs none.
+   *
+   * @param context the run
+   * @param kind the kind of the row
+   * @param record the record the values come from
+   * @return the writer
+   */
+  @NotNull
+  static P4kRowWriter forNewRow(
+      @NotNull P4kImportContext context, @NotNull P4kKind kind, @NotNull P4kRecord record) {
+    return new P4kRowWriter(context, kind, record, false);
+  }
 
   /**
    * Fills a fact value where the row holds none.
@@ -305,6 +336,8 @@ final class P4kRowWriter {
    */
   private void log(@NotNull String column, @Nullable String from, @Nullable String to) {
     changed = true;
-    context.getReport().changed(kind, record, column, from, to);
+    if (logged) {
+      context.getReport().changed(kind, record, column, from, to);
+    }
   }
 }

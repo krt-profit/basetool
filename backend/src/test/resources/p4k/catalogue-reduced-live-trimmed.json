@@ -349,6 +349,90 @@
     {
      "id": {
       "state": "present",
+      "value": "text:10:@NyxSystem",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@NyxSystem",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Nyx System",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Nyx System",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:12:@blank_space",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@blank_space",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:14:@PyroStar_desc",
       "containsEncryptedSource": false
      },
@@ -423,6 +507,48 @@
         "displayText": {
          "state": "present",
          "value": "Pyro’s Rough, so you better get Ready. Stop by this station for fuel, supplies, and a bit of entertainment. Just be sure to mind your manners.",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:15:@CDF_RepUI_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@CDF_RepUI_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Civilian Defense Force",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Civilian Defense Force",
          "containsEncryptedSource": false
         }
        }
@@ -559,6 +685,48 @@
     {
      "id": {
       "state": "present",
+      "value": "text:21:@RepScope_Bounty_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepScope_Bounty_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Kopfgeldjagd",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Kopfgeldjagd",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Bounty Hunting",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Bounty Hunting",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:21:@item_TypeSalvageHead",
       "containsEncryptedSource": false
      },
@@ -633,6 +801,48 @@
         "displayText": {
          "state": "present",
          "value": "Manufacturer: Greycat Industrial\nFocus: Passenger\n\nThe Greycat PTV is a simple and practical buggy frequently used to reduce travel times in large hangars or outposts.",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:22:@CDF_RepUI_Description",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@CDF_RepUI_Description",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Created as part of the Militia Mobilization Initiative, the Civilian Defense Force (CDF) is a volunteer militia that can be called upon by the UEE to provide support during times of crisis and large scale threats. The group is not intended to replace existing security forces, but rather temporarily bolster efforts during emergencies. CDF volunteers are called upon to fulfill a variety of roles from combat to support positions.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Created as part of the Militia Mobilization Initiative, the Civilian Defense Force (CDF) is a volunteer militia that can be called upon by the UEE to provide support during times of crisis and large scale threats. The group is not intended to replace existing security forces, but rather temporarily bolster efforts during emergencies. CDF volunteers are called upon to fulfill a variety of roles from combat to support positions.",
          "containsEncryptedSource": false
         }
        }
@@ -979,6 +1189,90 @@
     {
      "id": {
       "state": "present",
+      "value": "text:24:@RepStanding_NotEligible",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepStanding_NotEligible",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Nicht wählbar",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Nicht wählbar",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Not Eligible",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Not Eligible",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:24:@generic_locations_blank",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@generic_locations_blank",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:24:@item_SubTypeScraperBeam",
       "containsEncryptedSource": false
      },
@@ -1189,6 +1483,300 @@
     {
      "id": {
       "state": "present",
+      "value": "text:25:@mobiglas_ui_BountyHunter",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@mobiglas_ui_BountyHunter",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Kopfgeldjäger",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Kopfgeldjäger",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Bounty Hunter",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Bounty Hunter",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:26:@RepScope_Contractor_Rank1",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepScope_Contractor_Rank1",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Jr. Contractor",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Jr. Contractor",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:26:@RepScope_Contractor_Rank2",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepScope_Contractor_Rank2",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Contractor",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Contractor",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:26:@RepScope_Contractor_Rank3",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepScope_Contractor_Rank3",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Sr. Contractor",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Sr. Contractor",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:26:@RepScope_Contractor_Rank4",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepScope_Contractor_Rank4",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Veteran Contractor",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Veteran Contractor",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:26:@RepScope_Contractor_Rank5",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepScope_Contractor_Rank5",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Head Contractor",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Head Contractor",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:26:@RepScope_Contractor_Rank6",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepScope_Contractor_Rank6",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Elite Contractor",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Elite Contractor",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:26:@item_DescIdris_PowerPlant",
       "containsEncryptedSource": false
      },
@@ -1221,6 +1809,48 @@
         "displayText": {
          "state": "present",
          "value": "Aegis Idris Powerplant",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:26:@refueling_ui_Login_Refuel",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@refueling_ui_Login_Refuel",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Tanken",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Tanken",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Refueling",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Refueling",
          "containsEncryptedSource": false
         }
        }
@@ -1305,6 +1935,48 @@
         "displayText": {
          "state": "present",
          "value": "Manufacturer: Argo Astronautics\nFocus: Light Freight\n\nYou got your plot of land, you’ve got the right construction materials, and now you’re ready to watch your dreams take shape. The ideal companion to the CSV-FM, the CSV Supply Model provides additional storage for all the resources required to build your next settlement.",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:28:@RepStanding_Perk_NewMission",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepStanding_Perk_NewMission",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Zusätzliche Aufträge",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Zusätzliche Aufträge",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Additional Contracts",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Additional Contracts",
          "containsEncryptedSource": false
         }
        }
@@ -1483,6 +2155,132 @@
     {
      "id": {
       "state": "present",
+      "value": "text:29:@mobiGlas_Reputation_Standing",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@mobiGlas_Reputation_Standing",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Status",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Status",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Standing",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Standing",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:30:@BountyHuntersGuild_RepUI_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@BountyHuntersGuild_RepUI_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Kopfgeldjägergilde",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Kopfgeldjägergilde",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Bounty Hunters Guild",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Bounty Hunters Guild",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:30:@UWC_Refueling_intro_title_001",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@UWC_Refueling_intro_title_001",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "UWC'S HIRING REFUELERS",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "UWC'S HIRING REFUELERS",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:30:@item_displayType_QuantumDrive",
       "containsEncryptedSource": false
      },
@@ -1515,6 +2313,90 @@
         "displayText": {
          "state": "present",
          "value": "Quantum Drive",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:31:@RepStanding_Bounty_Junior_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepStanding_Bounty_Junior_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Junior Gildenmitglied",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Junior Gildenmitglied",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Junior Guild Member",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Junior Guild Member",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:31:@RepStanding_Bounty_Senior_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepStanding_Bounty_Senior_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Senior Gildenmitglied",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Senior Gildenmitglied",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Senior Guild Member",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Senior Guild Member",
          "containsEncryptedSource": false
         }
        }
@@ -1567,6 +2449,48 @@
     {
      "id": {
       "state": "present",
+      "value": "text:33:@RepStanding_Bounty_MidLevel_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepStanding_Bounty_MidLevel_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Gildenmitglied",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Gildenmitglied",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Guild Member",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Guild Member",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:33:@item_displayType_ShieldGenerator",
       "containsEncryptedSource": false
      },
@@ -1599,6 +2523,174 @@
         "displayText": {
          "state": "present",
          "value": "Shield Generator",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:34:@RepStanding_Bounty_Applicant_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepStanding_Bounty_Applicant_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Bewerber",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Bewerber",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Applicant",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Applicant",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:34:@RepStanding_Bounty_Probation_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepStanding_Bounty_Probation_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Gildenmitglied auf Probe",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Gildenmitglied auf Probe",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Probationary Guild Member",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Probationary Guild Member",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:35:@mobiGlas_Reputation_Stance_Hostile",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@mobiGlas_Reputation_Stance_Hostile",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Feindselig",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Feindselig",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Hostile",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Hostile",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:35:@mobiGlas_Reputation_Stance_Neutral",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@mobiGlas_Reputation_Stance_Neutral",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Neutral",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Neutral",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Neutral",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Neutral",
          "containsEncryptedSource": false
         }
        }
@@ -1693,6 +2785,90 @@
     {
      "id": {
       "state": "present",
+      "value": "text:37:@BountyHuntersGuild_RepUI_Description",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@BountyHuntersGuild_RepUI_Description",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Die Kopfgeldjägergilde besteht seit mehr als fünf Jahrhunderten und ist fast so lange aktiv, wie es Gesetzlose im Weltraum gibt. Sie ist in erster Linie eine Dienstleistungsgewerkschaft, die ihren Kopfgeldjäger-Mitgliedern verschiedene Ressourcen und Vorteile bietet, wie z. B. Preisnachlässe auf Verbrauchsmaterialien, die Prüfung geeigneter Aufträge und eine Berufsausbildung. Security-Kräfte bevorzugen es, Mitglieder der Gilde für Kopfgeldjagdaufträge einzusetzen, da sie durch ihr Zertifizierungsprogramm hohe Standards aufrechterhalten.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Die Kopfgeldjägergilde besteht seit mehr als fünf Jahrhunderten und ist fast so lange aktiv, wie es Gesetzlose im Weltraum gibt. Sie ist in erster Linie eine Dienstleistungsgewerkschaft, die ihren Kopfgeldjäger-Mitgliedern verschiedene Ressourcen und Vorteile bietet, wie z. B. Preisnachlässe auf Verbrauchsmaterialien, die Prüfung geeigneter Aufträge und eine Berufsausbildung. Security-Kräfte bevorzugen es, Mitglieder der Gilde für Kopfgeldjagdaufträge einzusetzen, da sie durch ihr Zertifizierungsprogramm hohe Standards aufrechterhalten.",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Operating for well over five centuries, the Bounty Hunters Guild has been active for almost as long as there have been outlaws in space. It is primarily a service union that provides its Bounty Hunter members with various resources and benefits such as discounts on supplies, vetting suitable contracts, and career training. Security forces tend to prefer using guild members for bounty work owing to the high standards maintained through their certification program.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Operating for well over five centuries, the Bounty Hunters Guild has been active for almost as long as there have been outlaws in space. It is primarily a service union that provides its Bounty Hunter members with various resources and benefits such as discounts on supplies, vetting suitable contracts, and career training. Security forces tend to prefer using guild members for bounty work owing to the high standards maintained through their certification program.",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:39:@Guild_United_Wayfarers_Club_RepUI_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Guild_United_Wayfarers_Club_RepUI_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "United Wayfarers Club",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "United Wayfarers Club",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:42:@item_Mining_MiningLaser_GAMA_Hyun_S1_Desc",
       "containsEncryptedSource": false
      },
@@ -1725,6 +2901,342 @@
         "displayText": {
          "state": "absent",
          "value": null,
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:43:@RepStanding_Bounty_MasterBountyHunter_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepStanding_Bounty_MasterBountyHunter_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Erfahrenes Gildenmitglied",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Erfahrenes Gildenmitglied",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Veteran Guild Member",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Veteran Guild Member",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:46:@Guild_United_Wayfarers_Club_RepUI_Description",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Guild_United_Wayfarers_Club_RepUI_Description",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "The UWC represents a vast network of repair, refueling and recovery specialists spread across the UEE. The network has even grown to include a handful of Banu and Xi’an affiliate clubs.  The UWC's expanding reach aims to ensure safe travel for all Club members, no matter how far from home they may find themselves.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "The UWC represents a vast network of repair, refueling and recovery specialists spread across the UEE. The network has even grown to include a handful of Banu and Xi’an affiliate clubs.  The UWC's expanding reach aims to ensure safe travel for all Club members, no matter how far from home they may find themselves.",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:46:@RepStanding_Bounty_LegendaryBountyHunter_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RepStanding_Bounty_LegendaryBountyHunter_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Gildenaufseher",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Gildenaufseher",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Guild Steward",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Guild Steward",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:53:@bhg_EliminateBoss_FPS_Rockcracker_Warehouse_name_001",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@bhg_EliminateBoss_FPS_Rockcracker_Warehouse_name_001",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "High-Risk Bounty: ~mission(TargetName) at QV Breaker Station",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "High-Risk Bounty: ~mission(TargetName) at QV Breaker Station",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:5:@Nyx1",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Nyx1",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Nyx I",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Nyx I",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Nyx I",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Nyx I",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:5:@Nyx2",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Nyx2",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Nyx II",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Nyx II",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Nyx II",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Nyx II",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:5:@Nyx3",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Nyx3",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Nyx III",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Nyx III",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Nyx III",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Nyx III",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:9:@BHG_From",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@BHG_From",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Bounty Hunters Guild",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Bounty Hunters Guild",
          "containsEncryptedSource": false
         }
        }
@@ -1809,6 +3321,48 @@
         "displayText": {
          "state": "present",
          "value": "Gaslight",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:9:@UWC_From",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@UWC_From",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "United Wayfarers Club",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "United Wayfarers Club",
          "containsEncryptedSource": false
         }
        }
@@ -3658,7 +5212,7 @@
    },
    {
     "path": "definitions.factionReputations",
-    "rows": 0,
+    "rows": 3,
     "selection": "all"
    },
    {
@@ -3683,7 +5237,7 @@
    },
    {
     "path": "definitions.reputationContexts",
-    "rows": 0,
+    "rows": 2,
     "selection": "all"
    },
    {
@@ -3693,12 +5247,12 @@
    },
    {
     "path": "definitions.reputationScopes",
-    "rows": 0,
+    "rows": 2,
     "selection": "all"
    },
    {
     "path": "definitions.reputationStandings",
-    "rows": 0,
+    "rows": 16,
     "selection": "all"
    },
    {
@@ -3783,7 +5337,7 @@
    },
    {
     "path": "projections.contracts",
-    "rows": 0,
+    "rows": 2,
     "selection": "all"
    },
    {
@@ -16644,7 +18198,839 @@
    },
    "factionReputations": {
     "availability": "available",
-    "rows": []
+    "rows": [
+     {
+      "guid": {
+       "state": "present",
+       "value": "6fe6526a-4ae0-44ec-a5b7-4a1a7f8bdc97",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 94444,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "FactionReputation_Lawful_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/factions/factionreputation/factionreputation_lawful_bountyhuntersguild",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "(Default)",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:30:@BountyHuntersGuild_RepUI_Name",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "background": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "lawful": {
+       "state": "present",
+       "value": true,
+       "containsEncryptedSource": false
+      },
+      "entityDescription": {
+       "state": "present",
+       "value": "text:37:@BountyHuntersGuild_RepUI_Description",
+       "containsEncryptedSource": false
+      },
+      "isNpc": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "reputationContextPropertiesUi": {
+       "state": "present",
+       "value": {
+        "guid": {
+         "state": "present",
+         "value": "72566f62-dff6-41d7-9267-974c0498abe8",
+         "containsEncryptedSource": false
+        },
+        "targetRecordIndex": {
+         "state": "present",
+         "value": 66458,
+         "containsEncryptedSource": false
+        },
+        "recordPath": {
+         "state": "present",
+         "value": "libs/foundry/records/reputation/contexts/reputationcontext_bountyhuntersguild",
+         "containsEncryptedSource": false
+        },
+        "targetType": {
+         "state": "present",
+         "value": "SReputationContextUI",
+         "containsEncryptedSource": false
+        },
+        "status": "present"
+       },
+       "containsEncryptedSource": false
+      },
+      "allies": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "enemies": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "hostilityParams": {
+       "state": "present",
+       "value": {
+        "sourceType": {
+         "state": "present",
+         "value": "RelationStandingParams",
+         "containsEncryptedSource": false
+        },
+        "scope": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "d31bd373-35ab-4ea4-b0a7-0ccc867ef082",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 37886,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/scopes/factionreputationscope",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationScopeParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "standing": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "af6fff58-f725-4739-bdfa-256e98d19d18",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 13725,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_negativerep",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationStandingParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "markerParams": {
+         "state": "present",
+         "value": {
+          "sourceType": {
+           "state": "present",
+           "value": "RelationMarkerParams",
+           "containsEncryptedSource": false
+          },
+          "description": {
+           "state": "present",
+           "value": {
+            "type": "localized",
+            "reference": "text:16:@LOC_PLACEHOLDER"
+           },
+           "containsEncryptedSource": false
+          },
+          "icon": {
+           "state": "present",
+           "value": "",
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      },
+      "alliedParams": {
+       "state": "present",
+       "value": {
+        "sourceType": {
+         "state": "present",
+         "value": "RelationStandingParams",
+         "containsEncryptedSource": false
+        },
+        "scope": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "d31bd373-35ab-4ea4-b0a7-0ccc867ef082",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 37886,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/scopes/factionreputationscope",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationScopeParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "standing": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "fc15a087-8f8f-4cad-bc45-2e6617d7a363",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 40363,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank1",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationStandingParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "markerParams": {
+         "state": "present",
+         "value": {
+          "sourceType": {
+           "state": "present",
+           "value": "RelationMarkerParams",
+           "containsEncryptedSource": false
+          },
+          "description": {
+           "state": "present",
+           "value": {
+            "type": "localized",
+            "reference": "text:16:@LOC_PLACEHOLDER"
+           },
+           "containsEncryptedSource": false
+          },
+          "icon": {
+           "state": "present",
+           "value": "",
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      },
+      "perkReputationRewardList": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "c618bb17-61cb-462c-8b51-8d4dfcb527de",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 94423,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "FactionReputation_CDF",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/factions/factionreputation/factionreputation_cdf",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "(Default)",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:15:@CDF_RepUI_Name",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "background": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "lawful": {
+       "state": "present",
+       "value": true,
+       "containsEncryptedSource": false
+      },
+      "entityDescription": {
+       "state": "present",
+       "value": "text:22:@CDF_RepUI_Description",
+       "containsEncryptedSource": false
+      },
+      "isNpc": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "reputationContextPropertiesUi": {
+       "state": "present",
+       "value": {
+        "guid": {
+         "state": "present",
+         "value": "91361d44-c4c6-447d-be04-27b66f66c2c1",
+         "containsEncryptedSource": false
+        },
+        "targetRecordIndex": {
+         "state": "present",
+         "value": 29132,
+         "containsEncryptedSource": false
+        },
+        "recordPath": {
+         "state": "present",
+         "value": "libs/foundry/records/reputation/contexts/reputationcontext_affinity",
+         "containsEncryptedSource": false
+        },
+        "targetType": {
+         "state": "present",
+         "value": "SReputationContextUI",
+         "containsEncryptedSource": false
+        },
+        "status": "present"
+       },
+       "containsEncryptedSource": false
+      },
+      "allies": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "enemies": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "hostilityParams": {
+       "state": "present",
+       "value": {
+        "sourceType": {
+         "state": "present",
+         "value": "RelationStandingParams",
+         "containsEncryptedSource": false
+        },
+        "scope": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "d31bd373-35ab-4ea4-b0a7-0ccc867ef082",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 37886,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/scopes/factionreputationscope",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationScopeParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "standing": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "af6fff58-f725-4739-bdfa-256e98d19d18",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 13725,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_negativerep",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationStandingParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "markerParams": {
+         "state": "present",
+         "value": {
+          "sourceType": {
+           "state": "present",
+           "value": "RelationMarkerParams",
+           "containsEncryptedSource": false
+          },
+          "description": {
+           "state": "present",
+           "value": {
+            "type": "localized",
+            "reference": "text:16:@LOC_PLACEHOLDER"
+           },
+           "containsEncryptedSource": false
+          },
+          "icon": {
+           "state": "present",
+           "value": "",
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      },
+      "alliedParams": {
+       "state": "present",
+       "value": {
+        "sourceType": {
+         "state": "present",
+         "value": "RelationStandingParams",
+         "containsEncryptedSource": false
+        },
+        "scope": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "d31bd373-35ab-4ea4-b0a7-0ccc867ef082",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 37886,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/scopes/factionreputationscope",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationScopeParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "standing": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "fc15a087-8f8f-4cad-bc45-2e6617d7a363",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 40363,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank1",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationStandingParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "markerParams": {
+         "state": "present",
+         "value": {
+          "sourceType": {
+           "state": "present",
+           "value": "RelationMarkerParams",
+           "containsEncryptedSource": false
+          },
+          "description": {
+           "state": "present",
+           "value": {
+            "type": "localized",
+            "reference": "text:16:@LOC_PLACEHOLDER"
+           },
+           "containsEncryptedSource": false
+          },
+          "icon": {
+           "state": "present",
+           "value": "",
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      },
+      "perkReputationRewardList": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "f9a36b95-12b8-4fe3-a465-cec1d548c94b",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 94441,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "FactionReputation_Lawful_UnitedWayfarersClub",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/factions/factionreputation/factionreputation_lawful_unitedwayfarersclub",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "(Default)",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:39:@Guild_United_Wayfarers_Club_RepUI_Name",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "background": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "lawful": {
+       "state": "present",
+       "value": true,
+       "containsEncryptedSource": false
+      },
+      "entityDescription": {
+       "state": "present",
+       "value": "text:46:@Guild_United_Wayfarers_Club_RepUI_Description",
+       "containsEncryptedSource": false
+      },
+      "isNpc": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "reputationContextPropertiesUi": {
+       "state": "present",
+       "value": {
+        "guid": {
+         "state": "present",
+         "value": "91361d44-c4c6-447d-be04-27b66f66c2c1",
+         "containsEncryptedSource": false
+        },
+        "targetRecordIndex": {
+         "state": "present",
+         "value": 29132,
+         "containsEncryptedSource": false
+        },
+        "recordPath": {
+         "state": "present",
+         "value": "libs/foundry/records/reputation/contexts/reputationcontext_affinity",
+         "containsEncryptedSource": false
+        },
+        "targetType": {
+         "state": "present",
+         "value": "SReputationContextUI",
+         "containsEncryptedSource": false
+        },
+        "status": "present"
+       },
+       "containsEncryptedSource": false
+      },
+      "allies": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "enemies": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "hostilityParams": {
+       "state": "present",
+       "value": {
+        "sourceType": {
+         "state": "present",
+         "value": "RelationStandingParams",
+         "containsEncryptedSource": false
+        },
+        "scope": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "d31bd373-35ab-4ea4-b0a7-0ccc867ef082",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 37886,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/scopes/factionreputationscope",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationScopeParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "standing": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "af6fff58-f725-4739-bdfa-256e98d19d18",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 13725,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_negativerep",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationStandingParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "markerParams": {
+         "state": "present",
+         "value": {
+          "sourceType": {
+           "state": "present",
+           "value": "RelationMarkerParams",
+           "containsEncryptedSource": false
+          },
+          "description": {
+           "state": "present",
+           "value": {
+            "type": "localized",
+            "reference": "text:16:@LOC_PLACEHOLDER"
+           },
+           "containsEncryptedSource": false
+          },
+          "icon": {
+           "state": "present",
+           "value": "",
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      },
+      "alliedParams": {
+       "state": "present",
+       "value": {
+        "sourceType": {
+         "state": "present",
+         "value": "RelationStandingParams",
+         "containsEncryptedSource": false
+        },
+        "scope": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "d31bd373-35ab-4ea4-b0a7-0ccc867ef082",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 37886,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/scopes/factionreputationscope",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationScopeParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "standing": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "fc15a087-8f8f-4cad-bc45-2e6617d7a363",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 40363,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank1",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationStandingParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "markerParams": {
+         "state": "present",
+         "value": {
+          "sourceType": {
+           "state": "present",
+           "value": "RelationMarkerParams",
+           "containsEncryptedSource": false
+          },
+          "description": {
+           "state": "present",
+           "value": {
+            "type": "localized",
+            "reference": "text:16:@LOC_PLACEHOLDER"
+           },
+           "containsEncryptedSource": false
+          },
+          "icon": {
+           "state": "present",
+           "value": "",
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      },
+      "perkReputationRewardList": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      }
+     }
+    ]
    },
    "factions": {
     "availability": "available",
@@ -19578,7 +21964,172 @@
    },
    "reputationContexts": {
     "availability": "available",
-    "rows": []
+    "rows": [
+     {
+      "guid": {
+       "state": "present",
+       "value": "72566f62-dff6-41d7-9267-974c0498abe8",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 66458,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationContext_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/contexts/reputationcontext_bountyhuntersguild",
+       "containsEncryptedSource": false
+      },
+      "sortOrderScope": {
+       "state": "present",
+       "value": "Alphabetical",
+       "containsEncryptedSource": false
+      },
+      "primaryScopeContext": {
+       "state": "present",
+       "value": {
+        "scope": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "f340b011-c40c-4229-b9c1-ce6a3eb1df77",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 8827,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/scopes/reputationscope_affinity",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationScopeParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      },
+      "scopeContextList": {
+       "state": "present",
+       "value": [
+        {
+         "state": "present",
+         "value": {
+          "scope": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "d1eb915e-95c8-43a7-b5c7-a612bb7a16c9",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 79597,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/scopes/reputationscope_bounty_bountyhuntersguild",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationScopeParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       ],
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "91361d44-c4c6-447d-be04-27b66f66c2c1",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 29132,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationContext_Affinity",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/contexts/reputationcontext_affinity",
+       "containsEncryptedSource": false
+      },
+      "sortOrderScope": {
+       "state": "present",
+       "value": "Alphabetical",
+       "containsEncryptedSource": false
+      },
+      "primaryScopeContext": {
+       "state": "present",
+       "value": {
+        "scope": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "f340b011-c40c-4229-b9c1-ce6a3eb1df77",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 8827,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/reputation/scopes/reputationscope_affinity",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "SReputationScopeParams",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      },
+      "scopeContextList": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      }
+     }
+    ]
    },
    "reputationPerks": {
     "availability": "available",
@@ -19586,11 +22137,1684 @@
    },
    "reputationScopes": {
     "availability": "available",
-    "rows": []
+    "rows": [
+     {
+      "guid": {
+       "state": "present",
+       "value": "d1eb915e-95c8-43a7-b5c7-a612bb7a16c9",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 79597,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationScope_Bounty_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/scopes/reputationscope_bounty_bountyhuntersguild",
+       "containsEncryptedSource": false
+      },
+      "scopeName": {
+       "state": "present",
+       "value": "BountyHunter_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:21:@RepScope_Bounty_Name",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "text:16:@LOC_PLACEHOLDER",
+       "containsEncryptedSource": false
+      },
+      "standingMap": {
+       "state": "present",
+       "value": {
+        "initialReputation": {
+         "state": "present",
+         "value": {
+          "type": "int64",
+          "value": "0"
+         },
+         "containsEncryptedSource": false
+        },
+        "reputationCeiling": {
+         "state": "present",
+         "value": {
+          "type": "int64",
+          "value": "480001"
+         },
+         "containsEncryptedSource": false
+        },
+        "standings": {
+         "state": "present",
+         "value": [
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "42694896-f29a-45ec-a7bc-7ab1a649db89",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 77811,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_noteligible_bountyhuntersguild",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "909c2537-55b7-4383-a3be-8082a336e4da",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 84005,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_applicant_bountyhuntersguild",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "79459dc6-ac35-4b72-9243-b201f16baeb9",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 84645,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_probation_bountyhuntersguild",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "f7ddb812-95ba-4ee5-b29b-000eb17eca52",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 82965,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_junior_bountyhuntersguild",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "f9df1eef-c5af-41b6-9f50-fd4f421b931b",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 82714,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_agent_bountyhuntersguild",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "bc07e26e-20b8-4123-b724-6493511e42a7",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 82054,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_senior_bountyhuntersguild",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "4eff1ea5-b0f1-4251-934d-1b57deed015e",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 76012,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_veteranagent_bountyhuntersguild",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "177eb8d1-729a-4867-a164-a083153b30af",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 76577,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_masteragent_bountyhuntersguild",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          }
+         ],
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "d31bd373-35ab-4ea4-b0a7-0ccc867ef082",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 37886,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "FactionReputationScope",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/scopes/factionreputationscope",
+       "containsEncryptedSource": false
+      },
+      "scopeName": {
+       "state": "present",
+       "value": "FactionReputation",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:29:@mobiGlas_Reputation_Standing",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "text:16:@LOC_PLACEHOLDER",
+       "containsEncryptedSource": false
+      },
+      "standingMap": {
+       "state": "present",
+       "value": {
+        "initialReputation": {
+         "state": "present",
+         "value": {
+          "type": "int64",
+          "value": "0"
+         },
+         "containsEncryptedSource": false
+        },
+        "reputationCeiling": {
+         "state": "present",
+         "value": {
+          "type": "int64",
+          "value": "95251"
+         },
+         "containsEncryptedSource": false
+        },
+        "standings": {
+         "state": "present",
+         "value": [
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "a8f635c5-7fc0-4d27-8a08-27bb3476bfb8",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 8729,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank0",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "fc15a087-8f8f-4cad-bc45-2e6617d7a363",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 40363,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank1",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "fab8e959-132a-4fa8-a83e-92c42492438d",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 39504,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank2",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "a1a5c737-52f1-4ee5-88e4-28b47b84938f",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 70208,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank3",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "f97544c1-66a4-4aff-af1a-4da20f114f72",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 75962,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank4",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "1f7f050b-2bed-4f1e-806b-1988c5f09017",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 6874,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank5",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "426da095-27b1-4ac3-8722-af57a973c79c",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 62661,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank6",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "SReputationStandingParams",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          }
+         ],
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     }
+    ]
    },
    "reputationStandings": {
     "availability": "available",
-    "rows": []
+    "rows": [
+     {
+      "guid": {
+       "state": "present",
+       "value": "177eb8d1-729a-4867-a164-a083153b30af",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 76577,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_Bounty_MasterAgent_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_masteragent_bountyhuntersguild",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "BountyHunter_MasterAgent_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:46:@RepStanding_Bounty_LegendaryBountyHunter_Name",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:28:@RepStanding_Perk_NewMission",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "480000"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "1f7f050b-2bed-4f1e-806b-1988c5f09017",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 6874,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_FactionRep_Rank5",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank5",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "FactionRep_Allied_Rank5",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:26:@RepScope_Contractor_Rank5",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:12:@blank_space",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "38000"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "42694896-f29a-45ec-a7bc-7ab1a649db89",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 77811,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_Bounty_NotEligible_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_noteligible_bountyhuntersguild",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "BountyHunter_NotEligible_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:24:@RepStanding_NotEligible",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:12:@blank_space",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "-1000"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "250"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "426da095-27b1-4ac3-8722-af57a973c79c",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 62661,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_FactionRep_Rank6",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank6",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "FactionRep_Allied_Rank6",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:26:@RepScope_Contractor_Rank6",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:12:@blank_space",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "95250"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "4eff1ea5-b0f1-4251-934d-1b57deed015e",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 76012,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_Bounty_VeteranAgent_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_veteranagent_bountyhuntersguild",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "BountyHunter_VeteranAgent_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:43:@RepStanding_Bounty_MasterBountyHunter_Name",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:28:@RepStanding_Perk_NewMission",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "200000"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "79459dc6-ac35-4b72-9243-b201f16baeb9",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 84645,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_Bounty_Probation_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_probation_bountyhuntersguild",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "BountyHunter_Probation_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:34:@RepStanding_Bounty_Probation_Name",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:28:@RepStanding_Perk_NewMission",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "1"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "909c2537-55b7-4383-a3be-8082a336e4da",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 84005,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_Bounty_Applicant_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_applicant_bountyhuntersguild",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "BountyHunter_Applicant_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:34:@RepStanding_Bounty_Applicant_Name",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:12:@blank_space",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": true,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "a1a5c737-52f1-4ee5-88e4-28b47b84938f",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 70208,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_FactionRep_Rank3",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank3",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "FactionRep_Allied_Rank3",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:26:@RepScope_Contractor_Rank3",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:12:@blank_space",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "5800"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "a8f635c5-7fc0-4d27-8a08-27bb3476bfb8",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 8729,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_FactionRep_Rank0",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank0",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "FactionRep_Neutral_Rank0",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:35:@mobiGlas_Reputation_Stance_Neutral",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:12:@blank_space",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": true,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "af6fff58-f725-4739-bdfa-256e98d19d18",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 13725,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_FactionRep_NegativeRep",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_negativerep",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "FactionRep_Negative",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:35:@mobiGlas_Reputation_Stance_Hostile",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:12:@blank_space",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "-1"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "bc07e26e-20b8-4123-b724-6493511e42a7",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 82054,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_Bounty_Senior_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_senior_bountyhuntersguild",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "BountyHunter_Senior_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:31:@RepStanding_Bounty_Senior_Name",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:28:@RepStanding_Perk_NewMission",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "40000"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "f7ddb812-95ba-4ee5-b29b-000eb17eca52",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 82965,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_Bounty_Junior_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_junior_bountyhuntersguild",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "BountyHunter_Junior_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:31:@RepStanding_Bounty_Junior_Name",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:28:@RepStanding_Perk_NewMission",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "3000"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "f97544c1-66a4-4aff-af1a-4da20f114f72",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 75962,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_FactionRep_Rank4",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank4",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "FactionRep_Allied_Rank4",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:26:@RepScope_Contractor_Rank4",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:12:@blank_space",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "15000"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "f9df1eef-c5af-41b6-9f50-fd4f421b931b",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 82714,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_Bounty_Agent_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/bounty/reputationstanding_bounty_agent_bountyhuntersguild",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "BountyHunter_MidLevel_BountyHuntersGuild",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:33:@RepStanding_Bounty_MidLevel_Name",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:28:@RepStanding_Perk_NewMission",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "10000"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "fab8e959-132a-4fa8-a83e-92c42492438d",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 39504,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_FactionRep_Rank2",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank2",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "FactionRep_Allied_Rank2",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:26:@RepScope_Contractor_Rank2",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:12:@blank_space",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "2200"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "fc15a087-8f8f-4cad-bc45-2e6617d7a363",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 40363,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "ReputationStanding_FactionRep_Rank1",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/reputation/standings/faction_reputation_pyro/reputationstanding_factionrep_rank1",
+       "containsEncryptedSource": false
+      },
+      "name": {
+       "state": "present",
+       "value": "FactionRep_Allied_Rank1",
+       "containsEncryptedSource": false
+      },
+      "displayName": {
+       "state": "present",
+       "value": "text:26:@RepScope_Contractor_Rank1",
+       "containsEncryptedSource": false
+      },
+      "description": {
+       "state": "present",
+       "value": "desc",
+       "containsEncryptedSource": false
+      },
+      "perkDescription": {
+       "state": "present",
+       "value": "text:12:@blank_space",
+       "containsEncryptedSource": false
+      },
+      "minReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "800"
+       },
+       "containsEncryptedSource": false
+      },
+      "gated": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "driftReputation": {
+       "state": "present",
+       "value": {
+        "type": "int64",
+        "value": "0"
+       },
+       "containsEncryptedSource": false
+      },
+      "driftTimeHours": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      }
+     }
+    ]
    },
    "resourceGroups": {
     "availability": "available",
@@ -22238,7 +26462,780 @@
    },
    "contracts": {
     "availability": "available",
-    "rows": []
+    "rows": [
+     {
+      "source": {
+       "recordIndex": 72753,
+       "handlerIndex": "1",
+       "contractIndex": "405",
+       "subContractIndex": null
+      },
+      "generatorGuid": "9d045828-9b93-4cf3-bfb2-3e48c05fb539",
+      "generatorRecordPath": "libs/foundry/records/contracts/contractgenerator/unitedresourceworkers_guild/united wayfarers club/unitedwayfarersclub",
+      "fieldOrigins": {
+       "/debugName": {
+        "containsEncryptedSource": false
+       },
+       "/handler": {
+        "containsEncryptedSource": false
+       },
+       "/handlerNotForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/handlerWorkInProgress": {
+        "containsEncryptedSource": false
+       },
+       "/maxStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/minStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/notForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements": {
+        "containsEncryptedSource": false
+       },
+       "/templateGuid": {
+        "containsEncryptedSource": false
+       },
+       "/workInProgress": {
+        "containsEncryptedSource": false
+       }
+      },
+      "guid": {
+       "state": "present",
+       "value": "0ada3f08-3f76-46ec-96e2-fc0f856b8eeb",
+       "containsEncryptedSource": false
+      },
+      "subContractGuid": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "debugName": "Ship_Refueling_Intro_Nyx",
+      "handler": "Refueling_Intro",
+      "title": {
+       "state": "present",
+       "value": "text:30:@UWC_Refueling_intro_title_001",
+       "containsEncryptedSource": false
+      },
+      "missionTypeGuid": "bd2c0bb5-0334-4f78-a78d-98f2a446c0ad",
+      "missionType": {
+       "state": "present",
+       "value": "text:26:@refueling_ui_Login_Refuel",
+       "containsEncryptedSource": false
+      },
+      "contractor": {
+       "state": "present",
+       "value": "text:9:@UWC_From",
+       "containsEncryptedSource": false
+      },
+      "faction": {
+       "guid": "f9a36b95-12b8-4fe3-a465-cec1d548c94b",
+       "name": "factionreputation_lawful_unitedwayfarersclub",
+       "displayName": {
+        "state": "present",
+        "value": "text:39:@Guild_United_Wayfarers_Club_RepUI_Name",
+        "containsEncryptedSource": false
+       }
+      },
+      "giverFaction": {
+       "source": "handler",
+       "faction": {
+        "guid": "f9a36b95-12b8-4fe3-a465-cec1d548c94b",
+        "name": "factionreputation_lawful_unitedwayfarersclub",
+        "displayName": {
+         "state": "present",
+         "value": "text:39:@Guild_United_Wayfarers_Club_RepUI_Name",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "pickupPlaces": [
+       {
+        "starmapObjectGuid": "17092f34-d9c8-4d50-89f6-a92940b9cd52",
+        "objectType": "SolarSystem",
+        "place": {
+         "state": "present",
+         "value": "text:10:@NyxSystem",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "2a8a3554-b2f2-489d-a50c-5adff46cbf1b",
+        "objectType": "Planet",
+        "place": {
+         "state": "present",
+         "value": "text:5:@Nyx1",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "d957a643-a90d-489a-b762-63367ab21249",
+        "objectType": "Planet",
+        "place": {
+         "state": "present",
+         "value": "text:5:@Nyx2",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "4142e7b3-c868-49c8-bb64-be7a45054bf3",
+        "objectType": "Planet",
+        "place": {
+         "state": "present",
+         "value": "text:5:@Nyx3",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "04964ca3-0066-4b66-b7b2-636d8bd32c75",
+        "objectType": "Asteroid",
+        "place": {
+         "state": "present",
+         "value": "text:24:@generic_locations_blank",
+         "containsEncryptedSource": false
+        }
+       }
+      ],
+      "offeredAt": {
+       "localityGuids": [
+        "339a0c2f-18be-4a4b-9766-0b43763fb102"
+       ],
+       "locations": [],
+       "brokerFallback": false
+      },
+      "blueprintRewards": [],
+      "fixedRewards": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "reputationGains": {
+       "state": "present",
+       "value": [
+        {
+         "factionReputationGuid": {
+          "state": "present",
+          "value": "f9a36b95-12b8-4fe3-a465-cec1d548c94b",
+          "containsEncryptedSource": false
+         },
+         "factionReputationName": {
+          "state": "present",
+          "value": "factionreputation_lawful_unitedwayfarersclub",
+          "containsEncryptedSource": false
+         },
+         "scopeGuid": {
+          "state": "present",
+          "value": "d31bd373-35ab-4ea4-b0a7-0ccc867ef082",
+          "containsEncryptedSource": false
+         },
+         "scopeName": {
+          "state": "present",
+          "value": "factionreputationscope",
+          "containsEncryptedSource": false
+         },
+         "amount": {
+          "state": "present",
+          "value": "200",
+          "containsEncryptedSource": false
+         }
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "minStandingGuid": "a8f635c5-7fc0-4d27-8a08-27bb3476bfb8",
+      "maxStandingGuid": "426da095-27b1-4ac3-8722-af57a973c79c",
+      "standingRequirements": [],
+      "cooldownLayer": {
+       "state": "present",
+       "value": "handler",
+       "containsEncryptedSource": false
+      },
+      "cooldownLayers": {
+       "hasPersonalCooldown": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hasPersonalCooldown": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "timeToComplete": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 4.0
+       },
+       "containsEncryptedSource": false
+      },
+      "buyInAmount": {
+       "state": "present",
+       "value": "0",
+       "containsEncryptedSource": false
+      },
+      "canBeShared": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "illegal": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "onceOnly": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "maxPlayersPerInstance": {
+       "value": {
+        "state": "present",
+        "value": 1,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "availableInPrison": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterAbandoning": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterFailing": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hideInMobiGlas": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "handlerNotForRelease": false,
+      "handlerWorkInProgress": false,
+      "notForRelease": false,
+      "workInProgress": false,
+      "templateGuid": "41ec7c73-1418-4fae-858c-7d4004d0f992",
+      "brokerEntryGuid": null,
+      "locationQueries": [
+       {
+        "variable": "MissionLocation_BP",
+        "token": "Location",
+        "level": "contract",
+        "queryGuid": "88b5a8bf-d707-de33-8967-9a46b557b69c"
+       }
+      ],
+      "locationPrerequisites": []
+     },
+     {
+      "source": {
+       "recordIndex": 32976,
+       "handlerIndex": "1722",
+       "contractIndex": "2553",
+       "subContractIndex": null
+      },
+      "generatorGuid": "f52b6df3-4a40-418e-b32e-30ac6381d144",
+      "generatorRecordPath": "libs/foundry/records/contracts/contractgenerator/mercenary_guild/bountyhunterguild/bountyhuntersguild_fps",
+      "fieldOrigins": {
+       "/debugName": {
+        "containsEncryptedSource": false
+       },
+       "/handler": {
+        "containsEncryptedSource": false
+       },
+       "/handlerNotForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/handlerWorkInProgress": {
+        "containsEncryptedSource": false
+       },
+       "/maxStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/minStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/notForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements": {
+        "containsEncryptedSource": false
+       },
+       "/templateGuid": {
+        "containsEncryptedSource": false
+       },
+       "/workInProgress": {
+        "containsEncryptedSource": false
+       }
+      },
+      "guid": {
+       "state": "present",
+       "value": "98b24f3b-4e52-4214-9d1d-0eb9fa1b03e1",
+       "containsEncryptedSource": false
+      },
+      "subContractGuid": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "debugName": "BHG_Rockcracker_Warehouse_EliminateBoss",
+      "handler": "BountyHuntersGuild_FPS_Nyx",
+      "title": {
+       "state": "present",
+       "value": "text:53:@bhg_EliminateBoss_FPS_Rockcracker_Warehouse_name_001",
+       "containsEncryptedSource": false
+      },
+      "missionTypeGuid": "8e5c6f5f-f882-4e31-945b-31ae88db5c0a",
+      "missionType": {
+       "state": "present",
+       "value": "text:25:@mobiglas_ui_BountyHunter",
+       "containsEncryptedSource": false
+      },
+      "contractor": {
+       "state": "present",
+       "value": "text:9:@BHG_From",
+       "containsEncryptedSource": false
+      },
+      "faction": {
+       "guid": "6fe6526a-4ae0-44ec-a5b7-4a1a7f8bdc97",
+       "name": "factionreputation_lawful_bountyhuntersguild",
+       "displayName": {
+        "state": "present",
+        "value": "text:30:@BountyHuntersGuild_RepUI_Name",
+        "containsEncryptedSource": false
+       }
+      },
+      "giverFaction": {
+       "source": "handler",
+       "faction": {
+        "guid": "6fe6526a-4ae0-44ec-a5b7-4a1a7f8bdc97",
+        "name": "factionreputation_lawful_bountyhuntersguild",
+        "displayName": {
+         "state": "present",
+         "value": "text:30:@BountyHuntersGuild_RepUI_Name",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "pickupPlaces": [
+       {
+        "starmapObjectGuid": "17092f34-d9c8-4d50-89f6-a92940b9cd52",
+        "objectType": "SolarSystem",
+        "place": {
+         "state": "present",
+         "value": "text:10:@NyxSystem",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "2a8a3554-b2f2-489d-a50c-5adff46cbf1b",
+        "objectType": "Planet",
+        "place": {
+         "state": "present",
+         "value": "text:5:@Nyx1",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "d957a643-a90d-489a-b762-63367ab21249",
+        "objectType": "Planet",
+        "place": {
+         "state": "present",
+         "value": "text:5:@Nyx2",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "4142e7b3-c868-49c8-bb64-be7a45054bf3",
+        "objectType": "Planet",
+        "place": {
+         "state": "present",
+         "value": "text:5:@Nyx3",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "04964ca3-0066-4b66-b7b2-636d8bd32c75",
+        "objectType": "Asteroid",
+        "place": {
+         "state": "present",
+         "value": "text:24:@generic_locations_blank",
+         "containsEncryptedSource": false
+        }
+       }
+      ],
+      "offeredAt": {
+       "localityGuids": [
+        "339a0c2f-18be-4a4b-9766-0b43763fb102"
+       ],
+       "locations": [],
+       "brokerFallback": false
+      },
+      "blueprintRewards": [
+       {
+        "poolGuid": "61b089a0-880c-41da-a2c2-482a1bffe96f",
+        "source": "result",
+        "chance": 0.75
+       }
+      ],
+      "fixedRewards": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "reputationGains": {
+       "state": "present",
+       "value": [
+        {
+         "factionReputationGuid": {
+          "state": "present",
+          "value": "6fe6526a-4ae0-44ec-a5b7-4a1a7f8bdc97",
+          "containsEncryptedSource": false
+         },
+         "factionReputationName": {
+          "state": "present",
+          "value": "factionreputation_lawful_bountyhuntersguild",
+          "containsEncryptedSource": false
+         },
+         "scopeGuid": {
+          "state": "present",
+          "value": "d1eb915e-95c8-43a7-b5c7-a612bb7a16c9",
+          "containsEncryptedSource": false
+         },
+         "scopeName": {
+          "state": "present",
+          "value": "reputationscope_bounty_bountyhuntersguild",
+          "containsEncryptedSource": false
+         },
+         "amount": {
+          "state": "present",
+          "value": "250",
+          "containsEncryptedSource": false
+         }
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "minStandingGuid": "79459dc6-ac35-4b72-9243-b201f16baeb9",
+      "maxStandingGuid": "177eb8d1-729a-4867-a164-a083153b30af",
+      "standingRequirements": [],
+      "cooldownLayer": {
+       "state": "present",
+       "value": "handler",
+       "containsEncryptedSource": false
+      },
+      "cooldownLayers": {
+       "hasPersonalCooldown": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hasPersonalCooldown": {
+       "state": "present",
+       "value": true,
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 30.0
+       },
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 5.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 30.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 5.0
+       },
+       "containsEncryptedSource": false
+      },
+      "timeToComplete": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 30.0
+       },
+       "containsEncryptedSource": false
+      },
+      "buyInAmount": {
+       "state": "present",
+       "value": "0",
+       "containsEncryptedSource": false
+      },
+      "canBeShared": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "illegal": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "onceOnly": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "maxPlayersPerInstance": {
+       "value": {
+        "state": "present",
+        "value": 1,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "availableInPrison": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterAbandoning": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterFailing": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hideInMobiGlas": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "handlerNotForRelease": false,
+      "handlerWorkInProgress": false,
+      "notForRelease": true,
+      "workInProgress": true,
+      "templateGuid": "ba073d22-dd80-49d4-b7bb-596c186e48e9",
+      "brokerEntryGuid": null,
+      "locationQueries": [
+       {
+        "variable": "MissionLocation_BP",
+        "token": null,
+        "level": "contract",
+        "queryGuid": "a18a0576-70da-5394-d868-0acf213593eb"
+       },
+       {
+        "variable": "ParentLocation_BP",
+        "token": null,
+        "level": "contract",
+        "queryGuid": "ee67b323-5cae-a4ef-d382-77d46853a568"
+       }
+      ],
+      "locationPrerequisites": []
+     }
+    ]
    },
    "jumpConnections": {
     "availability": "unavailable",

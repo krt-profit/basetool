@@ -307,6 +307,10 @@ class P4kImportJobRunnerTest {
         zero,
         zero,
         zero,
+        zero,
+        zero,
+        zero,
+        zero,
         0,
         UUID.randomUUID(),
         List.of(),
@@ -472,8 +476,8 @@ class P4kImportJobRunnerTest {
     var enriched = new P4kImportResultDto.Counts(null, 1, 1, 0, 0, 0, 0, 0);
     var result =
         new P4kImportResultDto(
-            false, false, null, zero, enriched, zero, zero, zero, zero, zero, zero, zero, zero, 0,
-            job, List.of(), 5);
+            false, false, null, zero, enriched, zero, zero, zero, zero, zero, zero, zero, zero,
+            zero, zero, zero, zero, 0, job, List.of(), 5);
     when(jobService.loadPayload(job)).thenReturn(bytes);
     stubAdmin(job, false);
     when(importService.applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class)))

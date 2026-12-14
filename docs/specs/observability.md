@@ -4668,7 +4668,10 @@ alerts never carry `source="P4K"`.
   rows the shops the run left without a UEX terminal, and `basetool_p4k_review_cases_open` their
   open link reviews
   ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md)). The blueprint categories
-  are `kind="BLUEPRINT_CATEGORY"` (REQ-P4K-027). The pledge dataset is `kind="SHIP_PLEDGE"`
+  are `kind="BLUEPRINT_CATEGORY"` (REQ-P4K-027). The reputation records are
+  `kind="REPUTATION_STANDING"`, `"REPUTATION_SCOPE"`, `"REPUTATION_CONTEXT"` and
+  `"FACTION_REPUTATION"` (REQ-P4K-089); none of them opens a review case, so their
+  `basetool_p4k_review_cases_open` reads 0. The pledge dataset is `kind="SHIP_PLEDGE"`
   (REQ-P4K-087): its rows count the dataset's entries, `basetool_p4k_review_cases_open` its open
   review cases (`PLEDGE_AMBIGUOUS`, `PLEDGE_NOT_CREATABLE`, `PLEDGE_PLAYABLE_SHIP`,
   `PLEDGE_RETIRED_ROW`), and `basetool_p4k_catalogue_stamped_rows` reads 0 for it, since no sweep
