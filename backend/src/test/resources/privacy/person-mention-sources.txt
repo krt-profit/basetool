@@ -341,7 +341,12 @@ exempt-table|faction_reputation
 exempt-table|faction_reputation_ally
 exempt-table|faction_reputation_earned_scope
 exempt-table|faction_reputation_enemy
+exempt-table|faction_reputation_perk_list
 exempt-table|flyway_schema_history
+exempt-table|game_faction
+exempt-table|game_faction_ally
+exempt-table|game_faction_enemy
+exempt-table|game_faction_friendly_fire
 exempt-table|game_item
 exempt-table|game_item_default_mount
 exempt-table|game_item_price
@@ -376,6 +381,8 @@ exempt-table|poi
 exempt-table|refining_method
 exempt-table|reputation_context
 exempt-table|reputation_context_scope
+exempt-table|reputation_perk
+exempt-table|reputation_perk_list
 exempt-table|reputation_scope
 exempt-table|reputation_scope_standing
 exempt-table|reputation_standing

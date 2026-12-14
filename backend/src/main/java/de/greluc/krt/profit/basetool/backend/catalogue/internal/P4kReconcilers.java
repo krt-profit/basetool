@@ -63,7 +63,8 @@ class P4kReconcilers {
    * loadouts (REQ-P4K-040, REQ-P4K-041), the starmap tree and its UEX links when the catalogue
    * lists starmap objects (REQ-P4K-034, REQ-P4K-035), then the storage places against the
    * registrations when it states them completely (REQ-P4K-088), the shops with their item lists and
-   * terminal links when it lists shops (REQ-P4K-042…044), and the reputation records (REQ-P4K-089).
+   * terminal links when it lists shops (REQ-P4K-042…044), and the reputation records (REQ-P4K-089,
+   * REQ-P4K-090).
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts, which it does not hold in memory

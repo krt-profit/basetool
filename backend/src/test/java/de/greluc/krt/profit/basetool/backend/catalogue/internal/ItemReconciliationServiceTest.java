@@ -254,6 +254,7 @@ class ItemReconciliationServiceTest {
     assertThat(redirect.getValue().getId()).isEqualTo(twin.getId());
     assertThat(redirect.getValue().getUexItemId()).isEqualTo(92);
     verify(recipes).defaultMounts(twin.getId(), target.getId());
+    verify(recipes).perkRewards(twin.getId(), target.getId());
     verify(items).delete(twin);
     verify(reports)
         .logUexEvent(

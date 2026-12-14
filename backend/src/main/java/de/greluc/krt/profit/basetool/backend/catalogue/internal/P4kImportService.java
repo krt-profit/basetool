@@ -457,6 +457,9 @@ public class P4kImportService {
         report.counts(P4kKind.REPUTATION_SCOPE, completeness(head, P4kKind.REPUTATION_SCOPE)),
         report.counts(P4kKind.REPUTATION_CONTEXT, completeness(head, P4kKind.REPUTATION_CONTEXT)),
         report.counts(P4kKind.FACTION_REPUTATION, completeness(head, P4kKind.FACTION_REPUTATION)),
+        report.counts(
+            P4kKind.REPUTATION_PERK_LIST, completeness(head, P4kKind.REPUTATION_PERK_LIST)),
+        report.counts(P4kKind.GAME_FACTION, completeness(head, P4kKind.GAME_FACTION)),
         ingredientsResolved,
         context.getRunId(),
         Arrays.stream(P4kKind.values()).map(report::sweepResult).toList(),
@@ -519,7 +522,10 @@ public class P4kImportService {
                     + counts(Objects.requireNonNull(result.reputationStandings())),
                 "reputationScopes" + counts(Objects.requireNonNull(result.reputationScopes())),
                 "reputationContexts" + counts(Objects.requireNonNull(result.reputationContexts())),
-                "factionReputations" + counts(Objects.requireNonNull(result.factionReputations())))
+                "factionReputations" + counts(Objects.requireNonNull(result.factionReputations())),
+                "reputationPerkLists"
+                    + counts(Objects.requireNonNull(result.reputationPerkLists())),
+                "gameFactions" + counts(Objects.requireNonNull(result.gameFactions())))
             .collect(Collectors.joining(" ", "P4K catalogue import — ", ""))
         + "; ingredientsResolved="
         + result.ingredientsResolved()
@@ -559,6 +565,8 @@ public class P4kImportService {
         .with("reputationScopes", counts(Objects.requireNonNull(result.reputationScopes())))
         .with("reputationContexts", counts(Objects.requireNonNull(result.reputationContexts())))
         .with("factionReputations", counts(Objects.requireNonNull(result.factionReputations())))
+        .with("reputationPerkLists", counts(Objects.requireNonNull(result.reputationPerkLists())))
+        .with("gameFactions", counts(Objects.requireNonNull(result.gameFactions())))
         .with("ingredientsResolved", result.ingredientsResolved());
   }
 

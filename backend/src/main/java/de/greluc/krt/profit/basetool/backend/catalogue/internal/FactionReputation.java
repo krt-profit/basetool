@@ -46,8 +46,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * A faction reputation of the P4K catalogue ({@code factionReputations}): a faction as the game
- * rates a player's standing with it, with its context, its allies and enemies and its hostility and
- * alliance thresholds; keyed by its P4K GUID, no other source lists it (REQ-P4K-089).
+ * rates a player's standing with it, with its context, its allies and enemies, its hostility and
+ * alliance thresholds and its perk lists; keyed by its P4K GUID, no other source lists it
+ * (REQ-P4K-089, REQ-P4K-090).
  */
 @Entity
 @Table(name = "faction_reputation")
@@ -158,6 +159,18 @@ public class FactionReputation extends AbstractEntity<UUID> implements P4kKeyedR
   @OrderColumn(name = "position")
   @Column(name = "scope_id", nullable = false)
   private @NotNull List<UUID> earnedScopeIds = new ArrayList<>();
+
+  /**
+   * The {@link ReputationPerkList} ids the faction rewards from, in the catalogue's order; a list
+   * the catalogue does not list is left out.
+   */
+  @ElementCollection
+  @CollectionTable(
+      name = "faction_reputation_perk_list",
+      joinColumns = @JoinColumn(name = "faction_reputation_id"))
+  @OrderColumn(name = "position")
+  @Column(name = "perk_list_id", nullable = false)
+  private @NotNull List<UUID> perkListIds = new ArrayList<>();
 
   /** The last P4K match. */
   @Setter(onMethod_ = @__(@Override))

@@ -2977,7 +2977,7 @@ complete catalogue no longer lists (REQ-P4K-011), and the report names a row by 
 import opens no review case for these kinds and links no faction reputation to the UEX factions.
 
 The faction and scope descriptions, the faction background, icons and marker settings are not
-stored. The kinds count in the run's result, its report filter and the per-kind gauges
+stored; the factions and the perk lists follow in REQ-P4K-090. The kinds count in the run's result, its report filter and the per-kind gauges
 (`basetool_p4k_import_last_run_rows`, `basetool_p4k_catalogue_stamped_rows`). V499 creates the
 tables and adds the kinds to `p4k_import_run_kind`, `p4k_import_change` and `p4k_review_case`.
 
@@ -2999,6 +2999,53 @@ tables and adds the kinds to `p4k_import_run_kind`, `p4k_import_change` and `p4k
 `GameTextClassificationTest` · **Code:** `P4kReducedReputation`, `P4kReducedCatalogueReader`,
 `P4kReputationReconciler`, `P4kGuidRows`, `P4kSweepTarget` (V499) · **Decision:** ADR-0452 ·
 **Issues:** #3096, #3601
+
+### REQ-P4K-090 — the import keeps the game's factions and the perks of a faction reputation
+
+The import reads two more reduced datasets, each keyed by the record's P4K GUID:
+`definitions.factions` into `game_faction` (the display name, the faction type, the reaction to a
+stranger, whether the faction may arrest a player, acts on trespass in lawful space and on a
+player's crime status and whether its members have no legal rights, the faction reputation that
+rates a player's standing with it, the allies and enemies in `game_faction_ally` and
+`game_faction_enemy` and the friendly-fire overrides in `game_faction_friendly_fire`) and
+`definitions.reputationPerks` into `reputation_perk_list` with its perks in `reputation_perk` (the
+scope and the standing a perk is earned at, the perk's type and own name, its display name and
+description and the item it rewards). A faction reputation's perk lists
+(`perkReputationRewardList`) go into `faction_reputation_perk_list`. A list keeps the catalogue's
+order; a perk entry without a perk is left out.
+
+The faction type (`Lawful`, `Unlawful`, `PrivateSecurity`, `LawEnforcement`) and the reaction
+(`Friendly`, `Neutral`, `Hostile`) are closed sets (REQ-P4K-003): a value the Basetool does not
+know is stored as none and reported as `UNKNOWN_VALUE`. A faction's display name is a public name
+of the game, like an item's; a perk's display name and description are game texts (REQ-P4K-033)
+and are written as the game states them, placeholder texts included.
+
+Matching, mirroring, links and the sweep work as for the records of REQ-P4K-089: the perk lists
+are written after the scopes and the standings and before the faction reputations, the factions
+last; a link to a record the catalogue does not list, a reward item included, is left out, and an
+item merge moves a perk's reward onto the surviving item. A
+changed perk list or friendly-fire list is one `CHANGED` row logged by its length. The import opens
+no review case for these kinds. The faction description is not stored. The kinds count in the
+run's result, its report filter and the per-kind gauges. V501 creates the tables and adds the kinds
+to `p4k_import_run_kind`, `p4k_import_change` and `p4k_review_case`.
+
+**Acceptance**
+
+- [x] An APPLY of the LIVE fixture creates the factions it lists with their type, reaction, flags,
+  faction reputation, enemies and friendly-fire overrides, leaving out an ally it does not list.
+- [x] An APPLY creates the perk lists with their perks in order and leaves out an entry without a
+  perk; a perk links its scope, standing and reward item, and a faction reputation its perk lists,
+  where the catalogue lists them.
+- [x] A second APPLY of the same catalogue matches every row and changes none.
+- [x] A changed reaction is one `CHANGED` row, which the preview reports alike.
+- [x] An unknown faction type is stored as none and reported as `UNKNOWN_VALUE`.
+- [x] A complete catalogue that no longer lists a faction or a perk list stamps its row.
+- [x] An item merge moves a perk's reward onto the surviving item.
+
+**Enforced by:** `P4kGameFactionImportTest`, `GameTextClassificationTest`,
+`P4kEnumCheckConstraintTest` · **Code:** `P4kReducedGameFactions`, `P4kReducedPerkLists`,
+`P4kGameFactionReconciler`, `P4kPerkListReconciler`, `P4kReputationReconciler`, `P4kSweepTarget`
+(V501), `CatalogueItemReassignmentRepository` · **Decision:** ADR-0452 · **Issues:** #3096, #3601
 
 ### REQ-P4K-035 — the UEX locations link to the starmap tree; ambiguity goes to review, manual links win
 

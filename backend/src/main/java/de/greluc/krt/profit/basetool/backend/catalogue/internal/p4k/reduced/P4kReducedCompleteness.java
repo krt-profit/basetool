@@ -94,6 +94,11 @@ final class P4kReducedCompleteness {
           Map.entry(
               P4kKind.FACTION_REPUTATION.getCatalogueField(),
               Set.of(P4kReducedReputation.FACTIONS)),
+          Map.entry(
+              P4kKind.REPUTATION_PERK_LIST.getCatalogueField(),
+              Set.of(P4kReducedPerkLists.PERK_LISTS)),
+          Map.entry(
+              P4kKind.GAME_FACTION.getCatalogueField(), Set.of(P4kReducedGameFactions.FACTIONS)),
           Map.entry(P4kCatalogue.PAINTS, Set.of(P4kReducedListings.PAINTS)),
           Map.entry(P4kCatalogue.RESOURCE_TYPES, Set.of(P4kReducedResources.TYPES)),
           Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
