@@ -24,7 +24,7 @@ The baseline freezes **module coupling only**. A security or structural rule is 
 assigns every top-level backend production type to exactly one module. It is line-oriented:
 
 - `base <package>` names the root package;
-- `module <name> <rank>` declares a module and its rank — 29 modules, among them the
+- `module <name> <rank>` declares a module and its rank — 30 modules, among them the
   transitional `privacy` (rank 13), which exists only until the GDPR classes are dissolved into
   identity-owned SPIs (plan §7.6);
 - `allow <from> <to>` permits one dependency between two modules of the same rank;
@@ -48,7 +48,7 @@ exists, a `package` rule assigns its tree (for example `audit`, `kernel`, `orgun
 
 - [x] The map parses: one `base`, every module declared once with a non-negative rank, every rule
       names a declared module, at most one `class` rule per class, every `name` pattern compiles.
-- [x] Every backend source type belongs to exactly one module, and each of the 29 modules owns at
+- [x] Every backend source type belongs to exactly one module, and each of the 30 modules owns at
       least one type. The [evidence appendix](../archive/modularisation/evidence.md#target-modules-and-ranks)
       records the initial classification.
 
@@ -249,7 +249,7 @@ A module without an `api` package keeps all its types in its base package, which
 interface: `kernel` today. A module that publishes nothing keeps every type below its base
 package and outside an `api` package, so it exposes no type at all; no declaration allows it,
 and Spring Modulith reports any module that reaches into it: `dashboard`, `leadership`,
-`navigation` and `personalinventory` today, which no other module uses. Such a leaf
+`navigation`, `personalinventory` and `reputation` today, which no other module uses. Such a leaf
 module is laid out in `internal` and `web` only and consumes the `api` of other modules alone;
 `navigation` is leaf by design, since the frontend reaches it over REST. For a module that
 keeps its types in the base package, its dependents allow it by bare name (`"kernel"`, not
@@ -259,8 +259,8 @@ annotation's default is Spring Modulith's "everything allowed" sentinel, not an 
 
 Declared on `main`: `admin`, `app`, `audit`, `bank`, `blueprint`, `catalogue`, `dashboard`,
 `exchange`, `hangar`, `identity`, `inventory`, `joborder`, `kernel`, `leadership`, `livesync`, `materialexchange`,
-`mission`, `navigation`, `notification`, `operation`, `orgunit`, `personalinventory`,
-`platform`, `privacy`, `purchasing`, `refinery`, `scope`, `supply` (floor 28). `mission` publishes `mission.api.MissionCommands`, its first
+`mission`, `navigation`, `notification`, `operation`, `orgunit`, `patchchange`, `personalinventory`,
+`platform`, `privacy`, `purchasing`, `refinery`, `reputation`, `scope`, `supply` (floor 30). `mission` publishes `mission.api.MissionCommands`, its first
 command (`detachFromOperation`, plan §5.3). `bank.api` carries `BankAmounts` and `BankBookingRequestType`, which its
 events and its conflict exception expose, and the bank access policy (ADR-0352): `BankAccessPolicy`,
 `BankActor`, `BankActors` and the decision types `BankAccountAccess`, `BankAccountRight`,
@@ -294,7 +294,7 @@ wire records sit in `exchange.internal.dto`.
 **Acceptance**
 
 - [x] The module packages found in the compiled backend equal `ModularityTest.DECLARED_MODULES`,
-      which equals the detected Modulith modules, with a floor of 29.
+      which equals the detected Modulith modules, with a floor of 30.
 - [x] Each declared module's only named interface is `api`, and it contains every top-level type
       of the module's `api` package tree and nothing outside it — except `kernel`, whose types all
       lie in its base package, and a module that publishes nothing, which has no named interface

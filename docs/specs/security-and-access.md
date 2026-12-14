@@ -2441,6 +2441,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/audit/**` | **new** — who did what, by actor |
 | `/api/v1/supply/**`, `/api/v1/purchasing/**` | the needs' purchase fields, donors, deals, partners and the delegates' limits |
 | `/api/v1/patch-changes/**` | the administration of patch changes (REQ-PATCH-008): the history with the triggering admins' names |
+| `/api/v1/reputation/**` | a member's own faction standings and an admin's view of a member's (REQ-REP-002, REQ-REP-003) |
 | `/api/v1/announcements/**` (the public banner `/api/v1/announcements/current` excepted, the admin read `/api/v1/announcements/current/admin` included) | the read marker is the caller's own state; the admin read is an administration tree |
 | `/api/v1/connected-apps/**` | **new** — the member's installations and their activity |
 | `/api/v1/exchange/**` | **new** — the acting member's stock, ships, blueprints and installation |
