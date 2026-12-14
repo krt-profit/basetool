@@ -116,6 +116,10 @@ public class PatchChange extends AbstractEntity<UUID> {
   @Column(name = "home_location_prompt", nullable = false, updatable = false)
   private boolean homeLocationPrompt;
 
+  /** Whether the faction standings stored before the live time are cleared (REQ-PATCH-019). */
+  @Column(name = "reset_reputation", nullable = false, updatable = false)
+  private boolean resetReputation;
+
   /**
    * When an admin ended the home-location phase early, or {@code null}; written only by {@link
    * PatchChangeRepository#endPhase}, so a label correction never touches it (REQ-PATCH-024).
@@ -172,6 +176,7 @@ public class PatchChange extends AbstractEntity<UUID> {
     this.cancelRefineryOrders = options.cancelRefineryOrders();
     this.currencyWipe = options.currencyWipe();
     this.homeLocationPrompt = options.homeLocationPrompt();
+    this.resetReputation = options.resetReputation();
   }
 
   /**
@@ -192,7 +197,12 @@ public class PatchChange extends AbstractEntity<UUID> {
    */
   public @NotNull PatchChangeOptions options() {
     return new PatchChangeOptions(
-        wipeGroups, wipeExceptions, cancelRefineryOrders, currencyWipe, homeLocationPrompt);
+        wipeGroups,
+        wipeExceptions,
+        cancelRefineryOrders,
+        currencyWipe,
+        homeLocationPrompt,
+        resetReputation);
   }
 
   /**

@@ -249,7 +249,7 @@ A module without an `api` package keeps all its types in its base package, which
 interface: `kernel` today. A module that publishes nothing keeps every type below its base
 package and outside an `api` package, so it exposes no type at all; no declaration allows it,
 and Spring Modulith reports any module that reaches into it: `dashboard`, `leadership`,
-`navigation`, `personalinventory` and `reputation` today, which no other module uses. Such a leaf
+`navigation` and `personalinventory` today, which no other module uses. Such a leaf
 module is laid out in `internal` and `web` only and consumes the `api` of other modules alone;
 `navigation` is leaf by design, since the frontend reaches it over REST. For a module that
 keeps its types in the base package, its dependents allow it by bare name (`"kernel"`, not

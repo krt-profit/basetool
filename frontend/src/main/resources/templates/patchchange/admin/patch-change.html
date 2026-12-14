@@ -34,7 +34,7 @@
                                    th:with="preset=${form.presetFor(kind)}" th:data-testid="|pc-kind-${kind}|">
                                 <input type="radio" name="kind" th:value="${kind}" th:checked="${kind == defaultKind}"
                                        th:data-wipe-groups="${preset != null} ? ${#strings.setJoin(preset.wipeGroups(), ' ')} : ''"
-                                       th:attr="data-cancel-refinery-orders=${preset != null and preset.cancelRefineryOrders()},data-currency-wipe=${preset != null and preset.currencyWipe()},data-home-location-prompt=${preset != null and preset.homeLocationPrompt()}">
+                                       th:attr="data-cancel-refinery-orders=${preset != null and preset.cancelRefineryOrders()},data-currency-wipe=${preset != null and preset.currencyWipe()},data-home-location-prompt=${preset != null and preset.homeLocationPrompt()},data-reset-reputation=${preset != null and preset.resetReputation()}">
                                 <span th:text="#{|admin.patchChange.kind.${kind}|}">LTP-Rebuild</span>
                             </label>
                         </div>
@@ -153,6 +153,11 @@
                         <span th:text="#{admin.patchChange.option.cancelRefineryOrders}">Laufende Raffinerieauftr&auml;ge beenden (vor der Live-Zeit begonnen)</span>
                     </label>
                     <label class="krt-switch">
+                        <input type="checkbox" role="switch" name="resetReputation" data-testid="pc-option-reputation"
+                               th:checked="${defaults != null and defaults.resetReputation()}">
+                        <span th:text="#{admin.patchChange.option.resetReputation}">Fraktionsruf zur&uuml;cksetzen (vor der Live-Zeit gespeichert)</span>
+                    </label>
+                    <label class="krt-switch">
                         <input type="checkbox" role="switch" name="currencyWipe" data-testid="pc-option-currency"
                                th:checked="${defaults != null and defaults.currencyWipe()}">
                         <span th:text="#{admin.patchChange.option.currencyWipe}">W&auml;hrungs-Wipe: Bank-Reset und aUEC-Auftr&auml;ge</span>
@@ -261,6 +266,8 @@
                                           th:text="#{admin.patchChange.exceptions.chip(${entryName}, ${modeLabel})}">Quantanium: behalten</span>
                                     <span th:if="${p.options().cancelRefineryOrders()}" class="chip"
                                           th:text="#{admin.patchChange.chip.cancelRefineryOrders}">Raffinerie beendet</span>
+                                    <span th:if="${p.options().resetReputation()}" class="chip"
+                                          th:text="#{admin.patchChange.chip.resetReputation}">Ruf zur&uuml;ckgesetzt</span>
                                     <span th:if="${p.options().currencyWipe()}" class="chip chip--danger"
                                           th:text="#{admin.patchChange.chip.currencyWipe}">W&auml;hrungs-Wipe</span>
                                     <span th:if="${p.options().homeLocationPrompt()}" class="chip"

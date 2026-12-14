@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.reputation.internal;
 
-import static de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationUnitRoomFrames.UNITS_ROOM;
-import static de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationUnitRoomFrames.atCommit;
+import static de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationRoomFrames.UNITS_ROOM;
+import static de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationRoomFrames.atCommit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;

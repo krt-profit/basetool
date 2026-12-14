@@ -38,6 +38,11 @@ public enum ReputationAuditEventType implements AuditEventType {
    * user is the member, the details carry the new value.
    */
   REPUTATION_SHARING_CHANGED,
+  /**
+   * A patch change cleared every standing stored before its live time (REQ-PATCH-019); the subject
+   * is the patch change with its label, the details carry the counts and the patch change's id.
+   */
+  REPUTATION_STANDINGS_RESET_BY_PATCH,
   /** The reputation audit log was exported (REQ-AUDIT-003). */
   REPUTATION_AUDIT_EXPORTED,
   /** The reputation audit log was purged (REQ-AUDIT-004). */

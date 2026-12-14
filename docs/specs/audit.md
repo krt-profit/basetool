@@ -842,7 +842,9 @@ The coverage list holds the **Patchwechsel** area
   - **Hangar** — `HANGAR_SHIPS_WIPED_BY_PATCH` (`ships`, `owners`, `detachedUnits`, `patchChange`);
   - **Bedarf & Spenden** — `DONATIONS_WITHDRAWN_BY_PATCH` (`withdrawn`, `patchChange`);
   - **Materialbörse** — `MARKET_OFFERS_ENDED_BY_PATCH` (`offers`, `patchChange`);
-  - **Aufträge** — `JOB_ORDERS_STOCK_WIPED_BY_PATCH` (`jobOrders`, `patchChange`).
+  - **Aufträge** — `JOB_ORDERS_STOCK_WIPED_BY_PATCH` (`jobOrders`, `patchChange`);
+  - **Ruf** — `REPUTATION_STANDINGS_RESET_BY_PATCH` (`cleared`, `members`, `patchChange`) of the
+    reputation reset ([REQ-PATCH-019](patch-change.md#req-patch-019--the-reputation-reset-clears-the-standings-stored-before-the-live-time)).
   Each has the patch change as its subject, labelled by its patch label; single rows, ships, offers
   and pledges are not audited one by one.
 
@@ -868,9 +870,11 @@ The coverage list holds the **Ruf** area
   `scope`, `standing` and, on a set, `previous`, all catalogue row ids);
   `REPUTATION_SHARING_CHANGED` when a member switches the Kartell-wide sharing on or off
   ([REQ-REP-008](member-reputation.md#req-rep-008--kartell-wide-sharing); no subject, target the
-  member, details `enabled`); `REPUTATION_AUDIT_EXPORTED` and `REPUTATION_AUDIT_PURGED` as every
-  area records its export and purge. Storing the standing or the sharing already stored records
-  nothing.
+  member, details `enabled`); `REPUTATION_STANDINGS_RESET_BY_PATCH` once per patch change whose
+  reputation reset runs (subject the patch change, labelled by its patch label; no target;
+  details `cleared`, `members`, `patchChange`, REQ-PATCH-019); `REPUTATION_AUDIT_EXPORTED` and
+  `REPUTATION_AUDIT_PURGED` as every area records its export and purge. Storing the standing or
+  the sharing already stored records nothing.
 
 The types are offered by the viewer's per-area event-type list and labelled in DE/EN
 (`admin.audit.domain.REPUTATION`, `admin.audit.event.*`, `pdf.audit.title.REPUTATION`); both
@@ -880,7 +884,9 @@ exhaustive domain switches carry the case. The area is exempt from `AuditDomainS
 
 - [x] A change records one `REPUTATION_STANDING_SET`, a clear one `REPUTATION_STANDING_CLEARED`,
   each with the member as target (`MemberReputationServiceTest`); a sharing change records one
-  `REPUTATION_SHARING_CHANGED` (`MemberReputationSharingsTest`).
+  `REPUTATION_SHARING_CHANGED` (`MemberReputationSharingsTest`); a patch change's reset records
+  one `REPUTATION_STANDINGS_RESET_BY_PATCH` and no per-standing event
+  (`ReputationPatchResetServiceTest`, `PatchChangeTriggerIntegrationTest`).
 
 ### REQ-AUDIT-002 — Unified admin audit viewer
 

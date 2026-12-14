@@ -104,7 +104,7 @@ class PatchChangeCurrencyWipeIntegrationTest {
   private static final String MONEY = "/api/v1/orders/{id}/money";
   private static final String FEE_RATE = "operation.transfer_fee_rate";
   private static final PatchChangeOptions CURRENCY_WIPE =
-      new PatchChangeOptions(Set.of(), false, true, false);
+      new PatchChangeOptions(Set.of(), false, true, false, false);
 
   @Autowired private WebApplicationContext context;
   @Autowired private PatchChangeTrigger trigger;
@@ -373,7 +373,7 @@ class PatchChangeCurrencyWipeIntegrationTest {
                 LABEL,
                 PatchKind.FULL_WIPE,
                 LIVE_AT,
-                new PatchChangeOptions(Set.of(), false, false, false),
+                new PatchChangeOptions(Set.of(), false, false, false, false),
                 LABEL));
 
     assertThat(recorded.counts()).isEmpty();

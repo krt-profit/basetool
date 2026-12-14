@@ -64,7 +64,7 @@ public class PatchChangeExportSections implements PersonalDataExportSection {
                     + " administrator, kept as evidence of an act on every org unit's data.",
                 """
                 SELECT label, kind, live_at, triggered_at, phase_ended_at, cancel_refinery_orders,
-                       currency_wipe, home_location_prompt,
+                       currency_wipe, home_location_prompt, reset_reputation,
                        triggered_by IS NOT DISTINCT FROM :userId AS triggered_by_member,
                        phase_ended_by IS NOT DISTINCT FROM :userId AS phase_ended_by_member
                 FROM patch_change
