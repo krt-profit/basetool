@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
@@ -958,7 +959,8 @@ class P4kPledgeReconcilerIntegrationTest {
         List.of(),
         List.of(),
         List.of(),
-        P4kCraftingReferences.of(List.of(), List.of(), null));
+        P4kCraftingReferences.of(List.of(), List.of(), null),
+        P4kReputationCatalogue.EMPTY);
   }
 
   @NotNull

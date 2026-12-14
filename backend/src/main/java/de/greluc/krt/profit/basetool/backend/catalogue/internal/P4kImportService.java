@@ -441,6 +441,10 @@ public class P4kImportService {
         report.counts(P4kKind.RESOURCE_GROUP, completeness(head, P4kKind.RESOURCE_GROUP)),
         report.counts(P4kKind.BLUEPRINT_CATEGORY, completeness(head, P4kKind.BLUEPRINT_CATEGORY)),
         report.counts(P4kKind.SHIP_PLEDGE, completeness(head, P4kKind.SHIP_PLEDGE)),
+        report.counts(P4kKind.REPUTATION_STANDING, completeness(head, P4kKind.REPUTATION_STANDING)),
+        report.counts(P4kKind.REPUTATION_SCOPE, completeness(head, P4kKind.REPUTATION_SCOPE)),
+        report.counts(P4kKind.REPUTATION_CONTEXT, completeness(head, P4kKind.REPUTATION_CONTEXT)),
+        report.counts(P4kKind.FACTION_REPUTATION, completeness(head, P4kKind.FACTION_REPUTATION)),
         ingredientsResolved,
         context.getRunId(),
         Arrays.stream(P4kKind.values()).map(report::sweepResult).toList(),
@@ -498,7 +502,12 @@ public class P4kImportService {
                 "shops" + counts(Objects.requireNonNull(result.shops())),
                 "resourceGroups" + counts(result.resourceGroups()),
                 "blueprintCategories"
-                    + counts(Objects.requireNonNull(result.blueprintCategories())))
+                    + counts(Objects.requireNonNull(result.blueprintCategories())),
+                "reputationStandings"
+                    + counts(Objects.requireNonNull(result.reputationStandings())),
+                "reputationScopes" + counts(Objects.requireNonNull(result.reputationScopes())),
+                "reputationContexts" + counts(Objects.requireNonNull(result.reputationContexts())),
+                "factionReputations" + counts(Objects.requireNonNull(result.factionReputations())))
             .collect(Collectors.joining(" ", "P4K catalogue import — ", ""))
         + "; ingredientsResolved="
         + result.ingredientsResolved()
@@ -534,6 +543,10 @@ public class P4kImportService {
         .with("shops", counts(Objects.requireNonNull(result.shops())))
         .with("resourceGroups", counts(result.resourceGroups()))
         .with("blueprintCategories", counts(Objects.requireNonNull(result.blueprintCategories())))
+        .with("reputationStandings", counts(Objects.requireNonNull(result.reputationStandings())))
+        .with("reputationScopes", counts(Objects.requireNonNull(result.reputationScopes())))
+        .with("reputationContexts", counts(Objects.requireNonNull(result.reputationContexts())))
+        .with("factionReputations", counts(Objects.requireNonNull(result.factionReputations())))
         .with("ingredientsResolved", result.ingredientsResolved());
   }
 

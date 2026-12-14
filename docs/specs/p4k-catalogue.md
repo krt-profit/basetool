@@ -118,7 +118,9 @@ reader holds (everything but the streamed loadouts and the skipped datasets) may
 The reader counts them after every row, so a preview or APPLY never holds more than that plus one
 row. The reduced LIVE export of p4kx 0.5.2 (change 13220821, 555 MB decompressed) spells every
 value out as a sourced cell: its held datasets span 160 to 192 MB of JSON, of which the reader
-keeps only the fields it maps, about 30 MB of heap; its loadouts stream and do not count. Its head fields `source`, `exportHealth`
+keeps only the fields it maps, about 30 MB of heap; its loadouts stream and do not count. Of
+`projections.contracts` (42.6 MB) the reader reads and counts only each row's reputation gains
+and release flags, 3.0 MB (REQ-P4K-089). Its head fields `source`, `exportHealth`
 and each `completeness` row are bound to the fields the gate and the completeness read; everything
 else in them is skipped unread, and only the rows of datasets a kind is built from are kept.
 A fourth limit bounds one loadout of the reduced catalogue: an APPLY builds each streamed loadout
@@ -2939,6 +2941,62 @@ path. V494 adds the reason to `p4k_review_case`; the open cases count in
 `LocationService`, `P4kReviewService`, `P4kStarmapReviewActions` (V494) · **ADR:**
 [ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md)
 amendment 1 · **Issues:** #4020
+
+### REQ-P4K-089 — the import keeps the game's reputation ladders and faction reputations
+
+The import reads the reduced catalogue's reputation datasets into four tables, each keyed by the
+record's P4K GUID: `definitions.reputationStandings` into `reputation_standing` (the record name,
+the display name, the perk text, the minimum reputation, whether the standing is gated, the drift
+per period and the period in hours), `definitions.reputationScopes` into `reputation_scope` (the
+scope key, the display name, the starting reputation, the ceiling and the ladder of standings,
+lowest first, in `reputation_scope_standing`), `definitions.reputationContexts` into
+`reputation_context` (the sort scope, the primary scope and the scopes the context shows, in
+`reputation_context_scope`) and `definitions.factionReputations` into `faction_reputation` (the
+record name, the display name, lawful, NPC, the context, the hostility and alliance thresholds as a
+source type, a scope and a standing, and the allies and enemies in `faction_reputation_ally` and
+`faction_reputation_enemy`). A list keeps the catalogue's order.
+
+From `projections.contracts` the import keeps, for each faction reputation, the scopes a released
+contract grants its reputation in, in GUID order, in `faction_reputation_earned_scope`. A contract
+is released when none of `notForRelease`, `workInProgress`, `handlerNotForRelease` and
+`handlerWorkInProgress` is set. The game ranks some factions in scopes their context does not name
+(the United Wayfarers Club and Rayari in `FactionReputation`), so these scopes complete the ones
+the context shows. The reader keeps only those fields of a contract (REQ-P4K-002). The earned
+scopes count as stated only while the contracts are complete (completeness key `earnedScopes`);
+otherwise a faction keeps its stored ones.
+
+No other source lists these records, so every record with a GUID and a class name is matched by its
+GUID or added, and one without is `UNMATCHED`. The P4K's values are mirrored onto the row. The
+display names and the perk text are game texts (REQ-P4K-033); a text the game does not localise
+keeps the stored one. The standings are written first, then the scopes, the contexts and the faction
+reputations; a link to a record the catalogue does not list is left out. A changed link is a
+`CHANGED` row named by the GUID it points at, a changed list by its length. The sweep stamps a row a
+complete catalogue no longer lists (REQ-P4K-011), and the report names a row by its class name. The
+import opens no review case for these kinds and links no faction reputation to the UEX factions.
+
+The faction and scope descriptions, the faction background, icons and marker settings are not
+stored. The kinds count in the run's result, its report filter and the per-kind gauges
+(`basetool_p4k_import_last_run_rows`, `basetool_p4k_catalogue_stamped_rows`). V499 creates the
+tables and adds the kinds to `p4k_import_run_kind`, `p4k_import_change` and `p4k_review_case`.
+
+**Acceptance**
+
+- [x] An APPLY of the LIVE fixture creates the standings, scopes, contexts and faction reputations
+  it lists, with each scope's ladder in order and each faction's context, thresholds, allies and
+  enemies.
+- [x] A second APPLY of the same catalogue matches every row and changes none.
+- [x] A ladder that gains a standing is one `CHANGED` row; a link to an unlisted record is left out.
+- [x] A preview reports what the APPLY writes and writes nothing.
+- [x] A complete catalogue that no longer lists a faction reputation stamps its row.
+- [x] A faction reputation keeps the scopes its released contracts grant; a contract not for
+  release grants none, and partial contracts keep the stored scopes.
+- [x] Of a contract, only the kept fields count against the held limit, and a skipped field is
+  not built.
+
+**Enforced by:** `P4kReputationImportTest`, `P4kReducedCatalogueReaderTest`,
+`GameTextClassificationTest` · **Code:** `P4kReducedReputation`, `P4kReducedCatalogueReader`,
+`P4kReputationReconciler`, `P4kGuidRows`, `P4kSweepTarget` (V499) · **Decision:** ADR-0452 ·
+**Issues:** #3096, #3601
 
 ### REQ-P4K-035 — the UEX locations link to the starmap tree; ambiguity goes to review, manual links win
 

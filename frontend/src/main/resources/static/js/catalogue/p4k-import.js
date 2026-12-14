@@ -420,6 +420,10 @@ function createdTotal(result) {
         result.resourceGroups,
         result.blueprintCategories,
         result.shipPledges,
+        result.reputationStandings,
+        result.reputationScopes,
+        result.reputationContexts,
+        result.factionReputations,
     ];
     let sum = 0;
     blocks.forEach((c) => {
@@ -622,6 +626,22 @@ function renderResult(result) {
         [
             krtI18nText(i18n().rowShipPledges, 'krtP4kImportI18n.rowShipPledges'),
             result.shipPledges || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowReputationStandings, 'krtP4kImportI18n.rowReputationStandings'),
+            result.reputationStandings || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowReputationScopes, 'krtP4kImportI18n.rowReputationScopes'),
+            result.reputationScopes || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowReputationContexts, 'krtP4kImportI18n.rowReputationContexts'),
+            result.reputationContexts || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowFactionReputations, 'krtP4kImportI18n.rowFactionReputations'),
+            result.factionReputations || undefined,
         ],
     ];
     const body = $('krt-p4k-rows');
