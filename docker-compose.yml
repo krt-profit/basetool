@@ -21,7 +21,7 @@ x-internal-ca: &internal-ca ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/ca.crt:/run
 x-server-ca: &server-ca ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/ca.crt:/run/secrets/tls/ca.crt:ro
 
 x-db-backend: &db-backend-template
-  image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+  image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
   restart: unless-stopped
   logging: *default-logging
   security_opt:
@@ -70,7 +70,7 @@ x-db-backend: &db-backend-template
         pids: 512
 
 x-db-keycloak: &db-keycloak-template
-  image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+  image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
   restart: unless-stopped
   logging: *default-logging
   security_opt:
@@ -298,7 +298,7 @@ x-backend-migrate: &backend-migrate-template
     - /app/logs:mode=1777
 
 x-redis: &redis-template
-  image: redis:8-alpine@sha256:87c61606a75b9881ae72965b6c1e3a6d676294877cad108035812c34b06b7434
+  image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
   command: redis-server --save "60 1" --appendonly yes --appendfsync everysec --maxmemory 768mb --maxmemory-policy noeviction --notify-keyspace-events Egx --loglevel notice --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env}
   restart: unless-stopped
   logging: *default-logging
@@ -924,7 +924,7 @@ services:
 
   acme:
     profiles: ["prod"]
-    image: goacme/lego:v5.10.0@sha256:433f118def4a00a75abe7737ae28e26f03e5250ae14a5f5195b471371c0eaef2
+    image: goacme/lego:v5.10.2@sha256:d8c8e7e1aa065077f9f8dedbf205219c637d29b727de25baf907eb2d112040f4
     container_name: acme
     restart: unless-stopped
     logging: *default-logging
