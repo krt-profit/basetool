@@ -97,10 +97,24 @@ v0.35.1, blackbox-exporter v0.30.0, node-exporter v1.13.1, postgres-exporter v0.
 v0.77.0, actionlint 1.7.12, gitleaks 8.30.1, cosign v3.1.6, Redoc 3.3.0, the Ansible collections,
 the Python tools and every other action were already the newest stable release. The Compose
 ecosystem of Dependabot had reached its limit of five open pull requests, so Prometheus and
-redis_exporter came from the sweep, not from Dependabot. Not taken: plexus-xml 4 (the Maven 4
-line, see *Pinned to match another component*), PostgreSQL 19 (19.1 is not out) and the
-`mapstruct` betas. GitHub now hosts `ubuntu-26.04-arm`, so the arm64 hold's revisit condition is
-met; the label moves in #4058.
+redis_exporter came from the sweep, not from Dependabot. GitHub now hosts `ubuntu-26.04-arm`, so
+the arm64 hold's revisit condition was met; the label moved in #4058.
+
+Not taken:
+
+- **PostgreSQL 19.0 for `db-backend`.** The full backend suite ran on `postgres:19-alpine`
+  (13,086 tests); only the assertions that pin the major failed. postgres_exporter v0.21.1 scraped
+  19 as it scrapes 18, losing only the `pg_settings_*` series of the two removed settings, and
+  `pg_stat_statements`, `pg_trgm` and `btree_gist` installed. No incompatibility in the release
+  notes' migration section touches the stack. @greluc chose to wait for 19.1 all the same: the move
+  is a dump-and-restore release that holds back every later promotion until its window, and
+  Keycloak 26.8 lists PostgreSQL 18 as its newest, so `db-keycloak` stays on 18 in any case.
+- **plexus-xml 4.2.2.** The SBOMs and licensee reports of every module came out identical to
+  3.1.2, but plexus-xml 4 depends on Maven 4's XML modules, which exist only as `4.0.0-rc-7`; it
+  waits for Maven 4.0.0.
+- **Keycloak on Java 27.** Keycloak supports JDK 17, 21 and 25; the image stays on 25
+  ([ADR-0443](../adr/0443-keycloak-runs-on-an-image-of-our-own-on-the-java-25-lts.md)).
+- **`mapstruct` 1.7.0.** Betas only.
 
 | Entry | Refused proposals | Reason |
 |---|---|---|
