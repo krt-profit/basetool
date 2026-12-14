@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameplayP
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
@@ -71,7 +72,8 @@ final class ScmdbP4kRecords {
         List.of(),
         List.of(),
         List.of(),
-        P4kCraftingReferences.of(properties, List.of(), null));
+        P4kCraftingReferences.of(properties, List.of(), null),
+        P4kReputationCatalogue.EMPTY);
   }
 
   /**
@@ -144,14 +146,15 @@ final class ScmdbP4kRecords {
         guid,
         "BP_SYNTHETIC",
         "crafting/blueprints/bp_synthetic",
+        P4kValueOrigin.UNENCRYPTED,
         "BP_SYNTHETIC",
         new P4kLocalisedText("@bp_synthetic", nameEn, null, P4kValueOrigin.UNENCRYPTED),
-        null,
-        producedItemGuid,
-        60,
+        P4kSourced.absent(),
+        sourced(producedItemGuid),
+        sourced(60),
         null,
         tiers,
-        true,
+        sourced(true),
         null);
   }
 
@@ -166,7 +169,7 @@ final class ScmdbP4kRecords {
   static P4kBlueprintDto.Tier tier(
       @Nullable P4kBlueprintDto.CostLine mandatory,
       @Nullable List<P4kBlueprintDto.CostLine> optional) {
-    return new P4kBlueprintDto.Tier(60, mandatory, optional);
+    return new P4kBlueprintDto.Tier(sourced(60), mandatory, optional, P4kValueOrigin.UNENCRYPTED);
   }
 
   /**
