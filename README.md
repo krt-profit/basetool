@@ -30,7 +30,7 @@ runbook. Individual features, plans and decisions are **not** re-documented here
 | Accounts and privacy | Sign in through Keycloak, optionally via Discord. Members can export their data and request erasure. Administrators review requests, registrations and activity logs. | [Access](docs/specs/security-and-access.md), [audit](docs/specs/audit.md), [privacy records](docs/privacy/README.md) |
 | Connected applications | Approved clients such as VerseKit exchange data through the ingest gateway with each member's consent. Members review connections and can undo supported changes. The SC Extractor is archived. The installable web app serves mobile users. | [Exchange guide](docs/exchange/README.md), [client onboarding](docs/exchange/onboarding.md), [approved clients](docs/legal/approved-clients.md) |
 
-Basetool stores four application roles (`Admin`, `KRT Member`, `Bank Employee`, `Bank Management`). Unit memberships, leadership and account grants govern access within each feature. Administrative access also requires a second factor. See the [permission matrix](ROLES_AND_PERMISSIONS.md) and [feature specifications](docs/specs/INDEX.md).
+Basetool stores five application roles (`Admin`, `KRT Member`, `Bank Employee`, `Bank Management`, `Catalogue Curator`). Unit memberships, leadership and account grants govern access within each feature. Administrative access also requires a second factor. See the [permission matrix](ROLES_AND_PERMISSIONS.md) and [feature specifications](docs/specs/INDEX.md).
 
 ### High-level architecture
 

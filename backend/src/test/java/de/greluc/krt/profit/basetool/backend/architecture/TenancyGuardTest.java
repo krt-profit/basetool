@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.architecture.TenancyGuardRules.Scop
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankAccount;
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankBookingRequest;
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankTransaction;
+import de.greluc.krt.profit.basetool.backend.catalogue.web.MaterialController;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarAccessPolicy;
 import de.greluc.krt.profit.basetool.backend.hangar.web.HangarController;
@@ -475,7 +476,12 @@ class TenancyGuardTest {
               "the service method carries @missionAccessPolicy.canEditFinanceEntry"));
 
   /** Selected write handlers that write no tenant data, each with the reason. */
-  private static final Map<HandlerKey, String> NOT_TENANT_WRITES = Map.of();
+  private static final Map<HandlerKey, String> NOT_TENANT_WRITES =
+      Map.of(
+          new HandlerKey(MaterialController.class, "updateMaterial"),
+          "writes the global material row; only the admin-gated delete cascades into units",
+          new HandlerKey(MaterialController.class, "releaseP4kOverride"),
+          "writes the global material row; only the admin-gated delete cascades into units");
 
   /** The controllers the replaced simple-name whitelist covered; the marker rule must keep them. */
   private static final Set<Class<?>> LEGACY_WHITELIST =

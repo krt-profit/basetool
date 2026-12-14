@@ -12,6 +12,7 @@
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='admin.p4kimport', eyebrowKey='nav.admin.group.masterdata', titleText=#{admin.p4kImport.title},
         count=null, actions=null)}"></th:block>
 
+    <th:block sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
     <div id="krt-p4k-due" class="alert alert-warning" role="status" data-testid="p4k-import-due" hidden>
         <strong th:text="#{admin.p4kImport.due.title}">P4K-Import fällig</strong>
         <span id="krt-p4k-due-detail"></span>
@@ -172,6 +173,7 @@
             <span id="krt-p4k-runid" class="data-value data-value--mono"></span>
         </p>
     </section>
+    </th:block>
 
     <section id="krt-p4k-report" class="list-panel p4k-panel" hidden aria-labelledby="krt-p4k-report-title">
         <div class="toolbar p4k-list-toolbar">

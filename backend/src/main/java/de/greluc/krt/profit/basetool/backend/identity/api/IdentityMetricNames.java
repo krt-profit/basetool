@@ -140,7 +140,7 @@ public final class IdentityMetricNames {
    */
   public static final String USER_ROLE_CHANGES = "basetool.user.role.changes";
 
-  /** Tag: the role code of a role change, bounded by the four assignable roles. */
+  /** Tag: the role code of a role change, bounded by the five assignable roles. */
   public static final String TAG_ROLE = "role";
 
   /** Tag: whether a role was assigned or withdrawn, or which admin-OTP marker adjustment ran. */

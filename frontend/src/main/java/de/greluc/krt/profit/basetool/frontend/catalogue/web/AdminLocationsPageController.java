@@ -63,7 +63,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequestMapping("/admin/locations")
 @RequiredArgsConstructor
 @Slf4j
-@PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+@PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
 public class AdminLocationsPageController {
 
   /** The page path, also the base of the pagination links. */
@@ -146,7 +146,7 @@ public class AdminLocationsPageController {
    */
   @NotNull
   @PostMapping("/{id}/toggle-visibility")
-  @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public String toggleLocationVisibility(
       @PathVariable @NotNull UUID id,
       @RequestParam boolean hidden,
@@ -193,7 +193,7 @@ public class AdminLocationsPageController {
    */
   @NotNull
   @PostMapping("/{id}/toggle-home-location")
-  @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public String toggleHomeLocation(
       @PathVariable @NotNull UUID id,
       @RequestParam boolean homeLocation,
@@ -239,7 +239,7 @@ public class AdminLocationsPageController {
    */
   @ResponseBody
   @PostMapping(value = "/{id}/toggle-visibility", headers = "X-Requested-With=XMLHttpRequest")
-  @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public ResponseEntity<Object> toggleLocationVisibilityAjax(@PathVariable @NotNull UUID id) {
     return relay(
         log,
@@ -271,7 +271,7 @@ public class AdminLocationsPageController {
    */
   @ResponseBody
   @PostMapping(value = "/{id}/toggle-home-location", headers = "X-Requested-With=XMLHttpRequest")
-  @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public ResponseEntity<Object> toggleHomeLocationAjax(@PathVariable @NotNull UUID id) {
     return relay(
         log,

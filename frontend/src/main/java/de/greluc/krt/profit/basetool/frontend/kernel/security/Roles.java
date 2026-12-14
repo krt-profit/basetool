@@ -46,6 +46,16 @@ public final class Roles {
   public static final String LOGISTICIAN = "LOGISTICIAN";
   public static final String MISSION_MANAGER = "MISSION_MANAGER";
 
+  /** The catalogue curator role code (REQ-SEC-095). */
+  public static final String CATALOGUE_CURATOR = "CATALOGUE_CURATOR";
+
+  /** The catalogue upkeep permission, relayed verbatim as an authority without {@code ROLE_}. */
+  public static final String CATALOGUE_CORRECT = "CATALOGUE_CORRECT";
+
+  /** The catalogue upkeep gate: {@code CATALOGUE_CORRECT} or {@code ROLE_ADMIN} (REQ-SEC-095). */
+  public static final String CAN_CORRECT_CATALOGUE =
+      "hasAnyAuthority('" + CATALOGUE_CORRECT + "','" + ROLE_PREFIX + ADMIN + "')";
+
   /**
    * Returns the {@code ROLE_}-prefixed authority for a bare role code, the form relayed authorities
    * carry.

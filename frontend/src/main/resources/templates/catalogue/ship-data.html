@@ -75,7 +75,7 @@
                             <th th:text="#{ship.shiptype.name}">Name</th>
                             <th th:text="#{shipdata.loaners}">Loaner</th>
                             <th th:text="#{ship.shiptype.description}">Beschreibung</th>
-                            <th class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)" th:text="#{general.action}">Aktion</th>
+                            <th class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN) or hasAuthority(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).CATALOGUE_CORRECT)" th:text="#{general.action}">Aktion</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -83,7 +83,7 @@
                         <tr data-testid="ship-type-row" th:classappend="${st.hidden} ? 'is-hidden-entry' : ''">
                             <td>
                                 <div class="sd-type__name">
-                                    <button sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)"
+                                    <button sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN) or hasAuthority(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).CATALOGUE_CORRECT)"
                                             type="button" class="tree-chevron" aria-expanded="false"
                                             data-trigger="shipdata-concept-toggle" data-testid="ship-type-concept-toggle"
                                             th:attr="aria-controls=${conceptRowId},aria-label=#{shipdata.concept.toggle(${st.displayName(#locale)})},title=#{shipdata.concept.toggle(${st.displayName(#locale)})}"
@@ -99,7 +99,7 @@
                             </td>
                             <td th:replace="~{catalogue/fragments/ship-data-loaners :: cell(${loaners}, ${st.id})}">Loaner</td>
                             <td th:attr="data-label=#{ship.shiptype.description}" th:text="${st.displayDescription()}">Desc</td>
-                            <td class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
+                            <td class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN) or hasAuthority(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).CATALOGUE_CORRECT)">
                                 <form th:action="@{/ship-data/ship-types/{id}/visibility(id=${st.id})}" method="post"
                                       class="js-visibility-toggle m-0">
                                     <input type="hidden" name="hidden" th:value="${!st.hidden}">
@@ -107,7 +107,7 @@
                                 </form>
                             </td>
                         </tr>
-                        <tr sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)"
+                        <tr sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN) or hasAuthority(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).CATALOGUE_CORRECT)"
                             class="detail-row sd-concept" th:id="${conceptRowId}" hidden data-testid="ship-type-concept-row"
                             th:with="override=${st.conceptOverride != null ? st.conceptOverride : T(de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto).AUTOMATIC}">
                             <td colspan="4">
@@ -175,7 +175,7 @@
                         <tr>
                             <th th:text="#{ship.manufacturer.name}">Name</th>
                             <th th:text="#{ship.manufacturer.description}">Beschreibung</th>
-                            <th class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)" th:text="#{general.action}">Aktion</th>
+                            <th class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN) or hasAuthority(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).CATALOGUE_CORRECT)" th:text="#{general.action}">Aktion</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -187,7 +187,7 @@
                                       th:text="#{catalogue.hidden}">Ausgeblendet</span>
                             </td>
                             <td th:attr="data-label=#{ship.manufacturer.description}" th:text="${m.description}">Desc</td>
-                            <td class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
+                            <td class="cell-actions" sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN) or hasAuthority(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).CATALOGUE_CORRECT)">
                                 <form th:action="@{/ship-data/manufacturers/{id}/visibility(id=${m.id})}" method="post"
                                       class="js-visibility-toggle m-0">
                                     <input type="hidden" name="hidden" th:value="${!m.hidden}">

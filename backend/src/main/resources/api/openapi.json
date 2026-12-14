@@ -92335,7 +92335,7 @@
           "required" : true,
           "schema" : {
             "type" : "string",
-            "enum" : [ "ADMIN", "KRT_MEMBER", "BANK_EMPLOYEE", "BANK_MANAGEMENT" ]
+            "enum" : [ "ADMIN", "KRT_MEMBER", "BANK_EMPLOYEE", "BANK_MANAGEMENT", "CATALOGUE_CURATOR" ]
           }
         } ],
         "responses" : {
@@ -93306,7 +93306,7 @@
     },
     "/api/v1/users/{id}/roles" : {
       "get" : {
-        "description" : "The four assignable roles the user holds, limited to those the caller may assign, with the role-set counter a change echoes.",
+        "description" : "The five assignable roles the user holds, limited to those the caller may assign, with the role-set counter a change echoes.",
         "operationId" : "roleSet",
         "parameters" : [ {
           "in" : "path",
@@ -93444,7 +93444,7 @@
           "required" : true,
           "schema" : {
             "type" : "string",
-            "enum" : [ "ADMIN", "KRT_MEMBER", "BANK_EMPLOYEE", "BANK_MANAGEMENT" ]
+            "enum" : [ "ADMIN", "KRT_MEMBER", "BANK_EMPLOYEE", "BANK_MANAGEMENT", "CATALOGUE_CURATOR" ]
           }
         } ],
         "requestBody" : {
@@ -115311,14 +115311,14 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "ADMIN", "KRT_MEMBER", "BANK_EMPLOYEE", "BANK_MANAGEMENT" ]
+              "enum" : [ "ADMIN", "KRT_MEMBER", "BANK_EMPLOYEE", "BANK_MANAGEMENT", "CATALOGUE_CURATOR" ]
             }
           },
           "roles" : {
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "ADMIN", "KRT_MEMBER", "BANK_EMPLOYEE", "BANK_MANAGEMENT" ]
+              "enum" : [ "ADMIN", "KRT_MEMBER", "BANK_EMPLOYEE", "BANK_MANAGEMENT", "CATALOGUE_CURATOR" ]
             }
           },
           "userId" : {
