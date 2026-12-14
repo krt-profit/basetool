@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryAccessP
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryAggregationService;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryAllocationWriteDto;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryCatalog;
+import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemBatchCreateDto;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemBookOutDto;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemCreateDto;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemNoteUpdateRequest;
@@ -560,6 +561,35 @@ public class InventoryItemController {
   public InventoryItemDto createInventoryItem(
       @AuthenticationPrincipal Jwt jwt, @RequestBody @Valid InventoryItemCreateDto dto) {
     return inventoryItemService.createInventoryItem(dto, userService.getUserIdFromJwt(jwt));
+  }
+
+  /**
+   * Books several entries in one transaction (REQ-INV-073). Each entry is checked as {@link
+   * #createInventoryItem} checks one; a refused entry books none of them, and its problem names the
+   * entry's 1-based position in the extension property {@code entry}.
+   *
+   * @param jwt the caller's token
+   * @param dto the entries, one to {@link InventoryItemBatchCreateDto#MAX_ITEMS}
+   * @return the persisted DTOs in the order of the request
+   */
+  @PostMapping("/batch")
+  @PreAuthorize(INVENTORY_ACCESS)
+  @Operation(
+      summary = "Book several inventory entries at once",
+      description =
+          "Books every entry as the single create would, all in one transaction. A refused entry"
+              + " books none of them; its problem carries the refusal's own status and code plus"
+              + " the 1-based position of the entry in the property 'entry'.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Every entry booked"),
+    @ApiResponse(responseCode = "400", description = "An entry or the list is invalid"),
+    @ApiResponse(responseCode = "403", description = "Not allowed to book for that member"),
+    @ApiResponse(responseCode = "404", description = "An entry names an unknown reference"),
+    @ApiResponse(responseCode = "409", description = "An entry conflicts with the current state")
+  })
+  public List<InventoryItemDto> createInventoryItems(
+      @AuthenticationPrincipal Jwt jwt, @RequestBody @Valid InventoryItemBatchCreateDto dto) {
+    return inventoryItemService.createInventoryItems(dto, userService.getUserIdFromJwt(jwt));
   }
 
   /**
