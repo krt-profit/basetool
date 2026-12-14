@@ -51,6 +51,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -278,6 +279,34 @@ public class LocationService {
     location.setHidden(locationDto.hidden());
     location.setHomeLocation(locationDto.homeLocation());
     return locationRepository.save(location);
+  }
+
+  /**
+   * Hides every offered storage place on a starmap object, directly or through its city or space
+   * station, for a review case whose registration is gone (REQ-P4K-088): each leaves the pickers
+   * and gets its own {@code CATALOGUE_LOCATION_UPDATED} event, and the admin starmap page is told
+   * after the commit. Runs inside the caller's transaction.
+   *
+   * @param starmapObjectId the starmap object
+   * @return how many places it hid
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
+  public int hidePlacesOnStarmapObject(@NotNull UUID starmapObjectId) {
+    List<Location> places = locationRepository.findOfferedOnStarmapObject(starmapObjectId);
+    for (Location place : places) {
+      auditRecorder.record(
+          CatalogueAuditEventType.CATALOGUE_LOCATION_UPDATED,
+          place.getId(),
+          place.getName(),
+          null,
+          AuditChangedFields.create().compare("hidden", place.getHidden(), true).toDetails());
+      place.setHidden(true);
+    }
+    if (!places.isEmpty()) {
+      adminLiveSync.starmapChanged();
+    }
+    return places.size();
   }
 
   /**

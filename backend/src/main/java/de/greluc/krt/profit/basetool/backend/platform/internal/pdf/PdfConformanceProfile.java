@@ -21,40 +21,36 @@ package de.greluc.krt.profit.basetool.backend.platform.internal.pdf;
 
 import java.awt.color.ColorSpace;
 import java.awt.color.ICC_Profile;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.GregorianCalendar;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.openpdf.text.Document;
-import org.openpdf.text.pdf.PdfArray;
+import org.openpdf.text.pdf.PdfDate;
 import org.openpdf.text.pdf.PdfDictionary;
-import org.openpdf.text.pdf.PdfICCBased;
 import org.openpdf.text.pdf.PdfName;
-import org.openpdf.text.pdf.PdfString;
 import org.openpdf.text.pdf.PdfWriter;
 import org.openpdf.text.xml.xmp.DublinCoreSchema;
-import org.openpdf.text.xml.xmp.PdfSchema;
 import org.openpdf.text.xml.xmp.XmpArray;
 import org.openpdf.text.xml.xmp.XmpBasicSchema;
 import org.openpdf.text.xml.xmp.XmpSchema;
-import org.openpdf.text.xml.xmp.XmpWriter;
 
 /**
- * Writes the file-level part of every backend PDF: PDF/A-4 (ISO 19005-4:2020) on PDF 2.0 (ISO
- * 32000-2:2020) with XMP identification and metadata, an sRGB output intent, the document language
- * and a title the viewer shows (REQ-API-026, ADR-0409), and the declarations of PDF/UA-2 (ISO
- * 14289-2:2024) and both Well-Tagged PDF 1.0 conformance levels (REQ-API-029, ADR-0410).
+ * Writes the file-level part of every backend PDF through OpenPDF's PDF/A-4 (ISO 19005-4:2020) and
+ * PDF/UA-2 (ISO 14289-2:2024) modes on PDF 2.0 (REQ-API-026, REQ-API-029, ADR-0409, ADR-0410), and
+ * adds what the modes leave to the application: the generation instant as every date, the sRGB
+ * output intent, {@code dc:language}, {@code xmp:MetadataDate} and the declarations of both
+ * Well-Tagged PDF 1.0 conformance levels.
  *
- * <p>OpenPDF always writes a trailer {@code Info} dictionary, which PDF/A-4 6.1.3 admits only
- * beside a catalog {@code PieceInfo} and with nothing but {@code ModDate}; the profile therefore
- * records the generation instant as this application's page-piece data (ISO 32000-2 14.5) and
- * reduces {@code Info} to that date.
+ * <p>In PDF/A-4 mode OpenPDF writes no {@code Info} dictionary and builds the XMP packet from the
+ * document properties; in PDF/UA-2 mode it tags the document, has the viewer show the title and
+ * refuses to close a file without a title or a language.
  */
 public final class PdfConformanceProfile {
 
@@ -71,21 +67,16 @@ public final class PdfConformanceProfile {
   /** PDF Declaration of the WTPDF 1.0 conformance level for reuse (WTPDF 6.1.2). */
   public static final String WTPDF_REUSE = "http://pdfa.org/declarations/wtpdf#reuse1.0";
 
-  /** Namespace of the PDF/A identification schema (ISO 19005-4 6.7.3). */
-  private static final String PDFAID_XMLNS = "xmlns:pdfaid=\"http://www.aiim.org/pdfa/ns/id/\"";
-
-  /** Namespace of the PDF/UA identification schema (ISO 14289-2 Table 1). */
-  private static final String PDFUAID_XMLNS = "xmlns:pdfuaid=\"http://www.aiim.org/pdfua/ns/id/\"";
+  /** Namespace of the Dublin Core schema, for the {@code dc:language} description. */
+  private static final String DC_XMLNS =
+      "xmlns:"
+          + DublinCoreSchema.DEFAULT_XPATH_ID
+          + "=\""
+          + DublinCoreSchema.DEFAULT_XPATH_URI
+          + "\"";
 
   /** Namespace of the PDF Declarations schema, as WTPDF 6.1 and veraPDF spell it. */
   private static final String PDFD_XMLNS = "xmlns:pdfd=\"http://pdfa.org/declarations/\"";
-
-  /** Page-piece key under which this application keeps its private data. */
-  private static final PdfName APPLICATION = new PdfName("ProfitBasetool");
-
-  private static final PdfName PIECE_INFO = new PdfName("PieceInfo");
-
-  private static final PdfName LAST_MODIFIED = new PdfName("LastModified");
 
   /** ICC registry name and output condition of the sRGB characterisation. */
   private static final String SRGB_CONDITION = "sRGB IEC61966-2.1";
@@ -95,10 +86,6 @@ public final class PdfConformanceProfile {
   /** The JDK's sRGB display profile, the output intent of the DeviceRGB colours every page uses. */
   private static final ICC_Profile SRGB = ICC_Profile.getInstance(ColorSpace.CS_sRGB);
 
-  /** PDF 2.0 date (ISO 32000-2 7.9.4) in UT: {@code D:YYYYMMDDHHmmSSZ}, no trailing apostrophe. */
-  private static final DateTimeFormatter PDF_DATE =
-      DateTimeFormatter.ofPattern("'D:'yyyyMMddHHmmss'Z'").withZone(ZoneOffset.UTC);
-
   /** The {@code pdfd:claimDate} form of the PDF Declarations specification. */
   private static final DateTimeFormatter CLAIM_DATE =
       DateTimeFormatter.ISO_LOCAL_DATE.withZone(ZoneOffset.UTC);
@@ -106,110 +93,63 @@ public final class PdfConformanceProfile {
   private PdfConformanceProfile() {}
 
   /**
-   * Sets what must be fixed before the document opens: the PDF 2.0 header and the viewer showing
-   * the document title instead of the file name.
+   * Puts the writer into the PDF/A-4 and PDF/UA-2 modes and sets the language, the document
+   * properties and the XMP schemas OpenPDF does not write; called before the document opens.
    *
-   * @param writer the writer of the unopened document
+   * @param document the unopened document
+   * @param writer the writer of the document
+   * @param title the document title, as the reader sees it
+   * @param generatedAt the generation instant, used for every date the file carries
    */
-  public static void beforeOpen(@NotNull PdfWriter writer) {
-    writer.setPdfVersion(PdfWriter.VERSION_2_0);
-    writer.setViewerPreferences(PdfWriter.DisplayDocTitle);
+  public static void beforeOpen(
+      @NotNull Document document,
+      @NotNull PdfWriter writer,
+      @NotNull String title,
+      @NotNull Instant generatedAt) {
+    writer.setPDFXConformance(PdfWriter.PDFA4);
+    writer.setPDFUAConformance(PdfWriter.PDFUA2);
+    writer.setLanguage(LANGUAGE);
+    document.addTitle(title);
+    document.addCreator(CREATOR_TOOL);
+
+    Instant stamp = generatedAt.truncatedTo(ChronoUnit.SECONDS);
+    PdfDate date = new PdfDate(GregorianCalendar.from(stamp.atZone(ZoneOffset.UTC)));
+    PdfDictionary info = writer.getInfo();
+    info.put(PdfName.CREATIONDATE, date);
+    info.put(PdfName.MODDATE, date);
+
+    XmpBasicSchema metadataDate = new XmpBasicSchema();
+    metadataDate.addMetaDataDate(stamp.toString());
+    writer.addXmpSchema(new Language());
+    writer.addXmpSchema(metadataDate);
+    writer.addXmpSchema(
+        new Declarations(List.of(WTPDF_ACCESSIBILITY, WTPDF_REUSE), CLAIM_DATE.format(stamp)));
   }
 
   /**
-   * Adds the catalog entries, the output intent and the XMP packet, and reduces the {@code Info}
-   * dictionary to its modification date.
+   * Adds the sRGB output intent of the DeviceRGB colours every page uses; called once the document
+   * is open, since the ICC profile is written into the file body.
    *
-   * @param writer the writer of the open document, tagged since before it opened
-   * @param title the document title, as the reader sees it
-   * @param generatedAt the generation instant, used for every date the file carries
-   * @throws IllegalArgumentException when the writer is not tagged, since PDF/UA-2 requires it
+   * @param writer the writer of the open document
    */
-  public static void afterOpen(
-      @NotNull PdfWriter writer, @NotNull String title, @NotNull Instant generatedAt) {
-    if (!writer.isTagged()) {
-      throw new IllegalArgumentException("A PDF/UA-2 file needs a tagged writer");
-    }
-    Instant stamp = generatedAt.truncatedTo(ChronoUnit.SECONDS);
-    PdfString pdfDate = new PdfString(PDF_DATE.format(stamp));
+  public static void afterOpen(@NotNull PdfWriter writer) {
     try {
-      PdfDictionary catalog = writer.getExtraCatalog();
-      catalog.put(PdfName.LANG, new PdfString(LANGUAGE));
-      catalog.put(PdfName.OUTPUTINTENTS, new PdfArray(outputIntent(writer)));
-      PdfDictionary piece = new PdfDictionary();
-      piece.put(LAST_MODIFIED, pdfDate);
-      PdfDictionary pieceInfo = new PdfDictionary();
-      pieceInfo.put(APPLICATION, piece);
-      catalog.put(PIECE_INFO, pieceInfo);
-      writer.setXmpMetadata(xmp(title, stamp));
+      writer.setOutputIntents(SRGB_CONDITION, SRGB_CONDITION, ICC_REGISTRY, null, SRGB);
     } catch (IOException failure) {
-      throw new UncheckedIOException("PDF conformance profile could not be written", failure);
+      throw new UncheckedIOException("sRGB output intent could not be written", failure);
     }
-    PdfDictionary info = writer.getInfo();
-    List.copyOf(info.getKeys()).forEach(info::remove);
-    info.put(PdfName.MODDATE, pdfDate);
   }
 
-  private static @NotNull PdfDictionary outputIntent(@NotNull PdfWriter writer) throws IOException {
-    PdfDictionary intent = new PdfDictionary(PdfName.OUTPUTINTENT);
-    intent.put(PdfName.S, PdfName.GTS_PDFA1);
-    intent.put(PdfName.OUTPUTCONDITIONIDENTIFIER, new PdfString(SRGB_CONDITION));
-    intent.put(PdfName.OUTPUTCONDITION, new PdfString(SRGB_CONDITION));
-    intent.put(PdfName.REGISTRYNAME, new PdfString(ICC_REGISTRY));
-    intent.put(
-        PdfName.DESTOUTPUTPROFILE,
-        writer
-            .addToBody(new PdfICCBased(SRGB, writer.getCompressionLevel()))
-            .getIndirectReference());
-    return intent;
-  }
-
-  private static byte @NotNull [] xmp(@NotNull String title, @NotNull Instant stamp)
-      throws IOException {
-    DublinCoreSchema dublinCore = new DublinCoreSchema();
-    dublinCore.addTitle(title);
-    XmpArray language = new XmpArray(XmpArray.UNORDERED);
-    language.add(LANGUAGE);
-    dublinCore.setProperty(DublinCoreSchema.LANGUAGE, language);
-
-    XmpBasicSchema basic = new XmpBasicSchema();
-    basic.addCreatorTool(CREATOR_TOOL);
-    String date = stamp.toString();
-    basic.addCreateDate(date);
-    basic.addModDate(date);
-    basic.addMetaDataDate(date);
-
-    PdfSchema pdf = new PdfSchema();
-    pdf.addProducer(Document.getVersion());
-
-    XmpSchema archive = new Identification(PDFAID_XMLNS);
-    archive.setProperty("pdfaid:part", "4");
-    archive.setProperty("pdfaid:rev", "2020");
-
-    XmpSchema accessibility = new Identification(PDFUAID_XMLNS);
-    accessibility.setProperty("pdfuaid:part", "2");
-    accessibility.setProperty("pdfuaid:rev", "2024");
-
-    ByteArrayOutputStream packet = new ByteArrayOutputStream();
-    try (XmpWriter writer = new XmpWriter(packet)) {
-      writer.addRdfDescription(dublinCore);
-      writer.addRdfDescription(basic);
-      writer.addRdfDescription(pdf);
-      writer.addRdfDescription(archive);
-      writer.addRdfDescription(accessibility);
-      writer.addRdfDescription(
-          new Declarations(List.of(WTPDF_ACCESSIBILITY, WTPDF_REUSE), CLAIM_DATE.format(stamp)));
-    }
-    return packet.toByteArray();
-  }
-
-  /** An identification schema of an ISO profile: {@code part} and {@code rev} only. */
-  private static final class Identification extends XmpSchema {
+  /** The {@code dc:language} bag, a description beside the Dublin Core one OpenPDF writes. */
+  private static final class Language extends XmpSchema {
 
     private static final long serialVersionUID = 1L;
 
-    private Identification(@NotNull String xmlns) {
-      super(xmlns);
+    private Language() {
+      super(DC_XMLNS);
+      XmpArray languages = new XmpArray(XmpArray.UNORDERED);
+      languages.add(LANGUAGE);
+      setProperty(DublinCoreSchema.LANGUAGE, languages);
     }
   }
 
