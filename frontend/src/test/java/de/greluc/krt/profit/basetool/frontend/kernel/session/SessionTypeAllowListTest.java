@@ -575,11 +575,11 @@ class SessionTypeAllowListTest {
     original.setQueryString("page=2");
     original.addParameter("page", "2");
 
-    InventoryForm form = new InventoryForm();
-    InventoryForm.Entry entry = form.getEntries().getFirst();
+    InventoryForm.Entry entry = new InventoryForm.Entry();
     entry.setAmount(-1.0);
     entry.setLocationId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
-    form.getEntries().add(new InventoryForm.Entry());
+    InventoryForm form = new InventoryForm();
+    form.setEntries(new ArrayList<>(List.of(entry, new InventoryForm.Entry())));
     BeanPropertyBindingResult errors = new BeanPropertyBindingResult(form, "inventoryForm");
     errors.rejectValue("entries[0].amount", "Min", "must be greater than or equal to 0");
     ImportIssueDto issue =
