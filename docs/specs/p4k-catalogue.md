@@ -2924,7 +2924,7 @@ last; a link to a record the catalogue does not list, a reward item included, is
 item merge moves a perk's reward onto the surviving item. A
 changed perk list or friendly-fire list is one `CHANGED` row logged by its length. The import opens
 no review case for these kinds. The faction description is not stored. The kinds count in the
-run's result, its report filter and the per-kind gauges. V500 creates the tables and adds the kinds
+run's result, its report filter and the per-kind gauges. V501 creates the tables and adds the kinds
 to `p4k_import_run_kind`, `p4k_import_change` and `p4k_review_case`.
 
 **Acceptance**
@@ -2943,7 +2943,7 @@ to `p4k_import_run_kind`, `p4k_import_change` and `p4k_review_case`.
 **Enforced by:** `P4kGameFactionImportTest`, `GameTextClassificationTest`,
 `P4kEnumCheckConstraintTest` · **Code:** `P4kReducedGameFactions`, `P4kReducedPerkLists`,
 `P4kGameFactionReconciler`, `P4kPerkListReconciler`, `P4kReputationReconciler`, `P4kSweepTarget`
-(V500), `CatalogueItemReassignmentRepository` · **Decision:** ADR-0452 · **Issues:** #3096, #3601
+(V501), `CatalogueItemReassignmentRepository` · **Decision:** ADR-0452 · **Issues:** #3096, #3601
 
 ### REQ-P4K-035 — the UEX locations link to the starmap tree; ambiguity goes to review, manual links win
 
