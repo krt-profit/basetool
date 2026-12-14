@@ -131,7 +131,7 @@ export function createScmdbPanel({ pageUrl, readJson, t, sections }) {
             return;
         }
         const success = state.lastSuccessAt
-            ? krtHtml`<span class="cell-sub">${t('scmdbLastSuccess').replace(
+            ? krtHtml`<span class="kv-sub">${t('scmdbLastSuccess').replace(
                   '{0}',
                   formatTimestamp(state.lastSuccessAt),
               )}</span>`

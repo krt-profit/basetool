@@ -490,7 +490,7 @@ fixed; the P4K import page shows the list in force and reads it again on demand.
 
 | Property | Default | Contract |
 | --- | --- | --- |
-| `krt.scmdb.read-before-apply` | `true` | `false` skips the read before an APPLY; the list in force still applies and the page still reads on demand. |
+| `krt.scmdb.read-before-apply` | `true` | `false` skips the read before an APPLY; the list in force still applies and the page still reads on demand. The E2E, localtest and sandbox stacks set `KRT_SCMDB_READ_BEFORE_APPLY=false`, so no APPLY there reads from the internet. |
 
 ### API conventions
 

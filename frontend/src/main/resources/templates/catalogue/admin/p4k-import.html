@@ -252,7 +252,7 @@
             </div>
             <p class="form-hint" th:text="#{admin.p4kImport.scmdb.intro}">scmdb listet bekannte Fehler in den Spieldaten.</p>
             <div id="krt-p4k-scmdb-mismatch" class="alert alert-warning" role="status" data-testid="p4k-scmdb-mismatch" hidden></div>
-            <dl class="kv-list" aria-live="polite">
+            <dl class="kv-list p4k-scmdb-state" aria-live="polite">
                 <dt th:text="#{admin.p4kImport.scmdb.set}">Angewandte Liste</dt>
                 <dd id="krt-p4k-scmdb-set" class="data-value--mono"></dd>
                 <dt th:text="#{admin.p4kImport.scmdb.setReadAt}">Gelesen am</dt>
