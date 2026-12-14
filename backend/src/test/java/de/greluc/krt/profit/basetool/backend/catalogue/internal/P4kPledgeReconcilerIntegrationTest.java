@@ -958,7 +958,7 @@ class P4kPledgeReconcilerIntegrationTest {
         List.of(),
         List.of(),
         List.of(),
-        new P4kCraftingReferences(Map.of(), Map.of(), Set.of()));
+        P4kCraftingReferences.of(List.of(), List.of(), null));
   }
 
   @NotNull

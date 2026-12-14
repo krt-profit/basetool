@@ -226,7 +226,9 @@ public class P4kItemReconciler {
             .flatMap(List::stream)
             .map(P4kSourced::value);
     Stream<String> produced =
-        catalogue.blueprints().stream().map(P4kBlueprintDto::producedItemGuid);
+        catalogue.blueprints().stream()
+            .map(P4kBlueprintDto::producedItemGuid)
+            .map(P4kSourced::value);
     return Stream.concat(sold, produced)
         .map(P4kGuids::parse)
         .filter(Objects::nonNull)

@@ -110,3 +110,25 @@ column would still claim an origin the new value does not have.
 - **A value the P4K does not state has no origin**, even where the import writes it: the default
   type `NO_REFINE` of a created commodity is a rule of the import, not a fact of the game files,
   and a type UEX leads is UEX's.
+
+## Amendment 5 (2026-12-14) — blueprints and their recipes
+
+- **A blueprint stores its origins per column, with the digest**, in `p4k_value_origins`: the SC
+  Wiki writes the same led columns where the P4K states nothing (REQ-P4K-027).
+- **The recipe and the dismantle returns are attested as one value each**, as
+  `requirement_groups` and `dismantle_returns` in the blueprint's origins, not per row of the
+  five recipe tables. The SC Wiki writes into the same rows: it fills slot names, stat labels,
+  directions and links on a recipe the P4K owns and writes whole recipes where the P4K has none.
+  A plain origin per row would need every such writer to clear it, which decision 2 rejects; a
+  digest per row and column would put the mechanism on five tables. One digest per recipe fails
+  closed with no new column, and on the LIVE export every recipe cell is unencrypted, so the
+  coarser grain hides nothing today. Considered and rejected: an origin per recipe row, and a
+  digest per recipe row and column.
+- **The digest covers only the values the P4K alone writes on its recipe**: structure, keys,
+  counts, GUIDs, quantities, qualities and modifier values. A gap the SC Wiki fills keeps the
+  attestation; the filled names, labels and links have no origin. A value the P4K changes, or a
+  recipe that stops being the P4K's, removes it.
+- **A recipe takes the strictest origin of every cell of its tier**; the plain type tags p4kx
+  writes outside the cells count through the cells around them. The returns take the strictest of the
+  dismantle link, the process's efficiency, the cells of the tier the dismantle names and the
+  excluded resources of the crafting globals, since each decides which lines return how much.
