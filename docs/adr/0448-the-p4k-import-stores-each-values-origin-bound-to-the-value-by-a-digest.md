@@ -84,3 +84,16 @@ column would still claim an origin the new value does not have.
   registration is built from all of them. A catalogue that does not state the registrations
   completely keeps the stored registration (REQ-P4K-083) but states nothing to attest, so the
   storage columns lose their attestations until a complete catalogue confirms them again.
+
+## Amendment 3 (2026-12-13) — link rows
+
+- **A link row only the P4K writes keeps one origin in a plain column**, as a loadout port does:
+  a shop's item row, a paint's ship link, an item's default mounts per vehicle and a ship variant.
+  Each row holds the values of one catalogue fact (a GUID, a pair of GUIDs, one mounts cell), so
+  one origin per row hides nothing, and no other writer changes it.
+- **A row the APPLY keeps takes the origin the catalogue states now.** The link diffs write only
+  added and removed rows; they also update the origin of a kept row whose origin changed, and the
+  default mounts compare the origin with the counts, so a changed origin rewrites them.
+- **A paint reads its markers from `fieldOrigins`**, the map of JSON Pointers p4kx writes on a row
+  whose values are plain JSON; a field without an entry is `ENCRYPTED`, as a value outside a cell
+  is.

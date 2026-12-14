@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -31,10 +32,13 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param vehicles the mounts per {@code byVehicle[]} row, in catalogue order
  * @param unknownStates the count fields of the value the import does not know that count at least
  *     one mount, such as a new flag state of a later p4kx
+ * @param origin the strictest origin of the cell's values, the origin of every count built from
+ *     them (REQ-P4K-085)
  */
 public record P4kDefaultMounts(
     @NotNull @Unmodifiable List<P4kVehicleMounts> vehicles,
-    @NotNull @Unmodifiable Set<String> unknownStates) {
+    @NotNull @Unmodifiable Set<String> unknownStates,
+    @NotNull P4kValueOrigin origin) {
 
   /**
    * The cell of an {@code items} row the mounts come from, also the field an unknown state names.
@@ -46,6 +50,7 @@ public record P4kDefaultMounts(
    *
    * @param vehicles the mounts per vehicle row
    * @param unknownStates the unknown count fields
+   * @param origin the strictest origin of the cell's values
    */
   public P4kDefaultMounts {
     vehicles = List.copyOf(vehicles);

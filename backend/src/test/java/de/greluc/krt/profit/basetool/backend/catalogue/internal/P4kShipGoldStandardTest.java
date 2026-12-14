@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import java.util.List;
 import java.util.Map;
@@ -78,10 +79,12 @@ class P4kShipGoldStandardTest {
 
   private static P4kShipDto ship(UUID guid, String className, String playability, String base) {
     ObjectNode node = MAPPER.createObjectNode();
-    node.put("guid", guid.toString())
-        .put("className", className)
-        .put("playability", playability)
-        .put("variantOf", base);
+    node.put("guid", guid.toString()).put("className", className).put("playability", playability);
+    node.putObject("variantOf")
+        .put("value", base)
+        .put(
+            "origin",
+            (base == null ? P4kValueOrigin.ENCRYPTED : P4kValueOrigin.UNENCRYPTED).name());
     node.putObject("name").put("en", "RSI Constellation Mk IV Phoenix");
     return MAPPER.treeToValue(node, P4kShipDto.class);
   }

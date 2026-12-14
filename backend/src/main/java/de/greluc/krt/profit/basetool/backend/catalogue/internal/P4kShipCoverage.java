@@ -111,7 +111,7 @@ final class P4kShipCoverage implements P4kMatchRules<ShipType> {
             P4kMatchKeys.fold(record.nameEn()), P4kMatchKeys.fold(name.apply(row)))) {
       return false;
     }
-    UUID base = P4kGuids.parse(record.variantOf());
+    UUID base = P4kGuids.parse(record.variantOf().value());
     UUID held = p4kUuid.apply(row);
     if (base != null && held != null && base.equals(groupOf(held))) {
       return true;
@@ -132,7 +132,7 @@ final class P4kShipCoverage implements P4kMatchRules<ShipType> {
     if (record == null) {
       return null;
     }
-    UUID base = P4kGuids.parse(record.variantOf());
+    UUID base = P4kGuids.parse(record.variantOf().value());
     return base == null ? guid : base;
   }
 }
