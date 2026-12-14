@@ -140,6 +140,11 @@ public class P4kReviewCase extends AbstractEntity<UUID> {
   @Nullable
   private UUID shipRepairBy;
 
+  /** The correction a {@code CORRECTION_*} case is about (REQ-P4K-094), else {@code null}. */
+  @Column(name = "correction_id")
+  @Nullable
+  private UUID correctionId;
+
   /**
    * Whether a reviewer selected a repair that still needs verified P4K source data.
    *

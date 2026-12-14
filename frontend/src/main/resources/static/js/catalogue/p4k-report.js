@@ -55,6 +55,7 @@ const TYPES = [
     'SWEEP_SKIPPED',
     'LOADOUT_ISSUES',
     'CONCEPT_OVERRIDE_CONTRADICTED',
+    'CORRECTED',
 ];
 
 /** @type {P4kReportTarget | null} */

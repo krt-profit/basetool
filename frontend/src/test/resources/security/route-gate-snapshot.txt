@@ -40,9 +40,9 @@
 /admin/exchange-clients/{id}/undo POST headers=[X-Requested-With=XMLHttpRequest] -> AdminExchangeClientsRelayController#startUndo gate=class:hasRole('ADMIN') layout=no
 /admin/exchange-clients/{id}/undo/installations GET headers=[X-Requested-With=XMLHttpRequest] -> AdminExchangeClientsRelayController#undoInstallations gate=class:hasRole('ADMIN') layout=no
 /admin/exchange-clients/{id}/undo/preview POST headers=[X-Requested-With=XMLHttpRequest] -> AdminExchangeClientsRelayController#previewUndo gate=class:hasRole('ADMIN') layout=no
-/admin/items GET -> AdminItemsPageController#view gate=class:hasRole('ADMIN') layout=yes
-/admin/items/list GET -> AdminItemsController#items gate=class:hasRole('ADMIN') layout=no
-/admin/items/{id}/obtainability POST -> AdminItemsController#setObtainability gate=class:hasRole('ADMIN') layout=no
+/admin/items GET -> AdminItemsPageController#view gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/items/list GET -> AdminItemsController#items gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/items/{id}/obtainability POST -> AdminItemsController#setObtainability gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/loaner-matrix GET -> AdminLoanerMatrixPageController#page gate=class:hasRole('ADMIN') layout=yes
 /admin/loaner-matrix/pairs GET -> AdminLoanerMatrixPageController#pairs gate=class:hasRole('ADMIN') layout=yes
 /admin/loaner-matrix/pairs POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#setPairOverride gate=class:hasRole('ADMIN') layout=no
@@ -55,11 +55,11 @@
 /admin/loaner-matrix/texts/confirm POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#confirmTexts gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix/texts/{id}/ignore POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#ignoreText gate=class:hasRole('ADMIN') layout=no
 /admin/loaner-matrix/texts/{id}/mapping POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLoanerMatrixRelayController#mapText gate=class:hasRole('ADMIN') layout=no
-/admin/locations GET -> AdminLocationsPageController#listData gate=class:hasRole('ADMIN') layout=yes
-/admin/locations/{id}/toggle-home-location POST -> AdminLocationsPageController#toggleHomeLocation gate=method:hasRole('ADMIN') layout=yes
-/admin/locations/{id}/toggle-home-location POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLocationsPageController#toggleHomeLocationAjax gate=method:hasRole('ADMIN') layout=yes
-/admin/locations/{id}/toggle-visibility POST -> AdminLocationsPageController#toggleLocationVisibility gate=method:hasRole('ADMIN') layout=yes
-/admin/locations/{id}/toggle-visibility POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLocationsPageController#toggleLocationVisibilityAjax gate=method:hasRole('ADMIN') layout=yes
+/admin/locations GET -> AdminLocationsPageController#listData gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/locations/{id}/toggle-home-location POST -> AdminLocationsPageController#toggleHomeLocation gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/locations/{id}/toggle-home-location POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLocationsPageController#toggleHomeLocationAjax gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/locations/{id}/toggle-visibility POST -> AdminLocationsPageController#toggleLocationVisibility gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/locations/{id}/toggle-visibility POST headers=[X-Requested-With=XMLHttpRequest] -> AdminLocationsPageController#toggleLocationVisibilityAjax gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /admin/material-aliases GET -> AdminMaterialAliasesPageController#list gate=class:hasRole('ADMIN') layout=yes
 /admin/material-aliases POST -> AdminMaterialAliasesPageController#create gate=class:hasRole('ADMIN') layout=yes
 /admin/material-aliases POST headers=[X-Requested-With=XMLHttpRequest] -> AdminMaterialAliasesPageController#createAjax gate=class:hasRole('ADMIN') layout=yes
@@ -68,10 +68,10 @@
 /admin/material-aliases/{id} POST headers=[X-Requested-With=XMLHttpRequest] -> AdminMaterialAliasesPageController#updateAjax gate=class:hasRole('ADMIN') layout=yes
 /admin/material-aliases/{id}/delete POST -> AdminMaterialAliasesPageController#delete gate=class:hasRole('ADMIN') layout=yes
 /admin/material-aliases/{id}/delete POST headers=[X-Requested-With=XMLHttpRequest] -> AdminMaterialAliasesPageController#deleteAjax gate=class:hasRole('ADMIN') layout=yes
-/admin/materials GET -> AdminMaterialsPageController#listMaterials gate=class:hasRole('ADMIN') layout=yes
-/admin/materials/ajax POST -> AdminMaterialsPageController#createMaterialAjax gate=class:hasRole('ADMIN') layout=yes
-/admin/materials/{id}/ajax PUT -> AdminMaterialsPageController#updateMaterialAjax gate=class:hasRole('ADMIN') layout=yes
-/admin/materials/{id}/p4k-overrides/{field}/ajax DELETE headers=[X-Requested-With=XMLHttpRequest] -> AdminMaterialsRelayController#releaseP4kOverride gate=class:hasRole('ADMIN') layout=no
+/admin/materials GET -> AdminMaterialsPageController#listMaterials gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/materials/ajax POST -> AdminMaterialsPageController#createMaterialAjax gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/materials/{id}/ajax PUT -> AdminMaterialsPageController#updateMaterialAjax gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/materials/{id}/p4k-overrides/{field}/ajax DELETE headers=[X-Requested-With=XMLHttpRequest] -> AdminMaterialsRelayController#releaseP4kOverride gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/members/{userId}/export/json GET -> DataExportProxyController#adminJson gate=method:hasRole('ADMIN') layout=no
 /admin/members/{userId}/export/pdf GET -> DataExportProxyController#adminPdf gate=method:hasRole('ADMIN') layout=no
 /admin/members/{userId}/hangar GET -> MemberHangarPageController#viewMemberHangar gate=class:hasRole('ADMIN') layout=yes
@@ -126,24 +126,24 @@
 /admin/org-structure/squadrons/{id}/delete POST headers=[X-Requested-With=XMLHttpRequest] -> AdminSquadronsPageController#deleteSquadronAjax gate=class:hasRole('ADMIN') layout=yes
 /admin/org-structure/squadrons/{id}/update POST -> AdminSquadronsPageController#updateSquadron gate=class:hasRole('ADMIN') layout=yes
 /admin/org-structure/squadrons/{id}/update POST headers=[X-Requested-With=XMLHttpRequest] -> AdminSquadronsPageController#updateSquadronAjax gate=class:hasRole('ADMIN') layout=yes
-/admin/p4k-import GET -> AdminP4kImportPageController#view gate=class:hasRole('ADMIN') layout=yes
-/admin/p4k-import/due GET -> AdminP4kReportController#due gate=class:hasRole('ADMIN') layout=no
+/admin/p4k-import GET -> AdminP4kImportPageController#view gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/p4k-import/due GET -> AdminP4kReportController#due gate=method:hasRole('ADMIN') layout=no
 /admin/p4k-import/jobs GET -> AdminP4kImportPageController#listJobs gate=class:hasRole('ADMIN') layout=yes
 /admin/p4k-import/jobs POST consumes=[multipart/form-data] -> AdminP4kImportPageController#enqueuePreview gate=class:hasRole('ADMIN') layout=yes
 /admin/p4k-import/jobs/{id} GET -> AdminP4kImportPageController#getJob gate=class:hasRole('ADMIN') layout=yes
 /admin/p4k-import/jobs/{id}/apply POST -> AdminP4kImportPageController#applyJob gate=class:hasRole('ADMIN') layout=yes
-/admin/p4k-import/jobs/{id}/changes GET -> AdminP4kReportController#previewChanges gate=class:hasRole('ADMIN') layout=no
-/admin/p4k-import/materials GET -> AdminP4kReportController#materials gate=class:hasRole('ADMIN') layout=no
-/admin/p4k-import/resource-groups GET -> AdminP4kReportController#resourceGroups gate=class:hasRole('ADMIN') layout=no
-/admin/p4k-import/review-cases GET -> AdminP4kReportController#openReviewCases gate=class:hasRole('ADMIN') layout=no
-/admin/p4k-import/review-cases/{id}/resolve POST -> AdminP4kReportController#resolve gate=class:hasRole('ADMIN') layout=no
-/admin/p4k-import/review-workspace GET -> AdminP4kReviewWorkspaceController#groups gate=class:hasRole('ADMIN') layout=no
-/admin/p4k-import/review-workspace/groups/{id} GET -> AdminP4kReviewWorkspaceController#groupMembers gate=class:hasRole('ADMIN') layout=no
-/admin/p4k-import/review-workspace/groups/{id}/resolve POST -> AdminP4kReviewWorkspaceController#resolveGroup gate=class:hasRole('ADMIN') layout=no
-/admin/p4k-import/review-workspace/{caseId} GET -> AdminP4kReviewWorkspaceController#detail gate=class:hasRole('ADMIN') layout=no
-/admin/p4k-import/review-workspace/{caseId}/apply POST -> AdminP4kReviewWorkspaceController#apply gate=class:hasRole('ADMIN') layout=no
-/admin/p4k-import/runs GET -> AdminP4kReportController#runs gate=class:hasRole('ADMIN') layout=no
-/admin/p4k-import/runs/{id}/changes GET -> AdminP4kReportController#runChanges gate=class:hasRole('ADMIN') layout=no
+/admin/p4k-import/jobs/{id}/changes GET -> AdminP4kReportController#previewChanges gate=method:hasRole('ADMIN') layout=no
+/admin/p4k-import/materials GET -> AdminP4kReportController#materials gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/resource-groups GET -> AdminP4kReportController#resourceGroups gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/review-cases GET -> AdminP4kReportController#openReviewCases gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/review-cases/{id}/resolve POST -> AdminP4kReportController#resolve gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/review-workspace GET -> AdminP4kReviewWorkspaceController#groups gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/review-workspace/groups/{id} GET -> AdminP4kReviewWorkspaceController#groupMembers gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/review-workspace/groups/{id}/resolve POST -> AdminP4kReviewWorkspaceController#resolveGroup gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/review-workspace/{caseId} GET -> AdminP4kReviewWorkspaceController#detail gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/review-workspace/{caseId}/apply POST -> AdminP4kReviewWorkspaceController#apply gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/runs GET -> AdminP4kReportController#runs gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/runs/{id}/changes GET -> AdminP4kReportController#runChanges gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/person-search GET -> AdminPersonSearchPageController#page gate=method:hasRole('ADMIN') layout=yes
 /admin/personal-blueprints GET -> AdminPersonalBlueprintsPageController#view gate=class:hasRole('ADMIN') layout=yes
 /admin/personal-blueprints/delete-all-users POST -> AdminPersonalBlueprintsPageController#deleteAllUsers gate=class:hasRole('ADMIN') layout=yes
@@ -173,10 +173,10 @@
 /admin/settings/patch-change/preview POST headers=[X-Requested-With=XMLHttpRequest] -> AdminPatchChangeRelayController#preview gate=class:hasRole('ADMIN') layout=no
 /admin/settings/patch-change/{id}/label PATCH headers=[X-Requested-With=XMLHttpRequest] -> AdminPatchChangeRelayController#correctLabel gate=class:hasRole('ADMIN') layout=no
 /admin/settings/patch-change/{id}/phase-end POST headers=[X-Requested-With=XMLHttpRequest] -> AdminPatchChangeRelayController#endPhase gate=class:hasRole('ADMIN') layout=no
-/admin/shops GET -> AdminShopsPageController#view gate=class:hasRole('ADMIN') layout=yes
-/admin/shops/entries GET -> AdminShopsController#shops gate=class:hasRole('ADMIN') layout=no
-/admin/shops/terminals GET -> AdminShopsController#terminals gate=class:hasRole('ADMIN') layout=no
-/admin/shops/{id}/terminal-link POST -> AdminShopsController#changeLink gate=class:hasRole('ADMIN') layout=no
+/admin/shops GET -> AdminShopsPageController#view gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/shops/entries GET -> AdminShopsController#shops gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/shops/terminals GET -> AdminShopsController#terminals gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/shops/{id}/terminal-link POST -> AdminShopsController#changeLink gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/special-commands GET -> AdminSpecialCommandsPageController#listSpecialCommands gate=class:hasRole('ADMIN') layout=yes
 /admin/special-commands POST -> AdminSpecialCommandsPageController#createSpecialCommand gate=class:hasRole('ADMIN') layout=yes
 /admin/special-commands POST headers=[X-Requested-With=XMLHttpRequest] -> AdminSpecialCommandsPageController#createSpecialCommandAjax gate=class:hasRole('ADMIN') layout=yes
@@ -189,14 +189,14 @@
 /admin/special-commands/{id}/members/{userId}/lead POST headers=[X-Requested-With=XMLHttpRequest] -> AdminSpecialCommandsPageController#toggleMemberLeadAjax gate=class:hasRole('ADMIN') layout=yes
 /admin/special-commands/{id}/update POST -> AdminSpecialCommandsPageController#updateSpecialCommand gate=class:hasRole('ADMIN') layout=yes
 /admin/special-commands/{id}/update POST headers=[X-Requested-With=XMLHttpRequest] -> AdminSpecialCommandsPageController#updateSpecialCommandAjax gate=class:hasRole('ADMIN') layout=yes
-/admin/starmap GET -> AdminStarmapPageController#view gate=class:hasRole('ADMIN') layout=yes
-/admin/starmap/objects GET -> AdminStarmapController#objects gate=class:hasRole('ADMIN') layout=no
-/admin/starmap/objects/{id}/storage-place POST -> AdminStarmapController#createStoragePlace gate=class:hasRole('ADMIN') layout=no
-/admin/starmap/objects/{id}/visibility POST -> AdminStarmapController#overrideVisibility gate=class:hasRole('ADMIN') layout=no
-/admin/starmap/places/{kind} GET -> AdminStarmapController#places gate=class:hasRole('ADMIN') layout=no
-/admin/starmap/places/{kind}/{id}/link POST -> AdminStarmapController#changeLink gate=class:hasRole('ADMIN') layout=no
-/admin/starmap/storage-proposals GET -> AdminStarmapController#storageProposals gate=class:hasRole('ADMIN') layout=no
-/admin/starmap/storage-proposals/{id}/dismissal POST -> AdminStarmapController#dismissStorageProposal gate=class:hasRole('ADMIN') layout=no
+/admin/starmap GET -> AdminStarmapPageController#view gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/starmap/objects GET -> AdminStarmapController#objects gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/starmap/objects/{id}/storage-place POST -> AdminStarmapController#createStoragePlace gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/starmap/objects/{id}/visibility POST -> AdminStarmapController#overrideVisibility gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/starmap/places/{kind} GET -> AdminStarmapController#places gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/starmap/places/{kind}/{id}/link POST -> AdminStarmapController#changeLink gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/starmap/storage-proposals GET -> AdminStarmapController#storageProposals gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/starmap/storage-proposals/{id}/dismissal POST -> AdminStarmapController#dismissStorageProposal gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/supply GET -> SupplyPageController#adminSettings gate=method:hasRole('ADMIN') layout=yes
 /admin/sync-reports GET -> AdminSyncReportsPageController#combined gate=class:hasRole('ADMIN') layout=yes
 /admin/sync-reports/delete-old POST -> AdminSyncReportsPageController#deleteOld gate=class:hasRole('ADMIN') layout=yes
@@ -738,13 +738,13 @@
 /reputation/unit GET -> ReputationUnitPageController#page gate=class:isAuthenticated() layout=yes
 /sc-links GET -> ScLinksPageController#showLinks gate=class:isAuthenticated() layout=yes
 /ship-data GET -> ShipDataPageController#listData gate=method:isAuthenticated() layout=yes
-/ship-data/manufacturers/{id}/visibility POST -> ShipDataPageController#toggleManufacturerVisibility gate=method:hasRole('ADMIN') layout=yes
-/ship-data/manufacturers/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#toggleManufacturerVisibilityAjax gate=method:hasRole('ADMIN') layout=yes
+/ship-data/manufacturers/{id}/visibility POST -> ShipDataPageController#toggleManufacturerVisibility gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/ship-data/manufacturers/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#toggleManufacturerVisibilityAjax gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /ship-data/reset-fitted POST -> ShipDataPageController#resetAllFitted gate=method:hasRole('ADMIN') layout=yes
 /ship-data/reset-fitted POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#resetAllFittedAjax gate=method:hasRole('ADMIN') layout=yes
-/ship-data/ship-types/{id}/concept-override POST -> ShipTypeConceptOverrideRelayController#setConceptOverride gate=class:hasRole('ADMIN') layout=no
-/ship-data/ship-types/{id}/visibility POST -> ShipDataPageController#toggleShipTypeVisibility gate=method:hasRole('ADMIN') layout=yes
-/ship-data/ship-types/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#toggleShipTypeVisibilityAjax gate=method:hasRole('ADMIN') layout=yes
+/ship-data/ship-types/{id}/concept-override POST -> ShipTypeConceptOverrideRelayController#setConceptOverride gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/ship-data/ship-types/{id}/visibility POST -> ShipDataPageController#toggleShipTypeVisibility gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/ship-data/ship-types/{id}/visibility POST headers=[X-Requested-With=XMLHttpRequest] -> ShipDataPageController#toggleShipTypeVisibilityAjax gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /start GET -> StartPageRedirectController#start gate=class:isAuthenticated() layout=yes
 /supply/donations/incoming GET -> SupplyPageController#incomingDonations gate=class:isAuthenticated() layout=yes
 /supply/donations/mine GET -> SupplyPageController#myDonations gate=class:isAuthenticated() layout=yes

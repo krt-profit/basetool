@@ -1,0 +1,66 @@
+# ADR-0454 — P4K corrections are an overlay on the parsed export
+
+- **Status:** Accepted
+- **Date:** 2026-12-14
+- **Deciders:** Repository owner (@greluc), by merging the change that brings it
+- **Related:** [ADR-0336](0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md)
+  (change report and review cases) · [ADR-0446](0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md)
+  (the reduced catalogue) · [ADR-0453](0453-catalogue-upkeep-is-a-permission-the-catalogue-curator-role-carries.md)
+  (`CATALOGUE_CORRECT`) · spec [`p4k-catalogue.md`](../specs/p4k-catalogue.md) (`REQ-P4K-091`…`095`)
+  · issues #3092, #3077, #3079, #3106
+
+## Context
+
+The game files are sometimes wrong: a manufacturer code, a cargo figure, an item a shop lists that
+it does not sell. The P4K import leads every value the archive holds (REQ-P4K-001), so a hand edit
+of the catalogue row is overwritten by the next APPLY, and the leading source cannot be switched
+off per value without losing the next real change CIG makes. The organisation also wants scmdb's
+community corrections, which name a value in the export, not a Basetool row (#3108). Both need a
+way to say "this value of the export is wrong, use that one" that survives every run, says why,
+and notices when CIG fixes the file or the value moves under it.
+
+## Decision
+
+1. **A correction addresses a value of the export, not a row.** Its address is the record's kind
+   and GUID, a field path through the parsed record (`tiers[0].craftTimeSeconds`,
+   `optional[slot=second].count`) and, for a list, an entry index. It stores the corrected value
+   as the canonical JSON of the field's type, the raw value it stands against, its source
+   (`CURATOR` or `SCMDB`), a curator's one-line reason in German and English (scmdb's note as the
+   English reason only) and an optional evidence link.
+   One correction per address and source is live; a lifted one stays as history, and a reason it
+   replaced stays in its reason history.
+2. **An overlay applies the live corrections to the parsed catalogue before any reconciler**
+   (`P4kCorrectionOverlay`). The reconcilers read the corrected records and do not know about
+   corrections, so a correction wins on every import, preview included, and changes nothing a
+   reconciler decides. A curator's correction wins over an scmdb one on the same address. A list
+   entry can be replaced or removed, never inserted. A correction sits on the record it names
+   only: what other records derive from it follows through the reconcilers.
+3. **A run reports and settles what each correction did.** A replaced value is a `CORRECTED` row of
+   the change report with both values, without them for a game text. A run opens a review case
+   when the export now carries the corrected value (`CORRECTION_SOURCE_FIXED`, the correction then
+   changes nothing), when the raw value differs from the one the correction stands against
+   (`CORRECTION_RAW_CHANGED`, the correction still applies) or when the path reaches nothing
+   (`CORRECTION_TARGET_MISSING`). A correction whose record the export does not list rests: no
+   case, no change. Correction cases settle like the item cases: an open one the run no longer
+   raises closes as resolved, a resolved one it raises again reopens.
+4. **A curator resolves a correction's case as keep or lift.** Keep leaves the correction live and,
+   for a changed raw value, takes the raw value the run saw as the one the correction stands
+   against. Lift ends the correction, so the next APPLY imports the raw value again. No other case
+   is lifted, and a correction's case is never hidden or assigned.
+5. **Curators write through the API under `CATALOGUE_CORRECT`, scmdb corrections only through the
+   sync.** Create, change and lift take the `SyncCoordinator` lock without waiting and echo the
+   version. Every write and every case decision is an audit event whose details carry the address,
+   the source, the changed fields and the reason lengths, never the reason or the link. The
+   curators' ids outlive their accounts like every catalogue act and lose the name after three
+   years (REQ-DATA-047).
+
+## Consequences
+
+- A wrong value is fixed once and stays fixed across every run, with its reason beside it, without
+  turning the P4K lead off for the field.
+- When CIG fixes a value or moves it, a review case asks whether the correction is still wanted;
+  nothing is lifted in silence.
+- A correction can only change values the parsed model holds. A value the reduced catalogue does
+  not carry needs the catalogue to carry it first (ADR-0446).
+- The corrected value is JSON a curator writes. This slice has no editing UI; the API validates the
+  path and the value against the record's type.

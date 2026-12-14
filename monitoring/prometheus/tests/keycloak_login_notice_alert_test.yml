@@ -1,0 +1,51 @@
+rule_files:
+  - ../alerts/infrastructure.yml
+
+evaluation_interval: 30s
+
+tests:
+  - name: KeycloakLoginNoticeBroken fires when the denial page fails while Keycloak serves discovery
+    interval: 30s
+    input_series:
+      - series: 'probe_success{job="blackbox-public-login-notice", instance="https://profit-base.online/auth/realms/basetool/basetool-notice/discord-membership-denied"}'
+        values: "0x40"
+      - series: 'probe_success{job="blackbox-http", instance="https://profit-base.online/auth/realms/basetool/.well-known/openid-configuration"}'
+        values: "1x40"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: KeycloakLoginNoticeBroken
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: KeycloakLoginNoticeBroken
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              job: blackbox-public-login-notice
+              instance: "https://profit-base.online/auth/realms/basetool/basetool-notice/discord-membership-denied"
+            exp_annotations:
+              summary: "Discord login denial page broken: https://profit-base.online/auth/realms/basetool/basetool-notice/discord-membership-denied"
+              description: "https://profit-base.online/auth/realms/basetool/basetool-notice/discord-membership-denied no longer answers 403 with the KRT-Mitglied text while Keycloak serves its discovery document. Every Discord login the gate denies redirects there (REQ-SEC-016, ADR-0030 amendment 1), so a denied user now sees an error without the reason. A 404 means Keycloak runs without the basetool-notice resource of the keycloak-spi provider JAR; a 403 without the text means the krt-theme lost its discordMembershipDenied message."
+
+  - name: KeycloakLoginNoticeBroken stays silent while Keycloak itself is down
+    interval: 30s
+    input_series:
+      - series: 'probe_success{job="blackbox-public-login-notice", instance="https://profit-base.online/auth/realms/basetool/basetool-notice/discord-membership-denied"}'
+        values: "0x40"
+      - series: 'probe_success{job="blackbox-http", instance="https://profit-base.online/auth/realms/basetool/.well-known/openid-configuration"}'
+        values: "0x40"
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: KeycloakLoginNoticeBroken
+        exp_alerts: []
+
+  - name: KeycloakLoginNoticeBroken is silent while the denial page renders
+    interval: 30s
+    input_series:
+      - series: 'probe_success{job="blackbox-public-login-notice", instance="https://profit-base.online/auth/realms/basetool/basetool-notice/discord-membership-denied"}'
+        values: "1x40"
+      - series: 'probe_success{job="blackbox-http", instance="https://profit-base.online/auth/realms/basetool/.well-known/openid-configuration"}'
+        values: "1x40"
+    alert_rule_test:
+      - eval_time: 16m
+        alertname: KeycloakLoginNoticeBroken
+        exp_alerts: []

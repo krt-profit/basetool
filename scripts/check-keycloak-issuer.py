@@ -67,6 +67,7 @@ PROM_URL = re.compile(r"https?://[^\s\"']+")
 
 REQUIRED_PROBE_SUFFIXES = (
     "/realms/{realm}/.well-known/openid-configuration",
+    "/realms/{realm}/basetool-notice/discord-membership-denied",
     "/health",
     "/metrics",
 )
@@ -564,9 +565,9 @@ def check_prometheus_targets(root: Path, problems: list) -> str:
     if not identity_targets:
         problems.append(
             f"prometheus-targets: no probe target under {identity_path!r} at all. The Keycloak "
-            "discovery document and the two management-surface denies are supposed to be probed "
-            "from outside (REQ-OBS-012); finding none means they were dropped or the base moved "
-            "without this rule noticing."
+            "discovery document, the login notice and the two management-surface denies are "
+            "supposed to be probed from outside (REQ-OBS-012); finding none means they were "
+            "dropped or the base moved without this rule noticing."
         )
         return "prometheus-targets: NONE FOUND"
 
