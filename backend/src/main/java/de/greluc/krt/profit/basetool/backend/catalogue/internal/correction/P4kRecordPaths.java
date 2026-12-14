@@ -28,6 +28,7 @@ import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import org.jetbrains.annotations.NotNull;
@@ -35,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
 
 /**
- * Reads and replaces the value a correction path reaches in a parsed P4K record (REQ-P4K-090): it
+ * Reads and replaces the value a correction path reaches in a parsed P4K record (REQ-P4K-091): it
  * walks the record components by name, sees through a {@link P4kSourced} to its value, narrows a
  * list to the entry a selector names, and rebuilds every record on the way through its canonical
  * constructor, so the records stay immutable. A {@link P4kSourced} keeps its origin when its value
@@ -88,7 +89,8 @@ final class P4kRecordPaths {
       @NotNull P4kCorrectionPath path,
       @Nullable Integer index) {
     if (GUID.equals(path.segments().getFirst().component())) {
-      throw new IllegalArgumentException("The record's GUID is its address, not a corrected value.");
+      throw new IllegalArgumentException(
+          "The record's GUID is its address, not a corrected value.");
     }
     Type type = root;
     boolean gameText = false;
@@ -102,7 +104,8 @@ final class P4kRecordPaths {
       if (segment.selector() != null) {
         type = elementType(type, path);
         if (segment.selector() instanceof P4kCorrectionPath.Where where) {
-          Type keyType = unwrap(component(recordClass(type, segment), where.component()).getGenericType());
+          Type keyType =
+              unwrap(component(recordClass(type, segment), where.component()).getGenericType());
           if (!SCALARS.contains(keyType)) {
             throw new IllegalArgumentException("A selector compares a plain value: " + path.text());
           }
@@ -191,8 +194,7 @@ final class P4kRecordPaths {
    */
   @NotNull
   static Record remove(@NotNull Record root, @NotNull P4kCorrectionPath path, int index) {
-    return rebuild(
-        root, path.segments(), 0, list -> edited((List<?>) list, index, null, true));
+    return rebuild(root, path.segments(), 0, list -> edited((List<?>) list, index, null, true));
   }
 
   /**
@@ -217,18 +219,24 @@ final class P4kRecordPaths {
     boolean last = i == segments.size() - 1;
     Object replaced;
     if (segment.selector() == null) {
-      replaced = last ? leaf.apply(value) : rebuild((Record) value, segments, i + 1, leaf);
+      replaced =
+          last
+              ? leaf.apply(value)
+              : rebuild((Record) Objects.requireNonNull(value), segments, i + 1, leaf);
     } else {
-      List<?> list = (List<?>) value;
+      List<?> list = (List<?>) Objects.requireNonNull(value);
       int position = position(list, segment.selector());
       Object entry = list.get(position);
       Object entryReplaced =
           last ? leaf.apply(entry) : rebuild((Record) entry, segments, i + 1, leaf);
       replaced = edited(list, position, entryReplaced, false);
     }
-    return with(node, component, stored instanceof P4kSourced<?> sourced
-        ? new P4kSourced<>(replaced, sourced.origin())
-        : replaced);
+    return with(
+        node,
+        component,
+        stored instanceof P4kSourced<?> sourced
+            ? new P4kSourced<>(replaced, sourced.origin())
+            : replaced);
   }
 
   /**
@@ -278,8 +286,11 @@ final class P4kRecordPaths {
     int found = -1;
     for (int i = 0; i < list.size(); i++) {
       if (list.get(i) instanceof Record entry
-          && where.value().equals(String.valueOf(
-              unwrapValue(get(entry, component(entry.getClass(), where.component())))))) {
+          && where
+              .value()
+              .equals(
+                  String.valueOf(
+                      unwrapValue(get(entry, component(entry.getClass(), where.component())))))) {
         if (found >= 0) {
           return -1;
         }
@@ -305,7 +316,10 @@ final class P4kRecordPaths {
     Object[] values = new Object[components.length];
     for (int i = 0; i < components.length; i++) {
       types[i] = components[i].getType();
-      values[i] = components[i].equals(replacedComponent) ? value : get(node, components[i]);
+      values[i] =
+          components[i].getName().equals(replacedComponent.getName())
+              ? value
+              : get(node, components[i]);
     }
     try {
       return node.getClass().getDeclaredConstructor(types).newInstance(values);

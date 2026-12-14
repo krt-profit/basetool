@@ -4687,6 +4687,11 @@ alerts never carry `source="P4K"`.
   It has no alert: a proposal waits for an admin's decision and harms nothing while it waits. A
   jump after an APPLY shows the registrations the game added; a drop to zero while places are
   still missing shows registrations the import stopped writing (REQ-P4K-083).
+- **Live P4K corrections.** `basetool_p4k_corrections_live{source}` (`P4kCorrectionBusinessGauges`)
+  counts the live corrections of single P4K values per source, `CURATOR` or `SCMDB` (REQ-P4K-091),
+  read on every sample; both sources are registered at zero at start. The dashboard below shows it
+  beside the storage-place proposals. It has no alert: a correction is a curator's audited decision,
+  and the cases a run opens about it count in `basetool_p4k_review_cases_open` (REQ-P4K-094).
 - **Contradicted concept-ship overrides.** `basetool_catalogue_concept_overrides_contradicted`
   (untagged, `ConceptOverrideBusinessGauges`) counts the ship types whose concept-ship override
   forces a verdict their sources do not give (REQ-P4K-081), read on every sample; the P4K import

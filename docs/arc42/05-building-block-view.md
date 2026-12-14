@@ -249,6 +249,10 @@ with the player storage the game registers for each object (`P4kReducedStorage`,
 admin's final dismissal; an admin confirms one by creating the place (REQ-P4K-086, ADR-0450).
 `P4kStoragePlaceReview` opens a review case for a storage place whose player storage the game no
 longer offers, and its hide hides the places through `LocationService` (REQ-P4K-088).
+`catalogue.internal.correction` holds the corrections of single P4K values: `P4kCorrectionOverlay`
+applies the live ones to the parsed catalogue before `P4kReconcilers` reads it, which knows nothing
+of them, `P4kCorrectionRunSettlement` records what each did and settles its review cases, and
+`P4kCorrectionService` serves the curators' writes (REQ-P4K-091…095, ADR-0454).
 `GameItemAdminService` serves the admin's hide of a game item as not obtainable, a state of its own
 that the item pickers and `SelectableGameItems` read beside the P4K retirement (REQ-P4K-048,
 ADR-0373). `OfferedShipTypes` is the one rule which ship types the pickers offer (a P4K GUID, neither

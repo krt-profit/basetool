@@ -19,6 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.Set;
+import org.jetbrains.annotations.Unmodifiable;
+
 /** Why the P4K import put a record on the review list (REQ-P4K-016). */
 public enum P4kReviewReason {
 
@@ -135,20 +138,33 @@ public enum P4kReviewReason {
 
   /**
    * A correction whose raw value now equals its corrected value: the source fixed the value itself
-   * (REQ-P4K-093); the case's GUID derives from the correction and the raw value.
+   * (REQ-P4K-094); the case's GUID derives from the correction and the raw value.
    */
   CORRECTION_SOURCE_FIXED,
 
   /**
    * A correction whose raw value differs from the one it was made or last kept against; the
-   * correction still applies (REQ-P4K-093); the case's GUID derives from the correction and the
-   * raw value.
+   * correction still applies (REQ-P4K-094); the case's GUID derives from the correction and the raw
+   * value.
    */
   CORRECTION_RAW_CHANGED,
 
   /**
-   * A correction whose path or list index reaches nothing in its record (REQ-P4K-093); the case's
+   * A correction whose path or list index reaches nothing in its record (REQ-P4K-094); the case's
    * GUID derives from the correction.
    */
-  CORRECTION_TARGET_MISSING
+  CORRECTION_TARGET_MISSING;
+
+  /** The reasons of a correction's case (REQ-P4K-094). */
+  public static final @Unmodifiable Set<P4kReviewReason> CORRECTION_REASONS =
+      Set.of(CORRECTION_SOURCE_FIXED, CORRECTION_RAW_CHANGED, CORRECTION_TARGET_MISSING);
+
+  /**
+   * Tells whether the reason is a correction's: such a case is resolved as keep or lift.
+   *
+   * @return {@code true} for a correction's reason
+   */
+  public boolean isCorrection() {
+    return CORRECTION_REASONS.contains(this);
+  }
 }

@@ -21,9 +21,12 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kReviewCase;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kReviewCaseRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kReviewReason;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kRunResolvedCases;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -34,26 +37,31 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Writes what an APPLY's corrections overlay found (REQ-P4K-091): the raw value each correction
- * met, the run that applied it, the raw value a first application stands against, and the
- * correction each {@code CORRECTION_*} case is about. A PREVIEW writes nothing.
+ * Writes what an APPLY's corrections overlay found (REQ-P4K-092, REQ-P4K-094): the raw value each
+ * correction met, the run that applied it, the raw value a first application stands against, the
+ * correction each {@code CORRECTION_*} case is about, and the state of those cases. A case a run
+ * closed opens again when the run finds it once more; an open case the run did not find closes as
+ * {@code RESOLVED}, unless its correction rests. A PREVIEW writes nothing.
  */
 @Component
 @RequiredArgsConstructor
 public class P4kCorrectionRunSettlement {
 
   private final P4kReviewCaseRepository reviewCaseRepository;
+  private final P4kRunResolvedCases resolvedCases;
 
   /**
    * Settles the overlay's outcomes of an APPLY after its review findings are stored.
    *
    * @param result the overlay's result
    * @param runId the APPLY's run
+   * @param now the run time, stamped on the closed cases
    */
   @Transactional(propagation = Propagation.MANDATORY)
-  public void settle(@NotNull P4kCorrectionOverlay.Result result, @NotNull UUID runId) {
+  public void settle(
+      @NotNull P4kCorrectionOverlay.Result result, @NotNull UUID runId, @NotNull Instant now) {
     Map<UUID, UUID> correctionByCase = new HashMap<>();
-    Set<P4kKind> kinds = new HashSet<>();
+    Set<P4kRunResolvedCases.Found> found = new HashSet<>();
     for (P4kCorrectionOverlay.Outcome outcome : result.outcomes()) {
       P4kCorrection correction = outcome.correction();
       correction.setLastSeenRawValue(outcome.seenRaw());
@@ -63,17 +71,26 @@ public class P4kCorrectionRunSettlement {
           correction.setRawValue(outcome.seenRaw());
         }
       }
-      if (outcome.caseGuid() != null) {
+      if (outcome.caseGuid() != null && outcome.reason() != null) {
         correctionByCase.put(outcome.caseGuid(), correction.getId());
-        kinds.add(correction.getKind());
+        found.add(new P4kRunResolvedCases.Found(outcome.caseGuid(), outcome.reason()));
       }
     }
-    if (correctionByCase.isEmpty()) {
-      return;
+    Set<UUID> resting = new HashSet<>();
+    result.resting().forEach(correction -> resting.add(correction.getId()));
+    List<P4kReviewCase> cases =
+        reviewCaseRepository.findByReasonIn(P4kReviewReason.CORRECTION_REASONS);
+    for (P4kReviewCase reviewCase : cases) {
+      UUID correctionId = correctionByCase.get(reviewCase.getGuid());
+      if (correctionId != null) {
+        reviewCase.setCorrectionId(correctionId);
+      }
     }
-    for (P4kReviewCase reviewCase :
-        reviewCaseRepository.findByKindInAndGuidIn(kinds, correctionByCase.keySet())) {
-      reviewCase.setCorrectionId(correctionByCase.get(reviewCase.getGuid()));
-    }
+    resolvedCases.settleCases(
+        cases,
+        found,
+        reviewCase ->
+            reviewCase.getCorrectionId() == null || !resting.contains(reviewCase.getCorrectionId()),
+        now);
   }
 }

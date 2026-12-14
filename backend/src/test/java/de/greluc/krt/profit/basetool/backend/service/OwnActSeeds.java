@@ -176,8 +176,8 @@ final class OwnActSeeds {
   }
 
   /**
-   * The subject starts and applies a catalogue import, resolves a review case of it and adds a
-   * default blueprint.
+   * The subject starts and applies a catalogue import, resolves a review case of it, makes and
+   * lifts a P4K correction whose reason it replaced once, and adds a default blueprint.
    */
   void catalogue() {
     jdbc.update(
@@ -202,6 +202,28 @@ final class OwnActSeeds {
         subject,
         run,
         run);
+    UUID correction = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO p4k_correction (id, version, created_at, updated_at, kind, record_guid,"
+            + " field_path, source, corrected_value, raw_value, reason_de, reason_en, evidence_url,"
+            + " created_by, made_against_run_id, lifted_at, lifted_by) VALUES (?, 1, now(), now(),"
+            + " 'MANUFACTURER', ?, 'code', 'CURATOR', '\"ZZZ\"', '\"ZZY\"', ?, ?, ?, ?, ?, now(),"
+            + " ?)",
+        correction,
+        UUID.randomUUID(),
+        "Laut " + otherHandle + " falsch",
+        "Wrong according to " + otherHandle,
+        "https://example.org/" + otherHandle,
+        subject,
+        run,
+        subject);
+    jdbc.update(
+        "INSERT INTO p4k_correction_reason_history (correction_id, position, reason_de, reason_en,"
+            + " evidence_url, replaced_at, replaced_by) VALUES (?, 0, ?, ?, NULL, now(), ?)",
+        correction,
+        "Erster Grund von " + otherHandle,
+        "First reason by " + otherHandle,
+        subject);
     jdbc.update(
         "INSERT INTO default_blueprint (id, product_key, product_name, created_by)"
             + " VALUES (?, 'zzz-export-default', 'Zzz Export Default', ?)",

@@ -1,4 +1,4 @@
--- REQ-P4K-090..096: corrections of single P4K export values, applied on every APPLY until lifted.
+-- REQ-P4K-091..095: corrections of single P4K export values, applied on every APPLY until lifted.
 CREATE TABLE p4k_correction (
     id                   UUID          PRIMARY KEY,
     version              BIGINT        NOT NULL DEFAULT 0,
@@ -37,6 +37,10 @@ CREATE UNIQUE INDEX uq_p4k_correction_live
     WHERE lifted_at IS NULL;
 
 CREATE INDEX idx_p4k_correction_lifted_at ON p4k_correction (lifted_at);
+CREATE INDEX idx_p4k_correction_made_against_run ON p4k_correction (made_against_run_id)
+    WHERE made_against_run_id IS NOT NULL;
+CREATE INDEX idx_p4k_correction_last_applied_run ON p4k_correction (last_applied_run_id)
+    WHERE last_applied_run_id IS NOT NULL;
 
 CREATE TABLE p4k_correction_reason_history (
     correction_id  UUID           NOT NULL REFERENCES p4k_correction (id) ON DELETE CASCADE,

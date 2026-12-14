@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * A P4K correction as the curator API returns it (REQ-P4K-092).
+ * A P4K correction as the curator API returns it (REQ-P4K-093).
  *
  * @param id the correction
  * @param version the version a change or lift echoes

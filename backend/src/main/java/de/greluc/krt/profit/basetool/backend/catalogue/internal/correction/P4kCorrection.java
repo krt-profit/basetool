@@ -47,7 +47,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A correction of one value of the P4K export (REQ-P4K-090, ADR-0454): addressed by kind, record
+ * A correction of one value of the P4K export (REQ-P4K-091, ADR-0454): addressed by kind, record
  * GUID, field path and optional list index, it replaces the imported value on every APPLY until it
  * is lifted. One live correction exists per address and source. The columns an APPLY writes (the
  * raw values it saw, the last run that applied it) are excluded from the optimistic lock, so an
@@ -83,7 +83,11 @@ public class P4kCorrection extends AbstractEntity<UUID> {
   private UUID recordGuid;
 
   /** The text form of the field path ({@link P4kCorrectionPath}). */
-  @Column(name = "field_path", nullable = false, length = P4kCorrectionPath.MAX_LENGTH, updatable = false)
+  @Column(
+      name = "field_path",
+      nullable = false,
+      length = P4kCorrectionPath.MAX_LENGTH,
+      updatable = false)
   private String fieldPath;
 
   /** The entry of the list the path reaches, or {@code null} for the value itself. */
@@ -101,8 +105,8 @@ public class P4kCorrection extends AbstractEntity<UUID> {
   private String correctedValue;
 
   /**
-   * The raw value as JSON the correction stands against: the one the first applying run saw, or
-   * the one an admin accepted on a review case; {@code null} before a run saw one.
+   * The raw value as JSON the correction stands against: the one the first applying run saw, or the
+   * one an admin accepted on a review case; {@code null} before a run saw one.
    */
   @OptimisticLock(excluded = true)
   @Column(name = "raw_value", columnDefinition = "TEXT")

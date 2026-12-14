@@ -23,9 +23,9 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionOverlay;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRunSettlement;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatReader;
@@ -60,10 +60,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The P4K import of the reduced Basetool catalogue (REQ-P4K-003…010, ADR-0335, ADR-0446): it reads
- * a stored upload, applies the live corrections ({@link P4kCorrectionOverlay}, REQ-P4K-091), hands
- * the result to the reconcilers ({@link P4kReconcilers}), sweeps the complete kinds
- * and, on APPLY, records the run, its counts per kind, its change report and its {@code CATALOGUE}
- * audit event (REQ-P4K-046).
+ * a stored upload, applies the live corrections ({@link P4kCorrectionOverlay}, REQ-P4K-092), hands
+ * the result to the reconcilers ({@link P4kReconcilers}), sweeps the complete kinds and, on APPLY,
+ * records the run, its counts per kind, its change report and its {@code CATALOGUE} audit event
+ * (REQ-P4K-046).
  *
  * <ul>
  *   <li>{@link #previewImport(byte[])} computes everything and writes nothing.
@@ -187,11 +187,11 @@ public class P4kImportService {
             reviewCaseRepository.findAdminClosedKeys());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
-    List<P4kKind> overridden =
+    final List<P4kKind> overridden =
         sweepAndFollow(catalogue, context, reconciled, request.overrideMassGuard());
     run.setKinds(kinds(catalogue.head(), context.getReport()));
     recorder.record(run.getId(), context.getReport());
-    correctionSettlement.settle(corrections, run.getId());
+    correctionSettlement.settle(corrections, run.getId(), context.getNow());
     P4kImportResultDto result = result(catalogue, build, context, reconciled.ingredientsResolved());
     overridden.forEach(kind -> auditOverride(run, context.getReport().sweepResult(kind)));
     syncReportService.logP4kRunSummary(run.getId(), summary(result, context.getReport()));

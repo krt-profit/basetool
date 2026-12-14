@@ -42,7 +42,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The corrections overlay of the P4K import (REQ-P4K-091, ADR-0454): applies the live corrections
+ * The corrections overlay of the P4K import (REQ-P4K-092, ADR-0454): applies the live corrections
  * to the parsed export before any reconciler runs and states, per correction, what it found. A
  * curator's correction wins over an scmdb one on the same address; a correction whose record the
  * export does not list rests. The overlay only reads; {@link P4kCorrectionRunSettlement} writes
@@ -160,7 +160,8 @@ public class P4kCorrectionOverlay {
   public Result overlay(@NotNull P4kCatalogue raw) {
     Map<P4kKind, Map<UUID, List<P4kCorrection>>> byRecord = new EnumMap<>(P4kKind.class);
     List<P4kCorrection> resting = new ArrayList<>();
-    for (P4kCorrection correction : winners(repository.findByLiftedAtIsNullOrderByCreatedAtAscIdAsc(), resting)) {
+    for (P4kCorrection correction :
+        winners(repository.findByLiftedAtIsNullOrderByCreatedAtAscIdAsc(), resting)) {
       byRecord
           .computeIfAbsent(correction.getKind(), _ -> new HashMap<>())
           .computeIfAbsent(correction.getRecordGuid(), _ -> new ArrayList<>())
@@ -214,8 +215,8 @@ public class P4kCorrectionOverlay {
   }
 
   /**
-   * Applies the corrections of one record: replacements in the order they were made, then
-   * removals from the highest list index down, so a removal never shifts another's entry.
+   * Applies the corrections of one record: replacements in the order they were made, then removals
+   * from the highest list index down, so a removal never shifts another's entry.
    *
    * @param kind the kind
    * @param record the record as the export lists it
@@ -237,18 +238,33 @@ public class P4kCorrectionOverlay {
     }
     planned.sort(
         Comparator.comparing(Planned::removal)
-            .thenComparing(
-                (Planned p) -> p.removal() ? -Objects.requireNonNull(p.index()) : 0));
+            .thenComparingInt((Planned p) -> p.removal() ? -Objects.requireNonNull(p.index()) : 0));
     Record corrected = (Record) record;
     for (Planned step : planned) {
       P4kCorrection correction = step.correction();
       if (step.target() == null) {
-        outcomes.add(found(kind, record, correction, null, false, P4kReviewReason.CORRECTION_TARGET_MISSING, report));
+        outcomes.add(
+            found(
+                kind,
+                record,
+                correction,
+                null,
+                false,
+                P4kReviewReason.CORRECTION_TARGET_MISSING,
+                report));
         continue;
       }
       String seenRaw = values.write(step.raw());
       if (Objects.equals(step.raw(), step.value())) {
-        outcomes.add(found(kind, record, correction, seenRaw, false, P4kReviewReason.CORRECTION_SOURCE_FIXED, report));
+        outcomes.add(
+            found(
+                kind,
+                record,
+                correction,
+                seenRaw,
+                false,
+                P4kReviewReason.CORRECTION_SOURCE_FIXED,
+                report));
         continue;
       }
       corrected =
@@ -266,7 +282,15 @@ public class P4kCorrectionOverlay {
               null));
       boolean changed =
           correction.getRawValue() != null && !correction.getRawValue().equals(seenRaw);
-      outcomes.add(found(kind, record, correction, seenRaw, true, changed ? P4kReviewReason.CORRECTION_RAW_CHANGED : null, report));
+      outcomes.add(
+          found(
+              kind,
+              record,
+              correction,
+              seenRaw,
+              true,
+              changed ? P4kReviewReason.CORRECTION_RAW_CHANGED : null,
+              report));
     }
     return (P4kRecord) corrected;
   }

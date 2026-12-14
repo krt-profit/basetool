@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
 /**
- * Where a correction comes from (REQ-P4K-090); on one address a {@link #CURATOR} correction wins
+ * Where a correction comes from (REQ-P4K-091); on one address a {@link #CURATOR} correction wins
  * over an {@link #SCMDB} one.
  */
 public enum P4kCorrectionSource {

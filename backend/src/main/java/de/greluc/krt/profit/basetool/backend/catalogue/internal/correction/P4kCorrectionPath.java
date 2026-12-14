@@ -27,10 +27,10 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The field path of a correction (REQ-P4K-090, ADR-0454): the components of a parsed P4K record from
- * its root to the corrected value, each optionally narrowed to one list entry by position ({@code
- * tiers[0]}) or by the value of one of the entry's components ({@code modifiers[propertyGuid=…]}).
- * The text form joins the segments with {@code .}, e.g. {@code
+ * The field path of a correction (REQ-P4K-091, ADR-0454): the components of a parsed P4K record
+ * from its root to the corrected value, each optionally narrowed to one list entry by position
+ * ({@code tiers[0]}) or by the value of one of the entry's components ({@code
+ * modifiers[propertyGuid=…]}). The text form joins the segments with {@code .}, e.g. {@code
  * tiers[0].mandatory.options[slot=FRAME].modifiers[propertyGuid=…].ranges[0].atStart}.
  *
  * @param segments the segments from the record's root, at least one
@@ -121,7 +121,9 @@ public record P4kCorrectionPath(@NotNull @Unmodifiable List<Segment> segments) {
    */
   @NotNull
   public String text() {
-    return segments.stream().map(Segment::text).collect(Collectors.joining(String.valueOf(SEPARATOR)));
+    return segments.stream()
+        .map(Segment::text)
+        .collect(Collectors.joining(String.valueOf(SEPARATOR)));
   }
 
   /**
@@ -286,7 +288,8 @@ public record P4kCorrectionPath(@NotNull @Unmodifiable List<Segment> segments) {
       valid = Character.isLetterOrDigit(name.charAt(i));
     }
     if (!valid) {
-      throw new IllegalArgumentException("A component name is a letter followed by letters and digits: " + name);
+      throw new IllegalArgumentException(
+          "A component name is a letter followed by letters and digits: " + name);
     }
   }
 }

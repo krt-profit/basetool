@@ -170,6 +170,29 @@ class AdminP4kImportPageControllerMvcTest {
   }
 
   @Test
+  @WithMockUser(authorities = {"ROLE_KRT_MEMBER", "CATALOGUE_CORRECT"})
+  void thePage_labelsTheCorrectionReasonsTheCorrectedChangeAndTheLift() throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains(
+            "'type.CORRECTED': \"Korrigiert\"",
+            "'reason.CORRECTION_SOURCE_FIXED': \"Korrektur: Spieldaten tragen jetzt den"
+                + " korrigierten Wert\"",
+            "'reason.CORRECTION_RAW_CHANGED': \"Korrektur: Rohwert hat sich ge",
+            "'reason.CORRECTION_TARGET_MISSING': \"Korrektur: Feld im Datensatz nicht mehr"
+                + " vorhanden\"",
+            "'actionLift': \"Korrektur aufheben\"",
+            "'toastLifted': \"Fall erledigt: Korrektur aufgehoben.\"");
+  }
+
+  @Test
   @WithMockUser(roles = "ADMIN")
   void thePage_labelsTheStarmapCountsKindLinkAndStorageReasons() throws Exception {
     String html =

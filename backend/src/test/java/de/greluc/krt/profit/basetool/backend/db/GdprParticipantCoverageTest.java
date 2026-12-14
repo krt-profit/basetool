@@ -168,16 +168,16 @@ class GdprParticipantCoverageTest {
           Map.entry(
               "p4k_correction.created_by",
               "The id of the curator who made a P4K correction, a pseudonymous record of an act"
-                  + " on the organisation's catalogue that is never pruned (REQ-P4K-090)."),
+                  + " on the organisation's catalogue that is never pruned (REQ-P4K-091)."),
           Map.entry(
               "p4k_correction.lifted_by",
               "The id of the curator who lifted a P4K correction, a pseudonymous record of an act"
-                  + " on the organisation's catalogue that is never pruned (REQ-P4K-092)."),
+                  + " on the organisation's catalogue that is never pruned (REQ-P4K-093)."),
           Map.entry(
               "p4k_correction_reason_history.replaced_by",
               "The id of the curator who replaced a correction's reason, a pseudonymous record"
                   + " of an act on the organisation's catalogue that is never pruned"
-                  + " (REQ-P4K-092)."),
+                  + " (REQ-P4K-093)."),
           Map.entry(
               "p4k_import_job.created_by",
               "The id of the admin who enqueued a P4K import, a pseudonymous operational"

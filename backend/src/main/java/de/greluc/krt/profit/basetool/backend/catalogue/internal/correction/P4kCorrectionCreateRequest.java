@@ -28,7 +28,7 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A curator's new correction of one P4K value (REQ-P4K-092).
+ * A curator's new correction of one P4K value (REQ-P4K-093).
  *
  * @param kind the record's kind
  * @param recordGuid the record's GUID

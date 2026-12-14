@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
@@ -134,8 +135,29 @@ public class P4kRunResolvedCases {
       @NotNull Set<Found> found,
       @NotNull Predicate<UUID> evaluated,
       @NotNull Instant now) {
-    for (P4kReviewCase reviewCase : caseRepository.findByKindAndReasonIn(kind, reasons)) {
-      if (reviewCase.isShipRepairPending() || !evaluated.test(reviewCase.getGuid())) {
+    settleCases(
+        caseRepository.findByKindAndReasonIn(kind, reasons),
+        found,
+        reviewCase -> evaluated.test(reviewCase.getGuid()),
+        now);
+  }
+
+  /**
+   * Settles stored cases as {@link #settle} does, but only those the run evaluated: a closed case
+   * the run found again opens, an open case it did not find closes as {@code RESOLVED}.
+   *
+   * @param cases the stored cases
+   * @param found the cases this run found
+   * @param evaluated whether the run evaluated a case's subject
+   * @param now the run time, stamped on the closed cases
+   */
+  public void settleCases(
+      @NotNull Collection<P4kReviewCase> cases,
+      @NotNull Set<Found> found,
+      @NotNull Predicate<P4kReviewCase> evaluated,
+      @NotNull Instant now) {
+    for (P4kReviewCase reviewCase : cases) {
+      if (reviewCase.isShipRepairPending() || !evaluated.test(reviewCase)) {
         continue;
       }
       boolean foundAgain = found.contains(new Found(reviewCase.getGuid(), reviewCase.getReason()));

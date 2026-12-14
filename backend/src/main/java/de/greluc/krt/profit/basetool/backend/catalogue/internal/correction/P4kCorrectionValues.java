@@ -30,8 +30,8 @@ import tools.jackson.databind.ObjectMapper;
 
 /**
  * Converts the values a correction stores between JSON and the types of the parsed P4K records
- * (REQ-P4K-090): a value is stored in the canonical JSON form of its type, so two equal values
- * have equal text.
+ * (REQ-P4K-091): a value is stored in the canonical JSON form of its type, so two equal values have
+ * equal text.
  */
 @Component
 @RequiredArgsConstructor
@@ -46,8 +46,8 @@ public class P4kCorrectionValues {
    * @param path the path
    * @param index the list entry, or {@code null}
    * @return the target
-   * @throws IllegalArgumentException when the kind is not correctable or the path or index reach
-   *     no correctable value
+   * @throws IllegalArgumentException when the kind is not correctable or the path or index reach no
+   *     correctable value
    */
   @NotNull
   P4kRecordPaths.Target target(

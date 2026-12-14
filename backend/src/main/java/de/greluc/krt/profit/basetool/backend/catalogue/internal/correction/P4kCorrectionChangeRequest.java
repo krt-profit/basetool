@@ -25,7 +25,7 @@ import jakarta.validation.constraints.Size;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A curator's change of a live correction's value, reasons or evidence (REQ-P4K-092).
+ * A curator's change of a live correction's value, reasons or evidence (REQ-P4K-093).
  *
  * @param correctedValue the corrected value as JSON
  * @param reasonDe the reason in German, one sentence

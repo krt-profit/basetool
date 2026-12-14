@@ -106,7 +106,8 @@ public class AdminP4kImportReportController {
   /**
    * An admin's resolution of a review case.
    *
-   * @param resolution keep, hide, or assign for a {@code NO_RESOURCE_GROUP} or a resource-join case
+   * @param resolution keep, hide, lift for a correction's case, or assign for a {@code
+   *     NO_RESOURCE_GROUP} or a resource-join case
    * @param categoryId the resource group an {@code ASSIGN} of a missing group gives the material,
    *     else {@code null}
    * @param materialId the material an {@code ASSIGN} of a resource-join case gives the resource,
@@ -222,7 +223,7 @@ public class AdminP4kImportReportController {
   }
 
   /**
-   * Resolves an open review case as keep or hide.
+   * Resolves an open review case as keep, hide, lift or an assignment.
    *
    * @param id the case
    * @param request the resolution and the case version the admin saw
@@ -230,7 +231,7 @@ public class AdminP4kImportReportController {
    * @return the resolved case
    */
   @PostMapping("/review-cases/{id}/resolve")
-  @Operation(summary = "Resolve a P4K review case as keep, hide or an assignment.")
+  @Operation(summary = "Resolve a P4K review case as keep, hide, lift or an assignment.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The resolved case."),
     @ApiResponse(responseCode = "400", description = "The case is already resolved."),

@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRunRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kReviewReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncCoordinator;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -51,7 +52,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The curator's corrections of single P4K values (REQ-P4K-092, ADR-0454): reads, creates, changes
+ * The curator's corrections of single P4K values (REQ-P4K-093, ADR-0454): reads, creates, changes
  * and lifts them, each write audited and refused while an import or sync holds the {@link
  * SyncCoordinator} lock. A correction takes effect on the next APPLY.
  */
@@ -61,6 +62,9 @@ public class P4kCorrectionService {
 
   /** The holder name a correction write shows in the {@link SyncCoordinator} log lines. */
   static final String LOCK_LABEL = "P4K correction";
+
+  /** The refusal of a curator's write to a correction the scmdb sync keeps. */
+  private static final String SCMDB_FOLLOWS_SCMDB = "An scmdb correction follows the scmdb data.";
 
   private final P4kCorrectionRepository repository;
   private final P4kCorrectionValues values;
@@ -108,8 +112,8 @@ public class P4kCorrectionService {
    * @param curatorId the curator
    * @return the new correction
    * @throws BadRequestException when the kind is not correctable, the path or index reach no
-   *     correctable value, the value is no JSON value of the field's type, a reason is not one line,
-   *     or the evidence is no http(s) link
+   *     correctable value, the value is no JSON value of the field's type, a reason is not one
+   *     line, or the evidence is no http(s) link
    * @throws BusinessConflictException when a curator's correction of the address is live, or an
    *     import or sync is running
    */
@@ -132,7 +136,7 @@ public class P4kCorrectionService {
   public P4kCorrectionDto createWithinLock(
       @NotNull P4kCorrectionCreateRequest request, @NotNull UUID curatorId) {
     P4kCorrectionPath path = parsePath(request.fieldPath());
-    String corrected =
+    final String corrected =
         canonicalValue(request.kind(), path, request.listIndex(), request.correctedValue());
     if (repository
         .findLive(
@@ -201,15 +205,15 @@ public class P4kCorrectionService {
   public P4kCorrectionDto changeWithinLock(
       @NotNull UUID id, @NotNull P4kCorrectionChangeRequest request, @NotNull UUID curatorId) {
     P4kCorrection correction = loadLiveCurators(id, request.version());
-    String corrected =
+    final String corrected =
         canonicalValue(
             correction.getKind(),
             correction.path(),
             correction.getListIndex(),
             request.correctedValue());
-    String reasonDe = oneLine(request.reasonDe());
-    String reasonEn = oneLine(request.reasonEn());
-    String evidenceUrl = evidence(request.evidenceUrl());
+    final String reasonDe = oneLine(request.reasonDe());
+    final String reasonEn = oneLine(request.reasonEn());
+    final String evidenceUrl = evidence(request.evidenceUrl());
     List<String> changed = new ArrayList<>();
     if (!corrected.equals(correction.getCorrectedValue())) {
       changed.add("correctedValue");
@@ -281,22 +285,59 @@ public class P4kCorrectionService {
   @NotNull
   public P4kCorrectionDto liftWithinLock(@NotNull UUID id, long version, @NotNull UUID curatorId) {
     P4kCorrection correction = loadLiveCurators(id, version);
-    liftWithinTransaction(correction, curatorId);
+    liftLive(correction, curatorId);
     return P4kCorrectionDto.of(correction);
   }
 
   /**
-   * Lifts a live correction inside the caller's transaction, as a review case's {@code LIFT}
-   * does, and audits it.
+   * Applies a curator's {@code KEEP} of a correction's review case inside the caller's transaction:
+   * for a changed raw value, the raw value the last applying run saw becomes the one the live
+   * correction stands against (REQ-P4K-095).
+   *
+   * @param correctionId the correction the case is about
+   * @param reason the case's reason
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when no correction has
+   *     the id
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void keepFromCase(@NotNull UUID correctionId, @NotNull P4kReviewReason reason) {
+    if (reason != P4kReviewReason.CORRECTION_RAW_CHANGED) {
+      return;
+    }
+    P4kCorrection correction = load(correctionId);
+    if (correction.isLive() && correction.getLastSeenRawValue() != null) {
+      correction.setRawValue(correction.getLastSeenRawValue());
+    }
+  }
+
+  /**
+   * Applies a curator's {@code LIFT} of a correction's review case inside the caller's transaction:
+   * lifts the correction unless it is lifted already (REQ-P4K-095).
+   *
+   * @param correctionId the correction the case is about
+   * @param curatorId the curator
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when no correction has
+   *     the id
+   * @throws BadRequestException when the correction is the scmdb sync's
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void liftFromCase(@NotNull UUID correctionId, @NotNull UUID curatorId) {
+    P4kCorrection correction = load(correctionId);
+    if (correction.getSource() != P4kCorrectionSource.CURATOR) {
+      throw new BadRequestException(SCMDB_FOLLOWS_SCMDB);
+    }
+    if (correction.isLive()) {
+      liftLive(correction, curatorId);
+    }
+  }
+
+  /**
+   * Lifts a live correction and audits it.
    *
    * @param correction the live correction
    * @param curatorId the curator
    */
-  @Transactional(propagation = Propagation.MANDATORY)
-  public void liftWithinTransaction(@NotNull P4kCorrection correction, @NotNull UUID curatorId) {
-    if (!correction.isLive()) {
-      throw new BadRequestException("The correction is lifted already.");
-    }
+  private void liftLive(@NotNull P4kCorrection correction, @NotNull UUID curatorId) {
     correction.setLiftedAt(Instant.now());
     correction.setLiftedBy(curatorId);
     repository.saveAndFlush(correction);
@@ -306,19 +347,6 @@ public class P4kCorrectionService {
         subject(correction),
         null,
         details(correction));
-  }
-
-  /**
-   * Accepts the raw value the last applying run saw as the one the correction stands against, as a
-   * review case's {@code KEEP} of a changed raw value does.
-   *
-   * @param correction the correction
-   */
-  @Transactional(propagation = Propagation.MANDATORY)
-  public void acceptSeenRawWithinTransaction(@NotNull P4kCorrection correction) {
-    if (correction.getLastSeenRawValue() != null) {
-      correction.setRawValue(correction.getLastSeenRawValue());
-    }
   }
 
   /**
@@ -347,7 +375,8 @@ public class P4kCorrectionService {
    */
   @NotNull
   private P4kCorrection load(@NotNull UUID id) {
-    return Entities.require(repository.findById(id), () -> "P4K correction " + id + " was not found.");
+    return Entities.require(
+        repository.findById(id), () -> "P4K correction " + id + " was not found.");
   }
 
   /**
@@ -365,7 +394,7 @@ public class P4kCorrectionService {
       throw new BadRequestException("The correction is lifted already.");
     }
     if (correction.getSource() != P4kCorrectionSource.CURATOR) {
-      throw new BadRequestException("An scmdb correction follows the scmdb data.");
+      throw new BadRequestException(SCMDB_FOLLOWS_SCMDB);
     }
     return correction;
   }
@@ -407,7 +436,8 @@ public class P4kCorrectionService {
       P4kRecordPaths.Target target = values.target(kind, path, listIndex);
       return values.canonical(json, target.type());
     } catch (IllegalArgumentException e) {
-      throw new BadRequestException(e.getMessage(), e);
+      throw new BadRequestException(
+          Objects.requireNonNullElse(e.getMessage(), "The value does not fit the field."), e);
     }
   }
 

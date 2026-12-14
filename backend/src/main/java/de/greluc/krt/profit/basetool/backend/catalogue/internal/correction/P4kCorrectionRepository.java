@@ -38,14 +38,14 @@ import org.springframework.data.repository.query.Param;
 public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UUID> {
 
   /**
-   * Reads every live correction, the input of an import's overlay (REQ-P4K-091).
+   * Reads every live correction, the input of an import's overlay (REQ-P4K-092).
    *
    * @return the live corrections, oldest first
    */
   List<P4kCorrection> findByLiftedAtIsNullOrderByCreatedAtAscIdAsc();
 
   /**
-   * Pages the live corrections, newest first (REQ-P4K-092).
+   * Pages the live corrections, newest first (REQ-P4K-093).
    *
    * @param pageable the page
    * @return the page
@@ -53,7 +53,7 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
   Page<P4kCorrection> findByLiftedAtIsNullOrderByCreatedAtDescIdDesc(Pageable pageable);
 
   /**
-   * Pages the lifted corrections, last lifted first (REQ-P4K-092).
+   * Pages the lifted corrections, last lifted first (REQ-P4K-093).
    *
    * @param pageable the page
    * @return the page
@@ -85,7 +85,7 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
       @Param("source") P4kCorrectionSource source);
 
   /**
-   * Reads the live corrections of one source (REQ-P4K-090).
+   * Reads the live corrections of one source (REQ-P4K-091).
    *
    * @param source the source
    * @return the live corrections of that source
@@ -101,8 +101,8 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
   long countBySourceAndLiftedAtIsNull(P4kCorrectionSource source);
 
   /**
-   * Returns the ids of the curators who made a correction before {@code
-   * cutoff}, the candidates of the name retention (REQ-DATA-047).
+   * Returns the ids of the curators who made a correction before {@code cutoff}, the candidates of
+   * the name retention (REQ-DATA-047).
    *
    * @param cutoff the oldest act whose curator id is kept
    * @param sentinel {@code HandleAnonymisation#SENTINEL_ID}
