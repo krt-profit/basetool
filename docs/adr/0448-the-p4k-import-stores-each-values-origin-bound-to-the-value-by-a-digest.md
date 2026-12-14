@@ -97,3 +97,16 @@ column would still claim an origin the new value does not have.
 - **A paint reads its markers from `fieldOrigins`**, the map of JSON Pointers p4kx writes on a row
   whose values are plain JSON; a field without an entry is `ENCRYPTED`, as a value outside a cell
   is.
+
+## Amendment 4 (2026-12-14) — commodities, resource groups and blueprint categories
+
+- **Commodities, resource groups and blueprint categories store their origins per column, with
+  the digest**, in `p4k_value_origins`. UEX, the SC Wiki and administrators write the same
+  `material` and `material_category` columns, so decision 2 holds for them as for items.
+- **A value built from a join takes the strictest origin of both sides.** A material's refined
+  material and the `REFINED` type it gives the target come from one commodity's
+  `refinedSubtypeGuid` meeting another's `subtypeGuid`. A resource-group name the class name tells
+  apart, and a group a material takes from its `ResourceType`, are built the same way.
+- **A value the P4K does not state has no origin**, even where the import writes it: the default
+  type `NO_REFINE` of a created commodity is a rule of the import, not a fact of the game files,
+  and a type UEX leads is UEX's.

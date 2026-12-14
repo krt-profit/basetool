@@ -110,8 +110,8 @@ final class P4kCommodityRules implements P4kMatchRules<Material> {
    */
   @Nullable
   static UUID subtypeKey(@NotNull P4kCommodityJoin join, @NotNull P4kCommodityDto commodity) {
-    return commodity.equals(join.single(commodity.subtypeGuid()))
-        ? P4kGuids.parse(commodity.subtypeGuid())
+    return commodity.equals(join.single(commodity.subtypeGuid().value()))
+        ? P4kGuids.parse(commodity.subtypeGuid().value())
         : null;
   }
 

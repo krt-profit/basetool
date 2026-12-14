@@ -31,11 +31,13 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -48,7 +50,6 @@ import org.jetbrains.annotations.Nullable;
 @Setter
 @ToString
 @NoArgsConstructor
-@AllArgsConstructor
 public class MaterialCategory extends AbstractEntity<UUID> implements P4kKeyedRow {
 
   @Getter(onMethod_ = @__(@Override))
@@ -84,6 +85,12 @@ public class MaterialCategory extends AbstractEntity<UUID> implements P4kKeyedRo
   @Column(name = "p4k_uuid", unique = true)
   @Nullable
   private UUID p4kUuid;
+
+  /** The origins of the values the P4K import attested in this row's columns (REQ-P4K-085). */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "p4k_value_origins", columnDefinition = "jsonb", nullable = false)
+  @NotNull
+  private P4kValueOrigins p4kValueOrigins = P4kValueOrigins.NONE;
 
   /** The last P4K match, or {@code null}. */
   @Setter(onMethod_ = @__(@Override))

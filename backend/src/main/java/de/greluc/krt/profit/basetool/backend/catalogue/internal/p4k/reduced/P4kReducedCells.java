@@ -282,7 +282,7 @@ final class P4kReducedCells {
    */
   @NotNull
   private static <T> P4kSourced<T> sourced(@Nullable T value, @Nullable JsonNode node) {
-    return value == null ? P4kSourced.absent() : new P4kSourced<>(value, origin(node));
+    return P4kSourced.of(value, origin(node));
   }
 
   /**
