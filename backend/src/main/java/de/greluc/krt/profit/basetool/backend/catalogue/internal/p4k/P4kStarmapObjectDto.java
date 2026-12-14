@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -30,31 +32,35 @@ import org.jetbrains.annotations.Nullable;
  * @param guid the Record GUID
  * @param className the Record name
  * @param recordPath the record path without {@code .xml}
+ * @param identityOrigin the strictest origin of the GUID, the record name and the record path
  * @param name the localised name, a game text
- * @param type the name of the object's {@code StarMapObjectType}
- * @param parentGuid the GUID of the parent object, or {@code null}
- * @param hideInStarmap the Record's flag, {@code null} when it states none
- * @param system the folder of the star system that places the object, or {@code null}
- * @param position {@code [x, y, z]} in metres in the system's frame, or {@code null}
+ * @param type the name of the object's {@code StarMapObjectType}, with the stricter origin of the
+ *     link and the type's name
+ * @param parentGuid the GUID of the parent object
+ * @param hideInStarmap the Record's flag
+ * @param system the folder of the star system that places the object
+ * @param position {@code [x, y, z]} in metres in the system's frame, with the strictest origin of
+ *     the coordinates
  * @param entityName the name of the entity that places the object, e.g. {@code
  *     jumppoint_stanton_pyro}, which a shop's containers name; {@code null} when unplaced
- * @param storage the player storage the game registers for the object, or {@code null} for none;
+ * @param storage the player storage the game registers for the object, the absent value for none;
  *     only the reduced catalogue states it (REQ-P4K-083)
- * @param storageInventoryGuid the GUID of the object whose storage this one uses, or {@code null}
+ * @param storageInventoryGuid the GUID of the object whose storage this one uses
  */
 public record P4kStarmapObjectDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
+    @NotNull P4kValueOrigin identityOrigin,
     @Nullable P4kLocalisedText name,
-    @Nullable String type,
-    @Nullable String parentGuid,
-    @Nullable Boolean hideInStarmap,
-    @Nullable String system,
-    @Nullable List<Double> position,
+    @NotNull P4kSourced<String> type,
+    @NotNull P4kSourced<String> parentGuid,
+    @NotNull P4kSourced<Boolean> hideInStarmap,
+    @NotNull P4kSourced<String> system,
+    @NotNull P4kSourced<List<Double>> position,
     @Nullable String entityName,
-    @Nullable P4kStorageRegistration storage,
-    @Nullable String storageInventoryGuid)
+    @NotNull P4kSourced<P4kStorageRegistration> storage,
+    @NotNull P4kSourced<String> storageInventoryGuid)
     implements P4kRecord {
 
   /** The number of coordinates of a position. */
@@ -78,7 +84,7 @@ public record P4kStarmapObjectDto(
    */
   @Nullable
   public UUID parsedParentGuid() {
-    return P4kGuids.parse(parentGuid);
+    return P4kGuids.parse(parentGuid.value());
   }
 
   /**
@@ -89,7 +95,7 @@ public record P4kStarmapObjectDto(
    */
   @Nullable
   public UUID parsedStorageInventoryGuid() {
-    return P4kGuids.parse(storageInventoryGuid);
+    return P4kGuids.parse(storageInventoryGuid.value());
   }
 
   /**
@@ -100,14 +106,15 @@ public record P4kStarmapObjectDto(
    */
   @Nullable
   public Double coordinate(int axis) {
-    if (position == null || position.size() != AXES || position.contains(null)) {
+    List<Double> coordinates = position.value();
+    if (coordinates == null || coordinates.size() != AXES || coordinates.contains(null)) {
       return null;
     }
-    for (Double value : position) {
+    for (Double value : coordinates) {
       if (!Double.isFinite(value)) {
         return null;
       }
     }
-    return position.get(axis);
+    return coordinates.get(axis);
   }
 }

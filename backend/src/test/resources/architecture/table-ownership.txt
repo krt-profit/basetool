@@ -45,6 +45,10 @@ exchange_ship_link exchange
 external_sync_report catalogue
 external_sync_run catalogue
 faction catalogue
+faction_reputation catalogue
+faction_reputation_ally catalogue
+faction_reputation_earned_scope catalogue
+faction_reputation_enemy catalogue
 frequency_type catalogue
 game_item catalogue
 game_item_default_mount catalogue
@@ -186,6 +190,11 @@ refinery_good refinery
 refinery_order refinery
 refinery_yield catalogue
 refining_method catalogue
+reputation_context catalogue
+reputation_context_scope catalogue
+reputation_scope catalogue
+reputation_scope_standing catalogue
+reputation_standing catalogue
 role identity
 role_permissions identity
 ship hangar

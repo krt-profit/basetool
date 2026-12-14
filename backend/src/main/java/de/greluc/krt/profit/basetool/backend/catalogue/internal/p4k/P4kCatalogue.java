@@ -27,9 +27,9 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The parts of a catalogue the import holds in memory: the head, the five base kinds, the starmap
  * objects, the shops, the curated ship store slugs and pledges, the paints, the resource groups,
- * the resource types, the blueprint categories and the crafting records the blueprints refer to.
- * The loadouts are streamed in a pass of their own ({@link P4kCatalogueFormatReader#readLoadouts});
- * every other kind of the file is skipped while reading.
+ * the resource types, the blueprint categories, the crafting records the blueprints refer to and
+ * the reputation records. The loadouts are streamed in a pass of their own ({@link
+ * P4kCatalogueFormatReader#readLoadouts}); every other kind of the file is skipped while reading.
  *
  * @param head the head
  * @param manufacturers the manufacturers, empty when the file has none
@@ -47,6 +47,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param resourceTypes the resource types, empty when the file has none
  * @param blueprintCategories the blueprint categories, empty when the file has none
  * @param crafting the gameplay properties, dismantle processes and crafting globals
+ * @param reputation the reputation records
  */
 public record P4kCatalogue(
     @NotNull P4kCatalogueHead head,
@@ -63,7 +64,8 @@ public record P4kCatalogue(
     @NotNull @Unmodifiable List<P4kResourceGroupDto> resourceGroups,
     @NotNull @Unmodifiable List<P4kResourceTypeDto> resourceTypes,
     @NotNull @Unmodifiable List<P4kBlueprintCategoryDto> blueprintCategories,
-    @NotNull P4kCraftingReferences crafting) {
+    @NotNull P4kCraftingReferences crafting,
+    @NotNull P4kReputationCatalogue reputation) {
 
   /** The top-level field holding the paints, also its completeness key. */
   public static final String PAINTS = "paints";
@@ -88,6 +90,13 @@ public record P4kCatalogue(
   public static final String STORAGE_REGISTRATIONS = "storageRegistrations";
 
   /**
+   * The completeness key of the faction reputations' earned scopes ({@link
+   * P4kFactionReputationDto#earnedScopeGuids()}): complete when the contracts are, so a faction's
+   * scopes are every scope a released contract grants its reputation in (REQ-P4K-089).
+   */
+  public static final String EARNED_SCOPES = "earnedScopes";
+
+  /**
    * Copies every list.
    *
    * @param head the head
@@ -105,6 +114,7 @@ public record P4kCatalogue(
    * @param resourceTypes the resource types
    * @param blueprintCategories the blueprint categories
    * @param crafting the crafting records
+   * @param reputation the reputation records
    */
   public P4kCatalogue {
     manufacturers = List.copyOf(manufacturers);
@@ -141,6 +151,10 @@ public record P4kCatalogue(
       case RESOURCE_GROUP -> resourceGroups;
       case BLUEPRINT_CATEGORY -> blueprintCategories;
       case SHIP_PLEDGE -> shipStorePledges.rows();
+      case REPUTATION_STANDING -> reputation.standings();
+      case REPUTATION_SCOPE -> reputation.scopes();
+      case REPUTATION_CONTEXT -> reputation.contexts();
+      case FACTION_REPUTATION -> reputation.factionReputations();
     };
   }
 

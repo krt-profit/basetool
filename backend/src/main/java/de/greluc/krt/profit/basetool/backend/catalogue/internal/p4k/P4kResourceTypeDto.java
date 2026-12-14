@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -30,13 +32,17 @@ import org.jetbrains.annotations.Nullable;
  * @param guid the Record GUID
  * @param className the Record name, e.g. {@code Slam}
  * @param recordPath the record path without {@code .xml}
+ * @param identityOrigin the origin of the GUID, the class name and the record path
  * @param name the localised name
  * @param groupGuids the GUIDs of the resource groups that list the type, or {@code null}
+ * @param groupsOrigin the strictest origin of the list and its GUIDs (REQ-P4K-085)
  */
 public record P4kResourceTypeDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
+    @NotNull P4kValueOrigin identityOrigin,
     @Nullable P4kLocalisedText name,
-    @Nullable List<String> groupGuids)
+    @Nullable List<String> groupGuids,
+    @NotNull P4kValueOrigin groupsOrigin)
     implements P4kRecord {}

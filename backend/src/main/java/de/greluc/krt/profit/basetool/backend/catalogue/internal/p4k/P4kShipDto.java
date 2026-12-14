@@ -36,7 +36,7 @@ import org.jetbrains.annotations.Nullable;
  * @param manufacturerGuid the GUID of the manufacturer
  * @param playability {@code player}, {@code ai}, {@code mission}, {@code special}, another value or
  *     {@code null}; read through {@link P4kClosedSet#parse} as a {@link P4kShipPlayability}
- * @param variantOf the GUID of the base of the ship's variant group, {@code null} for a base and an
+ * @param variantOf the GUID of the base of the ship's variant group, absent for a base and an
  *     ungrouped ship
  * @param role the localised role
  * @param career the localised career
@@ -61,7 +61,7 @@ public record P4kShipDto(
     @Nullable P4kLocalisedText description,
     @NotNull P4kSourced<String> manufacturerGuid,
     @Nullable String playability,
-    @Nullable String variantOf,
+    @NotNull P4kSourced<String> variantOf,
     @Nullable P4kLocalisedText role,
     @Nullable P4kLocalisedText career,
     @NotNull P4kSourced<Integer> crewSize,

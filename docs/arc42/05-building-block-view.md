@@ -265,7 +265,12 @@ terminal at or around its place (`ShopPlaces`) by name, tie-break or alias (`Sho
 manual links; `ItemCatalogueDetailsService` shows an item's shops as "available at"
 (REQ-P4K-042…044). `P4kDefaultMountReconciler` stores an item's editable and fixed default mounts
 per vehicle (`GameItemDefaultMount`), which the Lager's turret group reads (REQ-P4K-084,
-REQ-INV-029). The loaner matrix lives in `catalogue.internal.loaner`: the weekly read of the
+REQ-INV-029). `P4kReputationReconciler` imports the game's reputation standings, scopes, contexts
+and faction reputations (`ReputationStanding`, `ReputationScope`, `ReputationContext`,
+`FactionReputation`), each kind through `P4kGuidRows`, which matches by GUID and resolves the links
+between them, and keeps the scopes released contracts grant each faction; the reader reads only
+those fields of `projections.contracts` (REQ-P4K-089, ADR-0452). The loaner matrix lives in
+`catalogue.internal.loaner`: the weekly read of the
 RSI loaner article through `LoanerArticleClient`, the third outbound client; the kept revisions
 with their texts, the administrators' mappings and pair overrides; and the application of a
 revision as a whole with the matrix's share of the concept mark. The hangar reads the revision in

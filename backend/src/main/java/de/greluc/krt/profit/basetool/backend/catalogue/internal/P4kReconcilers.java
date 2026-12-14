@@ -30,8 +30,8 @@ import org.springframework.stereotype.Component;
  * Hands each kind of a catalogue to its reconciler in dependency order (REQ-P4K-007…044):
  * manufacturers before items and ships, resource groups before commodities, items, commodities and
  * blueprint categories before blueprints, the base kinds before the paints and loadouts that refer
- * to them, the starmap tree before the UEX locations' links to it, and the shops before their
- * terminal links.
+ * to them, the starmap tree before the UEX locations' links to it, the shops before their terminal
+ * links, and the reputation standings, scopes and contexts before the faction reputations.
  */
 @Component
 @RequiredArgsConstructor
@@ -55,14 +55,15 @@ class P4kReconcilers {
   private final P4kStoragePlaceReview storagePlaceReview;
   private final P4kShopReconciler shopReconciler;
   private final P4kShopLinker shopLinker;
+  private final P4kReputationReconciler reputationReconciler;
 
   /**
    * Reconciles every kind of a catalogue: the base kinds with the items' default mounts
    * (REQ-P4K-084), the resource groups and the blueprint categories, then the paints and the ship
    * loadouts (REQ-P4K-040, REQ-P4K-041), the starmap tree and its UEX links when the catalogue
    * lists starmap objects (REQ-P4K-034, REQ-P4K-035), then the storage places against the
-   * registrations when it states them completely (REQ-P4K-088), and the shops with their item lists
-   * and terminal links when it lists shops (REQ-P4K-042…044).
+   * registrations when it states them completely (REQ-P4K-088), the shops with their item lists and
+   * terminal links when it lists shops (REQ-P4K-042…044), and the reputation records (REQ-P4K-089).
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts, which it does not hold in memory
@@ -111,6 +112,8 @@ class P4kReconcilers {
           catalogue.starmapObjects(),
           context);
     }
+    reputationReconciler.reconcile(
+        catalogue.reputation(), catalogue.head().isComplete(P4kCatalogue.EARNED_SCOPES), context);
     return new Outcome(ingredientsResolved, commodities, shipRepairs.size());
   }
 

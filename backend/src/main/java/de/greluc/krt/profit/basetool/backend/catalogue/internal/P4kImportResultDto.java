@@ -46,6 +46,14 @@ import org.jetbrains.annotations.Nullable;
  *     the categories were imported
  * @param shipPledges the pledge-dataset counts (REQ-P4K-087); {@code null} in a result stored
  *     before the dataset was read
+ * @param reputationStandings the reputation-standing counts (REQ-P4K-089); {@code null} in a result
+ *     stored before reputation was imported
+ * @param reputationScopes the reputation-scope counts; {@code null} in a result stored before
+ *     reputation was imported
+ * @param reputationContexts the reputation-context counts; {@code null} in a result stored before
+ *     reputation was imported
+ * @param factionReputations the faction-reputation counts; {@code null} in a result stored before
+ *     reputation was imported
  * @param ingredientsResolved blueprint ingredient lines whose material or item the run resolved:
  *     the lines of the recipes the P4K delivers, and the newly linked lines of a recipe the Wiki
  *     wrote
@@ -70,6 +78,10 @@ public record P4kImportResultDto(
     Counts resourceGroups,
     @Nullable Counts blueprintCategories,
     @Nullable Counts shipPledges,
+    @Nullable Counts reputationStandings,
+    @Nullable Counts reputationScopes,
+    @Nullable Counts reputationContexts,
+    @Nullable Counts factionReputations,
     int ingredientsResolved,
     @Nullable UUID runId,
     @Nullable List<Sweep> sweeps,

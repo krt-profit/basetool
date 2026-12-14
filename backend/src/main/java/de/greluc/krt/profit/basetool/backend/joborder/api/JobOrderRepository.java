@@ -80,22 +80,20 @@ public interface JobOrderRepository extends JpaRepository<JobOrder, UUID> {
   Optional<JobOrder> findById(UUID id);
 
   /**
-   * Loads every {@code OPEN} or {@code IN_PROGRESS} job order with the material and item-line
-   * requirements the active-order lookup reads, ordered by ascending {@code priority} (nulls last),
-   * then descending {@code displayId}.
+   * Loads every {@code OPEN} or {@code IN_PROGRESS} job order with its material lines and item
+   * lines, ordered by ascending {@code priority} (nulls last), then descending {@code displayId}.
    *
-   * <p>Fetches exactly what {@code JobOrderQueryService#findAllActiveReference()} reads, each order
-   * exactly once (REQ-ORDERS-018). Handovers are not fetched, since they would multiply the SQL
-   * rows.
+   * <p>Each order is returned exactly once (REQ-ORDERS-018). Handovers are not fetched, and neither
+   * are the game items, blueprints and materials the lines reference: they batch-load by id when
+   * read (REQ-DATA-003).
+   *
+   * @return the active stock orders in queue order
    */
   @EntityGraph(
       attributePaths = {
         "materials",
-        "materials.material",
         "items",
-        "items.gameItem",
         "items.materials",
-        "items.materials.material",
         "responsibleOrgUnit",
         "requestingOrgUnit"
       })
@@ -109,6 +107,9 @@ public interface JobOrderRepository extends JpaRepository<JobOrder, UUID> {
   /**
    * Loads permitted active references in queue order with both material-requirement branches.
    *
+   * <p>The game items, blueprints and materials the lines reference are not fetched; they
+   * batch-load by id when read (REQ-DATA-003).
+   *
    * @param isAdminAllScope whether the caller reads every order
    * @param activeOrgUnitId the effective pinned unit, absent when unpinned
    * @param memberOrgUnitIds the current authorized unit scope
@@ -118,11 +119,8 @@ public interface JobOrderRepository extends JpaRepository<JobOrder, UUID> {
   @EntityGraph(
       attributePaths = {
         "materials",
-        "materials.material",
         "items",
-        "items.gameItem",
         "items.materials",
-        "items.materials.material",
         "responsibleOrgUnit",
         "requestingOrgUnit"
       })
@@ -144,6 +142,9 @@ public interface JobOrderRepository extends JpaRepository<JobOrder, UUID> {
    * both kinds' requirement branches and both org units, for the exchange's org demand
    * (REQ-XCH-018, REQ-XCH-047).
    *
+   * <p>The game items, blueprints and materials the lines reference are not fetched; they
+   * batch-load by id when read (REQ-DATA-003).
+   *
    * @param statuses the statuses to keep; never empty
    * @param orgUnitIds the responsible org units; never empty
    * @return the orders, ordered by {@code displayId}
@@ -151,12 +152,8 @@ public interface JobOrderRepository extends JpaRepository<JobOrder, UUID> {
   @EntityGraph(
       attributePaths = {
         "materials",
-        "materials.material",
         "items",
-        "items.gameItem",
-        "items.blueprint",
         "items.materials",
-        "items.materials.material",
         "responsibleOrgUnit",
         "requestingOrgUnit"
       })
@@ -190,18 +187,13 @@ public interface JobOrderRepository extends JpaRepository<JobOrder, UUID> {
    * Loads the given orders with both kinds' material requirement branches, for the coverage a
    * linked need shows (REQ-SUP-023).
    *
+   * <p>The materials the lines reference are not fetched; they batch-load by id when read
+   * (REQ-DATA-003).
+   *
    * @param ids the orders; never empty
    * @return the existing orders among {@code ids}, in no particular order
    */
-  @EntityGraph(
-      attributePaths = {
-        "materials",
-        "materials.material",
-        "items",
-        "items.materials",
-        "items.materials.material",
-        "responsibleOrgUnit"
-      })
+  @EntityGraph(attributePaths = {"materials", "items", "items.materials", "responsibleOrgUnit"})
   @Query("SELECT o FROM JobOrder o WHERE o.id IN :ids")
   List<JobOrder> findAllWithMaterialRequirements(@Param("ids") Collection<UUID> ids);
 
@@ -211,7 +203,8 @@ public interface JobOrderRepository extends JpaRepository<JobOrder, UUID> {
    * SQL via {@link JobOrderScope#READ_PREDICATE}.
    *
    * <p>Unpaged because the result is aggregated into sums (ADR-0104); callers bound it by passing
-   * only non-terminal statuses.
+   * only non-terminal statuses. The materials the lines reference are not fetched; they batch-load
+   * by id when read (REQ-DATA-003).
    *
    * @param statuses the statuses to keep; never empty.
    * @param isAdminAllScope {@code true} iff the caller is an admin without an active pin, which
@@ -224,10 +217,8 @@ public interface JobOrderRepository extends JpaRepository<JobOrder, UUID> {
   @EntityGraph(
       attributePaths = {
         "materials",
-        "materials.material",
         "items",
         "items.materials",
-        "items.materials.material",
         "responsibleOrgUnit",
         "requestingOrgUnit"
       })
@@ -250,21 +241,14 @@ public interface JobOrderRepository extends JpaRepository<JobOrder, UUID> {
    * stock levels (REQ-INV-067).
    *
    * <p>Unpaged because the result is aggregated into sums; callers pass only non-terminal statuses.
+   * The game items and materials the lines reference are not fetched; they batch-load by id when
+   * read (REQ-DATA-003).
    *
    * @param statuses the statuses to keep; never empty.
    * @param requestingOrgUnitIds the requesting units; never empty.
    * @return the orders with their requirement branches loaded.
    */
-  @EntityGraph(
-      attributePaths = {
-        "materials",
-        "materials.material",
-        "items",
-        "items.gameItem",
-        "items.materials",
-        "items.materials.material",
-        "requestingOrgUnit"
-      })
+  @EntityGraph(attributePaths = {"materials", "items", "items.materials", "requestingOrgUnit"})
   @Query(
       "SELECT o FROM JobOrder o WHERE o.status IN :statuses"
           + " AND o.requestingOrgUnit.id IN :requestingOrgUnitIds")

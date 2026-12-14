@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemPlaya
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -222,9 +223,12 @@ public class P4kItemReconciler {
         catalogue.shops().stream()
             .map(P4kShopDto::itemGuids)
             .filter(Objects::nonNull)
-            .flatMap(List::stream);
+            .flatMap(List::stream)
+            .map(P4kSourced::value);
     Stream<String> produced =
-        catalogue.blueprints().stream().map(P4kBlueprintDto::producedItemGuid);
+        catalogue.blueprints().stream()
+            .map(P4kBlueprintDto::producedItemGuid)
+            .map(P4kSourced::value);
     return Stream.concat(sold, produced)
         .map(P4kGuids::parse)
         .filter(Objects::nonNull)
