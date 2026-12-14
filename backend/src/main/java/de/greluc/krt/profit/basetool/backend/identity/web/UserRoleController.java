@@ -64,7 +64,7 @@ public class UserRoleController {
   @Operation(
       summary = "Read a user's role set",
       description =
-          "The four assignable roles the user holds, limited to those the caller may assign, with"
+          "The five assignable roles the user holds, limited to those the caller may assign, with"
               + " the role-set counter a change echoes.")
   @GetMapping("/{id}/roles")
   public UserRoleSetDto roleSet(@PathVariable @NotNull UUID id) {

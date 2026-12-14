@@ -337,6 +337,19 @@ class NavigationMenuTest {
     assertThat(menu.pageTabs("admin.terms", "/admin/terms")).isEmpty();
   }
 
+  /** A catalogue curator gets the catalogue upkeep links and no other admin link (REQ-SEC-095). */
+  @Test
+  void aCatalogueCuratorGetsOnlyTheCatalogueUpkeepLinks() {
+    NavigationMenu menu = resolve(Set.of("KRT_MEMBER", "CATALOGUE_CURATOR"), Set.of());
+
+    assertThat(menu.adminTop().links()).isEmpty();
+    assertThat(menu.admin().stream().flatMap(group -> group.links().stream()))
+        .extracting(NavigationEntry::key)
+        .containsExactly(
+            "admin.locations", "admin.shipdata", "admin.materials", "admin.dataimports");
+    assertThat(menu.pageTabs("admin.terms", "/admin/terms")).isEmpty();
+  }
+
   /** The language action offers only the language the page is not shown in. */
   @Test
   void offersOnlyTheOtherLanguage() {

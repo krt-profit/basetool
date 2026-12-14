@@ -691,6 +691,7 @@ public class NavigationRegistry {
   @NotNull
   private static List<NavigationGroup> buildAdmin() {
     NavigationGate adminOnly = NavigationGate.anyRole(Roles.ADMIN);
+    NavigationGate curator = NavigationGate.anyRole(Roles.ADMIN, Roles.CATALOGUE_CURATOR);
     return List.of(
         NavigationGroup.of(
                 "admin-members",
@@ -733,51 +734,68 @@ public class NavigationRegistry {
                 "admin-masterdata",
                 "nav.admin.group.masterdata",
                 ICON_DATABASE,
-                of("admin.missiondata", "/admin/mission-data", "nav.mission_data"),
-                of("admin.locations", "/admin/locations", "nav.locations"),
-                of("admin.shipdata", "/ship-data", "nav.hangar_data"),
+                of("admin.missiondata", "/admin/mission-data", "nav.mission_data").gate(adminOnly),
+                of("admin.locations", "/admin/locations", "nav.locations").gate(curator),
+                of("admin.shipdata", "/ship-data", "nav.hangar_data").gate(curator),
                 of("admin.loanermatrix", "/admin/loaner-matrix", "nav.admin.loanerMatrix")
                     .keywords("palette.keywords.loanerMatrix")
-                    .testId("nav-admin-loaner-matrix"),
-                of("admin.materials", "/admin/materials", "nav.admin.materials"),
-                of("admin.blueprints", "/admin/blueprints", "nav.admin.blueprints"),
-                of("admin.dataimports", "/admin/p4k-import", "nav.admin.dataImports"),
-                of("admin.uex", "/admin/uex-data", "nav.admin.uex").with(PALETTE_ONLY),
+                    .testId("nav-admin-loaner-matrix")
+                    .gate(adminOnly),
+                of("admin.materials", "/admin/materials", "nav.admin.materials").gate(curator),
+                of("admin.blueprints", "/admin/blueprints", "nav.admin.blueprints").gate(adminOnly),
+                of("admin.dataimports", "/admin/p4k-import", "nav.admin.dataImports").gate(curator),
+                of("admin.uex", "/admin/uex-data", "nav.admin.uex")
+                    .with(PALETTE_ONLY)
+                    .gate(adminOnly),
                 of("admin.materialaliases", "/admin/material-aliases", "nav.admin.materialAliases")
-                    .with(PALETTE_ONLY),
+                    .with(PALETTE_ONLY)
+                    .gate(adminOnly),
                 of("admin.qualitytiers", "/admin/quality-tiers", "nav.admin.qualityTiers")
                     .testId("nav-admin-quality-tiers")
-                    .with(PALETTE_ONLY),
+                    .with(PALETTE_ONLY)
+                    .gate(adminOnly),
                 of(
                         "admin.defaultblueprints",
                         "/admin/default-blueprints",
                         "nav.admin.defaultBlueprints")
-                    .with(PALETTE_ONLY),
+                    .with(PALETTE_ONLY)
+                    .gate(adminOnly),
                 of(
                         "admin.blueprintaliases",
                         "/admin/blueprint-alias-reviews",
                         "admin.blueprintAliases.title")
-                    .with(PALETTE_ONLY),
+                    .with(PALETTE_ONLY)
+                    .gate(adminOnly),
                 of("admin.p4kimport", "/admin/p4k-import", "nav.admin.p4kImport")
-                    .with(PALETTE_ONLY),
-                of("admin.starmap", "/admin/starmap", "nav.admin.starmap").with(PALETTE_ONLY),
-                of("admin.items", "/admin/items", "nav.admin.items").with(PALETTE_ONLY),
-                of("admin.shops", "/admin/shops", "nav.admin.shops").with(PALETTE_ONLY),
+                    .with(PALETTE_ONLY)
+                    .gate(curator),
+                of("admin.starmap", "/admin/starmap", "nav.admin.starmap")
+                    .with(PALETTE_ONLY)
+                    .gate(curator),
+                of("admin.items", "/admin/items", "nav.admin.items")
+                    .with(PALETTE_ONLY)
+                    .gate(curator),
+                of("admin.shops", "/admin/shops", "nav.admin.shops")
+                    .with(PALETTE_ONLY)
+                    .gate(curator),
                 of("admin.syncreports", "/admin/sync-reports", "nav.admin.syncReports")
-                    .with(PALETTE_ONLY),
+                    .with(PALETTE_ONLY)
+                    .gate(adminOnly),
                 of("admin.syncreports.uex", "/admin/sync-reports/uex", "palette.page.syncUex")
                     .keywords("palette.keywords.syncReports")
-                    .with(PALETTE_ONLY),
+                    .with(PALETTE_ONLY)
+                    .gate(adminOnly),
                 of(
                         "admin.syncreports.scwiki",
                         "/admin/sync-reports/scwiki",
                         "palette.page.syncScWiki")
                     .keywords("palette.keywords.syncReports")
-                    .with(PALETTE_ONLY),
+                    .with(PALETTE_ONLY)
+                    .gate(adminOnly),
                 of("admin.syncreports.rsi", "/admin/sync-reports/rsi", "palette.page.syncRsi")
                     .keywords("palette.keywords.syncReports")
-                    .with(PALETTE_ONLY))
-            .gate(adminOnly)
+                    .with(PALETTE_ONLY)
+                    .gate(adminOnly))
             .startCollapsed(),
         NavigationGroup.of(
                 "admin-operations",

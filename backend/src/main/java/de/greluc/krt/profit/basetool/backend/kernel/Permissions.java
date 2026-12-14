@@ -46,6 +46,9 @@ public final class Permissions {
   public static final String USER_MANAGE = "USER_MANAGE";
   public static final String ROLE_MANAGE = "ROLE_MANAGE";
 
+  /** Curates the catalogue: P4K review, links, visibility and master-data writes (REQ-SEC-095). */
+  public static final String CATALOGUE_CORRECT = "CATALOGUE_CORRECT";
+
   /**
    * Checks whether a permission belongs to the vocabulary.
    *

@@ -347,7 +347,7 @@ public enum LiveSyncTopicClass {
 
   /**
    * Catalogue administration room for catalogue data, P4K imports, blueprint alias reviews and
-   * loaner matrix changes.
+   * loaner matrix changes; open to the admin and to {@code CATALOGUE_CORRECT} (REQ-SEC-095).
    */
   CATALOGUE_ADMIN(
       "catalogue-admin",
@@ -367,7 +367,7 @@ public enum LiveSyncTopicClass {
       null,
       null,
       null,
-      Set.of(Roles.authority(Roles.ADMIN))),
+      Set.of(Roles.authority(Roles.ADMIN), Roles.CATALOGUE_CORRECT)),
 
   /**
    * Shared source-catalogue changes, restricted to the catalogue read roles: {@code catalogue}

@@ -143,7 +143,7 @@ public class ShipTypeController {
    * @return the persisted DTO
    */
   @PutMapping("/{id}/visibility")
-  @PreAuthorize(Roles.HAS_ROLE_ADMIN)
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public ShipTypeDto updateShipTypeVisibility(
       @PathVariable @NotNull UUID id, @RequestParam boolean hidden) {
     return shipTypeMapper.toDto(shipTypeService.updateShipTypeVisibility(id, hidden));
@@ -157,7 +157,7 @@ public class ShipTypeController {
    * @return the ship type after the change
    */
   @PutMapping("/{id}/concept-override")
-  @PreAuthorize(Roles.HAS_ROLE_ADMIN)
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   @Operation(
       summary = "Set a ship type's concept-ship override.",
       description =
@@ -168,7 +168,7 @@ public class ShipTypeController {
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The ship type."),
     @ApiResponse(responseCode = "400", description = "The request names no override or counter."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
     @ApiResponse(responseCode = "404", description = "No ship type with the given id."),
     @ApiResponse(
         responseCode = "409",

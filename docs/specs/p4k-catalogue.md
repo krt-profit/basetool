@@ -2816,7 +2816,7 @@ the object instead of hiding the object. Each place a hide hides records
 `CATALOGUE_LOCATION_UPDATED`, the review event `CATALOGUE_P4K_REVIEW_HIDDEN` carries
 `placesHidden`, and the catalogue event evicts the location caches of backend and frontend
 (REQ-DATA-011). The review workspace offers no proposal for the case and shows the object's starmap
-path. V493 adds the reason to `p4k_review_case`; the open cases count in
+path. V494 adds the reason to `p4k_review_case`; the open cases count in
 `basetool_p4k_review_cases_open{kind="STARMAP_OBJECT"}`.
 
 **Acceptance**
@@ -2836,7 +2836,7 @@ path. V493 adds the reason to `p4k_review_case`; the open cases count in
 
 **Enforced by:** `P4kStoragePlaceReviewTest`, `P4kStorageRegistrationTest`,
 `AdminP4kImportPageControllerMvcTest` · **Code:** `P4kStoragePlaceReview`, `LocationRepository`,
-`LocationService`, `P4kReviewService`, `P4kStarmapReviewActions` (V493) · **ADR:**
+`LocationService`, `P4kReviewService`, `P4kStarmapReviewActions` (V494) · **ADR:**
 [ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md)
 amendment 1 · **Issues:** #4020
 

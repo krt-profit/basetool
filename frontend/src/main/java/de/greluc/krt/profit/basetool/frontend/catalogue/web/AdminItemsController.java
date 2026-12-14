@@ -58,7 +58,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/admin/items")
 @RequiredArgsConstructor
 @Slf4j
-@PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+@PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
 public class AdminItemsController {
 
   /** The page size of the item list. */
