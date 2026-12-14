@@ -1,0 +1,429 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
+import java.lang.reflect.Type;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.function.UnaryOperator;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.UnmodifiableView;
+
+/**
+ * Reads and replaces the value a correction path reaches in a parsed P4K record (REQ-P4K-089): it
+ * walks the record components by name, sees through a {@link P4kSourced} to its value, narrows a
+ * list to the entry a selector names, and rebuilds every record on the way through its canonical
+ * constructor, so the records stay immutable. A {@link P4kSourced} keeps its origin when its value
+ * is replaced.
+ */
+final class P4kRecordPaths {
+
+  /** The component of a record's root that is its address and never a corrected value. */
+  static final String GUID = "guid";
+
+  /** The localised text whose English form is a display name rather than an internal game text. */
+  private static final String DISPLAY_NAME = "name";
+
+  /** The scalar types a path may end at, besides a record. */
+  private static final Set<Class<?>> SCALARS =
+      Set.of(String.class, Integer.class, Long.class, Double.class, Boolean.class);
+
+  /** Non-instantiable. */
+  private P4kRecordPaths() {}
+
+  /**
+   * The value a path reaches in a record.
+   *
+   * @param value the value, {@code null} when the record holds none there
+   */
+  record Located(@Nullable Object value) {}
+
+  /**
+   * What a path reaches in a record class.
+   *
+   * @param type the generic Java type of the value
+   * @param gameText whether the value is or lies in a game text other than a display name
+   */
+  record Target(@NotNull Type type, boolean gameText) {}
+
+  /**
+   * Resolves what a path reaches in a record class, without a record.
+   *
+   * @param root the record class of a catalogue kind
+   * @param path the path
+   * @param index the entry of the list the path reaches, or {@code null} for the value itself
+   * @return the value's type
+   * @throws IllegalArgumentException when the path names no component, reaches a list without an
+   *     index, an index on something other than a list, the record's GUID, an origin, or a value of
+   *     a type no correction holds
+   */
+  @NotNull
+  static Target target(
+      @NotNull Class<? extends Record> root,
+      @NotNull P4kCorrectionPath path,
+      @Nullable Integer index) {
+    if (GUID.equals(path.segments().getFirst().component())) {
+      throw new IllegalArgumentException("The record's GUID is its address, not a corrected value.");
+    }
+    Type type = root;
+    boolean gameText = false;
+    for (P4kCorrectionPath.Segment segment : path.segments()) {
+      RecordComponent component = component(recordClass(type, segment), segment.component());
+      if (component.getType() == P4kValueOrigin.class) {
+        throw new IllegalArgumentException("An origin is no corrected value: " + path.text());
+      }
+      type = unwrap(component.getGenericType());
+      gameText |= type == P4kLocalisedText.class && !DISPLAY_NAME.equals(segment.component());
+      if (segment.selector() != null) {
+        type = elementType(type, path);
+        if (segment.selector() instanceof P4kCorrectionPath.Where where) {
+          Type keyType = unwrap(component(recordClass(type, segment), where.component()).getGenericType());
+          if (!SCALARS.contains(keyType)) {
+            throw new IllegalArgumentException("A selector compares a plain value: " + path.text());
+          }
+        }
+      }
+    }
+    if (index != null) {
+      type = elementType(type, path);
+    } else if (List.class.isAssignableFrom(rawClass(type))) {
+      throw new IllegalArgumentException("A list is corrected one entry at a time: " + path.text());
+    }
+    Class<?> leaf = rawClass(type);
+    if (!SCALARS.contains(leaf) && !leaf.isRecord()) {
+      throw new IllegalArgumentException("No correction holds a " + leaf.getSimpleName() + ".");
+    }
+    return new Target(type, gameText);
+  }
+
+  /**
+   * Reads the value a path reaches.
+   *
+   * @param root the record
+   * @param path the path, one {@link #target} accepts for the record's class
+   * @param index the list entry, or {@code null} for the value itself
+   * @return the value, or {@code null} when the path reaches nothing: a record on the way is
+   *     absent, a position lies past the list's end, or a selector matches no entry or several
+   */
+  @Nullable
+  static Located read(
+      @NotNull Record root, @NotNull P4kCorrectionPath path, @Nullable Integer index) {
+    Object node = root;
+    List<P4kCorrectionPath.Segment> segments = path.segments();
+    for (int i = 0; i < segments.size(); i++) {
+      if (!(node instanceof Record record)) {
+        return null;
+      }
+      P4kCorrectionPath.Segment segment = segments.get(i);
+      node = unwrapValue(get(record, component(record.getClass(), segment.component())));
+      if (segment.selector() != null) {
+        if (!(node instanceof List<?> list)) {
+          return null;
+        }
+        int position = position(list, segment.selector());
+        if (position < 0) {
+          return null;
+        }
+        node = list.get(position);
+      }
+    }
+    if (index == null) {
+      return new Located(node);
+    }
+    if (!(node instanceof List<?> list) || index >= list.size()) {
+      return null;
+    }
+    return new Located(list.get(index));
+  }
+
+  /**
+   * Replaces the value a path reaches, or the list entry at an index.
+   *
+   * @param root the record
+   * @param path a path {@link #read} reaches in the record
+   * @param index the list entry, or {@code null} for the value itself
+   * @param value the new value, of the path's {@link Target} type
+   * @return the record with the value replaced
+   */
+  @NotNull
+  static Record replace(
+      @NotNull Record root,
+      @NotNull P4kCorrectionPath path,
+      @Nullable Integer index,
+      @Nullable Object value) {
+    UnaryOperator<Object> leaf =
+        index == null ? _ -> value : list -> edited((List<?>) list, index, value, false);
+    return rebuild(root, path.segments(), 0, leaf);
+  }
+
+  /**
+   * Removes the list entry at an index.
+   *
+   * @param root the record
+   * @param path a path {@link #read} reaches in the record, ending at a list
+   * @param index the entry to remove
+   * @return the record without the entry
+   */
+  @NotNull
+  static Record remove(@NotNull Record root, @NotNull P4kCorrectionPath path, int index) {
+    return rebuild(
+        root, path.segments(), 0, list -> edited((List<?>) list, index, null, true));
+  }
+
+  /**
+   * Rebuilds a record with the value below one of its components replaced.
+   *
+   * @param node the record
+   * @param segments the path's segments
+   * @param i the segment naming the component of {@code node}
+   * @param leaf turns the value the last segment reaches into its replacement
+   * @return the rebuilt record
+   */
+  @NotNull
+  private static Record rebuild(
+      @NotNull Record node,
+      @NotNull List<P4kCorrectionPath.Segment> segments,
+      int i,
+      @NotNull UnaryOperator<Object> leaf) {
+    P4kCorrectionPath.Segment segment = segments.get(i);
+    RecordComponent component = component(node.getClass(), segment.component());
+    Object stored = get(node, component);
+    Object value = unwrapValue(stored);
+    boolean last = i == segments.size() - 1;
+    Object replaced;
+    if (segment.selector() == null) {
+      replaced = last ? leaf.apply(value) : rebuild((Record) value, segments, i + 1, leaf);
+    } else {
+      List<?> list = (List<?>) value;
+      int position = position(list, segment.selector());
+      Object entry = list.get(position);
+      Object entryReplaced =
+          last ? leaf.apply(entry) : rebuild((Record) entry, segments, i + 1, leaf);
+      replaced = edited(list, position, entryReplaced, false);
+    }
+    return with(node, component, stored instanceof P4kSourced<?> sourced
+        ? new P4kSourced<>(replaced, sourced.origin())
+        : replaced);
+  }
+
+  /**
+   * Copies a list with one entry replaced or removed.
+   *
+   * @param list the list
+   * @param index the entry
+   * @param value the replacement, ignored on a removal
+   * @param remove whether the entry is removed
+   * @return the unmodifiable copy, which may hold {@code null} entries as the original did
+   */
+  @NotNull
+  @UnmodifiableView
+  private static List<Object> edited(
+      @NotNull List<?> list, int index, @Nullable Object value, boolean remove) {
+    List<Object> copy = new ArrayList<>(list);
+    if (remove) {
+      copy.remove(index);
+    } else {
+      copy.set(index, value);
+    }
+    return Collections.unmodifiableList(copy);
+  }
+
+  /**
+   * Finds the entry a selector names.
+   *
+   * @param list the list
+   * @param selector the selector
+   * @return the entry's position, or {@code -1} when it names none or several
+   */
+  private static int position(@NotNull List<?> list, @NotNull P4kCorrectionPath.Selector selector) {
+    return switch (selector) {
+      case P4kCorrectionPath.At at -> at.index() < list.size() ? at.index() : -1;
+      case P4kCorrectionPath.Where where -> matching(list, where);
+    };
+  }
+
+  /**
+   * Finds the one entry whose component holds the selector's value.
+   *
+   * @param list the list of records
+   * @param where the selector
+   * @return the entry's position, or {@code -1} when none or several match
+   */
+  private static int matching(@NotNull List<?> list, @NotNull P4kCorrectionPath.Where where) {
+    int found = -1;
+    for (int i = 0; i < list.size(); i++) {
+      if (list.get(i) instanceof Record entry
+          && where.value().equals(String.valueOf(
+              unwrapValue(get(entry, component(entry.getClass(), where.component())))))) {
+        if (found >= 0) {
+          return -1;
+        }
+        found = i;
+      }
+    }
+    return found;
+  }
+
+  /**
+   * Creates a copy of a record with one component's value replaced.
+   *
+   * @param node the record
+   * @param replacedComponent the component
+   * @param value its new value
+   * @return the copy, built through the canonical constructor
+   */
+  @NotNull
+  private static Record with(
+      @NotNull Record node, @NotNull RecordComponent replacedComponent, @Nullable Object value) {
+    RecordComponent[] components = node.getClass().getRecordComponents();
+    Class<?>[] types = new Class<?>[components.length];
+    Object[] values = new Object[components.length];
+    for (int i = 0; i < components.length; i++) {
+      types[i] = components[i].getType();
+      values[i] = components[i].equals(replacedComponent) ? value : get(node, components[i]);
+    }
+    try {
+      return node.getClass().getDeclaredConstructor(types).newInstance(values);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("Cannot rebuild " + node.getClass().getSimpleName(), e);
+    }
+  }
+
+  /**
+   * Finds a record component by name.
+   *
+   * @param type the record class
+   * @param name the component's name
+   * @return the component
+   * @throws IllegalArgumentException when the record has no such component
+   */
+  @NotNull
+  private static RecordComponent component(@NotNull Class<?> type, @NotNull String name) {
+    for (RecordComponent component : type.getRecordComponents()) {
+      if (component.getName().equals(name)) {
+        return component;
+      }
+    }
+    throw new IllegalArgumentException(name + " is no component of " + type.getSimpleName() + ".");
+  }
+
+  /**
+   * Reads a component's value.
+   *
+   * @param node the record
+   * @param component the component
+   * @return its value
+   */
+  @Nullable
+  private static Object get(@NotNull Record node, @NotNull RecordComponent component) {
+    try {
+      return component.getAccessor().invoke(node);
+    } catch (ReflectiveOperationException e) {
+      throw new IllegalStateException("Cannot read " + component.getName(), e);
+    }
+  }
+
+  /**
+   * Sees through a {@link P4kSourced} to its value.
+   *
+   * @param stored a component's value
+   * @return the sourced value's value, or the value itself
+   */
+  @Nullable
+  private static Object unwrapValue(@Nullable Object stored) {
+    return stored instanceof P4kSourced<?> sourced ? sourced.value() : stored;
+  }
+
+  /**
+   * Sees through a {@link P4kSourced} type to its value type.
+   *
+   * @param type a component's generic type
+   * @return the type argument of a sourced type, or the type itself
+   */
+  @NotNull
+  private static Type unwrap(@NotNull Type type) {
+    return type instanceof ParameterizedType parameterized
+            && parameterized.getRawType() == P4kSourced.class
+        ? parameterized.getActualTypeArguments()[0]
+        : type;
+  }
+
+  /**
+   * Returns the element type of a list type.
+   *
+   * @param type the type
+   * @param path the path, for the message
+   * @return the element type
+   * @throws IllegalArgumentException when the type is no list
+   */
+  @NotNull
+  private static Type elementType(@NotNull Type type, @NotNull P4kCorrectionPath path) {
+    if (type instanceof ParameterizedType parameterized
+        && parameterized.getRawType() == List.class) {
+      return parameterized.getActualTypeArguments()[0];
+    }
+    throw new IllegalArgumentException("Only a list has entries: " + path.text());
+  }
+
+  /**
+   * Returns the record class a segment's component lies in.
+   *
+   * @param type the type reached so far
+   * @param segment the segment
+   * @return the record class
+   * @throws IllegalArgumentException when the type is no record
+   */
+  @NotNull
+  private static Class<?> recordClass(
+      @NotNull Type type, @NotNull P4kCorrectionPath.Segment segment) {
+    Class<?> raw = rawClass(type);
+    if (!raw.isRecord()) {
+      throw new IllegalArgumentException(
+          segment.component() + " lies in a value without components.");
+    }
+    return raw;
+  }
+
+  /**
+   * Returns the class of a type.
+   *
+   * @param type a class or a parameterized type
+   * @return the class
+   */
+  @NotNull
+  private static Class<?> rawClass(@NotNull Type type) {
+    if (type instanceof Class<?> c) {
+      return c;
+    }
+    if (type instanceof ParameterizedType parameterized
+        && parameterized.getRawType() instanceof Class<?> c) {
+      return c;
+    }
+    throw new IllegalArgumentException("No correction reaches a " + type.getTypeName() + ".");
+  }
+}

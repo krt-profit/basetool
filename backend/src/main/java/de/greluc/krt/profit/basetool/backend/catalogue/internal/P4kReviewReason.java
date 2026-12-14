@@ -131,5 +131,24 @@ public enum P4kReviewReason {
    * station, whose player storage the game no longer offers (REQ-P4K-088); the case's GUID is the
    * object's, and a hide hides the places instead of the object.
    */
-  STORAGE_REGISTRATION_GONE
+  STORAGE_REGISTRATION_GONE,
+
+  /**
+   * A correction whose raw value now equals its corrected value: the source fixed the value itself
+   * (REQ-P4K-092); the case's GUID derives from the correction and the raw value.
+   */
+  CORRECTION_SOURCE_FIXED,
+
+  /**
+   * A correction whose raw value differs from the one it was made or last kept against; the
+   * correction still applies (REQ-P4K-092); the case's GUID derives from the correction and the
+   * raw value.
+   */
+  CORRECTION_RAW_CHANGED,
+
+  /**
+   * A correction whose path or list index reaches nothing in its record (REQ-P4K-092); the case's
+   * GUID derives from the correction.
+   */
+  CORRECTION_TARGET_MISSING
 }

@@ -209,6 +209,28 @@ public final class P4kImportReport {
   }
 
   /**
+   * Records a value of the export a live correction replaced (REQ-P4K-090).
+   *
+   * @param kind the kind
+   * @param record the corrected record
+   * @param field the field path and list index
+   * @param rawValue the raw value as JSON, {@code null} for a game text
+   * @param correctedValue the corrected value as JSON, {@code null} for a game text
+   */
+  public void corrected(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull String field,
+      @Nullable String rawValue,
+      @Nullable String correctedValue) {
+    P4kImportChange change = row(kind, record, P4kChangeType.CORRECTED);
+    change.setFieldName(field);
+    change.setOldValue(shorten(rawValue));
+    change.setNewValue(shorten(correctedValue));
+    add(change);
+  }
+
+  /**
    * Records a stamped row the run matched again (REQ-P4K-011).
    *
    * @param kind the kind

@@ -87,7 +87,14 @@ public enum P4kChangeType {
    * field_name} is {@code conceptOverride}, {@code old_value} holds the status the sources give the
    * type, {@code new_value} the override.
    */
-  CONCEPT_OVERRIDE_CONTRADICTED;
+  CONCEPT_OVERRIDE_CONTRADICTED,
+
+  /**
+   * A value of the export a live correction replaced before the reconcilers ran (REQ-P4K-090);
+   * {@code field_name} holds the field path and list index, {@code old_value} the raw value and
+   * {@code new_value} the corrected value, both {@code null} for a game text.
+   */
+  CORRECTED;
 
   /**
    * Tells whether a report row of this type stands for a Basetool row the run wrote: created,
@@ -106,7 +113,8 @@ public enum P4kChangeType {
           UNKNOWN_VALUE,
           SWEEP_SKIPPED,
           LOADOUT_ISSUES,
-          CONCEPT_OVERRIDE_CONTRADICTED ->
+          CONCEPT_OVERRIDE_CONTRADICTED,
+          CORRECTED ->
           false;
     };
   }
