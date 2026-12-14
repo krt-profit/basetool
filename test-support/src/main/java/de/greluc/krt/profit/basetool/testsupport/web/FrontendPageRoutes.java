@@ -85,6 +85,7 @@ public final class FrontendPageRoutes {
           "/personal-inventory",
           "/personal-inventory/blueprints",
           "/reputation",
+          "/reputation/unit",
           "/notifications",
           "/sc-links",
           "/profile",

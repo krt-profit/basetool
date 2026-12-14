@@ -2919,6 +2919,22 @@
         margin-top: var(--space-1);
     }
 
+    .chip-more {
+        cursor: pointer;
+        font-family: var(--font-body);
+    }
+
+    .chip-more:hover,
+    .chip-more:focus-visible {
+        background-color: color-mix(in srgb, var(--color-primary) 20%, transparent);
+    }
+
+    @media (width <= 1024px), (pointer: coarse) {
+        .chip-more {
+            min-height: var(--touch-target-dense);
+        }
+    }
+
     .chip-line__key {
         color: var(--color-gray-2-text);
         font-size: var(--fs-2xs);

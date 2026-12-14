@@ -23,30 +23,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.FactionReputation;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.FactionReputationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ReputationContext;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.ReputationContextRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ReputationScope;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.ReputationScopeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ReputationStanding;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.ReputationStandingRepository;
-import de.greluc.krt.profit.basetool.backend.identity.api.User;
-import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,14 +54,11 @@ class MemberReputationServiceTest {
 
   @Autowired private MemberReputationService service;
   @Autowired private MemberReputationRepository repository;
-  @Autowired private FactionReputationRepository factions;
-  @Autowired private ReputationContextRepository contexts;
-  @Autowired private ReputationScopeRepository scopes;
-  @Autowired private ReputationStandingRepository standings;
-  @Autowired private UserRepository users;
+  @Autowired private ApplicationContext context;
   @Autowired private EntityManager entityManager;
   @Autowired private JdbcTemplate jdbc;
 
+  private ReputationFixtures fixtures;
   private ReputationStanding neutral;
   private ReputationStanding friendly;
   private ReputationScope primary;
@@ -80,23 +70,23 @@ class MemberReputationServiceTest {
 
   @BeforeEach
   void seed() {
-    seedUser(MEMBER);
-    seedUser(OTHER);
-    neutral = standing("Neutral");
-    friendly = standing("Friendly");
-    ReputationStanding placeholder = standing(null);
-    primary = scope("Rep Test Primary", neutral, friendly);
-    partlyNamed = scope("Rep Test Partly Named", neutral, placeholder);
-    earned = scope("Rep Test Earned", neutral, friendly);
-    ReputationContext context = new ReputationContext();
-    context.setP4kUuid(UUID.randomUUID());
-    context.setClassName("RepTestContext");
-    context.setScopeIds(new ArrayList<>(List.of(primary.getId(), partlyNamed.getId())));
-    contexts.save(context);
-    faction = faction("Rep Test Guild", context, List.of(earned.getId(), primary.getId()));
-    stamped = faction("Rep Test Stamped", context, List.of());
+    fixtures = ReputationFixtures.of(context);
+    fixtures.user(MEMBER);
+    fixtures.user(OTHER);
+    neutral = fixtures.standing("Neutral");
+    friendly = fixtures.standing("Friendly");
+    ReputationStanding placeholder = fixtures.standing(null);
+    primary = fixtures.scope("Rep Test Primary", neutral, friendly);
+    partlyNamed = fixtures.scope("Rep Test Partly Named", neutral, placeholder);
+    earned = fixtures.scope("Rep Test Earned", neutral, friendly);
+    ReputationContext reputationContext =
+        fixtures.context(List.of(primary.getId(), partlyNamed.getId()));
+    faction =
+        fixtures.faction(
+            "Rep Test Guild", reputationContext, List.of(earned.getId(), primary.getId()));
+    stamped = fixtures.faction("Rep Test Stamped", reputationContext, List.of());
     stamped.setP4kDeletedAt(Instant.now());
-    unnamed = faction(null, context, List.of());
+    unnamed = fixtures.faction(null, reputationContext, List.of());
     entityManager.flush();
   }
 
@@ -188,7 +178,7 @@ class MemberReputationServiceTest {
 
   @Test
   void set_refusesAStandingOffTheLadder_aScopeTheFactionDoesNotShow_andAFactionNotShown() {
-    ReputationStanding foreign = standing("Revered");
+    ReputationStanding foreign = fixtures.standing("Revered");
 
     assertThatThrownBy(() -> set(MEMBER, primary, foreign, null))
         .isInstanceOf(BadRequestException.class);
@@ -305,73 +295,5 @@ class MemberReputationServiceTest {
         .filter(shown -> shown.id().equals(factionId))
         .findFirst()
         .orElseThrow();
-  }
-
-  /**
-   * Creates a standing.
-   *
-   * @param name the English name, or {@code null} for one the game does not localise
-   * @return the saved standing
-   */
-  private ReputationStanding standing(@Nullable String name) {
-    ReputationStanding standing = new ReputationStanding();
-    standing.setP4kUuid(UUID.randomUUID());
-    standing.setClassName("RepTestStanding" + UUID.randomUUID());
-    standing.setName(name);
-    standing.setGated(false);
-    return standings.save(standing);
-  }
-
-  /**
-   * Creates a scope.
-   *
-   * @param name the English name
-   * @param ladder the standings, lowest first
-   * @return the saved scope
-   */
-  private ReputationScope scope(@NotNull String name, ReputationStanding @NotNull ... ladder) {
-    ReputationScope scope = new ReputationScope();
-    scope.setP4kUuid(UUID.randomUUID());
-    scope.setClassName("RepTestScope" + UUID.randomUUID());
-    scope.setName(name);
-    scope.setStandingIds(
-        new ArrayList<>(Stream.of(ladder).map(ReputationStanding::getId).toList()));
-    return scopes.save(scope);
-  }
-
-  /**
-   * Creates a faction reputation.
-   *
-   * @param name the English name, or {@code null}
-   * @param context the reputation context
-   * @param earnedScopeIds the scopes its contracts grant
-   * @return the saved faction reputation
-   */
-  private FactionReputation faction(
-      @Nullable String name,
-      @NotNull ReputationContext context,
-      @NotNull List<UUID> earnedScopeIds) {
-    FactionReputation row = new FactionReputation();
-    row.setP4kUuid(UUID.randomUUID());
-    row.setClassName("RepTestFaction" + UUID.randomUUID());
-    row.setName(name);
-    row.setContextId(context.getId());
-    row.setEarnedScopeIds(new ArrayList<>(earnedScopeIds));
-    return factions.save(row);
-  }
-
-  /**
-   * Creates the {@code app_user} row a member id points at, unless it exists.
-   *
-   * @param id the member's id
-   */
-  private void seedUser(@NotNull UUID id) {
-    if (users.existsById(id)) {
-      return;
-    }
-    User user = new User();
-    user.setId(id);
-    user.setUsername("rep-test-" + id);
-    users.save(user);
   }
 }

@@ -70,6 +70,16 @@ class NavigationCurrentEntryTest {
   }
 
   @Test
+  @DisplayName("a quick-access-only personal view carries the star like its page")
+  void aPersonalQuickAccessViewIsItsOwnEntry() {
+    NavigationMenu menu = menu(Set.of("KRT_MEMBER"), Set.of());
+
+    assertThat(current(menu, "/reputation")).isEqualTo("personal.reputation");
+    assertThat(current(menu, "/reputation/unit")).isEqualTo("personal.reputation.unit");
+    assertThat(menu.starrable(registry.entry("personal.reputation.unit").orElseThrow())).isTrue();
+  }
+
+  @Test
   @DisplayName("an entry with a query matches only a request that carries it")
   void anEntryWithAQueryNeedsThatQuery() {
     NavigationMenu menu = menu(Set.of("KRT_MEMBER"), Set.of());

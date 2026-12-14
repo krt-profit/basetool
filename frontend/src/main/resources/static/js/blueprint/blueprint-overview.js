@@ -144,7 +144,7 @@ function renderChips(cell, owners) {
         String(rest.length),
     );
     const toggle = /** @type {HTMLButtonElement} */ (
-        el('button', 'chip chip--primary bpo-more', moreLabel)
+        el('button', 'chip chip--primary chip-more', moreLabel)
     );
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', 'false');

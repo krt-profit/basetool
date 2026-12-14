@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<nav th:fragment="tabs(unitTab)" class="tab-nav" th:aria-label="#{reputation.page.title}" data-testid="reputation-tabs"
+     th:with="unitLabel=${activeOrgUnit != null ? (activeOrgUnit.orgUnitShorthand() != null ? activeOrgUnit.orgUnitShorthand() : activeOrgUnit.orgUnitName()) : null}">
+    <a th:href="@{/reputation}" class="tab" th:classappend="${!unitTab} ? 'active'"
+       th:attr="aria-current=${!unitTab} ? 'page' : null" data-testid="reputation-tab-mine"
+       ><span th:text="#{reputation.tab.mine}">Mein Ruf</span></a>
+    <a th:href="@{/reputation/unit}" class="tab" th:classappend="${unitTab} ? 'active'"
+       th:attr="aria-current=${unitTab} ? 'page' : null" data-testid="reputation-tab-unit"
+       ><span th:text="${unitLabel != null} ? #{reputation.tab.unit(${unitLabel})} : #{reputation.tab.unit.plain}">Org-Einheit ALP</span></a>
+</nav>
+</body>
+</html>

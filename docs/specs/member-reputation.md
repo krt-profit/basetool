@@ -1,8 +1,8 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-14.
 > **Owner area:** REP · **Related ADRs:** [ADR-0455](../adr/0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md), [ADR-0452](../adr/0452-the-p4k-import-keeps-the-reputation-records-and-reads-the-contracts-in-part.md)
 > **Status:** The ladders, the member's and the admin's standings, the audit area, the privacy
-> and monitoring companions and the page „Mein Ruf“ with the admin's member tab are implemented
-> (REQ-REP-001…006).
+> and monitoring companions, the page „Mein Ruf“ with the admin's member tab and the tab
+> „Org-Einheit“ are implemented (REQ-REP-001…007).
 
 # Member reputation
 
@@ -115,7 +115,8 @@ member. The admin viewer offers the tab „Ruf“ with these event types; the ar
 
 ### REQ-REP-006 — The page „Mein Ruf“ and the admin's member tab „Ruf“
 
-The page „Mein Ruf“ (`/reputation`, in the personal menu „Persönlich“) lists one row per scope of
+The page „Mein Ruf“ (`/reputation`, in the personal menu „Persönlich“) is the first tab of the
+page „Ruf“, beside „Org-Einheit“ (REQ-REP-007). It lists one row per scope of
 every faction REQ-REP-001 lists, in that order: the faction and the scope by their shown names
 (REQ-P4K-023), a standing picker with the scope's ladder and „Nicht erfasst“, and the time of the
 last update. The admin's member tab „Ruf“ (`/admin/members/{id}/reputation`) shows the same list
@@ -142,3 +143,46 @@ for the member in the path.
   (`AdminMemberReputationControllerMvcTest`, `RouteGateSnapshotTest`).
 - [x] The page's section keys match `REPUTATION_OWN` (`LiveSyncSectionMapParityTest`); the list
   filter swaps in place (`testListFilterJs`).
+
+### REQ-REP-007 — The tab „Org-Einheit“
+
+`GET /api/v1/reputation/units/overview` answers a signed-in caller with every faction REQ-REP-001
+lists, each scope with its whole ladder, and per standing the members in reach who hold it, by
+their shown names sorted by name. The reach is the hangar unit tab's (REQ-HANGAR-003, ADR-0048):
+the members of the org unit chosen in the switcher; without one, the members of every org unit
+the caller belongs to or leads, and every member for an OL member or an admin in „Alle
+Org-Einheiten“. A caller without an org unit sees the ladders without holders. A stored standing
+the ladder no longer lists and a holder without an account are left out.
+
+The tab „Org-Einheit“ (`/reputation/unit`, labelled with the chosen unit's shorthand) lists one row
+per standing somebody in reach holds: the faction and the scope, the standing, the count and the
+first four holders as chips. „+ n weitere“ opens a row with the others and „Weniger anzeigen“
+folds it again, as the blueprint overview does (REQ-INV-012). Within a scope the highest standing
+comes first.
+
+- The search over the faction, scope, standing and holder names, and the filters „Fraktion“,
+  „Bereich“ and „Mindeststufe“ narrow the list in place (REQ-FE-001), shown as filter chips. The
+  minimum offers the chosen scope's ladder and stays disabled until a scope is chosen.
+- **Live update:** a stored, changed or cleared standing, an account merge that moves standings and
+  an erased account broadcast `standings` into the global room `reputation-units`
+  (`LiveSyncTopicClass.REPUTATION_UNITS`) after the commit. Every open tab reads its own reach
+  again; a row opened with „+ n weitere“ stays open. A change of org-unit membership is not
+  broadcast.
+- An empty reach shows an empty state, a filter without matches offers its reset, and a failed read
+  shows an error in place of the list.
+
+**Acceptance**
+
+- [x] The overview lists every scope with its ladder and the holders sorted by name for the chosen
+  unit, the units of a caller without a choice and every member for the admin's „Alle
+  Org-Einheiten“; a caller without a unit reads no standing; a standing off the ladder and a
+  holder without an account are left out (`ReputationUnitOverviewServiceTest`).
+- [x] The endpoint reads the overview for the caller (`MemberReputationControllerTest`) and stands
+  in the authorization matrix (`AuthorizationMatrixTest`).
+- [x] A set, a clear, a merge that moves standings and an erased account broadcast the room after
+  the commit; an unchanged standing and a merge without standings do not
+  (`ReputationUnitLiveSyncIntegrationTest`).
+- [x] The rows, counts, folded holders, the filters with the scope's ladder, the fragment and the
+  empty and error states render (`ReputationUnitPageControllerMvcTest`, `ReputationUnitListTest`).
+- [x] The tab's section keys match `REPUTATION_UNITS` (`LiveSyncSectionMapParityTest`); the empty
+  state's reset puts the filters back on „Alle“ (`testListFilterJs`).

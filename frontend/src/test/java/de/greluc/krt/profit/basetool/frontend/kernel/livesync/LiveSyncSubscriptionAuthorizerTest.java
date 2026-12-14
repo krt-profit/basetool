@@ -405,7 +405,8 @@ class LiveSyncSubscriptionAuthorizerTest {
               || topicClass == LiveSyncTopicClass.ORG_STRUCTURE
               || topicClass == LiveSyncTopicClass.SUPPLY_NEEDS
               || topicClass == LiveSyncTopicClass.PURCHASING_DEALS
-              || topicClass == LiveSyncTopicClass.HANGAR_UNITS;
+              || topicClass == LiveSyncTopicClass.HANGAR_UNITS
+              || topicClass == LiveSyncTopicClass.REPUTATION_UNITS;
       assertThat(topicClass.needsCheck()).isEqualTo(!authenticationOnly);
     }
   }

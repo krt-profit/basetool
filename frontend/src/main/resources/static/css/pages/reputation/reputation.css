@@ -13,13 +13,27 @@
         width: 10rem;
         white-space: nowrap;
     }
+    .reputation-cell-count {
+        width: 6rem;
+    }
+    .reputation-count {
+        font-weight: var(--fw-bold);
+        color: var(--color-white);
+    }
+    .reputation-more-row td {
+        border-left: 2px solid var(--color-primary);
+    }
     .reputation-standing {
+        width: 100%;
+    }
+    .reputation-filter-select {
         width: 100%;
     }
 
     @media (width <= 768px) {
         .reputation-cell-standing,
-        .reputation-cell-updated {
+        .reputation-cell-updated,
+        .reputation-cell-count {
             width: auto;
         }
         .reputation-cell-standing {

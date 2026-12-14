@@ -80183,6 +80183,121 @@
         "x-domain" : "reputation"
       }
     },
+    "/api/v1/reputation/units/overview" : {
+      "get" : {
+        "operationId" : "viewUnitReputation",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReputationUnitOverviewResponse"
+                }
+              }
+            },
+            "description" : "The factions, scopes and holders.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "List who in the caller's org units holds which standing.",
+        "tags" : [ "reputation" ],
+        "x-domain" : "reputation"
+      }
+    },
     "/api/v1/roles" : {
       "get" : {
         "operationId" : "getAllRoles",
@@ -113131,6 +113246,81 @@
           "spent" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "ReputationUnitFactionDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
+          },
+          "scopes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReputationUnitScopeDto"
+            }
+          }
+        }
+      },
+      "ReputationUnitHolderDto" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ReputationUnitOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "factions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReputationUnitFactionDto"
+            }
+          }
+        }
+      },
+      "ReputationUnitScopeDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
+          },
+          "standings" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReputationUnitStandingDto"
+            }
+          }
+        }
+      },
+      "ReputationUnitStandingDto" : {
+        "type" : "object",
+        "properties" : {
+          "holders" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ReputationUnitHolderDto"
+            }
+          },
+          "standing" : {
+            "$ref" : "#/components/schemas/MemberReputationStandingDto"
           }
         }
       },
