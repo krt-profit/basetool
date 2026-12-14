@@ -64,7 +64,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/admin/p4k-import")
 @RequiredArgsConstructor
 @Slf4j
-@PreAuthorize("hasRole('" + Roles.ADMIN + "')")
 public class AdminP4kReportController {
 
   /** The page size of every list the page shows. */
@@ -84,6 +83,7 @@ public class AdminP4kReportController {
    */
   @GetMapping("/due")
   @Nullable
+  @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
   public P4kImportDueDto due() {
     return withBackendStatus(reportClient::importDue);
   }
@@ -96,6 +96,7 @@ public class AdminP4kReportController {
    */
   @GetMapping("/runs")
   @NotNull
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public P4kImportRunsView runs(@RequestParam(defaultValue = "0") int page) {
     PageResponse<P4kImportRunDto> runs =
         withBackendStatus(() -> reportClient.runs(page, PAGE_SIZE));
@@ -125,6 +126,7 @@ public class AdminP4kReportController {
    */
   @GetMapping("/runs/{id}/changes")
   @Nullable
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public PageResponse<P4kImportChangeDto> runChanges(
       @PathVariable("id") @NotNull UUID id,
       @RequestParam(required = false) @Nullable String kind,
@@ -144,6 +146,7 @@ public class AdminP4kReportController {
    */
   @GetMapping("/jobs/{id}/changes")
   @Nullable
+  @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
   public PageResponse<P4kImportChangeDto> previewChanges(
       @PathVariable("id") @NotNull UUID id,
       @RequestParam(required = false) @Nullable String kind,
@@ -160,6 +163,7 @@ public class AdminP4kReportController {
    */
   @GetMapping("/review-cases")
   @Nullable
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public PageResponse<P4kReviewCaseDto> openReviewCases(
       @RequestParam(defaultValue = "0") int page) {
     return withBackendStatus(() -> reportClient.openReviewCases(page, PAGE_SIZE));
@@ -172,6 +176,7 @@ public class AdminP4kReportController {
    */
   @GetMapping("/resource-groups")
   @Nullable
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public List<MaterialCategoryDto> resourceGroups() {
     return withBackendStatus(reportClient::resourceGroups);
   }
@@ -183,6 +188,7 @@ public class AdminP4kReportController {
    */
   @GetMapping("/materials")
   @Nullable
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public List<MaterialReferenceDto> materials() {
     return withBackendStatus(reportClient::materials);
   }
@@ -197,6 +203,7 @@ public class AdminP4kReportController {
    */
   @PostMapping("/review-cases/{id}/resolve")
   @NotNull
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public ResponseEntity<Object> resolve(
       @PathVariable("id") @NotNull UUID id,
       @RequestBody @Valid @NotNull P4kReviewResolveRequest request) {

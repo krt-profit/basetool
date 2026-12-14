@@ -58,8 +58,9 @@ public final class RoleGateFixture {
   }
 
   /**
-   * Every caller shape the gates can meet: each application authority on its own, the ingest
-   * gateway's machine authority, Spring's anonymous principal, and no authentication at all.
+   * Every caller shape the gates can meet: each application authority on its own, the catalogue
+   * upkeep permission, the ingest gateway's machine authority, Spring's anonymous principal, and no
+   * authentication at all.
    *
    * @return the authority (or {@link #NONE} / {@link #ANONYMOUS}) of each caller shape
    */
@@ -73,6 +74,8 @@ public final class RoleGateFixture {
         "ROLE_KRT_MEMBER",
         "ROLE_BANK_MANAGEMENT",
         "ROLE_BANK_EMPLOYEE",
+        "ROLE_CATALOGUE_CURATOR",
+        "CATALOGUE_CORRECT",
         "ROLE_INGEST_GATEWAY",
         ANONYMOUS,
         NONE);

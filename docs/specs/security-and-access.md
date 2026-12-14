@@ -378,8 +378,8 @@ plan guard G-25
 
 ### REQ-SEC-004 — Roles & hierarchy
 
-Roles: `ADMIN`, `LOGISTICIAN`, `MISSION_MANAGER`, `KRT_MEMBER` — plus the bank roles, which the
-matrix carries. **`GUEST` is not one of them since `V239`** (ADR-0159) and **`OFFICER` is not one of
+Roles: `ADMIN`, `LOGISTICIAN`, `MISSION_MANAGER`, `KRT_MEMBER` — plus the bank roles and the
+catalogue curator (REQ-SEC-095), which the matrix carries. **`GUEST` is not one of them since `V239`** (ADR-0159) and **`OFFICER` is not one of
 them since `V318`** (ADR-0300): there is no role below member. The roles are the ones stored for
 the account in `user_roles`; a realm-role claim in the token is ignored (REQ-SEC-088). A caller whose
 account holds none of them is refused with `403 NO_ROLE` (REQ-SEC-053).
@@ -7030,7 +7030,7 @@ surface.
 
 ---
 
-### REQ-SEC-088 — The four application roles are assigned in the Basetool
+### REQ-SEC-088 — The five application roles are assigned in the Basetool
 
 Administrator edits of role permissions and descriptions submit versioned request records.
 `permissionsVersion` and `descriptionVersion` are independent counters returned by the role DTO;
@@ -7042,8 +7042,8 @@ value yields HTTP 400 with `UNKNOWN_ROLE_PERMISSION` before any write or audit e
 assembly and the web session's `/api/v1/users/me` projection grant only the declared permissions,
 including for roles with unrecognised values in storage.
 
-The roles Admin, KRT Member, Bank Employee and Bank Management live in `user_roles` alone and are
-written by the Basetool itself ([ADR-0355](../adr/0355-roles-are-held-in-the-basetool-database.md)).
+The roles Admin, KRT Member, Bank Employee, Bank Management and Catalogue Curator (REQ-SEC-095)
+live in `user_roles` alone and are written by the Basetool itself ([ADR-0355](../adr/0355-roles-are-held-in-the-basetool-database.md)).
 No token the Basetool reads carries them. Keycloak keeps only the realm role `Admin`, as the
 condition of the admin OTP (REQ-SEC-082); the Basetool never reads it.
 
@@ -7484,6 +7484,61 @@ worktree; no commit can carry it.
 `.githooks/pre-push` · the tests above · **Runbook:**
 [`docs/agents/lint-and-push.md`](../agents/lint-and-push.md#a-local-denylist) · **Decision:**
 ADR-0441 · **Related:** REQ-OPS-058
+
+### REQ-SEC-095 — Catalogue upkeep is a permission, and the Catalogue Curator role carries it
+
+**Status:** Accepted
+
+The permission `CATALOGUE_CORRECT` opens catalogue upkeep without the rest of the admin area. The
+application role **Catalogue Curator** (`CATALOGUE_CURATOR`) carries it, and so does Admin; an admin
+assigns the role on the member page (REQ-SEC-088). It is global, not per org unit, and has no edge
+in the role hierarchy.
+
+- **The gate** is `Roles.CAN_CORRECT_CATALOGUE`, `hasAnyAuthority('CATALOGUE_CORRECT', 'ROLE_ADMIN')`,
+  in the backend and the frontend. The backend's URL rule admits the same two authorities on
+  `/api/v1/catalog/admin/import/p4k/**`, `…/shops/**`, `…/starmap/**` and `…/game-items/**`, ahead of
+  the generic `/api/v1/*/admin/**` rule; the handler gate decides.
+- **What it opens:** the P4K run list and run reports, the review cases and the review workspace
+  (REQ-P4K-014…016), the shop terminal links (REQ-P4K-042), the starmap links, visibility, storage
+  places and storage proposals (REQ-P4K-034…038), item obtainability (REQ-P4K-048), the release of a
+  `MaterialP4kOverride`, the writes of materials (create and change) and locations, ship-type and
+  manufacturer visibility and the concept-ship override; in the web, the pages *P4K-Import* (without the import
+  panels), *Sternenkarte*, *Shops*, *Items*, *Materialien* and *Orte*, the controls of *Schiffsdaten*
+  and the live-sync room `catalogue-admin`.
+- **What stays Admin:** deleting a material, which removes every unit's minimum stock levels of it
+  (REQ-ORG-028, REQ-INV-068); the P4K import (upload, preview, apply, mass guard, job list, the
+  import-due banner, a preview's change report), UEX data and sync, the sync reports, the loaner matrix,
+  quality tiers, material aliases, manufacturer wiki duplicates, mission data, blueprints, cities,
+  stations, outposts, POIs and terminals, star systems and refining methods.
+- **No second factor.** `CATALOGUE_CORRECT` confers with a plain sign-in. Only the stored Admin role
+  needs the second factor (REQ-SEC-082); an admin without it loses the permission with the role
+  unless another stored role grants it.
+- **Seeding.** The role seeding creates the Catalogue Curator role and gives Admin the permission;
+  migration `V500` adds the permission to an existing database's Admin role.
+- **Navigation.** The curator's pages show under *Administration*, gated by the roles Admin and
+  Catalogue Curator; the gate only steers the UI.
+
+**Acceptance**
+
+- [x] A curator reads the P4K runs and review cases, resolves a case, and passes the gates of the
+  shop, starmap, item, material, location, ship-type and manufacturer upkeep; a member is refused
+  each (`CatalogueCuratorAccessTest`, `P4kImportReportControllerMvcTest`).
+- [x] A curator is refused the P4K import, the import-due signal, a preview's report, the delete
+  of a material and the admin surfaces outside catalogue upkeep (`CatalogueCuratorAccessTest`,
+  `P4kImportReportControllerMvcTest`).
+- [x] A curator's token carries `CATALOGUE_CORRECT` without a second factor; an admin's token
+  without it carries neither `ROLE_ADMIN` nor the permission the Admin role grants
+  (`CustomJwtGrantedAuthoritiesConverterTest`).
+- [x] The route gates and the operation gates are pinned (`RouteGateSnapshotTest`,
+  `AuthorizationMatrixTest`).
+
+**Enforced by:** `CatalogueCuratorAccessTest`, `P4kImportReportControllerMvcTest`,
+`CustomJwtGrantedAuthoritiesConverterTest`, `UserDtoRedactionTest`, `AuthorizationMatrixTest`,
+`RouteGateSnapshotTest`, `NavigationMenuTest` · **Code:** `kernel/Permissions`, `kernel/Roles`
+(`CAN_CORRECT_CATALOGUE`), `app/api/SecurityConfig`, `app/internal/DataInitializer`,
+`identity/internal/AssignableRole`, the `catalogue/web` controllers of both apps,
+`navigation/web/NavigationRegistry`, `kernel/livesync/LiveSyncTopicClass` · **Decision:** ADR-0453 ·
+**Related:** REQ-SEC-004, REQ-SEC-082, REQ-SEC-088
 
 ## Out of scope
 

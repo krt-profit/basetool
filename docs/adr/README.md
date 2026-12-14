@@ -519,4 +519,5 @@ either end.
 | [0450](0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md) | The P4K import proposes storage places, and an admin confirms or dismisses them | Accepted |
 | [0451](0451-ship-types-carry-rsi-identities-from-p4kxs-curated-sources.md) | Ship types carry RSI identities from p4kx's curated sources | Accepted |
 | [0452](0452-the-p4k-import-keeps-the-reputation-records-and-reads-the-contracts-in-part.md) | The P4K import keeps the reputation records and reads the contracts in part | Accepted |
+| [0453](0453-catalogue-upkeep-is-a-permission-the-catalogue-curator-role-carries.md) | Catalogue upkeep is a permission the Catalogue Curator role carries | Accepted |
 | [0455](0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md) | Member reputation is its own module, keyed by faction and scope | Accepted |

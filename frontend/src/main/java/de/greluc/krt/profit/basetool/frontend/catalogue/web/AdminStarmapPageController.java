@@ -31,14 +31,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 /**
- * Admin-only page {@code /admin/starmap} (REQ-P4K-034…038): the P4K starmap objects with their
- * visibility and storage places, and the links of the UEX location rows. The page renders empty
- * shells; its script fills both lists through {@link AdminStarmapController}.
+ * Catalogue-curator page {@code /admin/starmap} (REQ-P4K-034…038, REQ-SEC-095): the P4K starmap
+ * objects with their visibility and storage places, and the links of the UEX location rows. The
+ * page renders empty shells; its script fills both lists through {@link AdminStarmapController}.
  */
 @Controller
 @UsesLayoutModel
 @RequestMapping("/admin/starmap")
-@PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+@PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
 public class AdminStarmapPageController {
 
   /** The UEX location tables the link section offers, in display order. */

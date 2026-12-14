@@ -304,7 +304,7 @@ public class MaterialController {
    * @return the persisted DTO
    */
   @PostMapping
-  @PreAuthorize(Roles.HAS_ROLE_ADMIN)
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public MaterialDto createMaterial(@RequestBody @Valid @NotNull MaterialCreateDto material) {
     return materialMapper.toDto(materialService.createMaterial(material));
   }
@@ -317,7 +317,7 @@ public class MaterialController {
    * @return the persisted DTO
    */
   @PutMapping("/{id}")
-  @PreAuthorize(Roles.HAS_ROLE_ADMIN)
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public MaterialDto updateMaterial(
       @PathVariable @NotNull UUID id, @RequestBody @Valid @NotNull MaterialDto material) {
     return materialMapper.toDto(
@@ -334,7 +334,7 @@ public class MaterialController {
    * @return the material
    */
   @DeleteMapping("/{id}/p4k-overrides/{field}")
-  @PreAuthorize(Roles.HAS_ROLE_ADMIN)
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public MaterialDto releaseP4kOverride(
       @PathVariable @NotNull UUID id,
       @PathVariable @NotNull MaterialP4kOverride field,
