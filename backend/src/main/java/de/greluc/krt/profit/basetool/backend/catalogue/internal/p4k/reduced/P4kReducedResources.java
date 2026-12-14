@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeDto;
@@ -65,7 +66,7 @@ final class P4kReducedResources {
   private final List<Identity> commodities = new ArrayList<>();
   private final Map<String, JsonNode> presentations = new HashMap<>();
   private final List<Identity> groups = new ArrayList<>();
-  private final Map<String, String> parents = new HashMap<>();
+  private final Map<String, P4kSourced<String>> parents = new HashMap<>();
   private final List<Function<P4kReducedTexts, P4kResourceTypeDto>> types = new ArrayList<>();
 
   /**
@@ -74,12 +75,14 @@ final class P4kReducedResources {
    * @param guid the GUID
    * @param className the record name
    * @param recordPath the record path
+   * @param origin the origin of the GUID, the record name and the record path
    * @param nameId the text id of the name with its origin
    */
   private record Identity(
       @Nullable String guid,
       @Nullable String className,
       @Nullable String recordPath,
+      @NotNull P4kValueOrigin origin,
       @NotNull P4kSourced<String> nameId) {
 
     /**
@@ -94,6 +97,7 @@ final class P4kReducedResources {
           P4kReducedCells.text(row.get(GUID)),
           P4kReducedCells.text(row.get("className")),
           P4kReducedCells.text(row.get("recordPath")),
+          P4kReducedCells.identityOrigin(row),
           P4kReducedCells.sourcedText(row.get("name")));
     }
   }
@@ -117,19 +121,23 @@ final class P4kReducedResources {
       case PARENTS -> {
         String guid = P4kReducedCells.text(row.get(GUID));
         if (guid != null && !parents.containsKey(guid)) {
-          parents.put(guid, P4kReducedCells.link(row.get("parent")));
+          parents.put(guid, P4kReducedCells.sourcedLink(row.get("parent")));
         }
       }
       case TYPES -> {
         Identity identity = Identity.of(row);
-        List<String> groupGuids = P4kReducedCells.links(row.get("groupGuids"));
+        JsonNode groupsNode = row.get("groupGuids");
+        List<String> groupGuids = P4kReducedCells.links(groupsNode);
+        P4kValueOrigin groupsOrigin = P4kReducedCells.strictest(groupsNode);
         types.add(texts ->
             new P4kResourceTypeDto(
                 identity.guid(),
                 identity.className(),
                 identity.recordPath(),
+                identity.origin(),
                 texts.resolve(identity.nameId()),
-                groupGuids));
+                groupGuids,
+                groupsOrigin));
       }
       default -> throw new IllegalArgumentException("Not a resource dataset: " + path);
     }
@@ -152,12 +160,13 @@ final class P4kReducedResources {
               commodity.guid(),
               commodity.className(),
               commodity.recordPath(),
+              commodity.origin(),
               texts.resolve(P4kReducedCells.sourcedText(fields.get("name"))),
               texts.resolve(P4kReducedCells.sourcedText(fields.get("description"))),
-              P4kReducedCells.link(fields.get("typeGuid")),
-              P4kReducedCells.link(fields.get("subtypeGuid")),
-              P4kReducedCells.number(fields.get("densityGramsPerCubicCentimetre")),
-              P4kReducedCells.link(fields.get("refinedSubtypeGuid"))));
+              P4kReducedCells.sourcedLink(fields.get("typeGuid")),
+              P4kReducedCells.sourcedLink(fields.get("subtypeGuid")),
+              P4kReducedCells.sourcedNumber(fields.get("densityGramsPerCubicCentimetre")),
+              P4kReducedCells.sourcedLink(fields.get("refinedSubtypeGuid"))));
     }
     return out;
   }
@@ -176,8 +185,11 @@ final class P4kReducedResources {
                 group.guid(),
                 group.className(),
                 group.recordPath(),
+                group.origin(),
                 texts.resolve(group.nameId()),
-                group.guid() == null ? null : parents.get(group.guid())))
+                group.guid() == null
+                    ? P4kSourced.<String>absent()
+                    : parents.getOrDefault(group.guid(), P4kSourced.absent())))
         .toList();
   }
 

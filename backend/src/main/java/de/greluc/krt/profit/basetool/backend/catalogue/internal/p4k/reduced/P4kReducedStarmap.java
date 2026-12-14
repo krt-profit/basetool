@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import java.util.ArrayList;
@@ -34,7 +35,9 @@ import tools.jackson.databind.JsonNode;
  * Builds the starmap objects: {@code definitions.starmapObjects} with the name of their linked
  * {@code definitions.starmapTypes} row, their placement from {@code placements.starmapPlacements}
  * and their storage registration from {@link P4kReducedStorage}. Of several type or placement rows
- * for one GUID, the first counts; a type row without a name leaves the name to a later row.
+ * for one GUID, the first counts; a type row without a name leaves the name to a later row. Each
+ * value keeps its origin (REQ-P4K-085); the type takes the stricter of the link and the type's
+ * name.
  */
 final class P4kReducedStarmap {
 
@@ -51,7 +54,7 @@ final class P4kReducedStarmap {
   static final Set<String> PATHS = Set.of(OBJECTS, TYPES, PLACEMENTS);
 
   private final List<StarmapObject> objects = new ArrayList<>();
-  private final Map<String, String> typeNames = new HashMap<>();
+  private final Map<String, P4kSourced<String>> typeNames = new HashMap<>();
   private final Map<String, Placement> placements = new HashMap<>();
 
   /**
@@ -60,6 +63,7 @@ final class P4kReducedStarmap {
    * @param guid the GUID
    * @param className the record name
    * @param recordPath the record path
+   * @param identityOrigin the strictest origin of the GUID, the record name and the record path
    * @param nameId the text id of the name
    * @param typeGuid the linked type
    * @param parentGuid the linked parent object
@@ -69,20 +73,23 @@ final class P4kReducedStarmap {
       @Nullable String guid,
       @Nullable String className,
       @Nullable String recordPath,
+      @NotNull P4kValueOrigin identityOrigin,
       @NotNull P4kSourced<String> nameId,
-      @Nullable String typeGuid,
-      @Nullable String parentGuid,
-      @Nullable Boolean hideInStarmap) {}
+      @NotNull P4kSourced<String> typeGuid,
+      @NotNull P4kSourced<String> parentGuid,
+      @NotNull P4kSourced<Boolean> hideInStarmap) {}
 
   /**
    * The placement of one object.
    *
    * @param system the star system
    * @param entityName the placed entity's name
-   * @param position the position in metres, or {@code null}
+   * @param position the position in metres
    */
   private record Placement(
-      @Nullable String system, @Nullable String entityName, @Nullable List<Double> position) {}
+      @NotNull P4kSourced<String> system,
+      @Nullable String entityName,
+      @NotNull P4kSourced<List<Double>> position) {}
 
   /**
    * Takes one row.
@@ -98,14 +105,16 @@ final class P4kReducedStarmap {
                   P4kReducedCells.text(row.get("guid")),
                   P4kReducedCells.text(row.get("className")),
                   P4kReducedCells.text(row.get("recordPath")),
+                  P4kReducedCells.identityOrigin(row),
                   P4kReducedCells.sourcedText(row.get("name")),
-                  P4kReducedCells.link(row.get("type")),
-                  P4kReducedCells.link(row.get("parent")),
-                  P4kReducedCells.bool(row.get("hideInStarmap"))));
+                  P4kReducedCells.sourcedLink(row.get("type")),
+                  P4kReducedCells.sourcedLink(row.get("parent")),
+                  P4kReducedCells.sourcedBool(row.get("hideInStarmap"))));
       case TYPES -> {
         String guid = P4kReducedCells.text(row.get("guid"));
-        if (guid != null) {
-          typeNames.computeIfAbsent(guid, _ -> P4kReducedCells.text(row.get("name")));
+        P4kSourced<String> name = P4kReducedCells.sourcedText(row.get("name"));
+        if (guid != null && name.value() != null) {
+          typeNames.putIfAbsent(guid, name);
         }
       }
       case PLACEMENTS -> {
@@ -115,7 +124,7 @@ final class P4kReducedStarmap {
               guid,
               _ ->
                   new Placement(
-                      P4kReducedCells.text(row.get("system")),
+                      P4kReducedCells.sourcedText(row.get("system")),
                       P4kReducedCells.text(row.get("entityName")),
                       position(row.get("position"))));
         }
@@ -134,7 +143,7 @@ final class P4kReducedStarmap {
   @NotNull
   List<P4kStarmapObjectDto> build(
       @NotNull P4kReducedTexts texts, @NotNull P4kReducedStorage storage) {
-    Placement none = new Placement(null, null, null);
+    Placement none = new Placement(P4kSourced.absent(), null, P4kSourced.absent());
     List<P4kStarmapObjectDto> out = new ArrayList<>(objects.size());
     for (StarmapObject object : objects) {
       Placement placement =
@@ -144,8 +153,9 @@ final class P4kReducedStarmap {
               object.guid(),
               object.className(),
               object.recordPath(),
+              object.identityOrigin(),
               texts.resolve(object.nameId()),
-              object.typeGuid() == null ? null : typeNames.get(object.typeGuid()),
+              type(object.typeGuid()),
               object.parentGuid(),
               object.hideInStarmap(),
               placement.system(),
@@ -158,16 +168,34 @@ final class P4kReducedStarmap {
   }
 
   /**
+   * Resolves the name of a linked type.
+   *
+   * @param link the link to the type
+   * @return the type's name with the stricter origin of the link and the name, the absent value
+   *     when the link or the name is absent
+   */
+  @NotNull
+  private P4kSourced<String> type(@NotNull P4kSourced<String> link) {
+    P4kSourced<String> name = link.value() == null ? null : typeNames.get(link.value());
+    return name == null
+        ? P4kSourced.absent()
+        : new P4kSourced<>(name.value(), name.origin().and(link.origin()));
+  }
+
+  /**
    * Reads a position array.
    *
    * @param node the cell, or {@code null}
-   * @return the coordinates, or {@code null} when the value is no array
+   * @return the coordinates with the strictest origin of the array and its elements; the absent
+   *     value when the value is no array
    */
-  @Nullable
-  private static List<Double> position(@Nullable JsonNode node) {
+  @NotNull
+  private static P4kSourced<List<Double>> position(@Nullable JsonNode node) {
     if (!P4kReducedCells.value(node).isArray()) {
-      return null;
+      return P4kSourced.absent();
     }
-    return P4kReducedCells.list(node).stream().map(P4kReducedCells::number).toList();
+    return new P4kSourced<>(
+        P4kReducedCells.list(node).stream().map(P4kReducedCells::number).toList(),
+        P4kReducedCells.strictest(node));
   }
 }

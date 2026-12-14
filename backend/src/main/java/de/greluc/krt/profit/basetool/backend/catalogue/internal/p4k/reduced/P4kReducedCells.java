@@ -46,6 +46,9 @@ final class P4kReducedCells {
   /** The field telling whether a sourced cell's value came from an encrypted entry. */
   private static final String ENCRYPTED = "containsEncryptedSource";
 
+  /** The map of a plain row that states each field's marker by JSON Pointer. */
+  private static final String FIELD_ORIGINS = "fieldOrigins";
+
   /** The field holding a typed float's value, {@code null} for a non-finite one. */
   private static final String FINITE = "finite";
 
@@ -225,6 +228,50 @@ final class P4kReducedCells {
   }
 
   /**
+   * Reads the origin a row's {@code fieldOrigins} map states for one field, the form p4kx writes
+   * for a row whose values are plain JSON.
+   *
+   * @param row the row
+   * @param pointer the JSON Pointer of the field, e.g. {@code /itemGuid}
+   * @return {@link P4kValueOrigin#UNENCRYPTED} when the entry states {@code
+   *     containsEncryptedSource: false}; {@link P4kValueOrigin#ENCRYPTED} for any other marker and
+   *     for a field without an entry
+   */
+  @NotNull
+  static P4kValueOrigin fieldOrigin(@NotNull JsonNode row, @NotNull String pointer) {
+    JsonNode marker = row.path(FIELD_ORIGINS).path(pointer).path(ENCRYPTED);
+    return P4kValueOrigin.ofMarker(marker.isBoolean() ? marker.booleanValue() : null);
+  }
+
+  /**
+   * Reads an array of texts, each element with the origin of its own cell.
+   *
+   * @param node the node, or {@code null}
+   * @return the texts in stored order, a non-text element read as the absent value; {@code null}
+   *     when the value is no array
+   */
+  @Nullable
+  static List<P4kSourced<String>> sourcedTexts(@Nullable JsonNode node) {
+    if (!value(node).isArray()) {
+      return null;
+    }
+    List<P4kSourced<String>> out = new ArrayList<>();
+    elements(node).forEach(element -> out.add(sourcedText(element)));
+    return out;
+  }
+
+  /**
+   * Reads a boolean with its origin.
+   *
+   * @param node the node, or {@code null}
+   * @return the boolean and the origin of its cell; the absent value when the value is no boolean
+   */
+  @NotNull
+  static P4kSourced<Boolean> sourcedBool(@Nullable JsonNode node) {
+    return sourced(bool(node), node);
+  }
+
+  /**
    * Reads the GUID of a record link with its origin, in the forms {@link #link} accepts.
    *
    * @param node the node, or {@code null}
@@ -247,7 +294,7 @@ final class P4kReducedCells {
    */
   @NotNull
   private static <T> P4kSourced<T> sourced(@Nullable T value, @Nullable JsonNode node) {
-    return value == null ? P4kSourced.absent() : new P4kSourced<>(value, origin(node));
+    return P4kSourced.of(value, origin(node));
   }
 
   /**
@@ -421,6 +468,23 @@ final class P4kReducedCells {
     }
     List<JsonNode> out = new ArrayList<>(value.size());
     value.values().forEach(element -> out.add(value(element)));
+    return out;
+  }
+
+  /**
+   * Reads the elements of an array value as stored, so each element's origin can be read.
+   *
+   * @param node the node, or {@code null}
+   * @return the elements, each still wrapped in its cell; empty when the value is no array
+   */
+  @NotNull
+  static List<JsonNode> elements(@Nullable JsonNode node) {
+    JsonNode value = value(node);
+    if (!value.isArray()) {
+      return List.of();
+    }
+    List<JsonNode> out = new ArrayList<>(value.size());
+    value.values().forEach(out::add);
     return out;
   }
 

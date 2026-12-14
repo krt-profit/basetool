@@ -142,7 +142,7 @@ public class P4kStoragePlaceReview {
     if (inventory != null && tree.object(inventory) != null) {
       return true;
     }
-    P4kStorageRegistration storage = record.storage();
+    P4kStorageRegistration storage = record.storage().value();
     return storage != null && storage.offeredToPlayers();
   }
 

@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipPlayability;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -166,7 +167,7 @@ class P4kShipBaseRepairs {
         || variant == null
         || !sameKey(selection.getShipRepairBaseClass(), base.className())
         || !sameKey(selection.getShipRepairVariantClass(), variant.className())
-        || !baseGuid.equals(P4kGuids.parse(variant.variantOf()))
+        || !baseGuid.equals(P4kGuids.parse(variant.variantOf().value()))
         || !isValidBase(row, base, baseGuid, variant, rows, retired, context)) {
       return null;
     }
@@ -197,7 +198,7 @@ class P4kShipBaseRepairs {
       @NotNull Predicate<ShipType> retired,
       @NotNull P4kImportContext context) {
     UUID rowId = row.getId();
-    return !StringUtils.hasText(base.variantOf())
+    return !StringUtils.hasText(base.variantOf().value())
         && StringUtils.hasText(base.nameEn())
         && StringUtils.hasText(base.className())
         && P4kClosedSet.parse(P4kShipPlayability.class, base.playability())
@@ -246,7 +247,7 @@ class P4kShipBaseRepairs {
         continue;
       }
       if (guid == null
-          || !baseGuid.equals(P4kGuids.parse(record.variantOf()))
+          || !baseGuid.equals(P4kGuids.parse(record.variantOf().value()))
           || hasOtherAlias(record.className(), rowId, aliases)
           || ships.stream()
               .anyMatch(other ->
@@ -312,6 +313,7 @@ class P4kShipBaseRepairs {
         .filter(paint ->
             paint.shipGuids() != null
                 && paint.shipGuids().stream()
+                    .map(P4kSourced::value)
                     .map(P4kGuids::parse)
                     .anyMatch(guid -> guid != null && guid.equals(baseGuid)))
         .allMatch(paint -> items.id(paint.itemGuid()) != null);

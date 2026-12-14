@@ -48,19 +48,19 @@ class P4kLinkDiffTest {
 
   @Test
   void removedLinks_areDeletedInChunksOfTheStatementBound() {
-    List<Integer> links = IntStream.range(0, P4kLinkDiff.DELETE_CHUNK * 2 + 1).boxed().toList();
+    List<Integer> links = IntStream.range(0, P4kLinkDiff.CHUNK * 2 + 1).boxed().toList();
     List<Integer> sizes = new ArrayList<>();
 
-    P4kLinkDiff.deleteInChunks(links, chunk -> sizes.add(chunk.size()));
+    P4kLinkDiff.inChunks(links, chunk -> sizes.add(chunk.size()));
 
-    assertThat(sizes).containsExactly(P4kLinkDiff.DELETE_CHUNK, P4kLinkDiff.DELETE_CHUNK, 1);
+    assertThat(sizes).containsExactly(P4kLinkDiff.CHUNK, P4kLinkDiff.CHUNK, 1);
   }
 
   @Test
   void noRemovedLink_issuesNoStatement() {
     List<Integer> sizes = new ArrayList<>();
 
-    P4kLinkDiff.deleteInChunks(List.of(), chunk -> sizes.add(chunk.size()));
+    P4kLinkDiff.inChunks(List.of(), chunk -> sizes.add(chunk.size()));
 
     assertThat(sizes).isEmpty();
   }

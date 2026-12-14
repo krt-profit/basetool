@@ -42,4 +42,17 @@ public record P4kSourced<T>(@Nullable T value, @NotNull P4kValueOrigin origin) {
   public static <T> P4kSourced<T> absent() {
     return new P4kSourced<>(null, P4kValueOrigin.ENCRYPTED);
   }
+
+  /**
+   * Pairs a value with its origin.
+   *
+   * @param value the value, or {@code null}
+   * @param origin the value's origin
+   * @param <T> the value type
+   * @return the value with its origin, the absent value for {@code null}
+   */
+  @NotNull
+  public static <T> P4kSourced<T> of(@Nullable T value, @NotNull P4kValueOrigin origin) {
+    return value == null ? absent() : new P4kSourced<>(value, origin);
+  }
 }
