@@ -35,7 +35,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-/** Proposes starmap objects for the UEX location named by a review case. */
+/**
+ * Proposes starmap objects for the UEX location named by a link case; a storage case gets no
+ * proposal, only the starmap path of its object, and is kept or hidden (REQ-P4K-088).
+ */
 @Component
 @RequiredArgsConstructor
 class P4kStarmapReviewActions implements P4kReviewActionProvider {
@@ -54,16 +57,18 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
   @Override
   @NotNull
   public Map<UUID, P4kReviewReadiness> summarize(@NotNull List<P4kReviewCaseSource> reviews) {
-    if (reviews.isEmpty()) {
+    List<P4kReviewCaseSource> links =
+        reviews.stream().filter(source -> isLinkCase(source.review())).toList();
+    if (links.isEmpty()) {
       return Map.of();
     }
     Set<StarmapPlaceKind> kinds = EnumSet.noneOf(StarmapPlaceKind.class);
-    reviews.forEach(source -> kind(source.review()).ifPresent(kinds::add));
+    links.forEach(source -> kind(source.review()).ifPresent(kinds::add));
     P4kStarmapReviewIndex index =
         new P4kStarmapReviewIndex(
             P4kStarmapTree.stored(objectRepository.findAll()), placeRows, kinds);
     Map<UUID, P4kReviewReadiness> readiness = new HashMap<>();
-    for (P4kReviewCaseSource source : reviews) {
+    for (P4kReviewCaseSource source : links) {
       P4kReviewCaseDto review = source.review();
       readiness.put(review.id(), match(index, index.subject(review.guid())).readiness());
     }
@@ -73,6 +78,12 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
   @Override
   @NotNull
   public P4kReviewOptions options(@NotNull P4kReviewCaseDto review, @Nullable String recordPath) {
+    if (!isLinkCase(review)) {
+      return new P4kReviewOptions(
+          P4kReviewReadiness.CHECK_REQUIRED,
+          P4kStarmapTree.stored(objectRepository.findAll()).path(review.guid()),
+          List.of());
+    }
     Optional<StarmapPlaceKind> kind = kind(review);
     if (kind.isEmpty()) {
       return new P4kReviewOptions(P4kReviewReadiness.BLOCKED, review.nameEn(), List.of());
@@ -117,6 +128,16 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
             .orElseThrow(() -> new BadRequestException("The UEX location is unavailable."));
     starmapAdmin.changeLink(
         row.kind(), row.id(), StarmapLinkAction.SET, candidate.targetId(), null, false);
+  }
+
+  /**
+   * Whether a case is one of the linker's, about a UEX location row.
+   *
+   * @param review the case
+   * @return {@code true} for an ambiguous or missing starmap link
+   */
+  private static boolean isLinkCase(@NotNull P4kReviewCaseDto review) {
+    return P4kStarmapLinker.REASONS.contains(review.reason());
   }
 
   /**

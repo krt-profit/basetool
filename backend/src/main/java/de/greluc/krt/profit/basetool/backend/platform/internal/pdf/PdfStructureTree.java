@@ -33,6 +33,7 @@ import org.openpdf.text.pdf.PdfName;
 import org.openpdf.text.pdf.PdfObject;
 import org.openpdf.text.pdf.PdfString;
 import org.openpdf.text.pdf.PdfStructureElement;
+import org.openpdf.text.pdf.PdfStructureNamespace;
 import org.openpdf.text.pdf.PdfStructureTreeRoot;
 import org.openpdf.text.pdf.PdfWriter;
 
@@ -41,22 +42,14 @@ import org.openpdf.text.pdf.PdfWriter;
  * single {@code Document} element under the structure tree root, group elements written when they
  * end and content elements written as soon as their marked content is complete (REQ-API-029).
  *
- * <p>OpenPDF assigns the marked-content identifiers, the pages' {@code StructParents} and the
- * parent tree, but keeps every element of its own tree in memory until the file closes. A content
- * element is therefore created as a child of the structure tree root, written once complete and
- * detached again; at close the root's {@code K} becomes the reference of the {@code Document}
- * element. Memory then grows with the open groups and one table row, not with the document.
+ * <p>OpenPDF assigns the marked-content identifiers, the pages' {@code StructParents}, the parent
+ * tree and the namespace dictionary, but keeps every element of its own tree in memory until the
+ * file closes. A content element is therefore created as a child of the structure tree root,
+ * written once complete and detached again; at close the root's {@code K} becomes the reference of
+ * the {@code Document} element. Memory then grows with the open groups and one table row, not with
+ * the document.
  */
 public final class PdfStructureTree {
-
-  /** The PDF 2.0 standard structure namespace (ISO 32000-2 14.8.6.1). */
-  public static final String PDF_2_0_NAMESPACE = "http://iso.org/pdf2/ssn";
-
-  private static final PdfName NAMESPACE = new PdfName("Namespace");
-
-  private static final PdfName NAMESPACES = new PdfName("Namespaces");
-
-  private static final PdfName NS = new PdfName("NS");
 
   private static final PdfName STRUCT_ELEM = new PdfName("StructElem");
 
@@ -72,16 +65,12 @@ public final class PdfStructureTree {
    * Starts the tree of an open, tagged document: the PDF 2.0 namespace and the {@code Document}
    * element.
    *
-   * @param writer the writer of the open document; {@link PdfWriter#setTagged()} was called before
-   *     it opened
+   * @param writer the writer of the open document, tagged since before it opened
    */
   public PdfStructureTree(@NotNull PdfWriter writer) {
     this.writer = writer;
     this.root = writer.getStructureTreeRoot();
-    PdfDictionary namespaceDictionary = new PdfDictionary(NAMESPACE);
-    namespaceDictionary.put(NS, new PdfString(PDF_2_0_NAMESPACE));
-    this.namespace = write(namespaceDictionary, writer.getPdfIndirectReference());
-    root.put(NAMESPACES, new PdfArray(namespace));
+    this.namespace = root.getNamespace(PdfStructureNamespace.PDF_2_0).getReference();
     this.document =
         new Element(PdfName.DOCUMENT, root.getReference(), writer.getPdfIndirectReference(), null);
   }
@@ -152,7 +141,7 @@ public final class PdfStructureTree {
     PdfDictionary dictionary = element.dictionary;
     dictionary.put(PdfName.TYPE, STRUCT_ELEM);
     dictionary.put(PdfName.S, element.type);
-    dictionary.put(NS, namespace);
+    dictionary.put(PdfName.NS, namespace);
     dictionary.put(PdfName.P, element.parent);
     if (element.attributes.size() == 1) {
       dictionary.put(PdfName.A, element.attributes.getFirst());

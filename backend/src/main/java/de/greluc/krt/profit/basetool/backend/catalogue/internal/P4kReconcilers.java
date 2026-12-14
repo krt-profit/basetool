@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -51,6 +52,7 @@ class P4kReconcilers {
   private final P4kLoadoutReconciler loadoutReconciler;
   private final P4kStarmapReconciler starmapReconciler;
   private final P4kStarmapLinker starmapLinker;
+  private final P4kStoragePlaceReview storagePlaceReview;
   private final P4kShopReconciler shopReconciler;
   private final P4kShopLinker shopLinker;
 
@@ -58,8 +60,9 @@ class P4kReconcilers {
    * Reconciles every kind of a catalogue: the base kinds with the items' default mounts
    * (REQ-P4K-084), the resource groups and the blueprint categories, then the paints and the ship
    * loadouts (REQ-P4K-040, REQ-P4K-041), the starmap tree and its UEX links when the catalogue
-   * lists starmap objects (REQ-P4K-034, REQ-P4K-035), and the shops with their item lists and
-   * terminal links when it lists shops (REQ-P4K-042…044).
+   * lists starmap objects (REQ-P4K-034, REQ-P4K-035), then the storage places against the
+   * registrations when it states them completely (REQ-P4K-088), and the shops with their item lists
+   * and terminal links when it lists shops (REQ-P4K-042…044).
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts, which it does not hold in memory
@@ -90,12 +93,17 @@ class P4kReconcilers {
       shipRepairs.forEach(repair -> repair.finish(context.getNow()));
     }
     if (!catalogue.starmapObjects().isEmpty()) {
-      starmapLinker.link(
-          starmapReconciler.reconcile(
-              catalogue.starmapObjects(),
-              catalogue.head().isComplete(P4kCatalogue.STORAGE_REGISTRATIONS),
-              context),
-          context);
+      boolean storageStated = catalogue.head().isComplete(P4kCatalogue.STORAGE_REGISTRATIONS);
+      P4kStarmapTree tree =
+          starmapReconciler.reconcile(catalogue.starmapObjects(), storageStated, context);
+      starmapLinker.link(tree, context);
+      if (storageStated) {
+        storagePlaceReview.review(
+            tree,
+            catalogue.starmapObjects(),
+            catalogue.head().isComplete(P4kKind.STARMAP_OBJECT),
+            context);
+      }
     }
     if (!catalogue.shops().isEmpty()) {
       shopLinker.link(
