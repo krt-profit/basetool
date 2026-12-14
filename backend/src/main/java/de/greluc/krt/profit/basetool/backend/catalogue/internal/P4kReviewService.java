@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialReferenceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
@@ -62,10 +63,11 @@ import org.springframework.transaction.annotation.Transactional;
  * resource that joins no single commodity by assigning a material (REQ-P4K-024). A hide stamps
  * {@code p4k_hidden_at} on the row, which drops it out of every picker like the sweep's stamp
  * (REQ-P4K-013), and no later match lifts it; a hide of a storage case hides the storage places on
- * its starmap object instead (REQ-P4K-088). Each resolution stores the admin and the time and
- * records one {@code CATALOGUE} audit event (REQ-P4K-046); a hide or an assignment changes what
- * catalogue readers see and is announced through {@link P4kCatalogueChange}, and every resolution
- * reaches the other admins' review lists, a hidden item also their item lists (REQ-FE-015).
+ * its starmap object instead (REQ-P4K-088). A correction's case is kept or lifts its correction
+ * (REQ-P4K-095). Each resolution stores the admin and the time and records one {@code CATALOGUE}
+ * audit event (REQ-P4K-046); a hide or an assignment changes what catalogue readers see and is
+ * announced through {@link P4kCatalogueChange}, and every resolution reaches the other admins'
+ * review lists, a hidden item also their item lists (REQ-FE-015).
  */
 @Service
 @RequiredArgsConstructor
@@ -83,6 +85,7 @@ public class P4kReviewService {
   private final SyncCoordinator syncCoordinator;
   private final P4kCatalogueRevision revision;
   private final LocationService locationService;
+  private final P4kCorrectionService correctionService;
 
   /** This service's proxy, so a resolution's transaction runs inside the lock. */
   private final ObjectProvider<P4kReviewService> self;
@@ -135,7 +138,7 @@ public class P4kReviewService {
    * every later APPLY links that resource's recipe lines to the assigned material (REQ-P4K-024).
    *
    * @param caseId the case
-   * @param resolution keep, hide or assign
+   * @param resolution keep, hide, assign or lift
    * @param categoryId the resource group an {@code ASSIGN} of a missing group gives the material,
    *     else {@code null}
    * @param materialId the material an {@code ASSIGN} of a resource gives its recipe lines, else
@@ -146,7 +149,8 @@ public class P4kReviewService {
    * @throws NotFoundException when no case has the id
    * @throws BadRequestException when the case is already resolved, the resolution is {@code
    *     RESOLVED}, which only a run sets, {@code ASSIGN} does not meet an assignable case and a
-   *     live resource group or material, or a missing group's material no longer exists
+   *     live resource group or material, a missing group's material no longer exists, or a
+   *     correction's case meets anything but keep or lift, or another case a lift
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the version is
    *     stale
    * @throws BusinessConflictException when an APPLY or a Wiki or UEX sync holds the {@link
@@ -182,7 +186,7 @@ public class P4kReviewService {
    * {@link SyncCoordinator} lock for the whole transaction.
    *
    * @param caseId the case
-   * @param resolution keep, hide or assign
+   * @param resolution keep, hide, assign or lift
    * @param categoryId the resource group an {@code ASSIGN} of a missing group gives the material,
    *     else {@code null}
    * @param materialId the material an {@code ASSIGN} of a resource gives its recipe lines, else
@@ -220,6 +224,16 @@ public class P4kReviewService {
     if (reviewCase.getKind() == P4kKind.SHIP_PLEDGE && resolution == P4kReviewResolution.HIDE) {
       throw new BadRequestException("A pledge-dataset case is resolved as keep.");
     }
+    boolean correctionCase = reviewCase.getReason().isCorrection();
+    if (correctionCase
+        ? resolution != P4kReviewResolution.KEEP && resolution != P4kReviewResolution.LIFT
+        : resolution == P4kReviewResolution.LIFT) {
+      throw new BadRequestException(
+          "A correction's case is resolved as keep or lift, and no other case is lifted.");
+    }
+    if (correctionCase) {
+      resolveCorrection(reviewCase, resolution, adminId);
+    }
     boolean groupCase = reviewCase.getReason() == P4kReviewReason.NO_RESOURCE_GROUP;
     boolean resourceCase = RESOURCE_JOINS.contains(reviewCase.getReason());
     if ((groupCase && resolution != P4kReviewResolution.ASSIGN)
@@ -255,7 +269,7 @@ public class P4kReviewService {
     }
     caseRepository.saveAndFlush(reviewCase);
     revision.changed();
-    if (resolution != P4kReviewResolution.KEEP) {
+    if (resolution != P4kReviewResolution.KEEP && resolution != P4kReviewResolution.LIFT) {
       catalogueChange.announce();
     }
     adminLiveSync.reviewChanged();
@@ -263,6 +277,9 @@ public class P4kReviewService {
         AuditDetails.of("kind", reviewCase.getKind().name())
             .with("reason", reviewCase.getReason().name())
             .with("rowId", reviewCase.getRowId());
+    if (correctionCase) {
+      details.with("correctionId", reviewCase.getCorrectionId());
+    }
     if (storageCase && resolution == P4kReviewResolution.HIDE) {
       details.with("placesHidden", placesHidden);
     }
@@ -270,6 +287,7 @@ public class P4kReviewService {
         switch (resolution) {
           case KEEP -> CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_KEPT;
           case HIDE -> CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_HIDDEN;
+          case LIFT -> CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_LIFTED;
           case ASSIGN ->
               material == null
                   ? CatalogueAuditEventType.CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED
@@ -283,6 +301,33 @@ public class P4kReviewService {
         group == null ? details : details.with("groupId", group.getId()));
     List<P4kReviewCase> resolved = List.of(reviewCase);
     return toDto(reviewCase, rowNames(resolved), reviewRows(resolved));
+  }
+
+  /**
+   * Carries a correction case's resolution to its correction: a keep of a changed raw value accepts
+   * that raw value, a lift lifts the correction (REQ-P4K-095).
+   *
+   * @param reviewCase the correction's case
+   * @param resolution keep or lift
+   * @param curatorId the resolving curator
+   * @throws BadRequestException when a lift meets a case that names no correction or an scmdb one
+   */
+  private void resolveCorrection(
+      @NotNull P4kReviewCase reviewCase,
+      @NotNull P4kReviewResolution resolution,
+      @NotNull UUID curatorId) {
+    UUID correctionId = reviewCase.getCorrectionId();
+    if (correctionId == null) {
+      if (resolution == P4kReviewResolution.LIFT) {
+        throw new BadRequestException("The review case names no correction to lift.");
+      }
+      return;
+    }
+    if (resolution == P4kReviewResolution.LIFT) {
+      correctionService.liftFromCase(correctionId, curatorId);
+    } else {
+      correctionService.keepFromCase(correctionId, reviewCase.getReason());
+    }
   }
 
   /**

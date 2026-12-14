@@ -653,12 +653,20 @@ The coverage list holds the **Katalog** area
     resolution of a review case, `CATALOGUE_P4K_REVIEW_KEPT`, `CATALOGUE_P4K_REVIEW_HIDDEN` or, for a
     material without a resource group, `CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED` (with `groupId`,
     REQ-P4K-025), or, for a resource that joins no single commodity,
-    `CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED` (REQ-P4K-024); the hide of a storage case
+    `CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED` (REQ-P4K-024), or, for a correction's case, the
+    keep above or `CATALOGUE_P4K_REVIEW_LIFTED` (with `correctionId`, REQ-P4K-095); the hide of a
+    storage case
     `STORAGE_REGISTRATION_GONE` carries `placesHidden`, and each place it hides records its own
     `CATALOGUE_LOCATION_UPDATED` naming `hidden` (REQ-P4K-088), and
     `CATALOGUE_P4K_REVIEW_APPLIED` and
     `CATALOGUE_P4K_REVIEW_REPAIR_QUEUED` and `CATALOGUE_P4K_REVIEW_REPAIR_CANCELLED` (REQ-P4K-049), one event per decision; the APPLY event carries `adminCategoriesRetired`. The types exist; the sweep and review flows of REQ-P4K-012 and REQ-P4K-016
     record them;
+  - the P4K corrections ([ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md),
+    REQ-P4K-093): `CATALOGUE_CORRECTION_CREATED`, `CATALOGUE_CORRECTION_CHANGED` and
+    `CATALOGUE_CORRECTION_LIFTED` when a curator makes, changes or lifts a correction of one P4K
+    value (subject the correction, label its record GUID and field, details `kind`, `fieldPath`,
+    `listIndex`, `source`, `reasonDeLength`, `reasonEnLength`, `evidence` and, on a change,
+    `changed`, the fields it changed; never a reason's text or the evidence link);
   - the starmap ([ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),
     REQ-P4K-035…038): `CATALOGUE_STARMAP_LINK_SET`, `CATALOGUE_STARMAP_LINK_CLEARED` and
     `CATALOGUE_STARMAP_LINK_RELEASED` when an admin links, unlinks or hands back to the import the
