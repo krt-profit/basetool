@@ -200,15 +200,15 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 | [`ContainerStartTimeMissing`](prometheus/alerts/infrastructure.yml#L100) | No container start times: ContainerRestartLoop is blind | [Notes](incident-response.md#containerstarttimemissing) |
 | [`ContainerUnhealthy`](prometheus/alerts/infrastructure.yml#L256) | Container unhealthy: {{ $labels.name }} | [Notes](incident-response.md#containerunhealthy) |
 | [`CoreContainerMetricsMissing`](prometheus/alerts/infrastructure.yml#L389) | A core app container stopped reporting metrics | [Notes](incident-response.md#containermetricsmissing--corecontainermetricsmissing) |
-| [`DnsResolutionFailed`](prometheus/alerts/infrastructure.yml#L601) | Public DNS resolution failing ({{ $labels.job }}) | [Notes](incident-response.md#dnsresolutionfailed) |
+| [`DnsResolutionFailed`](prometheus/alerts/infrastructure.yml#L612) | Public DNS resolution failing ({{ $labels.job }}) | [Notes](incident-response.md#dnsresolutionfailed) |
 | [`EdgeActuatorDenyBroken`](prometheus/alerts/infrastructure.yml#L22) | Edge deny broken: {{ $labels.instance }} | [Notes](incident-response.md#edgeactuatordenybroken) |
 | [`EdgeClientProtocolRefused`](prometheus/alerts/infrastructure.yml#L33) | The edge refuses a client protocol it must serve: {{ $labels.instance }} ({{ $labels.job }}) | [Notes](incident-response.md#edgeclientprotocolrefused) |
 | [`EdgeEgressRefused`](prometheus/alerts/infrastructure.yml#L219) | The edge tried to reach something outside its upstreams | [Notes](incident-response.md#edgeegressrefused) |
 | [`EdgeFirewallMetricsStale`](prometheus/alerts/infrastructure.yml#L247) | Edge firewall metrics are stale | [Notes](incident-response.md#edgefirewallmetricsstale) |
 | [`EdgeFirewallNotLoaded`](prometheus/alerts/infrastructure.yml#L210) | Edge firewall chain {{ $labels.chain }} is not loaded | [Notes](incident-response.md#edgefirewallnotloaded) |
 | [`EdgeForceSslRedirectBroken`](prometheus/alerts/infrastructure.yml#L533) | HTTP→HTTPS redirect broken: {{ $labels.instance }} | [Notes](incident-response.md#edgeforcesslredirectbroken) |
-| [`EdgeHstsHeaderMissing`](prometheus/alerts/infrastructure.yml#L566) | HSTS header missing: {{ $labels.instance }} | [Notes](incident-response.md#edgehstsheadermissing) |
-| [`EdgeIpv6Unreachable`](prometheus/alerts/infrastructure.yml#L577) | Endpoint unreachable over IPv6: {{ $labels.instance }} | [Notes](incident-response.md#edgeipv6unreachable) |
+| [`EdgeHstsHeaderMissing`](prometheus/alerts/infrastructure.yml#L577) | HSTS header missing: {{ $labels.instance }} | [Notes](incident-response.md#edgehstsheadermissing) |
+| [`EdgeIpv6Unreachable`](prometheus/alerts/infrastructure.yml#L588) | Endpoint unreachable over IPv6: {{ $labels.instance }} | [Notes](incident-response.md#edgeipv6unreachable) |
 | [`EdgeLegacyTlsAccepted`](prometheus/alerts/infrastructure.yml#L44) | The edge completed a TLS 1.0/1.1 handshake: {{ $labels.instance }} | [Notes](incident-response.md#edgelegacytlsaccepted) |
 | [`EdgeMembersOnlyRedirectBroken`](prometheus/alerts/infrastructure.yml#L544) | Members-only redirect broken: {{ $labels.instance }} | [Notes](incident-response.md#edgemembersonlyredirectbroken) |
 | [`EdgePublicSurfaceNot200`](prometheus/alerts/infrastructure.yml#L555) | Public path no longer answers 200: {{ $labels.instance }} | [Notes](incident-response.md#edgepublicsurfacenot200) |
@@ -227,6 +227,7 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 | [`HostRebootRequired`](prometheus/alerts/infrastructure.yml#L288) | Host reboot required to activate installed updates | [Notes](incident-response.md#hostrebootrequired) |
 | [`HostSecurityUpdatesFailing`](prometheus/alerts/infrastructure.yml#L268) | Unattended security updates failed on the host | [Notes](incident-response.md#hostsecurityupdatesfailing--hostsecurityupdatesstale) |
 | [`HostSecurityUpdatesStale`](prometheus/alerts/infrastructure.yml#L277) | Unattended security updates have not run | [Notes](incident-response.md#hostsecurityupdatesfailing--hostsecurityupdatesstale) |
+| [`KeycloakLoginNoticeBroken`](prometheus/alerts/infrastructure.yml#L566) | Discord login denial page broken: {{ $labels.instance }} | [Notes](incident-response.md#keycloakloginnoticebroken) |
 | [`PostgresCacheHitLow`](prometheus/alerts/infrastructure.yml#L477) | PostgreSQL cache hit ratio &lt;90% ({{ $labels.datname }}) | [Notes](incident-response.md#postgrescachehitlow) |
 | [`PostgresConnectionsCritical`](prometheus/alerts/infrastructure.yml#L129) | PostgreSQL connections &gt;80% ({{ $labels.database }}) | [Notes](incident-response.md#postgresconnectionscritical) |
 | [`PostgresDatabaseOutgrowsSharedBuffers`](prometheus/alerts/infrastructure.yml#L520) | PostgreSQL database above 80% of shared\_buffers ({{ $labels.datname }}) | [Notes](incident-response.md#postgresdatabaseoutgrowssharedbuffers) |
@@ -236,7 +237,7 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 | [`PostgresTableSeqScanHeavy`](prometheus/alerts/infrastructure.yml#L508) | PostgreSQL table read by sequential scans ({{ $labels.schemaname }}.{{ $labels.relname }}) | [Notes](incident-response.md#postgrestableseqscanheavy) |
 | [`PostgresTempFiles`](prometheus/alerts/infrastructure.yml#L488) | PostgreSQL temp files &gt;1GB/h ({{ $labels.datname }}) | [Notes](incident-response.md#postgrestempfiles) |
 | [`PostgresWraparoundCritical`](prometheus/alerts/infrastructure.yml#L497) | PostgreSQL XID wraparound age critical ({{ $labels.datname }}) | [Notes](incident-response.md#postgreswraparoundcritical) |
-| [`PublicApiHostResolvesAgain`](prometheus/alerts/infrastructure.yml#L590) | The retired API host resolves again (api.profit-base.online) | — |
+| [`PublicApiHostResolvesAgain`](prometheus/alerts/infrastructure.yml#L601) | The retired API host resolves again (api.profit-base.online) | — |
 | [`RedisAclDenials`](prometheus/alerts/infrastructure.yml#L167) | Redis is refusing authentication or commands under its ACL on redis-{{ $labels.redis }} ({{ $value \| printf "%.0f" }} in 5m) | [Notes](incident-response.md#redisacldenials) |
 | [`RedisAofWriteFailing`](prometheus/alerts/infrastructure.yml#L158) | Redis AOF writes are failing (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisaofwritefailing) |
 | [`RedisConnectionsRejected`](prometheus/alerts/infrastructure.yml#L450) | Redis rejected connections (redis-{{ $labels.redis }}) | [Notes](incident-response.md#redisconnectionsrejected) |
