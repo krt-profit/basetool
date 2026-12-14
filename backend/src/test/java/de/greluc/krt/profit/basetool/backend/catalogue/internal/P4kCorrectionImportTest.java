@@ -40,6 +40,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,9 +50,10 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * The corrections overlay of the P4K import (REQ-P4K-092, REQ-P4K-094): a live correction replaces
- * its value on every APPLY before any reconciler, a curator's wins over an scmdb one, a run opens
- * the three correction cases on their conditions and settles them, and a preview writes nothing.
+ * The corrections overlay of the P4K import (REQ-P4K-091, REQ-P4K-092, REQ-P4K-094): every kind but
+ * the pledge dataset is correctable, a live correction replaces its value on every APPLY before any
+ * reconciler, a curator's wins over an scmdb one, a run opens the three correction cases on their
+ * conditions and settles them, and a preview writes nothing.
  */
 @SpringBootTest
 @Transactional
@@ -65,6 +68,9 @@ class P4kCorrectionImportTest {
   /** The manufacturer code the fixture lists for Gorgon, as stored JSON. */
   private static final String RAW_CODE = "\"GODI\"";
 
+  /** The Guild Steward standing, minimum reputation 480,000 in the fixture. */
+  private static final UUID GUILD_STEWARD = UUID.fromString("177eb8d1-729a-4867-a164-a083153b30af");
+
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private ManufacturerRepository manufacturerRepository;
@@ -74,6 +80,7 @@ class P4kCorrectionImportTest {
   @Autowired private ShopRepository shopRepository;
   @Autowired private ShopItemRepository shopItemRepository;
   @Autowired private GameItemRepository gameItemRepository;
+  @Autowired private ReputationStandingRepository standingRepository;
   @Autowired private EntityManager entityManager;
 
   private P4kImportRuns runs;
@@ -396,6 +403,36 @@ class P4kCorrectionImportTest {
     assertThat(gorgonCode()).isEqualTo("GOR");
     assertThat(reload(correction).getLastSeenRawValue()).isNull();
     assertThat(reload(correction).getRawValue()).isNull();
+  }
+
+  @ParameterizedTest
+  @EnumSource(value = P4kKind.class, names = "SHIP_PLEDGE", mode = EnumSource.Mode.EXCLUDE)
+  void everyKindButThePledgeDataset_canBeStoredAsACorrection(P4kKind kind) {
+    P4kCorrection correction =
+        correction(kind, UUID.randomUUID(), "name", null, "\"x\"", P4kCorrectionSource.CURATOR);
+
+    assertThat(reload(correction).getKind()).isEqualTo(kind);
+  }
+
+  @Test
+  void aCorrectionOfAReputationStanding_replacesItsValueOnEveryApply() {
+    correction(
+        P4kKind.REPUTATION_STANDING,
+        GUILD_STEWARD,
+        "minReputation",
+        null,
+        "500000",
+        P4kCorrectionSource.CURATOR);
+
+    apply();
+
+    assertThat(
+            standingRepository.findAll().stream()
+                .filter(standing -> GUILD_STEWARD.equals(standing.getP4kUuid()))
+                .findFirst()
+                .orElseThrow()
+                .getMinReputation())
+        .isEqualTo(500_000L);
   }
 
   /**

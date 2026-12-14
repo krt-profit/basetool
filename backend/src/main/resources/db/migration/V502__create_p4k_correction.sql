@@ -22,7 +22,9 @@ CREATE TABLE p4k_correction (
     lifted_by            UUID,
     CONSTRAINT chk_p4k_correction_kind
         CHECK (kind IN ('MANUFACTURER', 'ITEM', 'SHIP', 'COMMODITY', 'BLUEPRINT',
-                        'STARMAP_OBJECT', 'SHOP', 'RESOURCE_GROUP', 'BLUEPRINT_CATEGORY')),
+                        'STARMAP_OBJECT', 'SHOP', 'RESOURCE_GROUP', 'BLUEPRINT_CATEGORY',
+                        'REPUTATION_STANDING', 'REPUTATION_SCOPE', 'REPUTATION_CONTEXT',
+                        'FACTION_REPUTATION')),
     CONSTRAINT chk_p4k_correction_source CHECK (source IN ('CURATOR', 'SCMDB')),
     CONSTRAINT chk_p4k_correction_list_index CHECK (list_index IS NULL OR list_index >= 0),
     CONSTRAINT chk_p4k_correction_curator

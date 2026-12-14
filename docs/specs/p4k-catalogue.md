@@ -3608,14 +3608,16 @@ Personensuche and reviewed by hand on an erasure. The live corrections per sourc
 **Acceptance**
 
 - [x] A path reaches a component, a list entry by position or by selector, and a sourced value
-  through to its value; a replaced value lands in a copy of the record and keeps its origin.
+  or list entry through to its value; a replaced value lands in a copy of the record and keeps its
+  origin.
 - [x] A path to the GUID, to an origin, to a missing component, a list without an index, an index
   on a plain value and a selector on a record value are refused.
 - [x] A second live correction on the same address and source is refused; a lifted one does not
   block a new one.
 
 **Enforced by:** `P4kRecordPathsTest`, `AdminP4kCorrectionControllerMvcTest`,
-`P4kCorrectionBusinessGaugesTest`, `GdprParticipantCoverageTest`, `DataExportEndStateTest` ·
+`P4kCorrectionBusinessGaugesTest`, `GdprParticipantCoverageTest`, `DataExportEndStateTest`,
+`P4kCorrectionImportTest` (every kind but the pledge dataset is stored and applied) ·
 **Code:** `P4kCorrection`, `P4kCorrectionPath`, `P4kRecordPaths`, `P4kCorrectionValues`,
 `P4kCorrectableKinds`, `CatalogueActorNameRetention` (V502) · **ADR:**
 [ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092

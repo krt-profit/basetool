@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -59,16 +60,25 @@ class P4kRecordPathsTest {
         "bb3f0e47-3d55-4a2f-9a59-0c7f1b5c4a10",
         "BP_Test",
         "blueprint/test",
+        P4kValueOrigin.UNENCRYPTED,
         "bp_test",
         null,
-        null,
-        null,
-        60,
+        P4kSourced.absent(),
+        P4kSourced.absent(),
+        new P4kSourced<>(60, P4kValueOrigin.UNENCRYPTED),
         List.of(new P4kBlueprintDto.Ingredient("r1"), new P4kBlueprintDto.Ingredient("r2")),
         List.of(
-            new P4kBlueprintDto.Tier(10, first, null),
-            new P4kBlueprintDto.Tier(20, null, List.of(first, second))),
-        true,
+            new P4kBlueprintDto.Tier(
+                new P4kSourced<>(10, P4kValueOrigin.UNENCRYPTED),
+                first,
+                null,
+                P4kValueOrigin.UNENCRYPTED),
+            new P4kBlueprintDto.Tier(
+                new P4kSourced<>(20, P4kValueOrigin.UNENCRYPTED),
+                null,
+                List.of(first, second),
+                P4kValueOrigin.UNENCRYPTED)),
+        new P4kSourced<>(true, P4kValueOrigin.UNENCRYPTED),
         null);
   }
 
@@ -82,6 +92,38 @@ class P4kRecordPathsTest {
   private static P4kBlueprintDto.CostLine line(String slot, int count) {
     return new P4kBlueprintDto.CostLine(
         "item", count, slot, null, null, null, null, null, null, null, null);
+  }
+
+  @Test
+  void aSourcedListEntry_isReadAsItsValue_andKeepsItsOriginWhenReplaced() {
+    P4kShopDto shop =
+        new P4kShopDto(
+            "shop_test",
+            P4kValueOrigin.UNENCRYPTED,
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            List.of(
+                new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
+                new P4kSourced<>("i2", P4kValueOrigin.ENCRYPTED)),
+            null);
+    P4kCorrectionPath path = P4kCorrectionPath.parse("itemGuids");
+
+    P4kShopDto corrected = (P4kShopDto) P4kRecordPaths.replace(shop, path, 1, "i9");
+
+    assertThat(P4kRecordPaths.target(P4kShopDto.class, path, 1).type()).isEqualTo(String.class);
+    assertThat(P4kRecordPaths.read(shop, path, 1)).isEqualTo(new P4kRecordPaths.Located("i2"));
+    assertThat(corrected.itemGuids())
+        .containsExactly(
+            new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
+            new P4kSourced<>("i9", P4kValueOrigin.ENCRYPTED));
   }
 
   @Test

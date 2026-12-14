@@ -193,7 +193,32 @@ public record P4kCatalogue(
             blueprintCategories,
             P4kBlueprintCategoryDto.class,
             mapper),
-        crafting);
+        crafting,
+        new P4kReputationCatalogue(
+            mapped(
+                kind,
+                P4kKind.REPUTATION_STANDING,
+                reputation.standings(),
+                P4kReputationStandingDto.class,
+                mapper),
+            mapped(
+                kind,
+                P4kKind.REPUTATION_SCOPE,
+                reputation.scopes(),
+                P4kReputationScopeDto.class,
+                mapper),
+            mapped(
+                kind,
+                P4kKind.REPUTATION_CONTEXT,
+                reputation.contexts(),
+                P4kReputationContextDto.class,
+                mapper),
+            mapped(
+                kind,
+                P4kKind.FACTION_REPUTATION,
+                reputation.factionReputations(),
+                P4kFactionReputationDto.class,
+                mapper)));
   }
 
   /**
