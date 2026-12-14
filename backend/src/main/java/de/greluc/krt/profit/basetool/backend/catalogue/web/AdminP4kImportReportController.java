@@ -57,7 +57,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Admin-only reads of the P4K runs and change reports, and the review list (REQ-P4K-014…016).
+ * Reads of the P4K runs and change reports and the review list (REQ-P4K-014…016): the import-due
+ * signal and a preview's report are the admin's, the rest the catalogue curator's (REQ-SEC-095).
  *
  * <ul>
  *   <li>{@code GET /runs} — the applied runs, newest first.
@@ -72,7 +73,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/catalog/admin/import/p4k")
 @RequiredArgsConstructor
-@PreAuthorize(Roles.HAS_ROLE_ADMIN)
 @Tag(
     name = "Admin – P4K Import",
     description =
@@ -98,6 +98,7 @@ public class AdminP4kImportReportController {
     @ApiResponse(responseCode = "200", description = "The due signal."),
     @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
   })
+  @PreAuthorize(Roles.HAS_ROLE_ADMIN)
   public P4kImportDueDto due() {
     return dueService.evaluate();
   }
@@ -129,8 +130,9 @@ public class AdminP4kImportReportController {
   @Operation(summary = "List the applied P4K import runs, newest first.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The runs."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
   })
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public PageResponse<P4kImportRunDto> runs(
       @RequestParam(required = false) @Nullable Integer page,
       @RequestParam(required = false) @Nullable Integer size) {
@@ -152,9 +154,10 @@ public class AdminP4kImportReportController {
   @Operation(summary = "Page the change report of an applied P4K run.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The report rows."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
     @ApiResponse(responseCode = "404", description = "No run with the given id.")
   })
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public PageResponse<P4kImportChangeDto> runChanges(
       @PathVariable("id") UUID id,
       @RequestParam(required = false) @Nullable P4kKind kind,
@@ -185,6 +188,7 @@ public class AdminP4kImportReportController {
         responseCode = "404",
         description = "No job with the given id, or the job holds no preview report.")
   })
+  @PreAuthorize(Roles.HAS_ROLE_ADMIN)
   public PageResponse<P4kImportChangeDto> previewChanges(
       @PathVariable("id") UUID id,
       @RequestParam(required = false) @Nullable P4kKind kind,
@@ -207,8 +211,9 @@ public class AdminP4kImportReportController {
   @Operation(summary = "List the open P4K review cases.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The open cases."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
   })
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public PageResponse<P4kReviewCaseDto> openReviewCases(
       @RequestParam(required = false) @Nullable Integer page,
       @RequestParam(required = false) @Nullable Integer size) {
@@ -229,12 +234,13 @@ public class AdminP4kImportReportController {
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The resolved case."),
     @ApiResponse(responseCode = "400", description = "The case is already resolved."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
     @ApiResponse(responseCode = "404", description = "No case with the given id."),
     @ApiResponse(
         responseCode = "409",
         description = "The case changed since it was read, or an import or sync is running.")
   })
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public P4kReviewCaseDto resolve(
       @PathVariable("id") UUID id,
       @RequestBody @Valid P4kReviewResolveRequest request,
@@ -257,8 +263,9 @@ public class AdminP4kImportReportController {
   @Operation(summary = "List the resource groups a missing-group review case can assign.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The live resource groups."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
   })
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public List<MaterialCategoryDto> resourceGroups() {
     return categoryService.findResourceGroups();
   }
@@ -273,8 +280,9 @@ public class AdminP4kImportReportController {
   @Operation(summary = "List the materials a resource-join review case can assign.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The live materials."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
   })
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public List<MaterialReferenceDto> materials() {
     return reviewService.liveMaterials();
   }

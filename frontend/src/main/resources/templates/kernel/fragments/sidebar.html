@@ -73,8 +73,7 @@
                    th:data-announce-tabbar-set="#{nav.tabbar.announce.set('{slot}', '{name}')}"
                    th:data-announce-tabbar-swapped="#{nav.tabbar.announce.swapped('{slot}', '{name}')}"
                    th:data-announce-tabbar-reset="#{nav.tabbar.announce.reset}"></p>
-                <div class="nav-admin-bar" hidden
-                     sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
+                <div class="nav-admin-bar" hidden th:unless="${navigation.admin().isEmpty()}">
                     <button type="button" class="nav-admin-back" data-testid="nav-admin-back">
                         <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-arrow-left"></use></svg>
                         <span th:text="#{nav.admin.back}">Hauptmenü</span>
@@ -114,7 +113,7 @@
         </div>
         <div class="nav-foot">
             <button type="button" class="nav-admin-entry" data-testid="nav-admin-toggle"
-                    sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
+                    sec:authorize="isAuthenticated()" th:unless="${navigation.admin().isEmpty()}">
                 <svg class="krt-icon nav-admin-entry-icon" aria-hidden="true"><use href="#krt-icon-gear"></use></svg>
                 <span class="nav-admin-entry-label" th:text="#{nav.administration}">Administration</span>
                 <svg class="krt-icon nav-admin-entry-chevron" aria-hidden="true"><use href="#krt-icon-chevron-right"></use></svg>

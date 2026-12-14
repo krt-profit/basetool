@@ -148,8 +148,8 @@ function init() {
     if (detailsCloseBtn) detailsCloseBtn.addEventListener('click', closeDetails);
     if (applyConfirmBtn) applyConfirmBtn.addEventListener('click', confirmApply);
     if (applyCancelBtn) applyCancelBtn.addEventListener('click', cancelApply);
-    if (jobsBody) jobsBody.addEventListener('click', onJobsClick);
-
+    if (!jobsBody) return;
+    jobsBody.addEventListener('click', onJobsClick);
     loadJobs();
 }
 

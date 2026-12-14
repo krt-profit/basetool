@@ -178,7 +178,7 @@ public class LocationController {
    * @return the persisted DTO
    */
   @PostMapping
-  @PreAuthorize(Roles.HAS_ROLE_ADMIN)
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public LocationDto createLocation(@RequestBody @Valid @NotNull LocationDto location) {
     Location entity = LocationMapper.stripServerManaged(locationMapper.toEntity(location));
     return locationMapper.toDto(locationService.createLocation(entity));
@@ -192,7 +192,7 @@ public class LocationController {
    * @return the persisted DTO
    */
   @PutMapping("/{id}")
-  @PreAuthorize(Roles.HAS_ROLE_ADMIN)
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public LocationDto updateLocation(
       @PathVariable @NotNull UUID id, @RequestBody @Valid @NotNull LocationDto location) {
     return locationMapper.toDto(locationService.updateLocation(id, location));
@@ -206,7 +206,7 @@ public class LocationController {
    * @param id location id
    */
   @DeleteMapping("/{id}")
-  @PreAuthorize(Roles.HAS_ROLE_ADMIN)
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public void deleteLocation(@PathVariable @NotNull UUID id) {
     locationService.deleteLocation(id);
   }

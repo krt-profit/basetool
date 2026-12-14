@@ -66,9 +66,12 @@ public class DataInitializer {
               Permissions.MISSION_WRITE,
               Permissions.MISSION_MANAGE,
               Permissions.USER_MANAGE,
-              Permissions.ROLE_MANAGE));
+              Permissions.ROLE_MANAGE,
+              Permissions.CATALOGUE_CORRECT));
       createRoleIfNotFound(Roles.BANK_EMPLOYEE, "Bank Employee", Set.of());
       createRoleIfNotFound(Roles.BANK_MANAGEMENT, "Bank Management", Set.of());
+      createRoleIfNotFound(
+          Roles.CATALOGUE_CURATOR, "Catalogue Curator", Set.of(Permissions.CATALOGUE_CORRECT));
 
       seedIridiumIfMissing();
     };
