@@ -124,5 +124,12 @@ public enum P4kReviewReason {
    * A pledge-dataset entry whose row the P4K retired or an admin hid through a review case, which
    * is not marked (REQ-P4K-087); the case's GUID derives from the entry's RSI ship id.
    */
-  PLEDGE_RETIRED_ROW
+  PLEDGE_RETIRED_ROW,
+
+  /**
+   * A starmap object an offered storage place sits on, directly or through its city or space
+   * station, whose player storage the game no longer offers (REQ-P4K-088); the case's GUID is the
+   * object's, and a hide hides the places instead of the object.
+   */
+  STORAGE_REGISTRATION_GONE
 }

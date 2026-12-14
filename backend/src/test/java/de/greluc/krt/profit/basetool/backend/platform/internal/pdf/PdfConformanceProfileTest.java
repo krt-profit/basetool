@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.platform.internal.pdf;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.KrtPdfDocument;
 import de.greluc.krt.profit.basetool.backend.platform.api.pdf.PdfDataTable;
@@ -31,7 +30,6 @@ import de.greluc.krt.profit.basetool.backend.support.PdfConformance;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
@@ -48,10 +46,10 @@ import org.verapdf.pdfa.flavours.PDFAFlavour;
 
 /**
  * Pins the file format of every backend PDF (REQ-API-026, REQ-API-029): the profiles as veraPDF
- * validates them, plus the ISO 32000-2 points that matter to a reader — the PDF 2.0 header, an
- * {@code Info} dictionary of nothing but a PDF 2.0 {@code ModDate}, XMP with title, language, the
- * PDF/A-4 and PDF/UA-2 identification and the WTPDF declarations, the catalog language, an sRGB
- * output intent, the title shown by the viewer and only embedded fonts.
+ * validates them, plus the ISO 32000-2 points that matter to a reader — the PDF 2.0 header, no
+ * {@code Info} dictionary and no {@code PieceInfo}, XMP with title, language, the PDF/A-4 and
+ * PDF/UA-2 identification and the WTPDF declarations, the catalog language, an sRGB output intent,
+ * the title shown by the viewer and only embedded fonts.
  */
 class PdfConformanceProfileTest {
 
@@ -101,36 +99,16 @@ class PdfConformanceProfileTest {
   }
 
   @Test
-  void theProfileRefusesAnUntaggedWriter() throws IOException {
-    try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-      Document document = new Document();
-      PdfWriter writer = PdfWriter.getInstance(document, out);
-      document.open();
-
-      assertThatThrownBy(() -> PdfConformanceProfile.afterOpen(writer, "UNGETAGGT", Instant.now()))
-          .isInstanceOf(IllegalArgumentException.class);
-    }
-  }
-
-  @Test
   void theHeaderIsPdf20() {
     assertThat(new String(pdf, 0, 8, StandardCharsets.US_ASCII)).isEqualTo("%PDF-2.0");
   }
 
   @Test
-  void theInfoDictionaryHoldsOnlyAPdf20ModificationDate() throws IOException {
+  void theFileCarriesNoInfoDictionaryAndNoPieceInfo() throws IOException {
     PdfReader reader = new PdfReader(pdf);
     try {
-      PdfDictionary info = reader.getTrailer().getAsDict(PdfName.INFO);
-      assertThat(info.getKeys()).containsExactly(PdfName.MODDATE);
-      String modDate = info.getAsString(PdfName.MODDATE).toString();
-      assertThat(modDate).matches("D:\\d{14}Z");
-      PdfDictionary piece =
-          reader
-              .getCatalog()
-              .getAsDict(new PdfName("PieceInfo"))
-              .getAsDict(new PdfName("ProfitBasetool"));
-      assertThat(piece.getAsString(new PdfName("LastModified")).toString()).isEqualTo(modDate);
+      assertThat(reader.getTrailer().get(PdfName.INFO)).isNull();
+      assertThat(reader.getCatalog().get(PdfName.PIECEINFO)).isNull();
     } finally {
       reader.close();
     }

@@ -288,7 +288,8 @@ and the CSV export RFC 4180 ([`api-file-exports.md`](../specs/api-file-exports.m
 [ADR-0409](../adr/0409-every-file-export-follows-its-formats-current-standard.md)). Every backend
 PDF is also tagged PDF/UA-2 and Well-Tagged PDF: `KrtPdfDocuments` (`platform.api.pdf`) opens a
 document of blocks only, and `platform.internal.pdf` draws and tags each block in the PDF 2.0
-namespace with a structure tree written row by row
+namespace with a structure tree written row by row; the file-level PDF/A-4 and PDF/UA-2 claims
+come from OpenPDF's conformance modes
 ([ADR-0410](../adr/0410-every-backend-pdf-is-tagged-pdf-ua-2-and-well-tagged-pdf.md)).
 
 Versioned `/api/v1` paths changed by hard cut (ADR-0234, no deprecation machinery), DTO-only boundaries (records + MapStruct +
