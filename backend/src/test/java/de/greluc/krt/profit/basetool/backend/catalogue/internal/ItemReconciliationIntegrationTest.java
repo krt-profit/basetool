@@ -712,7 +712,8 @@ class ItemReconciliationIntegrationTest {
             "game_item_redirect.canonical_id",
             "ship_type_loadout_port.game_item_id",
             "ship_type_paint.game_item_id",
-            "shop_item.game_item_id");
+            "shop_item.game_item_id",
+            "reputation_perk.reward_item_id");
   }
 
   @Test

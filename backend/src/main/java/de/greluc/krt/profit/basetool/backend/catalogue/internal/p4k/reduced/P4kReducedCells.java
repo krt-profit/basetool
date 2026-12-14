@@ -191,6 +191,18 @@ final class P4kReducedCells {
   }
 
   /**
+   * Reads the text id of a localised value, {@code {type: localized, reference: <id>}}, with the
+   * origin of its cell.
+   *
+   * @param node the node, or {@code null}
+   * @return the id and the origin of its cell; the absent value when the value names no reference
+   */
+  @NotNull
+  static P4kSourced<String> sourcedReference(@Nullable JsonNode node) {
+    return sourced(text(child(node, "reference")), node);
+  }
+
+  /**
    * Reads a number with its origin, in the forms {@link #number} accepts.
    *
    * @param node the node, or {@code null}

@@ -33,6 +33,8 @@ const KINDS = [
     'REPUTATION_SCOPE',
     'REPUTATION_CONTEXT',
     'FACTION_REPUTATION',
+    'REPUTATION_PERK_LIST',
+    'GAME_FACTION',
 ];
 
 /** The leading characters of the pledge dataset's source revision a run row shows. */

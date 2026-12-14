@@ -265,7 +265,9 @@ REQ-INV-029). `P4kReputationReconciler` imports the game's reputation standings,
 and faction reputations (`ReputationStanding`, `ReputationScope`, `ReputationContext`,
 `FactionReputation`), each kind through `P4kGuidRows`, which matches by GUID and resolves the links
 between them, and keeps the scopes released contracts grant each faction; the reader reads only
-those fields of `projections.contracts` (REQ-P4K-089, ADR-0452). The loaner matrix lives in
+those fields of `projections.contracts` (REQ-P4K-089, ADR-0452). It hands the perk lists and the
+game's factions (`ReputationPerkList`, `GameFaction`) to `P4kPerkListReconciler` and
+`P4kGameFactionReconciler` (REQ-P4K-090). The loaner matrix lives in
 `catalogue.internal.loaner`: the weekly read of the
 RSI loaner article through `LoanerArticleClient`, the third outbound client; the kept revisions
 with their texts, the administrators' mappings and pair overrides; and the application of a

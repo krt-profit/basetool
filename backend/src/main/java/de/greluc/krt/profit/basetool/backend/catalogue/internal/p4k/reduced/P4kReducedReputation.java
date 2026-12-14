@@ -20,8 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFactionReputationDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFactionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationContextDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationScopeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationStandingDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
@@ -119,15 +121,22 @@ final class P4kReducedReputation {
    * Builds the reputation records, each kind in the order of its dataset.
    *
    * @param texts the text tables
+   * @param perkLists the perk lists
+   * @param gameFactions the factions
    * @return the reputation records
    */
   @NotNull
-  P4kReputationCatalogue build(@NotNull P4kReducedTexts texts) {
+  P4kReputationCatalogue build(
+      @NotNull P4kReducedTexts texts,
+      @NotNull List<P4kReputationPerkListDto> perkLists,
+      @NotNull List<P4kGameFactionDto> gameFactions) {
     return new P4kReputationCatalogue(
         standings.stream().map(standing -> standing.apply(texts)).toList(),
         scopes.stream().map(scope -> scope.apply(texts)).toList(),
         contexts,
-        factions.stream().map(faction -> faction.apply(texts)).toList());
+        perkLists,
+        factions.stream().map(faction -> faction.apply(texts)).toList(),
+        gameFactions);
   }
 
   /**
@@ -258,6 +267,7 @@ final class P4kReducedReputation {
     List<String> enemies = P4kReducedCells.links(row.get("enemies"));
     P4kStandingRule hostility = rule(row.get("hostilityParams"));
     P4kStandingRule allied = rule(row.get("alliedParams"));
+    List<String> perkLists = P4kReducedCells.links(row.get("perkReputationRewardList"));
     return texts ->
         new P4kFactionReputationDto(
             guid,
@@ -274,7 +284,8 @@ final class P4kReducedReputation {
             allied,
             guid == null
                 ? List.of()
-                : List.copyOf(earnedScopes.getOrDefault(guid, Collections.emptyNavigableSet())));
+                : List.copyOf(earnedScopes.getOrDefault(guid, Collections.emptyNavigableSet())),
+            perkLists);
   }
 
   /**

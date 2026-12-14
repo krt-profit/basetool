@@ -43,6 +43,8 @@ import org.jetbrains.annotations.Nullable;
  * @param allied the standing at which the faction counts a player as allied
  * @param earnedScopeGuids the GUIDs of the scopes released contracts grant the faction's reputation
  *     in, in GUID order
+ * @param perkListGuids the GUIDs of the perk lists the faction rewards from, read like {@code
+ *     allyGuids}
  */
 public record P4kFactionReputationDto(
     @Nullable String guid,
@@ -57,7 +59,8 @@ public record P4kFactionReputationDto(
     @Nullable List<String> enemyGuids,
     @NotNull P4kStandingRule hostility,
     @NotNull P4kStandingRule allied,
-    @NotNull List<String> earnedScopeGuids)
+    @NotNull List<String> earnedScopeGuids,
+    @Nullable List<String> perkListGuids)
     implements P4kRecord {
 
   /**

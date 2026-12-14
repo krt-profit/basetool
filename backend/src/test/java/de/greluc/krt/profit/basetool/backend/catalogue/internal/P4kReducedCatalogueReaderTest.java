@@ -30,10 +30,15 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFactionReputationDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFriendlyFireOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFactionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerk;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
@@ -335,6 +340,47 @@ class P4kReducedCatalogueReaderTest {
             tuple(
                 "FactionReputation_Lawful_UnitedWayfarersClub",
                 List.of("d31bd373-35ab-4ea4-b0a7-0ccc867ef082")));
+  }
+
+  @Test
+  void theFactionsAndThePerkLists_areReadWithTheirLinksTextsAndPerks() {
+    P4kReputationCatalogue reputation = read(P4kTestCatalogues.reducedTree()).reputation();
+
+    assertThat(reputation.gameFactions()).hasSize(5);
+    P4kGameFactionDto blacJac =
+        reputation.gameFactions().stream()
+            .filter(faction -> "Faction_LawfulSecurity_BlacJac".equals(faction.className()))
+            .findFirst()
+            .orElseThrow();
+    assertThat(blacJac.nameEn()).isEqualTo("BlacJac");
+    assertThat(blacJac.factionType()).isEqualTo("PrivateSecurity");
+    assertThat(blacJac.defaultReaction()).isEqualTo("Neutral");
+    assertThat(blacJac.ableToArrest()).isTrue();
+    assertThat(blacJac.noLegalRights()).isFalse();
+    assertThat(blacJac.allyGuids()).containsExactly("ab3bd2c5-60c2-4763-8589-0b0a318cf9b8");
+    assertThat(blacJac.enemyGuids()).containsExactly("06f294ce-5a79-49c3-88b9-e6ba023887a4");
+    assertThat(blacJac.friendlyFire())
+        .containsExactly(new P4kFriendlyFireOverride("Neutral", false));
+    assertThat(blacJac.factionReputationGuid()).isNull();
+
+    assertThat(reputation.perkLists())
+        .extracting(P4kReputationPerkListDto::className, list -> list.perks().size())
+        .containsExactlyInAnyOrder(
+            tuple("PerkReputationList_TEMPLATE", 0), tuple("PerkReputationList_Wikelo", 5));
+    P4kReputationPerk helmet =
+        reputation.perkLists().stream()
+            .filter(list -> "PerkReputationList_Wikelo".equals(list.className()))
+            .findFirst()
+            .orElseThrow()
+            .perks()
+            .getFirst();
+    assertThat(helmet.scopeGuid()).isEqualTo("041cce33-d883-4d0b-8ae6-2f4928f2e590");
+    assertThat(helmet.standingGuid()).isEqualTo("c7709b23-ddf7-4f3a-8ac9-fb4e0821d6b8");
+    assertThat(helmet.perkType()).isEqualTo("SPerkParamsItem");
+    assertThat(helmet.perkName()).isEqualTo("Helmet");
+    assertThat(P4kLocalisedText.enOf(helmet.name())).isEqualTo("Expo-hall Day 01");
+    assertThat(P4kLocalisedText.enOf(helmet.description())).isNull();
+    assertThat(helmet.rewardItemGuid()).isEqualTo("6e0b78ef-3bab-49d1-abb0-aa8f092918de");
   }
 
   @Test

@@ -29,25 +29,21 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputatio
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStandingRule;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
- * Imports the catalogue's reputation records (REQ-P4K-089): the standings, then the scopes with
- * their ladders, the contexts with their scopes and the faction reputations with their context,
- * allies, enemies, thresholds and earned scopes. Each kind is matched by the P4K GUID or added, the
- * P4K's columns are mirrored onto it, and a link to a record the catalogue does not list is left
- * out.
+ * Imports the catalogue's reputation records (REQ-P4K-089, REQ-P4K-090): the standings, then the
+ * scopes with their ladders, the contexts with their scopes, the perk lists, the faction
+ * reputations with their context, allies, enemies, thresholds, earned scopes and perk lists, and
+ * last the factions. Each kind is matched by the P4K GUID or added, the P4K's columns are mirrored
+ * onto it, and a link to a record the catalogue does not list is left out.
  */
 @Component
 @RequiredArgsConstructor
 public class P4kReputationReconciler {
-
-  /** The report column of the English name. */
-  private static final String NAME = "name";
 
   /** The report column of the Record's own name. */
   private static final String RECORD_NAME = "record_name";
@@ -56,6 +52,8 @@ public class P4kReputationReconciler {
   private final ReputationScopeRepository scopeRepository;
   private final ReputationContextRepository contextRepository;
   private final FactionReputationRepository factionRepository;
+  private final P4kPerkListReconciler perkListReconciler;
+  private final P4kGameFactionReconciler gameFactionReconciler;
 
   /**
    * Reconciles every reputation record, each kind after the kinds it links to.
@@ -93,6 +91,8 @@ public class P4kReputationReconciler {
         P4kReputationReconciler::writeContext,
         pending -> linkContextScopes(pending, scopes),
         context);
+    P4kGuidRows<ReputationPerkList> perkLists =
+        perkListReconciler.reconcile(catalogue.perkLists(), standings, scopes, context);
     P4kGuidRows<FactionReputation> factions =
         new P4kGuidRows<>(P4kKind.FACTION_REPUTATION, factionRepository);
     factions.reconcile(
@@ -101,8 +101,11 @@ public class P4kReputationReconciler {
         P4kReputationReconciler::writeFaction,
         pending ->
             linkFaction(
-                pending, new Targets(standings, scopes, contexts, factions), earnedScopesStated),
+                pending,
+                new Targets(standings, scopes, contexts, perkLists, factions),
+                earnedScopesStated),
         context);
+    gameFactionReconciler.reconcile(catalogue.gameFactions(), factions, context);
   }
 
   /**
@@ -119,7 +122,8 @@ public class P4kReputationReconciler {
     writer.mirror(
         P4kReportColumns.CLASS_NAME, row.getClassName(), record.className(), row::setClassName);
     writer.mirror(RECORD_NAME, row.getRecordName(), record.recordName(), row::setRecordName);
-    writeNames(record.name(), row.getName(), row::setName, row.getNameDe(), row::setNameDe, writer);
+    writer.leadGameNames(
+        record.name(), row.getName(), row::setName, row.getNameDe(), row::setNameDe);
     writer.leadGameText(
         "perk_description",
         row.getPerkDescription(),
@@ -159,7 +163,8 @@ public class P4kReputationReconciler {
     writer.mirror(
         P4kReportColumns.CLASS_NAME, row.getClassName(), record.className(), row::setClassName);
     writer.mirror("scope_name", row.getScopeName(), record.scopeName(), row::setScopeName);
-    writeNames(record.name(), row.getName(), row::setName, row.getNameDe(), row::setNameDe, writer);
+    writer.leadGameNames(
+        record.name(), row.getName(), row::setName, row.getNameDe(), row::setNameDe);
     writer.mirror(
         "initial_reputation",
         row.getInitialReputation(),
@@ -206,31 +211,10 @@ public class P4kReputationReconciler {
     writer.mirror(
         P4kReportColumns.CLASS_NAME, row.getClassName(), record.className(), row::setClassName);
     writer.mirror(RECORD_NAME, row.getRecordName(), record.recordName(), row::setRecordName);
-    writeNames(record.name(), row.getName(), row::setName, row.getNameDe(), row::setNameDe, writer);
+    writer.leadGameNames(
+        record.name(), row.getName(), row::setName, row.getNameDe(), row::setNameDe);
     writer.mirror("lawful", row.getLawful(), record.lawful(), row::setLawful);
     writer.mirror("npc", row.getNpc(), record.npc(), row::setNpc);
-  }
-
-  /**
-   * Writes the English and German display names, game texts the record localises; a name the game
-   * does not localise keeps the stored one.
-   *
-   * @param name the record's localised name, or {@code null}
-   * @param en the stored English name
-   * @param setEn writes the English name
-   * @param de the stored German name
-   * @param setDe writes the German name
-   * @param writer writes and logs each column
-   */
-  private static void writeNames(
-      @Nullable P4kLocalisedText name,
-      @Nullable String en,
-      @NotNull Consumer<String> setEn,
-      @Nullable String de,
-      @NotNull Consumer<String> setDe,
-      @NotNull P4kRowWriter writer) {
-    writer.leadGameText(NAME, en, P4kLocalisedText.enOf(name), setEn);
-    writer.leadGameText(P4kReportColumns.NAME_DE, de, P4kFields.germanName(name), setDe);
   }
 
   /**
@@ -275,7 +259,7 @@ public class P4kReputationReconciler {
   }
 
   /**
-   * Sets a faction reputation's context, thresholds, allies, enemies and earned scopes.
+   * Sets a faction reputation's context, thresholds, allies, enemies, earned scopes and perk lists.
    *
    * @param pending the faction reputation of the run
    * @param targets the rows of the run it links to
@@ -321,6 +305,13 @@ public class P4kReputationReconciler {
         scopes.guidsOf(row.getEarnedScopeIds()),
         earnedScopesStated ? scopes.known(record.earnedScopeGuids()) : null,
         guids -> row.setEarnedScopeIds(scopes.idsOf(guids)));
+    P4kGuidRows<ReputationPerkList> perkLists = targets.perkLists();
+    List<String> lists = record.perkListGuids();
+    pending.links(
+        "perk_list_ids",
+        perkLists.guidsOf(row.getPerkListIds()),
+        lists == null ? null : perkLists.known(lists),
+        guids -> row.setPerkListIds(perkLists.idsOf(guids)));
   }
 
   /**
@@ -329,12 +320,14 @@ public class P4kReputationReconciler {
    * @param standings the standings
    * @param scopes the scopes
    * @param contexts the contexts
+   * @param perkLists the perk lists
    * @param factions the faction reputations
    */
   private record Targets(
       @NotNull P4kGuidRows<ReputationStanding> standings,
       @NotNull P4kGuidRows<ReputationScope> scopes,
       @NotNull P4kGuidRows<ReputationContext> contexts,
+      @NotNull P4kGuidRows<ReputationPerkList> perkLists,
       @NotNull P4kGuidRows<FactionReputation> factions) {
 
     /**

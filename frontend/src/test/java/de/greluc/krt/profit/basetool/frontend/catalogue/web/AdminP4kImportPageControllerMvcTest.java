@@ -182,7 +182,11 @@ class AdminP4kImportPageControllerMvcTest {
             "'kind.REPUTATION_STANDING': \"Rufstufe\"",
             "'kind.REPUTATION_SCOPE': \"Rufbereich\"",
             "'kind.REPUTATION_CONTEXT': \"Rufkontext\"",
-            "'kind.FACTION_REPUTATION': \"Fraktion (Ruf)\"");
+            "'kind.FACTION_REPUTATION': \"Fraktion (Ruf)\"",
+            "rowReputationPerkLists: \"Rufbelohnungslisten\"",
+            "rowGameFactions: \"Fraktionen (Verhalten)\"",
+            "'kind.REPUTATION_PERK_LIST': \"Rufbelohnungsliste\"",
+            "'kind.GAME_FACTION': \"Fraktion (Verhalten)\"");
   }
 
   @Test
