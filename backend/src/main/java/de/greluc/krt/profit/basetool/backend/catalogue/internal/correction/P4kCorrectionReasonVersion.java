@@ -26,7 +26,7 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A reason a P4K correction carried before an edit replaced it (REQ-P4K-091).
+ * A reason a P4K correction carried before an edit replaced it (REQ-P4K-092).
  *
  * @param reasonDe the replaced German reason
  * @param reasonEn the replaced English reason

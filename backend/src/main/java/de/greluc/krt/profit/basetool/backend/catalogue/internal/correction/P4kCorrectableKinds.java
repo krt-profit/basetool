@@ -32,7 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapOb
 import org.jetbrains.annotations.NotNull;
 
 /**
- * The kinds a correction can address and the parsed record class of each (REQ-P4K-089): every
+ * The kinds a correction can address and the parsed record class of each (REQ-P4K-090): every
  * kind with a record of its own, so not the pledge dataset.
  */
 final class P4kCorrectableKinds {

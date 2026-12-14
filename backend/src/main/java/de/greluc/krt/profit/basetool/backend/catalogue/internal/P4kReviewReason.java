@@ -135,19 +135,19 @@ public enum P4kReviewReason {
 
   /**
    * A correction whose raw value now equals its corrected value: the source fixed the value itself
-   * (REQ-P4K-092); the case's GUID derives from the correction and the raw value.
+   * (REQ-P4K-093); the case's GUID derives from the correction and the raw value.
    */
   CORRECTION_SOURCE_FIXED,
 
   /**
    * A correction whose raw value differs from the one it was made or last kept against; the
-   * correction still applies (REQ-P4K-092); the case's GUID derives from the correction and the
+   * correction still applies (REQ-P4K-093); the case's GUID derives from the correction and the
    * raw value.
    */
   CORRECTION_RAW_CHANGED,
 
   /**
-   * A correction whose path or list index reaches nothing in its record (REQ-P4K-092); the case's
+   * A correction whose path or list index reaches nothing in its record (REQ-P4K-093); the case's
    * GUID derives from the correction.
    */
   CORRECTION_TARGET_MISSING

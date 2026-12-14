@@ -42,7 +42,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The corrections overlay of the P4K import (REQ-P4K-090, ADR-0453): applies the live corrections
+ * The corrections overlay of the P4K import (REQ-P4K-091, ADR-0454): applies the live corrections
  * to the parsed export before any reconciler runs and states, per correction, what it found. A
  * curator's correction wins over an scmdb one on the same address; a correction whose record the
  * export does not list rests. The overlay only reads; {@link P4kCorrectionRunSettlement} writes

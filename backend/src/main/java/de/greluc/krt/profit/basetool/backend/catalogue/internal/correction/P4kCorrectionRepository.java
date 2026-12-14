@@ -38,14 +38,14 @@ import org.springframework.data.repository.query.Param;
 public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UUID> {
 
   /**
-   * Reads every live correction, the input of an import's overlay (REQ-P4K-090).
+   * Reads every live correction, the input of an import's overlay (REQ-P4K-091).
    *
    * @return the live corrections, oldest first
    */
   List<P4kCorrection> findByLiftedAtIsNullOrderByCreatedAtAscIdAsc();
 
   /**
-   * Pages the live corrections, newest first (REQ-P4K-091).
+   * Pages the live corrections, newest first (REQ-P4K-092).
    *
    * @param pageable the page
    * @return the page
@@ -53,7 +53,7 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
   Page<P4kCorrection> findByLiftedAtIsNullOrderByCreatedAtDescIdDesc(Pageable pageable);
 
   /**
-   * Pages the lifted corrections, last lifted first (REQ-P4K-091).
+   * Pages the lifted corrections, last lifted first (REQ-P4K-092).
    *
    * @param pageable the page
    * @return the page
@@ -85,7 +85,7 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
       @Param("source") P4kCorrectionSource source);
 
   /**
-   * Reads the live corrections of one source (REQ-P4K-097).
+   * Reads the live corrections of one source (REQ-P4K-090).
    *
    * @param source the source
    * @return the live corrections of that source
@@ -110,10 +110,10 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
    */
   @Query(
       """
-      SELECT DISTINCT c.authorId FROM P4kCorrection c
-      WHERE c.createdAt < :cutoff AND c.authorId IS NOT NULL AND c.authorId <> :sentinel
+      SELECT DISTINCT c.createdBy FROM P4kCorrection c
+      WHERE c.createdAt < :cutoff AND c.createdBy IS NOT NULL AND c.createdBy <> :sentinel
       """)
-  Set<UUID> findAuthorsBefore(@Param("cutoff") Instant cutoff, @Param("sentinel") UUID sentinel);
+  Set<UUID> findCreatorsBefore(@Param("cutoff") Instant cutoff, @Param("sentinel") UUID sentinel);
 
   /**
    * Returns the ids of the curators who lifted a correction before {@code cutoff} (REQ-DATA-047).
@@ -142,11 +142,11 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
   @Query(
       """
       UPDATE P4kCorrection c SET
-        c.authorId = CASE WHEN c.createdAt < :cutoff AND c.authorId IN :actors
-                          THEN :sentinel ELSE c.authorId END,
+        c.createdBy = CASE WHEN c.createdAt < :cutoff AND c.createdBy IN :actors
+                          THEN :sentinel ELSE c.createdBy END,
         c.liftedBy = CASE WHEN c.liftedAt < :cutoff AND c.liftedBy IN :actors
                           THEN :sentinel ELSE c.liftedBy END
-      WHERE (c.createdAt < :cutoff AND c.authorId IN :actors)
+      WHERE (c.createdAt < :cutoff AND c.createdBy IN :actors)
          OR (c.liftedAt < :cutoff AND c.liftedBy IN :actors)
       """)
   int replaceActorsBefore(

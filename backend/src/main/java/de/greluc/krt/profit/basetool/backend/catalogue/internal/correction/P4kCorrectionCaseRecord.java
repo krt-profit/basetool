@@ -27,7 +27,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The record of a correction's review case and its report row (REQ-P4K-092): the corrected record
+ * The record of a correction's review case and its report row (REQ-P4K-093): the corrected record
  * under the case GUID, so the review list finds the row by the case's GUID.
  *
  * @param caseGuid the case GUID

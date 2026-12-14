@@ -35,7 +35,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
 
 /**
- * Reads and replaces the value a correction path reaches in a parsed P4K record (REQ-P4K-089): it
+ * Reads and replaces the value a correction path reaches in a parsed P4K record (REQ-P4K-090): it
  * walks the record components by name, sees through a {@link P4kSourced} to its value, narrows a
  * list to the entry a selector names, and rebuilds every record on the way through its canonical
  * constructor, so the records stay immutable. A {@link P4kSourced} keeps its origin when its value

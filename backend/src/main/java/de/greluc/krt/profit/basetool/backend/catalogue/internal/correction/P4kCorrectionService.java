@@ -1,0 +1,492 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
+
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
+import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
+import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRun;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRunRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncCoordinator;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The curator's corrections of single P4K values (REQ-P4K-092, ADR-0454): reads, creates, changes
+ * and lifts them, each write audited and refused while an import or sync holds the {@link
+ * SyncCoordinator} lock. A correction takes effect on the next APPLY.
+ */
+@Service
+@RequiredArgsConstructor
+public class P4kCorrectionService {
+
+  /** The holder name a correction write shows in the {@link SyncCoordinator} log lines. */
+  static final String LOCK_LABEL = "P4K correction";
+
+  private final P4kCorrectionRepository repository;
+  private final P4kCorrectionValues values;
+  private final P4kImportRunRepository runRepository;
+  private final SyncCoordinator syncCoordinator;
+  private final AuditRecorder auditRecorder;
+  private final ObjectProvider<P4kCorrectionService> self;
+
+  /**
+   * Pages the live or the lifted corrections.
+   *
+   * @param lifted {@code true} for the lifted ones, last lifted first; else the live ones, newest
+   *     first
+   * @param pageable the page
+   * @return the page
+   */
+  @Transactional(readOnly = true)
+  @NotNull
+  public Page<P4kCorrectionDto> page(boolean lifted, @NotNull Pageable pageable) {
+    Page<P4kCorrection> corrections =
+        lifted
+            ? repository.findByLiftedAtIsNotNullOrderByLiftedAtDescIdDesc(pageable)
+            : repository.findByLiftedAtIsNullOrderByCreatedAtDescIdDesc(pageable);
+    return corrections.map(P4kCorrectionDto::of);
+  }
+
+  /**
+   * Reads one correction.
+   *
+   * @param id the correction
+   * @return the correction
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when no correction has
+   *     the id
+   */
+  @Transactional(readOnly = true)
+  @NotNull
+  public P4kCorrectionDto get(@NotNull UUID id) {
+    return P4kCorrectionDto.of(load(id));
+  }
+
+  /**
+   * Creates a curator's correction.
+   *
+   * @param request the address, value, reasons and evidence
+   * @param curatorId the curator
+   * @return the new correction
+   * @throws BadRequestException when the kind is not correctable, the path or index reach no
+   *     correctable value, the value is no JSON value of the field's type, a reason is not one line,
+   *     or the evidence is no http(s) link
+   * @throws BusinessConflictException when a curator's correction of the address is live, or an
+   *     import or sync is running
+   */
+  @Transactional(propagation = Propagation.SUPPORTS)
+  @NotNull
+  public P4kCorrectionDto create(
+      @NotNull P4kCorrectionCreateRequest request, @NotNull UUID curatorId) {
+    return locked(() -> self.getObject().createWithinLock(request, curatorId));
+  }
+
+  /**
+   * Creates a curator's correction; only {@link #create} calls it, holding the lock.
+   *
+   * @param request the address, value, reasons and evidence
+   * @param curatorId the curator
+   * @return the new correction
+   */
+  @Transactional
+  @NotNull
+  public P4kCorrectionDto createWithinLock(
+      @NotNull P4kCorrectionCreateRequest request, @NotNull UUID curatorId) {
+    P4kCorrectionPath path = parsePath(request.fieldPath());
+    String corrected =
+        canonicalValue(request.kind(), path, request.listIndex(), request.correctedValue());
+    if (repository
+        .findLive(
+            request.kind(),
+            request.recordGuid(),
+            path.text(),
+            request.listIndex(),
+            P4kCorrectionSource.CURATOR)
+        .isPresent()) {
+      throw new BusinessConflictException("A curator's correction of this value is live.");
+    }
+    P4kCorrection correction = new P4kCorrection();
+    correction.setKind(request.kind());
+    correction.setRecordGuid(request.recordGuid());
+    correction.setFieldPath(path.text());
+    correction.setListIndex(request.listIndex());
+    correction.setSource(P4kCorrectionSource.CURATOR);
+    correction.setCorrectedValue(corrected);
+    correction.setReasonDe(oneLine(request.reasonDe()));
+    correction.setReasonEn(oneLine(request.reasonEn()));
+    correction.setEvidenceUrl(evidence(request.evidenceUrl()));
+    correction.setCreatedBy(curatorId);
+    correction.setMadeAgainstRunId(
+        runRepository.findFirstByOrderByAppliedAtDesc().map(P4kImportRun::getId).orElse(null));
+    P4kCorrection saved = repository.saveAndFlush(correction);
+    auditRecorder.record(
+        CatalogueAuditEventType.CATALOGUE_CORRECTION_CREATED,
+        saved.getId(),
+        subject(saved),
+        null,
+        details(saved));
+    return P4kCorrectionDto.of(saved);
+  }
+
+  /**
+   * Changes a live curator's correction; a changed reason or evidence keeps the earlier one in the
+   * reason history.
+   *
+   * @param id the correction
+   * @param request the new value, reasons and evidence and the version the curator saw
+   * @param curatorId the curator
+   * @return the changed correction
+   * @throws BadRequestException when the correction is lifted or the scmdb sync's, or a value is
+   *     invalid as for {@link #create}
+   * @throws BusinessConflictException when an import or sync is running
+   * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the version is
+   *     stale
+   */
+  @Transactional(propagation = Propagation.SUPPORTS)
+  @NotNull
+  public P4kCorrectionDto change(
+      @NotNull UUID id, @NotNull P4kCorrectionChangeRequest request, @NotNull UUID curatorId) {
+    return locked(() -> self.getObject().changeWithinLock(id, request, curatorId));
+  }
+
+  /**
+   * Changes a live curator's correction; only {@link #change} calls it, holding the lock.
+   *
+   * @param id the correction
+   * @param request the new value, reasons and evidence and the version the curator saw
+   * @param curatorId the curator
+   * @return the changed correction
+   */
+  @Transactional
+  @NotNull
+  public P4kCorrectionDto changeWithinLock(
+      @NotNull UUID id, @NotNull P4kCorrectionChangeRequest request, @NotNull UUID curatorId) {
+    P4kCorrection correction = loadLiveCurators(id, request.version());
+    String corrected =
+        canonicalValue(
+            correction.getKind(),
+            correction.path(),
+            correction.getListIndex(),
+            request.correctedValue());
+    String reasonDe = oneLine(request.reasonDe());
+    String reasonEn = oneLine(request.reasonEn());
+    String evidenceUrl = evidence(request.evidenceUrl());
+    List<String> changed = new ArrayList<>();
+    if (!corrected.equals(correction.getCorrectedValue())) {
+      changed.add("correctedValue");
+    }
+    if (!reasonDe.equals(correction.getReasonDe())) {
+      changed.add("reasonDe");
+    }
+    if (!reasonEn.equals(correction.getReasonEn())) {
+      changed.add("reasonEn");
+    }
+    if (!Objects.equals(evidenceUrl, correction.getEvidenceUrl())) {
+      changed.add("evidenceUrl");
+    }
+    if (changed.isEmpty()) {
+      return P4kCorrectionDto.of(correction);
+    }
+    if (changed.size() > 1 || !changed.contains("correctedValue")) {
+      correction
+          .getReasonHistory()
+          .add(
+              new P4kCorrectionReasonVersion(
+                  correction.getReasonDe(),
+                  correction.getReasonEn(),
+                  correction.getEvidenceUrl(),
+                  Instant.now(),
+                  curatorId));
+    }
+    correction.setCorrectedValue(corrected);
+    correction.setReasonDe(reasonDe);
+    correction.setReasonEn(reasonEn);
+    correction.setEvidenceUrl(evidenceUrl);
+    P4kCorrection saved = repository.saveAndFlush(correction);
+    auditRecorder.record(
+        CatalogueAuditEventType.CATALOGUE_CORRECTION_CHANGED,
+        saved.getId(),
+        subject(saved),
+        null,
+        details(saved).with("changed", String.join(",", changed)));
+    return P4kCorrectionDto.of(saved);
+  }
+
+  /**
+   * Lifts a live curator's correction: the next APPLY imports the raw value again.
+   *
+   * @param id the correction
+   * @param version the version the curator saw
+   * @param curatorId the curator
+   * @return the lifted correction
+   * @throws BadRequestException when the correction is lifted already or the scmdb sync's
+   * @throws BusinessConflictException when an import or sync is running
+   * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the version is
+   *     stale
+   */
+  @Transactional(propagation = Propagation.SUPPORTS)
+  @NotNull
+  public P4kCorrectionDto lift(@NotNull UUID id, long version, @NotNull UUID curatorId) {
+    return locked(() -> self.getObject().liftWithinLock(id, version, curatorId));
+  }
+
+  /**
+   * Lifts a live curator's correction; only {@link #lift} calls it, holding the lock.
+   *
+   * @param id the correction
+   * @param version the version the curator saw
+   * @param curatorId the curator
+   * @return the lifted correction
+   */
+  @Transactional
+  @NotNull
+  public P4kCorrectionDto liftWithinLock(@NotNull UUID id, long version, @NotNull UUID curatorId) {
+    P4kCorrection correction = loadLiveCurators(id, version);
+    liftWithinTransaction(correction, curatorId);
+    return P4kCorrectionDto.of(correction);
+  }
+
+  /**
+   * Lifts a live correction inside the caller's transaction, as a review case's {@code LIFT}
+   * does, and audits it.
+   *
+   * @param correction the live correction
+   * @param curatorId the curator
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void liftWithinTransaction(@NotNull P4kCorrection correction, @NotNull UUID curatorId) {
+    if (!correction.isLive()) {
+      throw new BadRequestException("The correction is lifted already.");
+    }
+    correction.setLiftedAt(Instant.now());
+    correction.setLiftedBy(curatorId);
+    repository.saveAndFlush(correction);
+    auditRecorder.record(
+        CatalogueAuditEventType.CATALOGUE_CORRECTION_LIFTED,
+        correction.getId(),
+        subject(correction),
+        null,
+        details(correction));
+  }
+
+  /**
+   * Accepts the raw value the last applying run saw as the one the correction stands against, as a
+   * review case's {@code KEEP} of a changed raw value does.
+   *
+   * @param correction the correction
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void acceptSeenRawWithinTransaction(@NotNull P4kCorrection correction) {
+    if (correction.getLastSeenRawValue() != null) {
+      correction.setRawValue(correction.getLastSeenRawValue());
+    }
+  }
+
+  /**
+   * Runs a write under the {@link SyncCoordinator} lock.
+   *
+   * @param write the write
+   * @return its result
+   * @throws BusinessConflictException when an import or sync holds the lock
+   */
+  @NotNull
+  private P4kCorrectionDto locked(@NotNull Supplier<P4kCorrectionDto> write) {
+    AtomicReference<P4kCorrectionDto> written = new AtomicReference<>();
+    if (!syncCoordinator.tryRunExclusively(LOCK_LABEL, () -> written.set(write.get()))) {
+      throw new BusinessConflictException(
+          "A P4K import or a Wiki or UEX sync is running; change the correction once it has"
+              + " finished.");
+    }
+    return Objects.requireNonNull(written.get());
+  }
+
+  /**
+   * Loads a correction.
+   *
+   * @param id the correction
+   * @return the correction
+   */
+  @NotNull
+  private P4kCorrection load(@NotNull UUID id) {
+    return Entities.require(repository.findById(id), () -> "P4K correction " + id + " was not found.");
+  }
+
+  /**
+   * Loads a live curator's correction at the version the curator saw.
+   *
+   * @param id the correction
+   * @param version the version the curator saw
+   * @return the correction
+   */
+  @NotNull
+  private P4kCorrection loadLiveCurators(@NotNull UUID id, long version) {
+    P4kCorrection correction = load(id);
+    OptimisticLock.checkRequired(correction.getVersion(), version, P4kCorrection.class, id);
+    if (!correction.isLive()) {
+      throw new BadRequestException("The correction is lifted already.");
+    }
+    if (correction.getSource() != P4kCorrectionSource.CURATOR) {
+      throw new BadRequestException("An scmdb correction follows the scmdb data.");
+    }
+    return correction;
+  }
+
+  /**
+   * Parses a field path.
+   *
+   * @param text the path text
+   * @return the path
+   */
+  @NotNull
+  private static P4kCorrectionPath parsePath(@NotNull String text) {
+    try {
+      return P4kCorrectionPath.parse(text);
+    } catch (IllegalArgumentException e) {
+      throw new BadRequestException("The field path is not valid: " + e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Checks an address and brings a value into the canonical JSON of its field.
+   *
+   * @param kind the kind
+   * @param path the path
+   * @param listIndex the list entry, or {@code null}
+   * @param json the value as JSON
+   * @return the canonical JSON
+   */
+  @NotNull
+  private String canonicalValue(
+      @NotNull P4kKind kind,
+      @NotNull P4kCorrectionPath path,
+      @Nullable Integer listIndex,
+      @NotNull String json) {
+    if (!P4kCorrectableKinds.isCorrectable(kind)) {
+      throw new BadRequestException("Records of kind " + kind + " are not corrected.");
+    }
+    try {
+      P4kRecordPaths.Target target = values.target(kind, path, listIndex);
+      return values.canonical(json, target.type());
+    } catch (IllegalArgumentException e) {
+      throw new BadRequestException(e.getMessage(), e);
+    }
+  }
+
+  /**
+   * Trims a reason and refuses one that spans lines.
+   *
+   * @param reason the reason
+   * @return the trimmed reason
+   */
+  @NotNull
+  private static String oneLine(@NotNull String reason) {
+    String trimmed = reason.strip();
+    if (trimmed.isEmpty() || trimmed.lines().count() > 1) {
+      throw new BadRequestException("A reason is one sentence on one line.");
+    }
+    return trimmed;
+  }
+
+  /**
+   * Checks an evidence link.
+   *
+   * @param url the link, or {@code null}
+   * @return the trimmed link, {@code null} for none
+   */
+  @Nullable
+  private static String evidence(@Nullable String url) {
+    if (url == null || url.isBlank()) {
+      return null;
+    }
+    String trimmed = url.strip();
+    URI uri;
+    try {
+      uri = new URI(trimmed);
+    } catch (URISyntaxException e) {
+      throw new BadRequestException("The evidence is no http(s) link.", e);
+    }
+    String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+    if (!(scheme.equals("https") || scheme.equals("http")) || uri.getHost() == null) {
+      throw new BadRequestException("The evidence is no http(s) link.");
+    }
+    return trimmed;
+  }
+
+  /**
+   * Labels a correction in the audit trail: its record and field, never a reason.
+   *
+   * @param correction the correction
+   * @return the label
+   */
+  @NotNull
+  private static String subject(@NotNull P4kCorrection correction) {
+    return correction.getRecordGuid() + " " + P4kCorrectionOverlay.field(correction);
+  }
+
+  /**
+   * The audit details of a correction: its address, source and the reasons' lengths, never their
+   * text.
+   *
+   * @param correction the correction
+   * @return the details
+   */
+  @NotNull
+  private static AuditDetails details(@NotNull P4kCorrection correction) {
+    return AuditDetails.of("kind", correction.getKind().name())
+        .with("fieldPath", correction.getFieldPath())
+        .with("listIndex", correction.getListIndex())
+        .with("source", correction.getSource().name())
+        .with("reasonDeLength", length(correction.getReasonDe()))
+        .with("reasonEnLength", length(correction.getReasonEn()))
+        .with("evidence", correction.getEvidenceUrl() != null);
+  }
+
+  /**
+   * Counts a reason's characters.
+   *
+   * @param reason the reason, or {@code null}
+   * @return its length, 0 for none
+   */
+  private static int length(@Nullable String reason) {
+    return reason == null ? 0 : reason.length();
+  }
+}

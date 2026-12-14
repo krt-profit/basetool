@@ -157,31 +157,52 @@ class GdprParticipantCoverageTest {
 
   /** Member references without a foreign key that deliberately outlive the account. */
   static final Map<String, String> RETAINED_AFTER_ERASURE =
-      Map.of(
-          "audit_event.target_user_id",
-          "An audit target outlives the account (REQ-AUDIT-001); a granted erasure anonymises"
-              + " the handle snapshots instead (REQ-SEC-062).",
-          "bank_audit_event.target_user_id",
-          "A bank audit target outlives the account (REQ-AUDIT-001, ADR-0020).",
-          "p4k_import_job.created_by",
-          "The id of the admin who enqueued a P4K import, a pseudonymous operational record;"
-              + " P4kImportJobService.pruneOldJobs drops jobs older than seven days after every"
-              + " run.",
-          "p4k_import_run.created_by",
-          "The id of the admin who applied a P4K catalogue, a pseudonymous operational record"
-              + " of a never-pruned import run (REQ-P4K-005).",
-          "p4k_review_case.resolved_by",
-          "The id of the admin who resolved a P4K review case, a pseudonymous record of an act"
-              + " on the organisation's catalogue that is never pruned (REQ-P4K-016).",
-          "p4k_review_case.ship_repair_by",
-          "The reviewer of a pending catalogue repair; the actor remains attributed until"
-              + " completion (REQ-P4K-016).",
-          "patch_change.triggered_by",
-          "The id of the admin who triggered a patch change, a pseudonymous record of an act on"
-              + " every org unit that is never pruned (REQ-PATCH-001).",
-          "patch_change.phase_ended_by",
-          "The id of the admin who ended a home-location phase early, a pseudonymous record of an"
-              + " act on every org unit that is never pruned (REQ-PATCH-024).");
+      Map.ofEntries(
+          Map.entry(
+              "audit_event.target_user_id",
+              "An audit target outlives the account (REQ-AUDIT-001); a granted erasure"
+                  + " anonymises the handle snapshots instead (REQ-SEC-062)."),
+          Map.entry(
+              "bank_audit_event.target_user_id",
+              "A bank audit target outlives the account (REQ-AUDIT-001, ADR-0020)."),
+          Map.entry(
+              "p4k_correction.created_by",
+              "The id of the curator who made a P4K correction, a pseudonymous record of an act"
+                  + " on the organisation's catalogue that is never pruned (REQ-P4K-090)."),
+          Map.entry(
+              "p4k_correction.lifted_by",
+              "The id of the curator who lifted a P4K correction, a pseudonymous record of an act"
+                  + " on the organisation's catalogue that is never pruned (REQ-P4K-092)."),
+          Map.entry(
+              "p4k_correction_reason_history.replaced_by",
+              "The id of the curator who replaced a correction's reason, a pseudonymous record"
+                  + " of an act on the organisation's catalogue that is never pruned"
+                  + " (REQ-P4K-092)."),
+          Map.entry(
+              "p4k_import_job.created_by",
+              "The id of the admin who enqueued a P4K import, a pseudonymous operational"
+                  + " record; P4kImportJobService.pruneOldJobs drops jobs older than seven days"
+                  + " after every run."),
+          Map.entry(
+              "p4k_import_run.created_by",
+              "The id of the admin who applied a P4K catalogue, a pseudonymous operational"
+                  + " record of a never-pruned import run (REQ-P4K-005)."),
+          Map.entry(
+              "p4k_review_case.resolved_by",
+              "The id of the admin who resolved a P4K review case, a pseudonymous record of an"
+                  + " act on the organisation's catalogue that is never pruned (REQ-P4K-016)."),
+          Map.entry(
+              "p4k_review_case.ship_repair_by",
+              "The reviewer of a pending catalogue repair; the actor remains attributed until"
+                  + " completion (REQ-P4K-016)."),
+          Map.entry(
+              "patch_change.triggered_by",
+              "The id of the admin who triggered a patch change, a pseudonymous record of an act"
+                  + " on every org unit that is never pruned (REQ-PATCH-001)."),
+          Map.entry(
+              "patch_change.phase_ended_by",
+              "The id of the admin who ended a home-location phase early, a pseudonymous record"
+                  + " of an act on every org unit that is never pruned (REQ-PATCH-024)."));
 
   /** Member references no export section selects, each with the reason. */
   static final Map<String, String> NOT_EXPORTED =
@@ -195,6 +216,15 @@ class GdprParticipantCoverageTest {
   /** Member references the account merge does not classify, each with the reason. */
   static final Map<String, String> NOT_MERGED =
       Map.of(
+          "p4k_correction.created_by",
+          "The curator who made a correction; it stays with the act and is never the subject of"
+              + " a merge.",
+          "p4k_correction.lifted_by",
+          "The curator who lifted a correction; it stays with the act and is never the subject"
+              + " of a merge.",
+          "p4k_correction_reason_history.replaced_by",
+          "The curator who replaced a correction's reason; it stays with the act and is never"
+              + " the subject of a merge.",
           "p4k_import_job.created_by",
           "The admin who enqueued a catalogue import; operational, pruned after seven days, and"
               + " never the subject of a merge.",

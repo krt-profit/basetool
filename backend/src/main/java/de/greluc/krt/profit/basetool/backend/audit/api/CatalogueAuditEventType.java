@@ -42,6 +42,14 @@ public enum CatalogueAuditEventType implements AuditEventType {
   CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED,
   /** An admin assigned the material of a resource that joins no single commodity (REQ-P4K-024). */
   CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED,
+  /** A curator resolved a correction's review case by lifting the correction (REQ-P4K-094). */
+  CATALOGUE_P4K_REVIEW_LIFTED,
+  /** A curator made a correction of one P4K value (REQ-P4K-092). */
+  CATALOGUE_CORRECTION_CREATED,
+  /** A curator changed a correction's value, reasons or evidence (REQ-P4K-092). */
+  CATALOGUE_CORRECTION_CHANGED,
+  /** A curator lifted a correction; the next APPLY imports the raw value again (REQ-P4K-092). */
+  CATALOGUE_CORRECTION_LIFTED,
   /** An admin confirmed a verified P4K catalogue proposal. */
   CATALOGUE_P4K_REVIEW_APPLIED,
   /** An admin queued a ship identity repair for a compatible P4K import. */

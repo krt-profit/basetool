@@ -47,7 +47,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A correction of one value of the P4K export (REQ-P4K-089, ADR-0453): addressed by kind, record
+ * A correction of one value of the P4K export (REQ-P4K-090, ADR-0454): addressed by kind, record
  * GUID, field path and optional list index, it replaces the imported value on every APPLY until it
  * is lifted. One live correction exists per address and source. The columns an APPLY writes (the
  * raw values it saw, the last run that applied it) are excluded from the optimistic lock, so an
@@ -131,9 +131,9 @@ public class P4kCorrection extends AbstractEntity<UUID> {
   private String evidenceUrl;
 
   /** The curator who made the correction, {@code null} for the scmdb sync. */
-  @Column(name = "author_id", updatable = false)
+  @Column(name = "created_by", updatable = false)
   @Nullable
-  private UUID authorId;
+  private UUID createdBy;
 
   /** The last applied run when the correction was made, {@code null} before the first run. */
   @Column(name = "made_against_run_id", updatable = false)

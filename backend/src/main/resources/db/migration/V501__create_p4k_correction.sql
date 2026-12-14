@@ -1,4 +1,4 @@
--- REQ-P4K-089..095: corrections of single P4K export values, applied on every APPLY until lifted.
+-- REQ-P4K-090..096: corrections of single P4K export values, applied on every APPLY until lifted.
 CREATE TABLE p4k_correction (
     id                   UUID          PRIMARY KEY,
     version              BIGINT        NOT NULL DEFAULT 0,
@@ -15,7 +15,7 @@ CREATE TABLE p4k_correction (
     reason_de            TEXT,
     reason_en            TEXT,
     evidence_url         VARCHAR(2048),
-    author_id            UUID,
+    created_by           UUID,
     made_against_run_id  UUID          REFERENCES p4k_import_run (id) ON DELETE SET NULL,
     last_applied_run_id  UUID          REFERENCES p4k_import_run (id) ON DELETE SET NULL,
     lifted_at            TIMESTAMPTZ,
@@ -27,7 +27,7 @@ CREATE TABLE p4k_correction (
     CONSTRAINT chk_p4k_correction_list_index CHECK (list_index IS NULL OR list_index >= 0),
     CONSTRAINT chk_p4k_correction_curator
         CHECK (source <> 'CURATOR'
-            OR (author_id IS NOT NULL AND reason_de IS NOT NULL AND reason_en IS NOT NULL)),
+            OR (created_by IS NOT NULL AND reason_de IS NOT NULL AND reason_en IS NOT NULL)),
     CONSTRAINT chk_p4k_correction_lifted CHECK (lifted_by IS NULL OR lifted_at IS NOT NULL)
 );
 

@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The field path of a correction (REQ-P4K-089, ADR-0453): the components of a parsed P4K record from
+ * The field path of a correction (REQ-P4K-090, ADR-0454): the components of a parsed P4K record from
  * its root to the corrected value, each optionally narrowed to one list entry by position ({@code
  * tiers[0]}) or by the value of one of the entry's components ({@code modifiers[propertyGuid=…]}).
  * The text form joins the segments with {@code .}, e.g. {@code
