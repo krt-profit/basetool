@@ -53,6 +53,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kReviewReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kTestCatalogues;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCompression;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.kernel.Permissions;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -235,6 +236,59 @@ class P4kImportReportControllerMvcTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("REVIEWED"))
         .andExpect(jsonPath("$.resolution").value("HIDE"));
+  }
+
+  @Test
+  void aCurator_resolvesACase_butNeverReachesTheImport() throws Exception {
+    ShipType seeded = new ShipType();
+    seeded.setName("MVC curator AI Hornet");
+    seeded.setClassName(P4kTestCatalogues.AI_SHIP_CLASS);
+    seeded.setSourceSystems(GameItemSourceSystem.P4K);
+    shipTypeRepository.save(seeded);
+    apply();
+    P4kReviewCase reviewCase =
+        caseRepository
+            .findByKindAndGuidAndReason(
+                P4kKind.SHIP, P4kTestCatalogues.AI_SHIP, P4kReviewReason.SEEDED_NOT_CREATABLE)
+            .orElseThrow();
+    P4kImportJob preview = job(P4kImportJobKind.PREVIEW);
+
+    mockMvc.perform(asCurator(get(BASE + "/runs"))).andExpect(status().isOk());
+    mockMvc
+        .perform(asCurator(get(BASE + "/review-cases").param("size", "500")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", hasItem(reviewCase.getId().toString())));
+    mockMvc
+        .perform(
+            asCurator(
+                post(BASE + "/review-cases/" + reviewCase.getId() + "/resolve")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"resolution\":\"HIDE\",\"version\":" + reviewCase.getVersion() + "}")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.resolution").value("HIDE"));
+
+    mockMvc.perform(asCurator(get(BASE + "/due"))).andExpect(status().isForbidden());
+    mockMvc.perform(asCurator(get(BASE + "/jobs"))).andExpect(status().isForbidden());
+    mockMvc
+        .perform(asCurator(get(BASE + "/jobs/" + preview.getId() + "/changes")))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(asCurator(post(BASE + "/jobs/" + preview.getId() + "/apply")))
+        .andExpect(status().isForbidden());
+  }
+
+  /**
+   * Signs the request in as a catalogue curator: the role and {@code CATALOGUE_CORRECT}, without
+   * {@code ROLE_ADMIN} (REQ-SEC-095).
+   */
+  private MockHttpServletRequestBuilder asCurator(MockHttpServletRequestBuilder request) {
+    return request.with(
+        jwt()
+            .jwt(token -> token.subject(adminId.toString()))
+            .authorities(
+                new SimpleGrantedAuthority("ROLE_CATALOGUE_CURATOR"),
+                new SimpleGrantedAuthority(Permissions.CATALOGUE_CORRECT)));
   }
 
   @Test

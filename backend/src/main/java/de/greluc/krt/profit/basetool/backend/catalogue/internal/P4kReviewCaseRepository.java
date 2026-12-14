@@ -160,6 +160,14 @@ public interface P4kReviewCaseRepository extends JpaRepository<P4kReviewCase, UU
   List<P4kReviewCase> findByKindAndReasonIn(P4kKind kind, Collection<P4kReviewReason> reasons);
 
   /**
+   * Finds the cases of a set of reasons across every kind, whatever their status.
+   *
+   * @param reasons the reasons
+   * @return the cases
+   */
+  List<P4kReviewCase> findByReasonIn(Collection<P4kReviewReason> reasons);
+
+  /**
    * Reads the ship corrections waiting for a compatible source import.
    *
    * @return the pending corrections

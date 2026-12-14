@@ -681,6 +681,46 @@ class CustomJwtGrantedAuthoritiesConverterTest {
   }
 
   /**
+   * A catalogue curator carries the role and {@code CATALOGUE_CORRECT} whatever the token attests,
+   * and no step-up marker: the permission needs no second factor (REQ-SEC-095).
+   */
+  @Test
+  void tokenWithoutSecondFactor_ofACurator_carriesTheCataloguePermissionAndNoMarker() {
+    when(userReconciliationService.syncUser(any(Jwt.class))).thenReturn(curatorOnly());
+
+    Collection<String> authorities =
+        converter
+            .convert(tokenWithoutSecondFactor("session-1", "basetool-frontend", 1_700_000_000L))
+            .stream()
+            .map(GrantedAuthority::getAuthority)
+            .toList();
+
+    assertEquals(
+        Set.of(Roles.authority(Roles.CATALOGUE_CURATOR), Permissions.CATALOGUE_CORRECT),
+        Set.copyOf(authorities));
+  }
+
+  /**
+   * An admin without the attestation loses {@code CATALOGUE_CORRECT} with the Admin role, since
+   * only that role grants it to them (REQ-SEC-082, REQ-SEC-095).
+   */
+  @Test
+  void tokenWithoutSecondFactor_ofAnAdmin_withholdsTheCataloguePermissionTheAdminRoleGrants() {
+    User admin = adminOnly();
+    admin.getRoles().iterator().next().setPermissions(Set.of(Permissions.CATALOGUE_CORRECT));
+    when(userReconciliationService.syncUser(any(Jwt.class))).thenReturn(admin);
+
+    Collection<String> authorities =
+        converter
+            .convert(tokenWithoutSecondFactor("session-1", "basetool-frontend", 1_700_000_000L))
+            .stream()
+            .map(GrantedAuthority::getAuthority)
+            .toList();
+
+    assertEquals(List.of(Roles.ADMIN_SECOND_FACTOR_REQUIRED_MARKER), authorities);
+  }
+
+  /**
    * The step-up token of a session never meets the cached answer of the same session's token
    * without the factor, and the reverse: the claims fingerprint covers {@code amr}.
    */
@@ -717,6 +757,14 @@ class CustomJwtGrantedAuthoritiesConverterTest {
     Role admin = codeRole(Roles.ADMIN);
     admin.setPermissions(Set.of(Permissions.USER_MANAGE, Permissions.HANGAR_READ));
     user.setRoles(Set.of(admin));
+    return user;
+  }
+
+  private User curatorOnly() {
+    User user = userWithNoRoles();
+    Role curator = codeRole(Roles.CATALOGUE_CURATOR);
+    curator.setPermissions(Set.of(Permissions.CATALOGUE_CORRECT));
+    user.setRoles(Set.of(curator));
     return user;
   }
 

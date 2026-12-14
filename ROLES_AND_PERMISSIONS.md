@@ -169,7 +169,8 @@ REQ-ORG-032).
 
 ## 2. Roles & base permissions
 
-The four application roles are `Admin`, `KRT Member`, `Bank Employee` and `Bank Management`.
+The five application roles are `Admin`, `KRT Member`, `Bank Employee`, `Bank Management` and
+`Catalogue Curator`.
 They are held in the Basetool's `user_roles` alone; Keycloak holds none of them and no token carries
 them (REQ-SEC-088, ADR-0355). The authority is the role name upper-cased with spaces turned into
 underscores (`KRT Member` → `ROLE_KRT_MEMBER`), plus the role's seeded permissions from
@@ -198,6 +199,16 @@ the bank's actor drops `Admin` too, the web shows no admin surface and offers *M
 anmelden*. An admin who holds no other role is not a role-less account: they see the notice, not
 the no-role page. Every "Admin" column below assumes the second factor.
 
+**`Catalogue Curator` keeps the catalogue up to date without the rest of the admin area**
+(REQ-SEC-095, ADR-0453). Its one permission `CATALOGUE_CORRECT`, which Admin also holds, opens
+the P4K review, the corrections of single P4K values (REQ-P4K-093), the shop terminal links, the
+starmap links and storage proposals, item obtainability and the master-data writes of materials
+(without the delete), locations, ship types and manufacturers;
+the gate is `hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN')` (`Roles.CAN_CORRECT_CATALOGUE`).
+The P4K import itself, UEX data, sync reports, the loaner matrix and the other admin surfaces stay
+`hasRole('ADMIN')`. The role needs no second factor; an admin without it loses the permission
+with the `Admin` role.
+
 An account disabled in Keycloak loses every right in the Basetool once the roster sync has seen it
 disabled, and no token of it lifts that lock (REQ-SEC-088). After re-enabling an account in
 Keycloak, an admin runs *Sync now* (`POST /api/v1/users/sync`) so the Basetool lifts the lock at once
@@ -222,14 +233,16 @@ every `BANK_EMPLOYEE` check (REQ-BANK-007).
 
 | Role | Authorities (DataInitializer) |
 |:---|:---|
-| **Admin** | `HANGAR_READ`, `HANGAR_WRITE`, `MISSION_READ`, `MISSION_WRITE`, `MISSION_MANAGE`, `USER_MANAGE`, `ROLE_MANAGE` (+ `LOGISTICIAN`/`MISSION_MANAGER` via hierarchy) |
+| **Admin** | `HANGAR_READ`, `HANGAR_WRITE`, `MISSION_READ`, `MISSION_WRITE`, `MISSION_MANAGE`, `USER_MANAGE`, `ROLE_MANAGE`, `CATALOGUE_CORRECT` (+ `LOGISTICIAN`/`MISSION_MANAGER` via hierarchy) |
 | **KRT Member** | `HANGAR_READ`, `HANGAR_WRITE`, `MISSION_READ` |
 | **Bank Employee** | *(none — the fine-grained rights are app-managed grant rows, REQ-BANK-009)* |
 | **Bank Management** | *(none — "see everything" visibility comes from the role itself, ADR-0011)* |
+| **Catalogue Curator** | `CATALOGUE_CORRECT` (REQ-SEC-095) |
 
-Of the seeded permissions only three are read anywhere: `HANGAR_READ` / `HANGAR_WRITE` (hangar URL
-rule, the unit-overview and own-ship bulk-edit gates, and the `HANGAR_WRITE` delete-all gate) and
-`MISSION_MANAGE` (`MissionAccessPolicy` treats it like `ROLE_MISSION_MANAGER`, still scope-checked).
+Of the seeded permissions only four are read anywhere: `HANGAR_READ` / `HANGAR_WRITE` (hangar URL
+rule, the unit-overview and own-ship bulk-edit gates, and the `HANGAR_WRITE` delete-all gate),
+`MISSION_MANAGE` (`MissionAccessPolicy` treats it like `ROLE_MISSION_MANAGER`, still scope-checked)
+and `CATALOGUE_CORRECT` (the catalogue upkeep gate, REQ-SEC-095).
 `MISSION_READ`, `MISSION_WRITE`, `USER_MANAGE` and `ROLE_MANAGE` are seeded but checked by no
 endpoint — every member- and role-management endpoint has been `hasRole('ADMIN')` since the
 Phase-4 lockdown.
@@ -864,7 +877,9 @@ OL seat (REQ-ROLE-005) does not count.
 | Member-readable master data that always was (terminals, material categories) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Review proposed blueprint import names and publish, retarget or reject a global alias (`/api/v1/blueprint-alias-reviews`, REQ-INV-014) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **Admin-only** master data – also to read (cities, space stations, outposts, POIs, material aliases, blueprints) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
-| **Write** master data (create/change/delete/visibility/overrides) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **Write** materials (create, change) and locations, ship-type and manufacturer visibility, the concept-ship override, release a material's P4K override (`CAN_CORRECT_CATALOGUE`: also the `Catalogue Curator`, REQ-SEC-095) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **Write** the other master data (delete a material — it removes every unit's minimum stock levels of it —, star systems, refining methods, frequency/job types, cities, stations, outposts, POIs, terminals) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
+| P4K run reports, review cases and review workspace (`/api/v1/catalog/admin/import/p4k/runs/**`, `…/review-cases/**`, `…/review-workspace/**`, `…/resource-groups`, `…/materials`), P4K corrections (`…/corrections/**`, REQ-P4K-093), shop terminal links (`/api/v1/catalog/admin/shops/**`), starmap links, visibility and storage proposals (`/api/v1/catalog/admin/starmap/**`), item obtainability (`/api/v1/catalog/admin/game-items/**`) and the pages `/admin/p4k-import` (without the import panels), `/admin/starmap`, `/admin/shops`, `/admin/items` (`CAN_CORRECT_CATALOGUE`: also the `Catalogue Curator`, REQ-SEC-095) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | UEX location typeahead / blueprint product search (`isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Read** announcement (`GET /announcements/current`, `isAuthenticated()`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | **Write/delete** announcement (incl. raw read view `GET /announcements/current/admin`) (`hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -873,7 +888,7 @@ OL seat (REQ-ROLE-005) does not count.
 | Read system settings (`GET /settings`, `GET /settings/{key}`, `hasRole('ADMIN')`; members read the typed `GET /orders/settings` and `GET /refinery-orders/settings`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Write system setting (`PUT /settings/{key}`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Role/permission management, member attributes/rank, Staffel memberships + flags, Keycloak roster sync now (`/api/v1/admin/**`, `/api/v1/users/*/...`, `POST /api/v1/users/sync`, `/members`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Assign or withdraw one of the four roles of a member (`PUT /api/v1/users/{id}/roles/{role}`, `GET /api/v1/users/{id}/roles`, member page tab *Rollen*, REQ-SEC-088); the last active admin keeps `Admin` | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Assign or withdraw one of the five roles of a member (`PUT /api/v1/users/{id}/roles/{role}`, `GET /api/v1/users/{id}/roles`, member page tab *Rollen*, REQ-SEC-088); the last active admin keeps `Admin` | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Discord registration queue — approve / reject / reopen / link / merge (`/api/v1/users/admin/registrations/**`, `/admin/discord-registrations`, `hasRole('ADMIN')`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Own exchange connections — list them with their installations and recent activity, mark new installations seen, disconnect a client or one installation, undo a client's writes — the org-stock writes one made as a Logistician included, only in pools of units whose own membership still makes one a Logistician of them (no cascade from a Bereich or OL flag or seat, not even over a unit one stays a plain member of) —, confirm or discard a change set the mass-change guard held back, withhold one's name from connected applications (`/api/v1/connected-apps/**`, REQ-XCH-008/-021/-022/-032/-044/-046); only from the member's own web session, never the app or the gateway; the web pages are *Persönlich → Verbundene Anwendungen* (`/connected-apps`), its confirmation page (`/connected-apps/confirm`) and, for the name withholding, the profile (`/profile`) | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Read the anonymous open demand of one's **own** units through an approved connected application (`GET /exchange/v1/me/org-demand` → `/api/v1/exchange/me/org-demand`, capability `exchange.demand.read`, REQ-XCH-018) — every member who gave that consent and passes `canViewJobOrders` (else empty lists with `reason: NOT_PERMITTED`; an `ADMIN` role does not open it on the exchange); only units the member belongs to, never ones they merely oversee or administer; no requester, assignee, order or free text | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -903,7 +918,7 @@ OL seat (REQ-ROLE-005) does not count.
 | Exchange client registry, the global exchange switch and the bank switch (`/api/v1/connected-apps/admin/clients/**`, `/api/v1/connected-apps/admin/settings`, `…/settings/bank`, REQ-XCH-003, REQ-BXCH-006) — register, edit, suspend and activate approved clients (third-party programs and the SC Extractor), see each client's connected members and last activity (`…/exchange-clients/usage`); audited as „Verbundene Anwendungen“; the web page is *Administration → Verbundene Anwendungen* (`/admin/exchange-clients`) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | The two job-order switches of the exchange (`/api/v1/connected-apps/admin/settings/job-orders`, `…/settings/job-order-writes`, REQ-OXCH-009) — switch job orders as a whole, or only their writes, on or off for connected applications; both start off, each has its own version; audited as „Verbundene Anwendungen“ and announced to the admins; on the same web page (*Administration → Verbundene Anwendungen*) | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Undo one exchange client's writes for **every** member since a chosen time — after a malicious or faulty release (`/api/v1/connected-apps/admin/clients/{id}/undo`, `…/undo/preview`, `…/undo/installations`, `/api/v1/connected-apps/admin/undo-runs/**`, REQ-XCH-034): suspends the client through the registry first, then undoes member by member in the background with the member's undo semantics, the org-stock writes of every writer included (REQ-XCH-046), optionally limited to one installation or resource; lists the runs and what they left alone, notifies each affected member; audited as „Verbundene Anwendungen“; on the same web page (*Administration → Verbundene Anwendungen*) | ❌ | ❌ | ❌ | ❌ | ✅ |
-| Terms-of-Use acceptance overview (`/api/v1/terms/admin/**`, `/admin/terms`), notification rules (`/api/v1/notifications/admin/rules/**`), default blueprints (`/api/v1/blueprints/admin/defaults/**`), quality tiers (`/api/v1/catalog/admin/quality-tiers/**`, `/admin/quality-tiers`, REQ-ORDERS-036), P4K game-data import and source reconciliation review (`/api/v1/catalog/admin/import/p4k/**`, `/admin/p4k-import`, REQ-P4K-049), UEX data (`/admin/uex-data`), the primary SC Wiki entry of a manufacturer listed twice in the Wiki (`/api/v1/catalog/admin/manufacturer-wiki-duplicates/**`, `/admin/sync-reports/scwiki`, ADR-0361), the loaner matrix with its reads, revisions and "read now", its texts and every mapping write: confirming, confirming by selection, changing, ignoring, the waiting revision with its banner „Loaner-Matrix wartet" (also on `/ship-data`) and „Diese Revision anwenden" past the half-rows threshold, the rollback to an earlier kept revision with its dry run, the tab „Paare" with every pair override (`/api/v1/catalog/admin/loaner-matrix/**`, `/admin/loaner-matrix`, `/admin/loaner-matrix/texts`, `/admin/loaner-matrix/pairs`, `/admin/loaner-matrix/revisions/{id}/apply`, `/admin/loaner-matrix/revisions/{id}/rollback`, the tab „RSI" of `/admin/sync-reports`, REQ-HANGAR-025…033, REQ-HANGAR-038…040) — all `hasRole('ADMIN')` | ❌ | ❌ | ❌ | ❌ | ✅ |
+| Terms-of-Use acceptance overview (`/api/v1/terms/admin/**`, `/admin/terms`), notification rules (`/api/v1/notifications/admin/rules/**`), default blueprints (`/api/v1/blueprints/admin/defaults/**`), quality tiers (`/api/v1/catalog/admin/quality-tiers/**`, `/admin/quality-tiers`, REQ-ORDERS-036), the P4K game-data import — upload, preview, apply, the job list, the import-due signal and a preview's change report (`/api/v1/catalog/admin/import/p4k/jobs/**`, `…/due`, REQ-P4K-049), UEX data (`/admin/uex-data`), the primary SC Wiki entry of a manufacturer listed twice in the Wiki (`/api/v1/catalog/admin/manufacturer-wiki-duplicates/**`, `/admin/sync-reports/scwiki`, ADR-0361), the loaner matrix with its reads, revisions and "read now", its texts and every mapping write: confirming, confirming by selection, changing, ignoring, the waiting revision with its banner „Loaner-Matrix wartet" (also on `/ship-data`) and „Diese Revision anwenden" past the half-rows threshold, the rollback to an earlier kept revision with its dry run, the tab „Paare" with every pair override (`/api/v1/catalog/admin/loaner-matrix/**`, `/admin/loaner-matrix`, `/admin/loaner-matrix/texts`, `/admin/loaner-matrix/pairs`, `/admin/loaner-matrix/revisions/{id}/apply`, `/admin/loaner-matrix/revisions/{id}/rollback`, the tab „RSI" of `/admin/sync-reports`, REQ-HANGAR-025…033, REQ-HANGAR-038…040) — all `hasRole('ADMIN')` | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **Hard-delete a user account** (`DELETE /api/v1/users/{id}`, `hasRole('ADMIN')`) — irreversible, and only for an account already gone from Keycloak | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **Consolidate a duplicate account** (`POST /api/v1/users/{id}/consolidate`, `hasRole('ADMIN')`) — the path names the account dissolved, the body the one kept | ❌ | ❌ | ❌ | ❌ | ✅ |
 | Read a member's RSI handle, read-only on the member page (`GET /api/v1/users/{id}/rsi-handle`, `hasRole('ADMIN')`, REQ-SEC-072) — no other role and no shared DTO carries it | ❌ | ❌ | ❌ | ❌ | ✅ |
@@ -1412,8 +1427,9 @@ einbuchen“ only for `LOGISTICIAN`, „Administration öffnen“ only for `ADMI
 | Meine Einheit → Bank (`/org-unit-bank/**`) | member-or-above | link „Meine Einheit" in the Staffel group for `ADMIN`/`LOGISTICIAN`/`MISSION_MANAGER`/`KRT_MEMBER` |
 | Bank-Dashboard, Bankverwaltung, Anträge (`/bank`, `/bank/manage`, `/bank/requests`, `/bank/accounts/{id}`, `/bank/holders/{id}`) | `BANK_EMPLOYEE` | `BANK_EMPLOYEE` |
 | Berechtigungen (`/bank/grants`) | `BANK_MANAGEMENT` | `BANK_MANAGEMENT` |
-| Mitgliederverwaltung (`/members/**`) and every `/admin/**` page — Spezialkommandos, Organisationsstruktur, Informationen, Nutzungsbedingungen, Missionsdaten, Orte, Materialien, Material-Aliase, Blueprints, Standard-Blueprints, UEX-Daten, P4K-Import, Gegenstände, Loaner-Matrix, Bank-Administration, Audit-Logs, Systemeinstellungen, Notification rules, Sync-Berichte, Discord-Registrierungen, Löschanträge, Personensuche, Pers. Inventar/Blueprints (Admin), the member tabs (`/admin/members/{id}/…`: Hangar, Home Location, Ruf) | `hasRole('ADMIN')` | `ADMIN`, in the drawer’s administration mode |
-| Schiffsdaten (`/ship-data`) | page `isAuthenticated()`; every write and the loaner sources `ADMIN` | tab „Schiffskatalog" of Hangar for every member; `ADMIN` in the drawer’s administration mode |
+| Mitgliederverwaltung (`/members/**`) and every other `/admin/**` page — Spezialkommandos, Organisationsstruktur, Informationen, Nutzungsbedingungen, Missionsdaten, Material-Aliase, Blueprints, Standard-Blueprints, UEX-Daten, Loaner-Matrix, Bank-Administration, Audit-Logs, Systemeinstellungen, Notification rules, Sync-Berichte, Discord-Registrierungen, Löschanträge, Personensuche, Pers. Inventar/Blueprints (Admin), the member tabs (`/admin/members/{id}/…`: Hangar, Home Location, Ruf) | `hasRole('ADMIN')` | `ADMIN`, in the drawer’s administration mode |
+| Orte, Materialien, P4K-Import (report and review; the import panels `ADMIN`), Sternenkarte, Shops, Items (`/admin/locations`, `/admin/materials`, `/admin/p4k-import`, `/admin/starmap`, `/admin/shops`, `/admin/items`) | `CAN_CORRECT_CATALOGUE` (`ADMIN` or `CATALOGUE_CORRECT`, REQ-SEC-095) | `ADMIN` or `CATALOGUE_CURATOR`, in the drawer’s administration mode |
+| Schiffsdaten (`/ship-data`) | page `isAuthenticated()`; the visibility and concept-ship writes `CAN_CORRECT_CATALOGUE`; the reset and the loaner sources `ADMIN` | tab „Schiffskatalog" of Hangar for every member; `ADMIN` in the drawer’s administration mode |
 | Terms acceptance (`/terms/accept`), waiting page (`/pending-approval`) | `isAuthenticated()`; reached by redirect, not navigation | — |
 
 `/ship-data` is the one listed admin screen whose **read** is not admin-gated in the frontend: a
@@ -1421,9 +1437,11 @@ member who types the URL sees the manufacturer / ship-type visibility table (the
 backend serves every member) with each ship type's status chip („Konzeptschiff", „Nicht im
 Spiel"), but no control that writes. The concept-ship override (REQ-P4K-081: „Automatisch ·
 Konzeptschiff · Flugbereit", with the sources line and „Widerspricht den Quellen") takes the
-permission of the hide toggle: the chevron that opens it renders for `ADMIN` only, and both the
-frontend proxy `POST /ship-data/ship-types/{id}/concept-override` and the backend
-`PUT /api/v1/ship-types/{id}/concept-override` are `hasRole('ADMIN')`. Every member also sees the
+permission of the hide toggle: the chevron that opens it renders for `ADMIN` and the
+`Catalogue Curator`, and both the frontend proxy `POST /ship-data/ship-types/{id}/concept-override`
+and the backend `PUT /api/v1/ship-types/{id}/concept-override` are `CAN_CORRECT_CATALOGUE`
+(REQ-SEC-095).
+Every member also sees the
 column „Loaner" (REQ-ADMIN-001): what a type grants and what it is a loaner for, from the pairs
 that grant now. The source of each pair („Artikel", „eigener Eintrag", „abgeschaltet", „ruht") and
 the head action „Loaner-Matrix" are `ADMIN` only; the backend read

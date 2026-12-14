@@ -24,7 +24,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 /**
- * The four application roles the Basetool assigns and withdraws itself (REQ-SEC-088), in display
+ * The five application roles the Basetool assigns and withdraws itself (REQ-SEC-088), in display
  * order. The derived roles {@code LOGISTICIAN} and {@code MISSION_MANAGER} are not among them.
  */
 @Getter
@@ -41,7 +41,10 @@ public enum AssignableRole {
   BANK_EMPLOYEE(Roles.BANK_EMPLOYEE),
 
   /** Bank management. */
-  BANK_MANAGEMENT(Roles.BANK_MANAGEMENT);
+  BANK_MANAGEMENT(Roles.BANK_MANAGEMENT),
+
+  /** Catalogue upkeep without the P4K import (REQ-SEC-095). */
+  CATALOGUE_CURATOR(Roles.CATALOGUE_CURATOR);
 
   /** The stable {@code Role.code} this constant stands for. */
   private final String code;

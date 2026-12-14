@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.identity.model;
 
 /**
- * The four application roles the Basetool assigns and withdraws itself (REQ-SEC-088), in display
+ * The five application roles the Basetool assigns and withdraws itself (REQ-SEC-088), in display
  * order; the constant names are the backend's role codes.
  */
 public enum AssignableRole {
@@ -35,5 +35,8 @@ public enum AssignableRole {
   BANK_EMPLOYEE,
 
   /** Bank management. */
-  BANK_MANAGEMENT
+  BANK_MANAGEMENT,
+
+  /** Catalogue upkeep without the P4K import (REQ-SEC-095). */
+  CATALOGUE_CURATOR
 }

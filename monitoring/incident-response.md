@@ -784,6 +784,10 @@ The first response lost its `Strict-Transport-Security` header. Check the app se
 
 A page that must stay public no longer answers 200 (REQ-SEC-052).
 
+### KeycloakLoginNoticeBroken
+
+The page a denied Discord login lands on no longer answers 403 with the membership text (REQ-SEC-016, ADR-0030 amendment 1). Open the probed URL: a 404 means Keycloak started without the `basetool-notice` resource, so check that the running provider JAR is the release's (`journalctl CONTAINER_NAME=keycloak | grep basetool-notice`); a 403 that shows `discordMembershipDenied` instead of the text means the deployed `krt-theme` lacks the message.
+
 ### AcmeRenewalFailing
 
 Every pass of the `acme` unit in the last 26h failed, at least two of them (its `acme: run/renew failed` line); the next pass that logs `acme: run/renew succeeded` clears it. `scripts/check-loki-rule-signatures.py` pins both wordings. Read lego's `ERROR` line in `{app="acme"}`; `no valid A records found` for a name means it must leave `ACME_HOSTS`. The edge keeps serving the old certificate until it expires, and `CertificateExpiringSoon` is the backstop.

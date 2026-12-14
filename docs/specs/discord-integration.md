@@ -174,14 +174,23 @@ answer fails the call instead of being buffered.
   in the same browser starts a fresh first-broker-login. Otherwise Keycloak detects a *nested first
   broker flow* on the retry and bounces the user back to the login page until the session expires
   — which also strands a member who has just been given the role (`DiscordGuildRoleGateAuthenticatorTest`).
-- [x] With an authentication session, a denial redirects the browser to Keycloak's detached notice.
-  Opening or refreshing that notice while its signed display state is valid returns the localized
-  HTTP 403 without re-entering the broker flow, contacting Discord or issuing a user session.
+- [x] A denial (this gate or REQ-SEC-022) redirects the browser with a `303` to the provider JAR's
+  public notice page `/realms/{realm}/basetool-notice/{discord-membership-denied|discord-account-exists}`
+  (ADR-0030 amendment 1), carrying the `client_id` of the client that started the login. The page
+  renders the localized HTTP 403 from a request without any cookie or authentication session — the
+  redirect belongs to a navigation that began on discord.com, so the browser withholds Keycloak's
+  SameSite=Strict cookies — and renders it again on every reload, at any later time, without
+  re-entering the broker flow, contacting Discord or issuing a user session. It links back to the
+  client only when `client_id` names an enabled client of the realm; an unknown notice is `404`
+  (`DiscordGuildRoleGateAuthenticatorTest`, `LoginNoticeResourceTest`, `LoginNoticeTest`).
+- [x] The `blackbox-public-login-notice` probe requires the membership notice to answer `403` with
+  its text; `KeycloakLoginNoticeBroken` fires when it does not while Keycloak serves its discovery
+  document (REQ-OBS-012, `keycloak_login_notice_alert_test.yml`).
 - [x] The denial page (`discordMembershipDenied`, krt-theme DE/EN) says the Basetool is open only to
   verified members, that this also holds for connecting another application (an exchange client's
   device login, REQ-XCH-005), and that a member who has just been given the role signs in again.
 
-**Enforced by:** `DiscordMembershipCheckerTest` (keycloak-spi) proves the decision matrix · `DiscordGuildRoleGateAuthenticatorTest` (exactly one Discord call per first login) · `MessageBundleConsistencyTest` (frontend) pins the `nav.login.discord` key across the default/de/en bundles · **Code:** `DiscordGuildRoleGateAuthenticator(+Factory)`, `DiscordMembershipChecker`, `kernel/fragments/sidebar.html`, `kernel/fragments/icons.html` (`krt-icon-discord`) · **Issues:** #723, #725
+**Enforced by:** `DiscordMembershipCheckerTest` (keycloak-spi) proves the decision matrix · `DiscordGuildRoleGateAuthenticatorTest` (exactly one Discord call per first login; where a denial sends the browser) · `LoginNoticeResourceTest` / `LoginNoticeTest` (the notice page) · `MessageBundleConsistencyTest` (frontend) pins the `nav.login.discord` key across the default/de/en bundles · **Code:** `DiscordGuildRoleGateAuthenticator(+Factory)`, `DiscordMembershipChecker`, `notice/LoginNoticeResource(+Provider, +Factory)`, `kernel/fragments/sidebar.html`, `kernel/fragments/icons.html` (`krt-icon-discord`) · **Issues:** #723, #725
 
 ### REQ-SEC-071 — A Discord login that returns to the wrong browser ends on a page with a way back
 
@@ -246,9 +255,9 @@ the user and **before** the Keycloak user is created. Because the in-app display
 the backend, the gate asks the backend over an internal **HTTPS** endpoint (`POST
 /internal/discord/account-existence`, guarded by a shared secret in the `X-KRT-SPI-Secret` header)
 whether a match exists; only the boolean fact crosses the wire — no account data — and the candidate
-names/e-mail are **never logged** (REQ-OBS). On a confident match the gate renders the localized
-`discordAccountAlreadyExists` error page and ends the flow with `ACCESS_DENIED` (no session, no
-`app_user` row). It matches **only to reject** — never to link or inherit, which REQ-DATA-006 still
+names/e-mail are **never logged** (REQ-OBS). On a confident match the gate ends the flow with
+`ACCESS_DENIED` (no session, no `app_user` row) and sends the browser to the localized
+`discordAccountAlreadyExists` notice page (`basetool-notice/discord-account-exists`, REQ-SEC-016). It matches **only to reject** — never to link or inherit, which REQ-DATA-006 still
 forbids — so it strengthens, not weakens, the anti-impersonation posture.
 
 **Fail-open by design (the inverse of REQ-SEC-016).** This is a duplicate-account guard, not a

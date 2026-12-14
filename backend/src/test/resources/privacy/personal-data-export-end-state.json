@@ -1874,6 +1874,43 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "catalogueCorrectionsMade",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ADMIN_ACT_PERMANENT",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "kind" : "MANUFACTURER",
+      "record_guid" : "<uuid>",
+      "field_path" : "code",
+      "list_index" : null,
+      "corrected_value" : "\"ZZZ\"",
+      "reason_de" : "Laut #OTHER_MEMBER# falsch",
+      "reason_en" : "Wrong according to #OTHER_MEMBER#",
+      "evidence_url" : "https://example.org/#OTHER_MEMBER#",
+      "created_at" : "<instant>",
+      "lifted_at" : "<instant>",
+      "made_by_member" : true,
+      "lifted_by_member" : true
+    } ],
+    "truncated" : false
+  }, {
+    "key" : "catalogueCorrectionReasonsReplaced",
+    "right" : "ART_15",
+    "activity" : "OPERATIONS",
+    "retention" : "ADMIN_ACT_PERMANENT",
+    "sources" : [ "MEMBER" ],
+    "rows" : [ {
+      "kind" : "MANUFACTURER",
+      "record_guid" : "<uuid>",
+      "field_path" : "code",
+      "reason_de" : "Erster Grund von #OTHER_MEMBER#",
+      "reason_en" : "First reason by #OTHER_MEMBER#",
+      "evidence_url" : null,
+      "replaced_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "patchChangesTriggered",
     "right" : "ART_15",
     "activity" : "OPERATIONS",
