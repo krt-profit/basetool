@@ -226,14 +226,21 @@ assert.equal(
 const beamLines = renderWeaponModeLines([rapid, beam], ['damage', 'fireRate'], DICT, 'en', 'rpm');
 beamLines.show('damage', 1.2, false);
 beamLines.show('fireRate', 1.2, false);
-assert.equal(
-    beamLines.element.children[1].textContent,
-    'Mode 2 · Beam' + 'Damage per second 1,750 → 2,100',
+/**
+ * Lists the text of each child of a chip line: its key, then one entry per chip.
+ *
+ * @param {FakeElement} line the rendered chip line
+ * @returns {string[]} the children's texts in order
+ */
+const partsOf = (line) => line.children.map((child) => child.textContent);
+assert.deepEqual(
+    partsOf(beamLines.element.children[1]),
+    ['Mode 2 · Beam', 'Damage per second 1,750 → 2,100'],
     'a beam shows its damage per second, scaled by the damage modifier, and no fire rate',
 );
-assert.equal(
-    beamLines.element.children[0].textContent,
-    'Mode 1 · Automatic · Primary ammunition' + 'Damage 13 → 15.6',
+assert.deepEqual(
+    partsOf(beamLines.element.children[0]),
+    ['Mode 1 · Automatic · Primary ammunition', 'Damage 13 → 15.6'],
     'a projectile keeps its damage label beside a beam',
 );
 console.log('blueprint-weapon-modes: all assertions passed');
