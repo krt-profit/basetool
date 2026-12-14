@@ -4684,8 +4684,9 @@ alerts never carry `source="P4K"`.
   open link reviews
   ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md)). The blueprint categories
   are `kind="BLUEPRINT_CATEGORY"` (REQ-P4K-027). The reputation records are
-  `kind="REPUTATION_STANDING"`, `"REPUTATION_SCOPE"`, `"REPUTATION_CONTEXT"` and
-  `"FACTION_REPUTATION"` (REQ-P4K-089); none of them opens a review case, so their
+  `kind="REPUTATION_STANDING"`, `"REPUTATION_SCOPE"`, `"REPUTATION_CONTEXT"`,
+  `"FACTION_REPUTATION"` (REQ-P4K-089), `"REPUTATION_PERK_LIST"` and `"GAME_FACTION"`
+  (REQ-P4K-090); none of them opens a review case, so their
   `basetool_p4k_review_cases_open` reads 0. The pledge dataset is `kind="SHIP_PLEDGE"`
   (REQ-P4K-087): its rows count the dataset's entries, `basetool_p4k_review_cases_open` its open
   review cases (`PLEDGE_AMBIGUOUS`, `PLEDGE_NOT_CREATABLE`, `PLEDGE_PLAYABLE_SHIP`,

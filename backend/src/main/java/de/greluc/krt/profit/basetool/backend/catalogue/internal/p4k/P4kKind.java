@@ -88,7 +88,19 @@ public enum P4kKind {
    * {@code factionReputations}, the factions of the reputation system, imported into {@code
    * faction_reputation} (REQ-P4K-089).
    */
-  FACTION_REPUTATION("factionReputations");
+  FACTION_REPUTATION("factionReputations"),
+
+  /**
+   * {@code reputationPerks}, the rewards a faction grants at a standing, imported into {@code
+   * reputation_perk_list} (REQ-P4K-090).
+   */
+  REPUTATION_PERK_LIST("reputationPerks"),
+
+  /**
+   * {@code factions}, how the game's factions behave towards a player, imported into {@code
+   * game_faction} (REQ-P4K-090).
+   */
+  GAME_FACTION("factions");
 
   /** The top-level field of the catalogue that holds this kind, also its completeness key. */
   @Getter @NotNull private final String catalogueField;

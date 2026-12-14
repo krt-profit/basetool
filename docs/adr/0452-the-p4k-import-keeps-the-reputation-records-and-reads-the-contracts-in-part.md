@@ -6,7 +6,7 @@
 - **Related:** [ADR-0446](0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md)
   (the reduced catalogue and its held limit) ·
   [ADR-0344](0344-game-texts-and-game-media-never-leave-the-basetool-to-third-parties.md) (game texts) · spec
-  [`p4k-catalogue.md`](../specs/p4k-catalogue.md) (`REQ-P4K-089`, `REQ-P4K-002`, `REQ-P4K-033`) ·
+  [`p4k-catalogue.md`](../specs/p4k-catalogue.md) (`REQ-P4K-089`, `REQ-P4K-090`, `REQ-P4K-002`, `REQ-P4K-033`) ·
   issues #3096, #3601
 
 ## Context
@@ -28,7 +28,9 @@ these scopes is `projections.contracts`, the largest dataset the import would re
 1. **The reputation records are P4K-only rows keyed by their GUID.** Four tables hold the
    standings, scopes, contexts and faction reputations; their links are stored as row ids, compared
    by the GUID they name, and a link to a record the catalogue does not list is left out. The
-   display names and perk texts carry `@GameText`.
+   display names and perk texts carry `@GameText`. The game's factions and the perk lists of
+   the faction reputations are rows of the same kind (REQ-P4K-090); a faction's display name
+   is a public name of the game, a perk's display name and description are game texts.
 2. **A faction keeps the scopes its released contracts grant.** The import stores, per faction
    reputation, the scopes of every reputation gain of a contract none of whose release flags is
    set. They count as stated only while the contracts are complete; otherwise the stored ones stay.

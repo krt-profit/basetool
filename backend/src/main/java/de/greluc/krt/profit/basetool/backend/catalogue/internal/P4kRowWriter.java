@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -180,6 +181,26 @@ final class P4kRowWriter {
     if (P4kFields.replaceIfPresent(current, incoming, setter, context.isApply())) {
       log(column, null, null);
     }
+  }
+
+  /**
+   * Writes the English and German display names, game texts the catalogue leads, into the columns
+   * {@code name} and {@code name_de}; a name the game does not localise keeps the stored one.
+   *
+   * @param name the record's localised name, or {@code null}
+   * @param en the stored English name
+   * @param setEn writes the English name
+   * @param de the stored German name
+   * @param setDe writes the German name
+   */
+  void leadGameNames(
+      @Nullable P4kLocalisedText name,
+      @Nullable String en,
+      @NotNull Consumer<String> setEn,
+      @Nullable String de,
+      @NotNull Consumer<String> setDe) {
+    leadGameText(P4kReportColumns.NAME, en, P4kLocalisedText.enOf(name), setEn);
+    leadGameText(P4kReportColumns.NAME_DE, de, P4kFields.germanName(name), setDe);
   }
 
   /**

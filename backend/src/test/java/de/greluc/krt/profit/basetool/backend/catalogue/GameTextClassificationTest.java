@@ -29,6 +29,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kTestCatalogues;
 import de.greluc.krt.profit.basetool.backend.kernel.GameMedia;
 import de.greluc.krt.profit.basetool.backend.kernel.GameText;
+import jakarta.persistence.Embeddable;
 import jakarta.persistence.Entity;
 import java.util.List;
 import java.util.Locale;
@@ -49,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
  */
 class GameTextClassificationTest {
 
-  /** The catalogue's entities, main sources only. */
+  /** The catalogue's classes, main sources only. */
   private static final JavaClasses CATALOGUE =
       new ClassFileImporter()
           .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
@@ -100,25 +101,39 @@ class GameTextClassificationTest {
    * {@code dataset:path}, where {@code []} steps into a list.
    */
   private static final Map<String, List<String>> IMPORTED_GAME_TEXTS =
-      Map.of(
-          "definitions.manufacturers:localization.description",
-          List.of("Manufacturer.description", "Manufacturer.descriptionDe"),
-          "definitions.items:components[].value.localization.description",
-          List.of("GameItem.descriptionEn", "GameItem.descriptionDe"),
-          "ships:description",
-          List.of("ShipType.descriptionEn", "ShipType.descriptionDe"),
-          "projections.commodityPresentation:description",
-          List.of("Material.description"),
-          "definitions.starmapObjects:name",
-          List.of("StarmapObject.name", "StarmapObject.nameDe"),
-          "definitions.reputationStandings:displayName",
-          List.of("ReputationStanding.name", "ReputationStanding.nameDe"),
-          "definitions.reputationStandings:perkDescription",
-          List.of("ReputationStanding.perkDescription", "ReputationStanding.perkDescriptionDe"),
-          "definitions.reputationScopes:displayName",
-          List.of("ReputationScope.name", "ReputationScope.nameDe"),
-          "definitions.factionReputations:displayName",
-          List.of("FactionReputation.name", "FactionReputation.nameDe"));
+      Map.ofEntries(
+          Map.entry(
+              "definitions.manufacturers:localization.description",
+              List.of("Manufacturer.description", "Manufacturer.descriptionDe")),
+          Map.entry(
+              "definitions.items:components[].value.localization.description",
+              List.of("GameItem.descriptionEn", "GameItem.descriptionDe")),
+          Map.entry(
+              "ships:description", List.of("ShipType.descriptionEn", "ShipType.descriptionDe")),
+          Map.entry(
+              "projections.commodityPresentation:description", List.of("Material.description")),
+          Map.entry(
+              "definitions.starmapObjects:name",
+              List.of("StarmapObject.name", "StarmapObject.nameDe")),
+          Map.entry(
+              "definitions.reputationStandings:displayName",
+              List.of("ReputationStanding.name", "ReputationStanding.nameDe")),
+          Map.entry(
+              "definitions.reputationStandings:perkDescription",
+              List.of(
+                  "ReputationStanding.perkDescription", "ReputationStanding.perkDescriptionDe")),
+          Map.entry(
+              "definitions.reputationScopes:displayName",
+              List.of("ReputationScope.name", "ReputationScope.nameDe")),
+          Map.entry(
+              "definitions.factionReputations:displayName",
+              List.of("FactionReputation.name", "FactionReputation.nameDe")),
+          Map.entry(
+              "definitions.reputationPerks:perks[].perk.displayName",
+              List.of("ReputationPerk.name", "ReputationPerk.nameDe")),
+          Map.entry(
+              "definitions.reputationPerks:perks[].perk.displayDescription",
+              List.of("ReputationPerk.description", "ReputationPerk.descriptionDe")));
 
   /** The record fields holding a game text that the Basetool does not store. */
   private static final Set<String> NOT_IMPORTED =
@@ -130,6 +145,7 @@ class GameTextClassificationTest {
           "definitions.factionReputations:entityDescription",
           "definitions.factionReputations:hostilityParams.markerParams.description.reference",
           "definitions.factionReputations:alliedParams.markerParams.description.reference",
+          "definitions.factions:description.reference",
           "projections.contracts:title",
           "projections.contracts:missionType",
           "projections.contracts:contractor",
@@ -422,13 +438,14 @@ class GameTextClassificationTest {
   }
 
   /**
-   * Lists the fields of every catalogue entity.
+   * Lists the fields of every catalogue entity and of every type an entity embeds.
    *
    * @return the fields
    */
   private static @NotNull List<JavaField> entityFields() {
     return CATALOGUE.stream()
-        .filter(type -> type.isAnnotatedWith(Entity.class))
+        .filter(
+            type -> type.isAnnotatedWith(Entity.class) || type.isAnnotatedWith(Embeddable.class))
         .map(JavaClass::getFields)
         .flatMap(Set::stream)
         .toList();

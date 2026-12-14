@@ -55,6 +55,8 @@ final class P4kReducedParts {
   private final P4kReducedListings listings = new P4kReducedListings();
   private final P4kReducedPledges pledges = new P4kReducedPledges();
   private final P4kReducedReputation reputation = new P4kReducedReputation();
+  private final P4kReducedPerkLists perkLists = new P4kReducedPerkLists();
+  private final P4kReducedGameFactions gameFactions = new P4kReducedGameFactions();
 
   /**
    * Whether a read holds the rows of a dataset.
@@ -128,6 +130,10 @@ final class P4kReducedParts {
     } else if (P4kReducedReputation.PATHS.contains(path)
         || P4kReducedReputation.KEPT_FIELDS.containsKey(path)) {
       reputation.accept(path, row);
+    } else if (P4kReducedPerkLists.PERK_LISTS.equals(path)) {
+      perkLists.accept(row);
+    } else if (P4kReducedGameFactions.FACTIONS.equals(path)) {
+      gameFactions.accept(row);
     } else {
       throw new IllegalArgumentException("Not a read dataset: " + path);
     }
@@ -160,7 +166,7 @@ final class P4kReducedParts {
         resources.types(texts),
         blueprints.categories(texts),
         blueprints.references(texts),
-        reputation.build(texts));
+        reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)));
   }
 
   /**
@@ -181,6 +187,8 @@ final class P4kReducedParts {
     held.addAll(P4kReducedBlueprints.PATHS);
     held.addAll(P4kReducedListings.PATHS);
     held.addAll(P4kReducedReputation.PATHS);
+    held.add(P4kReducedPerkLists.PERK_LISTS);
+    held.add(P4kReducedGameFactions.FACTIONS);
     return Set.copyOf(held);
   }
 }

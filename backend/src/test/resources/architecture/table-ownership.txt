@@ -49,7 +49,12 @@ faction_reputation catalogue
 faction_reputation_ally catalogue
 faction_reputation_earned_scope catalogue
 faction_reputation_enemy catalogue
+faction_reputation_perk_list catalogue
 frequency_type catalogue
+game_faction catalogue
+game_faction_ally catalogue
+game_faction_enemy catalogue
+game_faction_friendly_fire catalogue
 game_item catalogue
 game_item_default_mount catalogue
 game_item_price catalogue
@@ -190,6 +195,8 @@ refinery_yield catalogue
 refining_method catalogue
 reputation_context catalogue
 reputation_context_scope catalogue
+reputation_perk catalogue
+reputation_perk_list catalogue
 reputation_scope catalogue
 reputation_scope_standing catalogue
 reputation_standing catalogue

@@ -154,6 +154,8 @@ public record P4kCatalogue(
       case REPUTATION_SCOPE -> reputation.scopes();
       case REPUTATION_CONTEXT -> reputation.contexts();
       case FACTION_REPUTATION -> reputation.factionReputations();
+      case REPUTATION_PERK_LIST -> reputation.perkLists();
+      case GAME_FACTION -> reputation.gameFactions();
     };
   }
 }

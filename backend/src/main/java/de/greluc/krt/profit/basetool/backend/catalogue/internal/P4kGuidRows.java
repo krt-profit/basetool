@@ -278,19 +278,20 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
 
     /**
      * Sets a list of links as {@link #link} does, keeping the stored list while the catalogue
-     * states none.
+     * states none; a changed list is logged by its length.
      *
      * @param column the report column
-     * @param current the GUIDs the stored list names
-     * @param incoming the GUIDs the catalogue names among the known rows, or {@code null} when it
-     *     states no list
-     * @param setter writes the list from the GUIDs
+     * @param current the stored list in its form by GUID
+     * @param incoming the catalogue's list in its form by GUID, naming known rows only, or {@code
+     *     null} when it states no list
+     * @param setter writes the list from its form by GUID
+     * @param <V> an entry's form by GUID
      */
-    void links(
+    <V> void links(
         @NotNull String column,
-        @NotNull List<UUID> current,
-        @Nullable List<UUID> incoming,
-        @NotNull Consumer<List<UUID>> setter) {
+        @NotNull List<V> current,
+        @Nullable List<V> incoming,
+        @NotNull Consumer<List<V>> setter) {
       if (incoming == null) {
         return;
       }
@@ -300,7 +301,7 @@ final class P4kGuidRows<E extends P4kKeyedRow> {
         }
         return;
       }
-      writer.lead(column, current, incoming, setter, guids -> String.valueOf(guids.size()));
+      writer.lead(column, current, incoming, setter, entries -> String.valueOf(entries.size()));
     }
   }
 }

@@ -107,7 +107,14 @@ enum P4kSweepTarget {
 
   /** {@code faction_reputation}: no other source lists a faction reputation. */
   FACTION_REPUTATION(
-      P4kKind.FACTION_REPUTATION, "FactionReputation", "e.className", "e.className", "1 = 0");
+      P4kKind.FACTION_REPUTATION, "FactionReputation", "e.className", "e.className", "1 = 0"),
+
+  /** {@code reputation_perk_list}: no other source lists a perk list. */
+  REPUTATION_PERK_LIST(
+      P4kKind.REPUTATION_PERK_LIST, "ReputationPerkList", "e.className", "e.className", "1 = 0"),
+
+  /** {@code game_faction}: no other source lists a faction's behaviour. */
+  GAME_FACTION(P4kKind.GAME_FACTION, "GameFaction", "e.className", "e.className", "1 = 0");
 
   /** The kind. */
   @NotNull private final P4kKind kind;
@@ -146,6 +153,8 @@ enum P4kSweepTarget {
       case REPUTATION_SCOPE -> REPUTATION_SCOPE;
       case REPUTATION_CONTEXT -> REPUTATION_CONTEXT;
       case FACTION_REPUTATION -> FACTION_REPUTATION;
+      case REPUTATION_PERK_LIST -> REPUTATION_PERK_LIST;
+      case GAME_FACTION -> GAME_FACTION;
     };
   }
 
