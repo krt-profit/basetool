@@ -1927,7 +1927,7 @@ the Admin Console; this release's provisioner removes them again on its next run
 
 ### Roles in the Basetool: keeping Admin in step with Keycloak
 
-The four roles — `Admin`, `KRT Member`, `Bank Employee`, `Bank Management` — are assigned in the
+The five roles — `Admin`, `KRT Member`, `Bank Employee`, `Bank Management`, `Catalogue Curator` — are assigned in the
 Basetool alone (ADR-0355, REQ-SEC-088); neither the login nor the roster sync writes a role. The
 realm role `Admin` stays in Keycloak only as the condition of the admin OTP (REQ-SEC-082, ADR-0355
 *Amendment 3*); the Basetool never reads it. The backend maps it itself (ADR-0355 *Amendments 5

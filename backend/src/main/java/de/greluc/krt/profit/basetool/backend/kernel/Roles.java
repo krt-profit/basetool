@@ -43,6 +43,9 @@ public final class Roles {
   public static final String BANK_EMPLOYEE = "BANK_EMPLOYEE";
   public static final String BANK_MANAGEMENT = "BANK_MANAGEMENT";
 
+  /** The catalogue curator, who holds {@link Permissions#CATALOGUE_CORRECT} (REQ-SEC-095). */
+  public static final String CATALOGUE_CURATOR = "CATALOGUE_CURATOR";
+
   /** Stored roles that confer bank staff eligibility. */
   public static final Set<String> BANK_STAFF_ROLES = Set.of(BANK_EMPLOYEE, BANK_MANAGEMENT, ADMIN);
 
@@ -141,4 +144,11 @@ public final class Roles {
    * #HAS_ROLE_ADMIN}.
    */
   public static final String HAS_ROLE_MISSION_MANAGER = "hasRole('" + MISSION_MANAGER + "')";
+
+  /**
+   * The catalogue upkeep gate (REQ-SEC-095): {@code CATALOGUE_CORRECT} or {@code ROLE_ADMIN}; a
+   * compile-time constant like {@link #HAS_ROLE_ADMIN}.
+   */
+  public static final String CAN_CORRECT_CATALOGUE =
+      "hasAnyAuthority('" + Permissions.CATALOGUE_CORRECT + "','" + ROLE_PREFIX + ADMIN + "')";
 }

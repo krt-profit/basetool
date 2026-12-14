@@ -101,3 +101,28 @@ security boundary, *fail open* on cosmetic enrichment.
 - **Map Discord roles to app roles/units at login** — deferred to Track 2: Track 1 deliberately
   keeps Basetool roles manual so login (the membership guarantee) ships first and the role-sync
   machinery is not on its critical path.
+
+## Amendment 1 (2026-12-14) — a denial lands on a notice page of the SPI
+
+Both stages of the gate deny with a `303` to `GET /realms/{realm}/basetool-notice/{notice}`, a
+public realm resource of the provider JAR (`LoginNoticeResource`, id `basetool-notice`). It renders
+the login theme's HTTP 403 page with one of two fixed messages, `discordMembershipDenied`
+(`discord-membership-denied`) or `discordAccountAlreadyExists` (`discord-account-exists`). The
+optional `client_id` names the client that started the login; when it is an enabled client of the
+realm, the page links back to it. The page reads no cookie and needs no authentication session, so
+it renders after the redirect and again on every reload.
+
+Keycloak's detached notice (`/login-actions/detached-info`) cannot serve this. It reads the message
+from `KC_STATE_CHECKER`, a SameSite=Strict cookie, and the denial redirect belongs to a navigation
+that began on discord.com, so the browser withholds the cookie and Keycloak shows its generic
+`expiredActionTokenNoSessionMessage` instead of the denial. Production logged that for every Discord
+denial. Rendering the error page directly in the broker response shows the right text, but a reload
+repeats the consumed Discord callback and ends on a generic error.
+
+Consequences:
+
+- **One more public surface on the realm.** It shows static theme text only. It takes no message,
+  no parameter and no URL from the request beyond the notice name and a client id it resolves
+  against the realm; the link back is that client's configured base URL. An unknown notice is `404`.
+- **Monitoring asserts it.** The `blackbox-public-login-notice` probe requires the membership notice
+  to answer `403` with its text (REQ-OBS-012).

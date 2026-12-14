@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
 import java.util.List;
+import java.util.function.UnaryOperator;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -157,5 +158,104 @@ public record P4kCatalogue(
       case REPUTATION_PERK_LIST -> reputation.perkLists();
       case GAME_FACTION -> reputation.gameFactions();
     };
+  }
+
+  /**
+   * Returns a copy whose records of one kind went through a function; every other part stays.
+   *
+   * @param kind the kind, not {@link P4kKind#SHIP_PLEDGE}
+   * @param mapper returns a record of the class it was given, the record itself when it keeps it
+   * @return the copy
+   * @throws IllegalArgumentException when the kind is {@link P4kKind#SHIP_PLEDGE}, whose entries
+   *     are no records of their own
+   * @throws ClassCastException when the mapper returns a record of another class
+   */
+  @NotNull
+  public P4kCatalogue mapRecords(@NotNull P4kKind kind, @NotNull UnaryOperator<P4kRecord> mapper) {
+    if (kind == P4kKind.SHIP_PLEDGE) {
+      throw new IllegalArgumentException("The pledge dataset is no list of records.");
+    }
+    return new P4kCatalogue(
+        head,
+        mapped(kind, P4kKind.MANUFACTURER, manufacturers, P4kManufacturerDto.class, mapper),
+        mapped(kind, P4kKind.ITEM, items, P4kItemDto.class, mapper),
+        mapped(kind, P4kKind.SHIP, ships, P4kShipDto.class, mapper),
+        mapped(kind, P4kKind.COMMODITY, commodities, P4kCommodityDto.class, mapper),
+        mapped(kind, P4kKind.BLUEPRINT, blueprints, P4kBlueprintDto.class, mapper),
+        mapped(kind, P4kKind.STARMAP_OBJECT, starmapObjects, P4kStarmapObjectDto.class, mapper),
+        mapped(kind, P4kKind.SHOP, shops, P4kShopDto.class, mapper),
+        shipStoreSlugs,
+        shipStorePledges,
+        paints,
+        mapped(kind, P4kKind.RESOURCE_GROUP, resourceGroups, P4kResourceGroupDto.class, mapper),
+        resourceTypes,
+        mapped(
+            kind,
+            P4kKind.BLUEPRINT_CATEGORY,
+            blueprintCategories,
+            P4kBlueprintCategoryDto.class,
+            mapper),
+        crafting,
+        new P4kReputationCatalogue(
+            mapped(
+                kind,
+                P4kKind.REPUTATION_STANDING,
+                reputation.standings(),
+                P4kReputationStandingDto.class,
+                mapper),
+            mapped(
+                kind,
+                P4kKind.REPUTATION_SCOPE,
+                reputation.scopes(),
+                P4kReputationScopeDto.class,
+                mapper),
+            mapped(
+                kind,
+                P4kKind.REPUTATION_CONTEXT,
+                reputation.contexts(),
+                P4kReputationContextDto.class,
+                mapper),
+            mapped(
+                kind,
+                P4kKind.REPUTATION_PERK_LIST,
+                reputation.perkLists(),
+                P4kReputationPerkListDto.class,
+                mapper),
+            mapped(
+                kind,
+                P4kKind.FACTION_REPUTATION,
+                reputation.factionReputations(),
+                P4kFactionReputationDto.class,
+                mapper),
+            mapped(
+                kind,
+                P4kKind.GAME_FACTION,
+                reputation.gameFactions(),
+                P4kGameFactionDto.class,
+                mapper)));
+  }
+
+  /**
+   * Maps the records of a list when it holds the kind being mapped.
+   *
+   * @param kind the kind being mapped
+   * @param listKind the kind the list holds
+   * @param records the list
+   * @param type the class of its records
+   * @param mapper the function
+   * @param <T> the record type
+   * @return the mapped list, or the list itself when it holds another kind
+   */
+  @NotNull
+  @Unmodifiable
+  private static <T extends P4kRecord> List<T> mapped(
+      @NotNull P4kKind kind,
+      @NotNull P4kKind listKind,
+      @NotNull @Unmodifiable List<T> records,
+      @NotNull Class<T> type,
+      @NotNull UnaryOperator<P4kRecord> mapper) {
+    return kind == listKind
+        ? records.stream().map(record -> type.cast(mapper.apply(record))).toList()
+        : records;
   }
 }

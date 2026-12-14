@@ -253,7 +253,7 @@ public class ShipDataPageController {
    */
   @NotNull
   @PostMapping("/manufacturers/{id}/visibility")
-  @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public String toggleManufacturerVisibility(
       @PathVariable @NotNull UUID id,
       @RequestParam boolean hidden,
@@ -280,7 +280,7 @@ public class ShipDataPageController {
    */
   @NotNull
   @PostMapping("/ship-types/{id}/visibility")
-  @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public String toggleShipTypeVisibility(
       @PathVariable @NotNull UUID id,
       @RequestParam boolean hidden,
@@ -344,7 +344,7 @@ public class ShipDataPageController {
    * @return {@code 204} on success, or the relayed backend {@code problem+json}
    */
   @PostMapping(value = "/ship-types/{id}/visibility", headers = "X-Requested-With=XMLHttpRequest")
-  @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   @ResponseBody
   public ResponseEntity<Object> toggleShipTypeVisibilityAjax(
       @PathVariable @NotNull UUID id, @RequestParam boolean hidden) {
@@ -367,7 +367,7 @@ public class ShipDataPageController {
   @PostMapping(
       value = "/manufacturers/{id}/visibility",
       headers = "X-Requested-With=XMLHttpRequest")
-  @PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   @ResponseBody
   public ResponseEntity<Object> toggleManufacturerVisibilityAjax(
       @PathVariable @NotNull UUID id, @RequestParam boolean hidden) {

@@ -35,5 +35,8 @@ public enum P4kReviewResolution {
   APPLIED,
 
   /** A later run resolved the case itself. */
-  RESOLVED
+  RESOLVED,
+
+  /** The curator lifted the correction the case is about (REQ-P4K-095). */
+  LIFT
 }

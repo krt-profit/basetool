@@ -43,7 +43,7 @@ rather than the module that holds every table.
 
 ## 4.3 Let Keycloak own identity, and centralise authorisation on `@PreAuthorize`
 
-The applications never see a password. The four application roles are held in the Basetool's own
+The applications never see a password. The five application roles are held in the Basetool's own
 `user_roles` table and resolved for the token's subject, never read from a token claim (ADR-0355,
 REQ-SEC-088); every protected operation carries
 an `@PreAuthorize` and authorisation lives in annotations rather than scattered `if` statements, so

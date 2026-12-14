@@ -377,6 +377,13 @@ public class SecurityConfig {
                 // REQ-BANK-010: the bank's own ADMIN gate, independent of the generic admin rule.
                 .requestMatchers("/api/v1/bank/admin/**")
                 .hasRole(Roles.ADMIN)
+                // REQ-SEC-095: the catalogue curator's admin paths; the handlers' gates decide.
+                .requestMatchers(
+                    "/api/v1/catalog/admin/import/p4k/**",
+                    "/api/v1/catalog/admin/shops/**",
+                    "/api/v1/catalog/admin/starmap/**",
+                    "/api/v1/catalog/admin/game-items/**")
+                .hasAnyAuthority(Roles.authority(Roles.ADMIN), Permissions.CATALOGUE_CORRECT)
                 .requestMatchers(
                     "/api/v1/*/admin/**",
                     "/api/v1/announcements/current/admin",

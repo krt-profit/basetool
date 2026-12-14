@@ -143,6 +143,56 @@ class AdminP4kImportPageControllerMvcTest {
   }
 
   @Test
+  @WithMockUser(authorities = {"ROLE_KRT_MEMBER", "CATALOGUE_CORRECT"})
+  void aCurator_getsTheRunsTheReportAndTheReview_butNoImportPanel() throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("id=\"krt-p4k-runs\"", "id=\"krt-p4k-report-kind\"", "id=\"krt-p4k-cases\"")
+        .doesNotContain(
+            "id=\"krt-p4k-due\"",
+            "id=\"krt-p4k-upload-btn\"",
+            "id=\"krt-p4k-jobs\"",
+            "id=\"krt-p4k-apply-panel\"",
+            "id=\"krt-p4k-results\"");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aMember_isRefusedThePage() throws Exception {
+    mockMvc.perform(get("/admin/p4k-import")).andExpect(status().isForbidden());
+  }
+
+  @Test
+  @WithMockUser(authorities = {"ROLE_KRT_MEMBER", "CATALOGUE_CORRECT"})
+  void thePage_labelsTheCorrectionReasonsTheCorrectedChangeAndTheLift() throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains(
+            "'type.CORRECTED': \"Korrigiert\"",
+            "'reason.CORRECTION_SOURCE_FIXED': \"Korrektur: Spieldaten tragen jetzt den"
+                + " korrigierten Wert\"",
+            "'reason.CORRECTION_RAW_CHANGED': \"Korrektur: Rohwert hat sich ge",
+            "'reason.CORRECTION_TARGET_MISSING': \"Korrektur: Feld im Datensatz nicht mehr"
+                + " vorhanden\"",
+            "'actionLift': \"Korrektur aufheben\"",
+            "'toastLifted': \"Fall erledigt: Korrektur aufgehoben.\"");
+  }
+
+  @Test
   @WithMockUser(roles = "ADMIN")
   void thePage_labelsTheStarmapCountsKindLinkAndStorageReasons() throws Exception {
     String html =

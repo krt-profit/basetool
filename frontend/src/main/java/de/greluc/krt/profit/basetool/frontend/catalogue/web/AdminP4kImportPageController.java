@@ -77,6 +77,7 @@ public class AdminP4kImportPageController {
    */
   @NotNull
   @GetMapping
+  @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public String view(@NotNull Model model) {
     model.addAttribute("jobsUrl", "/admin/p4k-import/jobs");
     model.addAttribute("pageUrl", "/admin/p4k-import");

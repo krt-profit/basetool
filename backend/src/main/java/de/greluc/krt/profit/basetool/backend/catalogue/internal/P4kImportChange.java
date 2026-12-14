@@ -70,7 +70,7 @@ public class P4kImportChange {
   private P4kChangeType changeType;
 
   /** The field the change concerns, or the review reason of a {@code REVIEW} row. */
-  @Column(name = "field_name", length = 64)
+  @Column(name = "field_name", length = 300)
   @Nullable
   private String fieldName;
 

@@ -49,7 +49,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Admin-only P4K shop endpoints (REQ-P4K-042, REQ-P4K-043, ADR-0347).
+ * Catalogue-curator P4K shop endpoints (REQ-P4K-042, REQ-P4K-043, ADR-0347, REQ-SEC-095).
  *
  * <ul>
  *   <li>{@code GET /} — the shops with their UEX terminal links, filtered and paged.
@@ -60,7 +60,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/catalog/admin/shops")
 @RequiredArgsConstructor
-@PreAuthorize(Roles.HAS_ROLE_ADMIN)
+@PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
 @Tag(
     name = "Admin – Shops",
     description = "Administrator endpoints for the P4K shops and their links to the UEX terminals.")
@@ -98,7 +98,7 @@ public class AdminShopController {
   @Operation(summary = "List the P4K shops with their UEX terminal links.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The shops."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
   })
   public PageResponse<ShopAdminDto> shops(
       @RequestParam(required = false) @Nullable String starSystem,
@@ -130,7 +130,7 @@ public class AdminShopController {
   @Operation(summary = "Find the UEX terminals whose name contains a fragment.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The terminals."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator.")
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
   })
   public List<ShopTerminalOptionDto> terminals(@RequestParam String query) {
     return service.terminals(query);
@@ -148,7 +148,7 @@ public class AdminShopController {
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The shop."),
     @ApiResponse(responseCode = "400", description = "A link names no terminal."),
-    @ApiResponse(responseCode = "403", description = "Caller is not an administrator."),
+    @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
     @ApiResponse(responseCode = "404", description = "No shop or terminal with the given id."),
     @ApiResponse(responseCode = "409", description = "The shop's link changed since it was read.")
   })
