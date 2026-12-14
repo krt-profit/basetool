@@ -666,7 +666,16 @@ The coverage list holds the **Katalog** area
     `CATALOGUE_CORRECTION_LIFTED` when a curator makes, changes or lifts a correction of one P4K
     value (subject the correction, label its record GUID and field, details `kind`, `fieldPath`,
     `listIndex`, `source`, `reasonDeLength`, `reasonEnLength`, `evidence` and, on a change,
-    `changed`, the fields it changed; never a reason's text or the evidence link);
+    `changed`, the fields it changed; never a reason's text or the evidence link). An APPLY that
+    follows scmdb's set records the same three types for the scmdb corrections it makes, changes
+    or lifts, with `source` `SCMDB` (REQ-P4K-098);
+  - the scmdb set ([ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md),
+    REQ-P4K-097, REQ-P4K-099): `CATALOGUE_SCMDB_READ` for each read of scmdb's set (subject the
+    state row, label the applied set's version, details `outcome`, `buildChangeNumber`,
+    `setChangeNumber` and the entries per section), `CATALOGUE_SCMDB_DISABLED` and
+    `CATALOGUE_SCMDB_ENABLED` when a curator disables or enables an scmdb address (subject the
+    disable, label its record GUID and field, details `kind`, `fieldPath` and `reasonLength`; never
+    the reason's text);
   - the starmap ([ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),
     REQ-P4K-035…038): `CATALOGUE_STARMAP_LINK_SET`, `CATALOGUE_STARMAP_LINK_CLEARED` and
     `CATALOGUE_STARMAP_LINK_RELEASED` when an admin links, unlinks or hands back to the import the

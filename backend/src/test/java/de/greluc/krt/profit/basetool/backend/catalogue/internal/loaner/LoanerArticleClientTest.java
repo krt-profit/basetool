@@ -30,6 +30,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalUserAgent;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.URI;
@@ -79,7 +80,7 @@ class LoanerArticleClientTest {
             new LoanerMatrixProperties(
                 "360003093114", Duration.ofDays(7), Duration.ofHours(12), true),
             metrics,
-            beans.getBeanProvider(BuildProperties.class));
+            new ExternalUserAgent(beans.getBeanProvider(BuildProperties.class)));
     client.initClient();
   }
 
@@ -196,7 +197,8 @@ class LoanerArticleClientTest {
             new LoanerMatrixProperties(
                 "360003093114", Duration.ofDays(7), Duration.ofHours(12), true),
             metrics,
-            new StaticListableBeanFactory().getBeanProvider(BuildProperties.class));
+            new ExternalUserAgent(
+                new StaticListableBeanFactory().getBeanProvider(BuildProperties.class)));
     unversioned.initClient();
     bare.expect(requestTo(ARTICLE_URL))
         .andExpect(

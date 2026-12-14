@@ -638,6 +638,14 @@ Open the oldest unresolved review group on `/admin/p4k-import` and inspect its s
 
 The mass guard held the pledge dataset in the last APPLY (REQ-P4K-087): it would have removed more than half of the pledge marks in force or newly marked more than five types holding a P4K GUID, so the run wrote none of its identities and marks. On `/admin/p4k-import` read the run's sweep line for `SHIP_PLEDGE` and its report rows. A real store change: import the catalogue again with the mass-guard override ticked. A broken dataset: fix it in p4kx and import a new export. The alert clears with the next APPLY that does not hold it.
 
+### P4kScmdbReadFailed
+
+A read of scmdb's list threw after the fetch, while it stored its outcome (REQ-P4K-097); the backend log carries the `scmdb_sync` failure with its cause, usually the database. Nothing of that read was stored, so the panel on `/admin/p4k-import` still shows the read before it and `P4kScmdbSetMismatch` cannot see the mismatch. Fix the cause, then press *Jetzt abrufen*. The alert clears an hour after the last failure.
+
+### P4kScmdbSetMismatch
+
+For more than seven days the scmdb list in force has not been the one for the imported build (REQ-P4K-097). The scmdb panel on `/admin/p4k-import` shows the build the last read looked for, its outcome and since when. `NO_FILE_FOR_BUILD`: scmdb has not published a list for that build yet; check `data/latest.json` in `KrovaxCode/SCMDB_DATA` and press *Jetzt abrufen* once it names the build. `FAILED`: read the backend log for `scmdb` and `basetool_external_fetch_errors_total{source="scmdb"}`; the backend reaches `raw.githubusercontent.com` directly. Until then the last list stays in force: disable an scmdb correction there that no longer fits the build. The alert clears with the first read that finds the build's list.
+
 ### JobOrderStale / RefineryOrderStale / OperationStale
 
 A work-queue item has been open past its baseline (job order > 180d, refinery order / operation > 90d). Close, reassign or cancel it.

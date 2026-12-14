@@ -56,6 +56,12 @@ public class CatalogueAdminLiveSync {
   public static final String REVIEW = "review";
 
   /**
+   * Section of the P4K import page: the scmdb list in force, its live corrections and the disabled
+   * addresses (REQ-P4K-099).
+   */
+  public static final String SCMDB = "scmdb";
+
+  /**
    * Section of the loaner matrix page: the tab „Revisionen" with the last read (REQ-HANGAR-026).
    */
   public static final String LOANER_REVISIONS = "loaner-revisions";
@@ -112,12 +118,17 @@ public class CatalogueAdminLiveSync {
     announce(List.of(REVIEW));
   }
 
+  /** Announces that a read stored scmdb's list or a curator disabled or enabled an address. */
+  public void scmdbChanged() {
+    announce(List.of(SCMDB));
+  }
+
   /**
    * Announces that an APPLY ran: it may have changed the starmap tree, its links and the shop
-   * links, it adds a run and it opens and closes review cases.
+   * links, it adds a run, it opens and closes review cases and it follows scmdb's list.
    */
   public void applied() {
-    announce(List.of(STARMAP, SHOPS, RUNS, REVIEW));
+    announce(List.of(STARMAP, SHOPS, RUNS, REVIEW, SCMDB));
   }
 
   /**

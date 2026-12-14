@@ -520,3 +520,4 @@ either end.
 | [0451](0451-ship-types-carry-rsi-identities-from-p4kxs-curated-sources.md) | Ship types carry RSI identities from p4kx's curated sources | Accepted |
 | [0453](0453-catalogue-upkeep-is-a-permission-the-catalogue-curator-role-carries.md) | Catalogue upkeep is a permission the Catalogue Curator role carries | Accepted |
 | [0454](0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) | P4K corrections are an overlay on the parsed export | Accepted |
+| [0456](0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) | scmdb corrections are read per build and followed at APPLY | Accepted |

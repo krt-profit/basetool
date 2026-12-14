@@ -142,7 +142,13 @@ public enum ScheduledJob {
    * An admin's bulk undo of one exchange client ({@code ExchangeBulkUndoRunner}, REQ-XCH-034); run
    * on demand, never scheduled, so it publishes no enabled gauge.
    */
-  EXCHANGE_BULK_UNDO("exchange_bulk_undo");
+  EXCHANGE_BULK_UNDO("exchange_bulk_undo"),
+
+  /**
+   * A read of scmdb's correction set ({@code ScmdbSync}, REQ-P4K-097) before each APPLY and on a
+   * curator's trigger; run on demand, never scheduled, so it publishes no enabled gauge.
+   */
+  SCMDB_SYNC("scmdb_sync");
 
   /** The fixed, snake-case Prometheus tag value for this job. */
   private final @NotNull String label;

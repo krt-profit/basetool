@@ -74,7 +74,7 @@ Layered, with the direction enforced by ArchUnit rather than by convention:
 | `model` | JPA entities, `@Version`, the OrgUnit hierarchy |
 | `dto` / `mapper` | Records on the boundary, MapStruct between them and entities |
 | `task` | Scheduled jobs |
-| `integration` | Outbound third parties — `UexClient`, `scwiki`, the RSI loaner article's `LoanerArticleClient` — on the blocking `RestClient` from `platform.api.RestClientConfig` (JDK HTTP client, no WebFlux; ADR-0204), through its external builder that refuses non-external addresses (REQ-SEC-081); the primary builder is `KeycloakService`'s |
+| `integration` | Outbound third parties — `UexClient`, `scwiki`, the RSI loaner article's `LoanerArticleClient`, scmdb's `ScmdbDataClient` — on the blocking `RestClient` from `platform.api.RestClientConfig` (JDK HTTP client, no WebFlux; ADR-0204), through its external builder that refuses non-external addresses (REQ-SEC-081); the primary builder is `KeycloakService`'s |
 | `metrics` / `health` / `logging` | `basetool_*` business metrics, health indicators, MDC enrichment |
 | `filter` / `annotation` / `validation` / `util` / `web` / `exception` / `config` | The usual Spring surface |
 
@@ -253,6 +253,10 @@ longer offers, and its hide hides the places through `LocationService` (REQ-P4K-
 applies the live ones to the parsed catalogue before `P4kReconcilers` reads it, which knows nothing
 of them, `P4kCorrectionRunSettlement` records what each did and settles its review cases, and
 `P4kCorrectionService` serves the curators' writes (REQ-P4K-091…095, ADR-0454).
+`catalogue.internal.correction.scmdb` reads scmdb's list for the imported build through
+`ScmdbDataClient`, the fourth outbound client, keeps the list in force (`ScmdbSync`), maps it onto
+`SCMDB` corrections at every APPLY before the overlay (`ScmdbCorrections`, `ScmdbMapper`) and serves
+the curators' disables (`ScmdbService`, REQ-P4K-096…099, ADR-0456).
 `GameItemAdminService` serves the admin's hide of a game item as not obtainable, a state of its own
 that the item pickers and `SelectableGameItems` read beside the P4K retirement (REQ-P4K-048,
 ADR-0373). `OfferedShipTypes` is the one rule which ship types the pickers offer (a P4K GUID, neither

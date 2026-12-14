@@ -59,7 +59,8 @@ public class CatalogueMentionSource implements PersonMentionSource {
             "p4k_correction_reason_history",
             "evidence_url",
             "correction_id",
-            null));
+            null),
+        new Target("CATALOGUE_CORRECTION", "p4k_scmdb_disable", "reason", "id", null));
   }
 
   @Override
@@ -114,6 +115,9 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "p4k_correction.last_seen_raw_value",
         "p4k_correction.raw_value",
         "p4k_correction.source",
+        "p4k_scmdb_disable.expected_value",
+        "p4k_scmdb_disable.field_path",
+        "p4k_scmdb_disable.kind",
         "quality_tier.code",
         "quality_tier.label_de",
         "quality_tier.label_en");
@@ -159,6 +163,7 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "p4k_import_run",
         "p4k_import_run_kind",
         "p4k_review_case",
+        "p4k_scmdb_state",
         "planet",
         "poi",
         "refining_method",
