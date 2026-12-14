@@ -77,7 +77,7 @@ class P4kImportRunTest {
     assertThat(run.getBuildVersion()).isEqualTo("4.10.201.48085");
     assertThat(run.getChangeNumber()).isEqualTo(13_220_821L);
     assertThat(run.getBuildId()).isEqualTo("80cee23f-e14a-4ecd-8ed8-3b32b208fcd0");
-    assertThat(run.getToolVersion()).isEqualTo("0.5.1");
+    assertThat(run.getToolVersion()).isEqualTo("0.5.2");
     assertThat(run.getExportedAt()).isNotNull();
     assertThat(run.getCreatedBy()).isEqualTo(P4kImportRuns.ADMIN);
     assertThat(run.getKinds())

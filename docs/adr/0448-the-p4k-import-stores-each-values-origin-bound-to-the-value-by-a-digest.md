@@ -132,3 +132,10 @@ column would still claim an origin the new value does not have.
   writes outside the cells count through the cells around them. The returns take the strictest of the
   dismantle link, the process's efficiency, the cells of the tier the dismantle names and the
   excluded resources of the crafting globals, since each decides which lines return how much.
+
+## Amendment 6 (2026-12-14) — p4kx 0.5.2 states the missing markers
+
+p4kx 0.5.2 states `containsEncryptedSource` on every present value of the starmap placements, the
+shops and the cargo facts (p4kx-org/p4kx#1207, closed); on the LIVE Build every value that had no
+marker is unencrypted. Those values now take the origin p4kx states instead of `ENCRYPTED`. A value p4kx leaves absent or unreadable still has no
+marker and reads `ENCRYPTED`, but the import stores no value for it. Nothing in the import changes.

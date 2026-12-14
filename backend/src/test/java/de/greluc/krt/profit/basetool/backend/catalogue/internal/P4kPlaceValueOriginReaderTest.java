@@ -63,10 +63,28 @@ class P4kPlaceValueOriginReaderTest {
     assertThat(restStop.parentGuid())
         .isEqualTo(new P4kSourced<>(P4kStorageRows.PYRO_STAR.toString(), UNENCRYPTED));
     assertThat(restStop.hideInStarmap()).isEqualTo(new P4kSourced<>(false, UNENCRYPTED));
-    assertThat(restStop.system()).isEqualTo(new P4kSourced<>("pyro", ENCRYPTED));
-    assertThat(restStop.position().origin()).isEqualTo(ENCRYPTED);
+    assertThat(restStop.system()).isEqualTo(new P4kSourced<>("pyro", UNENCRYPTED));
+    assertThat(restStop.position().origin()).isEqualTo(UNENCRYPTED);
     assertThat(restStop.coordinate(0)).isEqualTo(-4296207043.645);
     assertThat(restStop.storage()).isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void aPlacementValueWithoutAMarker_isEncrypted() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ObjectNode placement =
+        P4kReducedRecords.row(
+            root,
+            "placements.starmapPlacements",
+            "objectGuid",
+            P4kStorageRows.REST_STOP.toString());
+    ((ObjectNode) placement.get("system")).putNull(MARKER);
+    ((ObjectNode) placement.get("position")).putNull(MARKER);
+
+    P4kStarmapObjectDto restStop = object(read(root), P4kStorageRows.REST_STOP);
+
+    assertThat(restStop.system()).isEqualTo(new P4kSourced<>("pyro", ENCRYPTED));
+    assertThat(restStop.position().origin()).isEqualTo(ENCRYPTED);
   }
 
   @Test
@@ -113,7 +131,7 @@ class P4kPlaceValueOriginReaderTest {
     assertThat(shop.location()).isEqualTo(new P4kSourced<>("rs_ext_pyro5_l2", UNENCRYPTED));
     assertThat(shop.commodityExchange()).isEqualTo(new P4kSourced<>(false, UNENCRYPTED));
     assertThat(shop.starmapObjectGuid())
-        .isEqualTo(new P4kSourced<>(P4kStorageRows.REST_STOP.toString(), ENCRYPTED));
+        .isEqualTo(new P4kSourced<>(P4kStorageRows.REST_STOP.toString(), UNENCRYPTED));
     assertThat(shop.inventory())
         .isEqualTo(new P4kSourced<>("inv_landingservices_rs_full_0001", ENCRYPTED));
     assertThat(shop.kind()).isEqualTo(P4kSourced.absent());

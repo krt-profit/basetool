@@ -38,7 +38,7 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The synchronous upload gate accepts only a complete LIVE export of the reduced Basetool catalogue
- * of p4kx 0.5.1 or later that names its Build, within its size limits and the loadout row limit
+ * of p4kx 0.5.2 or later that names its Build, within its size limits and the loadout row limit
  * (REQ-P4K-001, REQ-P4K-002).
  */
 class P4kUploadGateTest {
@@ -52,7 +52,7 @@ class P4kUploadGateTest {
   /** A loadout row limit far above the reduced fixture's largest loadout row. */
   private static final int ROW_LIMIT = 100_000;
 
-  /** The dataset of the p4kx 0.5.1 profile whose path in {@code exportHealth.scope} marks it. */
+  /** The dataset of the reduced profile whose path in {@code exportHealth.scope} marks it. */
   private static final String PROFILE_DATASET = "placements.locationInventories";
 
   /** The head of a catalogue of {@code schemaVersion} 2, the format p4kx 0.4 wrote. */
@@ -233,6 +233,32 @@ class P4kUploadGateTest {
     exportHealth(root).remove("scope");
 
     assertRefused(root, P4kRejectionReason.SCHEMA_VERSION);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0.5.1", "0.5.2-rc.1", "0.4.9", "0.5", "v0.5.2", ""})
+  void anExportOfAP4kxBefore052OrOfNoVersion_isRefusedAsSchemaVersion(String toolVersion) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    source(root).put("toolVersion", toolVersion);
+
+    assertRefused(root, P4kRejectionReason.SCHEMA_VERSION);
+  }
+
+  @Test
+  void anExportWithoutAToolVersion_isRefusedAsSchemaVersion() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    source(root).remove("toolVersion");
+
+    assertRefused(root, P4kRejectionReason.SCHEMA_VERSION);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0.5.3", "0.6.0", "1.0.0+build.7"})
+  void anExportOfALaterP4kx_isAccepted(String toolVersion) {
+    ObjectNode root = P4kTestCatalogues.tree();
+    source(root).put("toolVersion", toolVersion);
+
+    assertThat(gate().check(P4kTestCatalogues.bytes(root)).getUploadedBytes()).isPositive();
   }
 
   @ParameterizedTest

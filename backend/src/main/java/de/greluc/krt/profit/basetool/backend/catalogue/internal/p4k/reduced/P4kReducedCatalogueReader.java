@@ -78,8 +78,8 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
   private static final int SCHEMA_VERSION = 3;
 
   /**
-   * The dataset whose path in {@code exportHealth.scope} marks the profile of p4kx 0.5.1, the
-   * oldest profile the import reads; the contract marks additions to a version by path.
+   * The dataset whose path in {@code exportHealth.scope} marks the reduced profile the import
+   * reads; the contract marks additions to a version by path.
    */
   private static final String PROFILE_DATASET = "placements.locationInventories";
 
@@ -594,6 +594,15 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
     private boolean readAll() {
       return KEY_GIVEN.equals(archiveKey) && Objects.equals(encryptedEntriesUnread, 0L);
     }
+
+    /**
+     * Whether a p4kx the import reads wrote the catalogue.
+     *
+     * @return {@code true} when {@link #toolVersion} is {@link P4kToolVersion#OLDEST_READ} or later
+     */
+    private boolean readableTool() {
+      return P4kToolVersion.isRead(toolVersion);
+    }
   }
 
   /**
@@ -739,7 +748,9 @@ public class P4kReducedCatalogueReader implements P4kCatalogueFormatReader {
               && Objects.equals(formatVersion, FORMAT_VERSION)
               && Objects.equals(schemaVersion, SCHEMA_VERSION)
               && health != null
-              && health.readableProfile();
+              && health.readableProfile()
+              && read != null
+              && read.readableTool();
       boolean exportComplete =
           health != null && COMPLETE.equals(health.status()) && read != null && read.readAll();
       Map<String, String> listed = selections;

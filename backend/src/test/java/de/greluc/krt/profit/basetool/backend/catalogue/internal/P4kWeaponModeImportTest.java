@@ -53,8 +53,11 @@ import tools.jackson.databind.node.ObjectNode;
 @Transactional
 class P4kWeaponModeImportTest {
 
-  /** The fixture's SMG: a rapid mode with one bullet and a charged mode. */
+  /** The fixture's SMG: a rapid mode with one bullet and a charged burst of the same bullet. */
   private static final UUID SMG = UUID.fromString("00335844-8889-4c40-b4c5-e4d8496838cf");
+
+  /** The damage of one bullet of the SMG's charged burst at full charge: 13 energy times 1.2. */
+  private static final double SMG_FULL_CHARGE_DAMAGE = 13 * 1.2;
 
   /** The combat bases, keyed by owner GUID. */
   private static final String COMBAT_BASES = "projections.weaponCombatBases";
@@ -82,7 +85,7 @@ class P4kWeaponModeImportTest {
   }
 
   @Test
-  void anApply_storesEachModeInListOrder_aChargedModeWithoutValues() {
+  void anApply_storesEachModeInListOrder_aChargedModeAtFullChargeWithoutAFireRate() {
     GameItem smg = item();
 
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
@@ -99,7 +102,7 @@ class P4kWeaponModeImportTest {
             GameItemWeaponMode::getP4kValueOrigin)
         .containsExactly(
             tuple(0, 0, RAPID, PRIMARY, 1, 13.0, 800.0, UNENCRYPTED),
-            tuple(1, 1, CHARGED, null, null, null, null, UNENCRYPTED));
+            tuple(1, 1, CHARGED, PRIMARY, 1, SMG_FULL_CHARGE_DAMAGE, null, UNENCRYPTED));
   }
 
   @Test

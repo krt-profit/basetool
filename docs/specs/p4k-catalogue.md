@@ -16,7 +16,7 @@ the SC Wiki fills gaps and cross-checks, and disagreements are reported, never o
 silence (REQ-DATA-015's `external_sync_report`).
 
 The catalogue's shape is its contract, read and not restated here. The import reads one format
-(ADR-0446): the reduced Basetool catalogue p4kx 0.5.1 and later write with `p4kx catalog
+(ADR-0446): the reduced Basetool catalogue p4kx 0.5.2 and later write with `p4kx catalog
 basetool`, an envelope `{format: "p4kx-basetool-catalog", formatVersion: 1, catalog}` whose
 `catalog` is `schemaVersion` 3 and holds only the datasets the Basetool reads. Field names below
 name the import's model; REQ-P4K-082 says which datasets of the reduced catalogue fill it.
@@ -49,16 +49,17 @@ the page-walking syncs stays REQ-DATA-014; the P4K sweep has its own rule here (
 
 ## Upload and import runs
 
-### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.1 or later that names its Build
+### REQ-P4K-001 — the upload gate accepts only a complete LIVE reduced catalogue of p4kx 0.5.2 or later that names its Build
 
 The upload endpoint reads only the head of the file with a streaming parser and answers `400`
 problem+json, creating no job and storing no payload, when the head is no reduced Basetool
 catalogue (`format` `p4kx-basetool-catalog` and `formatVersion` `1` ahead of `catalog`, whose
 `schemaVersion` is `3`, then its `source` and `exportHealth`), when `source.channel` is not
-`LIVE`, or when `source.build` is `null`. The catalogue is read in the profile of p4kx 0.5.1 or
-later only: its `exportHealth.scope` lists the dataset `placements.locationInventories`, the
-addition that marks that profile; a reduced catalogue of an older p4kx is refused as
-`schema_version`, and so is every other format, the version-2 catalogue of p4kx 0.4 included. A
+`LIVE`, or when `source.build` is `null`. The catalogue is read only when p4kx 0.5.2 or later
+wrote it: `source.toolVersion` is a semantic version not older than `0.5.2`, a pre-release of
+0.5.2 counting as older, and `exportHealth.scope` lists the dataset
+`placements.locationInventories`, which marks the reduced profile. A reduced catalogue of an
+older p4kx, or one that names no version, is refused as `schema_version`, and so is every other format, the version-2 catalogue of p4kx 0.4 included. A
 catalogue is also refused when p4kx did not read the whole archive: `exportHealth.status` is not
 `complete`, `source.archiveKey` is not `given`, or `source.encryptedEntriesUnread` is not 0. The Channel
 rule is hard-wired in every profile: no property, no allow-list; tests use LIVE fixtures. A
@@ -78,6 +79,9 @@ REQ-OBS-023).
   `catalog.schemaVersion` 2 or 4 is a `400` `schema_version`.
 - [x] A reduced catalogue whose `exportHealth.scope` does not list `placements.locationInventories`,
   or that has no scope, is a `400` `schema_version`.
+- [x] A reduced catalogue whose `source.toolVersion` is `0.5.1`, a pre-release of `0.5.2`, no
+  semantic version or absent is a `400` `schema_version`; one of `0.5.3`, `0.6.0` or `1.0.0` is
+  accepted.
 - [x] A reduced catalogue read without the archive key, with encrypted entries unread or with an
   export health other than `complete` is a `400` `incomplete_export`.
 
@@ -85,8 +89,9 @@ The refusal is the problem code `P4K_UPLOAD_REJECTED` with the extension propert
 head that cannot be read (not JSON, a broken compressed stream) counts as `schema_version`, and
 a `changeNumber` that is no decimal integer as `build_missing`.
 
-**Enforced by:** `P4kUploadGateTest`, `P4kReducedCatalogueReaderTest`,
+**Enforced by:** `P4kUploadGateTest`, `P4kReducedCatalogueReaderTest`, `P4kToolVersionTest`,
 `P4kImportControllerMvcTest` · **Code:** `P4kUploadGate`, `P4kReducedCatalogueReader`,
+`P4kToolVersion`,
 `P4kRejections`, `P4kUploadRejectedException` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) ·
 **Issues:** #2885
 
@@ -101,7 +106,7 @@ every image platform (`linux/amd64`, `linux/arm64`, glibc and musl), with a wind
 2^27 = 128 MiB, the window p4kx writes (`--long=27`); a larger window is unreadable and refused as
 `schema_version`. A file above either limit is refused by the gate with reason `too_large`. In practice a
 LIVE catalogue arrives as `.json.zst` (p4kx writes level 19 with long-distance matching): the
-reduced LIVE export of p4kx 0.5.1 is 555 MB as JSON and 6.0 MB as `.json.zst`.
+reduced LIVE export of p4kx 0.5.2 is 555 MB as JSON and 6.0 MB as `.json.zst`.
 
 The upload limit is the contract's `UPLOAD_LIMIT`, 64,000,000 bytes (`P4kUploadGate`), and the
 multipart `max-file-size` of the frontend and the backend is the same 64,000,000 bytes, so a larger
@@ -111,7 +116,7 @@ decompressed limit is `krt.p4k-import.decompressed-limit-bytes` (`P4kImportPrope
 reader holds (everything but the streamed loadouts and the skipped datasets) may span at most
 `krt.p4k-import.held-limit-bytes` of catalogue JSON (`P4kImportProperties`, 256,000,000 bytes).
 The reader counts them after every row, so a preview or APPLY never holds more than that plus one
-row. The reduced LIVE export of p4kx 0.5.1 (change 13220821, 555 MB decompressed) spells every
+row. The reduced LIVE export of p4kx 0.5.2 (change 13220821, 555 MB decompressed) spells every
 value out as a sourced cell: its held datasets span 160 to 192 MB of JSON, of which the reader
 keeps only the fields it maps, about 30 MB of heap; its loadouts stream and do not count. Its head fields `source`, `exportHealth`
 and each `completeness` row are bound to the fields the gate and the completeness read; everything
@@ -119,7 +124,7 @@ else in them is skipped unread, and only the rows of datasets a kind is built fr
 A fourth limit bounds one loadout of the reduced catalogue: an APPLY builds each streamed loadout
 row whole, so every row of `catalog.loadouts` may span at most
 `krt.p4k-import.loadout-row-limit-bytes` of catalogue JSON (`P4kImportProperties`, 16,000,000
-bytes). On the reduced LIVE export of change 13220821 by p4kx 0.5.1 the largest loadout row is
+bytes). On the reduced LIVE export of change 13220821 by p4kx 0.5.2 the largest loadout row is
 1,735,922 bytes, the median 161,158; the limit leaves about nine times the largest. A row counts
 from its first byte up to the token after it (`P4kStreamedRowLimit`), so a string row counts in
 full although it is skipped unread.
@@ -175,7 +180,7 @@ An unknown value is an `UNKNOWN_VALUE` report row (field and value) and counts i
 `unknownValues`. The reduced
 fixtures `p4k/catalogue-reduced-live-trimmed.json` and `p4k/catalogue-reduced-import-trimmed.json`,
 the one the import tests share, validate against `p4k/basetool-catalog-reduced.schema.json`, the
-output of `p4kx catalog schema --profile basetool` of p4kx 0.5.1.
+output of `p4kx catalog schema --profile basetool` of p4kx 0.5.2.
 
 **Enforced by:** `P4kCatalogueContractTest`, `P4kImportServiceSeedingTest`, `P4kReducedCellsTest`,
 `P4kReducedLiveCatalogueTest`, `P4kReducedFixtureSchemaTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md), [ADR-0446](../adr/0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md) · **Issues:** #2885,
@@ -228,8 +233,11 @@ than 4,096 nodes makes the catalogue unreadable, so its PREVIEW or APPLY job fai
   nothing.
 - [x] A weapon whose secondary fire's ammunition is listed before its primary fire's takes the
   primary fire's.
-- [x] A weapon stated to fire no ammunition names no gap; one whose ammunition comes through
-  another magazine (`otherMagazineRoute`) or is missing names it.
+- [x] A weapon stated to fire no ammunition names no gap. A weapon that fires the magazine
+  attached to it (`otherMagazineRoute` for the reason `attachmentMagazine`) takes the ammunition
+  its default attachments agree on while their list is complete; one whose attachments disagree,
+  name no ammunition or are listed incompletely, one of another magazine route and one whose
+  ammunition is missing name the gap.
 - [x] Salvage values inside an item-port traversal are read; an authored effect of another source
   names no gap.
 
@@ -2020,8 +2028,12 @@ column (`P4K`, `SCWIKI`):
   `projections.weaponCombatBases`: one entry per ammunition a mode fires, the primary first, with
   the mode's slot and kind, the ammunition's role, the projectiles per discharge, the damage of one
   projectile (its stated damage types times the launcher multiplier), the discharges per minute
-  and the origin of the weapon's stats (REQ-P4K-085).
-  A charged mode and a mode without a bullet model list one entry without values; a weapon none of
+  and the origin of the weapon's stats (REQ-P4K-085). A row of model `nominalBullet` or `burst`
+  carries values; a burst's discharges per minute are the rate within the burst, and a burst of a
+  projectile without damage states its rate only. A charged mode lists the shot its `charge` row
+  links at full charge: the shot's damage times `maxChargeModifier.damageMultiplier`, with no
+  fire rate, which the charge time decides. A charged mode without a charge, a multiplier or a
+  linked shot, and a mode of another model, list one entry without values; a weapon none of
   whose modes states a value lists none. A weapon whose ammunition is unstated keeps its stored
   entries, and a list the weapon no longer carries is removed while `items` are `complete`.
   `GPP_Weapon_Damage` and `GPP_Weapon_FireRate` stay the single value beside it, the one the SC Wiki
@@ -2046,7 +2058,8 @@ column (`P4K`, `SCWIKI`):
   where the table names no stat field.
 - [x] A stored P4K weapon damage stays when the reduced catalogue lacks the weapon's ammunition.
 - [x] A shotgun's mode lists each ammunition, the primary first, with its projectiles per discharge,
-  damage per projectile and fire rate; a charged mode lists one entry without values.
+  damage per projectile and fire rate; a charged mode lists its shot at full charge without a
+  fire rate, and a burst its rate within the burst.
 - [x] An unchanged catalogue keeps the same entries; an unstated ammunition keeps the stored ones; a
   list the weapon no longer carries is removed only from a complete catalogue.
 
@@ -2762,7 +2775,7 @@ nobody's).
 
 - [x] Every entity field filled from a game-text field of the reduced catalogue carries
   `@GameText`. *The schema vendored at
-  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.1`,
+  `backend/src/test/resources/p4k/basetool-catalog-reduced.schema.json` (p4kx `v0.5.2`,
   provenance in the `README.md` beside it) marks the table `texts.gameTexts`; every record field
   of the reduced fixtures that holds an id of it is mapped to the fields it fills or listed as not
   imported, so a new one fails the test until it is classified.*

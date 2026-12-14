@@ -36,7 +36,8 @@ import tools.jackson.databind.JsonNode;
  * Collects the configuration rows an item's {@code stats} come from, keyed by their owner's GUID,
  * and builds the model's stat blocks from them (REQ-P4K-030). Of several rows for one owner,
  * ammunition record or resistance macro, the first counts; of a weapon's ammunition selections, the
- * first primary one that names an ammunition, else the first that names one.
+ * first primary one that names an ammunition, else the first that names one. A weapon that takes
+ * its ammunition from an attached magazine names the ammunition its default attachments agree on.
  */
 final class P4kReducedItemStats {
 
@@ -65,6 +66,15 @@ final class P4kReducedItemStats {
 
   /** The role of an ammunition selection that feeds a weapon's primary fire. */
   private static final String PRIMARY_ROLE = "primary";
+
+  /**
+   * The reason of an ammunition selection whose weapon ignores its own magazine and fires the
+   * ammunition of the magazine attached to it.
+   */
+  private static final String ATTACHMENT_MAGAZINE = "attachmentMagazine";
+
+  /** The field of an ammunition selection naming the ammunition. */
+  private static final String AMMO_RECORD_INDEX = "ammoRecordIndex";
 
   /**
    * The source types of an authored attachable effect that may hold a weapon modifier, since p4kx
@@ -389,11 +399,35 @@ final class P4kReducedItemStats {
     boolean primary =
         DECLARED_PRIMARY.equals(type)
             || PRIMARY_ROLE.equals(P4kReducedCells.text(selection.get("role")));
+    Long named = P4kReducedCells.whole(selection.get(AMMO_RECORD_INDEX));
     ammoSelections.put(
         owner,
         ammoSelections
             .getOrDefault(owner, AmmoSelection.NONE)
-            .plus(type, P4kReducedCells.whole(selection.get("ammoRecordIndex")), primary));
+            .plus(type, named == null ? attachedAmmunition(selection) : named, primary));
+  }
+
+  /**
+   * Reads the ammunition of a weapon that ignores its own magazine and fires that of the magazine
+   * attached to it: the ammunition every default attachment names, when the list is complete.
+   *
+   * @param selection the selection's value
+   * @return the ammunition's record index, or {@code null} when the selection is of another reason,
+   *     its list is incomplete or empty, or an attachment names another ammunition or none
+   */
+  @Nullable
+  private static Long attachedAmmunition(@NotNull JsonNode selection) {
+    if (!ATTACHMENT_MAGAZINE.equals(P4kReducedCells.text(selection.get("reason")))
+        || !Boolean.TRUE.equals(
+            P4kReducedCells.bool(selection.get("defaultAttachmentsComplete")))) {
+      return null;
+    }
+    List<Long> named =
+        P4kReducedCells.list(selection.get("defaultAttachments")).stream()
+            .map(attachment -> P4kReducedCells.whole(attachment.get(AMMO_RECORD_INDEX)))
+            .distinct()
+            .toList();
+    return named.size() == 1 ? named.getFirst() : null;
   }
 
   /**
