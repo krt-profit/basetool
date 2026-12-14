@@ -39,8 +39,9 @@ import org.springframework.stereotype.Component;
  * Keeps {@code ship_type_p4k_variant} in step with the catalogue's variant groups (REQ-P4K-032): an
  * APPLY writes every variant with a GUID, a class name the catalogue does not repeat and a {@code
  * variantOf}, and a complete ships kind deletes the variants it no longer lists; one that lists no
- * variant at all deletes nothing, as the sweep skips an empty kind. The stored rows are read once
- * and the rows to delete go in one statement.
+ * variant at all deletes nothing, as the sweep skips an empty kind. A variant keeps the stricter
+ * origin of its identity and its {@code variantOf} (REQ-P4K-085). The stored rows are read once and
+ * the rows to delete go in one statement.
  */
 @Component
 @RequiredArgsConstructor
@@ -86,6 +87,7 @@ class P4kShipVariants {
       } else {
         row.setClassName(variant.getClassName());
         row.setBaseUuid(variant.getBaseUuid());
+        row.setP4kValueOrigin(variant.getP4kValueOrigin());
       }
     });
   }
@@ -104,14 +106,20 @@ class P4kShipVariants {
     Map<UUID, ShipTypeP4kVariant> wanted = new LinkedHashMap<>();
     for (P4kShipDto ship : ships) {
       UUID guid = ship.parsedGuid();
-      UUID base = P4kGuids.parse(ship.variantOf());
+      UUID base = P4kGuids.parse(ship.variantOf().value());
       String className = StringNormalization.blankToNull(ship.className());
       if (guid != null
           && base != null
           && !base.equals(guid)
           && className != null
           && !context.isRepeatedClassName(P4kKind.SHIP, className)) {
-        wanted.put(guid, new ShipTypeP4kVariant(guid, className.strip(), base));
+        wanted.put(
+            guid,
+            new ShipTypeP4kVariant(
+                guid,
+                className.strip(),
+                base,
+                ship.identityOrigin().and(ship.variantOf().origin())));
       }
     }
     return wanted;

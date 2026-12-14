@@ -20,6 +20,7 @@
   "396ccb0d-c251-484d-998e-cc3616a37ee5" : {
     "className" : "grin_multitool_01",
     "values" : {
+      "WEAPON_DAMAGE" : 18.0,
       "RADAR_MIN_AIM_ASSIST_DISTANCE" : 500.0,
       "RADAR_MAX_AIM_ASSIST_DISTANCE" : 700.0,
       "TRACTOR_FORCE" : 257500.0,
@@ -27,7 +28,7 @@
       "TRACTOR_FULL_STRENGTH_DISTANCE" : 3.0,
       "TRACTOR_MAX_VOLUME" : 20.0
     },
-    "unstated" : [ "WEAPON_DAMAGE" ]
+    "unstated" : [ ]
   },
   "4f29e9ae-6a77-4461-b479-0479b9ecdca0" : {
     "className" : "POWR_AEGS_S04_Idris_SCItem",

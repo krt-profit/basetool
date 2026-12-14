@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPaintDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import jakarta.persistence.EntityManager;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,8 +38,9 @@ import org.springframework.stereotype.Component;
 /**
  * Keeps {@code ship_type_paint} in step with the catalogue's {@code paints} (REQ-P4K-041): the
  * paint itself is an item the item reconciler matched, and an APPLY sets the ship links of every
- * listed paint to the ship types its {@code shipGuids} resolve to. A complete paints kind also
- * removes the links of paints it no longer lists; an empty one removes nothing.
+ * listed paint to the ship types its {@code shipGuids} resolve to, each link with the stricter
+ * origin of the paint's and the ship's GUID (REQ-P4K-085). A complete paints kind also removes the
+ * links of paints it no longer lists; an empty one removes nothing.
  */
 @Component
 @RequiredArgsConstructor
@@ -66,19 +69,29 @@ class P4kPaintReconciler {
       if (itemId == null || !listed.add(itemId)) {
         continue;
       }
-      Set<UUID> fits = new HashSet<>();
-      for (String shipGuid : paint.shipGuids() == null ? List.<String>of() : paint.shipGuids()) {
-        UUID shipId = ships.id(shipGuid);
+      Map<UUID, P4kValueOrigin> fits = new HashMap<>();
+      List<P4kSourced<String>> shipGuids =
+          paint.shipGuids() == null ? List.of() : paint.shipGuids();
+      for (P4kSourced<String> shipGuid : shipGuids) {
+        UUID shipId = ships.id(shipGuid.value());
         if (shipId != null) {
-          fits.add(shipId);
+          fits.merge(shipId, paint.itemOrigin().and(shipGuid.origin()), P4kValueOrigin::and);
         }
       }
       context.getReport().paintLinked(fits.size());
       if (context.isApply()) {
         Map<UUID, ShipTypePaint> current = stored.getOrDefault(itemId, Map.of());
-        P4kLinkDiff<UUID> diff = P4kLinkDiff.of(fits, current.keySet());
+        P4kLinkDiff<UUID> diff = P4kLinkDiff.of(fits.keySet(), current.keySet());
         diff.removed().forEach(shipId -> gone.add(current.get(shipId)));
-        diff.added().forEach(shipId -> entityManager.persist(new ShipTypePaint(shipId, itemId)));
+        diff.added()
+            .forEach(shipId ->
+                entityManager.persist(new ShipTypePaint(shipId, itemId, fits.get(shipId))));
+        current.forEach((shipId, link) -> {
+          P4kValueOrigin origin = fits.get(shipId);
+          if (origin != null && origin != link.getP4kValueOrigin()) {
+            link.setP4kValueOrigin(origin);
+          }
+        });
       }
     }
     if (context.isApply() && complete && !paints.isEmpty()) {
@@ -88,7 +101,7 @@ class P4kPaintReconciler {
         }
       });
     }
-    P4kLinkDiff.deleteInChunks(gone, paintRepository::deleteAllInBatch);
+    P4kLinkDiff.inChunks(gone, paintRepository::deleteAllInBatch);
   }
 
   /**

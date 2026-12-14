@@ -158,26 +158,127 @@ class P4kReducedWeaponModesTest {
         .containsExactly(tuple(1, 30.0, 120.0), tuple(1, 45.0, 60.0));
   }
 
+  /**
+   * The {@code charge} row of a charged mode, linking the shot it charges.
+   *
+   * @param modeIndex the mode's slot
+   * @param shot the source ordinal of the shot, or {@code null}
+   * @param damageMultiplier the damage multiplier at full charge, or {@code null}
+   * @return the row
+   */
+  @NotNull
+  private static ObjectNode charge(
+      int modeIndex, @Nullable String shot, @Nullable Double damageMultiplier) {
+    ObjectNode values = MAPPER.createObjectNode();
+    values.putObject("chargeTime").put("type", "f32").put("finite", 2.0);
+    if (shot != null) {
+      values.put("actionSourceValueOrdinal", shot);
+    }
+    if (damageMultiplier != null) {
+      values
+          .putObject("maxChargeModifier")
+          .putObject("damageMultiplier")
+          .put("type", "f32")
+          .put("finite", damageMultiplier);
+    }
+    return base(modeIndex, "99", null, "charge", values);
+  }
+
   @Test
-  void aChargedMode_isOneEntryWithoutValues() {
+  void aChargedMode_listsTheShotItChargesAtFullCharge_withoutAFireRate() {
     modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 13, 800));
+    modes.acceptBase(WEAPON, charge(1, "11", 1.5));
     modes.acceptBase(WEAPON, bullet(1, "11", 1L, 1, 30, 120));
 
     assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.RAPID, WeaponFireModeKind.CHARGED)))
         .containsExactly(
             new FireMode(0, WeaponFireModeKind.RAPID, null, 1, 13.0, 800.0),
-            new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null));
+            new FireMode(1, WeaponFireModeKind.CHARGED, null, 1, 45.0, null));
   }
 
   @Test
-  void aModeWithoutANominalBullet_isOneEntryWithoutValuesInItsSlot() {
-    modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 600));
-    modes.acceptBase(WEAPON, base(1, "11", 1L, "burst", MAPPER.createObjectNode()));
+  void aChargedMode_takesTheRoleOfTheShotsAmmunition() {
+    modes.acceptBase(WEAPON, charge(0, "11", 2.0));
+    modes.acceptBase(WEAPON, bullet(0, "11", 1L, 1, 30, 120));
+    modes.acceptSelection(WEAPON, selection("11", "selectedLinkedMagazine", "primary"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.RAPID, WeaponFireModeKind.BURST)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.CHARGED)))
+        .containsExactly(
+            new FireMode(
+                0, WeaponFireModeKind.CHARGED, WeaponAmmunitionRole.PRIMARY, 1, 60.0, null));
+  }
+
+  @Test
+  void aChargedModeWithoutACharge_isOneEntryWithoutValues() {
+    modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 13, 800));
+    modes.acceptBase(WEAPON, bullet(1, "11", 1L, 1, 30, 120));
+
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.RAPID, WeaponFireModeKind.CHARGED)))
+        .last()
+        .isEqualTo(new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null));
+  }
+
+  @Test
+  void aChargeWithoutAMultiplierOrAShot_isOneEntryWithoutValues() {
+    modes.acceptBase(WEAPON, charge(0, "11", null));
+    modes.acceptBase(WEAPON, bullet(0, "11", 1L, 1, 30, 120));
+    modes.acceptBase(WEAPON, charge(1, null, 1.5));
+    modes.acceptBase(WEAPON, bullet(1, "12", 1L, 1, 30, 120));
+    modes.acceptBase(WEAPON, bullet(2, "13", 1L, 1, 10, 60));
+
+    assertThat(
+            modes.build(
+                WEAPON,
+                List.of(
+                    WeaponFireModeKind.CHARGED,
+                    WeaponFireModeKind.CHARGED,
+                    WeaponFireModeKind.SINGLE)))
+        .containsExactly(
+            new FireMode(0, WeaponFireModeKind.CHARGED, null, null, null, null),
+            new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null),
+            new FireMode(2, WeaponFireModeKind.SINGLE, null, 1, 10.0, 60.0));
+  }
+
+  @Test
+  void aChargedBurst_listsTheBurstAtFullCharge() {
+    ObjectNode burst = bullet(0, "11", 1L, 2, 20, 600);
+    ((ObjectNode) burst.get("model")).put("type", "burst");
+    modes.acceptBase(WEAPON, charge(0, "11", 1.25));
+    modes.acceptBase(WEAPON, burst);
+
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.CHARGED)))
+        .containsExactly(new FireMode(0, WeaponFireModeKind.CHARGED, null, 2, 25.0, null));
+  }
+
+  @Test
+  void aBurst_statesItsValuesWithTheRateWithinTheBurst() {
+    ObjectNode burst = bullet(0, "10", 1L, 1, 40, 900);
+    ((ObjectNode) burst.get("model")).put("type", "burst");
+    ((ObjectNode) burst.get("model").get("values")).put("shotCount", 3);
+    modes.acceptBase(WEAPON, burst);
+
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BURST)))
+        .containsExactly(new FireMode(0, WeaponFireModeKind.BURST, null, 1, 40.0, 900.0));
+  }
+
+  @Test
+  void aBurstOfAProjectileWithoutDamage_statesOnlyItsRate() {
+    ObjectNode values = MAPPER.createObjectNode().put("fireRateRpm", 300);
+    modes.acceptBase(WEAPON, base(0, "10", null, "burst", values));
+
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BURST)))
+        .containsExactly(new FireMode(0, WeaponFireModeKind.BURST, null, null, null, 300.0));
+  }
+
+  @Test
+  void aModeWithoutValues_isOneEntryWithoutValuesInItsSlot() {
+    modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 600));
+    modes.acceptBase(WEAPON, base(1, "11", null, "beam", MAPPER.createObjectNode()));
+
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.RAPID, WeaponFireModeKind.BEAM)))
         .containsExactly(
             new FireMode(0, WeaponFireModeKind.RAPID, null, 1, 30.0, 600.0),
-            new FireMode(1, WeaponFireModeKind.BURST, null, null, null, null));
+            new FireMode(1, WeaponFireModeKind.BEAM, null, null, null, null));
   }
 
   @Test

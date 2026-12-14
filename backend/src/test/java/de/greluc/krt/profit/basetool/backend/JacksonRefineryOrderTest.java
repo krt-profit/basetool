@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrder;
 import java.util.*;
 import org.junit.jupiter.api.Test;
@@ -55,5 +57,23 @@ public class JacksonRefineryOrderTest {
 
     assertThat(order.getDurationMinutes()).isEqualTo(10L);
     assertThat(order.getExpenses()).isEqualTo(100.0);
+  }
+
+  /** A material and its category read without value origins keep the empty origins. */
+  @Test
+  public void aMaterialWithoutValueOrigins_readsWithNone() throws Exception {
+    JsonMapper mapper = JsonMapper.builder().build();
+    String json =
+        mapper.writeValueAsString(
+            Map.of(
+                "id",
+                UUID.randomUUID().toString(),
+                "category",
+                Map.of("id", UUID.randomUUID().toString())));
+
+    Material material = mapper.readValue(json, Material.class);
+
+    assertThat(material.getP4kValueOrigins()).isEqualTo(P4kValueOrigins.NONE);
+    assertThat(material.getCategory().getP4kValueOrigins()).isEqualTo(P4kValueOrigins.NONE);
   }
 }

@@ -103,6 +103,17 @@ public interface P4kRecord {
   }
 
   /**
+   * Returns the origin of {@link #displayName()} (REQ-P4K-085).
+   *
+   * @return the name's origin, or {@link #identityOrigin()} while the class name stands in for it
+   */
+  @NotNull
+  default P4kValueOrigin displayNameOrigin() {
+    String en = nameEn();
+    return en == null || en.isBlank() ? identityOrigin() : P4kLocalisedText.originOf(name());
+  }
+
+  /**
    * Parses {@link #guid()}.
    *
    * @return the GUID, or {@code null} when absent or not a UUID

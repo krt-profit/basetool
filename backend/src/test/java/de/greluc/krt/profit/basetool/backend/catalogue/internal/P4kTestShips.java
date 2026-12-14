@@ -40,7 +40,7 @@ final class P4kTestShips {
    * @param className the Record name
    * @param name the English name, an unattested text
    * @param playability the playability as the catalogue writes it, or {@code null}
-   * @param variantOf the GUID of its variant group's base, or {@code null}
+   * @param variantOf the GUID of its variant group's base, an unattested link, or {@code null}
    * @return the record, every fact absent
    */
   @NotNull
@@ -59,7 +59,9 @@ final class P4kTestShips {
         null,
         P4kSourced.absent(),
         playability,
-        variantOf == null ? null : variantOf.toString(),
+        variantOf == null
+            ? P4kSourced.absent()
+            : new P4kSourced<>(variantOf.toString(), P4kValueOrigin.ENCRYPTED),
         null,
         null,
         P4kSourced.absent(),

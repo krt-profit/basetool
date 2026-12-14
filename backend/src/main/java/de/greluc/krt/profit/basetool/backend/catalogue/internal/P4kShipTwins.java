@@ -691,7 +691,7 @@ class P4kShipTwins {
     @Nullable
     private P4kShipDto playerBase(@NotNull String key) {
       P4kShipDto record = P4kShipIdentityMoves.sole(byClass.get(key));
-      return record != null && !StringUtils.hasText(record.variantOf()) && isPlayer(record)
+      return record != null && !StringUtils.hasText(record.variantOf().value()) && isPlayer(record)
           ? record
           : null;
     }
@@ -748,7 +748,7 @@ class P4kShipTwins {
      */
     @Nullable
     static UUID groupOf(@NotNull P4kShipDto record) {
-      UUID base = P4kGuids.parse(record.variantOf());
+      UUID base = P4kGuids.parse(record.variantOf().value());
       return base == null ? record.parsedGuid() : base;
     }
   }

@@ -184,7 +184,7 @@ class P4kShipPrecedenceTest {
   @Test
   void anApplyKeepsTheVariantGroupsAndACompleteKindDropsStaleOnes() {
     UUID stale = UUID.randomUUID();
-    variantRepository.save(new ShipTypeP4kVariant(stale, "TEST_Stale_Variant", HORNET_BASE));
+    variantRepository.save(new ShipTypeP4kVariant(stale, "TEST_Stale_Variant", HORNET_BASE, null));
 
     runs.apply(P4kTestCatalogues.fixtureBytes(), false);
     entityManager.flush();
@@ -201,7 +201,8 @@ class P4kShipPrecedenceTest {
   @Test
   void aCompleteKindWithoutAnyVariantKeepsTheStoredVariants() {
     UUID stored = UUID.randomUUID();
-    variantRepository.save(new ShipTypeP4kVariant(stored, "TEST_Stored_Variant", HORNET_BASE));
+    variantRepository.save(
+        new ShipTypeP4kVariant(stored, "TEST_Stored_Variant", HORNET_BASE, null));
     ObjectNode root = P4kTestCatalogues.tree();
     for (var ship : P4kReducedRecords.rows(root, P4kReducedRecords.SHIPS)) {
       ((ObjectNode) ship).remove("variantOf");

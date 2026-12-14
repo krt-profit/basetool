@@ -1,11 +1,12 @@
 # ADR-0446 — The P4K import reads the reduced Basetool catalogue of p4kx 0.5
 
 - **Status:** Accepted — Amendment 1 reads the profile of p4kx 0.5.1 only; Amendment 2 removes
-  the version-2 import
+  the version-2 import; Amendment 3 reads p4kx 0.5.2 or later only
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the import of the reduced catalogue of
   p4kx 0.5.0, with the version-2 import kept working; asked to remove the version-2 import once
-  the reduced catalogue of p4kx 0.5.1 imports without error (Amendment 2)
+  the reduced catalogue of p4kx 0.5.1 imports without error (Amendment 2); asked to adapt the
+  import to p4kx 0.5.2 and chose to refuse the exports of older versions (Amendment 3)
 - **Related:** REQ-P4K-001 · REQ-P4K-002 · REQ-P4K-003 · REQ-P4K-006 · REQ-P4K-030 · REQ-P4K-031 ·
   REQ-P4K-040 · REQ-P4K-082 · REQ-OBS-022 · ADR-0335 · ADR-0342 · ADR-0344
   ([`p4k-catalogue.md`](../specs/p4k-catalogue.md))
@@ -124,3 +125,32 @@ reduced LIVE export yields, recorded in `p4k/catalogue-reduced-live-stats.json`;
 were equal to the version-2 reader's when the parity test last ran. `GameTextClassificationTest`
 reads the game-text fields from the reduced fixtures: a field holds a game text when its value is
 an id of `texts.gameTexts`, the table the reduced schema marks `"x-gameText": true`.
+
+## Amendment 3 (2026-12-14) — the import reads p4kx 0.5.2 or later only
+
+p4kx 0.5.2 keeps `formatVersion` 1 and `schemaVersion` 3 and adds no dataset; it adds values to
+rows the import already reads:
+
+- an ammunition selection of the type `otherMagazineRoute` for the reason `attachmentMagazine`, a
+  weapon that ignores its own magazine and fires the one attached to it, lists its
+  `defaultAttachments` with the ammunition each names, and `defaultAttachmentsComplete`;
+- a `burst` combat base carries the values of a `nominalBullet` one, and a `charge` row links the
+  shot it charges with its damage multiplier at full charge (ADR-0449, Amendment 1);
+- every present starmap placement, shop and cargo fact states its `containsEncryptedSource`
+  (ADR-0448, Amendment 6).
+
+On the LIVE Build 13220821, 25 of the 27 weapons that fire their attached magazine name one
+ammunition through their attachments, the one the version-2 export named. The grapple multitool
+lists no default attachment, and one salvage-repair multitool's two attachments name different
+ammunition; both keep the gap, as do a weapon with conflicting magazine alternatives and one whose
+ammunition is missing.
+
+1. **The gate requires p4kx 0.5.2 or later.** `source.toolVersion` must be a semantic version not
+   older than `0.5.2` (`P4kToolVersion`; a pre-release of 0.5.2 is older); a catalogue of an older
+   p4kx, or one that names no version, is refused as `schema_version`. The scope check of
+   Amendment 1 stays. With no new dataset the version is the only mark of the profile, and an
+   export of 0.5.1 would leave the attachment ammunition and the burst and charge values as gaps.
+2. **A weapon that fires its attached magazine** takes the ammunition its default attachments agree
+   on while their list is complete; a list that is incomplete or empty, or attachments that name
+   different ammunition or none, keep the gap. An ammunition the selection names itself still
+   wins, and the first primary one still counts first.

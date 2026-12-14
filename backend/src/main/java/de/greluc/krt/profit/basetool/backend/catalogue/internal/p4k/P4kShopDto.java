@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
@@ -30,36 +31,40 @@ import org.jetbrains.annotations.Nullable;
 /**
  * A shop of the catalogue, with the fields the import writes or links the shop by. Its identity is
  * {@code key}, so the GUID the shared P4K machinery keys it by is a name-based UUID of the key. Its
- * names are names of containers and entities, no game text.
+ * names are names of containers and entities, no game text. Each stored value keeps its origin
+ * (REQ-P4K-085).
  *
  * @param key the identity: the comma-separated CryGUID chain down to the shop entity
+ * @param keyOrigin the origin of the key
  * @param entityGuid the CryGUID of the shop entity, shared by every placement of a shop module
  * @param system the star system whose registry holds the shop, e.g. {@code stanton}
  * @param entityName the name of the shop entity, e.g. {@code SCShop_CommEx_TDD_NewBabbage}
- * @param registryName the registry's shop name, or {@code null}
- * @param location the location container the starmap link goes by, or {@code null}
- * @param starmapObjectGuid the GUID of the starmap object at the location, or {@code null}
- * @param kind the kind, a closed set read through {@link P4kShopKind}, or {@code null}
- * @param brand the brand folder, or {@code null}
+ * @param registryName the registry's shop name
+ * @param location the location container the starmap link goes by
+ * @param starmapObjectGuid the GUID of the starmap object at the location
+ * @param kind the kind, a closed set read through {@link P4kShopKind}
+ * @param brand the brand folder
  * @param commodityExchange whether the shop is a commodity exchange or terminal
- * @param inventory the stem of the inventory file, {@code null} while the item list is unknown
- * @param itemGuids the item GUIDs of the inventory file, {@code null} exactly when unknown
+ * @param inventory the stem of the inventory file, absent while the item list is unknown
+ * @param itemGuids the item GUIDs of the inventory file, each with the origin of its own cell;
+ *     {@code null} exactly when unknown
  * @param containers the names of the containers from the system root down to the one holding the
  *     shop, or {@code null}
  */
 public record P4kShopDto(
     @Nullable String key,
-    @Nullable String entityGuid,
-    @Nullable String system,
-    @Nullable String entityName,
-    @Nullable String registryName,
-    @Nullable String location,
-    @Nullable String starmapObjectGuid,
-    @Nullable String kind,
-    @Nullable String brand,
-    @Nullable Boolean commodityExchange,
-    @Nullable String inventory,
-    @Nullable List<String> itemGuids,
+    @NotNull P4kValueOrigin keyOrigin,
+    @NotNull P4kSourced<String> entityGuid,
+    @NotNull P4kSourced<String> system,
+    @NotNull P4kSourced<String> entityName,
+    @NotNull P4kSourced<String> registryName,
+    @NotNull P4kSourced<String> location,
+    @NotNull P4kSourced<String> starmapObjectGuid,
+    @NotNull P4kSourced<String> kind,
+    @NotNull P4kSourced<String> brand,
+    @NotNull P4kSourced<Boolean> commodityExchange,
+    @NotNull P4kSourced<String> inventory,
+    @Nullable List<P4kSourced<String>> itemGuids,
     @Nullable List<String> containers)
     implements P4kRecord {
 
@@ -98,7 +103,7 @@ public record P4kShopDto(
   @Override
   @Nullable
   public String className() {
-    return entityName;
+    return entityName.value();
   }
 
   /**
@@ -131,7 +136,8 @@ public record P4kShopDto(
   @Override
   @Nullable
   public String reportName() {
-    return registryName == null || registryName.isBlank() ? entityName : registryName;
+    String registry = registryName.value();
+    return registry == null || registry.isBlank() ? entityName.value() : registry;
   }
 
   /**
@@ -141,7 +147,7 @@ public record P4kShopDto(
    */
   @Nullable
   public UUID parsedEntityGuid() {
-    return P4kGuids.parse(entityGuid);
+    return P4kGuids.parse(entityGuid.value());
   }
 
   /**
