@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -29,4 +30,6 @@ import org.jetbrains.annotations.Nullable;
  * @param timeSeconds the dismantle time in seconds
  */
 public record P4kDismantleProcessDto(
-    @Nullable String guid, @Nullable Double efficiency, @Nullable Integer timeSeconds) {}
+    @Nullable String guid,
+    @NotNull P4kSourced<Double> efficiency,
+    @NotNull P4kSourced<Integer> timeSeconds) {}
