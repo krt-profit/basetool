@@ -118,7 +118,7 @@ class P4kShipReviewActionsTest {
   @Test
   void anExactWikiVariantKeepsItsOwnIdentityAndTheRecordedBaseLink() {
     UUID baseGuid = UUID.randomUUID();
-    var relation = new ShipTypeP4kVariant(incoming, CLASS, baseGuid);
+    var relation = new ShipTypeP4kVariant(incoming, CLASS, baseGuid, null);
     when(variants.findById(incoming)).thenReturn(Optional.of(relation));
     when(ships.findById(ship.getId())).thenReturn(Optional.of(ship));
     ship.setUexVehicleId(null);
@@ -143,7 +143,7 @@ class P4kShipReviewActionsTest {
     when(ships.findByExternalUuid(incoming)).thenReturn(Optional.empty());
     UUID base = UUID.randomUUID();
     when(variants.findById(incoming))
-        .thenReturn(Optional.of(new ShipTypeP4kVariant(incoming, CLASS, base)));
+        .thenReturn(Optional.of(new ShipTypeP4kVariant(incoming, CLASS, base, null)));
     ShipType baseShip = wikiShip(base, "ANVL_Carrack_Base");
     baseShip.setP4kUuid(base);
     when(ships.findByP4kUuid(base)).thenReturn(Optional.of(baseShip));
@@ -167,7 +167,7 @@ class P4kShipReviewActionsTest {
     ship.setP4kUuid(oldGuid);
     ship.setClassName(oldClass);
     when(variants.findAllById(List.of(oldGuid)))
-        .thenReturn(List.of(new ShipTypeP4kVariant(oldGuid, oldClass, incoming)));
+        .thenReturn(List.of(new ShipTypeP4kVariant(oldGuid, oldClass, incoming, null)));
     when(ships.findById(ship.getId())).thenReturn(Optional.of(ship));
     P4kReviewCaseDto review = review(incoming, CLASS);
     P4kReviewCase pending = new P4kReviewCase();

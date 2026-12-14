@@ -126,7 +126,7 @@ final class P4kShipIdentityMoves {
     if (variant == null || ship.isP4kRetired() || !isPlayer(variant)) {
       return null;
     }
-    UUID baseGuid = P4kGuids.parse(variant.variantOf());
+    UUID baseGuid = P4kGuids.parse(variant.variantOf().value());
     if (baseGuid == null || isHeldByAnother(baseGuid, ship, held)) {
       return null;
     }
@@ -210,7 +210,7 @@ final class P4kShipIdentityMoves {
    * @return whether it is a player base
    */
   private static boolean isPlayerBase(@NotNull P4kShipDto record) {
-    return !StringUtils.hasText(record.variantOf())
+    return !StringUtils.hasText(record.variantOf().value())
         && StringUtils.hasText(record.className())
         && isPlayer(record);
   }

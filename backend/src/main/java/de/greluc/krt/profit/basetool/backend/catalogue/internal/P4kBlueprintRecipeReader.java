@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintModifierValu
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto.CostLine;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto.Range;
@@ -150,9 +151,10 @@ final class P4kBlueprintRecipeReader {
   @Nullable
   List<P4kBlueprintRecipe.Return> returns() {
     P4kDismantleProcessDto process = process();
+    Double efficiency = process == null ? null : process.efficiency().value();
     Integer tierIndex = blueprint.dismantle() == null ? null : blueprint.dismantle().tierIndex();
     P4kBlueprintDto.Tier tier = tierIndex == null ? null : tier(tierIndex);
-    if (process == null || process.efficiency() == null || tier == null) {
+    if (efficiency == null || tier == null) {
       return null;
     }
     List<CostLine> leaves = new ArrayList<>();
@@ -174,9 +176,45 @@ final class P4kBlueprintRecipeReader {
               resource,
               material,
               material != null ? material.getName() : links.resourceName(resource),
-              product(leaf.quantityScu(), process.efficiency())));
+              product(leaf.quantityScu(), efficiency)));
     }
     return returns;
+  }
+
+  /**
+   * Returns the origin of {@link #recipe()} (REQ-P4K-085).
+   *
+   * @return the strictest origin of the first tier's cells, {@link P4kValueOrigin#ENCRYPTED}
+   *     without a tier
+   */
+  @NotNull
+  P4kValueOrigin recipeOrigin() {
+    P4kBlueprintDto.Tier tier = tier(0);
+    return tier == null ? P4kValueOrigin.ENCRYPTED : tier.origin();
+  }
+
+  /**
+   * Returns the origin of {@link #returns()} (REQ-P4K-085): the strictest of the dismantle link,
+   * the process's efficiency, the cells of the tier the dismantle names and the excluded resources.
+   *
+   * @return the origin, {@link P4kValueOrigin#ENCRYPTED} without a dismantle, a known process or
+   *     the named tier
+   */
+  @NotNull
+  P4kValueOrigin returnsOrigin() {
+    P4kBlueprintDto.Dismantle link = blueprint.dismantle();
+    P4kDismantleProcessDto process = process();
+    if (link == null || link.tierIndex() == null || process == null) {
+      return P4kValueOrigin.ENCRYPTED;
+    }
+    P4kBlueprintDto.Tier tier = tier(link.tierIndex());
+    if (tier == null) {
+      return P4kValueOrigin.ENCRYPTED;
+    }
+    return link.origin()
+        .and(process.efficiency().origin())
+        .and(tier.origin())
+        .and(crafting.dismantleExclusionOrigin());
   }
 
   /**

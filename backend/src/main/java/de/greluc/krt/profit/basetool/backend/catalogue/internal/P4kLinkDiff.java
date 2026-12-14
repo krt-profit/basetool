@@ -37,8 +37,8 @@ import org.jetbrains.annotations.Unmodifiable;
  */
 record P4kLinkDiff<T>(@NotNull @Unmodifiable Set<T> added, @NotNull @Unmodifiable Set<T> removed) {
 
-  /** The most links one delete statement names. */
-  static final int DELETE_CHUNK = 500;
+  /** The most links one bulk statement names. */
+  static final int CHUNK = 500;
 
   /**
    * Diffs the wanted targets against the stored ones.
@@ -58,16 +58,16 @@ record P4kLinkDiff<T>(@NotNull @Unmodifiable Set<T> added, @NotNull @Unmodifiabl
   }
 
   /**
-   * Deletes links in bulk statements of at most {@value #DELETE_CHUNK} links each, after every
+   * Runs a bulk statement over links in chunks of at most {@value #CHUNK} links each, after every
    * owner was diffed.
    *
-   * @param links the links to delete
-   * @param delete deletes one chunk in one statement
+   * @param links the links the statement names
+   * @param statement deletes or updates one chunk in one statement
    * @param <L> the link type
    */
-  static <L> void deleteInChunks(@NotNull List<L> links, @NotNull Consumer<List<L>> delete) {
-    for (int from = 0; from < links.size(); from += DELETE_CHUNK) {
-      delete.accept(links.subList(from, Math.min(links.size(), from + DELETE_CHUNK)));
+  static <L> void inChunks(@NotNull List<L> links, @NotNull Consumer<List<L>> statement) {
+    for (int from = 0; from < links.size(); from += CHUNK) {
+      statement.accept(links.subList(from, Math.min(links.size(), from + CHUNK)));
     }
   }
 }

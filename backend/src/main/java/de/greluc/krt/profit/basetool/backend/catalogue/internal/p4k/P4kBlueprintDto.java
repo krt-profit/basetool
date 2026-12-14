@@ -19,7 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -28,30 +30,32 @@ import org.jetbrains.annotations.Nullable;
  * @param guid the Record GUID
  * @param className the Record name
  * @param recordPath the record path without {@code .xml}
+ * @param identityOrigin the origin of the GUID, the class name and the record path (REQ-P4K-085)
  * @param key the blueprint key, e.g. {@code BP_CRAFT_cds_armor_heavy_arms_01_01_01}
  * @param name the localised name, almost always a placeholder; a blueprint is named through its
  *     produced item
- * @param categoryGuid the GUID of the {@code blueprintCategories} entry, or {@code null}
- * @param producedItemGuid the GUID of the item the blueprint produces, or {@code null}
- * @param craftTimeSeconds the craft time of the first tier in seconds, or {@code null}
+ * @param categoryGuid the GUID of the {@code blueprintCategories} entry
+ * @param producedItemGuid the GUID of the item the blueprint produces
+ * @param craftTimeSeconds the craft time of the first tier in seconds
  * @param ingredients the cost lines of the first tier, flattened; {@code null} when the file has
  *     none
  * @param tiers every tier in stored order; {@code null} when the file has none
- * @param defaultAvailable whether a player has the blueprint by default, or {@code null}
+ * @param defaultAvailable whether a player has the blueprint by default
  * @param dismantle the dismantle process and the tier the produced item returns, or {@code null}
  */
 public record P4kBlueprintDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
+    @NotNull P4kValueOrigin identityOrigin,
     @Nullable String key,
     @Nullable P4kLocalisedText name,
-    @Nullable String categoryGuid,
-    @Nullable String producedItemGuid,
-    @Nullable Integer craftTimeSeconds,
+    @NotNull P4kSourced<String> categoryGuid,
+    @NotNull P4kSourced<String> producedItemGuid,
+    @NotNull P4kSourced<Integer> craftTimeSeconds,
     @Nullable List<Ingredient> ingredients,
     @Nullable List<Tier> tiers,
-    @Nullable Boolean defaultAvailable,
+    @NotNull P4kSourced<Boolean> defaultAvailable,
     @Nullable Dismantle dismantle)
     implements P4kRecord {
 
@@ -66,14 +70,16 @@ public record P4kBlueprintDto(
   /**
    * One {@code CraftingBlueprintTier}.
    *
-   * @param craftTimeSeconds the tier's craft time in whole seconds, or {@code null}
+   * @param craftTimeSeconds the tier's craft time in whole seconds
    * @param mandatory the mandatory cost, or {@code null}
    * @param optional the optional costs in stored order, or {@code null}
+   * @param origin the strictest origin of every sourced cell of the tier (REQ-P4K-085)
    */
   public record Tier(
-      @Nullable Integer craftTimeSeconds,
+      @NotNull P4kSourced<Integer> craftTimeSeconds,
       @Nullable CostLine mandatory,
-      @Nullable List<CostLine> optional) {}
+      @Nullable List<CostLine> optional,
+      @NotNull P4kValueOrigin origin) {}
 
   /**
    * One cost line of a tier: a selection, a resource line or an item line.
@@ -132,6 +138,8 @@ public record P4kBlueprintDto(
    *
    * @param processGuid the {@code dismantleProcesses} GUID
    * @param tierIndex the index into {@code tiers} of the tier the produced item returns
+   * @param origin the origin of the link (REQ-P4K-085)
    */
-  public record Dismantle(@Nullable String processGuid, @Nullable Integer tierIndex) {}
+  public record Dismantle(
+      @Nullable String processGuid, @Nullable Integer tierIndex, @NotNull P4kValueOrigin origin) {}
 }
