@@ -27,6 +27,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ReducedMotion;
 import java.nio.file.Path;
+import java.util.UUID;
 import org.assertj.core.data.Offset;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterAll;
@@ -37,9 +38,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * Verifies that what an ordinary page brings into view lands clear of the site header and of the
- * fixed footer or the phone's tab bar (REQ-UI-041): a control scrolled into view or focused, and
- * the section an in-page link jumps to.
+ * Verifies that what an ordinary page brings into view lands clear of the site header, of the fixed
+ * footer or the phone's tab bar and of a sticky save bar (REQ-UI-041): a control scrolled into view
+ * or focused, and the section an in-page link jumps to.
  */
 @Tag("e2e")
 class SiteChromeScrollPaddingE2eTest {
@@ -55,6 +56,12 @@ class SiteChromeScrollPaddingE2eTest {
    * by its border box. WebKit reveals a focused text field by its inner text box instead.
    */
   private static final String PROFILE_CONTROL = "#shareBlueprintsGlobally";
+
+  /** The profile field whose edit shows the save bar. */
+  private static final String PROFILE_DESCRIPTION = "#description";
+
+  /** The test id of the profile's sticky save bar, shown while a section has unsaved edits. */
+  private static final String PROFILE_SAVE_BAR = "profile-save-bar";
 
   /**
    * How far a jump target's top lies from where it should land: the header's lower edge plus the
@@ -116,6 +123,34 @@ class SiteChromeScrollPaddingE2eTest {
             .isEmpty();
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "site-chrome-control-" + width + "x" + height);
+        throw failure;
+      }
+    }
+  }
+
+  /**
+   * Edits the profile so its sticky save bar shows, then brings the same control into view as
+   * above; neither of its edges may belong to the save bar either.
+   *
+   * @param width the viewport width in CSS pixels
+   * @param height the viewport height in CSS pixels
+   * @param touch whether the context reports a touch screen
+   */
+  @ParameterizedTest(name = "{0}x{1}")
+  @CsvSource({"1280, 720, false", "375, 812, true"})
+  void aControlBroughtIntoViewIsClearOfTheStickySaveBar(int width, int height, boolean touch) {
+    try (BrowserContext context = newContext(width, height, touch)) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, STACK.baseUrl() + "/profile");
+        page.waitForLoadState();
+        page.locator(PROFILE_DESCRIPTION).fill("Scroll padding " + UUID.randomUUID());
+        page.getByTestId(PROFILE_SAVE_BAR).waitFor();
+        assertThat(ScrollClearance.coveredAfterEachMove(page, page.locator(PROFILE_CONTROL)))
+            .as("covered at %dx%d with the save bar showing", width, height)
+            .isEmpty();
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "site-chrome-save-bar-" + width + "x" + height);
         throw failure;
       }
     }
