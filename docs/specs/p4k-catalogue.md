@@ -30,7 +30,8 @@ The decisions come from the wayfinder map #2884 and its tickets (#2885–#2897, 
 > REQ-P4K-028 (#3038), REQ-P4K-029 (#3039), REQ-P4K-030 (#3040), REQ-P4K-031 and REQ-P4K-032
 > (#3042), REQ-P4K-033 (#3041), REQ-P4K-034…038 (#3044), REQ-P4K-039 (#3043), REQ-P4K-040 and
 > REQ-P4K-041 (#3045), REQ-P4K-042…044 (#3046), REQ-P4K-046 (#3032), REQ-P4K-047 (#3034) and
-> REQ-P4K-048 (ADR-0373) and REQ-P4K-091…095 (#3092, ADR-0454). The
+> REQ-P4K-048 (ADR-0373), REQ-P4K-091…095 (#3092, ADR-0454) and REQ-P4K-096…099 (#3108,
+> ADR-0456). The
 > import is `P4kImportService`, which hands the kinds to `P4kReconcilers` in dependency order, with one reconciler per kind (`P4kManufacturerReconciler`,
 > `P4kItemReconciler`, `P4kShipReconciler`, `P4kResourceGroupReconciler`, `P4kCommodityReconciler`,
 > `P4kBlueprintCategoryReconciler`, `P4kBlueprintReconciler`) sharing `P4kRowMatcher`, then
@@ -899,7 +900,10 @@ assign) is neither counted nor logged again, so the report and the open list agr
 - a starmap object an offered storage place sits on whose player storage the game no longer
   offers (REQ-P4K-088), which an APPLY settles itself; its hide hides the places, not the object;
 - a correction whose value the export now carries, whose raw value changed or whose path reaches
-  nothing (REQ-P4K-094), resolved as keep or lift (REQ-P4K-095).
+  nothing (REQ-P4K-094), resolved as keep or lift (REQ-P4K-095);
+- a curator's correction whose value differs from scmdb's on the same address, resolved as keep or
+  lift; an scmdb entry that maps onto nothing, or a disabled scmdb address whose value scmdb
+  changed, resolved as keep only (REQ-P4K-098, REQ-P4K-099).
 
 An admin resolves a case as **keep** or **hide**. Hide works like the P4K stamp (REQ-P4K-013): the
 row leaves the pickers and its references stay. A hide is an admin decision a later match never
@@ -3757,8 +3761,10 @@ A curator resolves a correction's case as **keep** or **lift**. Keep leaves the 
 for a changed raw value it takes the raw value the last run saw as the one the correction stands
 against. Lift lifts the correction, as the API's lift does, and is the audit event
 `CATALOGUE_P4K_REVIEW_LIFTED` (with `correctionId`) beside `CATALOGUE_CORRECTION_LIFTED`. A
-correction's case is never hidden or assigned, and no other case is lifted (`400`). The review
-page offers lift on a correction's case and labels the three reasons and the `CORRECTED` change.
+correction's case is never hidden or assigned, and no other case is lifted (`400`); of the scmdb
+cases only `SCMDB_CURATOR_DIFFERS` names a curator's correction and takes lift (REQ-P4K-098). The
+review page offers lift on a correction's case that takes it and labels the reasons and the
+`CORRECTED` change.
 
 **Acceptance**
 
@@ -3771,6 +3777,141 @@ page offers lift on a correction's case and labels the three reasons and the `CO
 `p4k-review.js` · **ADR:**
 [ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
 
+### REQ-P4K-096 — scmdb's correction list is a source of corrections
+
+scmdb publishes known errors in CIG's game data per build in the public repository
+`KrovaxCode/SCMDB_DATA`; the owner holds scmdb's consent to import, apply and pass them on. The
+backend reads `data/latest.json` and the list `data/cig_data_issues-<version>.json` from
+`raw.githubusercontent.com` only (`ScmdbDataClient`): fixed host, repository and path, no
+redirect, at most 4 MiB per file, the product User-Agent. It takes the LIVE channel only, and
+only when the index names that file for that version; a version is
+`<major>.<minor>[.<patch>[.<n>]]-<channel>.<change number>`. A list's sections are
+`blueprintRecords`, `blueprintPools`, `entities` and `contracts`, at most 5000 entries each; a
+key starting with `_` is prose and no entry. A transport, status, size or decode failure is
+`basetool_external_fetch_errors_total{source="scmdb",reason="fetch"}` and the read's outcome
+`FAILED`.
+
+**Acceptance**
+
+- [x] The index and the list are read from the fixed address with the User-Agent; an index that
+  names another file, another channel or a malformed version yields no list.
+- [x] A failed or oversized read counts one fetch error; a list that is not an object of objects,
+  or a section past its limit, does not decode.
+
+**Enforced by:** `ScmdbDataClientTest`, `ScmdbVersionTest`, `ScmdbIssuesTest` · **Code:**
+`ScmdbDataClient`, `ScmdbVersion`, `ScmdbIssues`, `ExternalUserAgent` · **ADR:**
+[ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
+#3108, #3106
+
+### REQ-P4K-097 — the list is read for the imported build and the last one stays in force
+
+Before every APPLY the job reads scmdb's list for the build it imports, matched by the P4 change
+number of the catalogue's `source.build`, inside the APPLY's lock and outside its transaction
+(`ScmdbSync`, `ScheduledJob` `scmdb_sync`); `krt.scmdb.read-before-apply` switches that read off.
+A curator reads it again for the last applied build (`POST
+/api/v1/catalog/admin/import/p4k/scmdb/read`, `CATALOGUE_CORRECT`, `400` without an applied run,
+`409` while an import or a sync runs). A read never fails the APPLY.
+
+The state (`p4k_scmdb_state`, one row for LIVE) keeps the list in force whole with its version,
+change number, read time and entries per section, and the last read: the build it looked for,
+when, its outcome (`READ`, `UNCHANGED`, `NO_FILE_FOR_BUILD`, `FAILED`), the last read that
+reached scmdb and decoded, and since when the list in force is not the build's. A list equal to
+the one in force is `UNCHANGED`. Without a list for the build, or on a failure, the list in force
+stays; no review case opens. Each read is the audit event `CATALOGUE_SCMDB_READ` with its outcome,
+the two change numbers and the entries per section. The state is `ScmdbBusinessGauges`
+(REQ-OBS-022). `P4kScmdbSetMismatch` fires when the list in force has not been the build's for
+more than seven days, and `P4kScmdbReadFailed` when a read broke off before it stored its outcome.
+
+**Acceptance**
+
+- [x] A list for the build replaces the one in force; the same list again is `UNCHANGED`.
+- [x] Without a list for the build, or on a failure, the list in force stays and the mismatch
+  time is set once and kept; the first read that finds the build's list clears it.
+- [x] The curator's read needs `CATALOGUE_CORRECT`; it is `400` without an applied run and `409`
+  while the lock is held.
+
+**Enforced by:** `ScmdbSyncTest`, `ScmdbStateTest`, `ScmdbBusinessGaugesTest`,
+`AdminP4kScmdbControllerMvcTest`, `P4kImportJobRunnerTest`, `p4k_scmdb_alerts_test.yml` · **Code:** `ScmdbSync`,
+`ScmdbState`, `P4kImportJobRunner`, `ScmdbBusinessGauges` (V504) · **ADR:**
+[ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
+#3108
+
+### REQ-P4K-098 — an APPLY follows the list onto the parsed export
+
+In the APPLY's transaction, before the overlay (REQ-P4K-092), `ScmdbCorrections` maps each entry
+of the list in force onto a correction address of the parsed record (`ScmdbMapper`) and brings
+the `SCMDB` corrections in line: it makes one where none is live, changes the value or the note of
+a live one, and lifts a live one the list no longer names on a record the export lists. An entry
+whose value the export already carries makes none. Each write is a `CATALOGUE_CORRECTION_*` event
+with `source=SCMDB` (REQ-P4K-093) and no actor. The note becomes the English reason on one line of
+at most 2000 characters and replaces the earlier note without a reason history.
+
+| Section | Entry | Address |
+| --- | --- | --- |
+| `entities` | `attachType` (`cgItemType` alongside it is ignored) | the item's `type` |
+| `entities` | `manufacturer` | the item's `manufacturerGuid`: the one manufacturer whose English name or code is that text, case ignored |
+| `blueprintRecords` | `kind: label`, `name` | the blueprint's `name.en` |
+| `blueprintRecords` | `kind: entity`, `entityClass` | the blueprint's `producedItemGuid` |
+| `blueprintRecords` | `slot`, `propertyKey`, `modifierAtStart` / `modifierAtEnd` | `atStart` / `atEnd` of the one range of the one modifier whose property class is `GPP_<propertyKey>` under the cost line whose slot is `slot`, case ignored, in any tier |
+
+An entry maps whole or not at all. An entry about an exported record that maps onto nothing opens
+a review case `SCMDB_ENTRY_UNMAPPED`; an entry whose record the export does not list rests, like a
+correction (REQ-P4K-094). `blueprintPools` and `contracts` entries are stored and counted only.
+On the same address a curator's correction wins (REQ-P4K-092); when the two values differ, a case
+`SCMDB_CURATOR_DIFFERS` about the curator's correction opens. Both cases settle like the other
+correction cases (REQ-P4K-094). V504 adds the three reasons to `p4k_review_case`.
+
+**Acceptance**
+
+- [x] A list for the imported build makes corrections that win on the next APPLY; a changed entry
+  changes its correction and a removed one lifts it.
+- [x] A curator's correction beats scmdb's; a differing pair opens one case about it.
+- [x] An entry that maps onto nothing opens a case; an entry about a record the export does not
+  list makes nothing and lifts nothing.
+
+**Enforced by:** `ScmdbMapperTest`, `ScmdbModifierSearchTest`, `ScmdbApplyIntegrationTest` ·
+**Code:** `ScmdbCorrections`, `ScmdbMapper`, `ScmdbModifierSearch`, `P4kCorrectionOverlay`,
+`P4kImportService` (V504) · **ADR:**
+[ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
+#3108
+
+### REQ-P4K-099 — a curator disables one scmdb correction and enables it again
+
+`/api/v1/catalog/admin/import/p4k/scmdb` shows the state of REQ-P4K-097, the live scmdb
+corrections and the disabled addresses; a curator (`CATALOGUE_CORRECT`) disables a live scmdb
+correction (`POST /disables`, `201`) with its version and a reason of one line and at most 300
+characters, and enables a disabled address again (`DELETE /disables/{id}?version=`, `204`). A
+disable (`p4k_scmdb_disable`) is keyed by the correction's address, keeps the value scmdb named,
+lifts the correction at once (`CATALOGUE_CORRECTION_LIFTED`) and keeps every later APPLY from
+making a correction there; when scmdb later names another value there, a case
+`SCMDB_DISABLED_CHANGED` opens. Enabling deletes the disable, and the next APPLY makes the
+correction again. The events are `CATALOGUE_SCMDB_DISABLED` and `CATALOGUE_SCMDB_ENABLED` with the
+address and the reason's length, never the reason. A curator's correction, a lifted correction, a
+second disable of an address and a blank or multi-line reason are refused (`400` / `409`); a stale
+version is `409`; both writes take the `SyncCoordinator` lock without waiting (`409` while an
+import or a sync runs).
+
+The reason is a curator's free text: the Personensuche searches it and an erasure reviews it by
+hand; the disable records no actor. A case `SCMDB_ENTRY_UNMAPPED` or `SCMDB_DISABLED_CHANGED` is
+resolved as keep only; a case `SCMDB_CURATOR_DIFFERS` as keep or lift, which lifts the curator's
+correction (REQ-P4K-095). The P4K import page shows the state, reads the list again, and disables
+and enables in place; a read, a disable, an enable and an APPLY announce the section `scmdb` of the
+room `catalogue-admin` after the commit (REQ-FE-015), so a peer's page follows without a reload.
+
+**Acceptance**
+
+- [x] A disabled address stays without a correction across APPLYs and builds until it is enabled;
+  a changed scmdb value there opens a case.
+- [x] Disable and enable write their events without the reason; a stale version is `409`.
+- [x] A member without `CATALOGUE_CORRECT` gets `403` on every route.
+
+**Enforced by:** `AdminP4kScmdbControllerMvcTest`, `ScmdbApplyIntegrationTest`,
+`AuthorizationMatrixTest`, `CatalogueAdminLiveSyncTest`, `AdminP4kScmdbRelayControllerMvcTest`,
+`frontend/scripts/catalogue-admin.test.mjs` · **Code:**
+`AdminP4kScmdbController`, `ScmdbService`, `ScmdbDisable`, `p4k-scmdb.js` (V504) · **ADR:**
+[ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
+#3108
+
 ## Out of scope
 
 - **Media** (3D models, icons, textures, UI renders; #2826): the import reads and stores no media
@@ -3778,7 +3919,11 @@ page offers lift on a correction's case and labels the three reasons and the `CO
 - **PTU preview:** no catalogue of `PTU`, `EPTU`, `TECH-PREVIEW` or `HOTFIX` is read in any form.
 - **Further catalogue kinds without a consumer** (contracts, missions, reputation, loot, mining,
   crafters, blueprint pools, quality distributions and quantizations, mineable elements, refining
-  processes, item recovery): ignored by the import.
+  processes, item recovery): ignored by the import. scmdb's pool and contract entries are therefore
+  stored and counted, not applied (REQ-P4K-098).
+- **scmdb's PTU lists and its attribution on the member route:** only the LIVE list is read
+  (REQ-P4K-096); the member route names scmdb as a correction's source once it shows corrections
+  (#3100).
 - **Item stats beyond blueprints:** only the stat base values blueprints need are imported
   (REQ-P4K-030).
 - **Trade-route calculation and the starmap view** (#2824, #2827, #2828): this spec supplies their

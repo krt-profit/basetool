@@ -128,9 +128,9 @@ public final class CatalogueMetricNames {
 
   /**
    * Counter {@code basetool_external_fetch_errors_total} — tags {@code source} ({@link #SOURCE_UEX}
-   * / {@link #SOURCE_SCWIKI} / {@link #SOURCE_RSI}) and {@code reason} ({@link #REASON_FETCH} /
-   * {@link #REASON_CENSUS} / {@link #REASON_RESHAPED}). Incremented for upstream fetch/parse
-   * errors, incomplete page walks and reshaped articles (REQ-OBS-011).
+   * / {@link #SOURCE_SCWIKI} / {@link #SOURCE_RSI} / {@link #SOURCE_SCMDB}) and {@code reason}
+   * ({@link #REASON_FETCH} / {@link #REASON_CENSUS} / {@link #REASON_RESHAPED}). Incremented for
+   * upstream fetch/parse errors, incomplete page walks and reshaped articles (REQ-OBS-011).
    */
   public static final String EXTERNAL_FETCH_ERRORS = "basetool.external.fetch.errors";
 
@@ -230,6 +230,9 @@ public final class CatalogueMetricNames {
   /** {@code source} value for the RSI loaner article client ({@link #EXTERNAL_FETCH_ERRORS}). */
   public static final String SOURCE_RSI = "rsi";
 
+  /** {@code source} value for the scmdb correction client ({@link #EXTERNAL_FETCH_ERRORS}). */
+  public static final String SOURCE_SCMDB = "scmdb";
+
   /** Counter of durable catalogue attempts, tagged by source, aggregate and status. */
   public static final String CATALOGUE_ATTEMPTS = "basetool.catalogue.attempts";
 
@@ -306,6 +309,35 @@ public final class CatalogueMetricNames {
    * values per source, {@code CURATOR} or {@code SCMDB} (REQ-OBS-022, REQ-P4K-091).
    */
   public static final String P4K_CORRECTIONS_LIVE = "basetool.p4k.corrections.live";
+
+  /**
+   * Gauge {@code basetool_p4k_scmdb_last_success_timestamp_seconds}: when the scmdb set was last
+   * read completely, 0 before the first read (REQ-OBS-022, REQ-P4K-097).
+   */
+  public static final String P4K_SCMDB_LAST_SUCCESS =
+      "basetool.p4k.scmdb.last.success.timestamp.seconds";
+
+  /**
+   * Gauge {@code basetool_p4k_scmdb_mismatch_since_timestamp_seconds}: since when the applied scmdb
+   * set is not the one of the LIVE build, 0 while it is (REQ-OBS-022, REQ-P4K-097).
+   */
+  public static final String P4K_SCMDB_MISMATCH_SINCE =
+      "basetool.p4k.scmdb.mismatch.since.timestamp.seconds";
+
+  /**
+   * Gauge {@code basetool_p4k_scmdb_entries} — tag {@code section}: the entries of the applied
+   * scmdb set per section (REQ-OBS-022, REQ-P4K-097).
+   */
+  public static final String P4K_SCMDB_ENTRIES = "basetool.p4k.scmdb.entries";
+
+  /**
+   * Gauge {@code basetool_p4k_scmdb_disabled}: the scmdb addresses a curator disabled (REQ-OBS-022,
+   * REQ-P4K-099).
+   */
+  public static final String P4K_SCMDB_DISABLED = "basetool.p4k.scmdb.disabled";
+
+  /** Tag naming an scmdb section on {@link #P4K_SCMDB_ENTRIES}. */
+  public static final String TAG_SECTION = "section";
 
   private CatalogueMetricNames() {}
 }

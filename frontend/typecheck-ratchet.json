@@ -66,6 +66,7 @@
       "catalogue/p4k-review-batch.js",
       "catalogue/p4k-review-detail.js",
       "catalogue/p4k-review.js",
+      "catalogue/p4k-scmdb.js",
       "catalogue/ship-data.js",
       "catalogue/shops.js",
       "catalogue/starmap-common.js",

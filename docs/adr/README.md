@@ -522,3 +522,4 @@ either end.
 | [0453](0453-catalogue-upkeep-is-a-permission-the-catalogue-curator-role-carries.md) | Catalogue upkeep is a permission the Catalogue Curator role carries | Accepted |
 | [0454](0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) | P4K corrections are an overlay on the parsed export | Accepted |
 | [0455](0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md) | Member reputation is its own module, keyed by faction and scope | Accepted |
+| [0456](0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) | scmdb corrections are read per build and followed at APPLY | Accepted |

@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
-import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRun;
@@ -155,8 +154,8 @@ public class P4kCorrectionService {
     correction.setListIndex(request.listIndex());
     correction.setSource(P4kCorrectionSource.CURATOR);
     correction.setCorrectedValue(corrected);
-    correction.setReasonDe(oneLine(request.reasonDe()));
-    correction.setReasonEn(oneLine(request.reasonEn()));
+    correction.setReasonDe(P4kCorrectionReasons.oneLine(request.reasonDe()));
+    correction.setReasonEn(P4kCorrectionReasons.oneLine(request.reasonEn()));
     correction.setEvidenceUrl(evidence(request.evidenceUrl()));
     correction.setCreatedBy(curatorId);
     correction.setMadeAgainstRunId(
@@ -165,9 +164,9 @@ public class P4kCorrectionService {
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_CORRECTION_CREATED,
         saved.getId(),
-        subject(saved),
+        P4kCorrectionAudit.subject(saved),
         null,
-        details(saved));
+        P4kCorrectionAudit.details(saved));
     return P4kCorrectionDto.of(saved);
   }
 
@@ -211,8 +210,8 @@ public class P4kCorrectionService {
             correction.path(),
             correction.getListIndex(),
             request.correctedValue());
-    final String reasonDe = oneLine(request.reasonDe());
-    final String reasonEn = oneLine(request.reasonEn());
+    final String reasonDe = P4kCorrectionReasons.oneLine(request.reasonDe());
+    final String reasonEn = P4kCorrectionReasons.oneLine(request.reasonEn());
     final String evidenceUrl = evidence(request.evidenceUrl());
     List<String> changed = new ArrayList<>();
     if (!corrected.equals(correction.getCorrectedValue())) {
@@ -249,9 +248,9 @@ public class P4kCorrectionService {
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_CORRECTION_CHANGED,
         saved.getId(),
-        subject(saved),
+        P4kCorrectionAudit.subject(saved),
         null,
-        details(saved).with("changed", String.join(",", changed)));
+        P4kCorrectionAudit.details(saved).with("changed", String.join(",", changed)));
     return P4kCorrectionDto.of(saved);
   }
 
@@ -344,9 +343,9 @@ public class P4kCorrectionService {
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_CORRECTION_LIFTED,
         correction.getId(),
-        subject(correction),
+        P4kCorrectionAudit.subject(correction),
         null,
-        details(correction));
+        P4kCorrectionAudit.details(correction));
   }
 
   /**
@@ -442,21 +441,6 @@ public class P4kCorrectionService {
   }
 
   /**
-   * Trims a reason and refuses one that spans lines.
-   *
-   * @param reason the reason
-   * @return the trimmed reason
-   */
-  @NotNull
-  private static String oneLine(@NotNull String reason) {
-    String trimmed = reason.strip();
-    if (trimmed.isEmpty() || trimmed.lines().count() > 1) {
-      throw new BadRequestException("A reason is one sentence on one line.");
-    }
-    return trimmed;
-  }
-
-  /**
    * Checks an evidence link.
    *
    * @param url the link, or {@code null}
@@ -479,44 +463,5 @@ public class P4kCorrectionService {
       throw new BadRequestException("The evidence is no http(s) link.");
     }
     return trimmed;
-  }
-
-  /**
-   * Labels a correction in the audit trail: its record and field, never a reason.
-   *
-   * @param correction the correction
-   * @return the label
-   */
-  @NotNull
-  private static String subject(@NotNull P4kCorrection correction) {
-    return correction.getRecordGuid() + " " + P4kCorrectionOverlay.field(correction);
-  }
-
-  /**
-   * The audit details of a correction: its address, source and the reasons' lengths, never their
-   * text.
-   *
-   * @param correction the correction
-   * @return the details
-   */
-  @NotNull
-  private static AuditDetails details(@NotNull P4kCorrection correction) {
-    return AuditDetails.of("kind", correction.getKind().name())
-        .with("fieldPath", correction.getFieldPath())
-        .with("listIndex", correction.getListIndex())
-        .with("source", correction.getSource().name())
-        .with("reasonDeLength", length(correction.getReasonDe()))
-        .with("reasonEnLength", length(correction.getReasonEn()))
-        .with("evidence", correction.getEvidenceUrl() != null);
-  }
-
-  /**
-   * Counts a reason's characters.
-   *
-   * @param reason the reason, or {@code null}
-   * @return its length, 0 for none
-   */
-  private static int length(@Nullable String reason) {
-    return reason == null ? 0 : reason.length();
   }
 }

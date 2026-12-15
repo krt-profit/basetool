@@ -24,6 +24,7 @@ CATALOGUE_CORRECTION|p4k_correction_reason_history|reason_en|null|Vor ZzzMention
 CATALOGUE_CORRECTION|p4k_correction|evidence_url|null|Vor ZzzMentionZzz nach
 CATALOGUE_CORRECTION|p4k_correction|reason_de|null|Vor ZzzMentionZzz nach
 CATALOGUE_CORRECTION|p4k_correction|reason_en|null|Vor ZzzMentionZzz nach
+CATALOGUE_CORRECTION|p4k_scmdb_disable|reason|null|Vor ZzzMentionZzz nach
 CONNECTED_APPS|exchange_installation|label|null|Vor ZzzMentionZzz nach
 CONNECTED_APPS|exchange_journal|after_state|null|Vor ZzzMentionZzz nach
 CONNECTED_APPS|exchange_journal|before_state|null|Vor ZzzMentionZzz nach

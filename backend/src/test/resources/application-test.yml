@@ -42,6 +42,8 @@ krt:
     commodity-sync-enabled: false
   loaner-matrix:
     scheduler-enabled: false
+  scmdb:
+    read-before-apply: false
 
 app:
   bootstrap:
