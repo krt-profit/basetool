@@ -57,6 +57,7 @@ public final class ApiDomains {
           Map.entry("AdminP4kImportController", "catalogue"),
           Map.entry("AdminP4kImportReportController", "catalogue"),
           Map.entry("AdminP4kReviewWorkspaceController", "catalogue"),
+          Map.entry("AdminP4kScmdbController", "catalogue"),
           Map.entry("AdminPatchChangeController", "patchchange"),
           Map.entry("HomeLocationController", "patchchange"),
           Map.entry("AdminStarmapController", "catalogue"),

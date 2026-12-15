@@ -93,6 +93,15 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
   List<P4kCorrection> findBySourceAndLiftedAtIsNull(P4kCorrectionSource source);
 
   /**
+   * Reads the live corrections of one source, oldest first (REQ-P4K-099).
+   *
+   * @param source the source
+   * @return the live corrections of that source
+   */
+  List<P4kCorrection> findBySourceAndLiftedAtIsNullOrderByCreatedAtAscIdAsc(
+      P4kCorrectionSource source);
+
+  /**
    * Counts the live corrections of one source (REQ-OBS-022).
    *
    * @param source the source

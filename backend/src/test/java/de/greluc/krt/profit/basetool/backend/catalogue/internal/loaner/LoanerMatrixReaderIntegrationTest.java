@@ -33,6 +33,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRunRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalUserAgent;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncReportService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunStatus;
@@ -109,7 +110,8 @@ class LoanerMatrixReaderIntegrationTest {
             new LoanerMatrixProperties(
                 "360003093114", Duration.ofDays(7), Duration.ofHours(12), true),
             meterRegistry,
-            new StaticListableBeanFactory().getBeanProvider(BuildProperties.class));
+            new ExternalUserAgent(
+                new StaticListableBeanFactory().getBeanProvider(BuildProperties.class)));
     client.initClient();
     reader =
         new LoanerMatrixReader(
