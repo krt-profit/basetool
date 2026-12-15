@@ -45,6 +45,7 @@ services:
       KRT_UEX_SCHEDULER_ENABLED: "false"
       KRT_SCWIKI_SCHEDULER_ENABLED: "false"
       KRT_LOANER_MATRIX_SCHEDULER_ENABLED: "false"
+      KRT_SCMDB_READ_BEFORE_APPLY: "false"
     extra_hosts: !override []
 
   backend-migrate-dev:

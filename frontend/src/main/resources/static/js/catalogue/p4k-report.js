@@ -10,6 +10,7 @@ import {
 import { byId as $, dictionaryLabels, jsonReader } from '/js/catalogue/catalogue-link-admin.js';
 import { formatDate, formatTimestamp } from '/js/catalogue/catalogue-time.js';
 import { createReviewWorkspace } from '/js/catalogue/p4k-review.js';
+import { createScmdbPanel } from '/js/catalogue/p4k-scmdb.js';
 
 /** @typedef {ApiDto<'P4kImportRunDto'>} P4kRun */
 /** @typedef {NonNullable<P4kRun['pledges']>} P4kPledges */
@@ -77,12 +78,17 @@ const t = dictionaryLabels(() => window.krtP4kImportI18n, 'krtP4kImportI18n');
  * The page's room in the admin catalogue live sync (REQ-FE-015): a peer admin's review resolution
  * announces `review`, which reloads the cases, and an APPLY announces `runs` as well, which reloads
  * the run history, the import-due banner and the options the cases offer, since an APPLY can create
- * resource groups and materials.
+ * resource groups and materials. A peer's scmdb read, disable or enable announces `scmdb`, and an
+ * APPLY reads scmdb first, so both reload the scmdb panel.
  */
 const sections = krtPageSections.create({
     topicClass: 'CATALOGUE_ADMIN',
     topic: 'catalogue-admin',
-    sections: { runs: { container: '#krt-p4k-runs' }, review: { container: '#krt-p4k-cases' } },
+    sections: {
+        runs: { container: '#krt-p4k-runs' },
+        review: { container: '#krt-p4k-cases' },
+        scmdb: { container: '#krt-p4k-scmdb' },
+    },
     receiver: {
         coalesceMs: 1500,
         refresh(/** @type {string[]} */ keys) {
@@ -92,6 +98,9 @@ const sections = krtPageSections.create({
                 reviewWorkspace.refresh(true);
             } else if (keys.includes('review')) {
                 reviewWorkspace.refresh();
+            }
+            if (keys.includes('runs') || keys.includes('scmdb')) {
+                scmdbPanel.refresh();
             }
         },
     },
@@ -121,6 +130,8 @@ const reviewWorkspace = createReviewWorkspace({
         .filter((key) => key.startsWith('reason.'))
         .map((key) => key.slice('reason.'.length)),
 });
+
+const scmdbPanel = createScmdbPanel({ pageUrl, readJson, t, sections });
 
 /**
  * Summarises one run's counts across the kinds.
@@ -407,16 +418,19 @@ function init() {
     }
     loadRuns(0);
     reviewWorkspace.init();
+    scmdbPanel.init();
     refreshDueBanner();
 }
 
 /**
- * Reloads the run list, the review list and the due banner after an APPLY finished.
+ * Reloads the run list, the review list, the scmdb panel and the due banner after an APPLY
+ * finished.
  */
 export function refreshAfterApply() {
     refreshDueBanner();
     loadRuns(runsPage);
     reviewWorkspace.refresh(true);
+    scmdbPanel.refresh();
     if (reportTarget) loadReport(reportPage);
 }
 

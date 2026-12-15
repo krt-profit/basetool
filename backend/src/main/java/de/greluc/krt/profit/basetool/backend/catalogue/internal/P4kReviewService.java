@@ -226,10 +226,12 @@ public class P4kReviewService {
     }
     boolean correctionCase = reviewCase.getReason().isCorrection();
     if (correctionCase
-        ? resolution != P4kReviewResolution.KEEP && resolution != P4kReviewResolution.LIFT
+        ? resolution != P4kReviewResolution.KEEP
+            && (resolution != P4kReviewResolution.LIFT || !reviewCase.getReason().isLiftable())
         : resolution == P4kReviewResolution.LIFT) {
       throw new BadRequestException(
-          "A correction's case is resolved as keep or lift, and no other case is lifted.");
+          "A correction's case is resolved as keep or, where it names a curator's correction, lift;"
+              + " no other case is lifted.");
     }
     if (correctionCase) {
       resolveCorrection(reviewCase, resolution, adminId);

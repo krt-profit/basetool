@@ -317,7 +317,11 @@ public final class HandleErasureCoverage {
               "See p4k_correction_reason_history.reason_de."),
           byHand(
               "p4k_correction_reason_history.evidence_url",
-              "See p4k_correction_reason_history.reason_de."));
+              "See p4k_correction_reason_history.reason_de."),
+          byHand(
+              "p4k_scmdb_disable.reason",
+              "A curator's reason for disabling an scmdb correction, kept beside the disable"
+                  + " (REQ-P4K-099)."));
 
   /**
    * The disposition of one column.

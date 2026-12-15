@@ -24,6 +24,7 @@ target|CATALOGUE_CORRECTION|p4k_correction_reason_history|reason_en|correction_i
 target|CATALOGUE_CORRECTION|p4k_correction|evidence_url|id|null
 target|CATALOGUE_CORRECTION|p4k_correction|reason_de|id|null
 target|CATALOGUE_CORRECTION|p4k_correction|reason_en|id|null
+target|CATALOGUE_CORRECTION|p4k_scmdb_disable|reason|id|null
 target|CONNECTED_APPS|exchange_installation|label|id|null
 target|CONNECTED_APPS|exchange_journal|after_state|id|null
 target|CONNECTED_APPS|exchange_journal|before_state|id|null
@@ -282,6 +283,9 @@ exempt-column|p4k_import_job.kind
 exempt-column|p4k_import_job.result_json
 exempt-column|p4k_import_job.source_filename
 exempt-column|p4k_import_job.status
+exempt-column|p4k_scmdb_disable.expected_value
+exempt-column|p4k_scmdb_disable.field_path
+exempt-column|p4k_scmdb_disable.kind
 exempt-column|personal_blueprint.product_key
 exempt-column|personal_blueprint.product_name
 exempt-column|personal_blueprint.source
@@ -371,6 +375,7 @@ exempt-table|p4k_import_change
 exempt-table|p4k_import_run
 exempt-table|p4k_import_run_kind
 exempt-table|p4k_review_case
+exempt-table|p4k_scmdb_state
 exempt-table|patch_change
 exempt-table|patch_change_effect_count
 exempt-table|patch_change_relocation
