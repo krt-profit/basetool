@@ -33,6 +33,11 @@ public enum ReputationAuditEventType implements AuditEventType {
   REPUTATION_STANDING_SET,
   /** A member's standing in a scope was cleared; the details carry the catalogue row ids. */
   REPUTATION_STANDING_CLEARED,
+  /**
+   * A member showed or stopped showing their standings to every org unit (REQ-REP-008); the target
+   * user is the member, the details carry the new value.
+   */
+  REPUTATION_SHARING_CHANGED,
   /** The reputation audit log was exported (REQ-AUDIT-003). */
   REPUTATION_AUDIT_EXPORTED,
   /** The reputation audit log was purged (REQ-AUDIT-004). */

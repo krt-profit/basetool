@@ -19,23 +19,19 @@
 
 package de.greluc.krt.profit.basetool.backend.reputation.internal;
 
+import static de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationUnitRoomFrames.UNITS_ROOM;
+import static de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationUnitRoomFrames.atCommit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.FactionReputation;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ReputationScope;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ReputationStanding;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.AccountErasedEvent;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
-import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.privacy.api.UserAccountMergeService;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -46,14 +42,11 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * The unit reputation room against Postgres (REQ-REP-007): a set, a clear, a merge that moves
@@ -73,8 +66,6 @@ class ReputationUnitLiveSyncIntegrationTest {
   private static final UUID MEMBER = UUID.fromString("7e5b0000-0000-4000-8000-0000000000b1");
   private static final UUID OTHER = UUID.fromString("7e5b0000-0000-4000-8000-0000000000b2");
   private static final UUID ADMIN = UUID.fromString("7e5b0000-0000-4000-8000-0000000000b3");
-  private static final String UNITS_ROOM =
-      LiveSyncTopic.global(LiveSyncTopicClass.REPUTATION_UNITS).canonical();
 
   @Autowired private ApplicationContext context;
   @Autowired private MemberReputationService service;
@@ -108,7 +99,7 @@ class ReputationUnitLiveSyncIntegrationTest {
   void aSet_announcesTheUnitRoomOnce_afterTheCommit() {
     set(MEMBER, neutral, null);
 
-    assertThat(unitRoomsAtCommit()).containsExactly(UNITS_ROOM);
+    assertThat(atCommit(entityManager, publisher)).containsExactly(UNITS_ROOM);
   }
 
   @Test
@@ -118,7 +109,7 @@ class ReputationUnitLiveSyncIntegrationTest {
     service.clear(
         MEMBER, faction.getId(), scope.getId(), Objects.requireNonNull(stored.getVersion()));
 
-    assertThat(unitRoomsAtCommit()).containsExactly(UNITS_ROOM);
+    assertThat(atCommit(entityManager, publisher)).containsExactly(UNITS_ROOM);
   }
 
   @Test
@@ -127,7 +118,7 @@ class ReputationUnitLiveSyncIntegrationTest {
 
     set(MEMBER, neutral, stored.getVersion());
 
-    assertThat(unitRoomsAtCommit()).isEmpty();
+    assertThat(atCommit(entityManager, publisher)).isEmpty();
   }
 
   @Test
@@ -136,7 +127,7 @@ class ReputationUnitLiveSyncIntegrationTest {
 
     mergeService.merge(OTHER, MEMBER, ADMIN);
 
-    assertThat(unitRoomsAtCommit()).containsExactly(UNITS_ROOM);
+    assertThat(atCommit(entityManager, publisher)).containsExactly(UNITS_ROOM);
     assertThat(repository.findByUserId(MEMBER))
         .extracting(MemberReputation::getStandingId)
         .containsExactly(friendly.getId());
@@ -146,14 +137,14 @@ class ReputationUnitLiveSyncIntegrationTest {
   void aMergeWithoutStandings_announcesNothing() {
     mergeService.merge(OTHER, MEMBER, ADMIN);
 
-    assertThat(unitRoomsAtCommit()).isEmpty();
+    assertThat(atCommit(entityManager, publisher)).isEmpty();
   }
 
   @Test
   void anErasedAccount_announcesTheUnitRoom() {
     context.publishEvent(new AccountErasedEvent(MEMBER));
 
-    assertThat(unitRoomsAtCommit()).containsExactly(UNITS_ROOM);
+    assertThat(atCommit(entityManager, publisher)).containsExactly(UNITS_ROOM);
   }
 
   @Test
@@ -200,26 +191,5 @@ class ReputationUnitLiveSyncIntegrationTest {
     row.setScopeId(scope.getId());
     row.setStandingId(standing.getId());
     return repository.saveAndFlush(row);
-  }
-
-  /**
-   * Checks that no frame left before the commit, then plays the commit of the live-sync frames
-   * alone.
-   *
-   * @return the canonical unit reputation rooms published with {@code standings}, with repeats
-   */
-  private @NotNull List<String> unitRoomsAtCommit() {
-    entityManager.flush();
-    verify(publisher, never()).publish(any(), anyList());
-    TransactionSynchronizationManager.getSynchronizations().stream()
-        .filter(sync -> sync.getClass().getEnclosingClass() == LiveSyncPublisher.class)
-        .forEach(TransactionSynchronization::afterCommit);
-    ArgumentCaptor<LiveSyncTopic> topics = ArgumentCaptor.forClass(LiveSyncTopic.class);
-    verify(publisher, atLeast(0))
-        .publish(topics.capture(), eq(List.of(ReputationUnitLiveSync.STANDINGS)));
-    return topics.getAllValues().stream()
-        .filter(topic -> topic.topicClass() == LiveSyncTopicClass.REPUTATION_UNITS)
-        .map(LiveSyncTopic::canonical)
-        .toList();
   }
 }

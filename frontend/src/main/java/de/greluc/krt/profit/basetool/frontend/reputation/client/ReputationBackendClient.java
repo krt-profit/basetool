@@ -24,6 +24,8 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.reputation.model.MemberReputationEntryDto;
 import de.greluc.krt.profit.basetool.frontend.reputation.model.MemberReputationResponse;
 import de.greluc.krt.profit.basetool.frontend.reputation.model.MemberReputationSetRequest;
+import de.greluc.krt.profit.basetool.frontend.reputation.model.MemberReputationSharingDto;
+import de.greluc.krt.profit.basetool.frontend.reputation.model.MemberReputationSharingRequest;
 import de.greluc.krt.profit.basetool.frontend.reputation.model.ReputationUnitOverviewResponse;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -33,8 +35,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Typed backend client of the reputation domain: the caller's own standings (REQ-REP-002), an
- * admin's management of a member's standings (REQ-REP-003) and the unit overview (REQ-REP-007),
- * over {@link BackendApiClient}.
+ * admin's management of a member's standings (REQ-REP-003), the unit overview (REQ-REP-007) and the
+ * caller's Kartell-wide sharing (REQ-REP-008), over {@link BackendApiClient}.
  */
 @Service
 @RequiredArgsConstructor
@@ -45,6 +47,7 @@ public class ReputationBackendClient {
   private static final String MEMBER = "/api/v1/reputation/admin/users/{userId}";
   private static final String MEMBER_SCOPE = MEMBER + "/factions/{factionId}/scopes/{scopeId}";
   private static final String UNITS = "/api/v1/reputation/units/overview";
+  private static final String OWN_SHARING = OWN + "/sharing";
 
   /** Sends every call through the one filter chain and error mapping. */
   private final BackendApiClient backendApiClient;
@@ -69,6 +72,28 @@ public class ReputationBackendClient {
   @Nullable
   public ReputationUnitOverviewResponse unitOverview() {
     return backendApiClient.get(UNITS, ReputationUnitOverviewResponse.class);
+  }
+
+  /**
+   * Reads whether the caller shows their standings to every org unit, with the setting's version.
+   *
+   * @return the opt-in, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public MemberReputationSharingDto ownSharing() {
+    return backendApiClient.get(OWN_SHARING, MemberReputationSharingDto.class);
+  }
+
+  /**
+   * Sets whether the caller shows their standings to every org unit.
+   *
+   * @param request the new value and the version the page last read
+   * @return the stored opt-in and its version, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public MemberReputationSharingDto updateOwnSharing(
+      @NotNull MemberReputationSharingRequest request) {
+    return backendApiClient.put(OWN_SHARING, request, MemberReputationSharingDto.class);
   }
 
   /**

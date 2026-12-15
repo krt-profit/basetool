@@ -30,6 +30,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -43,7 +44,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Counts who in the caller's org units holds which standing (REQ-REP-007). The reach is the hangar
  * unit overview's (REQ-HANGAR-003): a pinned unit narrows to its members, an admin and an unpinned
- * OL member see every member, anyone else the members of the units they belong to or lead.
+ * OL member see every member, anyone else the members of the units they belong to or lead. A member
+ * who shares their standings with every org unit is listed beyond that reach and marked as no unit
+ * member (REQ-REP-008).
  */
 @Service
 @RequiredArgsConstructor
@@ -58,18 +61,20 @@ public class ReputationUnitOverviewService {
   private final RequestScopeResolver scopeResolver;
   private final OrgUnitMembershipRepository membershipRepository;
   private final UserRepository userRepository;
+  private final MemberReputationSharings sharings;
 
   /**
    * Returns every faction a member may rank, each scope with its whole ladder and the holders in
-   * the caller's reach of every step.
+   * the caller's reach of every step, together with the members who share their standings.
    *
    * <p>A standing in a faction, scope or step the catalogue no longer shows is left out.
    *
-   * @return the overview; every step without holders when the caller reaches no member
+   * @return the overview; every step without holders when the caller reaches no member and nobody
+   *     shares
    */
   @Transactional(readOnly = true)
   public @NotNull ReputationUnitOverviewResponse overview() {
-    Map<StepKey, List<ReputationUnitHolderDto>> holders = holdersByStep(holdingsInReach());
+    Map<StepKey, List<ReputationUnitHolderDto>> holders = holdersByStep(reach());
     List<ReputationUnitFactionDto> factions =
         ladders.factions().stream()
             .map(faction ->
@@ -85,46 +90,47 @@ public class ReputationUnitOverviewService {
   }
 
   /**
-   * Groups the holders by the step they hold, each named once.
+   * Groups the holders by the step they hold, each named once and marked when outside the unit.
    *
-   * @param holdings the holdings in reach
+   * @param reach the holdings shown and who of them belongs to the unit
    * @return the holders of every held step, unsorted; empty without holdings
    */
-  private @NotNull Map<StepKey, List<ReputationUnitHolderDto>> holdersByStep(
-      @NotNull List<MemberReputationHolding> holdings) {
-    if (holdings.isEmpty()) {
+  private @NotNull Map<StepKey, List<ReputationUnitHolderDto>> holdersByStep(@NotNull Reach reach) {
+    if (reach.holdings().isEmpty()) {
       return Map.of();
     }
-    Map<UUID, String> names = names(holdings);
+    Map<UUID, String> names = names(reach.holdings());
     Map<StepKey, List<ReputationUnitHolderDto>> holders = new HashMap<>();
-    for (MemberReputationHolding holding : holdings) {
+    for (MemberReputationHolding holding : reach.holdings()) {
       String name = names.get(holding.userId());
       if (name != null) {
         holders
             .computeIfAbsent(StepKey.of(holding), _ -> new ArrayList<>())
-            .add(new ReputationUnitHolderDto(name));
+            .add(new ReputationUnitHolderDto(name, reach.isUnitMember(holding.userId())));
       }
     }
     return holders;
   }
 
   /**
-   * Reads the standings of the members in the caller's reach.
+   * Reads the standings of the members in the caller's reach and of every member who shares them.
    *
-   * @return the holdings; empty when the caller reaches no member
+   * @return the holdings and the unit members among their holders
    */
-  private @NotNull List<MemberReputationHolding> holdingsInReach() {
+  private @NotNull Reach reach() {
     ScopePredicate scope = scopeResolver.currentUnitOverviewScope();
     if (scope.adminAllScope()) {
-      return repository.findAllHoldings();
+      return Reach.everyone(repository.findAllHoldings());
     }
     UUID pinned = scope.activeOrgUnitId();
     Collection<UUID> units = pinned != null ? Set.of(pinned) : scope.memberOrgUnitIds();
-    if (units.isEmpty()) {
-      return List.of();
-    }
-    Set<UUID> members = membershipRepository.findDistinctUserIdsByOrgUnitIdIn(units);
-    return members.isEmpty() ? List.of() : repository.findHoldingsByUserIdIn(members);
+    Set<UUID> members =
+        units.isEmpty() ? Set.of() : membershipRepository.findDistinctUserIdsByOrgUnitIdIn(units);
+    Set<UUID> shown = new HashSet<>(members);
+    shown.addAll(sharings.userIdsSharingGlobally());
+    List<MemberReputationHolding> holdings =
+        shown.isEmpty() ? List.of() : repository.findHoldingsByUserIdIn(shown);
+    return new Reach(holdings, false, members);
   }
 
   /**
@@ -162,6 +168,39 @@ public class ReputationUnitOverviewService {
             })
             .toList();
     return new ReputationUnitScopeDto(scope.id(), scope.name(), scope.nameDe(), standings);
+  }
+
+  /**
+   * The holdings a caller sees and who of their holders belongs to the caller's unit.
+   *
+   * @param holdings the holdings shown
+   * @param everyone whether every holder counts as a unit member, as in „Alle Org-Einheiten“
+   * @param unitMembers the {@code app_user.id}s of the unit members when not everyone counts
+   */
+  private record Reach(
+      @NotNull List<MemberReputationHolding> holdings,
+      boolean everyone,
+      @NotNull Set<UUID> unitMembers) {
+
+    /**
+     * Shows every holding with every holder as a unit member.
+     *
+     * @param holdings every stored holding
+     * @return the reach
+     */
+    static @NotNull Reach everyone(@NotNull List<MemberReputationHolding> holdings) {
+      return new Reach(holdings, true, Set.of());
+    }
+
+    /**
+     * Tells whether a holder belongs to the caller's unit.
+     *
+     * @param userId the holder's {@code app_user.id}
+     * @return {@code false} for a member listed only because they share their standings
+     */
+    boolean isUnitMember(@NotNull UUID userId) {
+      return everyone || unitMembers.contains(userId);
+    }
   }
 
   /**

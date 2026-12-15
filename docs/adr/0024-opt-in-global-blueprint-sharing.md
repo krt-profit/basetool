@@ -68,3 +68,19 @@ is counted in **both** views for **every** org unit, regardless of their own mem
 - **Widen the viewer gate instead of the data** (let any leader see every unit's owners) —
   rejected: that weakens *who may open* the views for everyone, the opposite of a narrow,
   user-consented carve-out; it would expose non-consenting members.
+
+## Amendment 1 (2026-12-14) — the same opt-in carve-out for faction standings
+
+**Status:** accepted · **Decided in:** [#3601](https://github.com/krt-profit/basetool/issues/3601) ·
+**Spec:** `REQ-REP-008`
+
+A member may show their faction standings to every org unit on the same terms. The choice lives in
+the reputation module's own table `member_reputation_sharing` (no row reads as off) and is set
+through `GET` / `PUT /api/v1/reputation/me/sharing`, saved in place on the profile page. While it
+is on, the unit reputation overview (`REQ-REP-007`) unions the member into the reach it already
+resolves, so every caller sees the member's standings by display name, marked as not a member of
+the chosen unit.
+
+The properties of the decision above hold unchanged: the widening is opt-in, read-only and
+name-only, and it changes only *whose* standings a view lists, never *who may open* it. The
+blueprint flag and the reputation choice are independent; neither implies the other.

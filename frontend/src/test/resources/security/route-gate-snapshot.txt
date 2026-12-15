@@ -709,6 +709,8 @@
 /profile/notification-preferences/{type} PUT headers=[X-Requested-With=XMLHttpRequest] -> NotificationPreferenceWriteController#setPreference gate=method:isAuthenticated() layout=no
 /profile/payout-preference POST -> ProfileController#updatePayoutPreference gate=class:isAuthenticated() layout=yes
 /profile/payout-preference POST headers=[X-Requested-With=XMLHttpRequest] consumes=[application/json] produces=[application/json] -> ProfileController#updatePayoutPreferenceAjax gate=class:isAuthenticated() layout=yes
+/profile/reputation-sharing POST -> ProfileReputationSharingController#updateReputationSharing gate=class:isAuthenticated() layout=yes
+/profile/reputation-sharing POST headers=[X-Requested-With=XMLHttpRequest] consumes=[application/json] produces=[application/json] -> ProfileReputationSharingProxyController#updateReputationSharing gate=class:isAuthenticated() layout=no
 /profile/rsi-handle POST -> ProfileController#updateRsiHandle gate=class:isAuthenticated() layout=yes
 /profile/rsi-handle POST headers=[X-Requested-With=XMLHttpRequest] consumes=[application/json] produces=[application/json] -> ProfileRsiHandleProxyController#updateRsiHandle gate=class:isAuthenticated() layout=no
 /profile/sale-price-basis POST -> ProfileSalePriceBasisController#updateSalePriceBasis gate=class:isAuthenticated() layout=yes

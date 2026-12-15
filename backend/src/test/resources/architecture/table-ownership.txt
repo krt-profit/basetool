@@ -124,6 +124,7 @@ member_blueprint_sharing blueprint
 member_home_location identity
 member_payout_setting mission
 member_reputation reputation
+member_reputation_sharing reputation
 member_sale_value_setting inventory
 mission mission
 mission_crew mission

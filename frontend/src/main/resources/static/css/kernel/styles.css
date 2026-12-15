@@ -2888,6 +2888,11 @@
         border-color: var(--color-gray-3);
     }
 
+    .chip--external {
+        color: var(--color-gray-2-text);
+        border-style: dashed;
+    }
+
     .chip--data {
         font-weight: var(--fw-regular);
         text-transform: none;

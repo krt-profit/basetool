@@ -501,7 +501,8 @@ Hard invariants:
   `@PreAuthorize("@accessGateService.hasRoleInOrgUnit(#id, '…')")` gates (e.g. the SK material-claim
   gate) resolve for the units a leader reaches.
 - The cascade **composes with** the personal-aggregate owner-bypass (REQ-ORG-011) and the opt-in global
-  blueprint union ([ADR-0024](../adr/0024-opt-in-global-blueprint-sharing.md)); neither is weakened —
+  blueprint and reputation unions ([ADR-0024](../adr/0024-opt-in-global-blueprint-sharing.md),
+  [REQ-REP-008](member-reputation.md#req-rep-008--kartell-wide-sharing)); neither is weakened —
   both short-circuit ahead of or alongside the `memberOrgUnitIds` membership check, which the cascade
   only ever enlarges.
 

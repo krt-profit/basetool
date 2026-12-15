@@ -1,8 +1,8 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-14.
-> **Owner area:** REP · **Related ADRs:** [ADR-0455](../adr/0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md), [ADR-0452](../adr/0452-the-p4k-import-keeps-the-reputation-records-and-reads-the-contracts-in-part.md)
+> **Owner area:** REP · **Related ADRs:** [ADR-0455](../adr/0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md), [ADR-0452](../adr/0452-the-p4k-import-keeps-the-reputation-records-and-reads-the-contracts-in-part.md), [ADR-0024](../adr/0024-opt-in-global-blueprint-sharing.md) (Amendment 1)
 > **Status:** The ladders, the member's and the admin's standings, the audit area, the privacy
 > and monitoring companions, the page „Mein Ruf“ with the admin's member tab and the tab
-> „Org-Einheit“ are implemented (REQ-REP-001…007).
+> „Org-Einheit“ with the Kartell-wide sharing are implemented (REQ-REP-001…008).
 
 # Member reputation
 
@@ -84,6 +84,7 @@ The audit domain `REPUTATION` keeps the standings' trail (REQ-AUDIT-001):
 | --- | --- |
 | `REPUTATION_STANDING_SET` | a standing is stored or changed; the details name the faction, scope, standing and previous standing by catalogue row id |
 | `REPUTATION_STANDING_CLEARED` | a standing is removed; the details name the faction, scope and standing |
+| `REPUTATION_SHARING_CHANGED` | a member switches the Kartell-wide sharing on or off (REQ-REP-008); the details carry the new value |
 | `REPUTATION_AUDIT_EXPORTED`, `REPUTATION_AUDIT_PURGED` | the export and the retention purge of the trail (REQ-AUDIT-003, -004) |
 
 The subject is the stored row, labelled „faction · scope“ by the English names; the target is the
@@ -94,7 +95,7 @@ member. The admin viewer offers the tab „Ruf“ with these event types; the ar
 
 - [x] A change records one `REPUTATION_STANDING_SET` with the member as target, a clear one
   `REPUTATION_STANDING_CLEARED` (`MemberReputationServiceTest`).
-- [x] The viewer's tab offers the four event types (`AdminAuditLogPageControllerTest`).
+- [x] The viewer's tab offers the five event types (`AdminAuditLogPageControllerTest`).
 
 ### REQ-REP-005 — Privacy, erasure and monitoring
 
@@ -151,8 +152,9 @@ lists, each scope with its whole ladder, and per standing the members in reach w
 their shown names sorted by name. The reach is the hangar unit tab's (REQ-HANGAR-003, ADR-0048):
 the members of the org unit chosen in the switcher; without one, the members of every org unit
 the caller belongs to or leads, and every member for an OL member or an admin in „Alle
-Org-Einheiten“. A caller without an org unit sees the ladders without holders. A stored standing
-the ladder no longer lists and a holder without an account are left out.
+Org-Einheiten“. A member who shares their standings is listed beyond that reach
+(REQ-REP-008), so a caller without an org unit sees the ladders with the sharers only. A stored
+standing the ladder no longer lists and a holder without an account are left out.
 
 The tab „Org-Einheit“ (`/reputation/unit`, labelled with the chosen unit's shorthand) lists one row
 per standing somebody in reach holds: the faction and the scope, the standing, the count and the
@@ -186,3 +188,44 @@ comes first.
   empty and error states render (`ReputationUnitPageControllerMvcTest`, `ReputationUnitListTest`).
 - [x] The tab's section keys match `REPUTATION_UNITS` (`LiveSyncSectionMapParityTest`); the empty
   state's reset puts the filters back on „Alle“ (`testListFilterJs`).
+
+### REQ-REP-008 — Kartell-wide sharing
+
+A member chooses on the profile page whether every org unit sees their standings (section „Ruf
+freigeben“). The choice is off by default, belongs to the member alone and carries its own
+version (`member_reputation_sharing`, one row per member who switched it on once; no row reads as
+off). `GET` and `PUT /api/v1/reputation/me/sharing` read and set the caller's own choice; a stale
+version answers 409 (REQ-SEC-047), and a write that keeps the value changes nothing.
+
+- While the choice is on, the member's standings appear in the tab „Org-Einheit“ (REQ-REP-007) of
+  every caller, also outside the caller's reach. Such a holder carries `unitMember = false` and
+  shows as a dashed chip (`chip--external`) with the hint and the hidden text „kein
+  Einheitsmitglied“, as the blueprint overview marks a global sharer (REQ-INV-018). For the
+  admin's „Alle Org-Einheiten“ everyone is in reach and nobody is marked.
+- The choice widens who is shown, never who may open the tab or what the tab offers; the
+  endpoints of REQ-REP-007 and their checks stay as they are (ADR-0024).
+- **Audit:** a change is recorded as `REPUTATION_SHARING_CHANGED` with the member as target and the
+  new value as `enabled`; an unchanged write records nothing (REQ-AUDIT-001).
+- **Live update:** a change broadcasts `standings` into `reputation-units` after the commit, so the
+  open unit tabs add or drop the member. The profile section saves in place (REQ-FE-001).
+- **Monitoring:** the gauge `basetool_reputation_sharing_members` counts the members sharing
+  (REQ-OBS-011) beside the standings on the operations dashboard; there is no alert.
+- **Account lifecycle:** the row goes with the account (`ON DELETE CASCADE`); an account merge keeps
+  the kept account's choice (REQ-SEC-045); the data export carries the choice as
+  `reputationSharing` (REQ-SEC-058).
+
+**Acceptance**
+
+- [x] The choice reads as off without a row, is stored, audited and announced to the unit room
+  after the commit on a change, is neither stored, audited nor announced when unchanged, and
+  refuses a stale version (`MemberReputationSharingsTest`).
+- [x] A sharer outside the caller's reach is listed and marked, a sharing unit member is not
+  marked, a caller without a unit sees the sharers, and nobody is marked for „Alle
+  Org-Einheiten“ (`ReputationUnitOverviewServiceTest`).
+- [x] The endpoints read and set the caller's own choice (`MemberReputationControllerTest`) and
+  stand in the authorization matrix (`AuthorizationMatrixTest`); the merge leaves the source's row
+  (`UserReassignmentOrderTest`); the export carries the section (`DataExportEndStateTest`,
+  `PersonalDataExportCatalogueTest`).
+- [x] The profile section renders the stored choice, falls back to off, and saves with and without
+  a script (`ProfileReputationSharingMvcTest`, `ProfileSettingsPatternRenderTest`); the tab marks
+  a holder from outside (`ReputationUnitPageControllerMvcTest`).

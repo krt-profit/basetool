@@ -46,6 +46,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.PayoutPreference;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.notification.client.NotificationBackendClient;
 import de.greluc.krt.profit.basetool.frontend.notification.web.NotificationPreferenceProxyController;
+import de.greluc.krt.profit.basetool.frontend.reputation.web.ReputationSharingPreferenceReader;
 import jakarta.validation.Valid;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -106,6 +107,9 @@ public class ProfileController {
 
   /** Reads the member's "Mein Lager" price basis, saved by its own controllers. */
   private final SalePriceBasisPreferenceReader salePriceBasisReader;
+
+  /** Reads the member's Kartell-wide reputation sharing, saved by its own controllers. */
+  private final ReputationSharingPreferenceReader reputationSharingReader;
 
   private final MessageSource messageSource;
 
@@ -262,6 +266,9 @@ public class ProfileController {
     addHomeLocationSection(model);
     if (!model.containsAttribute("profileSalePriceBasisForm")) {
       model.addAttribute("profileSalePriceBasisForm", salePriceBasisReader.profileForm());
+    }
+    if (!model.containsAttribute("profileReputationSharingForm")) {
+      model.addAttribute("profileReputationSharingForm", reputationSharingReader.profileForm());
     }
     return "identity/profile";
   }

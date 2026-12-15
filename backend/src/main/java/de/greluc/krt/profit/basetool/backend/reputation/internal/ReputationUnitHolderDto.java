@@ -25,5 +25,7 @@ import org.jetbrains.annotations.NotNull;
  * Read DTO of one member who holds a standing in the unit overview (REQ-REP-007).
  *
  * @param name the member's display name, or the username when the member set none
+ * @param unitMember {@code false} for a member outside the caller's reach who is listed because
+ *     they share their standings with every org unit (REQ-REP-008)
  */
-public record ReputationUnitHolderDto(@NotNull String name) {}
+public record ReputationUnitHolderDto(@NotNull String name, boolean unitMember) {}

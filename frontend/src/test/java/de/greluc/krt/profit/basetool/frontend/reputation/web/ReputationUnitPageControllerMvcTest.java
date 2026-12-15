@@ -112,7 +112,8 @@ class ReputationUnitPageControllerMvcTest {
   private static ReputationUnitStandingDto step(
       MemberReputationStandingDto standing, String... holders) {
     return new ReputationUnitStandingDto(
-        standing, List.of(holders).stream().map(ReputationUnitHolderDto::new).toList());
+        standing,
+        List.of(holders).stream().map(name -> new ReputationUnitHolderDto(name, true)).toList());
   }
 
   /** A signed-in member. */
@@ -171,6 +172,36 @@ class ReputationUnitPageControllerMvcTest {
         .doesNotContain("data-testid=\"empty-state\"")
         .doesNotContain("??reputation");
     assertThat(html.split("data-testid=\"reputation-unit-more-row\"", -1)).hasSize(2);
+  }
+
+  @Test
+  void aSharerFromOutsideTheUnitIsMarkedAsNoUnitMember() throws Exception {
+    when(backendApiClient.get(UNITS, ReputationUnitOverviewResponse.class))
+        .thenReturn(
+            new ReputationUnitOverviewResponse(
+                List.of(
+                    new ReputationUnitFactionDto(
+                        CRUSADER,
+                        "Crusader Security",
+                        null,
+                        List.of(
+                            new ReputationUnitScopeDto(
+                                SECURITY,
+                                "Security",
+                                null,
+                                List.of(
+                                    new ReputationUnitStandingDto(
+                                        NEUTRAL,
+                                        List.of(
+                                            new ReputationUnitHolderDto("Ada", true),
+                                            new ReputationUnitHolderDto("Zoe", false))))))))));
+
+    assertThat(renderPage())
+        .contains("<span class=\"chip\">Ada</span>")
+        .containsPattern(
+            "<span class=\"chip chip--external\"\\s+title=\"[^\"]+\">Zoe<span\\s+"
+                + "class=\"visually-hidden\"> \\(kein Einheitsmitglied\\)</span></span>")
+        .doesNotContain("??reputation");
   }
 
   @Test

@@ -28,7 +28,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The reputation module's part of the Art. 15 / Art. 20 data export: the member's standings, named
- * by the catalogue (REQ-SEC-058, REQ-REP-005).
+ * by the catalogue, and their sharing choice (REQ-SEC-058, REQ-REP-005, REQ-REP-008).
  */
 @Component
 public class MemberReputationExportSections implements PersonalDataExportSection {
@@ -50,6 +50,16 @@ public class MemberReputationExportSections implements PersonalDataExportSection
                 JOIN reputation_scope s ON s.id = r.scope_id
                 JOIN reputation_standing st ON st.id = r.standing_id
                 WHERE r.user_id = :userId ORDER BY f.class_name, s.class_name
+                """)
+            .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER),
+        new Section(
+                186,
+                "reputationSharing",
+                ART_15_20,
+                "Chosen by the member on the profile page.",
+                """
+                SELECT share_globally, created_at, updated_at
+                FROM member_reputation_sharing WHERE user_id = :userId
                 """)
             .processedAs(Activity.OPERATIONS, Retention.ACCOUNT_LIFETIME, Source.MEMBER));
   }

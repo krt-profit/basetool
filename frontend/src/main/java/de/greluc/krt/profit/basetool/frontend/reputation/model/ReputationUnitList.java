@@ -147,8 +147,8 @@ public record ReputationUnitList(
         continue;
       }
       String standingName = step.standing().displayName(locale);
-      List<String> holders = step.holders().stream().map(ReputationUnitHolderDto::name).toList();
-      if (matches(needle, factionName, scopeName, standingName, holders)) {
+      List<String> names = step.holders().stream().map(ReputationUnitHolderDto::name).toList();
+      if (matches(needle, factionName, scopeName, standingName, names)) {
         rows.add(
             new ReputationUnitRow(
                 faction.id(),
@@ -157,7 +157,7 @@ public record ReputationUnitList(
                 scopeName,
                 step.standing().id(),
                 standingName,
-                holders));
+                step.holders()));
       }
     }
   }

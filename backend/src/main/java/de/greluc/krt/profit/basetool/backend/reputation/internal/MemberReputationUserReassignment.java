@@ -31,8 +31,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The reputation module's part of the account merge (REQ-SEC-045): the standings follow the member,
- * and a scope both accounts hold keeps the kept account's standing. A merge that moved standings is
- * announced to the unit reputation overviews (REQ-REP-007).
+ * and a scope both accounts hold keeps the kept account's standing; the kept account's sharing
+ * choice stays (REQ-REP-008). A merge that moved standings is announced to the unit reputation
+ * overviews (REQ-REP-007).
  */
 @Component
 @Transactional(propagation = Propagation.MANDATORY)
@@ -55,7 +56,7 @@ public class MemberReputationUserReassignment extends OwnedRowsReassignment {
         POSITION,
         List.of(
             OwnedRows.deduped("member_reputation", "user_id", "faction_reputation_id", "scope_id")),
-        List.of());
+        List.of("member_reputation_sharing.user_id"));
     this.unitLiveSync = unitLiveSync;
   }
 

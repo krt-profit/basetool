@@ -27,6 +27,9 @@ import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputatio
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationResponse;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationService;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationSetRequest;
+import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationSharingDto;
+import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationSharingRequest;
+import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationSharings;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationUnitOverviewResponse;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationUnitOverviewService;
 import java.time.Instant;
@@ -40,8 +43,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * The member's endpoints act on the caller from the token, the admin's on the member the path
- * names, and the unit endpoint hands over the overview the service scopes (REQ-REP-002,
- * REQ-REP-003, REQ-REP-007).
+ * names, the unit endpoint hands over the overview the service scopes, and the sharing endpoints
+ * act on the caller's own choice (REQ-REP-002, REQ-REP-003, REQ-REP-007, REQ-REP-008).
  */
 @ExtendWith(MockitoExtension.class)
 class MemberReputationControllerTest {
@@ -55,6 +58,7 @@ class MemberReputationControllerTest {
 
   @Mock private MemberReputationService service;
   @Mock private ReputationUnitOverviewService unitService;
+  @Mock private MemberReputationSharings sharings;
 
   private MemberReputationController own;
   private AdminMemberReputationController admin;
@@ -102,5 +106,18 @@ class MemberReputationControllerTest {
 
     assertThat(new ReputationUnitOverviewController(unitService).viewUnitReputation())
         .isSameAs(overview);
+  }
+
+  @Test
+  void theSharingEndpoints_readAndSetTheCallersOwnChoice() {
+    MemberReputationSharingDto off = new MemberReputationSharingDto(false, 0L);
+    MemberReputationSharingRequest request = new MemberReputationSharingRequest(true, 0L);
+    MemberReputationSharingDto on = new MemberReputationSharingDto(true, 0L);
+    when(sharings.view(CALLER)).thenReturn(off);
+    when(sharings.update(CALLER, request)).thenReturn(on);
+    MemberReputationSharingController controller = new MemberReputationSharingController(sharings);
+
+    assertThat(controller.viewOwnSharing(CALLER)).isSameAs(off);
+    assertThat(controller.setOwnSharing(request, CALLER)).isSameAs(on);
   }
 }

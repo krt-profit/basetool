@@ -132,6 +132,16 @@ function initProfile() {
                 return { salePriceBasis: checked ? checked.value : null, version };
             },
         },
+        {
+            formId: 'profile-reputation-sharing-form',
+            ownVersion: true,
+            payload(form, version) {
+                const checkbox = /** @type {HTMLInputElement | null} */ (
+                    form.querySelector('input[name="shareGlobally"]')
+                );
+                return { shareGlobally: checkbox ? checkbox.checked : false, version };
+            },
+        },
     ];
 
     const settings = document.getElementById('profile-settings');
