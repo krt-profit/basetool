@@ -166,7 +166,7 @@ class MaterialProvisionCorrectionDuringRelocationIntegrationTest
               "0.1",
               PatchKind.REBUILD,
               LIVE_AT,
-              new PatchChangeOptions(Set.of(), false, false, true),
+              new PatchChangeOptions(Set.of(), false, false, true, false),
               "0.1"));
     } finally {
       SecurityContextHolder.getContext().setAuthentication(previous);

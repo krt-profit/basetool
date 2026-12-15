@@ -89,7 +89,7 @@ class AdminPatchChangeRelayControllerMvcTest {
   private static final UUID MATERIAL = UUID.fromString("7a0c7a0c-0000-4000-8000-0000000000b1");
 
   private static final PatchChangeOptions REBUILD =
-      new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true);
+      new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true, false);
 
   private static final String OPTIONS_JSON =
       "{\"wipeGroups\":[\"CONSUMABLES\"],\"cancelRefineryOrders\":true,"
@@ -172,7 +172,8 @@ class AdminPatchChangeRelayControllerMvcTest {
     WipeException keep =
         new WipeException(WipeExceptionTarget.MATERIAL, MATERIAL, WipeExceptionMode.KEEP);
     PatchChangeOptions withException =
-        new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), Set.of(keep), true, false, true);
+        new PatchChangeOptions(
+            Set.of(WipeGroup.CONSUMABLES), Set.of(keep), true, false, true, false);
     PatchChangePreviewRequest request = new PatchChangePreviewRequest(LIVE_AT, withException);
     when(backendApiClient.post(ADMIN + "/preview", request, PatchChangePreviewDto.class))
         .thenReturn(

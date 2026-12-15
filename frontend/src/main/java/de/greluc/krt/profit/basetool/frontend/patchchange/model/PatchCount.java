@@ -66,5 +66,9 @@ public enum PatchCount {
   /** The aUEC unit commitments the currency wipe ends (REQ-PATCH-045). */
   AUEC_COMMITMENTS_ENDED,
   /** The members older than the live time the home-location prompt asks (REQ-PATCH-021). */
-  MEMBERS_ASKED
+  MEMBERS_ASKED,
+  /** The faction standings stored before the live time the reputation reset clears. */
+  REPUTATION_STANDINGS_CLEARED,
+  /** The members who hold a standing the reputation reset clears (REQ-PATCH-019). */
+  REPUTATION_MEMBERS_AFFECTED
 }

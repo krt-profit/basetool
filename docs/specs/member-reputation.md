@@ -2,7 +2,8 @@
 > **Owner area:** REP · **Related ADRs:** [ADR-0455](../adr/0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md), [ADR-0452](../adr/0452-the-p4k-import-keeps-the-reputation-records-and-reads-the-contracts-in-part.md), [ADR-0024](../adr/0024-opt-in-global-blueprint-sharing.md) (Amendment 1)
 > **Status:** The ladders, the member's and the admin's standings, the audit area, the privacy
 > and monitoring companions, the page „Mein Ruf“ with the admin's member tab and the tab
-> „Org-Einheit“ with the Kartell-wide sharing are implemented (REQ-REP-001…008).
+> „Org-Einheit“ with the Kartell-wide sharing are implemented (REQ-REP-001…008); a patch
+> change's reputation reset clears the standings stored before its live time (REQ-PATCH-019).
 
 # Member reputation
 
@@ -85,17 +86,20 @@ The audit domain `REPUTATION` keeps the standings' trail (REQ-AUDIT-001):
 | `REPUTATION_STANDING_SET` | a standing is stored or changed; the details name the faction, scope, standing and previous standing by catalogue row id |
 | `REPUTATION_STANDING_CLEARED` | a standing is removed; the details name the faction, scope and standing |
 | `REPUTATION_SHARING_CHANGED` | a member switches the Kartell-wide sharing on or off (REQ-REP-008); the details carry the new value |
+| `REPUTATION_STANDINGS_RESET_BY_PATCH` | a patch change's reputation reset clears the standings stored before its live time (REQ-PATCH-019); the subject is the patch change with its label, the details carry the standings and members cleared and the patch change id |
 | `REPUTATION_AUDIT_EXPORTED`, `REPUTATION_AUDIT_PURGED` | the export and the retention purge of the trail (REQ-AUDIT-003, -004) |
 
-The subject is the stored row, labelled „faction · scope“ by the English names; the target is the
-member. The admin viewer offers the tab „Ruf“ with these event types; the area is exempt from
+The subject of a standing's event is the stored row, labelled „faction · scope“ by the English
+names; the target is the member. The admin viewer offers the tab „Ruf“ with these event types; the area is exempt from
 `AuditDomainSilenceAnomaly`.
 
 **Acceptance**
 
 - [x] A change records one `REPUTATION_STANDING_SET` with the member as target, a clear one
   `REPUTATION_STANDING_CLEARED` (`MemberReputationServiceTest`).
-- [x] The viewer's tab offers the five event types (`AdminAuditLogPageControllerTest`).
+- [x] A patch change's reset records one `REPUTATION_STANDINGS_RESET_BY_PATCH`
+  (`ReputationPatchResetServiceTest`).
+- [x] The viewer's tab offers the six event types (`AdminAuditLogPageControllerTest`).
 
 ### REQ-REP-005 — Privacy, erasure and monitoring
 
@@ -130,7 +134,8 @@ for the member in the path.
 - **Live update:** after every write the list re-renders in place and the page broadcasts
   `standings` into the member's room `reputation:{userId}` (`LiveSyncTopicClass.REPUTATION_OWN`,
   which the member or an admin may join). The member's other pages and an admin's member tab follow
-  without a reload; a peer's change waits while a picker has the focus.
+  without a reload; a peer's change waits while a picker has the focus. The backend publishes
+  into the same room when a patch change clears the member's standings (REQ-PATCH-019).
 - A catalogue without factions shows an empty state, a failed read an error in place of the list.
 
 **Acceptance**

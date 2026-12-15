@@ -19,11 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.reputation.internal;
 
+import jakarta.persistence.LockModeType;
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -72,4 +75,34 @@ public interface MemberReputationRepository extends JpaRepository<MemberReputati
    */
   @Query(HOLDING_SELECT + " from MemberReputation m")
   List<MemberReputationHolding> findAllHoldings();
+
+  /**
+   * Counts the standings last stored before an instant, every member's.
+   *
+   * @param liveAt the instant, exclusive
+   * @return the number of such standings
+   */
+  @Query("select count(m) from MemberReputation m where m.updatedAt < :liveAt")
+  long countStoredBefore(@Param("liveAt") Instant liveAt);
+
+  /**
+   * Counts the members who hold a standing last stored before an instant.
+   *
+   * @param liveAt the instant, exclusive
+   * @return the number of such members
+   */
+  @Query("select count(distinct m.userId) from MemberReputation m where m.updatedAt < :liveAt")
+  long countMembersStoredBefore(@Param("liveAt") Instant liveAt);
+
+  /**
+   * Locks the standings last stored before an instant, every member's, in id order, so two lockers
+   * never wait on each other in a cycle. The lock re-reads each row, so a standing stored again
+   * meanwhile drops out.
+   *
+   * @param liveAt the instant, exclusive
+   * @return the standings, locked for this transaction, ordered by id
+   */
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  @Query("select m from MemberReputation m where m.updatedAt < :liveAt order by m.id")
+  List<MemberReputation> lockStoredBeforeOrderById(@Param("liveAt") Instant liveAt);
 }

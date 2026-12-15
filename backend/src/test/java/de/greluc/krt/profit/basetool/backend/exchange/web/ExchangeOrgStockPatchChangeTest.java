@@ -315,7 +315,7 @@ class ExchangeOrgStockPatchChangeTest {
               "0.1",
               PatchKind.REBUILD,
               LIVE_AT,
-              new PatchChangeOptions(Set.of(), Set.of(), false, false, homeLocationPrompt),
+              new PatchChangeOptions(Set.of(), Set.of(), false, false, homeLocationPrompt, false),
               "0.1"));
     } finally {
       SecurityContextHolder.clearContext();

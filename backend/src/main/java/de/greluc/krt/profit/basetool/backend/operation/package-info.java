@@ -39,6 +39,7 @@
       "orgunit::api",
       "platform::api",
       "refinery::api",
+      "reputation::api",
       "scope::api"
     })
 package de.greluc.krt.profit.basetool.backend.operation;

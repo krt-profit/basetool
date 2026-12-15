@@ -59,8 +59,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Triggers a patch change against PostgreSQL (REQ-PATCH-005, -006, -007): the record, the refinery
- * cancellation, the audit trail and the exchange feed commit together and name the patch change.
+ * Triggers a patch change against PostgreSQL (REQ-PATCH-005, -006, -007, -019): the record, the
+ * refinery cancellation, the reputation reset, the audit trail and the exchange feed commit
+ * together and name the patch change.
  *
  * <p>Its live times lie in 1999 to 2001, before every other test's rows, so the merge cutoff and
  * the cancellation never reach another test's data; every patch change is removed afterwards.
@@ -197,7 +198,8 @@ class PatchChangeTriggerIntegrationTest {
       assertThat(history.history()).isEmpty();
       assertThat(statusOf(openBefore)).isEqualTo(RefineryOrderStatus.OPEN);
 
-      PatchChangeOptions withoutPrompt = new PatchChangeOptions(Set.of(), true, false, false);
+      PatchChangeOptions withoutPrompt =
+          new PatchChangeOptions(Set.of(), true, false, false, false);
       trigger.trigger(
           new TriggerPatchChangeRequest("0.1", PatchKind.REBUILD, LIVE_AT, withoutPrompt, "0.1"));
       assertThat(history.history()).extracting(PatchChangeDto::label).containsExactly("0.1");
@@ -223,7 +225,8 @@ class PatchChangeTriggerIntegrationTest {
   @Test
   void anOptionSwitchedOffLeavesItsAreaAlone() {
     UUID openBefore = persistOrder(RefineryOrderStatus.OPEN, BEFORE);
-    PatchChangeOptions withoutRefinery = new PatchChangeOptions(Set.of(), false, false, true);
+    PatchChangeOptions withoutRefinery =
+        new PatchChangeOptions(Set.of(), false, false, true, false);
 
     PatchChangeDto recorded =
         trigger.trigger(
@@ -235,6 +238,28 @@ class PatchChangeTriggerIntegrationTest {
         .containsExactly(PatchCount.MEMBERS_ASKED);
     assertThat(recorded.options()).isEqualTo(withoutRefinery);
     assertThat(statusOf(openBefore)).isEqualTo(RefineryOrderStatus.OPEN);
+    assertThat(auditCount("REPUTATION_STANDINGS_RESET_BY_PATCH", recorded.id())).isZero();
+  }
+
+  @Test
+  void theReputationOptionRunsTheResetAndKeepsTheOptionWithTheRecord() {
+    PatchChangeOptions withReputation = new PatchChangeOptions(Set.of(), false, false, true, true);
+
+    PatchChangeDto recorded =
+        trigger.trigger(
+            new TriggerPatchChangeRequest(
+                "0.1", PatchKind.FULL_WIPE, LIVE_AT, withReputation, "0.1"));
+
+    assertThat(recorded.counts())
+        .extracting(PatchCountDto::kind)
+        .containsExactly(
+            PatchCount.MEMBERS_ASKED,
+            PatchCount.REPUTATION_STANDINGS_CLEARED,
+            PatchCount.REPUTATION_MEMBERS_AFFECTED);
+    assertThat(history.history())
+        .extracting(PatchChangeDto::options)
+        .containsExactly(withReputation);
+    assertThat(auditCount("REPUTATION_STANDINGS_RESET_BY_PATCH", recorded.id())).isEqualTo(1L);
   }
 
   @Test
@@ -280,7 +305,12 @@ class PatchChangeTriggerIntegrationTest {
 
     assertThat(countOf(preview.counts(), PatchCount.REFINERY_ORDERS_CANCELED))
         .isGreaterThanOrEqualTo(1);
-    assertThat(preview.counts()).extracting(PatchCountDto::kind).contains(PatchCount.MEMBERS_ASKED);
+    assertThat(preview.counts())
+        .extracting(PatchCountDto::kind)
+        .contains(
+            PatchCount.MEMBERS_ASKED,
+            PatchCount.REPUTATION_STANDINGS_CLEARED,
+            PatchCount.REPUTATION_MEMBERS_AFFECTED);
     assertThat(statusOf(openBefore)).isEqualTo(RefineryOrderStatus.OPEN);
     assertThat(history.history()).isEmpty();
   }

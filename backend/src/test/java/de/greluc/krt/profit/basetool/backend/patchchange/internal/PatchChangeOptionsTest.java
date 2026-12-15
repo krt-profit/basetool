@@ -31,8 +31,9 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The options' wire form and when they wipe stock (REQ-PATCH-002, REQ-PATCH-011): a body without
- * exceptions reads as none, and only a stock group or a wiping exception runs the stock wipe.
+ * The options' wire form, presets and when they wipe stock (REQ-PATCH-002, REQ-PATCH-011,
+ * REQ-PATCH-019): a body without exceptions reads as none, only a full wipe presets the reputation
+ * reset, and only a stock group or a wiping exception runs the stock wipe.
  */
 class PatchChangeOptionsTest {
 
@@ -49,7 +50,13 @@ class PatchChangeOptionsTest {
             PatchChangeOptions.class);
 
     assertThat(options)
-        .isEqualTo(new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true));
+        .isEqualTo(new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true, false));
+  }
+
+  @Test
+  void onlyAFullWipePresetsTheReputationReset() {
+    assertThat(PatchChangeOptions.presetFor(PatchKind.REBUILD).resetReputation()).isFalse();
+    assertThat(PatchChangeOptions.presetFor(PatchKind.FULL_WIPE).resetReputation()).isTrue();
   }
 
   @Test
@@ -79,11 +86,12 @@ class PatchChangeOptionsTest {
         new WipeException(WipeExceptionTarget.GAME_ITEM, item, WipeExceptionMode.WIPE);
 
     assertThat(
-            new PatchChangeOptions(Set.of(WipeGroup.IN_GAME_SHIPS), true, true, true).wipesStock())
+            new PatchChangeOptions(Set.of(WipeGroup.IN_GAME_SHIPS), true, true, true, true)
+                .wipesStock())
         .isFalse();
-    assertThat(new PatchChangeOptions(Set.of(), Set.of(keep), true, true, true).wipesStock())
+    assertThat(new PatchChangeOptions(Set.of(), Set.of(keep), true, true, true, true).wipesStock())
         .isFalse();
-    assertThat(new PatchChangeOptions(Set.of(), Set.of(wipe), true, true, true).wipesStock())
+    assertThat(new PatchChangeOptions(Set.of(), Set.of(wipe), true, true, true, true).wipesStock())
         .isTrue();
     assertThat(PatchChangeOptions.presetFor(PatchKind.REBUILD).wipesStock()).isTrue();
   }

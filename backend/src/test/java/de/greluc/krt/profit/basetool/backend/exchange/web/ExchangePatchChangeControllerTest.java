@@ -559,7 +559,8 @@ class ExchangePatchChangeControllerTest {
                           WipeExceptionTarget.MATERIAL, material, WipeExceptionMode.KEEP)),
                   false,
                   false,
-                  true),
+                  true,
+                  false),
               "0.1"));
     } finally {
       SecurityContextHolder.clearContext();

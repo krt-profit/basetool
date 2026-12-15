@@ -215,6 +215,7 @@ class AdminAuditLogPageControllerTest {
             "REPUTATION_STANDING_SET",
             "REPUTATION_STANDING_CLEARED",
             "REPUTATION_SHARING_CHANGED",
+            "REPUTATION_STANDINGS_RESET_BY_PATCH",
             "REPUTATION_AUDIT_EXPORTED",
             "REPUTATION_AUDIT_PURGED"),
         model.getAttribute("eventTypes"));

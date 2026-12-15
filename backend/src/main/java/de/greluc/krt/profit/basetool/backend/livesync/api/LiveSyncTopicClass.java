@@ -85,6 +85,12 @@ public enum LiveSyncTopicClass {
   BLUEPRINTS_OWN("blueprints", true, "blueprints_own"),
 
   /**
+   * A member's own standings, keyed by the member's id; the backend pokes it when a patch change
+   * clears the member's standings (REQ-PATCH-019).
+   */
+  REPUTATION_OWN("reputation", true, "reputation_own"),
+
+  /**
    * The reputation overview across every unit the viewer can see: one opaque key that every
    * standing change pokes, because each viewer re-reads its own scoped view (REQ-REP-007).
    */
@@ -223,7 +229,7 @@ public enum LiveSyncTopicClass {
       case PURCHASING_DEALS -> Set.of("deals");
       case HANGAR_OWN, HANGAR_UNIT, HANGAR_UNITS -> SHIPS_SECTIONS;
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
-      case REPUTATION_UNITS -> Set.of("standings");
+      case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
       case MISSION_TEMPLATES -> Set.of("list");
       case MISSION -> Set.of("crew");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;

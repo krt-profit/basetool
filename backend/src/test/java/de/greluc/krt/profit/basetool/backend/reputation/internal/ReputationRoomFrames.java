@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -38,15 +39,26 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * Plays the commit of a rolled-back test transaction for the live-sync frames alone and reads what
- * reached the unit reputation room (REQ-REP-007), so a frame sent before the commit fails.
+ * reached the reputation rooms (REQ-REP-007, REQ-PATCH-019), so a frame sent before the commit
+ * fails.
  */
-final class ReputationUnitRoomFrames {
+final class ReputationRoomFrames {
 
   /** The canonical name of the global unit reputation room. */
   static final String UNITS_ROOM =
       LiveSyncTopic.global(LiveSyncTopicClass.REPUTATION_UNITS).canonical();
 
-  private ReputationUnitRoomFrames() {}
+  private ReputationRoomFrames() {}
+
+  /**
+   * Returns the canonical name of a member's own standings room.
+   *
+   * @param member the member's {@code app_user.id}
+   * @return the room's canonical name
+   */
+  static @NotNull String ownRoom(@NotNull UUID member) {
+    return LiveSyncTopic.of(LiveSyncTopicClass.REPUTATION_OWN, member).canonical();
+  }
 
   /**
    * Checks that no frame left before the commit, then plays the commit of the live-sync frames
@@ -54,7 +66,7 @@ final class ReputationUnitRoomFrames {
    *
    * @param entityManager flushes the pending writes first
    * @param publisher the spied publisher, its publishing stubbed out
-   * @return the canonical unit reputation rooms published with {@code standings}, with repeats
+   * @return the canonical rooms published with {@code standings}, in publishing order, with repeats
    */
   static @NotNull List<String> atCommit(
       @NotNull EntityManager entityManager, @NotNull LiveSyncPublisher publisher) {
@@ -66,9 +78,6 @@ final class ReputationUnitRoomFrames {
     ArgumentCaptor<LiveSyncTopic> topics = ArgumentCaptor.forClass(LiveSyncTopic.class);
     verify(publisher, atLeast(0))
         .publish(topics.capture(), eq(List.of(ReputationUnitLiveSync.STANDINGS)));
-    return topics.getAllValues().stream()
-        .filter(topic -> topic.topicClass() == LiveSyncTopicClass.REPUTATION_UNITS)
-        .map(LiveSyncTopic::canonical)
-        .toList();
+    return topics.getAllValues().stream().map(LiveSyncTopic::canonical).toList();
   }
 }

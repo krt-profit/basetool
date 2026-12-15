@@ -43,7 +43,12 @@ const LOCAL_MINUTE_LENGTH = 16;
  * The option switches besides the wipe groups, by input name; each kind radio carries its preset
  * of them as the `data-*` attribute of the same name.
  */
-const OPTION_NAMES = ['cancelRefineryOrders', 'currencyWipe', 'homeLocationPrompt'];
+const OPTION_NAMES = [
+    'cancelRefineryOrders',
+    'currencyWipe',
+    'homeLocationPrompt',
+    'resetReputation',
+];
 
 /**
  * The controls of the patch-change form, resolved and type-checked once.

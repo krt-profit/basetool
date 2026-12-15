@@ -44,6 +44,7 @@
       "platform::api",
       "purchasing::api",
       "refinery::api",
+      "reputation::api",
       "scope::api",
       "supply::api"
     })
