@@ -601,10 +601,11 @@ class InventoryPageControllerTest {
   @Test
   void addInventoryItem_shouldRedirectOnSuccess() {
     InventoryForm form = new InventoryForm();
-    form.setMaterialId(UUID.randomUUID());
-    form.setLocationId(UUID.randomUUID());
-    form.setQuality(100);
-    form.setAmount(50.0);
+    InventoryForm.Entry entry = form.getEntries().getFirst();
+    entry.setMaterialId(UUID.randomUUID());
+    entry.setLocationId(UUID.randomUUID());
+    entry.setQuality(100);
+    entry.setAmount(50.0);
 
     BindingResult bindingResult = mock(BindingResult.class);
     when(bindingResult.hasErrors()).thenReturn(false);

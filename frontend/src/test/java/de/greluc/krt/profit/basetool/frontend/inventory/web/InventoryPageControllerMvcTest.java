@@ -696,9 +696,9 @@ class InventoryPageControllerMvcTest {
             content()
                 .string(
                     stringContainsInOrder(
-                        "id=\"mode-material-fields\"",
+                        "class=\"form-group entry-row__quality\" data-entry-mode=\"material\"",
                         "id=\"quality\"",
-                        "id=\"mode-item-fields\"",
+                        "data-entry-mode=\"item\" hidden",
                         "id=\"gameItemId\"")));
   }
 
