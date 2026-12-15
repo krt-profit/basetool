@@ -108,7 +108,7 @@ public record P4kCorrectionDto(
    * @return the DTO
    */
   @NotNull
-  static P4kCorrectionDto of(@NotNull P4kCorrection correction) {
+  public static P4kCorrectionDto of(@NotNull P4kCorrection correction) {
     return new P4kCorrectionDto(
         correction.getId(),
         correction.getVersion() == null ? 0 : correction.getVersion(),

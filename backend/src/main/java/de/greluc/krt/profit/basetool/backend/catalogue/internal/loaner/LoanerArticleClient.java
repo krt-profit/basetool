@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.loaner;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalUserAgent;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.ResponseSizeLimitInterceptor;
 import de.greluc.krt.profit.basetool.backend.platform.api.RestClientConfig;
@@ -32,9 +33,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.boot.info.BuildProperties;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -70,15 +69,6 @@ public class LoanerArticleClient {
   /** Largest response one read may deliver (4 MiB): room for a body just over the 1 MiB limit. */
   static final long MAX_RESPONSE_BYTES = 4L * 1024 * 1024;
 
-  /** The product token of the read's {@code User-Agent}. */
-  static final String PRODUCT = "ProfitBasetool";
-
-  /** The contact URL the read's {@code User-Agent} names. */
-  static final String CONTACT_URL = "https://github.com/krt-profit/basetool";
-
-  /** The version the {@code User-Agent} names when the build carries no build information. */
-  static final String UNVERSIONED = "dev";
-
   /** A builder for external hosts from {@link RestClientConfig}, which follows no redirect. */
   @Qualifier(RestClientConfig.EXTERNAL_REST_CLIENT_BUILDER)
   private final RestClient.Builder restClientBuilder;
@@ -89,8 +79,8 @@ public class LoanerArticleClient {
   /** Registry of the fetch-error counter (REQ-OBS-011). */
   private final MeterRegistry meterRegistry;
 
-  /** The deployed version for the {@code User-Agent}, absent in a build without build info. */
-  private final ObjectProvider<BuildProperties> buildProperties;
+  /** The {@code User-Agent} every read sends. */
+  private final ExternalUserAgent userAgent;
 
   /** Decodes the Help Center envelope. */
   private final ObjectMapper objectMapper = JsonMapper.builder().build();
@@ -98,18 +88,9 @@ public class LoanerArticleClient {
   /** The client bound to the RSI host, built once after injection. */
   private RestClient client;
 
-  /** The {@code User-Agent} every read sends. */
-  private String userAgent;
-
-  /** Builds the client with the {@link #MAX_RESPONSE_BYTES} cap and the {@code User-Agent}. */
+  /** Builds the client with the {@link #MAX_RESPONSE_BYTES} cap. */
   @PostConstruct
   void initClient() {
-    BuildProperties build = buildProperties.getIfAvailable();
-    String version =
-        build == null || build.getVersion() == null || build.getVersion().isBlank()
-            ? UNVERSIONED
-            : build.getVersion();
-    userAgent = PRODUCT + "/" + version + " (+" + CONTACT_URL + ")";
     client =
         restClientBuilder
             .baseUrl("https://" + RSI_SUPPORT_HOST)
@@ -132,7 +113,7 @@ public class LoanerArticleClient {
           .uri(ARTICLE_PATH, properties.articleId())
           .accept(MediaType.APPLICATION_JSON)
           .headers(headers -> {
-            headers.set(HttpHeaders.USER_AGENT, userAgent);
+            headers.set(HttpHeaders.USER_AGENT, userAgent.value());
             if (etag != null) {
               headers.set(HttpHeaders.IF_NONE_MATCH, etag);
             }

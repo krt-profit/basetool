@@ -141,6 +141,10 @@
 /admin/p4k-import/review-workspace/{caseId}/apply POST -> AdminP4kReviewWorkspaceController#apply gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/p4k-import/runs GET -> AdminP4kReportController#runs gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/p4k-import/runs/{id}/changes GET -> AdminP4kReportController#runChanges gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/scmdb GET -> AdminP4kScmdbRelayController#state gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/scmdb/disables POST -> AdminP4kScmdbRelayController#disable gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/scmdb/disables/{id} DELETE -> AdminP4kScmdbRelayController#enable gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-import/scmdb/read POST -> AdminP4kScmdbRelayController#read gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/person-search GET -> AdminPersonSearchPageController#page gate=method:hasRole('ADMIN') layout=yes
 /admin/personal-blueprints GET -> AdminPersonalBlueprintsPageController#view gate=class:hasRole('ADMIN') layout=yes
 /admin/personal-blueprints/delete-all-users POST -> AdminPersonalBlueprintsPageController#deleteAllUsers gate=class:hasRole('ADMIN') layout=yes

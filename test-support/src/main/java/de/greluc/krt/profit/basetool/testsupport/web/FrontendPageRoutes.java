@@ -165,6 +165,7 @@ public final class FrontendPageRoutes {
           "/admin/p4k-import/review-workspace",
           "/admin/p4k-import/resource-groups",
           "/admin/p4k-import/materials",
+          "/admin/p4k-import/scmdb",
           "/admin/starmap/objects",
           "/admin/starmap/storage-proposals",
           "/admin/items/list",

@@ -1652,7 +1652,12 @@ reports.
   every member (REQ-XCH-034) — records the same executions, duration and items (members processed)
   but publishes no enabled or last-success staleness signal, since it only runs when an admin starts
   it; its two executions counters are registered at zero (`TaskMetrics.registerOutcomes`) so
-  `ExchangeBulkUndoFailed` sees the first failed run as an increase. The `business_metrics` job wraps `BusinessMetricsCollector.refresh()` (the 60s
+  `ExchangeBulkUndoFailed` sees the first failed run as an increase. The on-demand `scmdb_sync` job
+  — the read of scmdb's correction list before each P4K APPLY and on a curator's trigger
+  (REQ-P4K-097) — records executions and duration and publishes no enabled or last-success signal;
+  its two executions counters are registered at zero, so `P4kScmdbReadFailed` sees a read that broke
+  off before it stored its outcome as an increase, and whether the list in force is the build's is
+  `basetool_p4k_scmdb_mismatch_since_timestamp_seconds` and `P4kScmdbSetMismatch` (REQ-OBS-022). The `business_metrics` job wraps `BusinessMetricsCollector.refresh()` (the 60s
   queue-depth sampler) so a wedged sampler surfaces via its frozen last-success (`BusinessMetricsStale`)
   instead of silently freezing every queue gauge under the `*ApprovalOverdue` alerts (#1041 item 3).
   The scheduled-job timer publishes latency histogram buckets (bounded 10ms..600s, `task` label only)
@@ -1833,7 +1838,8 @@ reports.
   digest-pinned Prometheus image from `docker-compose.monitoring.yml` with read-only rule files.
 - `basetool_external_fetch_errors_total{source,reason}` counter incremented where the `UexClient` /
   `ScWikiClient` swallow an upstream fetch or parse error into an empty result and where the
-  `LoanerArticleClient` fails a read (`source` = the fixed literal `uex` / `scwiki` / `rsi`;
+  `LoanerArticleClient` or the `ScmdbDataClient` fails a read (`source` = the fixed literal `uex` /
+  `scwiki` / `rsi` / `scmdb`;
   `reason` = `fetch` for a transport, status, redirect, decode or envelope failure, `census` for an
   SC-Wiki page walk flagged incomplete, `reshaped` for an RSI article body that broke a shape rule of
   REQ-HANGAR-022). `ExternalFetchErrors` watches
@@ -4720,6 +4726,15 @@ alerts never carry `source="P4K"`.
   read on every sample; both sources are registered at zero at start. The dashboard below shows it
   beside the storage-place proposals. It has no alert: a correction is a curator's audited decision,
   and the cases a run opens about it count in `basetool_p4k_review_cases_open` (REQ-P4K-094).
+- **scmdb list.** `ScmdbBusinessGauges` reads the state of scmdb's correction list (REQ-P4K-097)
+  on every sample: `basetool_p4k_scmdb_last_success_timestamp_seconds`, when a read last reached
+  scmdb and decoded what it found; `basetool_p4k_scmdb_mismatch_since_timestamp_seconds`, since
+  when the list in force is not the imported build's; `basetool_p4k_scmdb_entries{section}`, the
+  entries per section of the list in force (`blueprint_record`, `blueprint_pool`, `entity`,
+  `contract`); and `basetool_p4k_scmdb_disabled`, the disabled scmdb addresses (REQ-P4K-099). A
+  timestamp is `0` while it has no value. `P4kScmdbSetMismatch` fires when the list in force has
+  not been the build's for more than seven days; the dashboard below shows the four beside the live
+  corrections. A failed read counts in `basetool_external_fetch_errors_total{source="scmdb"}`.
 - **Contradicted concept-ship overrides.** `basetool_catalogue_concept_overrides_contradicted`
   (untagged, `ConceptOverrideBusinessGauges`) counts the ship types whose concept-ship override
   forces a verdict their sources do not give (REQ-P4K-081), read on every sample; the P4K import
@@ -4809,7 +4824,9 @@ alerts never carry `source="P4K"`.
   test-Channel catalogue was uploaded to production; `P4kImportIncompleteExportRejected`, a
   `reason="incomplete_export"` refusal within 24 h, a catalogue p4kx exported without the archive
   key or with encrypted entries unread; `P4kImportRunningStuck` (REQ-OBS-011), a job RUNNING for
-  more than 3 h.
+  more than 3 h; `P4kScmdbSetMismatch`, the scmdb list in force has not been the imported build's for
+  more than 7 days, and `P4kScmdbReadFailed`, an scmdb read broke off before it stored its outcome
+  (rule tests `p4k_scmdb_alerts_test.yml`).
 - **Dashboard.** The Grafana dashboard "P4K catalogue" (`12-p4k-catalogue.json`, uid
   `basetool-p4k-catalogue`) shows the panels above; panel 29 „Pledge dataset held" stands beside
   the unknown values in the row „Last APPLY run", and the row „Loaner" gathers the loaner and

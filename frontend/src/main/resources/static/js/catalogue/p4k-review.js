@@ -78,12 +78,16 @@ const RESOLUTION_TOASTS = {
 };
 const RESOURCE_JOIN_REASONS = ['RESOURCE_JOIN_NONE', 'RESOURCE_JOIN_SEVERAL'];
 
-/** The reasons of a correction's case, which takes KEEP or LIFT (REQ-P4K-095). */
+/** The reasons of a correction's case, which takes KEEP or LIFT (REQ-P4K-095, REQ-P4K-098). */
 const CORRECTION_REASONS = [
     'CORRECTION_SOURCE_FIXED',
     'CORRECTION_RAW_CHANGED',
     'CORRECTION_TARGET_MISSING',
+    'SCMDB_CURATOR_DIFFERS',
 ];
+
+/** The reasons of an scmdb entry's case, which takes KEEP only (REQ-P4K-098, REQ-P4K-099). */
+const SCMDB_KEEP_ONLY_REASONS = ['SCMDB_ENTRY_UNMAPPED', 'SCMDB_DISABLED_CHANGED'];
 
 /** The kinds whose cases only take KEEP; the backend refuses HIDE for them (REQ-P4K-087). */
 const KEEP_ONLY_KINDS = ['SHIP_PLEDGE'];
@@ -143,7 +147,12 @@ export function createReviewWorkspace({ pageUrl, readJson, t, sections, kinds, r
                     'actionLift',
                 )}</button>`;
         }
-        if (KEEP_ONLY_KINDS.includes(entry.kind || '')) return krtHtml`${compare} ${keep}`;
+        if (
+            SCMDB_KEEP_ONLY_REASONS.includes(entry.reason || '') ||
+            KEEP_ONLY_KINDS.includes(entry.kind || '')
+        ) {
+            return krtHtml`${compare} ${keep}`;
+        }
         return krtHtml`${compare} ${keep}
             <button type="button" class="btn btn-quiet-danger btn-xs" data-resolution="HIDE">${t(
                 'actionHide',

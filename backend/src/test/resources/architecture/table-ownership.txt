@@ -171,6 +171,8 @@ p4k_import_change catalogue
 p4k_import_run catalogue
 p4k_import_run_kind catalogue
 p4k_review_case catalogue
+p4k_scmdb_disable catalogue
+p4k_scmdb_state catalogue
 patch_change patchchange
 patch_change_effect_count patchchange
 patch_change_relocation patchchange
