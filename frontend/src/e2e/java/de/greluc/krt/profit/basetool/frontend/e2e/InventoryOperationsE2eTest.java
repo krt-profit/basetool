@@ -108,6 +108,18 @@ class InventoryOperationsE2eTest {
   /** The job order that entry is earmarked to, twice. */
   private static String rePickOrderId;
 
+  /**
+   * Own fixture for {@link #allocationPopoverOpensClearOfTheFooter()}: its order must still be
+   * offered on a freshly loaded page, so no other test may allocate it on the entry first.
+   */
+  private static String footerPopMatId;
+
+  /** The 100-SCU entry {@link #footerPopMatId} is booked in on. */
+  private static String footerPopItemId;
+
+  /** The job order the popover of that entry offers. */
+  private static String footerPopOrderId;
+
   private static String assignMissionMatId;
   private static String assignMissionItemId;
   private static String herkunftMatId;
@@ -208,6 +220,14 @@ class InventoryOperationsE2eTest {
     rePickOrderId =
         seeder.createJobOrder(
             USERNAME, PASSWORD, IRIDIUM_ID, "E2E Inv Re-Pick Order", rePickMatId, 650, 100);
+
+    footerPopMatId = seeder.ensureJobOrderMaterial(USERNAME, PASSWORD, "E2E Inv Footer Pop Mat");
+    footerPopItemId =
+        seeder.createInventoryItem(
+            USERNAME, PASSWORD, footerPopMatId, opsHubLocId, SEED_QUALITY, 100);
+    footerPopOrderId =
+        seeder.createJobOrder(
+            USERNAME, PASSWORD, IRIDIUM_ID, "E2E Inv Footer Pop Order", footerPopMatId, 650, 100);
 
     needMatId = seeder.ensureJobOrderMaterial(USERNAME, PASSWORD, "E2E Inv Need Mat");
     needOrderId =
@@ -735,6 +755,40 @@ class InventoryOperationsE2eTest {
                   () -> pop.locator("button[data-trigger='inv-my-assoc-save']").click());
           assertEquals("PATCH", response.request().method(), "editing a slice is a PATCH");
           assertEquals(200, response.status(), "and it is not the duplicate-target 400");
+        });
+  }
+
+  /**
+   * Opens the "+ Zuordnen" popover from a trigger right above the fixed footer: the popover and its
+   * order list open inside the band the site chrome leaves free (REQ-UI-011, REQ-UI-041), so
+   * neither the combobox nor an option lies under the footer.
+   */
+  @Test
+  void allocationPopoverOpensClearOfTheFooter() {
+    runFlow(
+        "inventory-zuordnen-footer",
+        page -> {
+          openMyInventoryToEntry(page, footerPopMatId, footerPopItemId);
+          Locator split =
+              page.locator(
+                  "div.assoc-split[data-entry-id='"
+                      + footerPopItemId
+                      + "'][data-assoc-field='JOB_ORDER']");
+          Locator trigger = split.locator("button[data-trigger='inv-my-assoc-add-open']");
+          Locator pop = split.locator("[data-assoc-pop]");
+          trigger.evaluate("el => el.scrollIntoView({ block: 'end', behavior: 'instant' })");
+          trigger.click();
+          Locator combobox = pop.locator(".krt-combobox__input");
+          combobox.waitFor();
+          ScrollClearance.awaitRendering(page);
+          assertEquals("", ScrollClearance.coveredEdges(combobox), "the popover's combobox");
+
+          combobox.click();
+          Locator option =
+              pop.locator("li.krt-combobox__option[data-value='" + footerPopOrderId + "']");
+          option.waitFor();
+          ScrollClearance.awaitRendering(page);
+          assertEquals("", ScrollClearance.coveredEdges(option), "an order option of its list");
         });
   }
 

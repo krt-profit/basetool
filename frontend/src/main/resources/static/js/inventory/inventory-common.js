@@ -26,6 +26,7 @@ import { krtScuInput } from '/js/kernel/scu-decimal-input.js';
 import { resetUnsavedChanges } from '/js/kernel/unsaved-changes.js';
 import { krtModal } from '/js/kernel/krt-modal.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { freeBand } from '/js/kernel/krt-free-band.js';
 import { refreshOwnerPicker } from '/js/kernel/krt-owner-picker.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
@@ -1324,7 +1325,8 @@ function createLager(cfg) {
 
     /**
      * Anchors a `position: fixed` allocation popover to its trigger, flipping it above when it
-     * fits there and clamping it into the viewport (REQ-UI-011). The popover must be visible.
+     * fits there and clamping it into the band the site chrome leaves free (REQ-UI-011,
+     * REQ-UI-041). The popover must be visible.
      *
      * @param {HTMLElement} pop the popover
      */
@@ -1332,14 +1334,15 @@ function createLager(cfg) {
         const wrap = pop.closest('.assoc-add-wrap');
         if (!wrap) return;
         const rect = wrap.getBoundingClientRect();
+        const band = freeBand(pop);
         const gap = 5;
         const popHeight = pop.offsetHeight;
-        const below = window.innerHeight - rect.bottom;
-        const above = rect.top;
+        const below = band.bottom - rect.bottom;
+        const above = rect.top - band.top;
         const flipUp = below < popHeight + gap && above >= popHeight + gap;
-        const maxTop = Math.max(gap, window.innerHeight - popHeight - gap);
+        const maxTop = Math.max(band.top + gap, band.bottom - popHeight - gap);
         const wantedTop = flipUp ? rect.top - gap - popHeight : rect.bottom + gap;
-        const top = Math.max(gap, Math.min(wantedTop, maxTop));
+        const top = Math.max(band.top + gap, Math.min(wantedTop, maxTop));
         pop.style.left = `${rect.left}px`;
         if (flipUp) {
             pop.style.top = 'auto';
