@@ -642,9 +642,10 @@ class JobOrderBankMoneyE2eTest {
         });
     prepareDeposit(order, fixture, fixture.wrongAccount(), "5000000");
     order.getByTestId("order-money-save").click();
+    // The notice shows only once the handler has taken the server's answer and aborted.
+    order.waitForCondition(() -> accepted.get() != null);
     assertThat(order.getByTestId("order-money-unknown")).isVisible();
     var original = accepted.get();
-    assertNotNull(original);
     assertEquals("WAITING", original.get("state").getAsString());
     String operation = original.get("operationId").getAsString();
     var recovered =
