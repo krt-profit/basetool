@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-13.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-15.
 > **Owner area:** UI · **Related ADRs:**
 > [0053](../adr/0053-standardize-user-selection-on-searchable-combobox.md) (searchable user pickers, REQ-UI-012) ·
 > [0093](../adr/0093-eliminate-inline-style-attributes-csp-style-src-attr-none.md) (no inline `style=""`, REQ-UI-013) ·
@@ -2126,7 +2126,8 @@ stored mode is kept.
   tooltip. A flyout lists its group's links; tabs appear only in the Favoriten flyout. The icon of
   the group holding the current page is highlighted.
 - Rail entries are `<button>`s with the touch floor of ADR-0176. Rail and pinned sidebar set
-  `scroll-padding-inline-start` to their width (WCAG 2.4.11).
+  `scroll-padding-inline-start` to their width (WCAG 2.4.11); the header, footer and tab bar are
+  reserved in the block direction (REQ-UI-041).
 - „Anpassen" in rail mode opens the labelled sidebar as an overlay; „Fertig" returns to the rail.
 - **Icons** are 24 × 24 with stroke 2 in the sprite's style; missing ones go into the design
   system's sprite.
@@ -3234,6 +3235,42 @@ as the number fields of REQ-UI-037: `1.999.999,0` in German, `1,999,999.0` in En
 `frontend/src/main/resources/templates`, `static/js/kernel/krt-number-format.js#formatNumber`,
 `catalogue/web/MaterialTerminalPrices` · **Related:** REQ-UI-037, REQ-NOTIF-031, REQ-BANK-065,
 ADR-0305
+
+### REQ-UI-041 — Nothing scrolled into view lands under the site header, the footer or the tab bar
+
+What a page brings into view lands in the band between the site's pinned chrome. This covers a
+control reached by keyboard focus (WCAG 2.4.11 Focus Not Obscured), a `scrollIntoView`, the target
+of an in-page link and a click that has to scroll first.
+
+- **Top.** The sticky site header is reserved. `common-handlers.js` publishes its height as
+  `--krt-header-height`.
+- **Bottom.** The fixed footer or the phone's tab bar is reserved: `--krt-footer-height`
+  (`sidebar.js`; 0 while the footer scrolls with the page) plus `--krt-tabbar-height`
+  (`styles.css`; non-zero only on the phone class with a tab bar, where the footer is hidden). At
+  most one of the two is non-zero.
+- **Mechanism.** The root's `scroll-padding-block`, in the `components` layer of `styles.css`
+  (REQ-UI-024), beside the rail's `scroll-padding-inline-start` (REQ-UI-026). A height no script has
+  published yet counts as 0.
+- **A page with more pinned areas** sets the whole `scroll-padding-block` in its own stylesheet,
+  which the `page` layer lets win, and reserves the site chrome there as well, so nothing is
+  reserved twice. The mission page does that for its pinned head and save bar (REQ-MISSION-038).
+- **An element's own `scroll-margin`** holds only the gap it keeps beyond the reserved chrome, never
+  the header's or the tab bar's height again: the profile's sections, the legal pages' headings and
+  the confirm button of the P4K review.
+- **WebKit and text fields.** WebKit reveals a focused text field by its inner text box, so the
+  field's own padding can stay under the chrome while its text and caret are clear. Neither the
+  root padding nor a scroll margin reaches that box.
+
+**Acceptance**
+
+- [x] At 1280 × 720 and 375 × 812, a profile checkbox scrolled into view with each alignment, or
+  focused from either end of the page, has neither edge under the header, the footer or the tab
+  bar.
+- [x] At the same sizes, an in-page link on the profile and on the privacy page lands its target at
+  its own scroll margin below the header.
+
+**Enforced by:** `SiteChromeScrollPaddingE2eTest` · **Code:** `static/css/kernel/styles.css`
+(`:root` in `components`) · **Related:** REQ-UI-009, REQ-UI-024, REQ-UI-026, REQ-MISSION-038
 
 ## Out of scope
 
