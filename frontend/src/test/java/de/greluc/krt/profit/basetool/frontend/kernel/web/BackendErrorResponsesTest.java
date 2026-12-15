@@ -29,22 +29,28 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceExcep
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.ReauthenticationRequiredException;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.SessionGateRefusalException;
 import de.greluc.krt.profit.basetool.frontend.kernel.security.GatePageRequest;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
 import org.slf4j.Logger;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Unit tests for {@link BackendErrorResponses}: the shared {@code problem+json} relay shape and the
- * {@link BackendErrorResponses#relay(Logger, String, BackendErrorResponses.BackendCall)} wrapper's
+ * Unit tests for {@link BackendErrorResponses}: the shared {@code problem+json} relay shape with
+ * the named extension properties of the backend problem, and the {@link
+ * BackendErrorResponses#relay(Logger, String, BackendErrorResponses.BackendCall)} wrapper's
  * success, {@code BackendServiceException} and generic-exception branches with their DEBUG vs ERROR
  * log levels.
  */
@@ -81,6 +87,71 @@ class BackendErrorResponsesTest {
     assertThat(response.getStatusCode().value()).isEqualTo(500);
     Map<String, Object> body = (Map<String, Object>) response.getBody();
     assertThat(body).containsOnlyKeys("status", "code");
+  }
+
+  @Test
+  void propagate_relaysTheNamedScalarPropertiesOfTheBackendProblem() {
+    BackendServiceException e =
+        refusalWithBody(
+            """
+            {"code":"CATALOGUE_MATERIAL_RETIRED","entry":2,"retired":true,"nested":{"a":1}}
+            """);
+
+    ResponseEntity<Object> response =
+        BackendErrorResponses.propagateBackendError(e, "entry", "retired", "nested", "absent");
+
+    assertThat(bodyOf(response))
+        .containsEntry("code", "CATALOGUE_MATERIAL_RETIRED")
+        .containsEntry("entry", 2)
+        .containsEntry("retired", true)
+        .doesNotContainKeys("nested", "absent");
+  }
+
+  @Test
+  void propagate_relaysNoPropertyFromABodyThatIsNoJson() {
+    BackendServiceException e = refusalWithBody("<html>gateway</html>");
+
+    ResponseEntity<Object> response = BackendErrorResponses.propagateBackendError(e, "entry");
+
+    assertThat(bodyOf(response)).containsOnlyKeys("status", "code", "detail");
+  }
+
+  @Test
+  void propagate_relaysNoPropertyWithoutABackendResponse() {
+    BackendServiceException e =
+        new BackendServiceException("down", null, 503, "UNKNOWN", null, List.of(), null);
+
+    ResponseEntity<Object> response = BackendErrorResponses.propagateBackendError(e, "entry");
+
+    assertThat(bodyOf(response)).containsOnlyKeys("status", "code");
+  }
+
+  /**
+   * Copies a relayed problem body into a map AssertJ can check by key.
+   *
+   * @param response the relayed refusal
+   * @return its body's properties by name
+   */
+  private static Map<Object, Object> bodyOf(ResponseEntity<Object> response) {
+    return new LinkedHashMap<>((Map<?, ?>) Objects.requireNonNull(response.getBody()));
+  }
+
+  /**
+   * Builds a backend refusal whose cause carries the given response body.
+   *
+   * @param responseBody the body the backend answered with
+   * @return a 400 refusal with the code {@code CATALOGUE_MATERIAL_RETIRED}
+   */
+  private static BackendServiceException refusalWithBody(String responseBody) {
+    WebClientResponseException response =
+        new WebClientResponseException(
+            400,
+            "Bad Request",
+            HttpHeaders.EMPTY,
+            responseBody.getBytes(StandardCharsets.UTF_8),
+            StandardCharsets.UTF_8);
+    return new BackendServiceException(
+        "refused", response, 400, "CATALOGUE_MATERIAL_RETIRED", null, List.of(), "retired");
   }
 
   @Test

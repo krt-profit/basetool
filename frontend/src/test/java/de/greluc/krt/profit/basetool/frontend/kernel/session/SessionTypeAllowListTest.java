@@ -279,6 +279,7 @@ class SessionTypeAllowListTest {
     "org.springframework.web.servlet.FlashMapManager,false",
     "de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryForm,true",
     "de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryForm$AllocationRow,true",
+    "de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryForm$Entry,true",
     "de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryBookOutForm,false",
     "de.greluc.krt.profit.basetool.frontend.refinery.model.ImportIssueDto,true",
     "de.greluc.krt.profit.basetool.frontend.mission.model.MissionDto,false",
@@ -574,11 +575,13 @@ class SessionTypeAllowListTest {
     original.setQueryString("page=2");
     original.addParameter("page", "2");
 
+    InventoryForm.Entry entry = new InventoryForm.Entry();
+    entry.setAmount(-1.0);
+    entry.setLocationId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
     InventoryForm form = new InventoryForm();
-    form.setAmount(-1.0);
-    form.setLocationId(UUID.fromString("00000000-0000-0000-0000-000000000001"));
+    form.setEntries(new ArrayList<>(List.of(entry, new InventoryForm.Entry())));
     BeanPropertyBindingResult errors = new BeanPropertyBindingResult(form, "inventoryForm");
-    errors.rejectValue("amount", "Min", "must be greater than or equal to 0");
+    errors.rejectValue("entries[0].amount", "Min", "must be greater than or equal to 0");
     ImportIssueDto issue =
         new ImportIssueDto(
             "goods[1].inputMaterial",

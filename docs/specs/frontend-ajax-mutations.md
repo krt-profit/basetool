@@ -3362,7 +3362,8 @@ keeps its unsaved input as a draft in the tab's `sessionStorage` and offers it b
   number use `rowCountAdapter` (`krt-draft-rows.js`): the refinery goods rows and the job-order
   material rows; optional rows pass `minimum: 0`, as the stock booking's job-order and mission
   allocation rows do. The stock booking's adapter also keeps the catalog mode (material or item)
-  and selects it first, because the other mode's fields are disabled. The job-order item lines
+  and selects it first, because the other mode's fields are disabled, and then the number of its
+  entries (REQ-INV-073, `minimum: 1`). The job-order item lines
   load their blueprints and derived materials after the item is picked and link a sub-assembly to
   its parent line, so the generic part skips them (`data-krt-draft-skip`) and their adapter
   (`joborder/order-item-drafts.js`) keeps each line's item and label, blueprint, amount, quality

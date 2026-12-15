@@ -95,6 +95,7 @@ public final class SessionTypeAllowList {
           "de.greluc.krt.profit.basetool.frontend.hangar.model.ShipForm",
           "de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryForm",
           "de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryForm$AllocationRow",
+          "de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryForm$Entry",
           "de.greluc.krt.profit.basetool.frontend.joborder.model.JobOrderForm",
           "de.greluc.krt.profit.basetool.frontend.joborder.model.JobOrderForm"
               + "$JobOrderMaterialForm",

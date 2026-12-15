@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<div th:fragment="entryRow(index, entry, itemMode, removable)" class="entry-row entry-grid" data-entry-row data-testid="inventory-entry-row"
+     th:with="suffix=${index == 0 ? '' : '-' + index}, prefix=|entries[${index}].|">
+    <div class="form-group entry-row__catalog" data-entry-mode="material" th:hidden="${itemMode}">
+        <label class="entry-row__label" th:for="|materialId${suffix}|" th:text="#{inventory.input.material}">Material</label>
+        <select th:id="|materialId${suffix}|" th:name="|${prefix}materialId|" data-entry-field="materialId" required data-krt-combobox="remote-materials" th:disabled="${itemMode}">
+            <option value="" data-quantity-type="" th:text="#{info.select}">-- Bitte wählen --</option>
+            <option th:each="mat : ${materials}" th:if="${entry != null and mat.id == entry.materialId}" th:value="${mat.id}" th:data-quantity-type="${mat.quantityType}" th:text="${mat.displayName(#locale)}" selected></option>
+        </select>
+    </div>
+    <div class="form-group entry-row__quality" data-entry-mode="material" th:hidden="${itemMode}">
+        <label class="entry-row__label" th:for="|quality${suffix}|" data-entry-label="quality" th:text="#{inventory.form.quality}">Qualität</label>
+        <input type="text" data-number-input th:id="|quality${suffix}|" th:name="|${prefix}quality|" data-entry-field="quality" th:value="${entry?.quality}" min="0" max="1000" required th:disabled="${itemMode}">
+    </div>
+    <div class="form-group entry-row__catalog entry-row__catalog--item" data-entry-mode="item" th:hidden="${!itemMode}">
+        <label class="entry-row__label" th:for="|gameItemId${suffix}|" th:text="#{inventory.form.item.label}">Item</label>
+        <select th:id="|gameItemId${suffix}|" th:name="|${prefix}gameItemId|" data-entry-field="gameItemId" required
+                data-krt-combobox="remote-game-items" th:data-combobox-placeholder="#{inventory.form.item.placeholder}" th:disabled="${!itemMode}">
+            <option value=""></option>
+            <option th:if="${entry != null and entry.gameItemId != null}" th:value="${entry.gameItemId}"
+                    th:text="${#strings.isEmpty(entry.gameItemName)} ? ${entry.gameItemId} : ${entry.gameItemName}" selected></option>
+        </select>
+        <input type="hidden" th:id="|gameItemName${suffix}|" th:name="|${prefix}gameItemName|" data-entry-field="gameItemName" th:value="${entry?.gameItemName}"
+               data-role="game-item-name-echo" th:disabled="${!itemMode}">
+    </div>
+    <div class="form-group entry-row__amount">
+        <label class="entry-row__label" th:for="|amount${suffix}|" data-entry-label="amount" th:text="#{inventory.form.amount}">Menge</label>
+        <div class="entry-row__amount-field">
+            <input type="text" inputmode="decimal" data-number-input data-scu-decimal th:id="|amount${suffix}|" th:name="|${prefix}amount|" data-entry-field="amount"
+                   th:value="${entry?.amount}" step="0.001" min="0" required>
+            <span class="entry-row__unit" data-role="amount-unit" th:id="${index == 0 ? 'amount-unit' : null}"></span>
+            <th:block th:replace="~{kernel/fragments/scu-hint :: scuHint(${index == 0 ? 'amount-scu-hint' : null}, true)}"></th:block>
+        </div>
+    </div>
+    <div class="form-group entry-row__location">
+        <label class="entry-row__label" th:for="|locationId${suffix}|" th:text="#{inventory.form.location}">Lagerort</label>
+        <select th:id="|locationId${suffix}|" th:name="|${prefix}locationId|" data-entry-field="locationId" required data-krt-combobox="remote-locations">
+            <option value="" th:text="#{info.select}">-- Bitte wählen --</option>
+            <option th:each="loc : ${locations}" th:if="${entry != null and loc.id == entry.locationId}" th:value="${loc.id}" th:text="${loc.name}" selected></option>
+        </select>
+    </div>
+    <button type="button" class="btn btn-ghost btn-icon entry-row__remove" data-trigger="inv-input-remove-entry" data-testid="inventory-entry-remove"
+            th:attr="aria-label=#{inventory.input.entry.remove},title=#{inventory.input.entry.remove}"
+            th:disabled="${!removable}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-trash"/></svg></button>
+</div>
+</body>
+</html>

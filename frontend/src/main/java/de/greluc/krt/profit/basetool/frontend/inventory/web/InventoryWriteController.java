@@ -25,17 +25,14 @@ import de.greluc.krt.profit.basetool.frontend.inventory.client.InventoryBackendC
 import de.greluc.krt.profit.basetool.frontend.inventory.model.BulkCheckoutRequest;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.BulkRebookRequest;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.BulkRebookResultDto;
-import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryAllocationInput;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryAllocationWriteDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryBookOutForm;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryForm;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemBookOutDto;
-import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemCreateDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemNoteUpdateRequest;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemPersonalRebookDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.LagerQuery;
-import de.greluc.krt.profit.basetool.frontend.inventory.model.MaterialProvisionSelection;
 import de.greluc.krt.profit.basetool.frontend.joborder.model.UpdateDeliveredRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendErrorLogging;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
@@ -44,7 +41,6 @@ import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -94,7 +90,8 @@ public class InventoryWriteController {
   private final InventoryListPageController listPageController;
 
   /**
-   * Persists a new inventory item.
+   * Books the entries of the booking form in: one entry with its allocations, several entries
+   * together and without any (REQ-INV-073).
    *
    * <p>A personal entry cannot be assigned to a job order or mission. Validation failure re-renders
    * the input page inline; success redirects to the page named by {@code source}.
@@ -111,19 +108,25 @@ public class InventoryWriteController {
       BindingResult bindingResult,
       Model model,
       RedirectAttributes redirectAttributes) {
-    validateCatalogMode(form, bindingResult);
-    if (formPersonalWithAssignment(form)) {
-      bindingResult.rejectValue(
-          "personal",
-          "error.inventory.personal.assignment",
-          "Ein persönlicher Eintrag darf keinem Auftrag oder Einsatz zugeordnet sein.");
-    }
-    String blankAllocationField = blankAllocationAmountField(form);
-    if (blankAllocationField != null) {
-      bindingResult.rejectValue(
-          blankAllocationField,
-          "inventory.input.alloc.amountMissing",
-          "Bei mehreren Zuordnungen braucht jede eine Menge.");
+    InventoryBookInForms.validateCatalogModes(form, bindingResult);
+    if (InventoryBookInForms.allocatesSeveral(form)) {
+      bindingResult.reject(
+          InventoryBookInForms.MESSAGE_ALLOCATION_SINGLE_ENTRY,
+          "Nur eine Buchung mit einem Eintrag kann Aufträgen oder Einsätzen zugeordnet werden.");
+    } else {
+      if (InventoryBookInForms.personalWithAssignment(form)) {
+        bindingResult.rejectValue(
+            "personal",
+            "error.inventory.personal.assignment",
+            "Ein persönlicher Eintrag darf keinem Auftrag oder Einsatz zugeordnet sein.");
+      }
+      String blankAllocationField = InventoryBookInForms.blankAllocationAmountField(form);
+      if (blankAllocationField != null) {
+        bindingResult.rejectValue(
+            blankAllocationField,
+            "inventory.input.alloc.amountMissing",
+            "Bei mehreren Zuordnungen braucht jede eine Menge.");
+      }
     }
 
     if (bindingResult.hasErrors()) {
@@ -131,8 +134,7 @@ public class InventoryWriteController {
     }
 
     try {
-      InventoryItemCreateDto request = buildCreateRequest(form);
-      inventoryClient.create(request);
+      bookIn(form);
       redirectAttributes.addFlashAttribute("successToast", "success.inventory.add");
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
@@ -160,190 +162,53 @@ public class InventoryWriteController {
   }
 
   /**
-   * AJAX twin of {@link #addInventoryItem}, routed by the {@code X-Requested-With} header: books an
-   * item in and returns the listing URL to navigate to (REQ-FE-006).
+   * AJAX twin of {@link #addInventoryItem}, routed by the {@code X-Requested-With} header: books
+   * the entries in and returns the listing URL to navigate to (REQ-FE-006, REQ-INV-073).
    *
    * @param form the bound inventory form
    * @param bindingResult the binding/validation result
    * @return {@code 200} with {@code {targetUrl}}, {@code 422} on validation, or the propagated
-   *     error
+   *     error with the position of a refused entry in {@code entry}
    */
   @PostMapping(value = "/input", headers = "X-Requested-With=XMLHttpRequest")
   @ResponseBody
   public ResponseEntity<Object> addInventoryItemAjax(
       @Valid @ModelAttribute("inventoryForm") InventoryForm form, BindingResult bindingResult) {
-    validateCatalogMode(form, bindingResult);
-    if (formPersonalWithAssignment(form)) {
+    InventoryBookInForms.validateCatalogModes(form, bindingResult);
+    if (InventoryBookInForms.allocatesSeveral(form)) {
+      return inventoryValidationError(InventoryBookInForms.CODE_ALLOCATION_SINGLE_ENTRY);
+    }
+    if (InventoryBookInForms.personalWithAssignment(form)) {
       return inventoryValidationError("INVENTORY_PERSONAL_ASSIGNMENT");
     }
-    if (blankAllocationAmountField(form) != null) {
+    if (InventoryBookInForms.blankAllocationAmountField(form) != null) {
       return inventoryValidationError("INVENTORY_ALLOCATION_AMOUNT_MISSING");
     }
     if (bindingResult.hasErrors()) {
       return inventoryValidationError("VALIDATION");
     }
     try {
-      InventoryItemCreateDto request = buildCreateRequest(form);
-      inventoryClient.create(request);
+      bookIn(form);
       return ResponseEntity.ok(Map.of("targetUrl", inventorySourceTarget(form.getSource())));
     } catch (BackendServiceException e) {
       SectionFallback.rethrowHandOff(e);
       log.debug("Failed to add inventory item (ajax): {}", e.getMessage());
-      return propagateBackendError(e);
+      return propagateBackendError(e, InventoryBookInForms.ENTRY_PROPERTY);
     }
   }
 
   /**
-   * Validates the create form's catalog mode (REQ-INV-029): exactly one of {@code materialId} and
-   * {@code gameItemId} is set, and material mode requires a {@code quality}.
+   * Sends a validated booking to the backend: one entry through the single create, several through
+   * the batch create, which books all of them or none (REQ-INV-073).
    *
-   * @param form the bound create form
-   * @param bindingResult the binding result the violations are recorded on
+   * @param form the validated booking form
    */
-  private static void validateCatalogMode(
-      @NotNull InventoryForm form, BindingResult bindingResult) {
-    boolean material = form.getMaterialId() != null;
-    boolean item = form.getGameItemId() != null;
-    if (material == item) {
-      bindingResult.rejectValue(
-          item ? "gameItemId" : "materialId",
-          "error.inventory.catalog.required",
-          "Bitte genau ein Material oder ein Item auswählen.");
-      return;
+  private void bookIn(@NotNull InventoryForm form) {
+    if (InventoryBookInForms.isSeveral(form)) {
+      inventoryClient.createBatch(InventoryBookInForms.batch(form));
+    } else {
+      inventoryClient.create(InventoryBookInForms.single(form));
     }
-    if (material && form.getQuality() == null) {
-      bindingResult.rejectValue(
-          "quality", "error.inventory.quality.required", "Bitte eine Qualität angeben.");
-    }
-  }
-
-  /**
-   * Maps the validated create form to the backend create payload, clearing the fields of the
-   * inactive catalog mode; item mode sends no quality, mission or merge opt-in.
-   *
-   * @param form the validated create form
-   * @return the backend create payload
-   */
-  @NotNull
-  private static InventoryItemCreateDto buildCreateRequest(@NotNull InventoryForm form) {
-    boolean itemMode = form.getGameItemId() != null;
-    return new InventoryItemCreateDto(
-        Boolean.TRUE.equals(form.getIsGlobal()) ? form.getUserId() : null,
-        itemMode ? null : form.getMaterialId(),
-        itemMode ? form.getGameItemId() : null,
-        form.getLocationId(),
-        itemMode ? null : form.getQuality(),
-        form.getAmount(),
-        form.getPersonal(),
-        Boolean.TRUE.equals(form.getStolen()),
-        itemMode ? null : form.getMissionId(),
-        form.getJobOrderId(),
-        form.getOwningOrgUnitId(),
-        itemMode ? Boolean.FALSE : form.getMergeStock(),
-        toAllocationInputs(form.getJobOrderAllocations(), form.getAmount()),
-        itemMode ? List.of() : toAllocationInputs(form.getMissionAllocations(), form.getAmount()));
-  }
-
-  /**
-   * Whether a create form marks the entry personal while carrying any job-order or mission
-   * assignment, including split earmarks (REQ-INV-027).
-   *
-   * @param form the bound create form
-   * @return {@code true} when the entry is personal and carries at least one assignment
-   */
-  private static boolean formPersonalWithAssignment(InventoryForm form) {
-    if (!Boolean.TRUE.equals(form.getPersonal())) {
-      return false;
-    }
-    return form.getJobOrderId() != null
-        || form.getMissionId() != null
-        || !toAllocationInputs(form.getJobOrderAllocations(), form.getAmount()).isEmpty()
-        || !toAllocationInputs(form.getMissionAllocations(), form.getAmount()).isEmpty();
-  }
-
-  /**
-   * Names the allocation dimension of a create form that targets several orders or missions while
-   * leaving one of their amounts blank (REQ-INV-027); item mode sends no missions and is not
-   * checked for them.
-   *
-   * @param form the bound create form
-   * @return {@code jobOrderAllocations} or {@code missionAllocations}, or {@code null} when every
-   *     dimension is unambiguous
-   */
-  @Nullable
-  private static String blankAllocationAmountField(@NotNull InventoryForm form) {
-    if (hasBlankAmountAmongSeveral(form.getJobOrderAllocations())) {
-      return "jobOrderAllocations";
-    }
-    if (form.getGameItemId() == null && hasBlankAmountAmongSeveral(form.getMissionAllocations())) {
-      return "missionAllocations";
-    }
-    return null;
-  }
-
-  /**
-   * Whether a dimension names two or more targets and leaves at least one of their amounts blank.
-   *
-   * @param rows the bound allocation rows; may be {@code null}
-   * @return {@code true} when the split is ambiguous
-   */
-  private static boolean hasBlankAmountAmongSeveral(List<InventoryForm.AllocationRow> rows) {
-    if (rows == null) {
-      return false;
-    }
-    List<InventoryForm.AllocationRow> targeted =
-        rows.stream().filter(row -> row != null && row.getTargetId() != null).toList();
-    return targeted.size() > 1 && targeted.stream().anyMatch(row -> row.getAmount() == null);
-  }
-
-  /**
-   * Retains only the explicit contribution identity and version selected in the ordinary action.
-   *
-   * @param row the bound allocation row
-   * @return its observed provision selection, or null for unattributed stock
-   */
-  @Nullable
-  private static MaterialProvisionSelection provisionSelection(InventoryForm.AllocationRow row) {
-    return row.getProvisionClaimId() == null
-        ? null
-        : new MaterialProvisionSelection(row.getProvisionClaimId(), row.getProvisionClaimVersion());
-  }
-
-  /**
-   * Maps the create form's split-at-check-in rows to backend allocation inputs (REQ-INV-027),
-   * dropping rows without a target or amount.
-   *
-   * <p>When a dimension names exactly one target with a blank amount, the whole entry amount is
-   * earmarked to it.
-   *
-   * @param rows the bound allocation rows; may be {@code null}
-   * @param entryAmount the amount being booked in, used for the single-target shorthand; may be
-   *     {@code null}
-   * @return the resolved allocation inputs; never {@code null}
-   */
-  private static List<InventoryAllocationInput> toAllocationInputs(
-      List<InventoryForm.AllocationRow> rows, Double entryAmount) {
-    if (rows == null) {
-      return List.of();
-    }
-    List<InventoryForm.AllocationRow> targeted =
-        rows.stream().filter(row -> row != null && row.getTargetId() != null).toList();
-    if (targeted.size() == 1 && targeted.getFirst().getAmount() == null) {
-      if (entryAmount == null || entryAmount <= 0d) {
-        return List.of();
-      }
-      return List.of(
-          new InventoryAllocationInput(
-              targeted.getFirst().getTargetId(),
-              entryAmount,
-              provisionSelection(targeted.getFirst())));
-    }
-    return targeted.stream()
-        .filter(row -> row.getAmount() != null)
-        .map(row ->
-            new InventoryAllocationInput(
-                row.getTargetId(), row.getAmount(), provisionSelection(row)))
-        .toList();
   }
 
   /**
