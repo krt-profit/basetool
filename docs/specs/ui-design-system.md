@@ -3259,7 +3259,8 @@ of an in-page link and a click that has to scroll first.
   the confirm button of the P4K review.
 - **WebKit and text fields.** WebKit reveals a focused text field by its inner text box, so the
   field's own padding can stay under the chrome while its text and caret are clear. Neither the
-  root padding nor a scroll margin reaches that box.
+  root padding nor a scroll margin reaches that box. The mission page scrolls a keyboard-focused
+  control fully into its free band (REQ-MISSION-038).
 
 **Acceptance**
 
