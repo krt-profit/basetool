@@ -29,9 +29,6 @@ const HEAD_HEIGHT_PROPERTY = '--mission-head-height';
 /** The root property that holds the border-box height of the tab dock, pinned on the phone class. */
 const DOCK_HEIGHT_PROPERTY = '--mission-dock-height';
 
-/** The root property that holds the border-box height of the edit form's sticky action bar. */
-const FORM_ACTIONS_HEIGHT_PROPERTY = '--mission-form-actions-height';
-
 /** The container of the tab panes, whose focused controls are kept clear of the pinned areas. */
 const PANES_SELECTOR = '.tab-panes';
 
@@ -94,8 +91,8 @@ function syncCondensed(parts, phone) {
 
 /**
  * Publishes the border-box height of each pinned element on the root element, from which the page's
- * stylesheet composes its scroll padding (REQ-MISSION-038); an element without a box, such as the
- * head on the phone class or the action bar of a closed edit mode, publishes 0.
+ * stylesheet composes its top scroll padding (REQ-MISSION-038); an element without a box, such as
+ * the head on the phone class, publishes 0.
  *
  * @param {Array<[HTMLElement, string]>} pinned each pinned element with the root property it fills
  */
@@ -108,8 +105,8 @@ function publishHeights(pinned) {
 
 /**
  * Scrolls a keyboard-focused control of the tab panes into the band the root's scroll padding
- * leaves free when a pinned area covers it, for engines that ignore the padding on focus
- * (REQ-MISSION-038). Controls inside a dialog are left alone.
+ * leaves free when a pinned area covers it, for WebKit, which reveals a focused text field by its
+ * inner text box (REQ-MISSION-038). Controls inside a dialog are left alone.
  *
  * @param {FocusEvent} event the focus event
  */
@@ -142,10 +139,9 @@ function syncMini(parts) {
 }
 
 /**
- * Pins the mission head below the site header, publishes it and the edit form's action bar for the
- * page's scroll padding and keeps focused controls clear of them (REQ-MISSION-038) and, on the phone
- * class, shows the condensed mini bar (title, status, sign-up) once the tab dock has stuck
- * (REQ-MISSION-033).
+ * Pins the mission head below the site header, publishes it for the page's scroll padding and keeps
+ * focused controls clear of the pinned areas (REQ-MISSION-038) and, on the phone class, shows the
+ * condensed mini bar (title, status, sign-up) once the tab dock has stuck (REQ-MISSION-033).
  */
 function initMissionDetailHead() {
     const found = findParts();
@@ -154,17 +150,11 @@ function initMissionDetailHead() {
     }
     const parts = found;
     const phone = window.matchMedia(PHONE_QUERY);
-    const actions = /** @type {HTMLElement | null} */ (
-        document.querySelector('#mission-form .form-actions--sticky')
-    );
     /** @type {Array<[HTMLElement, string]>} */
     const pinned = [
         [parts.sticky, HEAD_HEIGHT_PROPERTY],
         [parts.dock, DOCK_HEIGHT_PROPERTY],
     ];
-    if (actions) {
-        pinned.push([actions, FORM_ACTIONS_HEIGHT_PROPERTY]);
-    }
     let framePending = false;
 
     function scheduleCondensed() {

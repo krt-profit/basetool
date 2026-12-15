@@ -86,11 +86,8 @@
     :root:has(#mission-head-sticky) {
         --mission-head-mini-height: calc(var(--touch-target) + var(--space-2));
 
-        scroll-padding-block: calc(var(--krt-header-height, 0px) + var(--mission-head-height, 0px))
-            calc(
-                var(--krt-footer-height, 0px) + var(--krt-tabbar-height, 0px) +
-                    var(--mission-form-actions-height, 0px)
-            );
+        /* The bottom stays the root's reservation, which holds the save bar (REQ-UI-041). */
+        scroll-padding-top: calc(var(--krt-header-height, 0px) + var(--mission-head-height, 0px));
     }
     .mission-head-mini {
         display: none;
