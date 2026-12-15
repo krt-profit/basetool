@@ -21,10 +21,13 @@ const PHONE_QUERY = '(width <= 768px)';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const CONDENSED_CLASS = 'is-condensed';
 
-/** The root property that holds the viewport y at which the pinned head ends. */
-const HEAD_EDGE_PROPERTY = '--mission-head-edge';
+/** The root property that holds the border-box height of the pinned head from the Tablet class up. */
+const HEAD_HEIGHT_PROPERTY = '--mission-head-height';
 
-/** The root property that holds the height of the edit form's sticky action bar. */
+/** The root property that holds the border-box height of the tab dock, pinned on the phone class. */
+const DOCK_HEIGHT_PROPERTY = '--mission-dock-height';
+
+/** The root property that holds the border-box height of the edit form's sticky action bar. */
 const FORM_ACTIONS_HEIGHT_PROPERTY = '--mission-form-actions-height';
 
 /** The container of the tab panes, whose focused controls are kept clear of the pinned areas. */
@@ -88,22 +91,17 @@ function syncCondensed(parts, phone) {
 }
 
 /**
- * Publishes the pinned areas on the root element, which the page reserves as its scroll padding so
- * nothing scrolled into view lands under them (REQ-MISSION-038): the viewport y at which the pinned
- * head ends (the whole head from the Tablet class up, the tab dock on the phone class) and the height
- * of the edit form's sticky action bar, which is 0 while the edit mode is closed.
+ * Publishes the border-box height of each pinned element on the root element, from which the page's
+ * stylesheet composes its scroll padding (REQ-MISSION-038); an element without a box, such as the
+ * head on the phone class or the action bar of a closed edit mode, publishes 0.
  *
- * @param {MissionHeadParts} parts the head elements
- * @param {MediaQueryList} phone the phone-class media query
- * @param {HTMLElement | null} actions the edit form's sticky action bar; null without an edit form
+ * @param {Array<[HTMLElement, string]>} pinned each pinned element with the root property it fills
  */
-function syncScrollPadding(parts, phone, actions) {
-    const pinned = phone.matches ? parts.dock : parts.sticky;
-    const pinnedTop = parseFloat(getComputedStyle(pinned).top);
-    const edge = (Number.isFinite(pinnedTop) ? pinnedTop : 0) + pinned.offsetHeight;
+function publishHeights(pinned) {
     const root = document.documentElement.style;
-    root.setProperty(HEAD_EDGE_PROPERTY, `${Math.ceil(edge)}px`);
-    root.setProperty(FORM_ACTIONS_HEIGHT_PROPERTY, `${actions ? actions.offsetHeight : 0}px`);
+    pinned.forEach(([element, property]) => {
+        root.setProperty(property, `${Math.ceil(element.getBoundingClientRect().height)}px`);
+    });
 }
 
 /**
@@ -144,10 +142,10 @@ function syncMini(parts) {
 }
 
 /**
- * Pins the mission head below the site header, reserves it and the edit form's action bar as the
- * page's scroll padding and keeps focused controls clear of them (REQ-MISSION-038) and, on the
- * phone class, shows the condensed mini bar
- * (title, status, sign-up) once the tab dock has stuck (REQ-MISSION-033).
+ * Pins the mission head below the site header, publishes it and the edit form's action bar for the
+ * page's scroll padding and keeps focused controls clear of them (REQ-MISSION-038) and, on the phone
+ * class, shows the condensed mini bar (title, status, sign-up) once the tab dock has stuck
+ * (REQ-MISSION-033).
  */
 function initMissionDetailHead() {
     const found = findParts();
@@ -159,7 +157,14 @@ function initMissionDetailHead() {
     const actions = /** @type {HTMLElement | null} */ (
         document.querySelector('#mission-form .form-actions--sticky')
     );
-    const reserve = () => syncScrollPadding(parts, phone, actions);
+    /** @type {Array<[HTMLElement, string]>} */
+    const pinned = [
+        [parts.sticky, HEAD_HEIGHT_PROPERTY],
+        [parts.dock, DOCK_HEIGHT_PROPERTY],
+    ];
+    if (actions) {
+        pinned.push([actions, FORM_ACTIONS_HEIGHT_PROPERTY]);
+    }
     let framePending = false;
 
     function scheduleCondensed() {
@@ -198,23 +203,15 @@ function initMissionDetailHead() {
     window.addEventListener('scroll', scheduleCondensed, { passive: true });
     window.addEventListener('resize', () => {
         syncOffset(parts);
-        reserve();
         scheduleCondensed();
     });
-    phone.addEventListener('change', () => {
-        reserve();
-        scheduleCondensed();
-    });
-    const resized = new ResizeObserver(reserve);
-    [parts.sticky, parts.dock, actions].forEach((element) => {
-        if (element) {
-            resized.observe(element);
-        }
-    });
+    phone.addEventListener('change', scheduleCondensed);
+    const resized = new ResizeObserver(() => publishHeights(pinned));
+    pinned.forEach(([element]) => resized.observe(element, { box: 'border-box' }));
 
     syncOffset(parts);
     syncMini(parts);
-    reserve();
+    publishHeights(pinned);
     scheduleCondensed();
 }
 

@@ -76,7 +76,6 @@
     }
     .mission-head-sticky {
         --mission-head-top: var(--krt-header-height, 0px);
-        --mission-head-mini-height: calc(var(--touch-target) + var(--space-2));
         --mission-facts-gap: 22px;
 
         position: sticky;
@@ -85,7 +84,9 @@
         background-color: var(--surface-canvas);
     }
     :root:has(#mission-head-sticky) {
-        scroll-padding-block: var(--mission-head-edge, var(--krt-header-height, 0))
+        --mission-head-mini-height: calc(var(--touch-target) + var(--space-2));
+
+        scroll-padding-block: calc(var(--krt-header-height, 0px) + var(--mission-head-height, 0px))
             calc(
                 var(--krt-footer-height, 0px) + var(--krt-tabbar-height, 0px) +
                     var(--mission-form-actions-height, 0px)
@@ -158,6 +159,12 @@
     /* Phone class (REQ-MISSION-033): the head scrolls away, the dock with the tabs stays pinned below
        the site header and reserves the strip above itself for the condensed mini bar. */
     @media (width <= 768px) {
+        :root:has(#mission-head-sticky) {
+            scroll-padding-top: calc(
+                var(--krt-header-height, 0px) + var(--mission-head-mini-height) +
+                    var(--mission-dock-height, 0px)
+            );
+        }
         .mission-head-sticky {
             --mission-facts-gap: var(--space-4);
 

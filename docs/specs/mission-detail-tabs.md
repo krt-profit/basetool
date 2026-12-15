@@ -161,9 +161,10 @@ that has to scroll first, such as „Wiederherstellen" of the draft offer (REQ-F
 - **Bottom.** The fixed footer or the phone's tab bar is reserved, plus the edit form's sticky save
   bar.
 - **Mechanism.** The page sets these areas as the root's `scroll-padding-block`.
-  `mission-detail-head.js` publishes `--mission-head-edge` (the viewport y where the pinned head
-  ends) and `--mission-form-actions-height`. It updates both when the head, the dock or the save bar
-  resizes, and when the phone class changes.
+  `mission-detail-head.js` publishes only border-box heights, through a `ResizeObserver`:
+  `--mission-head-height`, `--mission-dock-height` and `--mission-form-actions-height`. The page
+  stylesheet adds the site header and, on the phone class, the mini bar. No position is read in
+  script, so a stylesheet that applies after the script has run cannot leave the padding stale.
 - **Focus.** WebKit does not apply the scroll padding when it reveals a focused control. So a
   keyboard-focused (`:focus-visible`) control of the tab panes that a pinned area covers is scrolled
   into the free band. Controls inside a dialog are left alone.
