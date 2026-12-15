@@ -2,6 +2,7 @@
 
 import { krtComboboxRemoteSources } from '/js/kernel/krt-combobox-sources.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { freeBand } from '/js/kernel/krt-free-band.js';
 
 /**
  * Per-option metadata: camelCased `data-*` keys mapped to their values.
@@ -313,10 +314,11 @@ function krtSearchableSelect(select, config) {
 
     function positionListbox() {
         const rect = input.getBoundingClientRect();
+        const band = freeBand(input);
         const gap = 4;
         const cap = 288;
-        const below = window.innerHeight - rect.bottom;
-        const above = rect.top;
+        const below = band.bottom - rect.bottom;
+        const above = rect.top - band.top;
         const flipUp = below < Math.min(cap, listbox.scrollHeight) && above > below;
         listbox.classList.toggle('krt-combobox__listbox--above', flipUp);
         listbox.style.position = 'fixed';

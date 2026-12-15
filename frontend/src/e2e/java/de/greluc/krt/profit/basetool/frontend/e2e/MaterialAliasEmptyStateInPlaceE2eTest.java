@@ -115,9 +115,6 @@ class MaterialAliasEmptyStateInPlaceE2eTest {
         E2eSupport.navigate(page, baseUrl + "/admin/material-aliases");
         page.waitForLoadState();
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
 
         Locator row = page.locator("tr[data-alias-id='" + aliasId + "']");
         assertThat(row).isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(10_000));

@@ -133,7 +133,6 @@ class ProfileDraftE2eTest {
         E2eSupport.navigate(peer, STACK.baseUrl() + "/profile");
         peer.waitForLoadState();
         peer.getByTestId("profile-rsi-handle-input").fill(handle);
-        hideFooter(peer);
         peer.waitForResponse(
             response ->
                 response.url().endsWith("/profile/rsi-handle")
@@ -185,24 +184,12 @@ class ProfileDraftE2eTest {
   }
 
   /**
-   * Hides the page footer, which can cover the sticky save bar.
-   *
-   * @param page the profile page
-   */
-  private static void hideFooter(Page page) {
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
-  }
-
-  /**
    * Saves the profile through the save bar and waits for the description section's write.
    *
    * @param page the profile page
    * @return the response of the description save
    */
   private static Response saveDescription(Page page) {
-    hideFooter(page);
     return page.waitForResponse(
         response ->
             response.url().endsWith("/profile/description")

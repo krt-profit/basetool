@@ -102,9 +102,6 @@ class PersonalInventoryCrudE2eTest {
         page.waitForLoadState();
 
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
 
         page.locator("button[data-trigger='pi-open-create']").click();
         Locator name = page.locator("#krt-pi-name");

@@ -96,6 +96,16 @@ final class ScrollClearance {
   }
 
   /**
+   * Names what covers the control's top or bottom edge where it stands now.
+   *
+   * @param control the control to hit-test
+   * @return what covers either edge, or an empty string when both edges are the control's own
+   */
+  static @NotNull String coveredEdges(@NotNull Locator control) {
+    return (String) control.evaluate(COVERED_EDGES);
+  }
+
+  /**
    * Waits two frames, so a scroll the page scheduled for its next rendering update has run.
    *
    * @param page the page that scrolls
@@ -113,7 +123,7 @@ final class ScrollClearance {
    */
   private static void record(
       @NotNull List<String> covered, @NotNull String move, @NotNull Locator control) {
-    String edges = (String) control.evaluate(COVERED_EDGES);
+    String edges = coveredEdges(control);
     if (!edges.isEmpty()) {
       covered.add(move + ": " + edges);
     }

@@ -17,6 +17,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { freeBand } from '/js/kernel/krt-free-band.js';
+
 const PHONE_QUERY = '(width <= 768px)';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const CONDENSED_CLASS = 'is-condensed';
@@ -118,11 +120,9 @@ function keepFocusClear(event) {
     ) {
         return;
     }
-    const padding = getComputedStyle(document.documentElement);
-    const top = parseFloat(padding.scrollPaddingTop);
-    const bottom = window.innerHeight - parseFloat(padding.scrollPaddingBottom);
+    const band = freeBand(target);
     const box = target.getBoundingClientRect();
-    if (box.top < top || box.bottom > bottom) {
+    if (box.top < band.top || box.bottom > band.bottom) {
         target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
 }

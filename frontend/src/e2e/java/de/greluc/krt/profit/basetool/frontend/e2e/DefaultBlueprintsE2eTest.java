@@ -138,9 +138,6 @@ class DefaultBlueprintsE2eTest {
 
         removeButtons.first().click();
         assertThat(page.locator("#krt-dbp-delete-modal")).isVisible();
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
         Response removed =
             page.waitForResponse(
                 response ->

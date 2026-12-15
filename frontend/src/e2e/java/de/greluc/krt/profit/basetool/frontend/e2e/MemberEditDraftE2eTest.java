@@ -188,9 +188,6 @@ class MemberEditDraftE2eTest {
    * @return the response of the save
    */
   private static Response save(Page page) {
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     return page.waitForResponse(
         response ->
             response.url().contains("/members/" + memberUserId + "/edit")

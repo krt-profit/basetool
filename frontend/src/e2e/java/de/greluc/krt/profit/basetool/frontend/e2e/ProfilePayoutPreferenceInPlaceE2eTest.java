@@ -101,9 +101,6 @@ class ProfilePayoutPreferenceInPlaceE2eTest {
         page.waitForLoadState();
 
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
 
         Locator checked =
             page.locator("#profile-payout-form input[name='defaultPayoutPreference']:checked");

@@ -142,7 +142,7 @@ class JobOrderItemHandoverE2eTest {
         assertThat(orderedQuantity).hasAttribute("min", "2");
         String revisedComment = "E2E comment after partial handover";
         page.locator("#item-comment").fill(revisedComment);
-        E2eSupport.clickSubmitClearingFooter(page.getByTestId("order-item-submit"));
+        E2eSupport.clickSubmit(page.getByTestId("order-item-submit"));
         page.waitForURL(detailUrl);
         assertThat(page.getByText(revisedComment, new Page.GetByTextOptions().setExact(true)))
             .isVisible();
@@ -190,7 +190,7 @@ class JobOrderItemHandoverE2eTest {
     page.locator("input[name='items[0].amount']").fill("2");
     page.locator("select[name='items[0].materials[0].quality']").waitFor();
 
-    E2eSupport.clickSubmitClearingFooter(page.getByTestId("order-item-submit"));
+    E2eSupport.clickSubmit(page.getByTestId("order-item-submit"));
     page.waitForLoadState();
   }
 

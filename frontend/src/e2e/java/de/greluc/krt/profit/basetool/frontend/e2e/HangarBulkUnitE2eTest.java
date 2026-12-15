@@ -139,9 +139,6 @@ class HangarBulkUnitE2eTest {
     page.locator("#ship-name").fill(name);
     page.getByTestId("segment-insuranceKind-lti").click();
     page.getByTestId("segment-origin-pledge").click();
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     page.waitForResponse(
         r -> r.url().contains("/hangar/add") && "POST".equals(r.request().method()),
         () -> page.getByTestId("hangar-ship-submit").click());

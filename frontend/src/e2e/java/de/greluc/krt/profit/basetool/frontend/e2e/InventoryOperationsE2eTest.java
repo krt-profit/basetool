@@ -108,6 +108,18 @@ class InventoryOperationsE2eTest {
   /** The job order that entry is earmarked to, twice. */
   private static String rePickOrderId;
 
+  /**
+   * Own fixture for {@link #allocationPopoverOpensClearOfTheFooter()}: its order must still be
+   * offered on a freshly loaded page, so no other test may allocate it on the entry first.
+   */
+  private static String footerPopMatId;
+
+  /** The 100-SCU entry {@link #footerPopMatId} is booked in on. */
+  private static String footerPopItemId;
+
+  /** The job order the popover of that entry offers. */
+  private static String footerPopOrderId;
+
   private static String assignMissionMatId;
   private static String assignMissionItemId;
   private static String herkunftMatId;
@@ -209,6 +221,14 @@ class InventoryOperationsE2eTest {
         seeder.createJobOrder(
             USERNAME, PASSWORD, IRIDIUM_ID, "E2E Inv Re-Pick Order", rePickMatId, 650, 100);
 
+    footerPopMatId = seeder.ensureJobOrderMaterial(USERNAME, PASSWORD, "E2E Inv Footer Pop Mat");
+    footerPopItemId =
+        seeder.createInventoryItem(
+            USERNAME, PASSWORD, footerPopMatId, opsHubLocId, SEED_QUALITY, 100);
+    footerPopOrderId =
+        seeder.createJobOrder(
+            USERNAME, PASSWORD, IRIDIUM_ID, "E2E Inv Footer Pop Order", footerPopMatId, 650, 100);
+
     needMatId = seeder.ensureJobOrderMaterial(USERNAME, PASSWORD, "E2E Inv Need Mat");
     needOrderId =
         seeder.createJobOrder(
@@ -309,9 +329,6 @@ class InventoryOperationsE2eTest {
           page.locator("#amount").fill("42");
 
           double before = totalAmount(stacksForMaterial(pickedMaterialId));
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.waitForResponse(
               r -> r.url().contains("/inventory/input") && "POST".equals(r.request().method()),
               () -> page.locator("form[action$='/inventory/input'] button[type='submit']").click());
@@ -379,9 +396,6 @@ class InventoryOperationsE2eTest {
           assertThat(rows).hasCount(2);
           typed.forEach((field, value) -> assertThat(page.locator(field)).hasValue(value));
 
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.waitForResponse(
               r -> r.url().contains("/inventory/input") && "POST".equals(r.request().method()),
               () -> page.locator("form[action$='/inventory/input'] button[type='submit']").click());
@@ -483,9 +497,6 @@ class InventoryOperationsE2eTest {
           page.locator("#quality-1").fill(String.valueOf(SEED_QUALITY));
           page.locator("#amount-1").fill("7");
 
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.waitForResponse(
               r -> r.url().contains("/inventory/input") && "POST".equals(r.request().method()),
               () -> page.locator("form[action$='/inventory/input'] button[type='submit']").click());
@@ -531,9 +542,6 @@ class InventoryOperationsE2eTest {
               posts.add(request.url());
             }
           });
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.locator("form[action$='/inventory/input'] button[type='submit']").click();
           assertThat(blankAmount).isFocused();
           E2eSupport.settle(page);
@@ -751,6 +759,40 @@ class InventoryOperationsE2eTest {
   }
 
   /**
+   * Opens the "+ Zuordnen" popover from a trigger right above the fixed footer: the popover and its
+   * order list open inside the band the site chrome leaves free (REQ-UI-011, REQ-UI-041), so
+   * neither the combobox nor an option lies under the footer.
+   */
+  @Test
+  void allocationPopoverOpensClearOfTheFooter() {
+    runFlow(
+        "inventory-zuordnen-footer",
+        page -> {
+          openMyInventoryToEntry(page, footerPopMatId, footerPopItemId);
+          Locator split =
+              page.locator(
+                  "div.assoc-split[data-entry-id='"
+                      + footerPopItemId
+                      + "'][data-assoc-field='JOB_ORDER']");
+          Locator trigger = split.locator("button[data-trigger='inv-my-assoc-add-open']");
+          Locator pop = split.locator("[data-assoc-pop]");
+          trigger.evaluate("el => el.scrollIntoView({ block: 'end', behavior: 'instant' })");
+          trigger.click();
+          Locator combobox = pop.locator(".krt-combobox__input");
+          combobox.waitFor();
+          ScrollClearance.awaitRendering(page);
+          assertEquals("", ScrollClearance.coveredEdges(combobox), "the popover's combobox");
+
+          combobox.click();
+          Locator option =
+              pop.locator("li.krt-combobox__option[data-value='" + footerPopOrderId + "']");
+          option.waitFor();
+          ScrollClearance.awaitRendering(page);
+          assertEquals("", ScrollClearance.coveredEdges(option), "an order option of its list");
+        });
+  }
+
+  /**
    * <em>Zuweisen zu einem Einsatz.</em> Adds a mission allocation chip on the entry (Variante C,
    * REQ-INV-027) through the same "+ Zuordnen" combobox → {@code POST /inventory/{id}/allocation};
    * the entry's Einsatz split then shows the mission's chip.
@@ -929,9 +971,6 @@ class InventoryOperationsE2eTest {
               posts.add(request.url());
             }
           });
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.locator("#umbuchenSubmitBtn").click();
           assertThat(page.locator(".notification-toast.error-toast"))
               .containsText((String) page.evaluate("umbuchenI18n.unchanged"));
@@ -1107,9 +1146,6 @@ class InventoryOperationsE2eTest {
           page.locator("#amount").fill("10");
 
           page.evaluate("window.__krtNoReload = true;");
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.waitForResponse(
               r -> r.url().contains("/stack/entries") && "GET".equals(r.request().method()),
               () -> page.locator("#bookOutSubmitBtn").click());
@@ -1201,9 +1237,6 @@ class InventoryOperationsE2eTest {
         page.locator(
             "div.assoc-split[data-entry-id='" + itemId + "'][data-assoc-field='" + field + "']");
     page.evaluate("window.__krtNoReload = true;");
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     split.locator("button[data-trigger='inv-my-assoc-add-open']").click();
     Locator pop = split.locator("[data-assoc-pop]");
     pop.locator(".krt-combobox__input").click();
@@ -1254,9 +1287,6 @@ class InventoryOperationsE2eTest {
    */
   private static void submitBookOutInPlace(Page page) {
     page.evaluate("window.__krtNoReload = true;");
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     page.waitForResponse(
         r -> r.url().contains("/transfer") && "POST".equals(r.request().method()),
         () -> page.locator("#bookOutSubmitBtn").click());
@@ -1274,9 +1304,6 @@ class InventoryOperationsE2eTest {
    */
   private static void submitUmbuchenInPlace(Page page) {
     page.evaluate("window.__krtNoReload = true;");
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     page.waitForResponse(
         r -> r.url().contains("/transfer") && "POST".equals(r.request().method()),
         () -> page.locator("#umbuchenSubmitBtn").click());
@@ -1325,9 +1352,6 @@ class InventoryOperationsE2eTest {
     assertThat(select.locator("option[value='" + IRIDIUM_ID + "']")).hasCount(1);
     select.selectOption(orgUnitId);
     page.evaluate("window.__krtNoReload = true;");
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     page.waitForResponse(
         r -> r.url().contains("/org-unit") && "POST".equals(r.request().method()),
         () -> page.locator("#orgUnitChangeSubmitBtn").click());
@@ -1405,9 +1429,6 @@ class InventoryOperationsE2eTest {
       page.locator("#stolenMarkAmount").fill(amount);
     }
     page.evaluate("window.__krtNoReload = true;");
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     Response response =
         page.waitForResponse(
             r -> r.url().contains("/stolen") && "POST".equals(r.request().method()),

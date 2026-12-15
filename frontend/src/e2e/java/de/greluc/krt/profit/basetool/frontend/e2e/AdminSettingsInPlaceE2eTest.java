@@ -99,9 +99,6 @@ class AdminSettingsInPlaceE2eTest {
         page.waitForLoadState();
 
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
 
         Locator yellowDays = page.locator("#ageYellowDays");
         Locator submit = page.locator("#admin-settings-form button[type='submit']");
