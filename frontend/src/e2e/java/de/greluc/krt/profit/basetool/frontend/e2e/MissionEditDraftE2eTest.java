@@ -58,6 +58,9 @@ class MissionEditDraftE2eTest {
   private static final String DRAFTS =
       "Object.keys(sessionStorage).filter((k) => k.startsWith('krt-draft:')).length";
 
+  /** Lengthens a seeded mission's name so its status badge and actions wrap below the title. */
+  private static final String WRAPPING_NAME_TAIL = " with a name long enough to wrap the head";
+
   /** Scrolls the page to its end. */
   private static final String TO_END =
       "() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })";
@@ -200,7 +203,8 @@ class MissionEditDraftE2eTest {
   }
 
   /**
-   * Seeds a mission of the test member's unit.
+   * Seeds a mission of the test member's unit whose name wraps the mission head at the default
+   * viewport, which leaves the least room between the pinned head and the save bar.
    *
    * @param internal whether the mission is internal
    * @return the mission id
@@ -209,7 +213,10 @@ class MissionEditDraftE2eTest {
     BackendSeeder seeder = new BackendSeeder();
     seeder.ensureIridiumMembership(USERNAME, PASSWORD);
     return seeder.createMission(
-        USERNAME, PASSWORD, "E2E draft mission " + UUID.randomUUID(), internal);
+        USERNAME,
+        PASSWORD,
+        "E2E draft mission " + UUID.randomUUID() + WRAPPING_NAME_TAIL,
+        internal);
   }
 
   /**

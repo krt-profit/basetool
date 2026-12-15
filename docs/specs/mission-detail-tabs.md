@@ -166,7 +166,8 @@ that has to scroll first, such as „Wiederherstellen" of the draft offer (REQ-F
   resizes, and when the phone class changes.
 
 Guarded by `MissionPinnedAreasScrollE2eTest` (each alignment and focus, desktop and phone) and
-`MissionEditDraftE2eTest` (the draft is restored starting from the end of the page).
+`MissionEditDraftE2eTest` (the draft of a mission whose name wraps the head is restored starting
+from the end of the page).
 
 ### REQ-MISSION-005 — Crew board replaces the assign-crew modal (same backend)
 
