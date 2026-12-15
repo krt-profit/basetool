@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-30.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-15.
 > **Owner area:** MISSION/UI · **Related ADRs:** [ADR-0044](../adr/0044-mission-ablauf-procedure-steps.md),
 > [ADR-0057](../adr/0057-mission-goals-classified-ordered-children.md)
 
@@ -149,6 +149,31 @@ REQ-MISSION-004 describes; on the phone:
   (`mission.tab.crew.short`, `mission.tab.finance.short`).
 
 Guarded by `MissionDetailPatternRenderTest` and `MissionPhoneHeadE2eTest`.
+
+### REQ-MISSION-038 — Nothing scrolled into view lands under the pinned head or the save bar
+
+What the page brings into view lands in the free band between its pinned areas. This covers a
+control reached by keyboard focus (WCAG 2.4.11 Focus Not Obscured), a `scrollIntoView` and a click
+that has to scroll first, such as „Wiederherstellen" of the draft offer (REQ-FE-041).
+
+- **Top.** The pinned head is reserved: the whole head from the Tablet class up, and on the phone
+  class the tab dock with the mini bar (REQ-MISSION-033).
+- **Bottom.** The fixed footer or the phone's tab bar is reserved, plus the edit form's sticky save
+  bar.
+- **Mechanism.** The page sets these areas as the root's `scroll-padding-block`.
+  `mission-detail-head.js` publishes only border-box heights, through a `ResizeObserver`:
+  `--mission-head-height`, `--mission-dock-height` and `--mission-form-actions-height`. The page
+  stylesheet adds the site header and, on the phone class, the mini bar. No position is read in
+  script, so a stylesheet that applies after the script has run cannot leave the padding stale.
+- **Focus.** WebKit reveals a focused text field by its inner text box, so the field's own padding
+  can stay under a pinned area (REQ-UI-041). So a keyboard-focused (`:focus-visible`) control of
+  the tab panes that a pinned area covers is scrolled into the free band. Controls inside a dialog
+  are left alone.
+
+Guarded by `MissionPinnedAreasScrollE2eTest` (each alignment and focus, desktop and phone, with
+`ScrollClearance`) and
+`MissionEditDraftE2eTest` (the draft of a mission whose name wraps the head is restored starting
+from the end of the page).
 
 ### REQ-MISSION-005 — Crew board replaces the assign-crew modal (same backend)
 
