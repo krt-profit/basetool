@@ -64,7 +64,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 @RequestMapping("/admin/materials")
 @RequiredArgsConstructor
 @Slf4j
-@PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+@PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
 public class AdminMaterialsPageController {
 
   /** The page path, also the base of the pagination links. */

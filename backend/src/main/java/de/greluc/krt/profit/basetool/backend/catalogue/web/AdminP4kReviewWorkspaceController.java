@@ -50,10 +50,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Admin workspace for reviewing P4K source conflicts and catalogue proposals. */
+/** Catalogue-curator workspace for P4K source conflicts and catalogue proposals (REQ-SEC-095). */
 @RestController
 @RequestMapping("/api/v1/catalog/admin/import/p4k/review-workspace")
-@PreAuthorize(Roles.HAS_ROLE_ADMIN)
+@PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
 @Tag(name = "Admin - P4K Import")
 @SecurityRequirement(name = "bearer-jwt")
 @RequiredArgsConstructor

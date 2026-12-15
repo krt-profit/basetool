@@ -47,6 +47,7 @@ import de.greluc.krt.profit.basetool.frontend.notification.client.NotificationBa
 import de.greluc.krt.profit.basetool.frontend.patchchange.client.PatchChangeBackendClient;
 import de.greluc.krt.profit.basetool.frontend.patchchange.model.HomeLocationStatusDto;
 import de.greluc.krt.profit.basetool.frontend.patchchange.web.HomeLocationGate;
+import de.greluc.krt.profit.basetool.frontend.reputation.web.ReputationSharingPreferenceReader;
 import de.greluc.krt.profit.basetool.frontend.support.ReauthPageMvc;
 import java.util.List;
 import java.util.UUID;
@@ -201,6 +202,7 @@ class DomainArmSessionGateHandoffMvcTest {
             mock(ExchangeBackendClient.class),
             mock(HomeLocationPreferenceReader.class),
             mock(SalePriceBasisPreferenceReader.class),
+            mock(ReputationSharingPreferenceReader.class),
             messages()));
   }
 

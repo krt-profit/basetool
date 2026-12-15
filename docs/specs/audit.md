@@ -8,15 +8,16 @@ Area: `AUDIT` · Related: [`bank.md`](bank.md) (the bank's own audit trail, REQ-
 ## Context
 
 The Kartell bank already keeps an immutable, admin-only audit trail (REQ-BANK-012). The same
-guarantee is extended to the fifteen areas of `AuditDomain` — **Lagerverwaltung** (`InventoryItem`),
+guarantee is extended to the sixteen areas of `AuditDomain` — **Lagerverwaltung** (`InventoryItem`),
 **Auftragsverwaltung** (`JobOrder`), **Raffinerieverwaltung** (`RefineryOrder`), **Mein
 Inventar** (`PersonalInventoryItem`), **Missionen** (`Mission`, `MissionTemplate`), **Operationen** (`Operation`),
 **Rollen & Mitglieder** (`org_unit_membership`, epic #800), **Materialbörse** (`MaterialExchangeOffer` /
 `MaterialExchangeInterest`), **Hangar** (`Ship`), **Blueprints** (`PersonalBlueprint`,
 `DefaultBlueprint`), **Verbundene Anwendungen** (`ExchangeClient`, `ExchangeSettings`), **Bedarf & Spenden** (`SupplyNeed`, `SupplyDonation`), **Ankauf**
-(`PURCHASING`), **Katalog** (`CATALOGUE`) and **Patchwechsel** (`PATCH_CHANGE`). Every
+(`PURCHASING`), **Katalog** (`CATALOGUE`), **Patchwechsel** (`PATCH_CHANGE`) and **Ruf**
+(`REPUTATION`). Every
 activity in each area is captured into a separate, admin-only
-log; all sixteen logs (the fifteen here plus the bank's) are read on one page with a tab switcher, and
+log; all seventeen logs (the sixteen here plus the bank's) are read on one page with a tab switcher, and
 each can be exported as a PDF or JSON for a chosen period.
 
 The generic areas share **one** physical table (`audit_event`) with a `domain` discriminator; the
@@ -87,7 +88,8 @@ org-stock writes of REQ-XCH-045, earmarks included) records the same
 events in the Blueprints, Lager, Materialbörse, Hangar and Missionen areas as the same write in the
 web, naming its client (REQ-AUDIT-005):
 
-- **Lager** — create / note / book-out (consume, transfer, sell — a mission-earmarked `SELL`
+- **Lager** — create (a booking of several entries records one create per entry, REQ-INV-073) /
+  note / book-out (consume, transfer, sell — a mission-earmarked `SELL`
   books the seller-chosen per-mission `INCOME` attributions, REQ-INV-027) / **quantity-split
   assignment** (add / change amount / remove a job-order or mission allocation —
   `INVENTORY_ALLOCATION_ADDED` / `INVENTORY_ALLOCATION_CHANGED` / `INVENTORY_ALLOCATION_REMOVED`,
@@ -653,12 +655,29 @@ The coverage list holds the **Katalog** area
     resolution of a review case, `CATALOGUE_P4K_REVIEW_KEPT`, `CATALOGUE_P4K_REVIEW_HIDDEN` or, for a
     material without a resource group, `CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED` (with `groupId`,
     REQ-P4K-025), or, for a resource that joins no single commodity,
-    `CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED` (REQ-P4K-024); the hide of a storage case
+    `CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED` (REQ-P4K-024), or, for a correction's case, the
+    keep above or `CATALOGUE_P4K_REVIEW_LIFTED` (with `correctionId`, REQ-P4K-095); the hide of a
+    storage case
     `STORAGE_REGISTRATION_GONE` carries `placesHidden`, and each place it hides records its own
     `CATALOGUE_LOCATION_UPDATED` naming `hidden` (REQ-P4K-088), and
     `CATALOGUE_P4K_REVIEW_APPLIED` and
     `CATALOGUE_P4K_REVIEW_REPAIR_QUEUED` and `CATALOGUE_P4K_REVIEW_REPAIR_CANCELLED` (REQ-P4K-049), one event per decision; the APPLY event carries `adminCategoriesRetired`. The types exist; the sweep and review flows of REQ-P4K-012 and REQ-P4K-016
     record them;
+  - the P4K corrections ([ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md),
+    REQ-P4K-093): `CATALOGUE_CORRECTION_CREATED`, `CATALOGUE_CORRECTION_CHANGED` and
+    `CATALOGUE_CORRECTION_LIFTED` when a curator makes, changes or lifts a correction of one P4K
+    value (subject the correction, label its record GUID and field, details `kind`, `fieldPath`,
+    `listIndex`, `source`, `reasonDeLength`, `reasonEnLength`, `evidence` and, on a change,
+    `changed`, the fields it changed; never a reason's text or the evidence link). An APPLY that
+    follows scmdb's set records the same three types for the scmdb corrections it makes, changes
+    or lifts, with `source` `SCMDB` (REQ-P4K-098);
+  - the scmdb set ([ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md),
+    REQ-P4K-097, REQ-P4K-099): `CATALOGUE_SCMDB_READ` for each read of scmdb's set (subject the
+    state row, label the applied set's version, details `outcome`, `buildChangeNumber`,
+    `setChangeNumber` and the entries per section), `CATALOGUE_SCMDB_DISABLED` and
+    `CATALOGUE_SCMDB_ENABLED` when a curator disables or enables an scmdb address (subject the
+    disable, label its record GUID and field, details `kind`, `fieldPath` and `reasonLength`; never
+    the reason's text);
   - the starmap ([ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),
     REQ-P4K-035…038): `CATALOGUE_STARMAP_LINK_SET`, `CATALOGUE_STARMAP_LINK_CLEARED` and
     `CATALOGUE_STARMAP_LINK_RELEASED` when an admin links, unlinks or hands back to the import the
@@ -841,7 +860,9 @@ The coverage list holds the **Patchwechsel** area
   - **Hangar** — `HANGAR_SHIPS_WIPED_BY_PATCH` (`ships`, `owners`, `detachedUnits`, `patchChange`);
   - **Bedarf & Spenden** — `DONATIONS_WITHDRAWN_BY_PATCH` (`withdrawn`, `patchChange`);
   - **Materialbörse** — `MARKET_OFFERS_ENDED_BY_PATCH` (`offers`, `patchChange`);
-  - **Aufträge** — `JOB_ORDERS_STOCK_WIPED_BY_PATCH` (`jobOrders`, `patchChange`).
+  - **Aufträge** — `JOB_ORDERS_STOCK_WIPED_BY_PATCH` (`jobOrders`, `patchChange`);
+  - **Ruf** — `REPUTATION_STANDINGS_RESET_BY_PATCH` (`cleared`, `members`, `patchChange`) of the
+    reputation reset ([REQ-PATCH-019](patch-change.md#req-patch-019--the-reputation-reset-clears-the-standings-stored-before-the-live-time)).
   Each has the patch change as its subject, labelled by its patch label; single rows, ships, offers
   and pledges are not audited one by one.
 
@@ -856,12 +877,41 @@ exhaustive domain switches carry the case. The area is exempt from `AuditDomainS
 - [x] A wipe records each area's one summary event and no per-offer or per-ship event
   (`PatchChangeWipeIntegrationTest`).
 
+#### The reputation area (REQ-REP-004)
+
+The coverage list holds the **Ruf** area
+([REQ-REP-004](member-reputation.md#req-rep-004--the-audit-area-ruf)):
+
+- **Ruf** (`AuditDomain.REPUTATION`, `ADMIN` only) — `REPUTATION_STANDING_SET` when a member or an
+  admin stores or changes a faction standing and `REPUTATION_STANDING_CLEARED` when one is removed
+  (subject the stored row, labelled „faction · scope“; target the member; details `faction`,
+  `scope`, `standing` and, on a set, `previous`, all catalogue row ids);
+  `REPUTATION_SHARING_CHANGED` when a member switches the Kartell-wide sharing on or off
+  ([REQ-REP-008](member-reputation.md#req-rep-008--kartell-wide-sharing); no subject, target the
+  member, details `enabled`); `REPUTATION_STANDINGS_RESET_BY_PATCH` once per patch change whose
+  reputation reset runs (subject the patch change, labelled by its patch label; no target;
+  details `cleared`, `members`, `patchChange`, REQ-PATCH-019); `REPUTATION_AUDIT_EXPORTED` and
+  `REPUTATION_AUDIT_PURGED` as every area records its export and purge. Storing the standing or
+  the sharing already stored records nothing.
+
+The types are offered by the viewer's per-area event-type list and labelled in DE/EN
+(`admin.audit.domain.REPUTATION`, `admin.audit.event.*`, `pdf.audit.title.REPUTATION`); both
+exhaustive domain switches carry the case. The area is exempt from `AuditDomainSilenceAnomaly`.
+
+**Acceptance**
+
+- [x] A change records one `REPUTATION_STANDING_SET`, a clear one `REPUTATION_STANDING_CLEARED`,
+  each with the member as target (`MemberReputationServiceTest`); a sharing change records one
+  `REPUTATION_SHARING_CHANGED` (`MemberReputationSharingsTest`); a patch change's reset records
+  one `REPUTATION_STANDINGS_RESET_BY_PATCH` and no per-standing event
+  (`ReputationPatchResetServiceTest`, `PatchChangeTriggerIntegrationTest`).
+
 ### REQ-AUDIT-002 — Unified admin audit viewer
 
-All sixteen logs are read on **one** admin page (`/admin/audit-log`) with a **tab switcher**
+All seventeen logs are read on **one** admin page (`/admin/audit-log`) with a **tab switcher**
 (Bank · Lager · Aufträge · Raffinerie · Mein Inventar · Missionen · Operationen · Rollen ·
 Materialbörse · Hangar · Blueprints · Verbundene Anwendungen · Bedarf & Spenden · Ankauf · Katalog ·
-Patchwechsel) built from the design-system `.tab-nav` component. The bank tab reads
+Patchwechsel · Ruf) built from the design-system `.tab-nav` component. The bank tab reads
 the existing `/api/v1/bank/admin/audit` endpoint; the generic area tabs read `/api/v1/audit/{domain}`;
 both DTO
 shapes are adapted into one uniform row view so a single
@@ -879,7 +929,7 @@ of `AuditDomainSilenceAnomaly` (REQ-OBS-011); sync outages are reported by the s
 
 **Acceptance**
 
-- [ ] An admin sees one tab per audited area (sixteen); switching a tab loads that area's log; filtering/paging stays in place.
+- [ ] An admin sees one tab per audited area (seventeen); switching a tab loads that area's log; filtering/paging stays in place.
 - [ ] `/admin/bank-audit` redirects to `/admin/audit-log?domain=BANK`.
 - [x] The client filter is offered on **every** tab, the bank included; selecting it reaches the
   backend as a query parameter and survives paging.

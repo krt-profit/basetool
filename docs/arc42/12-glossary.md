@@ -53,6 +53,7 @@ worth reading even if you know the domain.
 | **Mein Inventar** | A member's own item list and unlocked crafting blueprints. |
 | **Blueprints** | Crafting recipes a member has unlocked (**Meine Blueprints**), and who across the organisation can craft an item; **Standard-Blueprints** are granted to every account automatically. |
 | **Hangar** | Ship tracking, per member and per org unit. |
+| **Ruf / Rufstufe / faction standing** | A member's rank in one scope of a game faction's reputation (Rufbereich, e.g. the faction's general reputation or its security work), picked from the ladder the P4K import keeps; one per member, faction and scope (`REQ-REP-001`, `REQ-REP-002`). |
 | **Materialien** | The material catalogue everything points at, with its units and aliases; fed partly from UEX and the SC Wiki. |
 | **Buchungsantrag / Anträge** | An org unit's deposit or withdrawal request in the Kartellbank, confirmed or rejected by the bank officers. The **Bank** tab of **Meine Einheit** (`/org-unit-bank`) is a unit's own view of its account and requests. |
 | **Benachrichtigungen** | A per-user inbox fed by admin-maintained **Benachrichtigungsregeln** and pushed live. |
@@ -68,7 +69,7 @@ worth reading even if you know the domain.
 
 | Term | Means |
 | --- | --- |
-| **Audited area** | One of the sixteen areas (the bank and fifteen `AuditDomain` values) whose every state-mutating activity is written to the append-only trail (`REQ-AUDIT-001`). |
+| **Audited area** | One of the seventeen areas (the bank and sixteen `AuditDomain` values) whose every state-mutating activity is written to the append-only trail (`REQ-AUDIT-001`). |
 | **Live update** | A single client's own mutation updating the DOM **in place**, with no full-page reload (`REQ-FE-*`). |
 | **Live sync** | A *peer's* change propagating to other viewers over `/ws/sync`, fanned across replicas by Redis pub/sub. Not the same thing as live update, and both are required. The backend's parallel SSE bridge for the app is discontinued (ADR-0274) — see §12.5. |
 | **Discord-Registrierung / approval queue** | A self-service sign-up through Discord waits here as `PENDING` and sees nothing until an admin approves, rejects or links it to an existing account. |
@@ -175,6 +176,11 @@ These terms come with ADR-0335…0347 (map #2884); the rules are in
 | **Konzeptschiff / concept ship** | A ship type RSI lists as not flight ready for players (in concept or in production), whether or not the game files hold a record for it, such as the Javelin with its P4K GUID or the Hull D without one; an edition of a concept ship is one too. p4kx's non-flight-ready dataset, the loaner matrix (for a type without a GUID) and the administrator's three-state override on `/ship-data` mark it; a member may hold one, always `PLEDGE`, but no mission, template or profit calculation takes it. UI: „Nicht flugbereit", chip „Konzeptschiff" (REQ-P4K-081, ADR-0420). |
 | **RSI-Identität / RSI identity** | RSI's own key of a ship a ship type stands for, held in `ship_type_rsi_identity`: the RSI ship id (unique across all types), the store slug and the store name, from p4kx's curated `shipStoreSlugs` binding or `shipStorePledges` dataset. A type can hold several; a merge moves them to the survivor and no import removes one. The pledge dataset marks concept ships with RSI's stage, and the UEX sync, the ship matching, the twin merge, the loaner proposals and the Exchange's `rsiName` find a type by it (REQ-P4K-087, ADR-0451). |
 | **Haltbarer Schiffstyp / holdable ship type** | A ship type a member may hold in the hangar: an offered type (P4K GUID, neither hidden nor retired, no concept ship) or a concept ship that is not hidden (`OfferedShipTypes#isHoldable`, REQ-P4K-080, ADR-0420). |
+| **Korrektur / correction** | One value of the P4K export a curator (`CURATOR`) or scmdb (`SCMDB`) says is wrong, replaced on every import until it is lifted: addressed by the record's kind and GUID, a field path and a list index, with a German and an English reason. A curator's wins over scmdb's on the same value. It is no edit of a catalogue row: the overlay changes the parsed export before the reconcilers read it (REQ-P4K-091, REQ-P4K-092, ADR-0454). |
+| **Rohwert / raw value** | The value the P4K export carries where a correction sits. A correction stands against one raw value; a run that sees another opens a review case, and one that sees the corrected value opens a case that CIG fixed the file (REQ-P4K-094). |
+| **Korrigierter Wert / corrected value** | The value a correction puts in place of the raw value, as the canonical JSON of the field's type; `null` on a list entry removes the entry (REQ-P4K-091, REQ-P4K-092). |
+| **scmdb-Liste / scmdb list** | scmdb's list of known errors in CIG's game data for one build (`cig_data_issues-<version>.json` in `KrovaxCode/SCMDB_DATA`). The list in force maps onto `SCMDB` corrections at every APPLY; a curator can disable one of them by its address (REQ-P4K-096…099). |
+| **Aufheben / lift** | Ending a correction, through the API or as the decision on its review case: it stays as history with who lifted it, and the next APPLY imports the raw value again (REQ-P4K-093, REQ-P4K-095). |
 | **Nicht erhältlich / unobtainable item** | A game item an admin hid as not obtainable in the game (`game_item.unobtainable_since`, `/admin/items`): it leaves every item picker and no new write takes it, while existing entries keep it without a notice. Not a P4K stamp or a review-case hide: no import writes it, and an admin offers the item again (REQ-P4K-048, ADR-0373). |
 
 

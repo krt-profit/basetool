@@ -1,0 +1,195 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerk;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
+import jakarta.persistence.EntityManager;
+import java.util.List;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.springframework.stereotype.Component;
+
+/**
+ * Imports the catalogue's perk lists (REQ-P4K-090): each list is matched by its P4K GUID or added,
+ * and its perks replace the stored ones whenever the catalogue states the list. A perk's scope,
+ * standing or reward item the catalogue does not list is left out, and its texts are written as the
+ * catalogue states them.
+ */
+@Component
+@RequiredArgsConstructor
+public class P4kPerkListReconciler {
+
+  private final ReputationPerkListRepository perkListRepository;
+  private final EntityManager entityManager;
+
+  /**
+   * Reconciles every perk list; call it after the standings, the scopes and the items.
+   *
+   * @param records the catalogue's perk lists
+   * @param standings the standings of the run
+   * @param scopes the scopes of the run
+   * @param context the run
+   * @return the perk lists of the run, which the faction reputations link to
+   */
+  @NotNull
+  P4kGuidRows<ReputationPerkList> reconcile(
+      @NotNull List<P4kReputationPerkListDto> records,
+      @NotNull P4kGuidRows<ReputationStanding> standings,
+      @NotNull P4kGuidRows<ReputationScope> scopes,
+      @NotNull P4kImportContext context) {
+    P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
+    Targets targets = new Targets(standings, scopes, items);
+    P4kGuidRows<ReputationPerkList> lists =
+        new P4kGuidRows<>(P4kKind.REPUTATION_PERK_LIST, perkListRepository);
+    lists.reconcile(
+        records,
+        ReputationPerkList::new,
+        (record, row, writer) ->
+            writer.mirror(
+                P4kReportColumns.CLASS_NAME,
+                row.getClassName(),
+                record.className(),
+                row::setClassName),
+        pending -> linkPerks(pending, targets),
+        context);
+    return lists;
+  }
+
+  /**
+   * Sets a list's perks.
+   *
+   * @param pending the list of the run
+   * @param targets the rows of the run the perks name
+   */
+  private static void linkPerks(
+      @NotNull P4kGuidRows.Pending<P4kReputationPerkListDto, ReputationPerkList> pending,
+      @NotNull Targets targets) {
+    ReputationPerkList row = pending.row();
+    List<P4kReputationPerk> incoming = pending.record().perks();
+    pending.links(
+        "perks",
+        row.getPerks().stream().map(targets::stored).toList(),
+        incoming == null ? null : incoming.stream().map(targets::incoming).toList(),
+        perks -> row.setPerks(perks.stream().map(targets::toRow).toList()));
+  }
+
+  /**
+   * The rows of the run a perk names.
+   *
+   * @param standings the standings
+   * @param scopes the scopes
+   * @param items the items by GUID
+   */
+  private record Targets(
+      @NotNull P4kGuidRows<ReputationStanding> standings,
+      @NotNull P4kGuidRows<ReputationScope> scopes,
+      @NotNull P4kRowIds items) {
+
+    /**
+     * Reads a stored perk by the GUIDs of its scope and standing.
+     *
+     * @param perk the stored perk
+     * @return the perk in its compared form
+     */
+    @NotNull
+    PerkByGuid stored(@NotNull ReputationPerk perk) {
+      return new PerkByGuid(
+          scopes.guidOf(perk.scopeId()),
+          standings.guidOf(perk.standingId()),
+          perk.perkType(),
+          perk.perkName(),
+          perk.name(),
+          perk.nameDe(),
+          perk.description(),
+          perk.descriptionDe(),
+          perk.rewardItemId());
+    }
+
+    /**
+     * Reads a catalogue perk by the GUIDs of the known rows it names.
+     *
+     * @param perk the catalogue's perk
+     * @return the perk in its compared form
+     */
+    @NotNull
+    PerkByGuid incoming(@NotNull P4kReputationPerk perk) {
+      return new PerkByGuid(
+          scopes.known(perk.scopeGuid()),
+          standings.known(perk.standingGuid()),
+          perk.perkType(),
+          perk.perkName(),
+          P4kLocalisedText.enOf(perk.name()),
+          P4kFields.germanName(perk.name()),
+          P4kLocalisedText.enOf(perk.description()),
+          P4kFields.germanName(perk.description()),
+          items.id(perk.rewardItemGuid()));
+    }
+
+    /**
+     * Turns a perk in its compared form into the stored form.
+     *
+     * @param perk the perk
+     * @return the stored perk
+     */
+    @NotNull
+    ReputationPerk toRow(@NotNull PerkByGuid perk) {
+      return new ReputationPerk(
+          scopes.idOf(perk.scope()),
+          standings.idOf(perk.standing()),
+          perk.perkType(),
+          perk.perkName(),
+          perk.name(),
+          perk.nameDe(),
+          perk.description(),
+          perk.descriptionDe(),
+          perk.rewardItemId());
+    }
+  }
+
+  /**
+   * A perk by the GUIDs of the scope and the standing it names, the form a stored and an incoming
+   * perk are compared in.
+   *
+   * @param scope the scope GUID, or {@code null}
+   * @param standing the standing GUID, or {@code null}
+   * @param perkType the perk type, or {@code null}
+   * @param perkName the perk's own name, or {@code null}
+   * @param name the English display name, or {@code null}
+   * @param nameDe the German display name, or {@code null}
+   * @param description the English description, or {@code null}
+   * @param descriptionDe the German description, or {@code null}
+   * @param rewardItemId the {@code game_item} id of the reward, or {@code null}
+   */
+  private record PerkByGuid(
+      @Nullable UUID scope,
+      @Nullable UUID standing,
+      @Nullable String perkType,
+      @Nullable String perkName,
+      @Nullable String name,
+      @Nullable String nameDe,
+      @Nullable String description,
+      @Nullable String descriptionDe,
+      @Nullable UUID rewardItemId) {}
+}

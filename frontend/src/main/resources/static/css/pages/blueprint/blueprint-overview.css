@@ -17,21 +17,6 @@
         gap: var(--space-2);
     }
 
-    .bpo-chip--external {
-        border-style: dashed;
-        color: var(--color-gray-2-text);
-    }
-
-    .bpo-more {
-        cursor: pointer;
-        font-family: var(--font-body);
-    }
-
-    .bpo-more:hover,
-    .bpo-more:focus-visible {
-        background-color: color-mix(in srgb, var(--color-primary) 20%, transparent);
-    }
-
     .bpo-note {
         font-size: var(--fs-xs);
         color: var(--color-gray-2-text);
@@ -62,12 +47,6 @@
 
     .bp-owners-panel {
         padding: 0.75rem 1rem;
-    }
-
-    @media (width <= 1024px), (pointer: coarse) {
-        .bpo-more {
-            min-height: var(--touch-target-dense);
-        }
     }
 
     @media (width <= 768px) {

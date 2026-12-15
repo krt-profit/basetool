@@ -120,6 +120,8 @@ class PersonalDataExportColumnCoverageTest {
           Map.entry("p4k_import_job", ACTOR_ON_ORGANISATION_RECORD),
           Map.entry("p4k_import_run", ACTOR_ON_ORGANISATION_RECORD),
           Map.entry("p4k_review_case", ACTOR_ON_ORGANISATION_RECORD),
+          Map.entry("p4k_correction", ACTOR_ON_ORGANISATION_RECORD),
+          Map.entry("p4k_correction_reason_history", ACTOR_ON_ORGANISATION_RECORD),
           Map.entry("patch_change", ACTOR_ON_ORGANISATION_RECORD),
           Map.entry("default_blueprint", ACTOR_ON_ORGANISATION_RECORD));
 

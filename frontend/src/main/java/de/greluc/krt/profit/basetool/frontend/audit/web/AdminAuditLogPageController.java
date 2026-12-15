@@ -494,6 +494,13 @@ public class AdminAuditLogPageController {
                   "CATALOGUE_P4K_REVIEW_REPAIR_CANCELLED",
                   "CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED",
                   "CATALOGUE_P4K_REVIEW_MATERIAL_ASSIGNED",
+                  "CATALOGUE_P4K_REVIEW_LIFTED",
+                  "CATALOGUE_CORRECTION_CREATED",
+                  "CATALOGUE_CORRECTION_CHANGED",
+                  "CATALOGUE_CORRECTION_LIFTED",
+                  "CATALOGUE_SCMDB_READ",
+                  "CATALOGUE_SCMDB_DISABLED",
+                  "CATALOGUE_SCMDB_ENABLED",
                   "CATALOGUE_STARMAP_LINK_SET",
                   "CATALOGUE_STARMAP_LINK_CLEARED",
                   "CATALOGUE_STARMAP_LINK_RELEASED",
@@ -575,7 +582,16 @@ public class AdminAuditLogPageController {
                   "PATCH_CHANGE_RELOCATED",
                   "HOME_LOCATION_PREFERENCE_SET",
                   "PATCH_CHANGE_AUDIT_EXPORTED",
-                  "PATCH_CHANGE_AUDIT_PURGED")));
+                  "PATCH_CHANGE_AUDIT_PURGED")),
+          Map.entry(
+              "REPUTATION",
+              List.of(
+                  "REPUTATION_STANDING_SET",
+                  "REPUTATION_STANDING_CLEARED",
+                  "REPUTATION_SHARING_CHANGED",
+                  "REPUTATION_STANDINGS_RESET_BY_PATCH",
+                  "REPUTATION_AUDIT_EXPORTED",
+                  "REPUTATION_AUDIT_PURGED")));
 
   /** Reads the audit trails and the exchange registry. */
   private final AuditBackendClient auditClient;

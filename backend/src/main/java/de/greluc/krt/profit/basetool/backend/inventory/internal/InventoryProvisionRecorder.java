@@ -49,19 +49,32 @@ public class InventoryProvisionRecorder {
    */
   public void prepareInitial(
       InventoryItem item, List<InventoryAllocationInput> allocations, boolean merge) {
-    orderWrites.lockBookIn(
-        new StockCommands.StockBookInScope(
-            item.getUser().getId(),
-            new StockLot(
-                item.getMaterial(),
-                item.getGameItem(),
-                item.getLocation(),
-                item.getQuality(),
-                item.getStolen()),
-            allocations.stream().map(InventoryAllocationInput::targetId).toList(),
-            Boolean.TRUE.equals(item.getPersonal()),
-            item.getOwningOrgUnit() == null ? null : item.getOwningOrgUnit().getId(),
-            merge));
+    orderWrites.lockBookIn(bookInScope(item, allocations, merge));
+  }
+
+  /**
+   * Describes the destination of an assembled new stock row: its holder and lot, its initial order
+   * targets, its pool and its merge policy.
+   *
+   * @param item the assembled new stock row
+   * @param allocations the initial order allocations
+   * @param merge actual per-action merge policy of this incoming row
+   * @return the destination the stock plan locks
+   */
+  static StockCommands.StockBookInScope bookInScope(
+      InventoryItem item, List<InventoryAllocationInput> allocations, boolean merge) {
+    return new StockCommands.StockBookInScope(
+        item.getUser().getId(),
+        new StockLot(
+            item.getMaterial(),
+            item.getGameItem(),
+            item.getLocation(),
+            item.getQuality(),
+            item.getStolen()),
+        allocations.stream().map(InventoryAllocationInput::targetId).toList(),
+        Boolean.TRUE.equals(item.getPersonal()),
+        item.getOwningOrgUnit() == null ? null : item.getOwningOrgUnit().getId(),
+        merge);
   }
 
   /**

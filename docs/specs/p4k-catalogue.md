@@ -1,7 +1,7 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-13.
 > **Owner area:** P4K · **Related ADRs:** ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0339,
 > ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373,
-> ADR-0404, ADR-0420, ADR-0446
+> ADR-0404, ADR-0420, ADR-0446, ADR-0454
 
 # P4K catalogue import
 
@@ -30,7 +30,8 @@ The decisions come from the wayfinder map #2884 and its tickets (#2885–#2897, 
 > REQ-P4K-028 (#3038), REQ-P4K-029 (#3039), REQ-P4K-030 (#3040), REQ-P4K-031 and REQ-P4K-032
 > (#3042), REQ-P4K-033 (#3041), REQ-P4K-034…038 (#3044), REQ-P4K-039 (#3043), REQ-P4K-040 and
 > REQ-P4K-041 (#3045), REQ-P4K-042…044 (#3046), REQ-P4K-046 (#3032), REQ-P4K-047 (#3034) and
-> REQ-P4K-048 (ADR-0373). The
+> REQ-P4K-048 (ADR-0373), REQ-P4K-091…095 (#3092, ADR-0454) and REQ-P4K-096…099 (#3108,
+> ADR-0456). The
 > import is `P4kImportService`, which hands the kinds to `P4kReconcilers` in dependency order, with one reconciler per kind (`P4kManufacturerReconciler`,
 > `P4kItemReconciler`, `P4kShipReconciler`, `P4kResourceGroupReconciler`, `P4kCommodityReconciler`,
 > `P4kBlueprintCategoryReconciler`, `P4kBlueprintReconciler`) sharing `P4kRowMatcher`, then
@@ -118,7 +119,9 @@ reader holds (everything but the streamed loadouts and the skipped datasets) may
 The reader counts them after every row, so a preview or APPLY never holds more than that plus one
 row. The reduced LIVE export of p4kx 0.5.2 (change 13220821, 555 MB decompressed) spells every
 value out as a sourced cell: its held datasets span 160 to 192 MB of JSON, of which the reader
-keeps only the fields it maps, about 30 MB of heap; its loadouts stream and do not count. Its head fields `source`, `exportHealth`
+keeps only the fields it maps, about 30 MB of heap; its loadouts stream and do not count. Of
+`projections.contracts` (42.6 MB) the reader reads and counts only each row's reputation gains
+and release flags, 3.0 MB (REQ-P4K-089). Its head fields `source`, `exportHealth`
 and each `completeness` row are bound to the fields the gate and the completeness read; everything
 else in them is skipped unread, and only the rows of datasets a kind is built from are kept.
 A fourth limit bounds one loadout of the reduced catalogue: an APPLY builds each streamed loadout
@@ -895,7 +898,12 @@ assign) is neither counted nor logged again, so the report and the open list agr
 - a pledge-dataset entry that finds several rows, a row holding a playable ship's GUID or a retired
   row, or that cannot create its type (REQ-P4K-087); such a case is resolved as keep only;
 - a starmap object an offered storage place sits on whose player storage the game no longer
-  offers (REQ-P4K-088), which an APPLY settles itself; its hide hides the places, not the object.
+  offers (REQ-P4K-088), which an APPLY settles itself; its hide hides the places, not the object;
+- a correction whose value the export now carries, whose raw value changed or whose path reaches
+  nothing (REQ-P4K-094), resolved as keep or lift (REQ-P4K-095);
+- a curator's correction whose value differs from scmdb's on the same address, resolved as keep or
+  lift; an scmdb entry that maps onto nothing, or a disabled scmdb address whose value scmdb
+  changed, resolved as keep only (REQ-P4K-098, REQ-P4K-099).
 
 An admin resolves a case as **keep** or **hide**. Hide works like the P4K stamp (REQ-P4K-013): the
 row leaves the pickers and its references stay. A hide is an admin decision a later match never
@@ -2951,6 +2959,109 @@ path. V494 adds the reason to `p4k_review_case`; the open cases count in
 [ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md)
 amendment 1 · **Issues:** #4020
 
+### REQ-P4K-089 — the import keeps the game's reputation ladders and faction reputations
+
+The import reads the reduced catalogue's reputation datasets into four tables, each keyed by the
+record's P4K GUID: `definitions.reputationStandings` into `reputation_standing` (the record name,
+the display name, the perk text, the minimum reputation, whether the standing is gated, the drift
+per period and the period in hours), `definitions.reputationScopes` into `reputation_scope` (the
+scope key, the display name, the starting reputation, the ceiling and the ladder of standings,
+lowest first, in `reputation_scope_standing`), `definitions.reputationContexts` into
+`reputation_context` (the sort scope, the primary scope and the scopes the context shows, in
+`reputation_context_scope`) and `definitions.factionReputations` into `faction_reputation` (the
+record name, the display name, lawful, NPC, the context, the hostility and alliance thresholds as a
+source type, a scope and a standing, and the allies and enemies in `faction_reputation_ally` and
+`faction_reputation_enemy`). A list keeps the catalogue's order.
+
+From `projections.contracts` the import keeps, for each faction reputation, the scopes a released
+contract grants its reputation in, in GUID order, in `faction_reputation_earned_scope`. A contract
+is released when none of `notForRelease`, `workInProgress`, `handlerNotForRelease` and
+`handlerWorkInProgress` is set. The game ranks some factions in scopes their context does not name
+(the United Wayfarers Club and Rayari in `FactionReputation`), so these scopes complete the ones
+the context shows. The reader keeps only those fields of a contract (REQ-P4K-002). The earned
+scopes count as stated only while the contracts are complete (completeness key `earnedScopes`);
+otherwise a faction keeps its stored ones.
+
+No other source lists these records, so every record with a GUID and a class name is matched by its
+GUID or added, and one without is `UNMATCHED`. The P4K's values are mirrored onto the row. The
+display names and the perk text are game texts (REQ-P4K-033); a text the game does not localise
+keeps the stored one. The standings are written first, then the scopes, the contexts and the faction
+reputations; a link to a record the catalogue does not list is left out. A changed link is a
+`CHANGED` row named by the GUID it points at, a changed list by its length. The sweep stamps a row a
+complete catalogue no longer lists (REQ-P4K-011), and the report names a row by its class name. The
+import opens no review case for these kinds and links no faction reputation to the UEX factions.
+
+The faction and scope descriptions, the faction background, icons and marker settings are not
+stored; the factions and the perk lists follow in REQ-P4K-090. The kinds count in the run's result, its report filter and the per-kind gauges
+(`basetool_p4k_import_last_run_rows`, `basetool_p4k_catalogue_stamped_rows`). V499 creates the
+tables and adds the kinds to `p4k_import_run_kind`, `p4k_import_change` and `p4k_review_case`.
+
+**Acceptance**
+
+- [x] An APPLY of the LIVE fixture creates the standings, scopes, contexts and faction reputations
+  it lists, with each scope's ladder in order and each faction's context, thresholds, allies and
+  enemies.
+- [x] A second APPLY of the same catalogue matches every row and changes none.
+- [x] A ladder that gains a standing is one `CHANGED` row; a link to an unlisted record is left out.
+- [x] A preview reports what the APPLY writes and writes nothing.
+- [x] A complete catalogue that no longer lists a faction reputation stamps its row.
+- [x] A faction reputation keeps the scopes its released contracts grant; a contract not for
+  release grants none, and partial contracts keep the stored scopes.
+- [x] Of a contract, only the kept fields count against the held limit, and a skipped field is
+  not built.
+
+**Enforced by:** `P4kReputationImportTest`, `P4kReducedCatalogueReaderTest`,
+`GameTextClassificationTest` · **Code:** `P4kReducedReputation`, `P4kReducedCatalogueReader`,
+`P4kReputationReconciler`, `P4kGuidRows`, `P4kSweepTarget` (V499) · **Decision:** ADR-0452 ·
+**Issues:** #3096, #3601
+
+### REQ-P4K-090 — the import keeps the game's factions and the perks of a faction reputation
+
+The import reads two more reduced datasets, each keyed by the record's P4K GUID:
+`definitions.factions` into `game_faction` (the display name, the faction type, the reaction to a
+stranger, whether the faction may arrest a player, acts on trespass in lawful space and on a
+player's crime status and whether its members have no legal rights, the faction reputation that
+rates a player's standing with it, the allies and enemies in `game_faction_ally` and
+`game_faction_enemy` and the friendly-fire overrides in `game_faction_friendly_fire`) and
+`definitions.reputationPerks` into `reputation_perk_list` with its perks in `reputation_perk` (the
+scope and the standing a perk is earned at, the perk's type and own name, its display name and
+description and the item it rewards). A faction reputation's perk lists
+(`perkReputationRewardList`) go into `faction_reputation_perk_list`. A list keeps the catalogue's
+order; a perk entry without a perk is left out.
+
+The faction type (`Lawful`, `Unlawful`, `PrivateSecurity`, `LawEnforcement`) and the reaction
+(`Friendly`, `Neutral`, `Hostile`) are closed sets (REQ-P4K-003): a value the Basetool does not
+know is stored as none and reported as `UNKNOWN_VALUE`. A faction's display name is a public name
+of the game, like an item's; a perk's display name and description are game texts (REQ-P4K-033)
+and are written as the game states them, placeholder texts included.
+
+Matching, mirroring, links and the sweep work as for the records of REQ-P4K-089: the perk lists
+are written after the scopes and the standings and before the faction reputations, the factions
+last; a link to a record the catalogue does not list, a reward item included, is left out, and an
+item merge moves a perk's reward onto the surviving item. A
+changed perk list or friendly-fire list is one `CHANGED` row logged by its length. The import opens
+no review case for these kinds. The faction description is not stored. The kinds count in the
+run's result, its report filter and the per-kind gauges. V501 creates the tables and adds the kinds
+to `p4k_import_run_kind`, `p4k_import_change` and `p4k_review_case`.
+
+**Acceptance**
+
+- [x] An APPLY of the LIVE fixture creates the factions it lists with their type, reaction, flags,
+  faction reputation, enemies and friendly-fire overrides, leaving out an ally it does not list.
+- [x] An APPLY creates the perk lists with their perks in order and leaves out an entry without a
+  perk; a perk links its scope, standing and reward item, and a faction reputation its perk lists,
+  where the catalogue lists them.
+- [x] A second APPLY of the same catalogue matches every row and changes none.
+- [x] A changed reaction is one `CHANGED` row, which the preview reports alike.
+- [x] An unknown faction type is stored as none and reported as `UNKNOWN_VALUE`.
+- [x] A complete catalogue that no longer lists a faction or a perk list stamps its row.
+- [x] An item merge moves a perk's reward onto the surviving item.
+
+**Enforced by:** `P4kGameFactionImportTest`, `GameTextClassificationTest`,
+`P4kEnumCheckConstraintTest` · **Code:** `P4kReducedGameFactions`, `P4kReducedPerkLists`,
+`P4kGameFactionReconciler`, `P4kPerkListReconciler`, `P4kReputationReconciler`, `P4kSweepTarget`
+(V501), `CatalogueItemReassignmentRepository` · **Decision:** ADR-0452 · **Issues:** #3096, #3601
+
 ### REQ-P4K-035 — the UEX locations link to the starmap tree; ambiguity goes to review, manual links win
 
 The nine UEX tables (`star_system`, `orbit`, `planet`, `moon`, `city`, `outpost`, `space_station`,
@@ -3472,8 +3583,9 @@ manual starmap link (REQ-P4K-035), shop link (REQ-P4K-043) and visibility overri
 each storage place an admin creates on a non-UEX node (REQ-P4K-036), each storage-place proposal
 an admin dismisses (REQ-P4K-086), each item an admin hides
 as not obtainable or offers again (REQ-P4K-048), each concept-ship override an admin changes and
-each concept mark that moves with it (REQ-P4K-081), and each material an APPLY hides as sourceless
-(REQ-P4K-075) or retires as a leftover (REQ-P4K-076…078). `p4k_import_change` stays the
+each concept mark that moves with it (REQ-P4K-081), each material an APPLY hides as sourceless
+(REQ-P4K-075) or retires as a leftover (REQ-P4K-076…078), and each correction a curator makes,
+changes or lifts (REQ-P4K-093). `p4k_import_change` stays the
 never-pruned detail record; the audit event carries no free text.
 
 **Acceptance**
@@ -3521,6 +3633,296 @@ the share of the catalogue's items without `itemClass` (`p4k_import_run.item_cla
 **Enforced by:** `P4kImportDueTest`, `P4kItemClassShareTest`, `AdminP4kImportDueMvcTest` ·
 **Issues:** #2895, #3034
 
+## Corrections
+
+A **correction** replaces one value of the P4K export with the value a curator or scmdb says is
+right, on every import until it is lifted. The **raw value** is the value the export carries, the
+**corrected value** the one the import uses instead; to **lift** a correction ends it, so the next
+APPLY imports the raw value again (ADR-0454).
+
+### REQ-P4K-091 — a correction addresses one value of the export and keeps its reasons
+
+A correction's address is the record's kind and GUID, a field path through the import's parsed
+record and, for a list, the index of one entry. The path names record components separated by
+`.`, and a list on the way narrows to one entry by its position (`tiers[1].craftTimeSeconds`) or by
+the one entry whose plain component holds a value (`optional[slot=second].count`); it has at most
+255 characters, never names the record's GUID or a value's origin, and ends at a plain value, a
+record, or, with an index, one list entry. Every kind but the pledge dataset is correctable. A
+value is stored as the canonical JSON of the field's type, so two equal values have equal text; a
+dangling reference is a valid value.
+
+A correction stores the corrected value, the raw value it stands against (set by the first run
+that applies it), the raw value the last run saw, its source (`CURATOR` or `SCMDB`), the reason in
+German and English, an optional `http(s)` evidence link, its author, its creation time, the run it
+was made against and the last run that applied it. A curator's reasons are mandatory, one line and
+at most 300 characters each; an scmdb correction carries scmdb's note as the English reason only.
+One correction per address and source is live (`uq_p4k_correction_live`); a lifted correction stays
+with who lifted it and when. A changed reason or evidence keeps the earlier one in the
+correction's reason history (`p4k_correction_reason_history`) with who replaced it and when.
+
+The author, the lifter and who replaced a reason outlive their accounts as catalogue acts: never
+merged, exported to the member as their own acts (`catalogueCorrectionsMade`,
+`catalogueCorrectionReasonsReplaced`, REQ-SEC-058) and set to the sentinel id three years after
+the act (`catalogue_acts`, REQ-DATA-047). The reasons and the link are searched by the
+Personensuche and reviewed by hand on an erasure. The live corrections per source are the gauge
+`basetool_p4k_corrections_live{source}` (REQ-OBS-022).
+
+**Acceptance**
+
+- [x] A path reaches a component, a list entry by position or by selector, and a sourced value
+  or list entry through to its value; a replaced value lands in a copy of the record and keeps its
+  origin.
+- [x] A path to the GUID, to an origin, to a missing component, a list without an index, an index
+  on a plain value and a selector on a record value are refused.
+- [x] A second live correction on the same address and source is refused; a lifted one does not
+  block a new one.
+
+**Enforced by:** `P4kRecordPathsTest`, `AdminP4kCorrectionControllerMvcTest`,
+`P4kCorrectionBusinessGaugesTest`, `GdprParticipantCoverageTest`, `DataExportEndStateTest`,
+`P4kCorrectionImportTest` (every kind but the pledge dataset is stored and applied) ·
+**Code:** `P4kCorrection`, `P4kCorrectionPath`, `P4kRecordPaths`, `P4kCorrectionValues`,
+`P4kCorrectableKinds`, `CatalogueActorNameRetention` (V502) · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
+
+### REQ-P4K-092 — the corrections overlay applies before any reconciler
+
+An APPLY and a preview apply the live corrections to the parsed catalogue before any reconciler
+reads it (`P4kCorrectionOverlay`); the reconcilers read the corrected records unchanged. A
+curator's correction wins over an scmdb one on the same address, which then rests. Within a record
+the replacements apply in the order they were made, then the removals from the highest index down.
+A list entry is replaced, or removed by a corrected value of `null`; nothing is inserted. A
+correction changes only the record it names; what other rows derive from it follows through the
+reconcilers.
+
+Each replaced value is a `CORRECTED` row of the run's change report with the field path and index,
+the raw and the corrected value; a game text's row carries neither value. A preview applies and
+reports the corrections and stores nothing of them.
+
+**Acceptance**
+
+- [x] A correction replaces its value on every APPLY, and the run reports it as `CORRECTED`.
+- [x] A curator's correction wins over an scmdb one on the same address.
+- [x] A list entry is replaced or removed.
+- [x] A preview reports the corrected value and writes neither the row nor the correction.
+
+**Enforced by:** `P4kCorrectionImportTest`, `P4kRecordPathsTest` · **Code:**
+`P4kCorrectionOverlay`, `P4kImportService`, `P4kImportReport` · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
+
+### REQ-P4K-093 — curators make, change and lift corrections through the API, audited
+
+`/api/v1/catalog/admin/import/p4k/corrections` lists the live corrections, or the lifted ones,
+page by page, reads one, creates a curator's correction (`201`), changes its value, reasons or
+evidence, and lifts it (`DELETE`, with the version); all of it under `CATALOGUE_CORRECT`
+(REQ-SEC-095). A change and a lift echo the version (`409` when stale) and reach only a live
+curator's correction: an scmdb correction is written by its sync alone (#3108). A path or a value
+that does not fit the kind's record, a reason that is blank or longer than one line, and a link
+that is not `http(s)` are refused with `400`. Every write takes the `SyncCoordinator` lock without
+waiting and is refused with `409` while an import or a sync runs.
+
+Each write is one `CATALOGUE` audit event about the correction: `CATALOGUE_CORRECTION_CREATED`,
+`CATALOGUE_CORRECTION_CHANGED` (with the changed fields) and `CATALOGUE_CORRECTION_LIFTED`. The
+details carry the kind, path, index, source, the lengths of the reasons and whether a link is set,
+never the reasons or the link.
+
+**Acceptance**
+
+- [x] A curator creates, changes and lifts a correction; a change of the reason keeps the earlier
+  one in the history; a stale version is `409`.
+- [x] Each write writes one audit event whose details hold no reason or link.
+- [x] An invalid path, value, reason or link is `400`; a member without `CATALOGUE_CORRECT` is
+  `403`.
+
+**Enforced by:** `AdminP4kCorrectionControllerMvcTest`, `AuthorizationMatrixTest` · **Code:**
+`AdminP4kCorrectionController`, `P4kCorrectionService` · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md),
+[ADR-0453](../adr/0453-catalogue-upkeep-is-a-permission-the-catalogue-curator-role-carries.md) ·
+**Issues:** #3092
+
+### REQ-P4K-094 — a run opens a correction's case on its condition and settles it
+
+An APPLY opens a review case (REQ-P4K-016) about a correction, of the corrected record's kind and
+naming the correction, when the export carries the corrected value (`CORRECTION_SOURCE_FIXED`; the
+correction changes nothing), when the raw value differs from the one the correction stands against
+(`CORRECTION_RAW_CHANGED`; the correction still applies) or when the path reaches nothing in the
+record (`CORRECTION_TARGET_MISSING`). One case stands per correction, reason and raw value, so a raw
+value that moves again opens a case anew. A correction whose record the export does not list
+rests: it opens no case and its cases stay as they are. The run records the raw value it saw on
+every correction it reaches and itself on every correction it applied.
+
+The run settles the correction cases like the item cases: an open case it no longer raises closes
+as `RESOLVED`, a `RESOLVED` case it raises again reopens, a case a curator decided stays decided;
+the case of a lifted correction closes at the next APPLY. V502 adds the reasons and `LIFT` to
+`p4k_review_case` and `CORRECTED` to `p4k_import_change`.
+
+**Acceptance**
+
+- [x] Each of the three cases opens on its condition.
+- [x] A resting correction opens no case.
+- [x] A case the next run no longer raises closes as resolved and reopens when a run raises it
+  again; the case of a lifted correction closes.
+
+**Enforced by:** `P4kCorrectionImportTest` · **Code:** `P4kCorrectionOverlay`,
+`P4kCorrectionRunSettlement`, `P4kRunResolvedCases` (V502) · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
+
+### REQ-P4K-095 — a correction's case is kept or lifts its correction
+
+A curator resolves a correction's case as **keep** or **lift**. Keep leaves the correction live;
+for a changed raw value it takes the raw value the last run saw as the one the correction stands
+against. Lift lifts the correction, as the API's lift does, and is the audit event
+`CATALOGUE_P4K_REVIEW_LIFTED` (with `correctionId`) beside `CATALOGUE_CORRECTION_LIFTED`. A
+correction's case is never hidden or assigned, and no other case is lifted (`400`); of the scmdb
+cases only `SCMDB_CURATOR_DIFFERS` names a curator's correction and takes lift (REQ-P4K-098). The
+review page offers lift on a correction's case that takes it and labels the reasons and the
+`CORRECTED` change.
+
+**Acceptance**
+
+- [x] Lift lifts the correction and writes both events; hide is refused.
+- [x] Keep of a changed raw value makes it the one the correction stands against.
+- [x] Lift on another case is refused.
+
+**Enforced by:** `AdminP4kCorrectionControllerMvcTest`, `AdminP4kImportPageControllerMvcTest`,
+`frontend/scripts/catalogue-admin.test.mjs` · **Code:** `P4kReviewService`, `P4kCorrectionService`,
+`p4k-review.js` · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3092
+
+### REQ-P4K-096 — scmdb's correction list is a source of corrections
+
+scmdb publishes known errors in CIG's game data per build in the public repository
+`KrovaxCode/SCMDB_DATA`; the owner holds scmdb's consent to import, apply and pass them on. The
+backend reads `data/latest.json` and the list `data/cig_data_issues-<version>.json` from
+`raw.githubusercontent.com` only (`ScmdbDataClient`): fixed host, repository and path, no
+redirect, at most 4 MiB per file, the product User-Agent. It takes the LIVE channel only, and
+only when the index names that file for that version; a version is
+`<major>.<minor>[.<patch>[.<n>]]-<channel>.<change number>`. A list's sections are
+`blueprintRecords`, `blueprintPools`, `entities` and `contracts`, at most 5000 entries each; a
+key starting with `_` is prose and no entry. A transport, status, size or decode failure is
+`basetool_external_fetch_errors_total{source="scmdb",reason="fetch"}` and the read's outcome
+`FAILED`.
+
+**Acceptance**
+
+- [x] The index and the list are read from the fixed address with the User-Agent; an index that
+  names another file, another channel or a malformed version yields no list.
+- [x] A failed or oversized read counts one fetch error; a list that is not an object of objects,
+  or a section past its limit, does not decode.
+
+**Enforced by:** `ScmdbDataClientTest`, `ScmdbVersionTest`, `ScmdbIssuesTest` · **Code:**
+`ScmdbDataClient`, `ScmdbVersion`, `ScmdbIssues`, `ExternalUserAgent` · **ADR:**
+[ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
+#3108, #3106
+
+### REQ-P4K-097 — the list is read for the imported build and the last one stays in force
+
+Before every APPLY the job reads scmdb's list for the build it imports, matched by the P4 change
+number of the catalogue's `source.build`, inside the APPLY's lock and outside its transaction
+(`ScmdbSync`, `ScheduledJob` `scmdb_sync`); `krt.scmdb.read-before-apply` switches that read off.
+A curator reads it again for the last applied build (`POST
+/api/v1/catalog/admin/import/p4k/scmdb/read`, `CATALOGUE_CORRECT`, `400` without an applied run,
+`409` while an import or a sync runs). A read never fails the APPLY.
+
+The state (`p4k_scmdb_state`, one row for LIVE) keeps the list in force whole with its version,
+change number, read time and entries per section, and the last read: the build it looked for,
+when, its outcome (`READ`, `UNCHANGED`, `NO_FILE_FOR_BUILD`, `FAILED`), the last read that
+reached scmdb and decoded, and since when the list in force is not the build's. A list equal to
+the one in force is `UNCHANGED`. Without a list for the build, or on a failure, the list in force
+stays; no review case opens. Each read is the audit event `CATALOGUE_SCMDB_READ` with its outcome,
+the two change numbers and the entries per section. The state is `ScmdbBusinessGauges`
+(REQ-OBS-022). `P4kScmdbSetMismatch` fires when the list in force has not been the build's for
+more than seven days, and `P4kScmdbReadFailed` when a read broke off before it stored its outcome.
+
+**Acceptance**
+
+- [x] A list for the build replaces the one in force; the same list again is `UNCHANGED`.
+- [x] Without a list for the build, or on a failure, the list in force stays and the mismatch
+  time is set once and kept; the first read that finds the build's list clears it.
+- [x] The curator's read needs `CATALOGUE_CORRECT`; it is `400` without an applied run and `409`
+  while the lock is held.
+
+**Enforced by:** `ScmdbSyncTest`, `ScmdbStateTest`, `ScmdbBusinessGaugesTest`,
+`AdminP4kScmdbControllerMvcTest`, `P4kImportJobRunnerTest`, `p4k_scmdb_alerts_test.yml` · **Code:** `ScmdbSync`,
+`ScmdbState`, `P4kImportJobRunner`, `ScmdbBusinessGauges` (V504) · **ADR:**
+[ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
+#3108
+
+### REQ-P4K-098 — an APPLY follows the list onto the parsed export
+
+In the APPLY's transaction, before the overlay (REQ-P4K-092), `ScmdbCorrections` maps each entry
+of the list in force onto a correction address of the parsed record (`ScmdbMapper`) and brings
+the `SCMDB` corrections in line: it makes one where none is live, changes the value or the note of
+a live one, and lifts a live one the list no longer names on a record the export lists. An entry
+whose value the export already carries makes none. Each write is a `CATALOGUE_CORRECTION_*` event
+with `source=SCMDB` (REQ-P4K-093) and no actor. The note becomes the English reason on one line of
+at most 2000 characters and replaces the earlier note without a reason history.
+
+| Section | Entry | Address |
+| --- | --- | --- |
+| `entities` | `attachType` (`cgItemType` alongside it is ignored) | the item's `type` |
+| `entities` | `manufacturer` | the item's `manufacturerGuid`: the one manufacturer whose English name or code is that text, case ignored |
+| `blueprintRecords` | `kind: label`, `name` | the blueprint's `name.en` |
+| `blueprintRecords` | `kind: entity`, `entityClass` | the blueprint's `producedItemGuid` |
+| `blueprintRecords` | `slot`, `propertyKey`, `modifierAtStart` / `modifierAtEnd` | `atStart` / `atEnd` of the one range of the one modifier whose property class is `GPP_<propertyKey>` under the cost line whose slot is `slot`, case ignored, in any tier |
+
+An entry maps whole or not at all. An entry about an exported record that maps onto nothing opens
+a review case `SCMDB_ENTRY_UNMAPPED`; an entry whose record the export does not list rests, like a
+correction (REQ-P4K-094). `blueprintPools` and `contracts` entries are stored and counted only.
+On the same address a curator's correction wins (REQ-P4K-092); when the two values differ, a case
+`SCMDB_CURATOR_DIFFERS` about the curator's correction opens. Both cases settle like the other
+correction cases (REQ-P4K-094). V504 adds the three reasons to `p4k_review_case`.
+
+**Acceptance**
+
+- [x] A list for the imported build makes corrections that win on the next APPLY; a changed entry
+  changes its correction and a removed one lifts it.
+- [x] A curator's correction beats scmdb's; a differing pair opens one case about it.
+- [x] An entry that maps onto nothing opens a case; an entry about a record the export does not
+  list makes nothing and lifts nothing.
+
+**Enforced by:** `ScmdbMapperTest`, `ScmdbModifierSearchTest`, `ScmdbApplyIntegrationTest` ·
+**Code:** `ScmdbCorrections`, `ScmdbMapper`, `ScmdbModifierSearch`, `P4kCorrectionOverlay`,
+`P4kImportService` (V504) · **ADR:**
+[ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
+#3108
+
+### REQ-P4K-099 — a curator disables one scmdb correction and enables it again
+
+`/api/v1/catalog/admin/import/p4k/scmdb` shows the state of REQ-P4K-097, the live scmdb
+corrections and the disabled addresses; a curator (`CATALOGUE_CORRECT`) disables a live scmdb
+correction (`POST /disables`, `201`) with its version and a reason of one line and at most 300
+characters, and enables a disabled address again (`DELETE /disables/{id}?version=`, `204`). A
+disable (`p4k_scmdb_disable`) is keyed by the correction's address, keeps the value scmdb named,
+lifts the correction at once (`CATALOGUE_CORRECTION_LIFTED`) and keeps every later APPLY from
+making a correction there; when scmdb later names another value there, a case
+`SCMDB_DISABLED_CHANGED` opens. Enabling deletes the disable, and the next APPLY makes the
+correction again. The events are `CATALOGUE_SCMDB_DISABLED` and `CATALOGUE_SCMDB_ENABLED` with the
+address and the reason's length, never the reason. A curator's correction, a lifted correction, a
+second disable of an address and a blank or multi-line reason are refused (`400` / `409`); a stale
+version is `409`; both writes take the `SyncCoordinator` lock without waiting (`409` while an
+import or a sync runs).
+
+The reason is a curator's free text: the Personensuche searches it and an erasure reviews it by
+hand; the disable records no actor. A case `SCMDB_ENTRY_UNMAPPED` or `SCMDB_DISABLED_CHANGED` is
+resolved as keep only; a case `SCMDB_CURATOR_DIFFERS` as keep or lift, which lifts the curator's
+correction (REQ-P4K-095). The P4K import page shows the state, reads the list again, and disables
+and enables in place; a read, a disable, an enable and an APPLY announce the section `scmdb` of the
+room `catalogue-admin` after the commit (REQ-FE-015), so a peer's page follows without a reload.
+
+**Acceptance**
+
+- [x] A disabled address stays without a correction across APPLYs and builds until it is enabled;
+  a changed scmdb value there opens a case.
+- [x] Disable and enable write their events without the reason; a stale version is `409`.
+- [x] A member without `CATALOGUE_CORRECT` gets `403` on every route.
+
+**Enforced by:** `AdminP4kScmdbControllerMvcTest`, `ScmdbApplyIntegrationTest`,
+`AuthorizationMatrixTest`, `CatalogueAdminLiveSyncTest`, `AdminP4kScmdbRelayControllerMvcTest`,
+`frontend/scripts/catalogue-admin.test.mjs` · **Code:**
+`AdminP4kScmdbController`, `ScmdbService`, `ScmdbDisable`, `p4k-scmdb.js` (V504) · **ADR:**
+[ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
+#3108
+
 ## Out of scope
 
 - **Media** (3D models, icons, textures, UI renders; #2826): the import reads and stores no media
@@ -3528,7 +3930,11 @@ the share of the catalogue's items without `itemClass` (`p4k_import_run.item_cla
 - **PTU preview:** no catalogue of `PTU`, `EPTU`, `TECH-PREVIEW` or `HOTFIX` is read in any form.
 - **Further catalogue kinds without a consumer** (contracts, missions, reputation, loot, mining,
   crafters, blueprint pools, quality distributions and quantizations, mineable elements, refining
-  processes, item recovery): ignored by the import.
+  processes, item recovery): ignored by the import. scmdb's pool and contract entries are therefore
+  stored and counted, not applied (REQ-P4K-098).
+- **scmdb's PTU lists and its attribution on the member route:** only the LIVE list is read
+  (REQ-P4K-096); the member route names scmdb as a correction's source once it shows corrections
+  (#3100).
 - **Item stats beyond blueprints:** only the stat base values blueprints need are imported
   (REQ-P4K-030).
 - **Trade-route calculation and the starmap view** (#2824, #2827, #2828): this spec supplies their

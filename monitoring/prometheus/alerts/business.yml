@@ -866,6 +866,23 @@ groups:
           summary: "Incomplete P4K export uploaded"
           description: "The P4K upload gate refused a catalogue within 24 hours that p4kx exported without the archive key or with encrypted entries unread: values of encrypted records would be missing. Nothing was imported; export again with the key (REQ-OBS-022, REQ-P4K-001)."
 
+      - alert: P4kScmdbReadFailed
+        expr: sum(increase(basetool_scheduled_job_executions_total{job="basetool-backend",task="scmdb_sync",outcome="failure"}[1h])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "scmdb read could not store its result"
+          description: "A read of scmdb's correction list, before an APPLY or on a curator's trigger, broke off before it stored its outcome, so the scmdb panel and basetool_p4k_scmdb_mismatch_since_timestamp_seconds show the read before it. The APPLY ran on the list in force. Check the backend log for the scmdb_sync failure, fix the cause, then read the list again on the P4K import page (REQ-OBS-022, REQ-P4K-097)."
+
+      - alert: P4kScmdbSetMismatch
+        expr: (time() - (max(basetool_p4k_scmdb_mismatch_since_timestamp_seconds{job="basetool-backend"}) > 0)) > 604800
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "scmdb list not the imported build's for >7d"
+          description: "For more than 7 days the scmdb list in force has not been the one for the imported P4K build: scmdb published no list for that build, or the reads failed. The last list stays in force and an APPLY maps it onto the new build, so a correction can name a value CIG has moved. Check the scmdb panel on the P4K import page and https://github.com/KrovaxCode/SCMDB_DATA, read the list again there, and disable a correction that no longer fits (REQ-OBS-022, REQ-P4K-097)."
+
       - alert: MailDeliveryFailing
         expr: sum(increase(basetool_mail_total{outcome="failed"}[1h])) > 2
         for: 10m
@@ -1052,7 +1069,7 @@ groups:
           description: "The backend has been up but recorded zero bank audit events for 60 days — possible bank audit-logging regression (REQ-AUDIT-001). Every bank mutation must write a bank_audit_event row."
 
       - alert: AuditDomainSilenceAnomaly
-        expr: (sum by (domain) (increase(basetool_audit_events_total{domain!~"ROLE|PERSONAL_INVENTORY|MARKET|HANGAR|BLUEPRINT|CONNECTED_APPS|SUPPLY|PURCHASING|CATALOGUE|PATCH_CHANGE"}[30d])) == 0) and on() (up{job="basetool-backend"} == 1)
+        expr: (sum by (domain) (increase(basetool_audit_events_total{domain!~"ROLE|PERSONAL_INVENTORY|MARKET|HANGAR|BLUEPRINT|CONNECTED_APPS|SUPPLY|PURCHASING|CATALOGUE|PATCH_CHANGE|REPUTATION"}[30d])) == 0) and on() (up{job="basetool-backend"} == 1)
         for: 1h
         keep_firing_for: 15m
         labels:

@@ -27,8 +27,8 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Moves the recipe, loadout, paint, shop and default-mount references inside the catalogue module
- * during a verified item reconciliation.
+ * Moves the recipe, loadout, paint, shop, default-mount and perk-reward references inside the
+ * catalogue module during a verified item reconciliation.
  */
 interface CatalogueItemReassignmentRepository extends Repository<GameItem, UUID> {
 
@@ -152,4 +152,21 @@ interface CatalogueItemReassignmentRepository extends Repository<GameItem, UUID>
           """,
       nativeQuery = true)
   int defaultMounts(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
+
+  /**
+   * Moves the reward of every perk that rewards the retired item onto the survivor (REQ-P4K-090).
+   *
+   * @param retiredId retired catalogue item
+   * @param survivorId canonical catalogue item
+   * @return moved perks
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      value =
+          """
+          UPDATE reputation_perk SET reward_item_id = :survivorId
+          WHERE reward_item_id = :retiredId
+          """,
+      nativeQuery = true)
+  int perkRewards(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
 }

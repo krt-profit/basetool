@@ -39,7 +39,7 @@ import {
 import { bindLoanerDialog } from '/js/hangar/loaner-dialog.js';
 import { bindLoanerVisibility, syncHiddenLoanerCount } from '/js/hangar/loaner-visibility.js';
 import { syncKindCounts } from '/js/hangar/hangar-kind-filter.js';
-import { bindHangarListFilter } from '/js/hangar/hangar-list-filter.js';
+import { bindListFilter } from '/js/kernel/krt-list-filter.js';
 import { bindOriginField, bulkChangeOrigin } from '/js/hangar/ship-origin.js';
 import { bindConceptShipType } from '/js/hangar/ship-concept.js';
 import { initHangarImport } from '/js/hangar/hangar-import.js';
@@ -875,7 +875,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     syncConceptShip();
 
-    bindHangarListFilter({
+    bindListFilter({
         form: filterForm,
         results: hangarResults,
         searchId: 'hangar-ship-filter',

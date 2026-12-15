@@ -34,6 +34,8 @@ import org.jetbrains.annotations.NotNull;
  * @param cancelRefineryOrders whether running refinery orders started before the live time end
  * @param currencyWipe whether the currency wipe runs
  * @param homeLocationPrompt whether members are asked for a new home location
+ * @param resetReputation whether the faction standings stored before the live time are cleared
+ *     (REQ-PATCH-019)
  */
 @DtoMirror
 public record PatchChangeOptions(
@@ -41,7 +43,8 @@ public record PatchChangeOptions(
     Set<WipeException> wipeExceptions,
     boolean cancelRefineryOrders,
     boolean currencyWipe,
-    boolean homeLocationPrompt) {
+    boolean homeLocationPrompt,
+    boolean resetReputation) {
 
   /** Mirror of the backend's limit of wipe exceptions per patch change. */
   public static final int MAX_WIPE_EXCEPTIONS = 100;
@@ -59,13 +62,21 @@ public record PatchChangeOptions(
    * @param cancelRefineryOrders whether running refinery orders end
    * @param currencyWipe whether the currency wipe runs
    * @param homeLocationPrompt whether members are asked for a new home location
+   * @param resetReputation whether the standings stored before the live time are cleared
    */
   public PatchChangeOptions(
       Set<WipeGroup> wipeGroups,
       boolean cancelRefineryOrders,
       boolean currencyWipe,
-      boolean homeLocationPrompt) {
-    this(wipeGroups, Set.of(), cancelRefineryOrders, currencyWipe, homeLocationPrompt);
+      boolean homeLocationPrompt,
+      boolean resetReputation) {
+    this(
+        wipeGroups,
+        Set.of(),
+        cancelRefineryOrders,
+        currencyWipe,
+        homeLocationPrompt,
+        resetReputation);
   }
 
   /**

@@ -1,0 +1,237 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Walks, reads and rebuilds parsed P4K records along a correction path (REQ-P4K-091): a replaced
+ * value lands in a copy, a sourced value keeps its origin, a selector finds one list entry, and a
+ * path that names no correctable value is refused.
+ */
+class P4kRecordPathsTest {
+
+  private static final P4kManufacturerDto GORGON =
+      new P4kManufacturerDto(
+          "57bfcf3d-13f6-4c2c-b7c7-6bf8eacb8a24",
+          "GODI",
+          "manufacturer/godi",
+          P4kValueOrigin.UNENCRYPTED,
+          new P4kLocalisedText("k", "Gorgon", "Gorgon DE", P4kValueOrigin.UNENCRYPTED),
+          null,
+          new P4kSourced<>("GODI", P4kValueOrigin.UNENCRYPTED));
+
+  /**
+   * A blueprint with two tiers, the second with two optional cost lines.
+   *
+   * @return the blueprint
+   */
+  private static P4kBlueprintDto blueprint() {
+    P4kBlueprintDto.CostLine first = line("first", 1);
+    P4kBlueprintDto.CostLine second = line("second", 2);
+    return new P4kBlueprintDto(
+        "bb3f0e47-3d55-4a2f-9a59-0c7f1b5c4a10",
+        "BP_Test",
+        "blueprint/test",
+        P4kValueOrigin.UNENCRYPTED,
+        "bp_test",
+        null,
+        P4kSourced.absent(),
+        P4kSourced.absent(),
+        new P4kSourced<>(60, P4kValueOrigin.UNENCRYPTED),
+        List.of(new P4kBlueprintDto.Ingredient("r1"), new P4kBlueprintDto.Ingredient("r2")),
+        List.of(
+            new P4kBlueprintDto.Tier(
+                new P4kSourced<>(10, P4kValueOrigin.UNENCRYPTED),
+                first,
+                null,
+                P4kValueOrigin.UNENCRYPTED),
+            new P4kBlueprintDto.Tier(
+                new P4kSourced<>(20, P4kValueOrigin.UNENCRYPTED),
+                null,
+                List.of(first, second),
+                P4kValueOrigin.UNENCRYPTED)),
+        new P4kSourced<>(true, P4kValueOrigin.UNENCRYPTED),
+        null);
+  }
+
+  /**
+   * A cost line with a slot and a count.
+   *
+   * @param slot the slot
+   * @param count the count
+   * @return the line
+   */
+  private static P4kBlueprintDto.CostLine line(String slot, int count) {
+    return new P4kBlueprintDto.CostLine(
+        "item", count, slot, null, null, null, null, null, null, null, null);
+  }
+
+  @Test
+  void aSourcedListEntry_isReadAsItsValue_andKeepsItsOriginWhenReplaced() {
+    P4kShopDto shop =
+        new P4kShopDto(
+            "shop_test",
+            P4kValueOrigin.UNENCRYPTED,
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            P4kSourced.absent(),
+            List.of(
+                new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
+                new P4kSourced<>("i2", P4kValueOrigin.ENCRYPTED)),
+            null);
+    P4kCorrectionPath path = P4kCorrectionPath.parse("itemGuids");
+
+    P4kShopDto corrected = (P4kShopDto) P4kRecordPaths.replace(shop, path, 1, "i9");
+
+    assertThat(P4kRecordPaths.target(P4kShopDto.class, path, 1).type()).isEqualTo(String.class);
+    assertThat(P4kRecordPaths.read(shop, path, 1)).isEqualTo(new P4kRecordPaths.Located("i2"));
+    assertThat(corrected.itemGuids())
+        .containsExactly(
+            new P4kSourced<>("i1", P4kValueOrigin.UNENCRYPTED),
+            new P4kSourced<>("i9", P4kValueOrigin.ENCRYPTED));
+  }
+
+  @Test
+  void aReplacedSourcedValue_landsInACopy_andKeepsItsOrigin() {
+    P4kCorrectionPath path = P4kCorrectionPath.parse("code");
+
+    P4kManufacturerDto corrected =
+        (P4kManufacturerDto) P4kRecordPaths.replace(GORGON, path, null, "GDX");
+
+    assertThat(corrected.code()).isEqualTo(new P4kSourced<>("GDX", P4kValueOrigin.UNENCRYPTED));
+    assertThat(corrected.className()).isEqualTo("GODI");
+    assertThat(GORGON.code().value()).isEqualTo("GODI");
+    assertThat(P4kRecordPaths.read(corrected, path, null))
+        .isEqualTo(new P4kRecordPaths.Located("GDX"));
+  }
+
+  @Test
+  void aPositionAndASelector_reachOneEntry_deepInTheRecord() {
+    P4kBlueprintDto blueprint = blueprint();
+    P4kCorrectionPath byPosition = P4kCorrectionPath.parse("tiers[1].craftTimeSeconds");
+    P4kCorrectionPath bySlot = P4kCorrectionPath.parse("tiers[1].optional[slot=second].count");
+
+    P4kBlueprintDto corrected =
+        (P4kBlueprintDto)
+            P4kRecordPaths.replace(
+                P4kRecordPaths.replace(blueprint, byPosition, null, 25), bySlot, null, 7);
+
+    assertThat(P4kRecordPaths.read(corrected, byPosition, null))
+        .isEqualTo(new P4kRecordPaths.Located(25));
+    assertThat(P4kRecordPaths.read(corrected, bySlot, null))
+        .isEqualTo(new P4kRecordPaths.Located(7));
+    assertThat(corrected.tiers()).first().isEqualTo(blueprint.tiers().getFirst());
+    assertThat(corrected.tiers().get(1).optional()).first().extracting("count").isEqualTo(1);
+  }
+
+  @Test
+  void aListEntry_isReplaced_orRemoved_andAPositionPastTheEnd_readsNothing() {
+    P4kBlueprintDto blueprint = blueprint();
+    P4kCorrectionPath ingredients = P4kCorrectionPath.parse("ingredients");
+
+    P4kBlueprintDto replaced =
+        (P4kBlueprintDto)
+            P4kRecordPaths.replace(blueprint, ingredients, 1, new P4kBlueprintDto.Ingredient("r9"));
+    P4kBlueprintDto removed = (P4kBlueprintDto) P4kRecordPaths.remove(blueprint, ingredients, 0);
+
+    assertThat(replaced.ingredients())
+        .extracting(P4kBlueprintDto.Ingredient::resourceGuid)
+        .containsExactly("r1", "r9");
+    assertThat(removed.ingredients())
+        .extracting(P4kBlueprintDto.Ingredient::resourceGuid)
+        .containsExactly("r2");
+    assertThat(P4kRecordPaths.read(blueprint, ingredients, 2)).isNull();
+    assertThat(P4kRecordPaths.read(blueprint, P4kCorrectionPath.parse("dismantle.count"), null))
+        .isNull();
+    assertThat(
+            P4kRecordPaths.read(
+                blueprint, P4kCorrectionPath.parse("tiers[1].optional[slot=none].count"), null))
+        .isNull();
+  }
+
+  @Test
+  void theTarget_namesTheTypeAndWhetherItIsAGameText() {
+    assertThat(
+            P4kRecordPaths.target(P4kManufacturerDto.class, P4kCorrectionPath.parse("code"), null))
+        .isEqualTo(new P4kRecordPaths.Target(String.class, false));
+    assertThat(
+            P4kRecordPaths.target(
+                P4kManufacturerDto.class, P4kCorrectionPath.parse("description.en"), null))
+        .isEqualTo(new P4kRecordPaths.Target(String.class, true));
+    assertThat(
+            P4kRecordPaths.target(
+                P4kManufacturerDto.class, P4kCorrectionPath.parse("name.en"), null))
+        .isEqualTo(new P4kRecordPaths.Target(String.class, false));
+    assertThat(
+            P4kRecordPaths.target(P4kBlueprintDto.class, P4kCorrectionPath.parse("ingredients"), 0))
+        .isEqualTo(new P4kRecordPaths.Target(P4kBlueprintDto.Ingredient.class, false));
+  }
+
+  @Test
+  void aPathToNoCorrectableValue_isRefused() {
+    List<String> refused =
+        List.of("guid", "identityOrigin", "name.origin", "retiredField", "code.value");
+    for (String path : refused) {
+      assertThatIllegalArgumentException()
+          .as(path)
+          .isThrownBy(() ->
+              P4kRecordPaths.target(P4kManufacturerDto.class, P4kCorrectionPath.parse(path), null));
+    }
+    assertThatIllegalArgumentException()
+        .isThrownBy(() ->
+            P4kRecordPaths.target(
+                P4kBlueprintDto.class, P4kCorrectionPath.parse("ingredients"), null));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() ->
+            P4kRecordPaths.target(
+                P4kBlueprintDto.class, P4kCorrectionPath.parse("craftTimeSeconds"), 0));
+    assertThatIllegalArgumentException()
+        .isThrownBy(() ->
+            P4kRecordPaths.target(
+                P4kBlueprintDto.class, P4kCorrectionPath.parse("tiers[mandatory=x].count"), null));
+  }
+
+  @Test
+  void aMalformedPath_isRefused() {
+    for (String path : List.of("", ".code", "code.", "tiers[", "tiers[]", "tiers[-1]", "1code")) {
+      assertThatIllegalArgumentException().as(path).isThrownBy(() -> P4kCorrectionPath.parse(path));
+    }
+    assertThatIllegalArgumentException()
+        .isThrownBy(() -> P4kCorrectionPath.parse("a".repeat(P4kCorrectionPath.MAX_LENGTH + 1)));
+  }
+}

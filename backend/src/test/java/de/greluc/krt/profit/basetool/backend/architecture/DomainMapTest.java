@@ -40,7 +40,7 @@ class DomainMapTest {
 
   private static final int MAPPER_FLOOR = 44;
 
-  private static final int MODULE_COUNT = 29;
+  private static final int MODULE_COUNT = 30;
 
   @Test
   void everyBackendClassIsAssignedToExactlyOneModule() {

@@ -50,6 +50,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportService
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kLoanerSettlement;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kPreviewReportCodec;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncCoordinator;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.scmdb.ScmdbOutcome;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.scmdb.ScmdbProperties;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.scmdb.ScmdbSync;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
@@ -99,6 +102,7 @@ class P4kImportJobRunnerTest {
   @Mock private LiveSyncPublisher catalogueUpdates;
   @Mock private CatalogueAdminLiveSync adminLiveSync;
   @Mock private P4kLoanerSettlement loanerSettlement;
+  @Mock private ScmdbSync scmdbSync;
 
   private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
 
@@ -108,6 +112,9 @@ class P4kImportJobRunnerTest {
   private final SyncCoordinator syncCoordinator = new SyncCoordinator(SYNC_WAIT_MILLIS);
 
   private P4kImportJobRunner runner;
+
+  /** The P4 change number of the build the scmdb tests apply. */
+  private static final long SCMDB_BUILD = 13_220_821L;
 
   /** The administrator who enqueued every job of these tests. */
   private static final Authentication ADMIN =
@@ -124,18 +131,72 @@ class P4kImportJobRunnerTest {
 
   @BeforeEach
   void setUp() {
-    runner =
-        new P4kImportJobRunner(
-            jobService,
-            importService,
-            new P4kPreviewReportCodec(JsonMapper.builder().build()),
-            new P4kCatalogueChange(cacheEvictionService, new CatalogueLiveSync(catalogueUpdates)),
-            JsonMapper.builder().build(),
-            authHelperService,
-            syncCoordinator,
-            adminLiveSync,
-            loanerSettlement,
-            new P4kApplyMetrics(meterRegistry));
+    runner = runner(true);
+  }
+
+  /**
+   * Builds the runner under test.
+   *
+   * @param readScmdbBeforeApply whether an APPLY reads scmdb's list first
+   * @return the runner
+   */
+  private P4kImportJobRunner runner(boolean readScmdbBeforeApply) {
+    return new P4kImportJobRunner(
+        jobService,
+        importService,
+        new P4kPreviewReportCodec(JsonMapper.builder().build()),
+        new P4kCatalogueChange(cacheEvictionService, new CatalogueLiveSync(catalogueUpdates)),
+        JsonMapper.builder().build(),
+        authHelperService,
+        syncCoordinator,
+        adminLiveSync,
+        loanerSettlement,
+        new P4kApplyMetrics(meterRegistry),
+        scmdbSync,
+        new ScmdbProperties(readScmdbBeforeApply));
+  }
+
+  @Test
+  void run_apply_readsScmdbsListForItsBuild_beforeTheApply_underTheSyncLock() {
+    UUID id = UUID.randomUUID();
+    byte[] bytes = "{}".getBytes(StandardCharsets.UTF_8);
+    when(jobService.loadPayload(id)).thenReturn(bytes);
+    stubAdmin(id, false);
+    when(importService.buildChangeNumber(bytes)).thenReturn(SCMDB_BUILD);
+    AtomicBoolean syncCouldRun = new AtomicBoolean(true);
+    doAnswer(
+            _ -> {
+              syncCouldRun.set(
+                  onOtherThread(() -> syncCoordinator.runExclusively("UEX", () -> {})));
+              return ScmdbOutcome.READ;
+            })
+        .when(scmdbSync)
+        .readForBuild(SCMDB_BUILD);
+    when(importService.applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class)))
+        .thenReturn(someResult());
+
+    runner.run(id, P4kImportJobKind.APPLY, ADMIN);
+
+    InOrder order = inOrder(scmdbSync, importService);
+    order.verify(scmdbSync).readForBuild(SCMDB_BUILD);
+    order.verify(importService).applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class));
+    assertThat(syncCouldRun).as("a sync could not run during the scmdb read").isFalse();
+  }
+
+  @Test
+  void run_apply_withTheReadSwitchedOff_readsNoScmdbList() {
+    UUID id = UUID.randomUUID();
+    byte[] bytes = "{}".getBytes(StandardCharsets.UTF_8);
+    when(jobService.loadPayload(id)).thenReturn(bytes);
+    stubAdmin(id, false);
+    when(importService.applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class)))
+        .thenReturn(someResult());
+
+    runner(false).run(id, P4kImportJobKind.APPLY, ADMIN);
+
+    verifyNoInteractions(scmdbSync);
+    verify(importService, never()).buildChangeNumber(bytes);
+    verify(jobService).markSucceeded(eq(id), anyString());
   }
 
   @Test
@@ -297,6 +358,12 @@ class P4kImportJobRunnerTest {
         true,
         true,
         null,
+        zero,
+        zero,
+        zero,
+        zero,
+        zero,
+        zero,
         zero,
         zero,
         zero,
@@ -472,8 +539,8 @@ class P4kImportJobRunnerTest {
     var enriched = new P4kImportResultDto.Counts(null, 1, 1, 0, 0, 0, 0, 0);
     var result =
         new P4kImportResultDto(
-            false, false, null, zero, enriched, zero, zero, zero, zero, zero, zero, zero, zero, 0,
-            job, List.of(), 5);
+            false, false, null, zero, enriched, zero, zero, zero, zero, zero, zero, zero, zero,
+            zero, zero, zero, zero, zero, zero, 0, job, List.of(), 5);
     when(jobService.loadPayload(job)).thenReturn(bytes);
     stubAdmin(job, false);
     when(importService.applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class)))

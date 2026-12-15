@@ -138,8 +138,92 @@ class AdminP4kImportPageControllerMvcTest {
             "id=\"krt-p4k-review-reason\"",
             "id=\"krt-p4k-review-detail\"",
             "id=\"krt-p4k-mark-anyway\"",
+            "id=\"krt-p4k-scmdb\"",
+            "id=\"krt-p4k-scmdb-read\"",
             "/js/catalogue/p4k-report.js",
             "Markierung trotzdem anwenden");
+  }
+
+  @Test
+  @WithMockUser(authorities = {"ROLE_KRT_MEMBER", "CATALOGUE_CORRECT"})
+  void aCurator_getsTheScmdbPanelWithItsFormAndLabels() throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains(
+            "id=\"krt-p4k-scmdb\"",
+            "id=\"krt-p4k-scmdb-read\"",
+            "id=\"krt-p4k-scmdb-mismatch\"",
+            "id=\"krt-p4k-scmdb-last-read\"",
+            "id=\"krt-p4k-scmdb-corrections\"",
+            "id=\"krt-p4k-scmdb-disables\"",
+            "id=\"krt-p4k-scmdb-disable-reason\"",
+            "maxlength=\"300\"",
+            "300 Zeichen.",
+            "Aktive scmdb-Korrekturen",
+            "nur gez",
+            "'scmdbOutcome.READ': \"Neue Liste gelesen\"",
+            "'scmdbOutcome.FAILED': \"Abfrage fehlgeschlagen\"",
+            "'scmdbMismatch': \"scmdb hat seit {1} keine Liste f",
+            "'scmdbDisable': \"Deaktivieren\"",
+            "'scmdbEnable': \"Aktivieren\"",
+            "'scmdbToastRead': \"scmdb-Abfrage: {0}\"");
+  }
+
+  @Test
+  @WithMockUser(authorities = {"ROLE_KRT_MEMBER", "CATALOGUE_CORRECT"})
+  void aCurator_getsTheRunsTheReportAndTheReview_butNoImportPanel() throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains("id=\"krt-p4k-runs\"", "id=\"krt-p4k-report-kind\"", "id=\"krt-p4k-cases\"")
+        .doesNotContain(
+            "id=\"krt-p4k-due\"",
+            "id=\"krt-p4k-upload-btn\"",
+            "id=\"krt-p4k-jobs\"",
+            "id=\"krt-p4k-apply-panel\"",
+            "id=\"krt-p4k-results\"");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aMember_isRefusedThePage() throws Exception {
+    mockMvc.perform(get("/admin/p4k-import")).andExpect(status().isForbidden());
+  }
+
+  @Test
+  @WithMockUser(authorities = {"ROLE_KRT_MEMBER", "CATALOGUE_CORRECT"})
+  void thePage_labelsTheCorrectionReasonsTheCorrectedChangeAndTheLift() throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains(
+            "'type.CORRECTED': \"Korrigiert\"",
+            "'reason.CORRECTION_SOURCE_FIXED': \"Korrektur: Spieldaten tragen jetzt den"
+                + " korrigierten Wert\"",
+            "'reason.CORRECTION_RAW_CHANGED': \"Korrektur: Rohwert hat sich ge",
+            "'reason.CORRECTION_TARGET_MISSING': \"Korrektur: Feld im Datensatz nicht mehr"
+                + " vorhanden\"",
+            "'actionLift': \"Korrektur aufheben\"",
+            "'toastLifted': \"Fall erledigt: Korrektur aufgehoben.\"");
   }
 
   @Test
@@ -160,6 +244,33 @@ class AdminP4kImportPageControllerMvcTest {
             "'reason.STARMAP_LINK_AMBIGUOUS': \"UEX-Ort passt zu mehreren Sternenkarten-Objekten\"",
             "'reason.STARMAP_LINK_NOT_FOUND': \"UEX-Ort passt zu keinem Sternenkarten-Objekt\"",
             "'reason.STORAGE_REGISTRATION_GONE': \"Lagerort ohne Spielerlager im Spiel\"");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void thePage_labelsTheReputationKinds() throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains(
+            "rowReputationStandings: \"Rufstufen\"",
+            "rowReputationScopes: \"Rufbereiche\"",
+            "rowReputationContexts: \"Rufkontexte\"",
+            "rowFactionReputations: \"Fraktionen (Ruf)\"",
+            "'kind.REPUTATION_STANDING': \"Rufstufe\"",
+            "'kind.REPUTATION_SCOPE': \"Rufbereich\"",
+            "'kind.REPUTATION_CONTEXT': \"Rufkontext\"",
+            "'kind.FACTION_REPUTATION': \"Fraktion (Ruf)\"",
+            "rowReputationPerkLists: \"Rufbelohnungslisten\"",
+            "rowGameFactions: \"Fraktionen (Verhalten)\"",
+            "'kind.REPUTATION_PERK_LIST': \"Rufbelohnungsliste\"",
+            "'kind.GAME_FACTION': \"Fraktion (Verhalten)\"");
   }
 
   @Test

@@ -138,6 +138,7 @@ class ProfileSettingsPatternRenderTest {
         .contains("href=\"#profile-section-name-withholding\"")
         .contains("href=\"#profile-section-home-location\"")
         .contains("href=\"#profile-section-sale-price\"")
+        .contains("href=\"#profile-section-reputation-sharing\"")
         .contains("href=\"#profile-security-card\"")
         .contains("href=\"#profile-export-card\"")
         .contains("href=\"#profile-deletion-card\"")
@@ -147,10 +148,10 @@ class ProfileSettingsPatternRenderTest {
   }
 
   /**
-   * The seven sections keep their forms and endpoints and share one save bar that starts hidden.
+   * The eight sections keep their forms and endpoints and share one save bar that starts hidden.
    */
   @Test
-  void rendersSevenSectionsAndOneHiddenSaveBar() throws Exception {
+  void rendersEightSectionsAndOneHiddenSaveBar() throws Exception {
     String html = render();
 
     assertThat(html)
@@ -170,9 +171,12 @@ class ProfileSettingsPatternRenderTest {
         .containsPattern("id=\"profile-home-location-form\"[^>]*action=\"/profile/home-location\"")
         .contains(">6 · Meine Home Location<")
         .containsPattern("id=\"profile-sale-price-form\"[^>]*action=\"/profile/sale-price-basis\"")
-        .contains(">7 · Verkaufswert im Lager<");
-    assertThat(html.split("class=\"form-section\"", -1)).hasSize(8);
-    assertThat(NOSCRIPT_SAVE.matcher(html).results().count()).isEqualTo(7);
+        .contains(">7 · Verkaufswert im Lager<")
+        .containsPattern(
+            "id=\"profile-reputation-sharing-form\"[^>]*action=\"/profile/reputation-sharing\"")
+        .contains(">8 · Ruf freigeben<");
+    assertThat(html.split("class=\"form-section\"", -1)).hasSize(9);
+    assertThat(NOSCRIPT_SAVE.matcher(html).results().count()).isEqualTo(8);
     assertThat(html)
         .containsPattern("class=\"form-actions--sticky profile-save-bar\"[^>]*hidden")
         .contains("data-testid=\"profile-save\"")

@@ -53,5 +53,9 @@ public enum PatchCount {
   /** Unit commitments of aUEC orders opened before the live time that end. */
   AUEC_COMMITMENTS_ENDED,
   /** Members whose accounts are older than the live time, asked for a new home location. */
-  MEMBERS_ASKED
+  MEMBERS_ASKED,
+  /** Faction standings stored before the live time that the reputation reset clears. */
+  REPUTATION_STANDINGS_CLEARED,
+  /** Members who hold a standing the reputation reset clears (REQ-PATCH-019). */
+  REPUTATION_MEMBERS_AFFECTED
 }

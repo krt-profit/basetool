@@ -32,6 +32,7 @@
       "notification::api",
       "orgunit::api",
       "platform::api",
+      "reputation::api",
       "scope::api"
     })
 package de.greluc.krt.profit.basetool.backend.mission;

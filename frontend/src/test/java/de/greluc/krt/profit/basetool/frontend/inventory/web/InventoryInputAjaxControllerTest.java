@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.inventory.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -33,26 +34,32 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryAllocationInput;
+import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryForm;
+import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemBatchCreateDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemCreateDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 
 /**
  * MVC tests for the AJAX book-in endpoint {@link InventoryWriteController#addInventoryItemAjax}:
  * success returns the listing URL, a personal entry with an order or mission is rejected with
- * {@code 422} without a backend call, backend failures are relayed as {@code problem+json}, and a
+ * {@code 422} without a backend call, several entries go to the batch create without allocations
+ * (REQ-INV-073), backend failures are relayed as {@code problem+json} with the refused entry, and a
  * header-less POST reaches the redirect handler.
  */
 @SpringBootTest
@@ -84,10 +91,10 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "5")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "5")
                 .param("source", "my"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.targetUrl").value("/inventory?storage=my"));
@@ -104,9 +111,9 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("gameItemId", gameItemId.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("amount", "5")
+                .param("entries[0].gameItemId", gameItemId.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].amount", "5")
                 .param("source", "my"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.targetUrl").value("/inventory?storage=my"));
@@ -131,10 +138,10 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "23")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "23")
                 .param("missionAllocations[0].targetId", missionId.toString())
                 .param("missionAllocations[0].amount", "")
                 .param("jobOrderAllocations[0].targetId", jobOrderId.toString())
@@ -159,10 +166,10 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "23")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "23")
                 .param("missionAllocations[0].targetId", firstMission.toString())
                 .param("missionAllocations[0].amount", "5")
                 .param("missionAllocations[1].targetId", secondMission.toString())
@@ -182,10 +189,10 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "23")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "23")
                 .param("jobOrderAllocations[0].targetId", UUID.randomUUID().toString())
                 .param("jobOrderAllocations[0].amount", "")
                 .param("jobOrderAllocations[1].targetId", UUID.randomUUID().toString())
@@ -207,10 +214,10 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "23")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "23")
                 .param("missionAllocations[0].targetId", firstMission.toString())
                 .param("missionAllocations[0].amount", "5")
                 .param("missionAllocations[1].targetId", secondMission.toString())
@@ -235,10 +242,10 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "23")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "23")
                 .param("missionAllocations[0].targetId", missionId.toString())
                 .param("missionAllocations[0].amount", "7.5")
                 .param("missionAllocations[1].targetId", "")
@@ -258,10 +265,10 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "23")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "23")
                 .param("personal", "true")
                 .param("missionAllocations[0].targetId", UUID.randomUUID().toString())
                 .param("missionAllocations[0].amount", "")
@@ -283,9 +290,9 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("gameItemId", gameItemId.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("amount", "4")
+                .param("entries[0].gameItemId", gameItemId.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].amount", "4")
                 .param("jobOrderAllocations[0].targetId", jobOrderId.toString())
                 .param("jobOrderAllocations[0].amount", "")
                 .param("missionAllocations[0].targetId", UUID.randomUUID().toString())
@@ -319,11 +326,11 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("gameItemId", UUID.randomUUID().toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "5")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].gameItemId", UUID.randomUUID().toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "5")
                 .param("source", "my"))
         .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.code").value("VALIDATION"));
@@ -339,8 +346,8 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("locationId", LOCATION_ID.toString())
-                .param("amount", "5")
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].amount", "5")
                 .param("source", "my"))
         .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.code").value("VALIDATION"));
@@ -356,9 +363,9 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("amount", "5")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].amount", "5")
                 .param("source", "my"))
         .andExpect(status().isUnprocessableContent())
         .andExpect(jsonPath("$.code").value("VALIDATION"));
@@ -375,10 +382,10 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "5")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "5")
                 .param("personal", "true")
                 .param("jobOrderId", UUID.randomUUID().toString())
                 .param("source", "my"))
@@ -401,10 +408,10 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "5")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "5")
                 .param("source", "my"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("OPTIMISTIC_LOCK"));
@@ -417,10 +424,10 @@ class InventoryInputAjaxControllerTest {
         .perform(
             post("/inventory/input")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "5")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "5")
                 .param("source", "my"))
         .andExpect(status().is3xxRedirection())
         .andExpect(redirectedUrl("/inventory?storage=my"));
@@ -436,10 +443,10 @@ class InventoryInputAjaxControllerTest {
             post("/inventory/input")
                 .header("X-Requested-With", "XMLHttpRequest")
                 .with(csrf())
-                .param("materialId", MATERIAL_ID.toString())
-                .param("locationId", LOCATION_ID.toString())
-                .param("quality", "100")
-                .param("amount", "3")
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "3")
                 .param("jobOrderAllocations[0].targetId", order.toString())
                 .param("jobOrderAllocations[0].provisionClaimId", claim.toString())
                 .param("jobOrderAllocations[0].provisionClaimVersion", "6"))
@@ -450,5 +457,253 @@ class InventoryInputAjaxControllerTest {
         .isEqualTo(
             new de.greluc.krt.profit.basetool.frontend.inventory.model.MaterialProvisionSelection(
                 claim, 6L));
+  }
+
+  @Test
+  @WithMockUser
+  void severalEntriesAreBookedTogetherWithTheFieldsTheyShare() throws Exception {
+    UUID secondMaterial = UUID.randomUUID();
+    UUID secondLocation = UUID.randomUUID();
+    UUID pool = UUID.randomUUID();
+    mockMvc
+        .perform(
+            post("/inventory/input")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .with(csrf())
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "5")
+                .param("entries[1].materialId", secondMaterial.toString())
+                .param("entries[1].locationId", secondLocation.toString())
+                .param("entries[1].quality", "750")
+                .param("entries[1].amount", "2.5")
+                .param("owningOrgUnitId", pool.toString())
+                .param("mergeStock", "true")
+                .param("source", "my"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.targetUrl").value("/inventory?storage=my"));
+
+    InventoryItemBatchCreateDto batch = captureBatchRequest();
+    assertThat(batch.items())
+        .extracting(InventoryItemCreateDto::materialId)
+        .containsExactly(MATERIAL_ID, secondMaterial);
+    assertThat(batch.items())
+        .extracting(InventoryItemCreateDto::locationId)
+        .containsExactly(LOCATION_ID, secondLocation);
+    assertThat(batch.items()).extracting(InventoryItemCreateDto::quality).containsExactly(100, 750);
+    assertThat(batch.items()).extracting(InventoryItemCreateDto::amount).containsExactly(5d, 2.5d);
+    assertThat(batch.items())
+        .allSatisfy(item -> {
+          assertThat(item.owningOrgUnitId()).isEqualTo(pool);
+          assertThat(item.mergeStock()).isTrue();
+          assertThat(item.jobOrderId()).isNull();
+          assertThat(item.missionId()).isNull();
+          assertThat(item.jobOrderAllocations()).isEmpty();
+          assertThat(item.missionAllocations()).isEmpty();
+        });
+    verify(backendApiClient, never())
+        .post(eq("/api/v1/inventory"), any(), eq(InventoryItemDto.class));
+  }
+
+  @Test
+  @WithMockUser
+  void severalGameItemsAreBookedTogetherWithoutQualityOrMergeOptIn() throws Exception {
+    UUID firstItem = UUID.randomUUID();
+    UUID secondItem = UUID.randomUUID();
+    mockMvc
+        .perform(
+            post("/inventory/input")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .with(csrf())
+                .param("entries[0].gameItemId", firstItem.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].amount", "1")
+                .param("entries[1].gameItemId", secondItem.toString())
+                .param("entries[1].locationId", LOCATION_ID.toString())
+                .param("entries[1].amount", "4")
+                .param("mergeStock", "true")
+                .param("source", "my"))
+        .andExpect(status().isOk());
+
+    InventoryItemBatchCreateDto batch = captureBatchRequest();
+    assertThat(batch.items())
+        .extracting(InventoryItemCreateDto::gameItemId)
+        .containsExactly(firstItem, secondItem);
+    assertThat(batch.items())
+        .allSatisfy(item -> {
+          assertThat(item.materialId()).isNull();
+          assertThat(item.quality()).isNull();
+          assertThat(item.mergeStock()).isFalse();
+        });
+  }
+
+  @Test
+  @WithMockUser
+  void severalEntriesWithAnOrderAllocationAreRefusedWithoutABackendCall() throws Exception {
+    mockMvc
+        .perform(
+            post("/inventory/input")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .with(csrf())
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "5")
+                .param("entries[1].materialId", MATERIAL_ID.toString())
+                .param("entries[1].locationId", LOCATION_ID.toString())
+                .param("entries[1].quality", "200")
+                .param("entries[1].amount", "1")
+                .param("jobOrderAllocations[0].targetId", UUID.randomUUID().toString())
+                .param("jobOrderAllocations[0].amount", "")
+                .param("source", "my"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("INVENTORY_ALLOCATION_SINGLE_ENTRY"));
+
+    verify(backendApiClient, never()).post(anyString(), any(), any());
+  }
+
+  @Test
+  @WithMockUser
+  void severalEntriesWithAMissionAreRefusedWithoutABackendCall() throws Exception {
+    mockMvc
+        .perform(
+            post("/inventory/input")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .with(csrf())
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "5")
+                .param("entries[1].materialId", MATERIAL_ID.toString())
+                .param("entries[1].locationId", LOCATION_ID.toString())
+                .param("entries[1].quality", "200")
+                .param("entries[1].amount", "1")
+                .param("missionId", UUID.randomUUID().toString())
+                .param("source", "my"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("INVENTORY_ALLOCATION_SINGLE_ENTRY"));
+
+    verify(backendApiClient, never()).post(anyString(), any(), any());
+  }
+
+  @Test
+  @WithMockUser
+  void anIncompleteSecondEntryIsRefusedWithoutABackendCall() throws Exception {
+    mockMvc
+        .perform(
+            post("/inventory/input")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .with(csrf())
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "5")
+                .param("entries[1].materialId", MATERIAL_ID.toString())
+                .param("entries[1].locationId", LOCATION_ID.toString())
+                .param("entries[1].amount", "1")
+                .param("source", "my"))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("VALIDATION"));
+
+    verify(backendApiClient, never()).post(anyString(), any(), any());
+  }
+
+  @Test
+  @WithMockUser
+  void moreEntriesThanTheLimitAreRefusedWithoutABackendCall() throws Exception {
+    var request =
+        post("/inventory/input")
+            .header("X-Requested-With", "XMLHttpRequest")
+            .with(csrf())
+            .param("source", "my");
+    for (int index = 0; index <= InventoryForm.MAX_ENTRIES; index++) {
+      request
+          .param("entries[" + index + "].materialId", MATERIAL_ID.toString())
+          .param("entries[" + index + "].locationId", LOCATION_ID.toString())
+          .param("entries[" + index + "].quality", "100")
+          .param("entries[" + index + "].amount", "1");
+    }
+
+    mockMvc
+        .perform(request)
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.code").value("VALIDATION"));
+
+    verify(backendApiClient, never()).post(anyString(), any(), any());
+  }
+
+  @Test
+  @WithMockUser
+  void aRefusedEntryOfTheBatchIsNamedInTheRelayedProblem() throws Exception {
+    byte[] problem =
+        """
+        {"status":400,"code":"CATALOGUE_MATERIAL_RETIRED","detail":"retired","entry":2}
+        """
+            .getBytes(StandardCharsets.UTF_8);
+    WebClientResponseException response =
+        new WebClientResponseException(
+            400, "Bad Request", HttpHeaders.EMPTY, problem, StandardCharsets.UTF_8);
+    when(backendApiClient.post(eq("/api/v1/inventory/batch"), any(), eq(Void.class)))
+        .thenThrow(
+            new BackendServiceException(
+                "retired",
+                response,
+                400,
+                "CATALOGUE_MATERIAL_RETIRED",
+                null,
+                Collections.emptyList(),
+                "retired"));
+
+    mockMvc
+        .perform(
+            post("/inventory/input")
+                .header("X-Requested-With", "XMLHttpRequest")
+                .with(csrf())
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "5")
+                .param("entries[1].materialId", UUID.randomUUID().toString())
+                .param("entries[1].locationId", LOCATION_ID.toString())
+                .param("entries[1].quality", "100")
+                .param("entries[1].amount", "1")
+                .param("source", "my"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("CATALOGUE_MATERIAL_RETIRED"))
+        .andExpect(jsonPath("$.entry").value(2));
+  }
+
+  @Test
+  @WithMockUser
+  void severalEntriesWithoutTheHeaderAreBookedTogetherAndRedirect() throws Exception {
+    mockMvc
+        .perform(
+            post("/inventory/input")
+                .with(csrf())
+                .param("entries[0].materialId", MATERIAL_ID.toString())
+                .param("entries[0].locationId", LOCATION_ID.toString())
+                .param("entries[0].quality", "100")
+                .param("entries[0].amount", "5")
+                .param("entries[1].materialId", MATERIAL_ID.toString())
+                .param("entries[1].locationId", LOCATION_ID.toString())
+                .param("entries[1].quality", "300")
+                .param("entries[1].amount", "2")
+                .param("source", "my"))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("/inventory?storage=my"));
+
+    assertThat(captureBatchRequest().items()).hasSize(2);
+  }
+
+  /**
+   * Captures the batch payload the controller posted to the backend.
+   *
+   * @return the captured {@code /api/v1/inventory/batch} request.
+   */
+  private InventoryItemBatchCreateDto captureBatchRequest() {
+    org.mockito.ArgumentCaptor<Object> captor = org.mockito.ArgumentCaptor.captor();
+    verify(backendApiClient).post(eq("/api/v1/inventory/batch"), captor.capture(), eq(Void.class));
+    return (InventoryItemBatchCreateDto) captor.getValue();
   }
 }

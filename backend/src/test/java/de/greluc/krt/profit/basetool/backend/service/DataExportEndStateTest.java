@@ -159,6 +159,7 @@ class DataExportEndStateTest {
     seedBank();
     seedAudit();
     seedImportNamesAndPayouts();
+    seedReputation();
     entityManager.flush();
     entityManager.clear();
 
@@ -363,6 +364,47 @@ class DataExportEndStateTest {
         "ZXL",
         s);
     ownActs.identity();
+  }
+
+  /**
+   * Seeds one faction, scope and standing and a standing of the subject and of the other member.
+   */
+  private void seedReputation() {
+    entityManager.flush();
+    UUID faction = UUID.randomUUID();
+    UUID scope = UUID.randomUUID();
+    UUID standing = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO faction_reputation (id, p4k_uuid, class_name, name) VALUES (?, ?, ?, ?)",
+        faction,
+        UUID.randomUUID(),
+        "ZzzExportFactionZzz",
+        "Export Test Guild");
+    jdbc.update(
+        "INSERT INTO reputation_scope (id, p4k_uuid, class_name, name) VALUES (?, ?, ?, ?)",
+        scope,
+        UUID.randomUUID(),
+        "ZzzExportScopeZzz",
+        "Export Test Scope");
+    jdbc.update(
+        "INSERT INTO reputation_standing (id, p4k_uuid, class_name, name) VALUES (?, ?, ?, ?)",
+        standing,
+        UUID.randomUUID(),
+        "ZzzExportStandingZzz",
+        "Export Test Friendly");
+    for (User owner : new User[] {subject, other}) {
+      jdbc.update(
+          "INSERT INTO member_reputation (id, user_id, faction_reputation_id, scope_id,"
+              + " standing_id) VALUES (?, ?, ?, ?, ?)",
+          UUID.randomUUID(),
+          owner.getId(),
+          faction,
+          scope,
+          standing);
+      jdbc.update(
+          "INSERT INTO member_reputation_sharing (user_id, share_globally) VALUES (?, TRUE)",
+          owner.getId());
+    }
   }
 
   private void seedHoldings() {

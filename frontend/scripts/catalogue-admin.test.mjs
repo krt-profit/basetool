@@ -67,7 +67,8 @@ const STUBS = {
         'function krtI18nText(value, key) { return value == null ? key : value; }',
     '/js/kernel/krt-page-sections.js': [
         'const krtPageSections = { create(cfg) { __live.sections.push(cfg);',
-        '  return { write(opts) { return krtFetch.write(opts); } }; } };',
+        '  return { write(opts) { return krtFetch.write(opts); },',
+        '    notify(keys) { __live.notified.push(keys); } }; } };',
     ].join('\n'),
 };
 
@@ -174,7 +175,7 @@ function load(entry, elements, read = () => new Promise(() => {}), extraStubs = 
         confirmAnswer: true,
     };
     const net = { read, writes: [] };
-    const live = { sections: [] };
+    const live = { sections: [], notified: [] };
     const context = vm.createContext({
         console,
         Promise,
@@ -668,7 +669,7 @@ await test('a peer admin resolution or APPLY refreshes the workspace in place', 
     const room = report.live.sections.find((s) => s.topicClass === 'CATALOGUE_ADMIN');
     assert.ok(room, 'the page joins the admin catalogue room');
     assert.equal(room.topic, 'catalogue-admin');
-    assert.deepEqual(Object.keys(room.sections).sort(), ['review', 'runs']);
+    assert.deepEqual(Object.keys(room.sections).sort(), ['review', 'runs', 'scmdb']);
     const { paths } = report;
 
     room.receiver.refresh(['review']);
@@ -826,6 +827,41 @@ await test('a pledge-dataset case offers KEEP but never HIDE', async () => {
     assert.match(pledge, /data-resolution=\\"KEEP\\"/);
     assert.doesNotMatch(pledge, /data-resolution=\\"HIDE\\"/, 'the backend refuses HIDE');
     assert.match(JSON.stringify(cases.markup[1]), /data-resolution=\\"HIDE\\"/);
+});
+
+await test("a correction's case offers KEEP and LIFT but never HIDE", async () => {
+    const cases = new FakeElement('krt-p4k-cases');
+    const report = p4kReport({ [cases.id]: cases });
+    report.fn('refreshAfterApply')();
+    await report.answer('/resource-groups', []);
+    await report.answer('/materials', []);
+    await report.answer('/review-workspace?', {
+        content: [
+            {
+                count: 1,
+                representative: {
+                    id: 'c-fixed',
+                    kind: 'MANUFACTURER',
+                    reason: 'CORRECTION_SOURCE_FIXED',
+                },
+            },
+            {
+                count: 1,
+                representative: {
+                    id: 'c-missing',
+                    kind: 'SHOP',
+                    reason: 'CORRECTION_TARGET_MISSING',
+                },
+            },
+        ],
+        page: 0,
+        totalPages: 1,
+    });
+    for (const markup of cases.markup.slice(0, 2).map((row) => JSON.stringify(row))) {
+        assert.match(markup, /data-resolution=\\"KEEP\\"/);
+        assert.match(markup, /data-resolution=\\"LIFT\\"/);
+        assert.doesNotMatch(markup, /data-resolution=\\"HIDE\\"/, 'the backend refuses HIDE');
+    }
 });
 
 /** The link-admin stand-ins with a dictionary that reads the page's labels. */
@@ -1156,6 +1192,299 @@ await test('an item offered again leaves the hidden-only list, which reloads in 
 
     assert.deepEqual(page.ui.successes, ['toastShown']);
     assert.deepEqual(page.reads, ['/admin/items/list?page=0&unobtainableOnly=true']);
+});
+
+/** The scmdb state the panel cases read: a set in force while scmdb has no list for the build. */
+const SCMDB_STATE = {
+    setVersion: '4.4.0-live.12913000',
+    setReadAt: '2026-12-01T09:00:00Z',
+    blueprintRecords: 12,
+    blueprintPools: 3,
+    entities: 5,
+    contracts: 2,
+    buildChangeNumber: 12913470,
+    lastAttemptAt: '2026-12-03T09:00:00Z',
+    lastOutcome: 'NO_FILE_FOR_BUILD',
+    lastSuccessAt: '2026-12-01T09:00:00Z',
+    mismatchSince: '2026-12-02T09:00:00Z',
+    corrections: [
+        {
+            id: 'c-1',
+            version: 2,
+            kind: 'BLUEPRINT',
+            recordGuid: 'g-1',
+            fieldPath: 'craftTimeSeconds',
+            listIndex: null,
+            correctedValue: '120',
+            reasonEn: 'Craft time is 120 s in game',
+        },
+    ],
+    disables: [
+        {
+            id: 'd-1',
+            version: 3,
+            kind: 'BLUEPRINT',
+            recordGuid: 'g-2',
+            fieldPath: 'quantity',
+            expectedValue: '4',
+            reason: 'The game data is right',
+            disabledAt: '2026-12-02T10:00:00Z',
+        },
+    ],
+};
+
+/** The labels the scmdb panel cases give a text; every other key reads as itself. */
+const SCMDB_LABELS = {
+    scmdbMismatch: 'no list for build {0} since {1}; {2} stays',
+    scmdbToastRead: 'read: {0}',
+    'scmdbOutcome.FAILED': 'failed',
+};
+
+/** The ids of the scmdb panel's plain elements; the form and its reason field are built apart. */
+const SCMDB_ELEMENT_IDS = [
+    'krt-p4k-scmdb',
+    'krt-p4k-scmdb-read',
+    'krt-p4k-scmdb-set',
+    'krt-p4k-scmdb-set-read-at',
+    'krt-p4k-scmdb-blueprint-records',
+    'krt-p4k-scmdb-blueprint-pools',
+    'krt-p4k-scmdb-entities',
+    'krt-p4k-scmdb-contracts',
+    'krt-p4k-scmdb-last-read',
+    'krt-p4k-scmdb-mismatch',
+    'krt-p4k-scmdb-corrections',
+    'krt-p4k-scmdb-corrections-empty',
+    'krt-p4k-scmdb-disables',
+    'krt-p4k-scmdb-disables-empty',
+    'krt-p4k-scmdb-disable-address',
+    'krt-p4k-scmdb-disable-confirm',
+    'krt-p4k-scmdb-disable-cancel',
+];
+
+/**
+ * Builds the scmdb panel over a mounted fake panel, with a reader that answers the current state
+ * and a room whose writes all settle with one outcome.
+ *
+ * @param {object} [writeResult] the outcome of every write
+ */
+function scmdbPanel(writeResult = { ok: true, status: 200, body: null }) {
+    const elements = Object.fromEntries(SCMDB_ELEMENT_IDS.map((id) => [id, new FakeElement(id)]));
+    const reason = new FakeInput('krt-p4k-scmdb-disable-reason');
+    reason.focused = 0;
+    reason.focus = () => {
+        reason.focused += 1;
+    };
+    const form = new FakeForm('krt-p4k-scmdb-disable', [reason]);
+    form.hidden = true;
+    elements[reason.id] = reason;
+    elements[form.id] = form;
+    const page = load('catalogue/p4k-scmdb.js', elements, undefined, {
+        '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED,
+    });
+    const reads = [];
+    const writes = [];
+    const notified = [];
+    let state = SCMDB_STATE;
+    const panel = page.fn('createScmdbPanel')({
+        pageUrl: (path) => `/admin/p4k-import${path}`,
+        readJson: (url) => {
+            reads.push(url);
+            return Promise.resolve(state);
+        },
+        t: (key) => SCMDB_LABELS[key] ?? key,
+        sections: {
+            write(opts) {
+                writes.push(opts);
+                return Promise.resolve(writeResult);
+            },
+            notify(key) {
+                notified.push(key);
+            },
+        },
+    });
+    const Button = page.fn('HTMLButtonElement');
+    const click = (containerId, data) => {
+        const button = new Button('row-action');
+        button.dataset = data;
+        button.closest = () => button;
+        elements[containerId].listeners.click({ target: button });
+        return button;
+    };
+    const submit = () => form.listeners.submit({ preventDefault() {} });
+    const markupOf = (id) => elements[id].markup.map(rendered).join('');
+    const answer = (next) => {
+        state = next;
+    };
+    return {
+        panel,
+        elements,
+        form,
+        reason,
+        reads,
+        writes,
+        notified,
+        ui: page.ui,
+        click,
+        submit,
+        markupOf,
+        answer,
+    };
+}
+
+await test('the scmdb panel shows the set, its counts, the last read and the build mismatch', async () => {
+    const scmdb = scmdbPanel();
+    scmdb.panel.init();
+    await settled();
+    const { elements } = scmdb;
+    assert.deepEqual(scmdb.reads, ['/admin/p4k-import/scmdb']);
+    assert.equal(elements['krt-p4k-scmdb-set'].textContent, '4.4.0-live.12913000');
+    assert.equal(elements['krt-p4k-scmdb-blueprint-records'].textContent, '12');
+    assert.equal(elements['krt-p4k-scmdb-blueprint-pools'].textContent, '3');
+    assert.equal(elements['krt-p4k-scmdb-contracts'].textContent, '2');
+    const lastRead = rendered(elements['krt-p4k-scmdb-last-read'].markup);
+    assert.match(
+        lastRead,
+        /chip chip--warning" data-testid="p4k-scmdb-outcome">scmdbOutcome\.NO_FILE_FOR_BUILD</,
+    );
+    assert.match(lastRead, /scmdbLastSuccess/);
+    const banner = elements['krt-p4k-scmdb-mismatch'];
+    assert.equal(banner.hidden, false);
+    assert.equal(
+        banner.textContent,
+        `no list for build 12913470 since ${new Date(SCMDB_STATE.mismatchSince).toLocaleString('de')}; 4.4.0-live.12913000 stays`,
+    );
+    assert.match(scmdb.markupOf('krt-p4k-scmdb-corrections'), /craftTimeSeconds/);
+    assert.match(
+        scmdb.markupOf('krt-p4k-scmdb-corrections'),
+        /data-scmdb-disable="c-1">scmdbDisable</,
+    );
+    assert.equal(elements['krt-p4k-scmdb-corrections-empty'].hidden, true);
+    assert.match(scmdb.markupOf('krt-p4k-scmdb-disables'), /The game data is right/);
+    assert.match(scmdb.markupOf('krt-p4k-scmdb-disables'), /data-scmdb-enable="d-1">scmdbEnable</);
+
+    scmdb.answer({
+        ...SCMDB_STATE,
+        lastOutcome: 'READ',
+        mismatchSince: null,
+        corrections: [],
+        disables: [],
+    });
+    scmdb.panel.refresh();
+    await settled();
+    assert.equal(banner.hidden, true, 'a list for the build clears the warning');
+    assert.equal(elements['krt-p4k-scmdb-corrections-empty'].hidden, false);
+    assert.equal(elements['krt-p4k-scmdb-disables-empty'].hidden, false);
+});
+
+await test('a disable sends the correction, its version and the trimmed reason, then tells the room', async () => {
+    const scmdb = scmdbPanel({ ok: true, status: 201, body: { id: 'd-9' } });
+    scmdb.panel.init();
+    await settled();
+    scmdb.click('krt-p4k-scmdb-corrections', { scmdbDisable: 'c-1' });
+    assert.equal(scmdb.form.hidden, false, 'the inline form opens');
+    assert.equal(
+        scmdb.elements['krt-p4k-scmdb-disable-address'].textContent,
+        'g-1 · craftTimeSeconds',
+    );
+    assert.equal(scmdb.reason.focused, 1);
+
+    scmdb.reason.value = '  The game data is right  ';
+    scmdb.submit();
+    const [write] = scmdb.writes;
+    assert.equal(write.method, 'POST');
+    assert.equal(write.url, '/admin/p4k-import/scmdb/disables');
+    assert.equal(write.sectionKey, 'scmdb');
+    assert.equal(write.submitter, scmdb.elements['krt-p4k-scmdb-disable-confirm']);
+    assert.deepEqual(JSON.parse(JSON.stringify(write.payload)), {
+        correctionId: 'c-1',
+        version: 2,
+        reason: 'The game data is right',
+    });
+    await settled();
+    assert.deepEqual(scmdb.notified, ['scmdb']);
+    assert.deepEqual(scmdb.ui.successes, ['scmdbToastDisabled']);
+    assert.equal(scmdb.form.hidden, true, 'the form closes');
+    assert.equal(scmdb.reason.value, '');
+    assert.equal(scmdb.reads.length, 2, 'the panel re-reads in place');
+});
+
+await test('a disable without a reason is refused before any write', async () => {
+    const scmdb = scmdbPanel();
+    scmdb.panel.init();
+    await settled();
+    scmdb.click('krt-p4k-scmdb-corrections', { scmdbDisable: 'c-1' });
+    scmdb.reason.value = '   ';
+    scmdb.submit();
+    assert.equal(scmdb.writes.length, 0);
+    assert.deepEqual(scmdb.ui.errors, ['scmdbReasonRequired']);
+    assert.equal(scmdb.reason.focused, 2, 'the reason field takes the focus again');
+});
+
+await test('an enable deletes the disable with the version the panel showed', async () => {
+    const scmdb = scmdbPanel({ ok: true, status: 204, body: null });
+    scmdb.panel.init();
+    await settled();
+    const button = scmdb.click('krt-p4k-scmdb-disables', { scmdbEnable: 'd-1' });
+    const [write] = scmdb.writes;
+    assert.equal(write.method, 'DELETE');
+    assert.equal(write.url, '/admin/p4k-import/scmdb/disables/d-1?version=3');
+    assert.equal(write.submitter, button);
+    await settled();
+    assert.deepEqual(scmdb.notified, ['scmdb']);
+    assert.deepEqual(scmdb.ui.successes, ['scmdbToastEnabled']);
+    assert.equal(scmdb.reads.length, 2);
+});
+
+await test('a refused scmdb write shows the backend detail and re-reads without telling the room', async () => {
+    const scmdb = scmdbPanel({ ok: false, status: 409, body: null });
+    scmdb.panel.init();
+    await settled();
+    scmdb.click('krt-p4k-scmdb-disables', { scmdbEnable: 'd-1' });
+    const [write] = scmdb.writes;
+    assert.equal(write.errorMessage, 'scmdbError');
+    assert.equal(write.onConflict({ detail: 'The scmdb entry changed meanwhile.' }), true);
+    assert.equal(write.onConflict(null), true);
+    assert.deepEqual(scmdb.ui.errors, ['The scmdb entry changed meanwhile.', 'scmdbConflict']);
+    await settled();
+    assert.deepEqual(scmdb.notified, []);
+    assert.equal(scmdb.reads.length, 2, 'the panel shows the current state again');
+});
+
+await test('a read now renders the state it left, and a failed read is an error toast', async () => {
+    const scmdb = scmdbPanel({
+        ok: true,
+        status: 200,
+        body: { ...SCMDB_STATE, lastOutcome: 'FAILED', mismatchSince: null },
+    });
+    scmdb.panel.init();
+    await settled();
+    const read = scmdb.elements['krt-p4k-scmdb-read'];
+    read.listeners.click();
+    const [write] = scmdb.writes;
+    assert.equal(write.method, 'POST');
+    assert.equal(write.url, '/admin/p4k-import/scmdb/read');
+    assert.equal(write.submitter, read);
+    await settled();
+    assert.deepEqual(scmdb.ui.errors, ['read: failed']);
+    assert.deepEqual(scmdb.ui.successes, []);
+    assert.match(rendered(scmdb.elements['krt-p4k-scmdb-last-read'].markup), /chip--danger/);
+    assert.equal(scmdb.elements['krt-p4k-scmdb-mismatch'].hidden, true);
+    assert.deepEqual(scmdb.notified, ['scmdb']);
+    assert.equal(scmdb.reads.length, 1, 'the answer renders without a second read');
+});
+
+await test('a peer scmdb change or an APPLY reloads the scmdb panel in place', () => {
+    const panel = new FakeElement('krt-p4k-scmdb');
+    const report = p4kReport({ [panel.id]: panel });
+    const room = report.live.sections.find((s) => s.topicClass === 'CATALOGUE_ADMIN');
+    room.receiver.refresh(['scmdb']);
+    assert.deepEqual(report.paths(), ['/scmdb'], 'a peer scmdb write reloads only the panel');
+    room.receiver.refresh(['runs']);
+    assert.equal(
+        report.paths().filter((path) => path === '/scmdb').length,
+        2,
+        'an APPLY reloads it as well',
+    );
 });
 
 if (failures > 0) {

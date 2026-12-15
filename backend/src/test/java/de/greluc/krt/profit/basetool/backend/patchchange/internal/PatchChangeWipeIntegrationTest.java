@@ -186,7 +186,8 @@ class PatchChangeWipeIntegrationTest {
     WipeException keepGold =
         new WipeException(WipeExceptionTarget.MATERIAL, gold, WipeExceptionMode.KEEP);
     PatchChangeOptions options =
-        new PatchChangeOptions(EnumSet.allOf(WipeGroup.class), Set.of(keepGold), true, false, true);
+        new PatchChangeOptions(
+            EnumSet.allOf(WipeGroup.class), Set.of(keepGold), true, false, true, false);
     double lagerFrames = frames("inventory_all");
     double orderFrames = frames("order_detail");
     double queueFrames = frames("orders_queue");
@@ -279,7 +280,8 @@ class PatchChangeWipeIntegrationTest {
             Set.of(wipeRifle),
             preset.cancelRefineryOrders(),
             preset.currencyWipe(),
-            preset.homeLocationPrompt());
+            preset.homeLocationPrompt(),
+            preset.resetReputation());
 
     trigger.trigger(
         new TriggerPatchChangeRequest("0.1", PatchKind.REBUILD, LIVE_AT, options, "0.1"));
@@ -309,6 +311,7 @@ class PatchChangeWipeIntegrationTest {
                 new PatchChangeOptions(
                     Set.of(WipeGroup.MATERIALS_REFINED),
                     Set.of(keepGold, wipeRifle),
+                    false,
                     false,
                     false,
                     false)));
@@ -355,7 +358,7 @@ class PatchChangeWipeIntegrationTest {
    */
   private static PatchChangePreviewRequest previewOf(@NotNull Set<WipeException> exceptions) {
     return new PatchChangePreviewRequest(
-        LIVE_AT, new PatchChangeOptions(Set.of(), exceptions, false, false, false));
+        LIVE_AT, new PatchChangeOptions(Set.of(), exceptions, false, false, false, false));
   }
 
   private @NotNull UUID user(@NotNull String prefix) {

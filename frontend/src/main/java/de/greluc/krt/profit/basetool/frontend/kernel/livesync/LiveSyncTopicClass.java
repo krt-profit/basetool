@@ -235,6 +235,30 @@ public enum LiveSyncTopicClass {
       "blueprints", true, Set.of("list"), false, "blueprints_own", null, null, null, null, true),
 
   /**
+   * A member's own standings room for „Mein Ruf" and the admin's member tab, keyed by the member's
+   * id, with the {@code standings} section; that member or an admin may subscribe ({@link
+   * #personal}, {@link #requiredAnyRole}, REQ-REP-006).
+   */
+  REPUTATION_OWN(
+      "reputation",
+      true,
+      Set.of("standings"),
+      false,
+      "reputation_own",
+      null,
+      null,
+      null,
+      Set.of(Roles.authority(Roles.ADMIN)),
+      true),
+
+  /**
+   * Global room of the unit reputation overview with the {@code standings} section; authorized by
+   * the socket's authentication alone, each refresh reading the viewer's own scope (REQ-REP-007).
+   */
+  REPUTATION_UNITS(
+      "reputation-units", false, Set.of("standings"), false, "reputation_units", null, null),
+
+  /**
    * Global mission-list room for {@code /missions} with the {@code list} section, authorized by the
    * socket's authentication alone; distinct from the per-mission {@link #MISSION} room.
    */
@@ -346,8 +370,9 @@ public enum LiveSyncTopicClass {
       Set.of(Roles.authority(Roles.ADMIN))),
 
   /**
-   * Catalogue administration room for catalogue data, P4K imports, blueprint alias reviews and
-   * loaner matrix changes.
+   * Catalogue administration room for catalogue data, P4K imports and their scmdb corrections,
+   * blueprint alias reviews and loaner matrix changes; open to the admin and to {@code
+   * CATALOGUE_CORRECT} (REQ-SEC-095).
    */
   CATALOGUE_ADMIN(
       "catalogue-admin",
@@ -358,6 +383,7 @@ public enum LiveSyncTopicClass {
           "items",
           "runs",
           "review",
+          "scmdb",
           "blueprint-aliases",
           "loaner-revisions",
           "loaner-texts",
@@ -367,7 +393,7 @@ public enum LiveSyncTopicClass {
       null,
       null,
       null,
-      Set.of(Roles.authority(Roles.ADMIN))),
+      Set.of(Roles.authority(Roles.ADMIN), Roles.CATALOGUE_CORRECT)),
 
   /**
    * Shared source-catalogue changes, restricted to the catalogue read roles: {@code catalogue}

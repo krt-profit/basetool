@@ -53,7 +53,7 @@ requires it and duplicating it into further files spreads personal data for no g
 - **Purpose:** plan and settle missions, operations, warehouse stock, job orders, refinery orders,
   the hangar, with the loaners the system keeps from a member's own ships and the applied loaner
   matrix (REQ-HANGAR-034) and the loaner types a member hid (REQ-HANGAR-044), and the personal
-  inventory; run the material exchange; keep the
+  inventory and the members' faction standings; run the material exchange; keep the
   organisation chart; publish announcements.
 - **Data:** everything a member creates or that is attributed to them, including **free-text fields**
   (notes, comments, booking reasons, mission descriptions) which may contain personal data about
@@ -61,6 +61,13 @@ requires it and duplicating it into further files spreads personal data for no g
 - **Legal basis:** Art. 6(1)(b) and Art. 6(1)(f).
 - **Where:** the operational tables — `inventory_item*`, `ship`, `hangar_loaner_hidden`, `mission*`, `operation*`,
   `job_order*`, `refinery_order`, `personal_inventory_item`, `personal_blueprint`,
+  `member_reputation` (the member's standing per game faction and scope as catalogue ids, no free
+  text; the members and leaders of the member's org units see it with the member's name, the
+  organisation's leadership every member's, REQ-REP-007; exported, erased with the account,
+  REQ-REP-005),
+  `member_reputation_sharing` (the member's choice to show their standings to every org unit,
+  off by default; while on, every member sees them with the member's name, REQ-REP-008;
+  exported, erased with the account),
   `navigation_preferences`, `navigation_favourite`, `navigation_hidden`, `navigation_order`,
   `navigation_tab_bar` (the member's own favourites, hidden pages, group and link order and
   tab-bar slots as entry keys, no free text),
@@ -424,7 +431,7 @@ The single table every other statement about retention must agree with.
 | Approval reasons; names of external participants and party leads; notes, reasons and handles of booking requests; names in the money operations and handovers of closed job orders | **3 years** after the decision, the mission's end or the order's last change; the records stay | `NameRetentionTask` (REQ-DATA-047) | `app.privacy.name-retention.max-age` |
 | Erasure requests (`deletion_request`)   | Life of the account; removed with it when carried out                          | `ON DELETE CASCADE` (REQ-SEC-061)                                          | —                                                       |
 | Erasure register (`erased_account`: the deleted account's id and the time) | **12 months** after the deletion, longer than the backups | `ErasureRegisterTask` (REQ-DATA-048) | `app.privacy.erasure-register.max-age` |
-| Admin acts on the organisation's data with the acting admin's id: catalogue import runs and review cases, patch changes, default blueprints | Without limit; after the account's deletion with the internal id only, no name, which goes **3 years** after the act | `NameRetentionTask`, areas `catalogue_acts`, `patch_changes`, `default_blueprints` (REQ-DATA-047) | `app.privacy.name-retention.max-age` |
+| Admin acts on the organisation's data with the acting admin's id: catalogue import runs and review cases, P4K corrections with their reasons (REQ-P4K-091), patch changes, default blueprints | Without limit; after the account's deletion with the internal id only, no name, which goes **3 years** after the act | `NameRetentionTask`, areas `catalogue_acts`, `patch_changes`, `default_blueprints` (REQ-DATA-047) | `app.privacy.name-retention.max-age` |
 | Catalogue import job with the starting admin's id | **7 days** after it was started | `P4kImportJobService.pruneOldJobs` (REQ-P4K-015) | `P4kImportJobService.RETENTION` |
 
 **The data export restates the activities and this table.** Each export section names its activity

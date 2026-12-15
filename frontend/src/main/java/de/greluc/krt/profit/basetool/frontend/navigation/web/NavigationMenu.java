@@ -160,14 +160,14 @@ public record NavigationMenu(
   }
 
   /**
-   * The quick access's own pages: every permitted quick-access-only entry of the member and then
-   * the administration groups.
+   * The quick access's own pages: every permitted quick-access-only entry of the member groups, the
+   * personal group and then the administration groups.
    *
    * @return the pages in group order
    */
   @NotNull
   public List<NavigationEntry> palettePages() {
-    return Stream.concat(main.stream(), admin.stream())
+    return Stream.concat(Stream.concat(main.stream(), Stream.of(personal)), admin.stream())
         .flatMap(group -> group.palettePages().stream())
         .toList();
   }
@@ -208,7 +208,7 @@ public record NavigationMenu(
             .flatMap(group ->
                 Stream.of(group.links(), group.hiddenLinks(), group.palettePages())
                     .flatMap(List::stream)),
-        personal.links().stream());
+        Stream.of(personal.links(), personal.palettePages()).flatMap(List::stream));
   }
 
   private static boolean showsRequest(

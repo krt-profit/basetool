@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.bank.internal.BankReportRenderer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialExternalAliasService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncReportService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexClient;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.scmdb.ScmdbDataClient;
 import de.greluc.krt.profit.basetool.backend.privacy.api.DataExportReportService;
 import de.greluc.krt.profit.basetool.backend.privacy.api.DataExportService;
 import de.greluc.krt.profit.basetool.backend.privacy.api.DeletionRequestService;
@@ -57,6 +58,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
       MaterialExternalAliasService.class,
       PersonSearchService.class,
       RefineryImportService.class,
+      ScmdbDataClient.class,
       SyncReportService.class,
       UexClient.class
     })

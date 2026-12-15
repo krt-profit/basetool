@@ -893,12 +893,309 @@
       ]
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Live corrections of single P4K values that every APPLY puts over the raw export, by source: a curator's (CURATOR) or the scmdb sync's (SCMDB). REQ-P4K-091, REQ-OBS-022.",
+      "id": 30,
+      "title": "Live P4K corrections per source",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 18,
+        "y": 43
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (source) (basetool_p4k_corrections_live{job=\"basetool-backend\"})",
+          "refId": "A",
+          "legendFormat": "{{source}}"
+        }
+      ]
+    },
+    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
         "y": 49
+      },
+      "id": 31,
+      "panels": [],
+      "title": "scmdb list",
+      "type": "row"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "How long the scmdb list in force has not been the one for the imported build; empty while it is. P4kScmdbSetMismatch alerts above 7 days. REQ-P4K-097, REQ-OBS-022.",
+      "id": 32,
+      "title": "scmdb list not the build's since",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 0,
+        "y": 50
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 604800
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "time() - (max(basetool_p4k_scmdb_mismatch_since_timestamp_seconds{job=\"basetool-backend\"}) > 0)",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Time since a read last reached scmdb and decoded what it found; reads run before each APPLY and on a curator's trigger. REQ-P4K-097, REQ-OBS-022.",
+      "id": 33,
+      "title": "Last successful scmdb read",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 6,
+        "y": 50
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "time() - (max(basetool_p4k_scmdb_last_success_timestamp_seconds{job=\"basetool-backend\"}) > 0)",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "Entries per section of the scmdb list in force; blueprint_pool and contract entries are stored and counted only. REQ-P4K-097, REQ-OBS-022.",
+      "id": 34,
+      "title": "scmdb entries per section",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 12,
+        "y": 50
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (section) (basetool_p4k_scmdb_entries{job=\"basetool-backend\"})",
+          "refId": "A",
+          "legendFormat": "{{section}}"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "description": "scmdb addresses a curator disabled; a later APPLY makes no correction there until it is enabled again. REQ-P4K-099, REQ-OBS-022.",
+      "id": 35,
+      "title": "Disabled scmdb corrections",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 6,
+        "x": 18,
+        "y": 50
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max(basetool_p4k_scmdb_disabled{job=\"basetool-backend\"})",
+          "refId": "A",
+          "legendFormat": ""
+        }
+      ]
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 56
       },
       "id": 16,
       "panels": [],
@@ -918,7 +1215,7 @@
         "h": 6,
         "w": 6,
         "x": 0,
-        "y": 50
+        "y": 57
       },
       "fieldConfig": {
         "defaults": {
@@ -973,7 +1270,7 @@
         "h": 6,
         "w": 6,
         "x": 6,
-        "y": 50
+        "y": 57
       },
       "fieldConfig": {
         "defaults": {
@@ -1029,7 +1326,7 @@
         "h": 6,
         "w": 6,
         "x": 12,
-        "y": 50
+        "y": 57
       },
       "fieldConfig": {
         "defaults": {
@@ -1093,7 +1390,7 @@
         "h": 6,
         "w": 6,
         "x": 18,
-        "y": 50
+        "y": 57
       },
       "fieldConfig": {
         "defaults": {
@@ -1152,7 +1449,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 56
+        "y": 63
       },
       "fieldConfig": {
         "defaults": {
@@ -1201,7 +1498,7 @@
         "h": 6,
         "w": 6,
         "x": 0,
-        "y": 64
+        "y": 71
       },
       "fieldConfig": {
         "defaults": {
@@ -1261,7 +1558,7 @@
         "h": 6,
         "w": 6,
         "x": 6,
-        "y": 64
+        "y": 71
       },
       "fieldConfig": {
         "defaults": {
@@ -1324,7 +1621,7 @@
         "h": 6,
         "w": 6,
         "x": 12,
-        "y": 64
+        "y": 71
       },
       "fieldConfig": {
         "defaults": {
@@ -1371,7 +1668,7 @@
         "h": 6,
         "w": 6,
         "x": 18,
-        "y": 64
+        "y": 71
       },
       "fieldConfig": {
         "defaults": {
@@ -1417,7 +1714,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 70
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {

@@ -1456,7 +1456,7 @@ tag values several modules share or the platform owns; every other name sits in 
 `<Module>MetricNames` in its `api` package (`BankMetricNames`, `ExchangeMetricNames`, …). A module
 with no published API keeps its holder in `internal` (`NavigationMetricNames`). The frontend (package `metrics`) and the ingest
 (`observability`) each have their own `MetricNames`. Scheduled-job health flows through the
-shared `platform.api.TaskMetrics` wrapper; queue depth is sampled by the `app.internal.BusinessMetricsCollector`, which runs the `platform.api.BusinessGaugeSource` each owning module publishes (`IdentityBusinessGauges`, `DeletionRequestBusinessGauges`, `BankBusinessGauges`, `JobOrderBusinessGauges`, `OperationBusinessGauges`, `RefineryBusinessGauges`, `P4kImportBusinessGauges`, `MaterialExchangeBusinessGauges`, `SupplyBusinessGauges`, `ExchangeJobOrderBusinessGauges`),
+shared `platform.api.TaskMetrics` wrapper; queue depth is sampled by the `app.internal.BusinessMetricsCollector`, which runs the `platform.api.BusinessGaugeSource` each owning module publishes (`IdentityBusinessGauges`, `DeletionRequestBusinessGauges`, `BankBusinessGauges`, `JobOrderBusinessGauges`, `OperationBusinessGauges`, `RefineryBusinessGauges`, `P4kImportBusinessGauges`, `MaterialExchangeBusinessGauges`, `SupplyBusinessGauges`, `ExchangeJobOrderBusinessGauges`, `ReputationBusinessGauges`),
 on a fixed timer (`app.monitoring.business-metrics.interval-ms`, default 60 s, one read-only
 transaction per pass) rather than per-scrape.
 
@@ -1652,7 +1652,12 @@ reports.
   every member (REQ-XCH-034) — records the same executions, duration and items (members processed)
   but publishes no enabled or last-success staleness signal, since it only runs when an admin starts
   it; its two executions counters are registered at zero (`TaskMetrics.registerOutcomes`) so
-  `ExchangeBulkUndoFailed` sees the first failed run as an increase. The `business_metrics` job wraps `BusinessMetricsCollector.refresh()` (the 60s
+  `ExchangeBulkUndoFailed` sees the first failed run as an increase. The on-demand `scmdb_sync` job
+  — the read of scmdb's correction list before each P4K APPLY and on a curator's trigger
+  (REQ-P4K-097) — records executions and duration and publishes no enabled or last-success signal;
+  its two executions counters are registered at zero, so `P4kScmdbReadFailed` sees a read that broke
+  off before it stored its outcome as an increase, and whether the list in force is the build's is
+  `basetool_p4k_scmdb_mismatch_since_timestamp_seconds` and `P4kScmdbSetMismatch` (REQ-OBS-022). The `business_metrics` job wraps `BusinessMetricsCollector.refresh()` (the 60s
   queue-depth sampler) so a wedged sampler surfaces via its frozen last-success (`BusinessMetricsStale`)
   instead of silently freezing every queue gauge under the `*ApprovalOverdue` alerts (#1041 item 3).
   The scheduled-job timer publishes latency histogram buckets (bounded 10ms..600s, `task` label only)
@@ -1833,7 +1838,8 @@ reports.
   digest-pinned Prometheus image from `docker-compose.monitoring.yml` with read-only rule files.
 - `basetool_external_fetch_errors_total{source,reason}` counter incremented where the `UexClient` /
   `ScWikiClient` swallow an upstream fetch or parse error into an empty result and where the
-  `LoanerArticleClient` fails a read (`source` = the fixed literal `uex` / `scwiki` / `rsi`;
+  `LoanerArticleClient` or the `ScmdbDataClient` fails a read (`source` = the fixed literal `uex` /
+  `scwiki` / `rsi` / `scmdb`;
   `reason` = `fetch` for a transport, status, redirect, decode or envelope failure, `census` for an
   SC-Wiki page walk flagged incomplete, `reshaped` for an RSI article body that broke a shape rule of
   REQ-HANGAR-022). `ExternalFetchErrors` watches
@@ -1998,7 +2004,7 @@ reports.
   `AdminOtpMarkerOutOfStep` (a failed call within 26 h or an admin left without the marker, for 30
   minutes, warning), because an admin without the marker is not asked for a second factor.
 - `basetool_user_role_changes_total{role,action}` counter (`RoleChangeRecorder`, `role` bounded by the
-  four assignable roles, `action` `assigned` / `withdrawn`) counts every role written in the Basetool,
+  five assignable roles, `action` `assigned` / `withdrawn`) counts every role written in the Basetool,
   the bootstrap grant and the KRT Member an approval grants included (REQ-SEC-088); who and whom is in the ROLE audit trail. A panel on
   `07-basetool-operations.json` charts it per role and action.
 - `basetool_notification_muted_total{notification_type}` counter (`NotificationMuteService`, bounded by
@@ -2425,6 +2431,21 @@ reports.
   label. The operations dashboard `07-basetool-operations.json` shows it in the panel "Members still
   to relocate after a patch change"; there is no alert rule, because the phase ends by itself once
   everyone has chosen or an admin ends it.
+- The `REPUTATION` audit domain ([REQ-REP-004](member-reputation.md#req-rep-004--the-audit-area-ruf))
+  is excluded from `AuditDomainSilenceAnomaly`: members record a standing when they choose to, so a
+  quiet month is normal (`audit_domain_silence_alerts_quiet_month_test.yml`).
+- `basetool_reputation_standings` gauge, sampled by the reputation module's `BusinessGaugeSource`
+  (`ReputationBusinessGauges`): the faction standings stored across all members
+  ([REQ-REP-005](member-reputation.md#req-rep-005--privacy-erasure-and-monitoring)). A count only,
+  no label. The operations dashboard `07-basetool-operations.json` shows it in the panel "Faction
+  standings recorded by members"; there is no alert rule, because the number follows what members
+  choose to record.
+- `basetool_reputation_sharing_members` gauge, sampled by the same `ReputationBusinessGauges`: the
+  members who show their standings to every org unit
+  ([REQ-REP-008](member-reputation.md#req-rep-008--kartell-wide-sharing)). A count only, no label.
+  The operations dashboard shows it in the panel "Members sharing their faction standings" beside
+  the standings; there is no alert rule, because the number follows what members choose on their
+  profile.
 - `basetool_bank_audit_events_total{event_type}` counter at the single `BankAuditService.record`
   choke point (`event_type` = the bounded `BankAuditEventType` enum). The bank keeps a physically
   separate `bank_audit_event` table excluded from `AuditDomain`, so before #1041 item 10 the most
@@ -2676,7 +2697,7 @@ counters carry a bounded `topic_class` label (one of the `LiveSyncTopicClass` la
 `materialboard`, `inventory_all`, since #1235 `missions_list`, `refinery_queue`, `members_roster`,
 the role tab's `member`,
 `org_structure`, since #1238 `refinery_order`, and since WP 4.4 of the exchange epic the personal
-`hangar_own` and `blueprints_own`, the unit template room `mission_templates` (REQ-MISSION-035),
+`hangar_own` and `blueprints_own`, the personal standings room `reputation_own` (REQ-REP-006), the unit standings room `reputation_units` (REQ-REP-007), the unit template room `mission_templates` (REQ-MISSION-035),
 and the unit hangar rooms `hangar_unit` and `hangar_units`,
 ADR-0260, the admin dashboard room `admin_dashboard`, ADR-0328, the member catalogue room
 `catalogue`, the admin starmap, shops and P4K import room `catalogue_admin`, the owner rooms `supply_needs`, `supply_donations` and `purchasing_deals`, and the admin patch-change room `patch_change` of REQ-PATCH-008), and
@@ -3341,6 +3362,15 @@ monitoring plane therefore **asserts** that posture continuously from where a cl
   probe naming one type would assert content negotiation rather than reachability. The probe
   declares itself with `X-Basetool-Probe: public-surface` so the frontend's request cache does not
   mint a Redis session per hit, for the same reason as the members-only probe.
+- **Discord login denial page** (REQ-SEC-016, ADR-0030 amendment 1) — the
+  `blackbox-public-login-notice` job probes the provider JAR's public notice page
+  `/auth/realms/basetool/basetool-notice/discord-membership-denied` with `http_login_notice_403`:
+  exactly `403`, redirects not followed, and the German denial text in the body.
+  `KeycloakLoginNoticeBroken` (warning, 15 min) fires when it fails while the discovery document
+  answers, so a Keycloak outage pages once, as `BlackboxProbeFailed`. The page is the only place a
+  person refused by the membership gate learns why; a provider JAR without the resource answers
+  `404` and a theme without the message renders a generic error, and neither shows up anywhere
+  else, because a denied sign-in is an expected outcome.
 - **HSTS** — the `blackbox-hsts` job asserts `Strict-Transport-Security` on the **first**
   response of `https://profit-base.online` (app-side HSTS, security-audit finding H-9);
   `EdgeHstsHeaderMissing` (warning, `job="blackbox-hsts"`). The grafana and ingest vhosts are not
@@ -3411,13 +3441,14 @@ The posture jobs are separate from the `blackbox-http` liveness job; `BlackboxPr
 scoped to liveness, and every posture alert carries an `and on()` guard on the main-page probe so
 a full edge outage pages once (liveness), not once per posture assertion.
 
-**The identity probe targets are gated in CI, because `prometheus.yml` cannot be derived.** Four
-targets name the identity base — the OIDC discovery document (`blackbox-http` and its IPv6 twin) and
-Keycloak's `/auth/health` and `/auth/metrics` management-surface denies. Since ADR-0167 the app stack
+**The identity probe targets are gated in CI, because `prometheus.yml` cannot be derived.** Five
+targets name the identity base — the OIDC discovery document (`blackbox-http` and its IPv6 twin), the
+Discord login denial page and Keycloak's `/auth/health` and `/auth/metrics` management-surface
+denies. Since ADR-0167 the app stack
 and Grafana both compose that base from `BASETOOL_KEYCLOAK_HOSTNAME`, but this file is static: nothing
 interpolates it, so a domain move never reaches it on its own. `scripts/check-keycloak-issuer.py`
 therefore compares instead, in **both** directions — no target under the identity path may sit on
-another base, **and** all three required probes must still be present. The second half is not
+another base, **and** all four required probes must still be present. The second half is not
 redundant: a probe relocated to another host *and* another path shape
 (`https://keycloak.example/health`) leaves the scan entirely, so a one-directional check would report
 success over a shrinking list. An uncovered probe is indistinguishable from a passing one, which is
@@ -3468,7 +3499,7 @@ DNS-only regression is invisible to the IPv4 liveness job.
 job carries its own `scrape_timeout: 15s` (> the 10s module timeout, well under the 30s interval), and
 the generic `TargetDown` alert is scoped to
 `up{job!~"blackbox-(http|edge|force|members|public|hsts|internal|dns|app|api).*"} == 0` — excluding
-all 18 `/probe` jobs while keeping the `blackbox-exporter` self-scrape and every non-probe target in
+all 19 `/probe` jobs while keeping the `blackbox-exporter` self-scrape and every non-probe target in
 scope. A new probe job whose name matches none of those prefixes must widen the regex in the same
 change, or its scrape-timeout artifacts page as `TargetDown`. On a `/probe` job `up==0` is a **scrape-timeout artifact**, not a
 target-down signal: the module timeout previously equalled the global `scrape_timeout` (both 10s), so a
@@ -3512,6 +3543,9 @@ off the probe jobs removes only the false page, not any real signal. (2026-07-12
   accepts a connection on the public address, or when a live edge hostname answers `/api/v1/**` with
   a `2xx` or with the backend's own problem document — and aborts instead of passing when the runner
   cannot resolve the apex or reach port `443`.
+- [ ] `KeycloakLoginNoticeBroken` fires when the Discord login denial page stops answering `403`
+  with its text for 15 minutes while the discovery document answers, and stays silent during a
+  Keycloak outage (`keycloak_login_notice_alert_test.yml`).
 - [ ] `TargetDown` does **not** fire for any blackbox `/probe` job whose `up==0` (scrape-timeout
   artifact), but still fires for the `blackbox-exporter` self-scrape and every non-probe job
   (`targetdown_probe_scope_test.yml`).
@@ -3521,15 +3555,17 @@ off the probe jobs removes only the false page, not any real signal. (2026-07-12
 
 **Enforced by:** `monitoring/blackbox/blackbox.yml` (`http_deny_404` / `http_force_ssl_redirect` /
 `http_2xx_hsts`; `https_public_h2_tls13` / `https_public_h1_tls12` / `https_public_tls_legacy`; the `http_2xx_ipv6` / `http_2xx_or_401_ipv6` / `dns_apex_a` / `dns_apex_aaaa`
-reachability modules; the inverted `dns_api_absent` / `dns_api_absent_aaaa`) · `monitoring/prometheus/prometheus.yml` (the three posture jobs; `blackbox-edge-h2` /
+reachability modules; the inverted `dns_api_absent` / `dns_api_absent_aaaa`; `http_login_notice_403`) · `monitoring/prometheus/prometheus.yml` (the three posture jobs; `blackbox-public-login-notice`; `blackbox-edge-h2` /
 `blackbox-edge-h1-tls12` / `blackbox-edge-tls-legacy`; the
 `blackbox-http-ipv6` / `blackbox-http-auth-ipv6` / `blackbox-dns-a` / `blackbox-dns-aaaa`
 reachability jobs; `blackbox-api-absent` / `blackbox-api-absent-aaaa`; the per-`/probe`-job `scrape_timeout: 15s`) · `monitoring/prometheus/alerts/infrastructure.yml`
 (`EdgeActuatorDenyBroken`, `EdgeForceSslRedirectBroken`, `EdgeHstsHeaderMissing`, `EdgeIpv6Unreachable`,
-`EdgeClientProtocolRefused`, `EdgeLegacyTlsAccepted`, `DnsResolutionFailed`, `PublicApiHostResolvesAgain`, scoped `BlackboxProbeFailed`, and the
+`EdgeClientProtocolRefused`, `EdgeLegacyTlsAccepted`, `DnsResolutionFailed`, `PublicApiHostResolvesAgain`, `KeycloakLoginNoticeBroken`, scoped `BlackboxProbeFailed`, and the
 `TargetDown` regex that excludes the
 `/probe` jobs) · `monitoring/prometheus/tests/targetdown_probe_scope_test.yml` and
-`public_api_host_resolves_again_test.yml`, `edge_protocols_test.yml` (promtool unit tests) ·
+`public_api_host_resolves_again_test.yml`, `edge_protocols_test.yml`,
+`keycloak_login_notice_alert_test.yml` (promtool unit tests) · `scripts/check-keycloak-issuer.py`
+(the required identity probes) ·
 `monitoring/loki/rules/fake/basetool-log-alerts.yml` (`EdgePostQuantumKeyExchangeAbsent`) and
 `scripts/check-loki-rule-signatures.py` · `monitoring/grafana/dashboards/08-edge.json` ·
 `scripts/check-edge-nginx.sh` (the group at the end of the access line) ·
@@ -4668,7 +4704,11 @@ alerts never carry `source="P4K"`.
   rows the shops the run left without a UEX terminal, and `basetool_p4k_review_cases_open` their
   open link reviews
   ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md)). The blueprint categories
-  are `kind="BLUEPRINT_CATEGORY"` (REQ-P4K-027). The pledge dataset is `kind="SHIP_PLEDGE"`
+  are `kind="BLUEPRINT_CATEGORY"` (REQ-P4K-027). The reputation records are
+  `kind="REPUTATION_STANDING"`, `"REPUTATION_SCOPE"`, `"REPUTATION_CONTEXT"`,
+  `"FACTION_REPUTATION"` (REQ-P4K-089), `"REPUTATION_PERK_LIST"` and `"GAME_FACTION"`
+  (REQ-P4K-090); none of them opens a review case, so their
+  `basetool_p4k_review_cases_open` reads 0. The pledge dataset is `kind="SHIP_PLEDGE"`
   (REQ-P4K-087): its rows count the dataset's entries, `basetool_p4k_review_cases_open` its open
   review cases (`PLEDGE_AMBIGUOUS`, `PLEDGE_NOT_CREATABLE`, `PLEDGE_PLAYABLE_SHIP`,
   `PLEDGE_RETIRED_ROW`), and `basetool_p4k_catalogue_stamped_rows` reads 0 for it, since no sweep
@@ -4687,6 +4727,20 @@ alerts never carry `source="P4K"`.
   It has no alert: a proposal waits for an admin's decision and harms nothing while it waits. A
   jump after an APPLY shows the registrations the game added; a drop to zero while places are
   still missing shows registrations the import stopped writing (REQ-P4K-083).
+- **Live P4K corrections.** `basetool_p4k_corrections_live{source}` (`P4kCorrectionBusinessGauges`)
+  counts the live corrections of single P4K values per source, `CURATOR` or `SCMDB` (REQ-P4K-091),
+  read on every sample; both sources are registered at zero at start. The dashboard below shows it
+  beside the storage-place proposals. It has no alert: a correction is a curator's audited decision,
+  and the cases a run opens about it count in `basetool_p4k_review_cases_open` (REQ-P4K-094).
+- **scmdb list.** `ScmdbBusinessGauges` reads the state of scmdb's correction list (REQ-P4K-097)
+  on every sample: `basetool_p4k_scmdb_last_success_timestamp_seconds`, when a read last reached
+  scmdb and decoded what it found; `basetool_p4k_scmdb_mismatch_since_timestamp_seconds`, since
+  when the list in force is not the imported build's; `basetool_p4k_scmdb_entries{section}`, the
+  entries per section of the list in force (`blueprint_record`, `blueprint_pool`, `entity`,
+  `contract`); and `basetool_p4k_scmdb_disabled`, the disabled scmdb addresses (REQ-P4K-099). A
+  timestamp is `0` while it has no value. `P4kScmdbSetMismatch` fires when the list in force has
+  not been the build's for more than seven days; the dashboard below shows the four beside the live
+  corrections. A failed read counts in `basetool_external_fetch_errors_total{source="scmdb"}`.
 - **Contradicted concept-ship overrides.** `basetool_catalogue_concept_overrides_contradicted`
   (untagged, `ConceptOverrideBusinessGauges`) counts the ship types whose concept-ship override
   forces a verdict their sources do not give (REQ-P4K-081), read on every sample; the P4K import
@@ -4776,7 +4830,9 @@ alerts never carry `source="P4K"`.
   test-Channel catalogue was uploaded to production; `P4kImportIncompleteExportRejected`, a
   `reason="incomplete_export"` refusal within 24 h, a catalogue p4kx exported without the archive
   key or with encrypted entries unread; `P4kImportRunningStuck` (REQ-OBS-011), a job RUNNING for
-  more than 3 h.
+  more than 3 h; `P4kScmdbSetMismatch`, the scmdb list in force has not been the imported build's for
+  more than 7 days, and `P4kScmdbReadFailed`, an scmdb read broke off before it stored its outcome
+  (rule tests `p4k_scmdb_alerts_test.yml`).
 - **Dashboard.** The Grafana dashboard "P4K catalogue" (`12-p4k-catalogue.json`, uid
   `basetool-p4k-catalogue`) shows the panels above; panel 29 „Pledge dataset held" stands beside
   the unknown values in the row „Last APPLY run", and the row „Loaner" gathers the loaner and

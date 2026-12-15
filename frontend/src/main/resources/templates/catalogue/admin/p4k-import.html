@@ -12,6 +12,7 @@
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='admin.p4kimport', eyebrowKey='nav.admin.group.masterdata', titleText=#{admin.p4kImport.title},
         count=null, actions=null)}"></th:block>
 
+    <th:block sec:authorize="hasRole(T(de.greluc.krt.profit.basetool.frontend.kernel.security.Roles).ADMIN)">
     <div id="krt-p4k-due" class="alert alert-warning" role="status" data-testid="p4k-import-due" hidden>
         <strong th:text="#{admin.p4kImport.due.title}">P4K-Import fällig</strong>
         <span id="krt-p4k-due-detail"></span>
@@ -172,6 +173,7 @@
             <span id="krt-p4k-runid" class="data-value data-value--mono"></span>
         </p>
     </section>
+    </th:block>
 
     <section id="krt-p4k-report" class="list-panel p4k-panel" hidden aria-labelledby="krt-p4k-report-title">
         <div class="toolbar p4k-list-toolbar">
@@ -238,6 +240,102 @@
             </div>
             <p id="krt-p4k-runs-empty" class="text-muted p4k-list-empty" hidden th:text="#{admin.p4kImport.runs.empty}">Noch kein Lauf angewendet.</p>
             <nav id="krt-p4k-runs-pager" class="pagination" hidden th:aria-label="#{general.pagination.aria}"></nav>
+        </div>
+    </section>
+
+    <section id="krt-p4k-scmdb" class="p4k-panel" aria-labelledby="krt-p4k-scmdb-title" data-testid="p4k-scmdb">
+        <div class="card">
+            <div class="card-head">
+                <h2 id="krt-p4k-scmdb-title" class="card-title" th:text="#{admin.p4kImport.scmdb.title}">scmdb-Korrekturen</h2>
+                <button type="button" id="krt-p4k-scmdb-read" class="btn btn-ghost"
+                        th:text="#{admin.p4kImport.scmdb.read}">Jetzt lesen</button>
+            </div>
+            <p class="form-hint" th:text="#{admin.p4kImport.scmdb.intro}">scmdb listet bekannte Fehler in den Spieldaten.</p>
+            <div id="krt-p4k-scmdb-mismatch" class="alert alert-warning" role="status" data-testid="p4k-scmdb-mismatch" hidden></div>
+            <dl class="kv-list p4k-scmdb-state" aria-live="polite">
+                <dt th:text="#{admin.p4kImport.scmdb.set}">Angewandte Liste</dt>
+                <dd id="krt-p4k-scmdb-set" class="data-value--mono"></dd>
+                <dt th:text="#{admin.p4kImport.scmdb.setReadAt}">Gelesen am</dt>
+                <dd id="krt-p4k-scmdb-set-read-at"></dd>
+                <dt th:text="#{admin.p4kImport.scmdb.blueprintRecords}">Blueprint-Einträge</dt>
+                <dd id="krt-p4k-scmdb-blueprint-records"></dd>
+                <dt><span th:text="#{admin.p4kImport.scmdb.blueprintPools}">Blueprint-Pools</span>
+                    <span class="kv-sub" th:text="#{admin.p4kImport.scmdb.countedOnly}">nur gezählt</span></dt>
+                <dd id="krt-p4k-scmdb-blueprint-pools"></dd>
+                <dt th:text="#{admin.p4kImport.scmdb.entities}">Entity-Einträge</dt>
+                <dd id="krt-p4k-scmdb-entities"></dd>
+                <dt><span th:text="#{admin.p4kImport.scmdb.contracts}">Contract-Einträge</span>
+                    <span class="kv-sub" th:text="#{admin.p4kImport.scmdb.countedOnly}">nur gezählt</span></dt>
+                <dd id="krt-p4k-scmdb-contracts"></dd>
+                <dt th:text="#{admin.p4kImport.scmdb.lastRead}">Letzte Abfrage</dt>
+                <dd id="krt-p4k-scmdb-last-read"></dd>
+            </dl>
+        </div>
+
+        <div class="list-panel p4k-panel">
+            <div class="toolbar">
+                <h3 class="card-title" th:text="#{admin.p4kImport.scmdb.corrections.title}">Aktive scmdb-Korrekturen</h3>
+            </div>
+            <div class="card card--flush">
+                <div class="table-responsive">
+                    <table class="data-table data-table--stack">
+                        <thead>
+                        <tr>
+                            <th th:text="#{admin.p4kImport.report.col.record}">Datensatz</th>
+                            <th th:text="#{admin.p4kImport.report.col.field}">Feld</th>
+                            <th th:text="#{admin.p4kImport.scmdb.col.corrected}">Korrigierter Wert</th>
+                            <th th:text="#{admin.p4kImport.scmdb.col.note}">scmdb-Hinweis</th>
+                            <th class="cell-actions"><span class="visually-hidden" th:text="#{admin.p4kImport.jobs.col.actions}">Aktionen</span></th>
+                        </tr>
+                        </thead>
+                        <tbody id="krt-p4k-scmdb-corrections">
+                        </tbody>
+                    </table>
+                </div>
+                <p id="krt-p4k-scmdb-corrections-empty" class="text-muted p4k-list-empty" hidden th:text="#{admin.p4kImport.scmdb.corrections.empty}">Keine aktive scmdb-Korrektur.</p>
+            </div>
+            <form id="krt-p4k-scmdb-disable" class="card card--inset p4k-scmdb-disable" aria-labelledby="krt-p4k-scmdb-disable-title" data-testid="p4k-scmdb-disable-form" hidden>
+                <h4 id="krt-p4k-scmdb-disable-title" th:text="#{admin.p4kImport.scmdb.disable.title}">scmdb-Korrektur deaktivieren</h4>
+                <p id="krt-p4k-scmdb-disable-address" class="data-value--mono"></p>
+                <p th:text="#{admin.p4kImport.scmdb.disable.effect}">Die Korrektur wird sofort aufgehoben.</p>
+                <div class="form-group">
+                    <label for="krt-p4k-scmdb-disable-reason" class="form-label" th:text="#{admin.p4kImport.scmdb.disable.reason}">Begründung</label>
+                    <input type="text" id="krt-p4k-scmdb-disable-reason" name="reason" required autocomplete="off"
+                           aria-describedby="krt-p4k-scmdb-disable-hint"
+                           th:maxlength="${T(de.greluc.krt.profit.basetool.frontend.catalogue.model.ScmdbDisableRequest).REASON_MAX_LENGTH}">
+                    <p id="krt-p4k-scmdb-disable-hint" class="form-hint"
+                       th:text="#{admin.p4kImport.scmdb.disable.hint(${T(de.greluc.krt.profit.basetool.frontend.catalogue.model.ScmdbDisableRequest).REASON_MAX_LENGTH})}">Eine Zeile.</p>
+                </div>
+                <div class="p4k-review-heading">
+                    <button type="button" id="krt-p4k-scmdb-disable-cancel" class="btn btn-ghost" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" id="krt-p4k-scmdb-disable-confirm" class="btn btn-quiet-danger" th:text="#{admin.p4kImport.scmdb.disable.action}">Deaktivieren</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="list-panel">
+            <div class="toolbar">
+                <h3 class="card-title" th:text="#{admin.p4kImport.scmdb.disables.title}">Deaktivierte scmdb-Einträge</h3>
+            </div>
+            <div class="card card--flush">
+                <div class="table-responsive">
+                    <table class="data-table data-table--stack">
+                        <thead>
+                        <tr>
+                            <th th:text="#{admin.p4kImport.report.col.record}">Datensatz</th>
+                            <th th:text="#{admin.p4kImport.report.col.field}">Feld</th>
+                            <th th:text="#{admin.p4kImport.scmdb.col.expected}">Von scmdb genannter Wert</th>
+                            <th th:text="#{admin.p4kImport.scmdb.col.reason}">Begründung</th>
+                            <th th:text="#{admin.p4kImport.scmdb.col.since}">Deaktiviert seit</th>
+                            <th class="cell-actions"><span class="visually-hidden" th:text="#{admin.p4kImport.jobs.col.actions}">Aktionen</span></th>
+                        </tr>
+                        </thead>
+                        <tbody id="krt-p4k-scmdb-disables">
+                        </tbody>
+                    </table>
+                </div>
+                <p id="krt-p4k-scmdb-disables-empty" class="text-muted p4k-list-empty" hidden th:text="#{admin.p4kImport.scmdb.disables.empty}">Kein deaktivierter scmdb-Eintrag.</p>
+            </div>
         </div>
     </section>
 
@@ -352,6 +450,12 @@
         rowResourceGroups: /*[[#{admin.p4kImport.row.resourceGroups}]]*/ 'Commodity categories',
         rowBlueprintCategories: /*[[#{admin.p4kImport.row.blueprintCategories}]]*/ 'Blueprint categories',
         rowShipPledges: /*[[#{admin.p4kImport.row.shipPledges}]]*/ 'Pledge dataset',
+        rowReputationStandings: /*[[#{admin.p4kImport.row.reputationStandings}]]*/ 'Reputation standings',
+        rowReputationScopes: /*[[#{admin.p4kImport.row.reputationScopes}]]*/ 'Reputation scopes',
+        rowReputationContexts: /*[[#{admin.p4kImport.row.reputationContexts}]]*/ 'Reputation contexts',
+        rowFactionReputations: /*[[#{admin.p4kImport.row.factionReputations}]]*/ 'Faction reputations',
+        rowReputationPerkLists: /*[[#{admin.p4kImport.row.reputationPerkLists}]]*/ 'Reputation perk lists',
+        rowGameFactions: /*[[#{admin.p4kImport.row.gameFactions}]]*/ 'Factions (behaviour)',
         toastUploaded:    /*[[#{admin.p4kImport.toast.uploaded}]]*/ 'Uploaded.',
         toastApplyStarted:/*[[#{admin.p4kImport.toast.applyStarted}]]*/ 'Apply started.',
         error:            /*[[#{admin.p4kImport.toast.error}]]*/ 'Import failed.',
@@ -388,11 +492,13 @@
         'noRow': /*[[#{admin.p4kImport.review.noRow}]]*/ 'no row',
         'actionKeep': /*[[#{admin.p4kImport.review.keep}]]*/ 'Keep',
         'actionHide': /*[[#{admin.p4kImport.review.hide}]]*/ 'Hide',
+        'actionLift': /*[[#{admin.p4kImport.review.lift}]]*/ 'Lift correction',
         'actionAssign': /*[[#{admin.p4kImport.review.assign}]]*/ 'Assign',
         'pickGroup': /*[[#{admin.p4kImport.review.pickGroup}]]*/ 'Pick a category',
         'pickMaterial': /*[[#{admin.p4kImport.review.pickMaterial}]]*/ 'Pick a commodity',
         'toastKept': /*[[#{admin.p4kImport.review.toast.kept}]]*/ 'Kept.',
         'toastHidden': /*[[#{admin.p4kImport.review.toast.hidden}]]*/ 'Hidden.',
+        'toastLifted': /*[[#{admin.p4kImport.review.toast.lifted}]]*/ 'Correction lifted.',
         'toastAssigned': /*[[#{admin.p4kImport.review.toast.assigned}]]*/ 'Category assigned.',
         'conflict': /*[[#{admin.p4kImport.review.toast.conflict}]]*/ 'The case changed meanwhile.',
         'reviewDetails': /*[[#{admin.p4kImport.workspace.reviewDetails}]]*/ 'Candidates',
@@ -478,6 +584,12 @@
         'kind.RESOURCE_GROUP': /*[[#{admin.p4kImport.kind.RESOURCE_GROUP}]]*/ 'RESOURCE_GROUP',
         'kind.BLUEPRINT_CATEGORY': /*[[#{admin.p4kImport.kind.BLUEPRINT_CATEGORY}]]*/ 'BLUEPRINT_CATEGORY',
         'kind.SHIP_PLEDGE': /*[[#{admin.p4kImport.kind.SHIP_PLEDGE}]]*/ 'SHIP_PLEDGE',
+        'kind.REPUTATION_STANDING': /*[[#{admin.p4kImport.kind.REPUTATION_STANDING}]]*/ 'REPUTATION_STANDING',
+        'kind.REPUTATION_SCOPE': /*[[#{admin.p4kImport.kind.REPUTATION_SCOPE}]]*/ 'REPUTATION_SCOPE',
+        'kind.REPUTATION_CONTEXT': /*[[#{admin.p4kImport.kind.REPUTATION_CONTEXT}]]*/ 'REPUTATION_CONTEXT',
+        'kind.FACTION_REPUTATION': /*[[#{admin.p4kImport.kind.FACTION_REPUTATION}]]*/ 'FACTION_REPUTATION',
+        'kind.REPUTATION_PERK_LIST': /*[[#{admin.p4kImport.kind.REPUTATION_PERK_LIST}]]*/ 'REPUTATION_PERK_LIST',
+        'kind.GAME_FACTION': /*[[#{admin.p4kImport.kind.GAME_FACTION}]]*/ 'GAME_FACTION',
         'type.ADDED': /*[[#{admin.p4kImport.change.ADDED}]]*/ 'ADDED',
         'type.CHANGED': /*[[#{admin.p4kImport.change.CHANGED}]]*/ 'CHANGED',
         'type.VANISHED': /*[[#{admin.p4kImport.change.VANISHED}]]*/ 'VANISHED',
@@ -491,6 +603,7 @@
         'type.SWEEP_SKIPPED': /*[[#{admin.p4kImport.change.SWEEP_SKIPPED}]]*/ 'SWEEP_SKIPPED',
         'type.LOADOUT_ISSUES': /*[[#{admin.p4kImport.change.LOADOUT_ISSUES}]]*/ 'LOADOUT_ISSUES',
         'type.CONCEPT_OVERRIDE_CONTRADICTED': /*[[#{admin.p4kImport.change.CONCEPT_OVERRIDE_CONTRADICTED}]]*/ 'CONCEPT_OVERRIDE_CONTRADICTED',
+        'type.CORRECTED': /*[[#{admin.p4kImport.change.CORRECTED}]]*/ 'CORRECTED',
         'reason.UNCLEAR_PLAYABILITY': /*[[#{admin.p4kImport.reason.UNCLEAR_PLAYABILITY}]]*/ 'UNCLEAR_PLAYABILITY',
         'reason.SEEDED_NOT_CREATABLE': /*[[#{admin.p4kImport.reason.SEEDED_NOT_CREATABLE}]]*/ 'SEEDED_NOT_CREATABLE',
         'reason.GUID_CONFLICT': /*[[#{admin.p4kImport.reason.GUID_CONFLICT}]]*/ 'GUID_CONFLICT',
@@ -509,6 +622,27 @@
         'reason.PLEDGE_PLAYABLE_SHIP': /*[[#{admin.p4kImport.reason.PLEDGE_PLAYABLE_SHIP}]]*/ 'PLEDGE_PLAYABLE_SHIP',
         'reason.PLEDGE_RETIRED_ROW': /*[[#{admin.p4kImport.reason.PLEDGE_RETIRED_ROW}]]*/ 'PLEDGE_RETIRED_ROW',
         'reason.STORAGE_REGISTRATION_GONE': /*[[#{admin.p4kImport.reason.STORAGE_REGISTRATION_GONE}]]*/ 'STORAGE_REGISTRATION_GONE',
+        'reason.CORRECTION_SOURCE_FIXED': /*[[#{admin.p4kImport.reason.CORRECTION_SOURCE_FIXED}]]*/ 'CORRECTION_SOURCE_FIXED',
+        'reason.CORRECTION_RAW_CHANGED': /*[[#{admin.p4kImport.reason.CORRECTION_RAW_CHANGED}]]*/ 'CORRECTION_RAW_CHANGED',
+        'reason.CORRECTION_TARGET_MISSING': /*[[#{admin.p4kImport.reason.CORRECTION_TARGET_MISSING}]]*/ 'CORRECTION_TARGET_MISSING',
+        'reason.SCMDB_ENTRY_UNMAPPED': /*[[#{admin.p4kImport.reason.SCMDB_ENTRY_UNMAPPED}]]*/ 'SCMDB_ENTRY_UNMAPPED',
+        'reason.SCMDB_CURATOR_DIFFERS': /*[[#{admin.p4kImport.reason.SCMDB_CURATOR_DIFFERS}]]*/ 'SCMDB_CURATOR_DIFFERS',
+        'reason.SCMDB_DISABLED_CHANGED': /*[[#{admin.p4kImport.reason.SCMDB_DISABLED_CHANGED}]]*/ 'SCMDB_DISABLED_CHANGED',
+        'scmdbNone': /*[[#{admin.p4kImport.scmdb.none}]]*/ 'none yet',
+        'scmdbLastSuccess': /*[[#{admin.p4kImport.scmdb.lastSuccess}]]*/ 'last successful read {0}',
+        'scmdbMismatch': /*[[#{admin.p4kImport.scmdb.mismatch}]]*/ 'scmdb has had no list for build {0} since {1}; the list of {2} stays in force.',
+        'scmdbOutcome.READ': /*[[#{admin.p4kImport.scmdb.outcome.READ}]]*/ 'New list read',
+        'scmdbOutcome.UNCHANGED': /*[[#{admin.p4kImport.scmdb.outcome.UNCHANGED}]]*/ 'List unchanged',
+        'scmdbOutcome.NO_FILE_FOR_BUILD': /*[[#{admin.p4kImport.scmdb.outcome.NO_FILE_FOR_BUILD}]]*/ 'No list for the build',
+        'scmdbOutcome.FAILED': /*[[#{admin.p4kImport.scmdb.outcome.FAILED}]]*/ 'Read failed',
+        'scmdbDisable': /*[[#{admin.p4kImport.scmdb.disable.action}]]*/ 'Disable',
+        'scmdbEnable': /*[[#{admin.p4kImport.scmdb.enable.action}]]*/ 'Enable',
+        'scmdbReasonRequired': /*[[#{admin.p4kImport.scmdb.disable.required}]]*/ 'Enter a reason.',
+        'scmdbToastRead': /*[[#{admin.p4kImport.scmdb.toast.read}]]*/ 'scmdb read: {0}',
+        'scmdbToastDisabled': /*[[#{admin.p4kImport.scmdb.toast.disabled}]]*/ 'scmdb correction disabled.',
+        'scmdbToastEnabled': /*[[#{admin.p4kImport.scmdb.toast.enabled}]]*/ 'scmdb entry enabled; the next APPLY makes its correction again.',
+        'scmdbConflict': /*[[#{admin.p4kImport.scmdb.toast.conflict}]]*/ 'The scmdb entry changed meanwhile; the panel was reloaded.',
+        'scmdbError': /*[[#{admin.p4kImport.scmdb.toast.error}]]*/ 'The scmdb action failed.',
         'sweep.SWEPT': /*[[#{admin.p4kImport.sweep.SWEPT}]]*/ 'SWEPT',
         'sweep.SKIPPED_PARTIAL': /*[[#{admin.p4kImport.sweep.SKIPPED_PARTIAL}]]*/ 'SKIPPED_PARTIAL',
         'sweep.SKIPPED_EMPTY': /*[[#{admin.p4kImport.sweep.SKIPPED_EMPTY}]]*/ 'SKIPPED_EMPTY',

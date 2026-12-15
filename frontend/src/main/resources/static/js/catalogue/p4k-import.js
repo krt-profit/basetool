@@ -148,8 +148,8 @@ function init() {
     if (detailsCloseBtn) detailsCloseBtn.addEventListener('click', closeDetails);
     if (applyConfirmBtn) applyConfirmBtn.addEventListener('click', confirmApply);
     if (applyCancelBtn) applyCancelBtn.addEventListener('click', cancelApply);
-    if (jobsBody) jobsBody.addEventListener('click', onJobsClick);
-
+    if (!jobsBody) return;
+    jobsBody.addEventListener('click', onJobsClick);
     loadJobs();
 }
 
@@ -420,6 +420,12 @@ function createdTotal(result) {
         result.resourceGroups,
         result.blueprintCategories,
         result.shipPledges,
+        result.reputationStandings,
+        result.reputationScopes,
+        result.reputationContexts,
+        result.factionReputations,
+        result.reputationPerkLists,
+        result.gameFactions,
     ];
     let sum = 0;
     blocks.forEach((c) => {
@@ -622,6 +628,30 @@ function renderResult(result) {
         [
             krtI18nText(i18n().rowShipPledges, 'krtP4kImportI18n.rowShipPledges'),
             result.shipPledges || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowReputationStandings, 'krtP4kImportI18n.rowReputationStandings'),
+            result.reputationStandings || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowReputationScopes, 'krtP4kImportI18n.rowReputationScopes'),
+            result.reputationScopes || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowReputationContexts, 'krtP4kImportI18n.rowReputationContexts'),
+            result.reputationContexts || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowFactionReputations, 'krtP4kImportI18n.rowFactionReputations'),
+            result.factionReputations || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowReputationPerkLists, 'krtP4kImportI18n.rowReputationPerkLists'),
+            result.reputationPerkLists || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowGameFactions, 'krtP4kImportI18n.rowGameFactions'),
+            result.gameFactions || undefined,
         ],
     ];
     const body = $('krt-p4k-rows');

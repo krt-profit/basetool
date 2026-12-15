@@ -85,7 +85,8 @@ class AdminAuditLogPageControllerTest {
           "SUPPLY",
           "PURCHASING",
           "CATALOGUE",
-          "PATCH_CHANGE");
+          "PATCH_CHANGE",
+          "REPUTATION");
 
   private BackendApiClient backendApiClient;
   private AdminAuditLogPageController controller;
@@ -194,6 +195,30 @@ class AdminAuditLogPageControllerTest {
     assertTrue(
         labels.containsKey("admin.audit.event.MEMBER_RANK_CHANGED"),
         "Missing i18n label admin.audit.event.MEMBER_RANK_CHANGED");
+  }
+
+  /** The reputation area is its own tab right after the patch change (REQ-REP-004). */
+  @Test
+  void reputationTab_followsThePatchChangeAndOffersItsEventTypes() throws Exception {
+    stubEveryTrailRead(new PageResponse<>(List.of(), 0, 50, 0, 0, List.of()));
+    Model model = new ConcurrentModel();
+
+    controller.auditLog("REPUTATION", null, null, null, null, null, 0, null, model);
+
+    assertEquals("REPUTATION", model.getAttribute("activeDomain"));
+    assertEquals("/api/proxy/audit/REPUTATION/export", model.getAttribute("exportEndpoint"));
+    List<String> domains = (List<String>) model.getAttribute("domains");
+    assertNotNull(domains);
+    assertEquals(domains.indexOf("PATCH_CHANGE") + 1, domains.indexOf("REPUTATION"));
+    assertEquals(
+        List.of(
+            "REPUTATION_STANDING_SET",
+            "REPUTATION_STANDING_CLEARED",
+            "REPUTATION_SHARING_CHANGED",
+            "REPUTATION_STANDINGS_RESET_BY_PATCH",
+            "REPUTATION_AUDIT_EXPORTED",
+            "REPUTATION_AUDIT_PURGED"),
+        model.getAttribute("eventTypes"));
   }
 
   /**

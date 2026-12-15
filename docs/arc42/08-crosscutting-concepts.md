@@ -10,7 +10,7 @@ findable from one place, not to restate them.
 Keycloak is the only identity provider; the applications never handle a credential. The backend is
 an OAuth2 **resource server**, the frontend an OAuth2 **client**. Authorisation is centralised on
 `@PreAuthorize` so the permission model can be read off the code, and ArchUnit tests enforce the
-invariants that keep it that way. The four application roles are assigned in the Basetool and held
+invariants that keep it that way. The five application roles are assigned in the Basetool and held
 in `user_roles` with a per-user role-set counter. The backend derives authorities from those roles
 and org-unit memberships. The frontend refreshes its roles from the backend. Keycloak authenticates
 the member and uses a synchronised `Admin` realm role to prompt for OTP (REQ-SEC-088, ADR-0355). The
@@ -526,9 +526,9 @@ removed with the `/v1` routes on 2026-09-28.)*
 
 ## 8.8 Audit
 
-Fifteen audited areas (Bank, Lager, Aufträge, Raffinerie, Mein Inventar, Missionen, Operationen,
+Seventeen audited areas (Bank, Lager, Aufträge, Raffinerie, Mein Inventar, Missionen, Operationen,
 Rollen, Materialbörse, Hangar, Blueprints, Verbundene Anwendungen, Bedarf & Spenden, Ankauf,
-Katalog) log **every** state-mutating activity to an append-only trail. Adding a
+Katalog, Patchwechsel, Ruf) log **every** state-mutating activity to an append-only trail. Adding a
 mutation to an audited area without its audit event is an incomplete change — including the event
 type, the recording call, the viewer's per-area filter, the DE/EN labels and the coverage list. No
 user free text and no personal data in the details payload.
@@ -727,7 +727,7 @@ third-party view is published from `docs/exchange/`.
 
 The backend is cut into domain modules inside its one Gradle module (plan
 [`DOMAIN_MODULARISATION_PLAN.md`](../archive/DOMAIN_MODULARISATION_PLAN.md)); every domain class lies
-in a module package, and the domain map declares 29 modules
+in a module package, and the domain map declares 30 modules
 ([`module-boundaries.md`](../specs/module-boundaries.md)). Five rules hold for every module:
 
 - **One package per domain, with a rank.** A module depends only on lower ranks or on what its

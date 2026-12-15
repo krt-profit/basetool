@@ -18,10 +18,12 @@
  */
 
 /**
- * Regression tests for the filter form „Meine Schiffe" and the admin member hangar share
- * (REQ-HANGAR-002, REQ-HANGAR-011, REQ-FE-001): the search filters a pause after the last
- * keystroke, every other control at once, and the empty state's action clears the form; each swaps
- * the list in place with the address bar kept, never a navigation.
+ * Regression tests for the kernel's list filter form, which „Meine Schiffe", the admin member hangar
+ * and both tabs of the reputation page share (REQ-HANGAR-002, REQ-HANGAR-011, REQ-REP-006,
+ * REQ-REP-007, REQ-FE-001): the search
+ * filters a pause after the last keystroke, every other control at once, and the empty state's
+ * action clears the form; each swaps the list in place with the address bar kept, never a
+ * navigation.
  */
 
 import assert from 'node:assert/strict';
@@ -55,6 +57,22 @@ class FakeInput {
     }
 }
 
+/** A select of the filter form; its value is one of its options' values. */
+class FakeSelect {
+    /**
+     * @param {string} name the control's name
+     * @param {string[]} values the option values in order
+     * @param {string} value the selected value
+     */
+    constructor(name, values, value) {
+        this.type = 'select-one';
+        this.name = name;
+        this.options = values.map((v) => ({ value: v }));
+        this.value = value;
+        this.id = '';
+    }
+}
+
 /** A filter form holding the toolbar's controls, which dispatches the events it is given. */
 class FakeForm {
     /** @param {FakeInput[]} controls the form's controls */
@@ -68,6 +86,7 @@ class FakeForm {
     }
 
     querySelectorAll(selector) {
+        if (selector === 'select') return this.controls.filter((c) => c instanceof FakeSelect);
         const type = /input\[type="(\w+)"\]/.exec(selector);
         return type ? this.controls.filter((c) => c.type === type[1]) : [];
     }
@@ -120,8 +139,8 @@ class FakeListElement {
 }
 
 /**
- * Binds the filter over a fresh admin member hangar toolbar: the search, the kind segment, the
- * hidden-loaner switch and the page size.
+ * Binds the filter over a fresh list toolbar: the search, the kind segment, the hidden-loaner
+ * switch, a select with an „Alle" choice, one without, and the page size.
  *
  * @returns {object} the harness: the recorded swaps, the controls, the form, a click on the list
  *     and the clock
@@ -131,8 +150,10 @@ function load() {
     const kinds = ['', 'SHIP', 'LOANER'].map((value) => new FakeInput('radio', 'kind', value));
     kinds[0].checked = true;
     const hidden = new FakeInput('checkbox', 'hidden', 'true');
+    const faction = new FakeSelect('faction', ['', 'f-1', 'f-2'], '');
+    const sort = new FakeSelect('sort', ['name', 'count'], 'name');
     const size = new FakeInput('hidden', 'size', '50');
-    const form = new FakeForm([search, ...kinds, hidden, size]);
+    const form = new FakeForm([search, ...kinds, hidden, faction, sort, size]);
     const listListeners = [];
     const results = {
         addEventListener(type, fn) {
@@ -157,9 +178,9 @@ function load() {
             timers.delete(id);
         },
     });
-    vm.runInContext(flattenModule('hangar/hangar-list-filter.js', STUBS), context);
+    vm.runInContext(flattenModule('kernel/krt-list-filter.js', STUBS), context);
     vm.runInContext(
-        'bindHangarListFilter',
+        'bindListFilter',
         context,
     )({
         form,
@@ -207,7 +228,7 @@ function load() {
         search.value = term;
         form.fire('input', search);
     }
-    return { ui, form, search, kinds, hidden, advance, click, type };
+    return { ui, form, search, kinds, hidden, faction, sort, advance, click, type };
 }
 
 /**
@@ -246,7 +267,7 @@ test('the search waits for the pause, then swaps the list in place with every fi
     h.advance(PAUSE - 1);
     assert.deepEqual(urls(h.ui), [], 'no swap within the pause');
     h.advance(1);
-    assert.deepEqual(urls(h.ui), [`${LIST}?search=Cutlass&kind=LOANER&size=50`]);
+    assert.deepEqual(urls(h.ui), [`${LIST}?search=Cutlass&kind=LOANER&sort=name&size=50`]);
     assert.equal(h.ui.swaps[0].history, true, 'the address bar keeps the filter');
 });
 
@@ -258,7 +279,7 @@ test('a keystroke within the pause restarts it, so one swap follows the last one
     h.advance(PAUSE - 1);
     assert.deepEqual(urls(h.ui), []);
     h.advance(1);
-    assert.deepEqual(urls(h.ui), [`${LIST}?search=Cutlass&size=50`]);
+    assert.deepEqual(urls(h.ui), [`${LIST}?search=Cutlass&sort=name&size=50`]);
 });
 
 test('another control filters at once and takes the pending search with it', () => {
@@ -267,7 +288,7 @@ test('another control filters at once and takes the pending search with it', () 
     h.kinds[0].checked = false;
     h.kinds[1].checked = true;
     h.form.fire('change', h.kinds[1]);
-    assert.deepEqual(urls(h.ui), [`${LIST}?search=Cutlass&kind=SHIP&size=50`]);
+    assert.deepEqual(urls(h.ui), [`${LIST}?search=Cutlass&kind=SHIP&sort=name&size=50`]);
     h.advance(PAUSE);
     assert.equal(h.ui.swaps.length, 1, 'the pending pause is dropped');
 });
@@ -283,7 +304,7 @@ test('submitting the form filters at once and never navigates', () => {
     h.search.value = 'Polaris';
     const submit = h.form.fire('submit', null);
     assert.equal(submit.defaultPrevented, true);
-    assert.deepEqual(urls(h.ui), [`${LIST}?search=Polaris&size=50`]);
+    assert.deepEqual(urls(h.ui), [`${LIST}?search=Polaris&sort=name&size=50`]);
 });
 
 test("the empty state's action clears every control and swaps its own address in place", () => {
@@ -292,6 +313,8 @@ test("the empty state's action clears every control and swaps its own address in
     h.kinds[0].checked = false;
     h.kinds[2].checked = true;
     h.hidden.checked = true;
+    h.faction.value = 'f-2';
+    h.sort.value = 'count';
     const click = h.click(new FakeListElement('empty-state-action', `${LIST}?size=50`));
     assert.equal(click.defaultPrevented, true, 'the link does not navigate');
     assert.equal(h.search.value, '');
@@ -301,6 +324,8 @@ test("the empty state's action clears every control and swaps its own address in
         'the kind is back on „Alle"',
     );
     assert.equal(h.hidden.checked, false);
+    assert.equal(h.faction.value, '', 'a select with an „Alle" choice is back on it');
+    assert.equal(h.sort.value, 'count', 'a select without one keeps its choice');
     assert.deepEqual(urls(h.ui), [`${LIST}?size=50`]);
 });
 

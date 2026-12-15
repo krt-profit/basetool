@@ -45,6 +45,8 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceExcep
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PayoutPreference;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.SquadronReferenceDto;
 import de.greluc.krt.profit.basetool.frontend.notification.client.NotificationBackendClient;
+import de.greluc.krt.profit.basetool.frontend.reputation.client.ReputationBackendClient;
+import de.greluc.krt.profit.basetool.frontend.reputation.web.ReputationSharingPreferenceReader;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -99,6 +101,7 @@ class ProfileControllerTest {
             new ExchangeBackendClient(backendApiClient),
             new HomeLocationPreferenceReader(identityClient),
             new SalePriceBasisPreferenceReader(new InventoryBackendClient(backendApiClient)),
+            new ReputationSharingPreferenceReader(new ReputationBackendClient(backendApiClient)),
             messageSource);
     ReflectionTestUtils.setField(controller, "issuerUri", "https://kc.example.com/realms/basetool");
   }

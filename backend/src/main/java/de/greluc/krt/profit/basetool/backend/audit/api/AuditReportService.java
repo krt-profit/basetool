@@ -188,6 +188,7 @@ public class AuditReportService {
       case PURCHASING -> PurchasingAuditEventType.PURCHASING_AUDIT_EXPORTED;
       case CATALOGUE -> CatalogueAuditEventType.CATALOGUE_AUDIT_EXPORTED;
       case PATCH_CHANGE -> PatchChangeAuditEventType.PATCH_CHANGE_AUDIT_EXPORTED;
+      case REPUTATION -> ReputationAuditEventType.REPUTATION_AUDIT_EXPORTED;
     };
   }
 

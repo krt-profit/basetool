@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.identity.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.kernel.Permissions;
+import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.kernel.SquadronReferenceDto;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,7 +30,10 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/** Unit tests for {@link UserDtoRedaction#toPeerShape}: what a non-admin sees of another member. */
+/**
+ * Unit tests for {@link UserDtoRedaction}: what a non-admin sees of another member, and what the
+ * caller's own DTO keeps without the Admin role.
+ */
 class UserDtoRedactionTest {
 
   private static final SquadronReferenceDto SQUADRON =
@@ -91,5 +96,29 @@ class UserDtoRedactionTest {
   void usernameStaysWhenNoDisplayNameIsSet() {
     assertThat(UserDtoRedaction.toPeerShape(full("bob", null)).username()).isEqualTo("bob");
     assertThat(UserDtoRedaction.toPeerShape(full("bob", " ")).username()).isEqualTo("bob");
+  }
+
+  @Test
+  void withoutAdminRoleKeepsTheCuratorsCataloguePermission() {
+    User user = new User();
+    user.setRoles(
+        Set.of(
+            role(Roles.ADMIN, "Admin", Permissions.USER_MANAGE, Permissions.CATALOGUE_CORRECT),
+            role(Roles.CATALOGUE_CURATOR, "Catalogue Curator", Permissions.CATALOGUE_CORRECT),
+            role(Roles.KRT_MEMBER, "KRT Member", Permissions.HANGAR_READ)));
+
+    UserDto own = UserDtoRedaction.withoutAdminRole(full("bob", "Bob"), user);
+
+    assertThat(own.roles()).containsExactlyInAnyOrder("Catalogue Curator", "KRT Member");
+    assertThat(own.permissions())
+        .containsExactlyInAnyOrder(Permissions.CATALOGUE_CORRECT, Permissions.HANGAR_READ);
+  }
+
+  private static Role role(String code, String name, String... permissions) {
+    Role role = new Role();
+    role.setCode(code);
+    role.setName(name);
+    role.setPermissions(Set.of(permissions));
+    return role;
   }
 }

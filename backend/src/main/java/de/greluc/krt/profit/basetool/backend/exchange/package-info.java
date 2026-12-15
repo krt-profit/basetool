@@ -41,6 +41,7 @@
       "patchchange::api",
       "platform::api",
       "refinery::api",
+      "reputation::api",
       "scope::api",
       "supply::api"
     })

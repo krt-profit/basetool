@@ -91,7 +91,30 @@ enum P4kSweepTarget {
 
   /** {@code blueprint_category}: no other source lists a blueprint category. */
   BLUEPRINT_CATEGORY(
-      P4kKind.BLUEPRINT_CATEGORY, "BlueprintCategory", "e.className", "e.className", "1 = 0");
+      P4kKind.BLUEPRINT_CATEGORY, "BlueprintCategory", "e.className", "e.className", "1 = 0"),
+
+  /** {@code reputation_standing}: no other source lists a standing. */
+  REPUTATION_STANDING(
+      P4kKind.REPUTATION_STANDING, "ReputationStanding", "e.className", "e.className", "1 = 0"),
+
+  /** {@code reputation_scope}: no other source lists a scope. */
+  REPUTATION_SCOPE(
+      P4kKind.REPUTATION_SCOPE, "ReputationScope", "e.className", "e.className", "1 = 0"),
+
+  /** {@code reputation_context}: no other source lists a context. */
+  REPUTATION_CONTEXT(
+      P4kKind.REPUTATION_CONTEXT, "ReputationContext", "e.className", "e.className", "1 = 0"),
+
+  /** {@code faction_reputation}: no other source lists a faction reputation. */
+  FACTION_REPUTATION(
+      P4kKind.FACTION_REPUTATION, "FactionReputation", "e.className", "e.className", "1 = 0"),
+
+  /** {@code reputation_perk_list}: no other source lists a perk list. */
+  REPUTATION_PERK_LIST(
+      P4kKind.REPUTATION_PERK_LIST, "ReputationPerkList", "e.className", "e.className", "1 = 0"),
+
+  /** {@code game_faction}: no other source lists a faction's behaviour. */
+  GAME_FACTION(P4kKind.GAME_FACTION, "GameFaction", "e.className", "e.className", "1 = 0");
 
   /** The kind. */
   @NotNull private final P4kKind kind;
@@ -126,6 +149,12 @@ enum P4kSweepTarget {
       case SHOP -> SHOP;
       case RESOURCE_GROUP -> RESOURCE_GROUP;
       case BLUEPRINT_CATEGORY -> BLUEPRINT_CATEGORY;
+      case REPUTATION_STANDING -> REPUTATION_STANDING;
+      case REPUTATION_SCOPE -> REPUTATION_SCOPE;
+      case REPUTATION_CONTEXT -> REPUTATION_CONTEXT;
+      case FACTION_REPUTATION -> FACTION_REPUTATION;
+      case REPUTATION_PERK_LIST -> REPUTATION_PERK_LIST;
+      case GAME_FACTION -> GAME_FACTION;
     };
   }
 

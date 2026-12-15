@@ -28,14 +28,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 
 /**
- * Admin-only page {@code /admin/shops} (REQ-P4K-042, REQ-P4K-043): the P4K shops with their UEX
- * terminal links. The page renders an empty shell; its script fills the list through {@link
- * AdminShopsController}.
+ * Catalogue-curator page {@code /admin/shops} (REQ-P4K-042, REQ-P4K-043, REQ-SEC-095): the P4K
+ * shops with their UEX terminal links. The page renders an empty shell; its script fills the list
+ * through {@link AdminShopsController}.
  */
 @Controller
 @UsesLayoutModel
 @RequestMapping("/admin/shops")
-@PreAuthorize("hasRole('" + Roles.ADMIN + "')")
+@PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
 public class AdminShopsPageController {
 
   /**

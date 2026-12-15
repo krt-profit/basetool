@@ -1,9 +1,9 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-03.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-14.
 > **Owner area:** PATCH
 > **Status:** The record, the options, the trigger with the refinery effect, the admin page with
 > its history, the audit area, the `patch` change source and the no-mixing rule are implemented
 > (REQ-PATCH-001…009), the wipe by group and exception with its dependents, preview and audit
-> (REQ-PATCH-010…018), the home-location phase with its gate, lock and in-place relocation
+> (REQ-PATCH-010…018), the reputation reset (REQ-PATCH-019), the home-location phase with its gate, lock and in-place relocation
 > (REQ-PATCH-020…029), the profile setting „Meine Home Location“ as form default
 > (REQ-PATCH-030…033), the currency wipe (REQ-PATCH-040…046) and the exchange resource with the
 > home-location choice through a client and the patch change named in stale pushes
@@ -76,22 +76,24 @@ The patch kind presets the options, and the admin may change each before the tri
 | End running refinery orders | on | on |
 | Currency wipe (Bank reset, aUEC orders) | off | off, offered |
 | Home-location prompt | on | on |
+| Reset faction standings | off | on |
 
 The wipe groups are fixed: consumables, FPS equipment, ship components and vehicle weapons, raw
 materials, refined materials, materials that cannot be refined, other items and in-game ships
 (#3251, REQ-PATCH-010); exceptions keep or wipe single entries beside them (REQ-PATCH-011). The
 record stores every option as triggered (`patch_change_wipe_group`, `patch_change_wipe_exception`
 and the option columns of `patch_change`). The trigger runs the effect of every option: the
-refinery effect (REQ-PATCH-006), the wipe (REQ-PATCH-012, REQ-PATCH-015), the home-location phase
-(REQ-PATCH-020…029) and the currency wipe (REQ-PATCH-040).
+refinery effect (REQ-PATCH-006), the wipe (REQ-PATCH-012, REQ-PATCH-015), the reputation reset
+(REQ-PATCH-019), the home-location phase (REQ-PATCH-020…029) and the currency wipe
+(REQ-PATCH-040).
 
 **Acceptance**
 
 - [x] Each kind's preset matches the table; an option switched off leaves its area untouched and
   is stored as off.
 
-**Enforced by:** `PatchChangeTriggerIntegrationTest` · **Code:** `PatchChangeOptions`,
-`PatchKind`, `WipeGroup`
+**Enforced by:** `PatchChangeTriggerIntegrationTest`, `PatchChangeOptionsTest` · **Code:**
+`PatchChangeOptions`, `PatchKind`, `WipeGroup`
 
 ### REQ-PATCH-003 — The live time selects what every effect touches
 
@@ -265,8 +267,8 @@ The audit domain `PATCH_CHANGE` keeps the patch-change trail (REQ-AUDIT-001):
 
 Each affected area records **one** summary event per trigger in its own trail, with counts and the
 patch change id: the refinery `REFINERY_ORDERS_CANCELED_BY_PATCH` with the number of orders
-cancelled, the wipe's areas as REQ-PATCH-017 lists them and the currency wipe's two events
-(REQ-PATCH-046). Single orders are not audited one by one. No free text and no personal data go
+cancelled, the wipe's areas as REQ-PATCH-017 lists them, the currency wipe's two events
+(REQ-PATCH-046) and the reputation's `REPUTATION_STANDINGS_RESET_BY_PATCH` (REQ-PATCH-019). Single orders are not audited one by one. No free text and no personal data go
 into any details. The area has its own filter and DE/EN labels in the admin viewer.
 
 The existing `basetool_audit_events_total{domain}` counts the area by itself; `AuditDomainSilenceAnomaly`
@@ -475,6 +477,41 @@ rolled-back trigger.
 · **Code:**
 `InventoryPatchWipeService`, `MaterialExchangePatchWipeService`, `SupplyPatchWipeService`,
 `HangarPatchWipeService`, `JobOrderStockWriteEligibility`
+
+### REQ-PATCH-019 — The reputation reset clears the standings stored before the live time
+
+A full wipe resets every faction standing in the game (#3248). When its option is on, the trigger
+deletes every member's stored standing (REQ-REP-002) last written before the live time; a standing
+stored or changed after it is a post-patch fact and stays (ADR-0381). The effect drives the
+`reputation` module through `reputation.api.ReputationPatchReset` (ADR-0380) and takes the rows'
+locks before it deletes them: a member's concurrent write either commits first, lies after the
+live time and stays, or waits for the reset and then meets a missing row (`409`).
+
+- **Counts:** the preview and the record carry the standings cleared
+  (`REPUTATION_STANDINGS_CLEARED`) and the members who held them (`REPUTATION_MEMBERS_AFFECTED`).
+- **Audit:** the reputation trail records **one** `REPUTATION_STANDINGS_RESET_BY_PATCH` per trigger
+  with the option on (REQ-REP-004); the subject is the patch change with its label, the details
+  carry both counts and `patchChange=<id>`. Single standings are not audited one by one.
+- **Live update:** after the commit the backend publishes `standings` into the room
+  `reputation:{member}` of every member who lost a standing and into `reputation-units`, so „Mein
+  Ruf“, an admin's member tab and every unit tab refresh in place. Nothing is published when
+  nothing was cleared or the trigger rolled back.
+- **Exchange:** standings have no exchange resource; the reset writes no exchange change, and the
+  patch-change read (REQ-PATCH-050) leaves the option out, because no client holds standings.
+
+**Acceptance**
+
+- [x] The preview counts without writing; the reset clears only the standings last written before
+  the live time and keeps the later ones.
+- [x] A trigger with the option on records the event once; one with the option off records none.
+- [x] The member rooms of the affected members and the unit room are published after the commit,
+  and none when nothing was cleared.
+
+**Enforced by:** `ReputationPatchResetServiceTest`, `PatchChangeTriggerIntegrationTest`,
+`PatchChangeOptionsTest`, `AdminPatchChangePageControllerMvcTest`,
+`AdminAuditLogPageControllerTest` · **Code:** `ReputationResetEffect`,
+`reputation.api.ReputationPatchReset`, `ReputationPatchResetService`,
+`MemberReputationRepository#lockStoredBeforeOrderById`, `V506`
 
 ### REQ-PATCH-020 — The home-location gate holds a pending member at the next request
 
@@ -883,8 +920,10 @@ go into the details. The admin viewer lists the event under „Patchwechsel“ w
 
 The member's setting (REQ-PATCH-030) is the default location of:
 
-- the **stock booking** („Einbuchen“, `/inventory/input`): a fresh form starts at it, from every
-  entry point; a form re-shown after an error keeps what the member entered, and the merge probe
+- the **stock booking** („Einbuchen“, `/inventory/input`): a fresh form's first entry starts at it,
+  from every entry point, and each added entry starts at the location of the entry before it
+  ([REQ-INV-073](inventory-lager.md#req-inv-073--one-booking-books-several-entries)); a form
+  re-shown after an error keeps what the member entered, and the merge probe
   reads the prefilled location like a chosen one
   ([REQ-INV-026](inventory-lager.md#req-inv-026--write-time-stock-merge-for-piece-auto-and-scu-per-action-opt-in));
 - the **refinery store** (the „Einlagern“ dialog of a refinery order): every item starts at it,

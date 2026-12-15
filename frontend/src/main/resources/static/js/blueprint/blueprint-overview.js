@@ -79,7 +79,7 @@ function ownersUrl(productKey) {
 function ownerChip(owner) {
     const chip = el('span', 'chip bpo-chip', owner.ownerName);
     if (owner.orgUnitMember === false) {
-        chip.classList.add('bpo-chip--external');
+        chip.classList.add('chip--external');
         const tip = i18n().notMemberHint;
         if (tip) {
             chip.title = tip;
@@ -144,7 +144,7 @@ function renderChips(cell, owners) {
         String(rest.length),
     );
     const toggle = /** @type {HTMLButtonElement} */ (
-        el('button', 'chip chip--primary bpo-more', moreLabel)
+        el('button', 'chip chip--primary chip-more', moreLabel)
     );
     toggle.type = 'button';
     toggle.setAttribute('aria-expanded', 'false');

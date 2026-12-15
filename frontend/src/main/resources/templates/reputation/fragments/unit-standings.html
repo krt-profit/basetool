@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+<section th:fragment="panel" class="list-panel" data-testid="reputation-unit-panel">
+    <form id="reputation-unit-filter-form" class="no-track" role="search" method="get" th:action="${unitReputationListUrl}">
+        <div class="toolbar">
+            <th:block th:replace="~{kernel/fragments/components :: toolbarSearch('reputation-unit-search', 'search', ${search}, 'reputation.unit.filter.placeholder')}"></th:block>
+            <th:block th:replace="~{kernel/fragments/components :: filterPopover(panelId='reputation-unit-filter-panel', panelName='reputation-unit',
+                testid='reputation-unit-filter-toggle', body=~{::reputation-unit-filter-body})}">
+                <th:block th:ref="reputation-unit-filter-body">
+                    <div class="form-group">
+                        <label for="reputation-unit-faction" class="form-label" th:text="#{reputation.column.faction}">Fraktion</label>
+                        <select id="reputation-unit-faction" class="reputation-filter-select" name="faction" data-testid="reputation-unit-faction">
+                            <option value="" th:text="#{filter.all}">Alle</option>
+                            <option th:each="option : ${unitReputation.factions()}" th:value="${option.id()}"
+                                    th:selected="${factionFilter == option.id().toString()}" th:text="${option.name()}">Crusader Security</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="reputation-unit-scope" class="form-label" th:text="#{reputation.unit.filter.scope}">Bereich</label>
+                        <select id="reputation-unit-scope" class="reputation-filter-select" name="scope" data-testid="reputation-unit-scope">
+                            <option value="" th:text="#{filter.all}">Alle</option>
+                            <option th:each="option : ${unitReputation.scopes()}" th:value="${option.id()}"
+                                    th:selected="${scopeFilter == option.id().toString()}" th:text="${option.name()}">Security</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="reputation-unit-min" class="form-label" th:text="#{reputation.unit.filter.min}">Mindeststufe</label>
+                        <select id="reputation-unit-min" class="reputation-filter-select" name="min" data-testid="reputation-unit-min"
+                                aria-describedby="reputation-unit-min-hint" th:disabled="${scopeFilter == ''}"
+                                th:data-ladder-for="${scopeFilter}">
+                            <option value="" th:text="#{filter.all}">Alle</option>
+                            <option th:each="option : ${minLadder}" th:value="${option.id()}"
+                                    th:selected="${minFilter == option.id().toString()}" th:text="${option.name()}">Trusted</option>
+                        </select>
+                        <p id="reputation-unit-min-hint" class="form-hint" th:hidden="${scopeFilter != ''}"
+                           th:text="#{reputation.unit.filter.min.hint}">W&auml;hle zuerst einen Bereich.</p>
+                    </div>
+                    <template th:each="scope : ${unitReputation.scopes()}" th:attr="data-ladder-for=${scope.id()}"
+                        ><option th:each="step : ${scope.ladder()}" th:value="${step.id()}" th:text="${step.name()}">Neutral</option></template>
+                </th:block>
+            </th:block>
+        </div>
+        <th:block th:replace="~{kernel/fragments/components :: filterChips('reputation-unit-filter-form')}"></th:block>
+    </form>
+
+    <div th:if="${isAllSquadronsMode}" class="alert alert-info" data-testid="reputation-unit-all-units"
+         th:text="#{reputation.unit.allUnitsNotice}">Die Liste umfasst alle Org-Einheiten. W&auml;hle eine Org-Einheit im Switcher, um nur deren Mitglieder zu sehen.</div>
+    <div th:replace="~{kernel/fragments/components :: allMyOrgUnitsNotice}"></div>
+
+    <div id="reputation-unit-results" class="card card--flush" data-testid="reputation-unit-results"
+         th:data-live-sync-topic="${unitReputationLiveSyncTopic}"
+         th:data-list-url="${unitReputationListUrl}"
+         th:attr="data-load-error=#{reputation.error.refresh},data-less=#{reputation.unit.holders.less}">
+        <th:block th:replace="~{reputation/fragments/unit-standings :: results}"></th:block>
+    </div>
+</section>
+
+<th:block th:fragment="results">
+    <div hidden id="reputation-unit-stats" data-testid="reputation-unit-stats"
+         th:data-list-total="${#lists.size(unitReputation.rows())}"></div>
+
+    <div th:if="${error != null}" class="alert alert-danger" role="alert" data-testid="reputation-unit-load-error"
+         th:text="#{${error}}">Der Ruf der Org-Einheit konnte nicht geladen werden.</div>
+
+    <div class="table-responsive" th:if="${!#lists.isEmpty(unitReputation.rows())}">
+        <table class="data-table data-table--stack reputation-unit-table" data-testid="reputation-unit-table">
+            <thead>
+                <tr>
+                    <th th:text="#{reputation.column.faction}">Fraktion</th>
+                    <th th:text="#{reputation.column.standing}">Rufstufe</th>
+                    <th class="num reputation-cell-count" th:text="#{reputation.unit.column.count}">Anzahl</th>
+                    <th th:text="#{reputation.unit.column.holders}">Mitglieder</th>
+                </tr>
+            </thead>
+            <tbody>
+                <th:block th:each="row, iter : ${unitReputation.rows()}">
+                <tr data-testid="reputation-unit-row"
+                    th:attr="data-faction-id=${row.factionId()},data-scope-id=${row.scopeId()},data-standing-id=${row.standingId()}">
+                    <td>
+                        <span class="cell-title" th:text="${row.faction()}">Crusader Security</span>
+                        <span class="cell-sub" th:text="${row.scope()}">Security</span>
+                    </td>
+                    <td th:attr="data-label=#{reputation.column.standing}" th:text="${row.standing()}">Trusted</td>
+                    <td class="num reputation-cell-count" th:attr="data-label=#{reputation.unit.column.count}">
+                        <span class="reputation-count" data-testid="reputation-unit-count-cell" th:text="${#lists.size(row.holders())}">3</span>
+                    </td>
+                    <td class="reputation-cell-holders cell-block" th:attr="data-label=#{reputation.unit.column.holders}">
+                        <div class="chip-line" data-testid="reputation-unit-holders">
+                            <th:block th:each="holder : ${row.shownHolders()}"><th:block th:replace="~{reputation/fragments/unit-standings :: holderChip(${holder})}"></th:block></th:block>
+                            <button th:unless="${#lists.isEmpty(row.moreHolders())}" type="button"
+                                    class="chip chip--primary chip-more" data-testid="reputation-unit-more" aria-expanded="false"
+                                    th:attr="aria-controls=${'reputation-unit-more-' + iter.index},data-more=#{reputation.unit.holders.more(${#lists.size(row.moreHolders())})}"
+                                    th:text="#{reputation.unit.holders.more(${#lists.size(row.moreHolders())})}">+ 2 weitere</button>
+                        </div>
+                    </td>
+                </tr>
+                <tr th:unless="${#lists.isEmpty(row.moreHolders())}" class="reputation-more-row" hidden
+                    th:id="${'reputation-unit-more-' + iter.index}" data-testid="reputation-unit-more-row">
+                    <td colspan="4">
+                        <div class="chip-line">
+                            <th:block th:each="holder : ${row.moreHolders()}"><th:block th:replace="~{reputation/fragments/unit-standings :: holderChip(${holder})}"></th:block></th:block>
+                        </div>
+                    </td>
+                </tr>
+                </th:block>
+            </tbody>
+        </table>
+    </div>
+
+    <th:block th:if="${#lists.isEmpty(unitReputation.rows()) and error == null and !unitReputation.narrowed()}">
+        <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='reputation.unit.empty', textKey='reputation.unit.empty.text')}"></th:block>
+    </th:block>
+    <th:block th:if="${#lists.isEmpty(unitReputation.rows()) and error == null and unitReputation.narrowed()}">
+        <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='reputation.filter.noResults', textKey='reputation.unit.filter.noResults.text',
+            actionHref=${unitReputationListUrl}, actionKey='reputation.filter.clear')}"></th:block>
+    </th:block>
+</th:block>
+<span th:fragment="holderChip(holder)" class="chip"
+      th:classappend="${holder.unitMember()} ? '' : 'chip--external'"
+      th:title="${holder.unitMember()} ? null : #{reputation.unit.holder.notMember.hint}"><th:block th:text="${holder.name()}">Ada</th:block><span
+        th:unless="${holder.unitMember()}" class="visually-hidden" th:text="| (#{reputation.unit.holder.notMember})|"> (kein Einheitsmitglied)</span></span>
+</body>
+</html>

@@ -302,7 +302,26 @@ public final class HandleErasureCoverage {
               "Account deletion clears the author of the material alias."),
           byHand(
               "material_external_alias.note",
-              "Catalogue provenance notes can outlive the account that wrote them."));
+              "Catalogue provenance notes can outlive the account that wrote them."),
+          byHand(
+              "p4k_correction.reason_de",
+              "A curator's reason for correcting a P4K value, kept as evidence beside the"
+                  + " corrected catalogue after the curator leaves (REQ-P4K-091)."),
+          byHand("p4k_correction.reason_en", "See p4k_correction.reason_de."),
+          byHand("p4k_correction.evidence_url", "See p4k_correction.reason_de."),
+          byHand(
+              "p4k_correction_reason_history.reason_de",
+              "An earlier reason of a P4K correction, kept with the correction (REQ-P4K-093)."),
+          byHand(
+              "p4k_correction_reason_history.reason_en",
+              "See p4k_correction_reason_history.reason_de."),
+          byHand(
+              "p4k_correction_reason_history.evidence_url",
+              "See p4k_correction_reason_history.reason_de."),
+          byHand(
+              "p4k_scmdb_disable.reason",
+              "A curator's reason for disabling an scmdb correction, kept beside the disable"
+                  + " (REQ-P4K-099)."));
 
   /**
    * The disposition of one column.

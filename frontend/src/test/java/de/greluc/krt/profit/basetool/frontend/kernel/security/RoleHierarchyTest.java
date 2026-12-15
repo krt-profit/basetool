@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.frontend.kernel.security;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.observability.RequestLoggingFilter;
@@ -73,6 +74,18 @@ class RoleHierarchyTest {
     assertTrue(
         reachable.stream().noneMatch(a -> a.getAuthority().equals("ROLE_LOGISTICIAN")),
         "ROLE_OFFICER must carry no hierarchy edge. Reachable: " + reachable);
+  }
+
+  /** The catalogue curator carries no hierarchy edge: it reaches only itself (REQ-SEC-095). */
+  @Test
+  void catalogueCuratorReachesOnlyItself() {
+    Collection<? extends GrantedAuthority> reachable =
+        roleHierarchy.getReachableGrantedAuthorities(
+            List.of(new SimpleGrantedAuthority(Roles.authority(Roles.CATALOGUE_CURATOR))));
+    assertEquals(
+        List.of(Roles.authority(Roles.CATALOGUE_CURATOR)),
+        reachable.stream().map(GrantedAuthority::getAuthority).toList(),
+        "ROLE_CATALOGUE_CURATOR must carry no hierarchy edge. Reachable: " + reachable);
   }
 
   @Test

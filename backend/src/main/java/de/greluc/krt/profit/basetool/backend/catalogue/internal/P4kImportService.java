@@ -23,6 +23,9 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionOverlay;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRunSettlement;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.scmdb.ScmdbCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
@@ -58,9 +61,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The P4K import of the reduced Basetool catalogue (REQ-P4K-003…010, ADR-0335, ADR-0446): it reads
- * a stored upload, hands it to the reconcilers ({@link P4kReconcilers}), sweeps the complete kinds
- * and, on APPLY, records the run, its counts per kind, its change report and its {@code CATALOGUE}
- * audit event (REQ-P4K-046).
+ * a stored upload, applies the live corrections ({@link P4kCorrectionOverlay}, REQ-P4K-092), hands
+ * the result to the reconcilers ({@link P4kReconcilers}), sweeps the complete kinds and, on APPLY,
+ * records the run, its counts per kind, its change report and its {@code CATALOGUE} audit event
+ * (REQ-P4K-046).
  *
  * <ul>
  *   <li>{@link #previewImport(byte[])} computes everything and writes nothing.
@@ -75,6 +79,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class P4kImportService {
 
   private final P4kCatalogueFormatReader reader;
+  private final P4kCorrectionOverlay correctionOverlay;
+  private final P4kCorrectionRunSettlement correctionSettlement;
+  private final ScmdbCorrections scmdbCorrections;
   private final P4kImportProperties properties;
   private final P4kReconcilers reconcilers;
   private final P4kSweeper sweeper;
@@ -126,12 +133,15 @@ public class P4kImportService {
    */
   @NotNull
   public P4kPreview previewImport(byte @NotNull [] payload) {
-    P4kCatalogue catalogue = read(payload);
-    P4kBuild build = requireBuild(catalogue.head());
+    P4kCatalogue raw = read(payload);
+    P4kBuild build = requireBuild(raw.head());
     refuseOlderBuild(build);
+    P4kCorrectionOverlay.Result corrections = correctionOverlay.overlay(raw);
+    P4kCatalogue catalogue = corrections.catalogue();
     P4kImportContext context =
         P4kImportContext.forPreview(
             catalogue, Instant.now(), reviewCaseRepository.findAdminClosedKeys());
+    corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
     sweepAndFollow(catalogue, context, reconciled, false);
     return new P4kPreview(
@@ -140,13 +150,15 @@ public class P4kImportService {
   }
 
   /**
-   * Applies an import in one transaction: refuses an older Build, records the run, reconciles every
-   * kind, stamps the matched rows with the run, sweeps the complete kinds, moves the personal
-   * blueprints onto the produced-item GUIDs (REQ-P4K-029) and stores the change report. A GUID that
-   * arrives on or leaves a ship type the loaner matrix marks moves its concept mark: the APPLY
-   * notes every such type as pending and takes no loaner-grants lock for it, and {@link
-   * P4kLoanerSettlement} settles them and the members' loaners after the commit (REQ-HANGAR-036).
-   * An APPLY that wrote an item tells the open admin items pages after the commit (REQ-P4K-048).
+   * Applies an import in one transaction: refuses an older Build, brings the scmdb corrections in
+   * line with the list in force (REQ-P4K-098) and applies the live corrections (REQ-P4K-092),
+   * records the run, reconciles every kind, stamps the matched rows with the run, sweeps the
+   * complete kinds, moves the personal blueprints onto the produced-item GUIDs (REQ-P4K-029) and
+   * stores the change report. A GUID that arrives on or leaves a ship type the loaner matrix marks
+   * moves its concept mark: the APPLY notes every such type as pending and takes no loaner-grants
+   * lock for it, and {@link P4kLoanerSettlement} settles them and the members' loaners after the
+   * commit (REQ-HANGAR-036). An APPLY that wrote an item tells the open admin items pages after the
+   * commit (REQ-P4K-048).
    *
    * @param payload the stored upload
    * @param request the job, the uploader and the admin's choices
@@ -158,9 +170,13 @@ public class P4kImportService {
   @NotNull
   public P4kImportResultDto applyImport(
       byte @NotNull [] payload, @NotNull P4kApplyRequest request) {
-    P4kCatalogue catalogue = read(payload);
-    P4kBuild build = requireBuild(catalogue.head());
+    P4kCatalogue raw = read(payload);
+    P4kBuild build = requireBuild(raw.head());
     long changeNumber = refuseOlderBuild(build);
+    List<P4kCorrectionOverlay.ReportRow> scmdbFindings = scmdbCorrections.follow(raw);
+    P4kCorrectionOverlay.Result corrections =
+        correctionOverlay.overlay(raw).withFindings(scmdbFindings);
+    P4kCatalogue catalogue = corrections.catalogue();
     final P4kConceptMarks.MarkHolders guids = conceptMarks.holders();
     Instant now = Instant.now();
     P4kImportRun run =
@@ -175,11 +191,13 @@ public class P4kImportService {
             run.getId(),
             request.createItemsAndShips(),
             reviewCaseRepository.findAdminClosedKeys());
+    corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
-    List<P4kKind> overridden =
+    final List<P4kKind> overridden =
         sweepAndFollow(catalogue, context, reconciled, request.overrideMassGuard());
     run.setKinds(kinds(catalogue.head(), context.getReport()));
     recorder.record(run.getId(), context.getReport());
+    correctionSettlement.settle(corrections, run.getId(), context.getNow());
     P4kImportResultDto result = result(catalogue, build, context, reconciled.ingredientsResolved());
     overridden.forEach(kind -> auditOverride(run, context.getReport().sweepResult(kind)));
     syncReportService.logP4kRunSummary(run.getId(), summary(result, context.getReport()));
@@ -253,6 +271,23 @@ public class P4kImportService {
                   return null;
                 }),
         context);
+  }
+
+  /**
+   * Reads the P4 change number of a stored upload's Build from its head alone.
+   *
+   * @param payload the stored upload, compressed
+   * @return the change number, {@code null} when the head is unreadable or names no Build
+   */
+  @Nullable
+  public Long buildChangeNumber(byte @NotNull [] payload) {
+    try {
+      P4kCatalogueHead head = read(payload, reader::readHead);
+      P4kBuild build = head == null ? null : head.build();
+      return build == null ? null : P4kChangeNumber.parse(build.changeNumber());
+    } catch (BadRequestException _) {
+      return null;
+    }
   }
 
   /**
@@ -441,6 +476,13 @@ public class P4kImportService {
         report.counts(P4kKind.RESOURCE_GROUP, completeness(head, P4kKind.RESOURCE_GROUP)),
         report.counts(P4kKind.BLUEPRINT_CATEGORY, completeness(head, P4kKind.BLUEPRINT_CATEGORY)),
         report.counts(P4kKind.SHIP_PLEDGE, completeness(head, P4kKind.SHIP_PLEDGE)),
+        report.counts(P4kKind.REPUTATION_STANDING, completeness(head, P4kKind.REPUTATION_STANDING)),
+        report.counts(P4kKind.REPUTATION_SCOPE, completeness(head, P4kKind.REPUTATION_SCOPE)),
+        report.counts(P4kKind.REPUTATION_CONTEXT, completeness(head, P4kKind.REPUTATION_CONTEXT)),
+        report.counts(P4kKind.FACTION_REPUTATION, completeness(head, P4kKind.FACTION_REPUTATION)),
+        report.counts(
+            P4kKind.REPUTATION_PERK_LIST, completeness(head, P4kKind.REPUTATION_PERK_LIST)),
+        report.counts(P4kKind.GAME_FACTION, completeness(head, P4kKind.GAME_FACTION)),
         ingredientsResolved,
         context.getRunId(),
         Arrays.stream(P4kKind.values()).map(report::sweepResult).toList(),
@@ -498,7 +540,15 @@ public class P4kImportService {
                 "shops" + counts(Objects.requireNonNull(result.shops())),
                 "resourceGroups" + counts(result.resourceGroups()),
                 "blueprintCategories"
-                    + counts(Objects.requireNonNull(result.blueprintCategories())))
+                    + counts(Objects.requireNonNull(result.blueprintCategories())),
+                "reputationStandings"
+                    + counts(Objects.requireNonNull(result.reputationStandings())),
+                "reputationScopes" + counts(Objects.requireNonNull(result.reputationScopes())),
+                "reputationContexts" + counts(Objects.requireNonNull(result.reputationContexts())),
+                "factionReputations" + counts(Objects.requireNonNull(result.factionReputations())),
+                "reputationPerkLists"
+                    + counts(Objects.requireNonNull(result.reputationPerkLists())),
+                "gameFactions" + counts(Objects.requireNonNull(result.gameFactions())))
             .collect(Collectors.joining(" ", "P4K catalogue import — ", ""))
         + "; ingredientsResolved="
         + result.ingredientsResolved()
@@ -534,6 +584,12 @@ public class P4kImportService {
         .with("shops", counts(Objects.requireNonNull(result.shops())))
         .with("resourceGroups", counts(result.resourceGroups()))
         .with("blueprintCategories", counts(Objects.requireNonNull(result.blueprintCategories())))
+        .with("reputationStandings", counts(Objects.requireNonNull(result.reputationStandings())))
+        .with("reputationScopes", counts(Objects.requireNonNull(result.reputationScopes())))
+        .with("reputationContexts", counts(Objects.requireNonNull(result.reputationContexts())))
+        .with("factionReputations", counts(Objects.requireNonNull(result.factionReputations())))
+        .with("reputationPerkLists", counts(Objects.requireNonNull(result.reputationPerkLists())))
+        .with("gameFactions", counts(Objects.requireNonNull(result.gameFactions())))
         .with("ingredientsResolved", result.ingredientsResolved());
   }
 

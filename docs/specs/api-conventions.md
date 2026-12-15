@@ -504,11 +504,11 @@ own.
 - **One tag per domain.** `OpenApiDomainConfig.domainTagCustomizer` (an `OperationCustomizer`)
   replaces every operation's tags with exactly one, its controller's domain, and mirrors it as
   `x-domain`; the document's `tags` list holds those domains and nothing else, and springdoc's
-  class-name tags are off (`springdoc.auto-tag-classes: false`). The domains are 22 (`admin-system`,
+  class-name tags are off (`springdoc.auto-tag-classes: false`). The domains are 24 (`admin-system`,
   `audit`, `bank`, `blueprint`, `catalogue`, `dashboard`, `exchange`, `hangar`, `identity`,
   `inventory`, `joborder`, `leadership`, `materialexchange`, `mission`, `navigation`,
-  `notification`, `operation`, `orgunit`, `personalinventory`, `purchasing`, `refinery`,
-  `supply`). The controller-to-domain table is explicit in main
+  `notification`, `operation`, `orgunit`, `patchchange`, `personalinventory`, `purchasing`,
+  `refinery`, `reputation`, `supply`). The controller-to-domain table is explicit in main
   code, `platform/internal/ApiDomains`: the backend domain map of plan guard G-09
   (`backend/src/test/resources/architecture/domain-map.txt`, REQ-MOD-001) lives in test scope, where
   the running application cannot read it, and these 22 domains are not the map's 28 modules.

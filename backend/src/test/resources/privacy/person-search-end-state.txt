@@ -18,6 +18,13 @@ BANK|bank_transaction|counterparty_handle|BANK|Vor ZzzMentionZzz nach
 BANK|bank_transaction|justification|BANK|Vor ZzzMentionZzz nach
 BANK|bank_transaction|note|BANK|Vor ZzzMentionZzz nach
 BANK|bank_transaction|staff_note|BANK|Vor ZzzMentionZzz nach
+CATALOGUE_CORRECTION|p4k_correction_reason_history|evidence_url|null|Vor ZzzMentionZzz nach
+CATALOGUE_CORRECTION|p4k_correction_reason_history|reason_de|null|Vor ZzzMentionZzz nach
+CATALOGUE_CORRECTION|p4k_correction_reason_history|reason_en|null|Vor ZzzMentionZzz nach
+CATALOGUE_CORRECTION|p4k_correction|evidence_url|null|Vor ZzzMentionZzz nach
+CATALOGUE_CORRECTION|p4k_correction|reason_de|null|Vor ZzzMentionZzz nach
+CATALOGUE_CORRECTION|p4k_correction|reason_en|null|Vor ZzzMentionZzz nach
+CATALOGUE_CORRECTION|p4k_scmdb_disable|reason|null|Vor ZzzMentionZzz nach
 CONNECTED_APPS|exchange_installation|label|null|Vor ZzzMentionZzz nach
 CONNECTED_APPS|exchange_journal|after_state|null|Vor ZzzMentionZzz nach
 CONNECTED_APPS|exchange_journal|before_state|null|Vor ZzzMentionZzz nach

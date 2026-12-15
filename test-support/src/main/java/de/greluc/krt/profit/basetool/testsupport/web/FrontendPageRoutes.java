@@ -84,6 +84,8 @@ public final class FrontendPageRoutes {
           "/blueprint-overview",
           "/personal-inventory",
           "/personal-inventory/blueprints",
+          "/reputation",
+          "/reputation/unit",
           "/notifications",
           "/sc-links",
           "/profile",
@@ -165,6 +167,7 @@ public final class FrontendPageRoutes {
           "/admin/p4k-import/review-workspace",
           "/admin/p4k-import/resource-groups",
           "/admin/p4k-import/materials",
+          "/admin/p4k-import/scmdb",
           "/admin/starmap/objects",
           "/admin/starmap/storage-proposals",
           "/admin/items/list",
@@ -262,7 +265,8 @@ public final class FrontendPageRoutes {
           "/sc-links",
           "/notifications",
           "/personal-inventory",
-          "/personal-inventory/blueprints");
+          "/personal-inventory/blueprints",
+          "/reputation");
 
   /**
    * The ADMIN-gated routes {@code AdminPagesSmokeE2eTest} loads; a curated subset of {@link #PAGES}

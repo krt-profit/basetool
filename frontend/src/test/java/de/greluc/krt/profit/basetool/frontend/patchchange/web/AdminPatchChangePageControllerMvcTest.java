@@ -91,9 +91,9 @@ class AdminPatchChangePageControllerMvcTest {
           UUID.fromString("10c4710c-0000-4000-8000-000000000002"), "Levski", "Nyx");
 
   private static final PatchChangeOptions REBUILD =
-      new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true);
+      new PatchChangeOptions(Set.of(WipeGroup.CONSUMABLES), true, false, true, false);
   private static final PatchChangeOptions FULL_WIPE =
-      new PatchChangeOptions(EnumSet.allOf(WipeGroup.class), true, false, true);
+      new PatchChangeOptions(EnumSet.allOf(WipeGroup.class), true, false, true, true);
 
   @Autowired private WebApplicationContext context;
 
@@ -173,6 +173,7 @@ class AdminPatchChangePageControllerMvcTest {
                         WipeExceptionTarget.MATERIAL, MATERIAL, WipeExceptionMode.KEEP)),
                 true,
                 true,
+                true,
                 true),
             List.of(
                 new WipeExceptionDto(
@@ -238,6 +239,12 @@ class AdminPatchChangePageControllerMvcTest {
         .containsPattern("name=\"wipeGroup\" value=\"FPS_EQUIPMENT\"(?![^>]*checked)[^>]*>")
         .containsPattern("name=\"cancelRefineryOrders\"[^>]*checked")
         .containsPattern("name=\"currencyWipe\"(?![^>]*checked)[^>]*>")
+        .containsPattern("name=\"resetReputation\"(?![^>]*checked)[^>]*>")
+        .containsPattern("value=\"REBUILD\"[^>]*data-reset-reputation=\"false\"")
+        .containsPattern("value=\"FULL_WIPE\"[^>]*data-reset-reputation=\"true\"")
+        .contains("Fraktionsruf zurücksetzen (vor der Live-Zeit gespeichert)")
+        .contains("data-count-kind=\"REPUTATION_STANDINGS_CLEARED\"")
+        .contains("Rufstufen gelöscht")
         .contains("id=\"pc-label\"")
         .contains("value=\"4.5\"")
         .contains("data-confirm-token=\"4.5\"")
@@ -315,6 +322,7 @@ class AdminPatchChangePageControllerMvcTest {
         .contains("Raffinerieaufträge storniert: 1.284")
         .contains(">Verbrauchsgüter<")
         .contains("Währungs-Wipe")
+        .contains("Ruf zurückgesetzt")
         .contains("Quantanium: behalten")
         .contains("data-pc-correct")
         .contains("Bezeichnung korrigieren")

@@ -64,6 +64,11 @@
                         <th:block th:replace="~{kernel/fragments/nav-entries :: link(${entry}, null, #{${item.group().labelKey()}}, ${item.group().icon()}, false)}" />
                     </th:block>
                 </th:block>
+                <th:block th:with="item=${navigation.personal()}">
+                    <th:block th:each="entry : ${item.palettePages()}">
+                        <th:block th:replace="~{kernel/fragments/nav-entries :: link(${entry}, null, #{${item.group().labelKey()}}, ${item.group().icon()}, false)}" />
+                    </th:block>
+                </th:block>
                 <th:block th:each="item : ${navigation.admin()}">
                     <th:block th:each="entry : ${item.palettePages()}">
                         <th:block th:replace="~{kernel/fragments/nav-entries :: link(${entry}, null, |#{nav.admin.crumb} · #{${item.group().labelKey()}}|, ${item.group().icon()}, false)}" />

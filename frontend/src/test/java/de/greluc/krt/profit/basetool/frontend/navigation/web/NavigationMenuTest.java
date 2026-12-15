@@ -337,6 +337,19 @@ class NavigationMenuTest {
     assertThat(menu.pageTabs("admin.terms", "/admin/terms")).isEmpty();
   }
 
+  /** A catalogue curator gets the catalogue upkeep links and no other admin link (REQ-SEC-095). */
+  @Test
+  void aCatalogueCuratorGetsOnlyTheCatalogueUpkeepLinks() {
+    NavigationMenu menu = resolve(Set.of("KRT_MEMBER", "CATALOGUE_CURATOR"), Set.of());
+
+    assertThat(menu.adminTop().links()).isEmpty();
+    assertThat(menu.admin().stream().flatMap(group -> group.links().stream()))
+        .extracting(NavigationEntry::key)
+        .containsExactly(
+            "admin.locations", "admin.shipdata", "admin.materials", "admin.dataimports");
+    assertThat(menu.pageTabs("admin.terms", "/admin/terms")).isEmpty();
+  }
+
   /** The language action offers only the language the page is not shown in. */
   @Test
   void offersOnlyTheOtherLanguage() {
@@ -375,6 +388,19 @@ class NavigationMenuTest {
         .extracting(NavigationEntry::key)
         .doesNotContain("operations.list");
     assertThat(menu.palettePages()).extracting(NavigationEntry::key).contains("hangar.catalog");
+  }
+
+  /** A quick-access-only personal view is indexed between the member and the admin pages. */
+  @Test
+  void aPersonalQuickAccessViewIsIndexed() {
+    NavigationMenu menu = resolve(Set.of("ADMIN", "KRT_MEMBER"), Set.of());
+
+    List<String> pages = menu.palettePages().stream().map(NavigationEntry::key).toList();
+
+    assertThat(pages).contains("hangar.unit", "personal.reputation.unit", "admin.uex");
+    assertThat(pages.indexOf("personal.reputation.unit"))
+        .isGreaterThan(pages.indexOf("hangar.unit"))
+        .isLessThan(pages.indexOf("admin.uex"));
   }
 
   /** A hidden page still resolves as the current entry, so its star can show it again. */
