@@ -883,8 +883,10 @@ go into the details. The admin viewer lists the event under „Patchwechsel“ w
 
 The member's setting (REQ-PATCH-030) is the default location of:
 
-- the **stock booking** („Einbuchen“, `/inventory/input`): a fresh form starts at it, from every
-  entry point; a form re-shown after an error keeps what the member entered, and the merge probe
+- the **stock booking** („Einbuchen“, `/inventory/input`): a fresh form's first entry starts at it,
+  from every entry point, and each added entry starts at the location of the entry before it
+  ([REQ-INV-073](inventory-lager.md#req-inv-073--one-booking-books-several-entries)); a form
+  re-shown after an error keeps what the member entered, and the merge probe
   reads the prefilled location like a chosen one
   ([REQ-INV-026](inventory-lager.md#req-inv-026--write-time-stock-merge-for-piece-auto-and-scu-per-action-opt-in));
 - the **refinery store** (the „Einlagern“ dialog of a refinery order): every item starts at it,

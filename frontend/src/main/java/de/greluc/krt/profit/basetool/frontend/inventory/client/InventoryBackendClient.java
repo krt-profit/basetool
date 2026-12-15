@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.frontend.inventory.model.BulkStolenMarkRequ
 import de.greluc.krt.profit.basetool.frontend.inventory.model.BulkStolenMarkResultDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.GroupedInventoryDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryAllocationWriteDto;
+import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemBatchCreateDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemBookOutDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemCreateDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemDto;
@@ -571,6 +572,16 @@ public class InventoryBackendClient {
   @Nullable
   public InventoryItemDto create(@NotNull InventoryItemCreateDto request) {
     return backendApiClient.post("/api/v1/inventory", request, InventoryItemDto.class);
+  }
+
+  /**
+   * Books several Lager rows in at once, all of them or none (REQ-INV-073); the stored rows are not
+   * read back.
+   *
+   * @param request the entries in the order the member entered them
+   */
+  public void createBatch(@NotNull InventoryItemBatchCreateDto request) {
+    backendApiClient.post("/api/v1/inventory/batch", request, Void.class);
   }
 
   /**

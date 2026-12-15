@@ -35,9 +35,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableMaterials;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.inventory.api.BookInRule;
+import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryBatchEntryException;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryItemDto;
 import de.greluc.krt.profit.basetool.backend.inventory.api.InventoryProperties;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockCommands;
+import de.greluc.krt.profit.basetool.backend.kernel.AppException;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -50,9 +52,11 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.scope.api.OrgUnitStampingService;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -339,6 +343,67 @@ public class InventoryItemService {
   @Transactional
   public InventoryItemDto createInventoryItem(
       @NotNull InventoryItemCreateDto dto, UUID currentUserId) {
+    return inventoryItemMapper.toDto(write(assembleBookIn(dto, currentUserId)));
+  }
+
+  /**
+   * Books several entries in one transaction (REQ-INV-073), each exactly as {@link
+   * #createInventoryItem} books a single one; a refused entry rolls the whole booking back.
+   *
+   * <p>Every entry is checked and resolved first, then the destinations of all of them are locked
+   * in one plan before the first is written.
+   *
+   * @param batch the entries in the order the member entered them
+   * @param currentUserId the authenticated caller
+   * @return the entries that hold the stock afterwards, merged or new, in the order of the batch
+   * @throws InventoryBatchEntryException naming the first refused entry and carrying its refusal
+   */
+  @Transactional
+  public List<InventoryItemDto> createInventoryItems(
+      @NotNull InventoryItemBatchCreateDto batch, UUID currentUserId) {
+    List<InventoryItemCreateDto> entries = batch.items();
+    List<PendingBookIn> pending = new ArrayList<>(entries.size());
+    for (int index = 0; index < entries.size(); index++) {
+      InventoryItemCreateDto entry = entries.get(index);
+      pending.add(onEntry(index, () -> assembleBookIn(entry, currentUserId)));
+    }
+    orderWrites.prepareWrites(
+        List.of(), pending.stream().map(PendingBookIn::scope).toList(), List.of());
+    List<InventoryItemDto> created = new ArrayList<>(pending.size());
+    for (int index = 0; index < pending.size(); index++) {
+      PendingBookIn entry = pending.get(index);
+      created.add(onEntry(index, () -> inventoryItemMapper.toDto(write(entry))));
+    }
+    return created;
+  }
+
+  /**
+   * Runs one step of a batch entry and names the entry in its refusal.
+   *
+   * @param index the zero-based position of the entry in the batch
+   * @param step the step
+   * @param <T> the result of the step
+   * @return the result of the step
+   * @throws InventoryBatchEntryException carrying the step's refusal and the entry's position
+   */
+  private static <T> T onEntry(int index, @NotNull Supplier<T> step) {
+    try {
+      return step.get();
+    } catch (AppException refusal) {
+      throw new InventoryBatchEntryException(index + 1, refusal);
+    }
+  }
+
+  /**
+   * Prepares one Lager booking in the caller's transaction: takes the eligibility lock, checks that
+   * the caller may book for the holder, and resolves and validates the entry.
+   *
+   * @param dto the entry
+   * @param currentUserId the authenticated caller
+   * @return the unsaved entry, ready to be written
+   */
+  private @NotNull PendingBookIn assembleBookIn(
+      @NotNull InventoryItemCreateDto dto, UUID currentUserId) {
     orderWrites.lockEligibility();
     UUID targetUserId = dto.userId() != null ? dto.userId() : currentUserId;
     stockCommands.requireBookIn(
@@ -349,7 +414,7 @@ public class InventoryItemService {
         BookInRule.lager());
     GameItem gameItem =
         dto.gameItemId() != null ? selectableGameItems.require(dto.gameItemId()) : null;
-    return inventoryItemMapper.toDto(create(dto, gameItem, targetUserId, null));
+    return assemble(dto, gameItem, targetUserId, null);
   }
 
   /**
@@ -382,6 +447,27 @@ public class InventoryItemService {
    * @return the entry that holds the stock afterwards, merged or new
    */
   private @NotNull InventoryItem create(
+      @NotNull InventoryItemCreateDto dto,
+      @Nullable GameItem gameItem,
+      @NotNull UUID targetUserId,
+      @Nullable String note) {
+    return write(assemble(dto, gameItem, targetUserId, note));
+  }
+
+  /**
+   * Resolves and validates a new entry without locking or writing stock.
+   *
+   * @param dto the entry
+   * @param gameItem the game item {@code dto.gameItemId()} names, resolved by the caller, or {@code
+   *     null} for material stock
+   * @param targetUserId the member who holds it
+   * @param note the note, or {@code null} for none
+   * @return the unsaved entry with its initial job-order allocations and merge policy
+   * @throws NotFoundException when the holder or the location is unknown
+   * @throws BadRequestException when the catalog-kind or quality rules are violated, or a game-item
+   *     row names a mission
+   */
+  private @NotNull PendingBookIn assemble(
       @NotNull InventoryItemCreateDto dto,
       @Nullable GameItem gameItem,
       @NotNull UUID targetUserId,
@@ -430,11 +516,28 @@ public class InventoryItemService {
     item.setNote(StringNormalization.trimToNull(note));
     List<InventoryAllocationInput> jobAllocations =
         effectiveAllocations(dto.jobOrderAllocations(), dto.jobOrderId(), item.getAmount());
-    provisionRecorder.prepareInitial(
-        item, jobAllocations, item.countsWholeUnits() || Boolean.TRUE.equals(dto.mergeStock()));
+    return new PendingBookIn(
+        dto,
+        item,
+        jobAllocations,
+        item.countsWholeUnits() || Boolean.TRUE.equals(dto.mergeStock()));
+  }
+
+  /**
+   * Locks the destination of an assembled entry, then saves, audits and merges it.
+   *
+   * @param pending the assembled entry
+   * @return the entry that holds the stock afterwards, merged or new
+   * @throws BadRequestException when a personal entry carries an allocation
+   */
+  private @NotNull InventoryItem write(@NotNull PendingBookIn pending) {
+    InventoryItemCreateDto dto = pending.request();
+    InventoryItem item = pending.item();
+    List<InventoryAllocationInput> jobAllocations = pending.jobAllocations();
+    provisionRecorder.prepareInitial(item, jobAllocations, pending.merge());
     List<InventoryAllocationInput> missionAllocations =
         effectiveAllocations(dto.missionAllocations(), dto.missionId(), item.getAmount());
-    if (Boolean.TRUE.equals(isPersonal)
+    if (Boolean.TRUE.equals(item.getPersonal())
         && (!jobAllocations.isEmpty() || !missionAllocations.isEmpty())) {
       throw new BadRequestException("Personal items cannot be assigned to a mission or job order");
     }
@@ -531,6 +634,30 @@ public class InventoryItemService {
       return List.of(new InventoryAllocationInput(singleId, fullAmount, null));
     }
     return List.of();
+  }
+
+  /**
+   * A new entry resolved and validated but not yet locked or written.
+   *
+   * @param request the entry as the caller sent it
+   * @param item the unsaved entry
+   * @param jobAllocations its initial job-order allocations
+   * @param merge whether it merges into matching stock
+   */
+  private record PendingBookIn(
+      @NotNull InventoryItemCreateDto request,
+      @NotNull InventoryItem item,
+      @NotNull List<InventoryAllocationInput> jobAllocations,
+      boolean merge) {
+
+    /**
+     * Describes the destination the stock plan locks for this entry.
+     *
+     * @return the holder, lot, order targets, pool and merge policy of the entry
+     */
+    StockCommands.StockBookInScope scope() {
+      return InventoryProvisionRecorder.bookInScope(item, jobAllocations, merge);
+    }
   }
 
   /**

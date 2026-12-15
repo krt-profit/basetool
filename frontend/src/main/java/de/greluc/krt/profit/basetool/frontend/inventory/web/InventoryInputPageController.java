@@ -85,8 +85,8 @@ public class InventoryInputPageController {
 
   /**
    * Renders the inventory create form; {@code source=admin} seeds {@code isGlobal=true} so the
-   * admin can pick a target user, otherwise the entry is the caller's own. A fresh form starts at
-   * the caller's home location (REQ-PATCH-033).
+   * admin can pick a target user, otherwise the entry is the caller's own. A fresh form starts with
+   * one entry at the caller's home location (REQ-PATCH-033, REQ-INV-073).
    *
    * @param source optional origin marker ({@code admin}, {@code my}, {@code aggregated}) used to
    *     pick the post-save redirect target
@@ -135,7 +135,7 @@ public class InventoryInputPageController {
                     selectedUserFuture,
                     homeLocationFuture)
                 .join());
-    homeLocationFuture.join().ifPresent(boundForm::setLocationId);
+    homeLocationFuture.join().ifPresent(boundForm.getEntries().getFirst()::setLocationId);
     model.addAttribute("materials", materialsFuture.join());
     model.addAttribute("locations", locationsFuture.join());
     model.addAttribute("missions", missionsFuture.join());
@@ -144,6 +144,7 @@ public class InventoryInputPageController {
     model.addAttribute("jobOrderNeedsJson", writeOrderNeedsJson(orderNeeds(inputJobOrders)));
     model.addAttribute("ownerOptions", ownerFuture.join());
     model.addAttribute("selectedUser", selectedUserFuture.join());
+    model.addAttribute("inventoryMaxEntries", InventoryForm.MAX_ENTRIES);
     return "inventory/inventory-input";
   }
 

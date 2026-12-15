@@ -34,6 +34,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Relays a backend {@link BackendServiceException} to the browser as {@code
@@ -45,6 +49,9 @@ import org.springframework.web.server.ResponseStatusException;
  * (ADR-0385). A lost session propagates as well.
  */
 public final class BackendErrorResponses {
+
+  /** Reads the extension properties of a backend problem body; thread-safe once built. */
+  private static final ObjectMapper PROBLEM_READER = JsonMapper.builder().build();
 
   private BackendErrorResponses() {}
 
@@ -132,6 +139,24 @@ public final class BackendErrorResponses {
    */
   @NotNull
   public static ResponseEntity<Object> propagateBackendError(@NotNull BackendServiceException e) {
+    return propagateBackendError(e, new String[0]);
+  }
+
+  /**
+   * Relays a backend failure as {@link #propagateBackendError(BackendServiceException)} does, plus
+   * the named extension properties of the backend's problem body, each copied only when the body
+   * carries it as a string, number or boolean.
+   *
+   * @param e the backend failure to relay
+   * @param properties the names of the extension properties to relay
+   * @return a {@link ResponseEntity} carrying the backend status and an {@code
+   *     application/problem+json} body
+   * @throws SessionGateRefusalException when {@code e} is a session gate's refusal, outside a
+   *     gate's own page
+   */
+  @NotNull
+  public static ResponseEntity<Object> propagateBackendError(
+      @NotNull BackendServiceException e, @NotNull String... properties) {
     SectionFallback.rethrowHandOff(e);
     Map<String, Object> body = new LinkedHashMap<>();
     body.put("status", e.getStatusCode());
@@ -141,6 +166,9 @@ public final class BackendErrorResponses {
     }
     if (e.getCorrelationId() != null && !e.getCorrelationId().isBlank()) {
       body.put("correlationId", e.getCorrelationId());
+    }
+    if (properties.length > 0) {
+      body.putAll(problemProperties(e, properties));
     }
     return ResponseEntity.status(e.getStatusCode())
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
@@ -159,6 +187,36 @@ public final class BackendErrorResponses {
   public static ResponseEntity<Object> propagateBackendError(
       @NotNull WebClientResponseException e) {
     return propagateBackendError(BackendErrorMapper.parseProblem(e));
+  }
+
+  /**
+   * Reads the named scalar properties of the backend's problem body; a failure without a response
+   * body, or with one that is no JSON object, carries none.
+   *
+   * @param e the backend failure
+   * @param properties the property names
+   * @return the properties present as a string, number or boolean, by name
+   */
+  @NotNull
+  private static Map<String, Object> problemProperties(
+      @NotNull BackendServiceException e, @NotNull String... properties) {
+    Map<String, Object> found = new LinkedHashMap<>();
+    if (!(e.getCause() instanceof WebClientResponseException response)) {
+      return found;
+    }
+    JsonNode root;
+    try {
+      root = PROBLEM_READER.readTree(response.getResponseBodyAsString());
+    } catch (JacksonException _) {
+      return found;
+    }
+    for (String name : properties) {
+      JsonNode value = root.get(name);
+      if (value != null && value.isValueNode() && !value.isNull()) {
+        found.put(name, PROBLEM_READER.treeToValue(value, Object.class));
+      }
+    }
+    return found;
   }
 
   /**

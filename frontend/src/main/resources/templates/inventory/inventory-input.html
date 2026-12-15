@@ -15,7 +15,8 @@
         titleText=#{inventory.input.title})}"></th:block>
 
     <form id="inventory-input-form" class="form-layout card" th:action="@{/inventory/input}" method="post" th:object="${inventoryForm}"
-          th:attr="data-krt-draft=${inventoryForm.isGlobal} ? 'inventory-input-global' : 'inventory-input-own'" data-krt-draft-version="1">
+          th:with="itemMode=${inventoryForm.entries[0].gameItemId != null}, severalEntries=${#lists.size(inventoryForm.entries) > 1}"
+          th:attr="data-krt-draft=${inventoryForm.isGlobal} ? 'inventory-input-global' : 'inventory-input-own'" data-krt-draft-version="2">
         <th:block th:replace="~{kernel/fragments/draft-offer :: draftOffer}" />
         <div th:if="${error}" class="alert alert-danger" role="alert" th:text="#{__${error}__}">Fehler</div>
         <div th:if="${#fields.hasErrors('*')}" class="alert alert-danger" role="alert">
@@ -27,56 +28,35 @@
         <input type="hidden" th:field="*{source}" />
 
         <fieldset class="form-section">
-            <legend class="form-section__head" th:text="|1 · #{inventory.input.section.stock}|">1 · Bestand</legend>
+            <legend class="form-section__head">
+                <span th:text="|1 · #{inventory.input.section.stock}|">1 · Bestand</span>
+                <span class="grow"></span>
+                <button type="button" class="btn btn-outline btn-xs" data-trigger="inv-input-add-entry" data-testid="inventory-entry-add-head"
+                        th:attr="aria-label=#{inventory.input.entry.add},title=#{inventory.input.entry.add}"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg> <span th:text="#{inventory.input.entry.add.short}">Eintrag</span></button>
+            </legend>
             <th:block th:replace="~{kernel/fragments/components :: segmented(name='inventoryCatalogMode', labelKey='inventory.form.item.modeLabel',
                 variant='krt-segmented--block',
-                selected=${inventoryForm.gameItemId != null ? 'item' : 'material'},
+                selected=${itemMode ? 'item' : 'material'},
                 options=${ {{value: 'material', labelKey: 'inventory.form.item.mode.material'}, {value: 'item', labelKey: 'inventory.form.item.mode.item'}} })}"></th:block>
 
-            <div id="mode-material-fields" class="form-grid" th:hidden="*{gameItemId != null}">
-                <div class="form-group">
-                    <label for="materialId" th:text="#{inventory.input.material}">Material</label>
-                    <select id="materialId" th:field="*{materialId}" required data-krt-combobox="remote-materials">
-                        <option value="" data-quantity-type="" th:text="#{info.select}">-- Bitte wählen --</option>
-                        <option th:each="mat : ${materials}" th:if="${mat.id == inventoryForm.materialId}" th:value="${mat.id}" th:data-quantity-type="${mat.quantityType}" th:text="${mat.displayName(#locale)}"></option>
-                    </select>
-                </div>
-                <div class="form-group">
-                    <label for="quality" th:text="#{inventory.form.quality}">Qualität</label>
-                    <input type="text" data-number-input id="quality" th:field="*{quality}" min="0" max="1000" value="100" required>
-                </div>
+            <div class="entry-grid entry-grid--head" aria-hidden="true">
+                <span data-entry-mode="material" th:hidden="${itemMode}" th:text="#{inventory.input.material}">Material</span>
+                <span data-entry-mode="material" th:hidden="${itemMode}" th:text="#{inventory.form.quality}">Qualität</span>
+                <span class="entry-row__catalog--item" data-entry-mode="item" th:hidden="${!itemMode}" th:text="#{inventory.form.item.label}">Item</span>
+                <span th:text="#{inventory.form.amount}">Menge</span>
+                <span th:text="#{inventory.form.location}">Lagerort</span>
+                <span></span>
             </div>
-
-            <div id="mode-item-fields" th:hidden="*{gameItemId == null}">
-                <div class="form-group">
-                    <label for="gameItemId" th:text="#{inventory.form.item.label}">Item</label>
-                    <select id="gameItemId" th:field="*{gameItemId}" required
-                            data-krt-combobox="remote-game-items"
-                            th:data-combobox-placeholder="#{inventory.form.item.placeholder}">
-                        <option value=""></option>
-                        <option th:if="*{gameItemId != null}" th:value="*{gameItemId}"
-                                th:text="${#strings.isEmpty(inventoryForm.gameItemName)} ? *{gameItemId} : *{gameItemName}"></option>
-                    </select>
-                    <input type="hidden" th:field="*{gameItemName}" data-role="game-item-name-echo" />
-                </div>
+            <div id="inventory-entries" class="inventory-entries" th:attr="data-max-entries=${inventoryMaxEntries}">
+                <th:block th:each="entry, stat : *{entries}">
+                    <div th:replace="~{inventory/fragments/inventory-entry-row :: entryRow(${stat.index}, ${entry}, ${itemMode}, ${severalEntries})}"></div>
+                </th:block>
             </div>
-        </fieldset>
-
-        <fieldset class="form-section">
-            <legend class="form-section__head" th:text="|2 · #{inventory.input.section.amount}|">2 · Menge &amp; Lagerort</legend>
-            <div class="form-grid">
-                <div class="form-group">
-                    <label for="amount"><span th:text="#{inventory.form.amount}">Menge</span> <span id="amount-unit"></span><th:block th:replace="~{kernel/fragments/scu-hint :: scuHint('amount-scu-hint', true)}"></th:block></label>
-                    <input type="text" inputmode="decimal" data-number-input data-scu-decimal id="amount" th:field="*{amount}" step="0.001" min="0" required>
-                </div>
-                <div class="form-group">
-                    <label for="locationId" th:text="#{inventory.form.location}">Lagerort</label>
-                    <select id="locationId" th:field="*{locationId}" required data-krt-combobox="remote-locations">
-                        <option value="" th:text="#{info.select}">-- Bitte wählen --</option>
-                        <option th:each="loc : ${locations}" th:if="${loc.id == inventoryForm.locationId}" th:value="${loc.id}" th:text="${loc.name}"></option>
-                    </select>
-                </div>
-            </div>
+            <template id="inventoryEntryTemplate">
+                <div th:replace="~{inventory/fragments/inventory-entry-row :: entryRow(1, null, ${itemMode}, true)}"></div>
+            </template>
+            <p class="form-hint" id="inventoryEntriesLimit" hidden th:text="#{inventory.input.entry.limit(${inventoryMaxEntries})}">Höchstens 50 Einträge pro Buchung.</p>
+            <button type="button" class="btn btn-outline btn-add-line" data-trigger="inv-input-add-entry" data-testid="inventory-entry-add"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-plus"/></svg> <span th:text="#{inventory.input.entry.add}">Weiteren Eintrag hinzufügen</span></button>
 
             <div class="form-group check-row" th:if="${canMarkStolen}">
                 <input type="checkbox" id="stolen" th:field="*{stolen}" data-testid="bookin-stolen">
@@ -96,7 +76,7 @@
         </fieldset>
 
         <fieldset class="form-section">
-            <legend class="form-section__head" th:text="|3 · #{inventory.input.section.assignment}|">3 · Zuordnung</legend>
+            <legend class="form-section__head" th:text="|2 · #{inventory.input.section.assignment}|">2 · Zuordnung</legend>
             <div class="form-grid">
                 <div class="form-group" th:if="*{isGlobal}">
                     <label for="userId" th:text="#{inventory.input.assignUser}">Nutzer zuordnen</label>
@@ -119,7 +99,9 @@
                 </div>
             </div>
 
-            <div class="form-group alloc-group" id="jobOrderAllocGroup" th:attr="data-order-needs=${jobOrderNeedsJson}">
+            <p class="form-hint" id="inputAllocSingleEntryHint" data-testid="alloc-single-entry-hint" th:hidden="${!severalEntries}" th:text="#{inventory.input.alloc.singleEntry}">Bei mehreren Einträgen ordnest du Aufträge und Einsätze nach dem Einbuchen im Lager zu.</p>
+
+            <div class="form-group alloc-group" id="jobOrderAllocGroup" th:attr="data-order-needs=${jobOrderNeedsJson}" th:hidden="${severalEntries}">
                 <span class="form-label" th:text="#{inventory.input.orders.label}">Aufträge zuordnen (optional)</span>
                 <div class="alloc-table">
                     <div class="alloc-head" aria-hidden="true">
@@ -144,7 +126,7 @@
                 </template>
             </div>
 
-            <div class="form-group alloc-group" id="missionAllocGroup">
+            <div class="form-group alloc-group" id="missionAllocGroup" th:hidden="${severalEntries or itemMode}">
                 <span class="form-label" th:text="#{inventory.input.missions.label}">Einsätze zuordnen (optional)</span>
                 <div class="alloc-table">
                     <div class="alloc-head" aria-hidden="true">
@@ -191,7 +173,9 @@
         failed: /*[[#{error.inventory.add.failed}]]*/ 'Fehler.',
         personalAssignment: /*[[#{error.inventory.personal.assignment}]]*/ 'Ungueltig.',
         validation: /*[[#{error.validation.failed}]]*/ 'Eingaben pruefen.',
-        allocAmountMissing: /*[[#{inventory.input.alloc.amountMissing}]]*/ 'Menge fehlt.'
+        allocAmountMissing: /*[[#{inventory.input.alloc.amountMissing}]]*/ 'Menge fehlt.',
+        allocSingleEntry: /*[[#{error.inventory.allocation.singleEntry}]]*/ 'Nur ein Eintrag.',
+        entry: /*[[#{inventory.input.entry.error}]]*/ 'Eintrag {0}: {1}'
     };
 </script>
 <script type="module" th:src="@{/js/inventory/inventory-input.js}" th:attr="nonce=${cspNonce}"></script>

@@ -631,7 +631,8 @@ Inventory, blueprint, mission and Bank permissions.
 order-ownership check: naming anybody but yourself requires
 `canManageUserInventory(<receiver>)` of the inventory access policy — admin, self, or a **shared editable org
 unit** with that receiver — and any other value is refused with `403` (REQ-SEC-039). The Einbuchen
-path (`POST /api/v1/inventory`) and the owner-on-behalf create `POST /api/v1/refinery-orders/users/{userId}` (which replaced the `owner` override of `POST /api/v1/refinery-orders` in wave 6 of the API cut) carry the
+path (`POST /api/v1/inventory`, and `POST /api/v1/inventory/batch` for each of its entries,
+REQ-INV-073) and the owner-on-behalf create `POST /api/v1/refinery-orders/users/{userId}` (which replaced the `owner` override of `POST /api/v1/refinery-orders` in wave 6 of the API cut) carry the
 same gate. None of the three accepts the flat `ROLE_LOGISTICIAN` for this: it is the OR-union over
 every membership and carries no org unit, so it would let a logistician of any Staffel write into
 any other Staffel's member ledger (REQ-SEC-005). The store dialog therefore shows the
