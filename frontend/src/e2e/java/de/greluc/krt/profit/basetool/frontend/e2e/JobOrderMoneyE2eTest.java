@@ -181,6 +181,8 @@ class JobOrderMoneyE2eTest {
         assertEquals(AMOUNT, amount.evaluate("field => new FormData(field.form).get(field.name)"));
         E2eSupport.chooseSegment(page.getByTestId("order-money-bank-free"));
         page.getByTestId("order-money-save").click();
+        // The notice shows only once the handler has taken the server's answer and aborted.
+        page.waitForCondition(() -> committed.get() != null);
         assertThat(page.getByTestId("order-money-unknown")).isVisible();
 
         assertEquals(
@@ -746,8 +748,9 @@ class JobOrderMoneyE2eTest {
         });
     prepareHandover(page, holder, recipient, amount);
     MoneyMovementDialog.submit(page, movements);
+    // The notice shows only once the handler has taken the server's answer and aborted.
+    page.waitForCondition(() -> accepted.get() != null);
     assertThat(page.getByTestId("order-money-unknown")).isVisible();
-    assertNotNull(accepted.get());
     String outcome = orderPath + "/money/operations/" + accepted.get();
     AtomicReference<Route> pendingOutcome = new AtomicReference<>();
     AtomicInteger outcomeLookups = new AtomicInteger();

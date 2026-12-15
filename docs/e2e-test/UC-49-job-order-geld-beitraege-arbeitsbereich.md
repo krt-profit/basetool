@@ -64,3 +64,4 @@ Mehrere Konten arbeiten gleichzeitig am selben Auftrag: einer stellt Geld oder M
 
 - **Eigene Konten je Rolle.** Getrennte Konten für Schreiber, Leser, Besteller und Bank zeigen, dass die Live-Aktualisierung über Sitzungen verschiedener Nutzer läuft und jede Sicht ihre eigenen Rechte behält.
 - **Antwortverlust wird simuliert, nicht abgewartet.** Die Tests verwerfen die Antwort eines festgeschriebenen Schreibvorgangs und prüfen, dass die Seite den Ausgang beim Backend nachliest, statt erneut zu senden.
+- **Erst die Antwort, dann der Hinweis.** Holt der Test die echte Antwort ab, bevor er sie verwirft, erscheint der Hinweis „Ergebnis unbekannt“ erst nach der Antwort des Backends. Der Test wartet deshalb zuerst, bis er die Antwort hat, und prüft erst dann den Hinweis. Sonst zählt die Wartezeit der Prüfung schon die Rechenzeit des Backends mit, und ein langsamer Befehl auf einem ausgelasteten CI-Runner (4,6 s) lässt sie ablaufen.
