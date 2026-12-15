@@ -170,11 +170,15 @@ comes first.
 - The search over the faction, scope, standing and holder names, and the filters „Fraktion“,
   „Bereich“ and „Mindeststufe“ narrow the list in place (REQ-FE-001), shown as filter chips. The
   minimum offers the chosen scope's ladder and stays disabled until a scope is chosen.
-- **Live update:** a stored, changed or cleared standing, an account merge that moves standings and
-  an erased account broadcast `standings` into the global room `reputation-units`
-  (`LiveSyncTopicClass.REPUTATION_UNITS`) after the commit. Every open tab reads its own reach
-  again; a row opened with „+ n weitere“ stays open. A change of org-unit membership is not
-  broadcast.
+- **Live update:** these changes broadcast `standings` into the global room `reputation-units`
+  (`LiveSyncTopicClass.REPUTATION_UNITS`) after the commit:
+  - a stored, changed or cleared standing;
+  - an account merge that moves standings;
+  - an erased account;
+  - a member who joins or leaves an org unit (REQ-ORG-033).
+
+  Every open tab reads its own reach again; a row opened with „+ n weitere“ stays open. An edit of
+  a membership's flags or rank changes nobody's reach and broadcasts nothing.
 - An empty reach shows an empty state, a filter without matches offers its reset, and a failed read
   shows an error in place of the list.
 
@@ -189,6 +193,8 @@ comes first.
 - [x] A set, a clear, a merge that moves standings and an erased account broadcast the room after
   the commit; an unchanged standing and a merge without standings do not
   (`ReputationUnitLiveSyncIntegrationTest`).
+- [x] A committed join or leave of an org unit sends the room one frame. A rolled-back join and an
+  edit of a membership's flags send none (`ReputationUnitMembershipLiveSyncIntegrationTest`).
 - [x] The rows, counts, folded holders, the filters with the scope's ladder, the fragment and the
   empty and error states render (`ReputationUnitPageControllerMvcTest`, `ReputationUnitListTest`).
 - [x] The tab's section keys match `REPUTATION_UNITS` (`LiveSyncSectionMapParityTest`); the empty
