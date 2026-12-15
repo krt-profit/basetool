@@ -44,9 +44,9 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The corrections overlay of the P4K import (REQ-P4K-092, ADR-0454): applies the live corrections
  * to the parsed export before any reconciler runs and states, per correction, what it found. A
- * curator's correction wins over an scmdb one on the same address; a correction whose record the
- * export does not list rests. The overlay only reads; {@link P4kCorrectionRunSettlement} writes
- * what an APPLY found.
+ * curator's correction wins over an scmdb one on the same address and, when their values differ,
+ * raises a case (REQ-P4K-098); a correction whose record the export does not list rests. The
+ * overlay only reads; {@link P4kCorrectionRunSettlement} writes what an APPLY found.
  */
 @Component
 @RequiredArgsConstructor
@@ -84,25 +84,43 @@ public class P4kCorrectionOverlay {
    * @param resting the corrections that rest: their record is not in the export, or a curator's
    *     correction of the same address wins over them
    * @param report the report rows, in the order the run found them
+   * @param caseCorrections the correction each found case is about, by case GUID
    */
   public record Result(
       @NotNull P4kCatalogue catalogue,
       @NotNull @Unmodifiable List<Outcome> outcomes,
       @NotNull @Unmodifiable List<P4kCorrection> resting,
-      @NotNull @Unmodifiable List<ReportRow> report) {
+      @NotNull @Unmodifiable List<ReportRow> report,
+      @NotNull @Unmodifiable Map<UUID, UUID> caseCorrections) {
 
     /**
-     * Copies the lists.
+     * Copies the lists and the map.
      *
      * @param catalogue the catalogue
      * @param outcomes the outcomes
      * @param resting the resting corrections
      * @param report the report rows
+     * @param caseCorrections the correction of each case
      */
     public Result {
       outcomes = List.copyOf(outcomes);
       resting = List.copyOf(resting);
       report = List.copyOf(report);
+      caseCorrections = Map.copyOf(caseCorrections);
+    }
+
+    /**
+     * Adds review findings made before the overlay, such as the scmdb mapping's, ahead of its own.
+     *
+     * @param findings the case rows, each made by {@link ReportRow#finding}
+     * @return the result with the findings in its report
+     */
+    @NotNull
+    public Result withFindings(@NotNull List<ReportRow> findings) {
+      List<ReportRow> rows = new ArrayList<>(findings.size() + report.size());
+      rows.addAll(findings);
+      rows.addAll(report);
+      return new Result(catalogue, outcomes, resting, rows, caseCorrections);
     }
 
     /**
@@ -136,6 +154,35 @@ public class P4kCorrectionOverlay {
       @Nullable P4kReviewReason reason) {
 
     /**
+     * Makes the row of a review case about a record of the export.
+     *
+     * @param kind the record's kind
+     * @param record the record as the export lists it
+     * @param caseGuid the case's stable GUID
+     * @param reason the case's reason
+     * @return the row
+     */
+    @NotNull
+    public static ReportRow finding(
+        @NotNull P4kKind kind,
+        @NotNull P4kRecord record,
+        @NotNull UUID caseGuid,
+        @NotNull P4kReviewReason reason) {
+      return new ReportRow(
+          kind, new P4kCorrectionCaseRecord(caseGuid, record), null, null, null, reason);
+    }
+
+    /**
+     * Returns the GUID of the case the row reports.
+     *
+     * @return the case GUID, {@code null} for a replaced value
+     */
+    @Nullable
+    UUID caseGuid() {
+      return reason == null ? null : record.parsedGuid();
+    }
+
+    /**
      * Writes the row into a report.
      *
      * @param target the report
@@ -160,8 +207,9 @@ public class P4kCorrectionOverlay {
   public Result overlay(@NotNull P4kCatalogue raw) {
     Map<P4kKind, Map<UUID, List<P4kCorrection>>> byRecord = new EnumMap<>(P4kKind.class);
     List<P4kCorrection> resting = new ArrayList<>();
+    Map<UUID, P4kCorrection> beaten = new HashMap<>();
     for (P4kCorrection correction :
-        winners(repository.findByLiftedAtIsNullOrderByCreatedAtAscIdAsc(), resting)) {
+        winners(repository.findByLiftedAtIsNullOrderByCreatedAtAscIdAsc(), resting, beaten)) {
       byRecord
           .computeIfAbsent(correction.getKind(), _ -> new HashMap<>())
           .computeIfAbsent(correction.getRecordGuid(), _ -> new ArrayList<>())
@@ -169,6 +217,7 @@ public class P4kCorrectionOverlay {
     }
     List<Outcome> outcomes = new ArrayList<>();
     List<ReportRow> report = new ArrayList<>();
+    Map<UUID, UUID> caseCorrections = new HashMap<>();
     P4kCatalogue catalogue = raw;
     for (Map.Entry<P4kKind, Map<UUID, List<P4kCorrection>>> entry : byRecord.entrySet()) {
       P4kKind kind = entry.getKey();
@@ -179,13 +228,51 @@ public class P4kCorrectionOverlay {
               record -> {
                 List<P4kCorrection> corrections =
                     record.parsedGuid() == null ? null : pending.remove(record.parsedGuid());
-                return corrections == null
-                    ? record
-                    : apply(kind, record, corrections, outcomes, report);
+                if (corrections == null) {
+                  return record;
+                }
+                differing(kind, record, corrections, beaten, report, caseCorrections);
+                return apply(kind, record, corrections, outcomes, report);
               });
       pending.values().forEach(resting::addAll);
     }
-    return new Result(catalogue, outcomes, resting, report);
+    for (Outcome outcome : outcomes) {
+      if (outcome.caseGuid() != null) {
+        caseCorrections.put(outcome.caseGuid(), outcome.correction().getId());
+      }
+    }
+    return new Result(catalogue, outcomes, resting, report, caseCorrections);
+  }
+
+  /**
+   * Raises a case for each curator's correction of a record that wins over an scmdb correction of
+   * another value (REQ-P4K-098); the case is about the curator's correction, and a new scmdb value
+   * opens a new case.
+   *
+   * @param kind the kind
+   * @param record the record as the export lists it
+   * @param corrections the record's winning corrections
+   * @param beaten the scmdb correction each curator's correction wins over, by the curator's id
+   * @param report receives the case rows
+   * @param caseCorrections receives the correction of each case
+   */
+  private static void differing(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull List<P4kCorrection> corrections,
+      @NotNull Map<UUID, P4kCorrection> beaten,
+      @NotNull List<ReportRow> report,
+      @NotNull Map<UUID, UUID> caseCorrections) {
+    for (P4kCorrection correction : corrections) {
+      P4kCorrection scmdb = beaten.get(correction.getId());
+      if (scmdb == null || scmdb.getCorrectedValue().equals(correction.getCorrectedValue())) {
+        continue;
+      }
+      UUID caseGuid =
+          caseGuid(correction, P4kReviewReason.SCMDB_CURATOR_DIFFERS, scmdb.getCorrectedValue());
+      report.add(ReportRow.finding(kind, record, caseGuid, P4kReviewReason.SCMDB_CURATOR_DIFFERS));
+      caseCorrections.put(caseGuid, correction.getId());
+    }
   }
 
   /**
@@ -193,22 +280,30 @@ public class P4kCorrectionOverlay {
    *
    * @param live the live corrections, oldest first
    * @param resting receives the corrections that lose
+   * @param beaten receives the scmdb correction each curator's correction wins over, by the
+   *     curator's id
    * @return the winning corrections, oldest first
    */
   @NotNull
   private static List<P4kCorrection> winners(
-      @NotNull List<P4kCorrection> live, @NotNull List<P4kCorrection> resting) {
+      @NotNull List<P4kCorrection> live,
+      @NotNull List<P4kCorrection> resting,
+      @NotNull Map<UUID, P4kCorrection> beaten) {
     Map<Address, P4kCorrection> winning = new LinkedHashMap<>();
     for (P4kCorrection correction : live) {
       Address address = Address.of(correction);
       P4kCorrection held = winning.get(address);
-      if (held == null || correction.getSource() == P4kCorrectionSource.CURATOR) {
+      if (held == null) {
         winning.put(address, correction);
-        if (held != null) {
-          resting.add(held);
-        }
+      } else if (correction.getSource() == P4kCorrectionSource.CURATOR) {
+        winning.put(address, correction);
+        resting.add(held);
+        beaten.put(correction.getId(), held);
       } else {
         resting.add(correction);
+        if (held.getSource() == P4kCorrectionSource.CURATOR) {
+          beaten.put(held.getId(), correction);
+        }
       }
     }
     return List.copyOf(winning.values());
@@ -281,7 +376,9 @@ public class P4kCorrectionOverlay {
               gameText ? null : correction.getCorrectedValue(),
               null));
       boolean changed =
-          correction.getRawValue() != null && !correction.getRawValue().equals(seenRaw);
+          correction.getSource() == P4kCorrectionSource.CURATOR
+              && correction.getRawValue() != null
+              && !correction.getRawValue().equals(seenRaw);
       outcomes.add(
           found(
               kind,

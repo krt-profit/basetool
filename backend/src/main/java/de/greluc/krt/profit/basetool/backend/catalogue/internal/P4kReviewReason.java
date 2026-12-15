@@ -143,9 +143,9 @@ public enum P4kReviewReason {
   CORRECTION_SOURCE_FIXED,
 
   /**
-   * A correction whose raw value differs from the one it was made or last kept against; the
-   * correction still applies (REQ-P4K-094); the case's GUID derives from the correction and the raw
-   * value.
+   * A curator's correction whose raw value differs from the one it was made or last kept against;
+   * the correction still applies (REQ-P4K-094); the case's GUID derives from the correction and the
+   * raw value.
    */
   CORRECTION_RAW_CHANGED,
 
@@ -153,18 +153,62 @@ public enum P4kReviewReason {
    * A correction whose path or list index reaches nothing in its record (REQ-P4K-094); the case's
    * GUID derives from the correction.
    */
-  CORRECTION_TARGET_MISSING;
-
-  /** The reasons of a correction's case (REQ-P4K-094). */
-  public static final @Unmodifiable Set<P4kReviewReason> CORRECTION_REASONS =
-      Set.of(CORRECTION_SOURCE_FIXED, CORRECTION_RAW_CHANGED, CORRECTION_TARGET_MISSING);
+  CORRECTION_TARGET_MISSING,
 
   /**
-   * Tells whether the reason is a correction's: such a case is resolved as keep or lift.
+   * An scmdb entry about a record of the export that maps onto no correctable value (REQ-P4K-098);
+   * the case's GUID derives from the entry and the values it names. Resolved as keep only.
+   */
+  SCMDB_ENTRY_UNMAPPED,
+
+  /**
+   * A curator's correction that wins over an scmdb correction of another value on the same address
+   * (REQ-P4K-098); the case's GUID derives from the curator's correction and the scmdb value. A
+   * lift lifts the curator's correction, so the scmdb value applies.
+   */
+  SCMDB_CURATOR_DIFFERS,
+
+  /**
+   * A disabled scmdb address for which scmdb now names another value than when it was disabled
+   * (REQ-P4K-099); the case's GUID derives from the disable and the new value. Resolved as keep
+   * only.
+   */
+  SCMDB_DISABLED_CHANGED;
+
+  /** The reasons of a correction's or an scmdb entry's case (REQ-P4K-094, REQ-P4K-098). */
+  public static final @Unmodifiable Set<P4kReviewReason> CORRECTION_REASONS =
+      Set.of(
+          CORRECTION_SOURCE_FIXED,
+          CORRECTION_RAW_CHANGED,
+          CORRECTION_TARGET_MISSING,
+          SCMDB_ENTRY_UNMAPPED,
+          SCMDB_CURATOR_DIFFERS,
+          SCMDB_DISABLED_CHANGED);
+
+  /** The correction reasons whose case a lift of its correction resolves. */
+  private static final @Unmodifiable Set<P4kReviewReason> LIFTABLE =
+      Set.of(
+          CORRECTION_SOURCE_FIXED,
+          CORRECTION_RAW_CHANGED,
+          CORRECTION_TARGET_MISSING,
+          SCMDB_CURATOR_DIFFERS);
+
+  /**
+   * Tells whether the reason is a correction's: such a case is resolved as keep or, where {@link
+   * #isLiftable}, lift.
    *
    * @return {@code true} for a correction's reason
    */
   public boolean isCorrection() {
     return CORRECTION_REASONS.contains(this);
+  }
+
+  /**
+   * Tells whether a case of the reason may be resolved by lifting the correction it is about.
+   *
+   * @return {@code true} for a reason whose case names a curator's correction
+   */
+  public boolean isLiftable() {
+    return LIFTABLE.contains(this);
   }
 }

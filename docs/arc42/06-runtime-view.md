@@ -301,7 +301,10 @@ Authority: [REQ-DATA-032…038](../specs/data-persistence.md),
    Build than the last run is refused; otherwise it writes `p4k_import_run`, matches every kind by
    P4K GUID first, stamps the matched rows with the run, creates playable items and ships only when
    the admin ticked the box, and stores the change report and the review cases
-   (REQ-P4K-004…010). Before any kind is matched, `P4kCorrectionOverlay` replaces the values the
+   (REQ-P4K-004…010). Inside the lock and before the transaction, `ScmdbSync` reads scmdb's list
+   for the Build; a missing list or a failed read keeps the list in force (REQ-P4K-097). Before any
+   kind is matched, `ScmdbCorrections` brings the `SCMDB` corrections in line with that list
+   (REQ-P4K-098), then `P4kCorrectionOverlay` replaces the values the
    live corrections name in the parsed catalogue and reports each as `CORRECTED`; after the run,
    `P4kCorrectionRunSettlement` records the raw value each saw and opens or closes their review
    cases (REQ-P4K-092, REQ-P4K-094). A preview applies the corrections and stores nothing of them. The blueprints come after the items, the commodities and the blueprint
