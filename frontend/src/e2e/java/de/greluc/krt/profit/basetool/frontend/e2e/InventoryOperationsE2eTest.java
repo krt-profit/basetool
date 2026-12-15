@@ -309,9 +309,6 @@ class InventoryOperationsE2eTest {
           page.locator("#amount").fill("42");
 
           double before = totalAmount(stacksForMaterial(pickedMaterialId));
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.waitForResponse(
               r -> r.url().contains("/inventory/input") && "POST".equals(r.request().method()),
               () -> page.locator("form[action$='/inventory/input'] button[type='submit']").click());
@@ -379,9 +376,6 @@ class InventoryOperationsE2eTest {
           assertThat(rows).hasCount(2);
           typed.forEach((field, value) -> assertThat(page.locator(field)).hasValue(value));
 
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.waitForResponse(
               r -> r.url().contains("/inventory/input") && "POST".equals(r.request().method()),
               () -> page.locator("form[action$='/inventory/input'] button[type='submit']").click());
@@ -483,9 +477,6 @@ class InventoryOperationsE2eTest {
           page.locator("#quality-1").fill(String.valueOf(SEED_QUALITY));
           page.locator("#amount-1").fill("7");
 
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.waitForResponse(
               r -> r.url().contains("/inventory/input") && "POST".equals(r.request().method()),
               () -> page.locator("form[action$='/inventory/input'] button[type='submit']").click());
@@ -531,9 +522,6 @@ class InventoryOperationsE2eTest {
               posts.add(request.url());
             }
           });
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.locator("form[action$='/inventory/input'] button[type='submit']").click();
           assertThat(blankAmount).isFocused();
           E2eSupport.settle(page);
@@ -929,9 +917,6 @@ class InventoryOperationsE2eTest {
               posts.add(request.url());
             }
           });
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.locator("#umbuchenSubmitBtn").click();
           assertThat(page.locator(".notification-toast.error-toast"))
               .containsText((String) page.evaluate("umbuchenI18n.unchanged"));
@@ -1107,9 +1092,6 @@ class InventoryOperationsE2eTest {
           page.locator("#amount").fill("10");
 
           page.evaluate("window.__krtNoReload = true;");
-          page.evaluate(
-              "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                  + " 'none'; } }");
           page.waitForResponse(
               r -> r.url().contains("/stack/entries") && "GET".equals(r.request().method()),
               () -> page.locator("#bookOutSubmitBtn").click());
@@ -1201,9 +1183,6 @@ class InventoryOperationsE2eTest {
         page.locator(
             "div.assoc-split[data-entry-id='" + itemId + "'][data-assoc-field='" + field + "']");
     page.evaluate("window.__krtNoReload = true;");
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     split.locator("button[data-trigger='inv-my-assoc-add-open']").click();
     Locator pop = split.locator("[data-assoc-pop]");
     pop.locator(".krt-combobox__input").click();
@@ -1254,9 +1233,6 @@ class InventoryOperationsE2eTest {
    */
   private static void submitBookOutInPlace(Page page) {
     page.evaluate("window.__krtNoReload = true;");
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     page.waitForResponse(
         r -> r.url().contains("/transfer") && "POST".equals(r.request().method()),
         () -> page.locator("#bookOutSubmitBtn").click());
@@ -1274,9 +1250,6 @@ class InventoryOperationsE2eTest {
    */
   private static void submitUmbuchenInPlace(Page page) {
     page.evaluate("window.__krtNoReload = true;");
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     page.waitForResponse(
         r -> r.url().contains("/transfer") && "POST".equals(r.request().method()),
         () -> page.locator("#umbuchenSubmitBtn").click());
@@ -1325,9 +1298,6 @@ class InventoryOperationsE2eTest {
     assertThat(select.locator("option[value='" + IRIDIUM_ID + "']")).hasCount(1);
     select.selectOption(orgUnitId);
     page.evaluate("window.__krtNoReload = true;");
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     page.waitForResponse(
         r -> r.url().contains("/org-unit") && "POST".equals(r.request().method()),
         () -> page.locator("#orgUnitChangeSubmitBtn").click());
@@ -1405,9 +1375,6 @@ class InventoryOperationsE2eTest {
       page.locator("#stolenMarkAmount").fill(amount);
     }
     page.evaluate("window.__krtNoReload = true;");
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     Response response =
         page.waitForResponse(
             r -> r.url().contains("/stolen") && "POST".equals(r.request().method()),

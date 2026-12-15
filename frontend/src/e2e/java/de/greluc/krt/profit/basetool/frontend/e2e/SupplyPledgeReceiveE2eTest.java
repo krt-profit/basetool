@@ -54,10 +54,6 @@ class SupplyPledgeReceiveE2eTest {
 
   private static final String IRIDIUM_ID = "00000000-0000-0000-0000-000000000001";
 
-  private static final String HIDE_FOOTER =
-      "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-          + " 'none'; } }";
-
   private static Playwright playwright;
   private static Browser browser;
 
@@ -116,7 +112,6 @@ class SupplyPledgeReceiveE2eTest {
         E2eSupport.navigate(page, baseUrl + "/supply/donations/mine");
         page.waitForLoadState();
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(HIDE_FOOTER);
 
         page.locator("[data-testid='supply-free-pledge']").click();
         page.locator("#supply-pledge-unit").selectOption(IRIDIUM_ID);
@@ -138,7 +133,6 @@ class SupplyPledgeReceiveE2eTest {
         E2eSupport.navigate(page, baseUrl + "/supply/donations/incoming?orgUnitId=" + IRIDIUM_ID);
         page.waitForLoadState();
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(HIDE_FOOTER);
 
         Locator receive = page.locator("[data-testid='supply-donation-receive']").first();
         assertThat(receive).isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(10_000));

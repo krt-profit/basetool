@@ -96,9 +96,6 @@ class HangarAddShipE2eTest {
         page.getByTestId("segment-origin-pledge").click();
 
         page.evaluate("window.__krtNoReload = true;");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
         page.waitForResponse(
             r -> r.url().contains("/hangar/add") && "POST".equals(r.request().method()),
             () -> page.getByTestId("hangar-ship-submit").click());

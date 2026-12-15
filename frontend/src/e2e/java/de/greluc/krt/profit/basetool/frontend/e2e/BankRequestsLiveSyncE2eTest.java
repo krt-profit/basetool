@@ -144,7 +144,6 @@ class BankRequestsLiveSyncE2eTest {
 
         pageA.locator(rejectBtn).click(new Locator.ClickOptions().setTimeout(20_000));
         pageA.locator("[data-testid='bank-reject-reason']").fill("E2E live-sync rejection");
-        dropFooter(pageA);
         pageA.waitForResponse(
             r ->
                 r.url().contains("/api/proxy/bank/requests/" + requestId + "/reject")
@@ -199,7 +198,6 @@ class BankRequestsLiveSyncE2eTest {
         assertThat(page.locator(secondRejectBtn)).hasCount(1);
 
         page.evaluate("window.__krtNoReload = true;");
-        dropFooter(page);
 
         page.locator(firstRejectBtn).click(new Locator.ClickOptions().setTimeout(20_000));
         page.locator("[data-testid='bank-reject-reason']").fill("E2E first rejection");
@@ -226,17 +224,5 @@ class BankRequestsLiveSyncE2eTest {
         throw failure;
       }
     }
-  }
-
-  /**
-   * Hides the {@code position:fixed} footer, which can intercept the trusted submit click on some
-   * engines (the WebKit/Firefox footer-overlap flake the bank booking e2e also guards against).
-   *
-   * @param page the active page
-   */
-  private static void dropFooter(Page page) {
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer');"
-            + " if (f) { f.style.display = 'none'; } }");
   }
 }

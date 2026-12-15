@@ -102,9 +102,6 @@ class ProfileBlueprintSharingInPlaceE2eTest {
         page.waitForLoadState();
 
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
 
         Locator checkbox =
             page.locator("#profile-blueprint-sharing-form input[name='shareBlueprintsGlobally']");

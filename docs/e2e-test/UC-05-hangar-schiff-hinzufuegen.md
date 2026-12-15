@@ -25,7 +25,7 @@ Der User öffnet im Hangar den Dialog „Schiff hinzufügen".
 1. Navigiere zu `/hangar`.
 2. Öffne den Dialog über `hangar-add-ship`.
 3. Wähle den Schiffstyp (`#ship-type` → „E2E Ship Type") und die Versicherung (`#ship-insurance` → „LTI").
-4. Setze den Marker `window.__krtNoReload`, blende den `position:fixed`-Footer aus und speichere über `hangar-ship-submit`; warte auf die Antwort des `POST /hangar/add`.
+4. Setze den Marker `window.__krtNoReload` und speichere über `hangar-ship-submit`; warte auf die Antwort des `POST /hangar/add`.
 
 ## Erwartetes Ergebnis
 
@@ -36,4 +36,3 @@ Der User öffnet im Hangar den Dialog „Schiff hinzufügen".
 
 - **ShipTypes sind UEX-synced** (kein POST-Endpunkt, praktisch DB-Insert-only). Deshalb wird der Schiffstyp über den JDBC-Katalog-Snapshot geseedet statt über die Admin-API.
 - Der Add-Ship-Dialog wird per JS geöffnet; die Selects (`#ship-type`, `#ship-insurance`) sind server-gerendert.
-- **Footer ausblenden:** Der fixierte `.krt-footer` kann auf WebKit den vertrauenswürdigen Klick auf den Speichern-Button abfangen.

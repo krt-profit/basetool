@@ -112,9 +112,6 @@ class HangarDialogDraftE2eTest {
         assertThat(page.locator("#ship-type option:checked")).hasText("E2E Ship Type");
         assertThat(page.getByTestId("segment-insuranceKind-lti").locator("input")).isChecked();
 
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
         page.waitForResponse(
             r ->
                 r.url().contains("/hangar/add")

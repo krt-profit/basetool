@@ -100,9 +100,6 @@ class ProfileDescriptionInPlaceE2eTest {
         page.waitForLoadState();
 
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
 
         Locator description = page.locator("#description");
         Locator submit = page.getByTestId("profile-save");

@@ -195,9 +195,6 @@ class ItemInventoryOperationsE2eTest {
     page.locator("#amount").fill("3");
 
     double before = totalAmount(myItemStacks(gameItemId));
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     page.waitForResponse(
         r -> r.url().contains("/inventory/input") && "POST".equals(r.request().method()),
         () -> page.locator("form[action$='/inventory/input'] button[type='submit']").click());
@@ -499,9 +496,6 @@ class ItemInventoryOperationsE2eTest {
    */
   private static void submitTransferInPlace(Page page, String submitSelector) {
     page.evaluate("window.__krtNoReload = true;");
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     page.waitForResponse(
         r -> r.url().contains("/transfer") && "POST".equals(r.request().method()),
         () -> page.locator(submitSelector).click());

@@ -112,9 +112,6 @@ class RefineryOrderStoreE2eTest {
         page.locator("[data-trigger='rod-open-store']").click();
         assertThat(page.locator("#storeModal"))
             .isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(10_000));
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
         page.waitForResponse(
             response ->
                 response.url().contains("/refinery-orders/" + orderId + "/store")

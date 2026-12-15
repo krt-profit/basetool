@@ -96,7 +96,6 @@ class MemberHangarE2eTest {
         E2eSupport.navigate(page, baseUrl + "/members/" + memberId + "/edit");
         page.getByTestId("member-tab-link-hangar").click();
         page.waitForURL("**/admin/members/" + memberId + "/hangar");
-        hideFooter(page);
         page.evaluate("window.__krtNoReload = true;");
 
         String suffix = UUID.randomUUID().toString().substring(0, 8);
@@ -145,7 +144,6 @@ class MemberHangarE2eTest {
       Page page = context.newPage();
       try {
         E2eSupport.navigate(page, baseUrl + "/admin/members/" + memberId + "/hangar");
-        hideFooter(page);
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         String first = "Admin Unit A " + suffix;
         String second = "Admin Unit B " + suffix;
@@ -198,7 +196,6 @@ class MemberHangarE2eTest {
       Page page = context.newPage();
       try {
         E2eSupport.navigate(page, baseUrl + "/admin/members/" + memberId + "/hangar");
-        hideFooter(page);
         String name = "Admin Search " + UUID.randomUUID().toString().substring(0, 8);
         addShip(page, name);
         page.evaluate("window.__krtNoReload = true;");
@@ -299,17 +296,6 @@ class MemberHangarE2eTest {
     page.waitForResponse(
         r -> r.url().contains(urlPart) && "POST".equals(r.request().method()),
         () -> page.getByTestId("member-hangar-submit").click());
-  }
-
-  /**
-   * Hides the fixed footer, which can cover the dialog's buttons on a short viewport.
-   *
-   * @param page the member hangar page
-   */
-  private static void hideFooter(Page page) {
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
   }
 
   /**

@@ -55,10 +55,6 @@ class PurchasingDealFlowE2eTest {
 
   private static final String IRIDIUM_ID = "00000000-0000-0000-0000-000000000001";
 
-  private static final String HIDE_FOOTER =
-      "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-          + " 'none'; } }";
-
   private static Playwright playwright;
   private static Browser browser;
   private static String needId;
@@ -112,7 +108,6 @@ class PurchasingDealFlowE2eTest {
         E2eSupport.navigate(page, baseUrl + "/purchasing/partners");
         page.waitForLoadState();
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(HIDE_FOOTER);
 
         page.locator("[data-testid='purchasing-new-partner']").click();
         page.locator("[data-testid='purchasing-partner-name']").fill(partnerName);
@@ -132,7 +127,6 @@ class PurchasingDealFlowE2eTest {
         E2eSupport.navigate(page, baseUrl + "/purchasing/deals");
         page.waitForLoadState();
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(HIDE_FOOTER);
 
         page.locator("[data-testid='purchasing-new-deal']").click();
         page.locator("[data-testid='purchasing-deal-need']").selectOption(needId);
@@ -160,7 +154,6 @@ class PurchasingDealFlowE2eTest {
         E2eSupport.navigate(page, baseUrl + "/purchasing/deals/" + dealId);
         page.waitForLoadState();
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(HIDE_FOOTER);
 
         page.locator("[data-testid='purchasing-request-tranche']").click();
         clearToasts(page);
