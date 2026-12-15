@@ -21,6 +21,12 @@ const PHONE_QUERY = '(width <= 768px)';
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const CONDENSED_CLASS = 'is-condensed';
 
+/** The root property that holds the viewport y at which the pinned head ends. */
+const HEAD_EDGE_PROPERTY = '--mission-head-edge';
+
+/** The root property that holds the height of the edit form's sticky action bar. */
+const FORM_ACTIONS_HEIGHT_PROPERTY = '--mission-form-actions-height';
+
 /**
  * @typedef {object} MissionHeadParts
  * @property {HTMLElement} sticky the head wrapper that carries `--mission-head-top`
@@ -79,6 +85,25 @@ function syncCondensed(parts, phone) {
 }
 
 /**
+ * Publishes the pinned areas on the root element, which the page reserves as its scroll padding so
+ * nothing scrolled into view lands under them (REQ-MISSION-038): the viewport y at which the pinned
+ * head ends (the whole head from the Tablet class up, the tab dock on the phone class) and the height
+ * of the edit form's sticky action bar, which is 0 while the edit mode is closed.
+ *
+ * @param {MissionHeadParts} parts the head elements
+ * @param {MediaQueryList} phone the phone-class media query
+ * @param {HTMLElement | null} actions the edit form's sticky action bar; null without an edit form
+ */
+function syncScrollPadding(parts, phone, actions) {
+    const pinned = phone.matches ? parts.dock : parts.sticky;
+    const pinnedTop = parseFloat(getComputedStyle(pinned).top);
+    const edge = (Number.isFinite(pinnedTop) ? pinnedTop : 0) + pinned.offsetHeight;
+    const root = document.documentElement.style;
+    root.setProperty(HEAD_EDGE_PROPERTY, `${Math.ceil(edge)}px`);
+    root.setProperty(FORM_ACTIONS_HEIGHT_PROPERTY, `${actions ? actions.offsetHeight : 0}px`);
+}
+
+/**
  * Copies the mission name and status from the head into the mini bar.
  *
  * @param {MissionHeadParts} parts the head elements
@@ -90,8 +115,9 @@ function syncMini(parts) {
 }
 
 /**
- * Pins the mission head below the site header and, on the phone class, shows the condensed mini
- * bar (title, status, sign-up) once the tab dock has stuck (REQ-MISSION-033).
+ * Pins the mission head below the site header, reserves it and the edit form's action bar as the
+ * page's scroll padding (REQ-MISSION-038) and, on the phone class, shows the condensed mini bar
+ * (title, status, sign-up) once the tab dock has stuck (REQ-MISSION-033).
  */
 function initMissionDetailHead() {
     const found = findParts();
@@ -100,6 +126,10 @@ function initMissionDetailHead() {
     }
     const parts = found;
     const phone = window.matchMedia(PHONE_QUERY);
+    const actions = /** @type {HTMLElement | null} */ (
+        document.querySelector('#mission-form .form-actions--sticky')
+    );
+    const reserve = () => syncScrollPadding(parts, phone, actions);
     let framePending = false;
 
     function scheduleCondensed() {
@@ -137,12 +167,23 @@ function initMissionDetailHead() {
     window.addEventListener('scroll', scheduleCondensed, { passive: true });
     window.addEventListener('resize', () => {
         syncOffset(parts);
+        reserve();
         scheduleCondensed();
     });
-    phone.addEventListener('change', scheduleCondensed);
+    phone.addEventListener('change', () => {
+        reserve();
+        scheduleCondensed();
+    });
+    const resized = new ResizeObserver(reserve);
+    [parts.sticky, parts.dock, actions].forEach((element) => {
+        if (element) {
+            resized.observe(element);
+        }
+    });
 
     syncOffset(parts);
     syncMini(parts);
+    reserve();
     scheduleCondensed();
 }
 

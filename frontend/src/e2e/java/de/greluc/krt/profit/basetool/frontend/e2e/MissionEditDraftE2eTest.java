@@ -58,6 +58,10 @@ class MissionEditDraftE2eTest {
   private static final String DRAFTS =
       "Object.keys(sessionStorage).filter((k) => k.startsWith('krt-draft:')).length";
 
+  /** Scrolls the page to its end. */
+  private static final String TO_END =
+      "() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })";
+
   private static Playwright playwright;
   private static Browser browser;
 
@@ -101,7 +105,7 @@ class MissionEditDraftE2eTest {
         assertThat(page.locator("#pane-verw")).hasClass(Pattern.compile("\\bon\\b"));
         assertThat(page.getByTestId("draft-offer")).isVisible();
         assertThat(page.getByTestId("draft-offer-stale")).isHidden();
-        page.getByTestId("draft-restore").click();
+        restoreFromTheEndOfThePage(page);
         assertThat(page.locator("#mission-meeting-point")).hasValue("Draft meeting point");
 
         assertEquals(200, save(page, missionId).status());
@@ -139,7 +143,7 @@ class MissionEditDraftE2eTest {
         editor.reload();
         editor.waitForLoadState();
         assertThat(editor.getByTestId("draft-offer-stale")).isVisible();
-        editor.getByTestId("draft-restore").click();
+        restoreFromTheEndOfThePage(editor);
         assertThat(editor.locator("#isInternal")).not().isChecked();
 
         assertEquals(200, save(editor, missionId).status());
@@ -180,7 +184,7 @@ class MissionEditDraftE2eTest {
         editor.reload();
         editor.waitForLoadState();
         assertThat(editor.getByTestId("draft-offer-stale")).isVisible();
-        editor.getByTestId("draft-restore").click();
+        restoreFromTheEndOfThePage(editor);
 
         assertEquals(409, save(editor, missionId).status());
         assertThat(editor.locator("#mission-meeting-point")).hasValue("Editor meeting point");
@@ -230,6 +234,17 @@ class MissionEditDraftE2eTest {
         "text => Object.keys(sessionStorage).some((k) => k.startsWith('krt-draft:')"
             + " && k.includes('mission-edit') && sessionStorage.getItem(k).includes(text))",
         text);
+  }
+
+  /**
+   * Restores the offered draft starting from the end of the page, so the click itself has to bring
+   * the offer clear of the pinned head and the sticky save bar (REQ-MISSION-038).
+   *
+   * @param page the mission page showing the draft offer
+   */
+  private static void restoreFromTheEndOfThePage(Page page) {
+    page.evaluate(TO_END);
+    page.getByTestId("draft-restore").click();
   }
 
   /**
