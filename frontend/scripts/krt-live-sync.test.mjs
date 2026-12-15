@@ -319,18 +319,16 @@ function fakeContainer(forms = [], others = []) {
 }
 
 /**
- * A page with an order section and a signal section, a toggleable open modal, a capturing pill, the
- * page's sticky form action bars and document listeners that `dispatchEvent` reaches. The order
- * section holds a form with a save button and, outside the form, a filter field.
+ * A page with an order section and a signal section, a toggleable open modal, a capturing pill and
+ * document listeners that `dispatchEvent` reaches. The order section holds a form with a save
+ * button and, outside the form, a filter field.
  *
  * @returns {{page: object, modal: {open: boolean}, pills: object[], orderForm: object,
- *     saveButton: object, filterField: object, stickyBars: Array<{offsetHeight: number}>}} the
- *     fake page and its state
+ *     saveButton: object, filterField: object}} the fake page and its state
  */
 function sectionPage() {
     const modal = { open: false };
     const pills = [];
-    const stickyBars = [];
     const saveButton = {};
     const filterField = {};
     const orderForm = fakeForm([saveButton]);
@@ -347,22 +345,11 @@ function sectionPage() {
             (listeners[event.type] || []).forEach((fn) => fn(event));
             return true;
         },
-        querySelectorAll: (sel) => {
-            if (sel === '.form-actions--sticky') {
-                return stickyBars;
-            }
-            return sel === '.krt-modal-overlay' && modal.open ? [{}] : [];
-        },
+        querySelectorAll: (sel) => (sel === '.krt-modal-overlay' && modal.open ? [{}] : []),
         querySelector: (sel) => containers[sel] || null,
         getElementById: () => null,
         createElement: () => {
-            const style = {
-                props: {},
-                setProperty(name, value) {
-                    style.props[name] = value;
-                },
-            };
-            const pill = { listeners: {}, style, remove() {} };
+            const pill = { listeners: {}, remove() {} };
             pill.addEventListener = (type, fn) => {
                 pill.listeners[type] = fn;
             };
@@ -371,7 +358,7 @@ function sectionPage() {
         body: { appendChild: (el) => pills.push(el) },
         activeElement: null,
     };
-    return { page, modal, pills, orderForm, saveButton, filterField, stickyBars };
+    return { page, modal, pills, orderForm, saveButton, filterField };
 }
 
 /** Builds a receiver on `refinery-order:1` over {@link sectionPage} that records its refreshes. */
@@ -465,21 +452,6 @@ test('the focus elsewhere in the section still holds it back once the form is cl
     r.h.marks.clear(r.fake.orderForm);
     assert.deepEqual(r.refreshed, []);
     assert.equal(r.fake.pills.length, 1);
-});
-
-test('the pill rises above the tallest sticky form action bar', () => {
-    const r = signalReceiver();
-    r.fake.stickyBars.push({ offsetHeight: 0 }, { offsetHeight: 69 });
-    r.h.marks.mark(r.fake.orderForm);
-    r.ws.message({ type: 'subscribed', topic: 'refinery-order:1' });
-    assert.deepEqual({ ...r.fake.pills[0].style.props }, { '--krt-livesync-pill-lift': '69px' });
-});
-
-test('a pill on a page without a sticky action bar keeps its place', () => {
-    const r = signalReceiver();
-    r.h.marks.mark(r.fake.orderForm);
-    r.ws.message({ type: 'subscribed', topic: 'refinery-order:1' });
-    assert.deepEqual({ ...r.fake.pills[0].style.props }, {});
 });
 
 test('clearing an unmarked form refreshes nothing', () => {

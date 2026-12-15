@@ -53,10 +53,11 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 
 10. Ohne Stack die echte Chip-Leiste in einer Fixture-Seite je Geräteklasse vermessen und ihren Zurücksetzen-Knopf (`data-filter-chips-reset`) antippen.
 
-### Kopfleiste, Footer und Tab-Leiste verdecken nichts (`SiteChromeScrollPaddingE2eTest`, REQ-UI-041)
+### Kopfleiste, Footer, Tab-Leiste und Speichern-Leiste verdecken nichts (`SiteChromeScrollPaddingE2eTest`, REQ-UI-041)
 
 11. `/profile` in 1280×720 und in 375×812 mit Touch öffnen. Die Checkbox der Blaupausen-Verfügbarkeit (`#shareBlueprintsGlobally`) vom Seitenende aus mit `scrollIntoView` (`start`, `center`, `end`) ins Bild holen, dann von beiden Seitenenden aus fokussieren.
-12. In beiden Größen auf `/profile` den Abschnittslink „Auszahlung" und auf `/privacy` den Inhaltslink zu Abschnitt 10 anklicken.
+12. Dasselbe in beiden Größen noch einmal, nachdem eine Änderung der Profilbeschreibung (`#description`) die angeheftete Speichern-Leiste (`profile-save-bar`) eingeblendet hat.
+13. In beiden Größen auf `/profile` den Abschnittslink „Auszahlung" und auf `/privacy` den Inhaltslink zu Abschnitt 10 anklicken.
 
 ## Erwartetes Ergebnis
 
@@ -74,7 +75,7 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 - **Dialoge:** Jeder Dialog öffnet modal, hält den Fokus in sich, macht den Hintergrund `inert` und schließt mit Escape und ✕; der Fokus kehrt zum Auslöser zurück. Jede deklarierte `modalId` ist geprüft oder in `UNREACHED` gelistet, und keine Trusted-Types-Verletzung ist aufgetreten — eine absichtlich ausgelöste auf der ersten Seite beweist, dass der Mitschnitt sie hört. Alle Befunde scheitern gesammelt am Ende.
 - **Zeilenlinks:** Jeder Punkt außerhalb eines Bedienelements öffnet den Link der eigenen Zeile; Knopf, Menü-Schalter und jeder Eintrag des offenen Menüs fangen ihre eigenen Klicks. Chevron und Titel leuchten bei Zeilen-Hover und Tastaturfokus orange, in Ruhe und beim Hover über ein Bedienelement nicht.
 - **Filter-Chips:** Zurücksetzen- und Hinzufügen-Knopf (`.filter-add`) sind auf den Touch-Klassen 44 px und auf dem Desktop 32 px hoch, ein Eintrag des Überlaufmenüs 44 bzw. 40 px; der Klick leert den aktiven Filter und blendet die Chip-Leiste aus.
-- **Kopfleiste, Footer und Tab-Leiste:** Nach jeder Bewegung gehören beide Kanten der Checkbox ihr selbst, nicht der Kopfleiste, dem Footer oder der Tab-Leiste (Treffertest mit `elementFromPoint`). Ein Sprungziel liegt genau um seinen eigenen `scroll-margin-top` unter der Unterkante der Kopfleiste (± 2 px): nicht verdeckt und nicht um die Kopfleiste doppelt verschoben.
+- **Kopfleiste, Footer, Tab-Leiste und Speichern-Leiste:** Nach jeder Bewegung gehören beide Kanten der Checkbox ihr selbst, nicht der Kopfleiste, dem Footer, der Tab-Leiste oder der eingeblendeten Speichern-Leiste (Treffertest mit `elementFromPoint`). Ein Sprungziel liegt genau um seinen eigenen `scroll-margin-top` unter der Unterkante der Kopfleiste (± 2 px): nicht verdeckt und nicht um die Kopfleiste doppelt verschoben.
 
 ## Sonderfälle & Lehren
 

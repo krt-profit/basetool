@@ -3,6 +3,7 @@ import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtHooks } from '/js/kernel/krt-hooks.js';
 import { initTabScrollCues } from '/js/kernel/krt-tab-scroll-cue.js';
 import { initHintBubbles } from '/js/kernel/krt-hint-bubble.js';
+import { trackStickyActionsHeight } from '/js/kernel/krt-sticky-actions.js';
 
 function initCommonHandlers() {
     window.addEventListener('pageshow', (event) => {
@@ -31,6 +32,7 @@ function initCommonHandlers() {
         new ResizeObserver(publish).observe(header);
     }
     trackHeaderHeight();
+    trackStickyActionsHeight();
 
     const on = krtEvents.on;
 

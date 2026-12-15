@@ -159,12 +159,12 @@ that has to scroll first, such as „Wiederherstellen" of the draft offer (REQ-F
 - **Top.** The pinned head is reserved: the whole head from the Tablet class up, and on the phone
   class the tab dock with the mini bar (REQ-MISSION-033).
 - **Bottom.** The fixed footer or the phone's tab bar is reserved, plus the edit form's sticky save
-  bar.
-- **Mechanism.** The page sets these areas as the root's `scroll-padding-block`.
-  `mission-detail-head.js` publishes only border-box heights, through a `ResizeObserver`:
-  `--mission-head-height`, `--mission-dock-height` and `--mission-form-actions-height`. The page
-  stylesheet adds the site header and, on the phone class, the mini bar. No position is read in
-  script, so a stylesheet that applies after the script has run cannot leave the padding stale.
+  bar. That is the root's own reservation (REQ-UI-041).
+- **Mechanism.** The page sets the top as the root's `scroll-padding-top`. `mission-detail-head.js`
+  publishes only border-box heights, through a `ResizeObserver`: `--mission-head-height` and
+  `--mission-dock-height`. The page stylesheet adds the site header and, on the phone class, the
+  mini bar. No position is read in script, so a stylesheet that applies after the script has run
+  cannot leave the padding stale.
 - **Focus.** WebKit reveals a focused text field by its inner text box, so the field's own padding
   can stay under a pinned area (REQ-UI-041). So a keyboard-focused (`:focus-visible`) control of
   the tab panes that a pinned area covers is scrolled into the free band. Controls inside a dialog

@@ -32,25 +32,6 @@ function anyModalOpen() {
     });
 }
 
-/**
- * Lifts the pill above the page's sticky form action bar, which sits on the same bottom edge, so
- * the pill never covers a form's save button.
- *
- * @param {HTMLElement} pill the pill about to be shown
- */
-function liftAboveStickyActions(pill) {
-    const bars = /** @type {NodeListOf<HTMLElement>} */ (
-        document.querySelectorAll('.form-actions--sticky')
-    );
-    let lift = 0;
-    bars.forEach((bar) => {
-        lift = Math.max(lift, bar.offsetHeight);
-    });
-    if (lift > 0) {
-        pill.style.setProperty('--krt-livesync-pill-lift', `${lift}px`);
-    }
-}
-
 const syncSocket = (function () {
     const RECONNECT_BASE_MS = 1000;
     const RECONNECT_MAX_MS = 30000;
@@ -449,7 +430,6 @@ function createReceiver(cfg) {
         pill.addEventListener('click', () => {
             flushReadyDeferred();
         });
-        liftAboveStickyActions(pill);
         document.body.appendChild(pill);
     }
 
