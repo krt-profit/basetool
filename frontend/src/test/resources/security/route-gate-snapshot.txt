@@ -739,6 +739,7 @@
 /reputation GET -> ReputationPageController#page gate=class:isAuthenticated() layout=yes
 /reputation/factions/{factionId}/scopes/{scopeId} DELETE headers=[X-Requested-With=XMLHttpRequest] -> ReputationRelayController#clearOwnStanding gate=class:isAuthenticated() layout=no
 /reputation/factions/{factionId}/scopes/{scopeId} PUT headers=[X-Requested-With=XMLHttpRequest] -> ReputationRelayController#setOwnStanding gate=class:isAuthenticated() layout=no
+/reputation/unit GET -> ReputationUnitPageController#page gate=class:isAuthenticated() layout=yes
 /sc-links GET -> ScLinksPageController#showLinks gate=class:isAuthenticated() layout=yes
 /ship-data GET -> ShipDataPageController#listData gate=method:isAuthenticated() layout=yes
 /ship-data/manufacturers/{id}/visibility POST -> ShipDataPageController#toggleManufacturerVisibility gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes

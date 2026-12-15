@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.reputation.model.MemberReputationEntryDto;
 import de.greluc.krt.profit.basetool.frontend.reputation.model.MemberReputationResponse;
 import de.greluc.krt.profit.basetool.frontend.reputation.model.MemberReputationSetRequest;
+import de.greluc.krt.profit.basetool.frontend.reputation.model.ReputationUnitOverviewResponse;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -31,8 +32,9 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
- * Typed backend client of the reputation domain: the caller's own standings (REQ-REP-002) and an
- * admin's management of a member's standings (REQ-REP-003), over {@link BackendApiClient}.
+ * Typed backend client of the reputation domain: the caller's own standings (REQ-REP-002), an
+ * admin's management of a member's standings (REQ-REP-003) and the unit overview (REQ-REP-007),
+ * over {@link BackendApiClient}.
  */
 @Service
 @RequiredArgsConstructor
@@ -42,6 +44,7 @@ public class ReputationBackendClient {
   private static final String OWN_SCOPE = OWN + "/factions/{factionId}/scopes/{scopeId}";
   private static final String MEMBER = "/api/v1/reputation/admin/users/{userId}";
   private static final String MEMBER_SCOPE = MEMBER + "/factions/{factionId}/scopes/{scopeId}";
+  private static final String UNITS = "/api/v1/reputation/units/overview";
 
   /** Sends every call through the one filter chain and error mapping. */
   private final BackendApiClient backendApiClient;
@@ -54,6 +57,18 @@ public class ReputationBackendClient {
   @Nullable
   public MemberReputationResponse ownReputation() {
     return backendApiClient.get(OWN, MemberReputationResponse.class);
+  }
+
+  /**
+   * Reads who in the caller's org units holds which standing; the backend narrows it to the
+   * caller's reach.
+   *
+   * @return every faction with its ladders and holders, or {@code null} when the backend sent no
+   *     body
+   */
+  @Nullable
+  public ReputationUnitOverviewResponse unitOverview() {
+    return backendApiClient.get(UNITS, ReputationUnitOverviewResponse.class);
   }
 
   /**

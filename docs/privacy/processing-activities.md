@@ -62,7 +62,9 @@ requires it and duplicating it into further files spreads personal data for no g
 - **Where:** the operational tables — `inventory_item*`, `ship`, `hangar_loaner_hidden`, `mission*`, `operation*`,
   `job_order*`, `refinery_order`, `personal_inventory_item`, `personal_blueprint`,
   `member_reputation` (the member's standing per game faction and scope as catalogue ids, no free
-  text; exported, erased with the account, REQ-REP-005),
+  text; the members and leaders of the member's org units see it with the member's name, the
+  organisation's leadership every member's, REQ-REP-007; exported, erased with the account,
+  REQ-REP-005),
   `navigation_preferences`, `navigation_favourite`, `navigation_hidden`, `navigation_order`,
   `navigation_tab_bar` (the member's own favourites, hidden pages, group and link order and
   tab-bar slots as entry keys, no free text),

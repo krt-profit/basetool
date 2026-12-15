@@ -141,7 +141,8 @@ class ReputationPageControllerMvcTest {
     String html = renderPage();
 
     assertThat(html)
-        .contains("<h1>Mein Ruf</h1>")
+        .contains("<h1>Ruf</h1>")
+        .contains("data-testid=\"reputation-tab-mine\" aria-current=\"page\"")
         .contains("data-live-sync-topic=\"reputation:" + MEMBER + "\"")
         .contains("data-list-url=\"/reputation\"")
         .contains("data-list-count-for=\"reputation-results\"")

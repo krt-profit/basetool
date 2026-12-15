@@ -390,6 +390,19 @@ class NavigationMenuTest {
     assertThat(menu.palettePages()).extracting(NavigationEntry::key).contains("hangar.catalog");
   }
 
+  /** A quick-access-only personal view is indexed between the member and the admin pages. */
+  @Test
+  void aPersonalQuickAccessViewIsIndexed() {
+    NavigationMenu menu = resolve(Set.of("ADMIN", "KRT_MEMBER"), Set.of());
+
+    List<String> pages = menu.palettePages().stream().map(NavigationEntry::key).toList();
+
+    assertThat(pages).contains("hangar.unit", "personal.reputation.unit", "admin.uex");
+    assertThat(pages.indexOf("personal.reputation.unit"))
+        .isGreaterThan(pages.indexOf("hangar.unit"))
+        .isLessThan(pages.indexOf("admin.uex"));
+  }
+
   /** A hidden page still resolves as the current entry, so its star can show it again. */
   @Test
   void aHiddenPageStaysTheCurrentEntry() {

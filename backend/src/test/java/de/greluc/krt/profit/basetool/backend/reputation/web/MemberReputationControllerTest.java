@@ -27,6 +27,8 @@ import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputatio
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationResponse;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationService;
 import de.greluc.krt.profit.basetool.backend.reputation.internal.MemberReputationSetRequest;
+import de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationUnitOverviewResponse;
+import de.greluc.krt.profit.basetool.backend.reputation.internal.ReputationUnitOverviewService;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -37,8 +39,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
- * The member's endpoints act on the caller from the token and the admin's on the member the path
- * names (REQ-REP-002, REQ-REP-003).
+ * The member's endpoints act on the caller from the token, the admin's on the member the path
+ * names, and the unit endpoint hands over the overview the service scopes (REQ-REP-002,
+ * REQ-REP-003, REQ-REP-007).
  */
 @ExtendWith(MockitoExtension.class)
 class MemberReputationControllerTest {
@@ -51,6 +54,7 @@ class MemberReputationControllerTest {
       new MemberReputationSetRequest(UUID.fromString("7e5b0000-0000-4000-8000-0000000000b5"), 2L);
 
   @Mock private MemberReputationService service;
+  @Mock private ReputationUnitOverviewService unitService;
 
   private MemberReputationController own;
   private AdminMemberReputationController admin;
@@ -89,5 +93,14 @@ class MemberReputationControllerTest {
     admin.clearMemberStanding(MEMBER, FACTION, SCOPE, 3L);
 
     verify(service).clear(MEMBER, FACTION, SCOPE, 3L);
+  }
+
+  @Test
+  void theUnitEndpoint_readsTheOverviewTheServiceScopesToTheCaller() {
+    ReputationUnitOverviewResponse overview = new ReputationUnitOverviewResponse(List.of());
+    when(unitService.overview()).thenReturn(overview);
+
+    assertThat(new ReputationUnitOverviewController(unitService).viewUnitReputation())
+        .isSameAs(overview);
   }
 }

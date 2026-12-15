@@ -339,6 +339,7 @@
       "refinery/refinery-yield-badge.js"
     ],
     "reputation": [
+      "reputation/reputation-unit.js",
       "reputation/reputation.js"
     ],
     "settings": [

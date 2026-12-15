@@ -1436,6 +1436,19 @@ val testListFilterJs =
     )
   }
 
+val testReputationUnitJs =
+  registerNodeScriptTest(
+    "testReputationUnitJs",
+    "Regression tests for the reputation tab Org-Einheit: the scope's ladder as the minimum, the folded holders, and a re-render that keeps both.",
+    "scripts/reputation-unit.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/reputation/reputation-unit.js"),
+    )
+  }
+
 val testLoanerMatrixJs =
   registerNodeScriptTest(
     "testLoanerMatrixJs",
@@ -1728,6 +1741,7 @@ tasks.named("check").configure {
     testCatalogueAdminJs,
     testShipTypePickerJs,
     testListFilterJs,
+    testReputationUnitJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
     testLoanerTextsJs,

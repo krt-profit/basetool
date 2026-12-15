@@ -55,6 +55,7 @@ public class MemberReputationService {
   private final MemberReputationRepository repository;
   private final ReputationLadders ladders;
   private final AuditRecorder auditRecorder;
+  private final ReputationUnitLiveSync unitLiveSync;
 
   /**
    * Returns every faction a member may record a standing for, with the member's standings.
@@ -77,7 +78,7 @@ public class MemberReputationService {
 
   /**
    * Sets a member's standing in one scope of one faction; a write that keeps the standing changes
-   * nothing.
+   * nothing. A change is audited and announced to the unit overviews after the commit.
    *
    * @param userId the member's {@code app_user.id}
    * @param factionId the {@code faction_reputation.id}
@@ -137,12 +138,13 @@ public class MemberReputationService {
             .with(SCOPE, scopeId)
             .with("standing", request.standingId())
             .with("previous", previous));
+    unitLiveSync.standingsChanged();
     return entry(saved);
   }
 
   /**
    * Clears a member's standing in one scope of one faction, whether or not the catalogue still
-   * shows the scope.
+   * shows the scope; the clear is audited and announced to the unit overviews after the commit.
    *
    * @param userId the member's {@code app_user.id}
    * @param factionId the {@code faction_reputation.id}
@@ -174,6 +176,7 @@ public class MemberReputationService {
         AuditDetails.of(FACTION, factionId)
             .with(SCOPE, scopeId)
             .with("standing", cleared.getStandingId()));
+    unitLiveSync.standingsChanged();
   }
 
   /**

@@ -673,6 +673,9 @@ public class NavigationRegistry {
         of("personal.reputation", "/reputation", "nav.personal.reputation")
             .keywords("palette.keywords.personalReputation")
             .testId("nav-reputation"),
+        of("personal.reputation.unit", "/reputation/unit", "palette.page.reputationUnit")
+            .keywords("palette.keywords.reputationUnit")
+            .with(PALETTE_ONLY),
         of("personal.profile", "/profile", "nav.profile").keywords("palette.keywords.profile"),
         of("personal.connectedapps", "/connected-apps", "nav.personal.connectedApps")
             .keywords("palette.keywords.connectedApps")

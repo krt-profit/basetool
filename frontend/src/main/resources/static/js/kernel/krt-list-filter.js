@@ -66,7 +66,10 @@ export function bindListFilter({ form, results, searchId, listPath }) {
         krtFetch.swap({ url: url || filterUrl(), container: list, history: true });
     }
 
-    /** Clears the search box, puts every segment on its „Alle" choice and turns every switch off. */
+    /**
+     * Clears the search box, puts every segment and every select that offers one on its „Alle"
+     * choice and turns every switch off.
+     */
     function resetForm() {
         /** @type {NodeListOf<HTMLInputElement>} */ (
             filterForm.querySelectorAll('input[type="search"]')
@@ -82,6 +85,13 @@ export function bindListFilter({ form, results, searchId, listPath }) {
             filterForm.querySelectorAll('input[type="checkbox"]')
         ).forEach((box) => {
             box.checked = false;
+        });
+        /** @type {NodeListOf<HTMLSelectElement>} */ (
+            filterForm.querySelectorAll('select')
+        ).forEach((select) => {
+            if (Array.from(select.options).some((option) => option.value === '')) {
+                select.value = '';
+            }
         });
     }
 

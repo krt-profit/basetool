@@ -252,6 +252,13 @@ public enum LiveSyncTopicClass {
       true),
 
   /**
+   * Global room of the unit reputation overview with the {@code standings} section; authorized by
+   * the socket's authentication alone, each refresh reading the viewer's own scope (REQ-REP-007).
+   */
+  REPUTATION_UNITS(
+      "reputation-units", false, Set.of("standings"), false, "reputation_units", null, null),
+
+  /**
    * Global mission-list room for {@code /missions} with the {@code list} section, authorized by the
    * socket's authentication alone; distinct from the per-mission {@link #MISSION} room.
    */
