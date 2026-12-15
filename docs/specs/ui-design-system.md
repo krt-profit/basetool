@@ -1091,6 +1091,11 @@ only there, shifted sideways into the viewport with its arrow kept on the marker
 upper end (in pick mode: the combobox) over the viewport top, where a fixed box cannot be scrolled
 to. The flip therefore requires the popup to *actually fit* on the chosen side, and the final
 placement is **clamped into the viewport** so it is fully visible even when neither side has room.
+The room above and below and the clamp are measured inside the band the site chrome leaves free
+(`krt-free-band.js`, REQ-UI-041), not inside the bare viewport. The sticky header, the fixed footer
+and the tab bar stack above the allocation popover and the searchable-select list, so a popup
+clamped to the viewport could open under the footer. Inside a modal dialog, which sits in the top
+layer above that chrome, the whole viewport counts.
 Beyond reachability this makes the placement independent of the page's exact scroll offset — an
 unclamped placement is a function of where the document happens to sit, which is why a 52px change
 in footer height (the Fan Kit band moving off the footer, #1529) was enough to break
@@ -3266,9 +3271,14 @@ of an in-page link and a click that has to scroll first.
   field's own padding can stay under the chrome while its text and caret are clear. Neither the
   root padding nor a scroll margin reaches that box. The mission page scrolls a keyboard-focused
   control fully into its free band (REQ-MISSION-038).
+- **Popups.** `krt-free-band.js` returns the band this padding leaves free. The allocation popover
+  and the searchable-select list are placed inside it (REQ-UI-011), so a popup that opens near the
+  footer flips above its trigger instead of opening under it.
 
 **Acceptance**
 
+- [x] The "+ Zuordnen" popover opened from a trigger right above the footer has neither its
+  combobox nor an order option under the footer.
 - [x] At 1280 × 720 and 375 × 812, a profile checkbox scrolled into view with each alignment, or
   focused from either end of the page, has neither edge under the header, the footer or the tab
   bar.
@@ -3277,9 +3287,11 @@ of an in-page link and a click that has to scroll first.
 - [x] At the same sizes, with the profile's save bar showing after an edit, the same checkbox has
   neither edge under the save bar either.
 
-**Enforced by:** `SiteChromeScrollPaddingE2eTest` · **Code:** `static/css/kernel/styles.css`
-(`:root` in `components`), `static/js/kernel/krt-sticky-actions.js` · **Related:** REQ-UI-009,
-REQ-UI-024, REQ-UI-026, REQ-UI-027, REQ-MISSION-038
+**Enforced by:** `SiteChromeScrollPaddingE2eTest`,
+`InventoryOperationsE2eTest#allocationPopoverOpensClearOfTheFooter` · **Code:**
+`static/css/kernel/styles.css` (`:root` in `components`), `static/js/kernel/krt-sticky-actions.js`,
+`static/js/kernel/krt-free-band.js` · **Related:** REQ-UI-009, REQ-UI-011, REQ-UI-024, REQ-UI-026,
+REQ-UI-027, REQ-MISSION-038
 
 ## Out of scope
 

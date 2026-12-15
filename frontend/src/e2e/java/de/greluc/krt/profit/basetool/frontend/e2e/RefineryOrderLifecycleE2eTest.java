@@ -111,9 +111,6 @@ class RefineryOrderLifecycleE2eTest {
         E2eSupport.selectComboboxFirstOption(
             page.locator(".krt-combobox:has(#inputMaterialId_0) .krt-combobox__input"));
         page.locator("#oreSales").fill("12345");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
         page.waitForResponse(
             response ->
                 response.url().contains("/refinery-orders/" + orderId)
@@ -144,9 +141,6 @@ class RefineryOrderLifecycleE2eTest {
       try {
         E2eSupport.navigate(page, baseUrl + "/refinery-orders/" + orderId);
         page.waitForLoadState();
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
         page.locator("#rod-actions-menu-toggle").click();
         page.locator("form[action$='/" + orderId + "/delete'] button[type='submit']").click();
         page.waitForResponse(

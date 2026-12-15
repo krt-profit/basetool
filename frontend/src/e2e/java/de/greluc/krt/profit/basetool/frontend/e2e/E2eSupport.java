@@ -364,13 +364,12 @@ final class E2eSupport {
   }
 
   /**
-   * Clicks a submit control that the fixed {@code .krt-footer} may cover, by hiding the footer
-   * first, and waits for the resulting form post via {@link #awaitFormPost}.
+   * Clicks a submit control and waits for the resulting form post via {@link #awaitFormPost}.
    *
    * @param submit the submit control (a {@code <button type="submit">}) to click
    */
-  static void clickSubmitClearingFooter(Locator submit) {
-    awaitFormPost(submit.page(), () -> clickClearingFooter(submit));
+  static void clickSubmit(Locator submit) {
+    awaitFormPost(submit.page(), submit::click);
   }
 
   /**
@@ -385,17 +384,8 @@ final class E2eSupport {
                 response.url().endsWith("/missions/ajax")
                     && "POST".equals(response.request().method()),
             new Page.WaitForResponseOptions().setTimeout(FORM_POST_TIMEOUT_MILLIS),
-            () -> clickClearingFooter(page.getByTestId("mission-save")))
+            () -> page.getByTestId("mission-save").click())
         .status();
-  }
-
-  private static void clickClearingFooter(Locator control) {
-    control
-        .page()
-        .evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
-    control.click();
   }
 
   /**

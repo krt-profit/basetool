@@ -274,9 +274,6 @@ class BankBookingE2eTest {
         E2eSupport.navigate(page, baseUrl + "/bank/accounts/" + uiAccountId);
         page.waitForLoadState();
         page.evaluate("window.__krtNoReload = true;");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
 
         depositInPlace(page, "777");
         assertEquals(

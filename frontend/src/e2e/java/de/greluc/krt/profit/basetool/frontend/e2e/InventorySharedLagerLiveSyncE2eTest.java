@@ -183,7 +183,6 @@ class InventorySharedLagerLiveSyncE2eTest {
     Locator split =
         page.locator(
             "div.assoc-split[data-entry-id='" + itemId + "'][data-assoc-field='JOB_ORDER']");
-    dropFooter(page);
     split.evaluate("el => el.scrollIntoView({ block: 'center', behavior: 'instant' })");
     split
         .locator("button[data-trigger='inv-admin-assoc-add-open']")
@@ -196,17 +195,5 @@ class InventorySharedLagerLiveSyncE2eTest {
         r -> r.url().contains("/allocation") && "POST".equals(r.request().method()),
         new Page.WaitForResponseOptions().setTimeout(60_000),
         () -> pop.locator("button[data-trigger='inv-admin-assoc-save']").click());
-  }
-
-  /**
-   * Excludes the fixed footer from hit-testing with {@code pointer-events: none} so it cannot
-   * intercept clicks; unlike hiding it, this leaves the layout and scroll position unchanged.
-   *
-   * @param page the active page
-   */
-  private static void dropFooter(Page page) {
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer');"
-            + " if (f) { f.style.pointerEvents = 'none'; } }");
   }
 }

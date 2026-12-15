@@ -93,9 +93,6 @@ class ProfileNameWithholdingInPlaceE2eTest {
         E2eSupport.navigate(page, baseUrl + "/profile");
         page.waitForLoadState();
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
 
         Locator checkbox = page.locator(CHECKBOX);
         Locator submit = page.getByTestId("profile-save");

@@ -23,7 +23,7 @@ Der User öffnet die Detailseite `/refinery-orders/{id}` (Bearbeiten/Abbrechen) 
 
 ## Hauptablauf
 
-1. **Bearbeiten** — Detailseite, in der Eingangsmaterial-Combobox die erste angebotene Option wählen, `#oreSales` = `12345` setzen, Footer ausblenden, über den Speichern-Button (`button[form='refineryOrderMainForm']`) absenden; gewartet wird auf die Antwort des Update-`POST`.
+1. **Bearbeiten** — Detailseite, in der Eingangsmaterial-Combobox die erste angebotene Option wählen, `#oreSales` = `12345` setzen, über den Speichern-Button (`button[form='refineryOrderMainForm']`) absenden; gewartet wird auf die Antwort des Update-`POST`.
 2. **Abbrechen** — Detailseite, Abbrechen-Submit im `…/{id}/delete`-Formular; das KRT-Bestätigungsmodal öffnet (#575) und wird mit `.krt-confirm-overlay .krt-confirm-ok` bestätigt; gewartet wird auf die Antwort des Delete-`POST`.
 3. **Status-Filter** — `/refinery-orders` (Segment „Läuft", also `OPEN`+`IN_PROGRESS`) zeigt den abgebrochenen Auftrag nicht; `/refinery-orders?status=CANCELED` zeigt ihn.
 4. **API-Edges** — Anlegen an einer Nicht-Raffinerie-Location (400), Anlegen mit leerer Waren-Liste (400), Update mit veralteter `version` (409).

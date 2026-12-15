@@ -51,10 +51,6 @@ class SupplyStatsLiveE2eTest {
 
   private static final String IRIDIUM_ID = "00000000-0000-0000-0000-000000000001";
 
-  private static final String HIDE_FOOTER =
-      "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-          + " 'none'; } }";
-
   private static final String STATS_TEXT =
       "() => document.querySelector('#supply-stats-results').innerText";
 
@@ -123,7 +119,6 @@ class SupplyStatsLiveE2eTest {
         E2eSupport.navigate(
             writing, baseUrl + "/supply/donations/incoming?orgUnitId=" + IRIDIUM_ID);
         writing.waitForLoadState();
-        writing.evaluate(HIDE_FOOTER);
         writing.locator("[data-testid='supply-record']").click();
         selectFirstOption(writing, "#supply-record-material");
         writing.locator("#supply-record-amount").fill("2");

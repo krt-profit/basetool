@@ -230,7 +230,6 @@ class BankOrgUnitRequestsE2eTest {
         Locator cancelButton =
             page.locator("form:has(input[name='_id'][value='" + requestId + "'])")
                 .locator("[data-testid='org-unit-bank-cancel-btn']");
-        dropFooter(page);
         page.waitForResponse(
             r ->
                 r.url().contains("/api/proxy/org-units/bank/requests/" + requestId + "/cancel")
@@ -308,7 +307,6 @@ class BankOrgUnitRequestsE2eTest {
         page.locator("[data-testid='bank-request-reject-btn'][data-field-_id='" + requestId + "']")
             .click(new Locator.ClickOptions().setTimeout(20_000));
         page.locator("[data-testid='bank-reject-reason']").fill("E2E rejection");
-        dropFooter(page);
         page.waitForResponse(
             r ->
                 r.url().contains("/api/proxy/bank/requests/" + requestId + "/reject")
@@ -356,7 +354,6 @@ class BankOrgUnitRequestsE2eTest {
             .click(new Locator.ClickOptions().setTimeout(20_000));
         page.locator(rejectButton).click(new Locator.ClickOptions().setTimeout(20_000));
         page.locator("[data-testid='bank-reject-reason']").fill("E2E approver rejection");
-        dropFooter(page);
         page.waitForResponse(
             r ->
                 r.url().contains("/api/proxy/org-units/bank/requests/" + requestId + "/reject")
@@ -448,7 +445,6 @@ class BankOrgUnitRequestsE2eTest {
         assertThat(page.locator("[data-testid='org-unit-request-cp-user']"))
             .not()
             .hasValue("", new LocatorAssertions.HasValueOptions().setTimeout(10_000));
-        dropFooter(page);
         page.waitForResponse(
             r ->
                 r.url().contains("/api/proxy/org-units/bank/requests")
@@ -478,7 +474,6 @@ class BankOrgUnitRequestsE2eTest {
                 "[data-testid='org-unit-bank-edit-btn'][data-modal-id='ou-req-edit-"
                     + requestId
                     + "']");
-        dropFooter(page);
         editButton.click(new Locator.ClickOptions().setTimeout(20_000));
         Locator modal = page.locator("#ou-req-edit-" + requestId);
         modal.locator("[data-testid='org-unit-bank-edit-amount']").fill(Long.toString(corrected));
@@ -518,7 +513,6 @@ class BankOrgUnitRequestsE2eTest {
     page.locator("[data-testid='org-unit-request-type']").selectOption(type);
     page.locator("[data-testid='org-unit-request-account']").selectOption(accountId);
     page.locator("[data-testid='org-unit-request-amount']").fill(amount);
-    dropFooter(page);
     page.waitForResponse(
         r ->
             r.url().contains("/api/proxy/org-units/bank/requests")
@@ -538,24 +532,11 @@ class BankOrgUnitRequestsE2eTest {
     page.locator("[data-testid='bank-request-confirm-btn'][data-field-_id='" + requestId + "']")
         .click(new Locator.ClickOptions().setTimeout(20_000));
     E2eSupport.selectComboboxByValue(page.locator("[data-testid='bank-confirm-holder']"), holderId);
-    dropFooter(page);
     page.waitForResponse(
         r ->
             r.url().contains("/api/proxy/bank/requests/" + requestId + "/confirm")
                 && "POST".equals(r.request().method()),
         new Page.WaitForResponseOptions().setTimeout(60_000),
         () -> page.locator("[data-testid='bank-confirm-submit']").click());
-  }
-
-  /**
-   * Hides the {@code position:fixed} footer, which can intercept the trusted submit click on some
-   * engines (the WebKit/Firefox footer-overlap flake the booking e2e also guards against).
-   *
-   * @param page the active page
-   */
-  private static void dropFooter(Page page) {
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer');"
-            + " if (f) { f.style.display = 'none'; } }");
   }
 }

@@ -133,9 +133,6 @@ class RefineryOrderLiveSyncE2eTest {
         E2eSupport.selectComboboxFirstOption(
             pageA.locator(".krt-combobox:has(#inputMaterialId_0) .krt-combobox__input"));
 
-        pageA.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
         pageA.locator("#oreSales").fill(NEW_ORE_SALES);
         pageA.waitForResponse(
             response ->

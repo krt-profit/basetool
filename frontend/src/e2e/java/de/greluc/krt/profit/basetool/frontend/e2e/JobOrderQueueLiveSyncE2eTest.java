@@ -134,7 +134,7 @@ class JobOrderQueueLiveSyncE2eTest {
         E2eSupport.selectComboboxFirstOption(creatorForm.getByTestId("order-material-select"));
         creatorForm.getByTestId("order-material-amount").fill("5");
         creatorFrames.set(0);
-        E2eSupport.clickSubmitClearingFooter(creatorForm.getByTestId("order-submit"));
+        E2eSupport.clickSubmit(creatorForm.getByTestId("order-submit"));
         creatorForm.waitForLoadState();
 
         awaitRowCount(peerOverview, before + 1);

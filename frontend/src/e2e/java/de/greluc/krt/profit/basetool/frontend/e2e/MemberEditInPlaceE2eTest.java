@@ -105,9 +105,6 @@ class MemberEditInPlaceE2eTest {
         assertThat(page.locator("#member-edit-form")).isVisible();
 
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
 
         page.locator("#member-edit-form select[name='rank']")
             .selectOption(String.valueOf(TARGET_RANK));

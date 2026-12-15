@@ -244,9 +244,6 @@ class SpecialCommandE2eTest {
    */
   private static void submitInPlace(Locator submit) {
     Page page = submit.page();
-    page.evaluate(
-        "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-            + " 'none'; } }");
     page.waitForResponse(
         r -> r.url().contains("/admin/special-commands") && "POST".equals(r.request().method()),
         new Page.WaitForResponseOptions().setTimeout(15_000),

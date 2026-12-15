@@ -207,7 +207,7 @@ class JobOrderProductionE2eTest {
     page.locator("input[name='items[0].amount']").fill("1");
     page.locator("select[name='items[0].materials[0].quality']").waitFor();
 
-    E2eSupport.clickSubmitClearingFooter(page.getByTestId("order-item-submit"));
+    E2eSupport.clickSubmit(page.getByTestId("order-item-submit"));
     page.waitForLoadState();
   }
 

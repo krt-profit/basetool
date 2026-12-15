@@ -96,9 +96,6 @@ class ProfileRsiHandleInPlaceE2eTest {
         page.waitForLoadState();
 
         page.evaluate("() => { window.__krtNoReload = true; }");
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
 
         Locator input = page.locator("[data-testid='profile-rsi-handle-input']");
         Locator submit = page.getByTestId("profile-save");

@@ -122,9 +122,6 @@ class PersonalInventoryDialogDraftE2eTest {
         assertThat(page.locator("#krt-pi-location-search")).hasValue(SEEDED_CITY);
         assertEquals(locationId, locationId(page));
 
-        page.evaluate(
-            "() => { const f = document.querySelector('.krt-footer'); if (f) { f.style.display ="
-                + " 'none'; } }");
         page.waitForResponse(
             response ->
                 response.url().endsWith("/personal-inventory/add")
