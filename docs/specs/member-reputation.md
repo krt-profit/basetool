@@ -1,7 +1,8 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-14.
 > **Owner area:** REP · **Related ADRs:** [ADR-0455](../adr/0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md), [ADR-0452](../adr/0452-the-p4k-import-keeps-the-reputation-records-and-reads-the-contracts-in-part.md)
-> **Status:** The ladders, the member's and the admin's standings, the audit area and the privacy
-> and monitoring companions are implemented (REQ-REP-001…005).
+> **Status:** The ladders, the member's and the admin's standings, the audit area, the privacy
+> and monitoring companions and the page „Mein Ruf“ with the admin's member tab are implemented
+> (REQ-REP-001…006).
 
 # Member reputation
 
@@ -111,3 +112,33 @@ member. The admin viewer offers the tab „Ruf“ with these event types; the ar
   `PersonalDataExportCatalogueTest`).
 - [x] The gauge is registered (`BusinessMetricsCollectorTest`); the merge and erasure coverage
   holds (`UserAccountMergeCoverageTest`, `GdprParticipantCoverageTest`).
+
+### REQ-REP-006 — The page „Mein Ruf“ and the admin's member tab „Ruf“
+
+The page „Mein Ruf“ (`/reputation`, in the personal menu „Persönlich“) lists one row per scope of
+every faction REQ-REP-001 lists, in that order: the faction and the scope by their shown names
+(REQ-P4K-023), a standing picker with the scope's ladder and „Nicht erfasst“, and the time of the
+last update. The admin's member tab „Ruf“ (`/admin/members/{id}/reputation`) shows the same list
+for the member in the path.
+
+- Picking a standing stores it at once and „Nicht erfasst“ clears it (REQ-REP-002, REQ-REP-003).
+  The write echoes the row's version; a `409` shows a notice and the list is read again.
+- A search over the faction and scope names and the segment „Alle · Erfasst · Offen“ narrow the
+  list in place (REQ-FE-001). The segment counts follow the search, not the segment.
+- **Live update:** after every write the list re-renders in place and the page broadcasts
+  `standings` into the member's room `reputation:{userId}` (`LiveSyncTopicClass.REPUTATION_OWN`,
+  which the member or an admin may join). The member's other pages and an admin's member tab follow
+  without a reload; a peer's change waits while a picker has the focus.
+- A catalogue without factions shows an empty state, a failed read an error in place of the list.
+
+**Acceptance**
+
+- [x] One row per scope, with the stored standing selected and its update time; the search and the
+  segment narrow the list and its fragment; the empty and error states render
+  (`ReputationPageControllerMvcTest`, `ReputationListTest`).
+- [x] The relays pass a set and a clear with the version to the caller's or the member's endpoints
+  and relay a `409` (`ReputationPageControllerMvcTest`, `AdminMemberReputationControllerMvcTest`).
+- [x] The tab renders under the member's name and tabs and refuses a member
+  (`AdminMemberReputationControllerMvcTest`, `RouteGateSnapshotTest`).
+- [x] The page's section keys match `REPUTATION_OWN` (`LiveSyncSectionMapParityTest`); the list
+  filter swaps in place (`testListFilterJs`).

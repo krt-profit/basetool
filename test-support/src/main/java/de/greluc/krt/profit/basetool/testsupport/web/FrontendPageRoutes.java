@@ -84,6 +84,7 @@ public final class FrontendPageRoutes {
           "/blueprint-overview",
           "/personal-inventory",
           "/personal-inventory/blueprints",
+          "/reputation",
           "/notifications",
           "/sc-links",
           "/profile",
@@ -263,7 +264,8 @@ public final class FrontendPageRoutes {
           "/sc-links",
           "/notifications",
           "/personal-inventory",
-          "/personal-inventory/blueprints");
+          "/personal-inventory/blueprints",
+          "/reputation");
 
   /**
    * The ADMIN-gated routes {@code AdminPagesSmokeE2eTest} loads; a curated subset of {@link #PAGES}

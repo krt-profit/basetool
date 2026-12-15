@@ -18,10 +18,11 @@
  */
 
 /**
- * Regression tests for the filter form „Meine Schiffe" and the admin member hangar share
- * (REQ-HANGAR-002, REQ-HANGAR-011, REQ-FE-001): the search filters a pause after the last
- * keystroke, every other control at once, and the empty state's action clears the form; each swaps
- * the list in place with the address bar kept, never a navigation.
+ * Regression tests for the kernel's list filter form, which „Meine Schiffe", the admin member hangar
+ * and „Mein Ruf" share (REQ-HANGAR-002, REQ-HANGAR-011, REQ-REP-006, REQ-FE-001): the search
+ * filters a pause after the last keystroke, every other control at once, and the empty state's
+ * action clears the form; each swaps the list in place with the address bar kept, never a
+ * navigation.
  */
 
 import assert from 'node:assert/strict';
@@ -157,9 +158,9 @@ function load() {
             timers.delete(id);
         },
     });
-    vm.runInContext(flattenModule('hangar/hangar-list-filter.js', STUBS), context);
+    vm.runInContext(flattenModule('kernel/krt-list-filter.js', STUBS), context);
     vm.runInContext(
-        'bindHangarListFilter',
+        'bindListFilter',
         context,
     )({
         form,

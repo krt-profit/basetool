@@ -1,0 +1,29 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .reputation-lead {
+        margin: 0 0 var(--space-4);
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-sm);
+    }
+    .reputation-cell-standing {
+        width: 18rem;
+    }
+    .reputation-cell-updated {
+        width: 10rem;
+        white-space: nowrap;
+    }
+    .reputation-standing {
+        width: 100%;
+    }
+
+    @media (width <= 768px) {
+        .reputation-cell-standing,
+        .reputation-cell-updated {
+            width: auto;
+        }
+        .reputation-cell-standing {
+            flex-basis: 100%;
+        }
+    }
+}

@@ -17,6 +17,9 @@
     <a th:href="@{/admin/personal-blueprints(userSub=${memberId})}" class="tab" th:classappend="${active == 'blueprints'} ? 'active'"
        th:attr="aria-current=${active == 'blueprints'} ? 'page' : null" data-testid="member-tab-link-blueprints"
        th:text="#{members.tab.blueprints}">Blueprints</a>
+    <a th:href="@{/admin/members/{id}/reputation(id=${memberId})}" class="tab" th:classappend="${active == 'reputation'} ? 'active'"
+       th:attr="aria-current=${active == 'reputation'} ? 'page' : null" data-testid="member-tab-link-reputation"
+       th:text="#{members.tab.reputation}">Ruf</a>
     <a th:href="@{/members/{id}/export(id=${memberId})}" class="tab" th:classappend="${active == 'export'} ? 'active'"
        th:attr="aria-current=${active == 'export'} ? 'page' : null" data-testid="member-tab-link-export"
        th:text="#{members.export.title}">Datenauskunft</a>
