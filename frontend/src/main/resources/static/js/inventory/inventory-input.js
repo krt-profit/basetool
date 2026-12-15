@@ -26,41 +26,34 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { renderOwnerPicker } from '/js/kernel/krt-owner-picker.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { refreshProvisionPicker, provisionReady } from '/js/inventory/inventory-provision.js';
+import {
+    addEntryRow,
+    applyEntryMode,
+    currentCatalogMode,
+    entryField,
+    entryQuantityType,
+    entryRows,
+    markRefusedEntry,
+    onEntriesChanged,
+    removeEntryRow,
+    syncGameItemNameEcho,
+    updateEntryUnit,
+} from '/js/inventory/inventory-input-entries.js';
 import { registerDraftAdapter } from '/js/kernel/krt-drafts.js';
 import { rowCountAdapter } from '/js/kernel/krt-draft-rows.js';
 
 document.addEventListener('DOMContentLoaded', () => {
-    const matSelect = /** @type {HTMLSelectElement | null} */ (
-        document.getElementById('materialId')
-    );
-    if (matSelect) {
-        matSelect.addEventListener('change', function () {
-            filterOrderSelects(this.value);
-            updateAmountFieldForMaterial(this);
-        });
-        if (matSelect.value) {
-            updateAmountFieldForMaterial(matSelect);
-        }
+    const entries = document.getElementById('inventory-entries');
+    if (entries) {
+        entries.addEventListener('change', onEntryChange);
+        entries.addEventListener('input', onEntryInput);
     }
+    onEntriesChanged(() => {
+        syncPersonalAllocations();
+        scheduleMergeProbe();
+    });
 
-    const gameItemSelect = /** @type {HTMLSelectElement | null} */ (
-        document.getElementById('gameItemId')
-    );
-    if (gameItemSelect) {
-        gameItemSelect.addEventListener('change', function () {
-            filterOrderSelects(this.value);
-            syncGameItemNameEcho(this);
-        });
-    }
-
-    const qualityInput = document.getElementById('quality');
-    if (qualityInput) {
-        qualityInput.addEventListener('input', relabelOrderOptions);
-        qualityInput.addEventListener('input', () => refreshInputProvisions());
-        qualityInput.addEventListener('input', scheduleMergeProbe);
-    }
-
-    ['locationId', 'owningOrgUnitId', 'personal', 'stolen'].forEach((id) => {
+    ['owningOrgUnitId', 'personal', 'stolen'].forEach((id) => {
         const field = document.getElementById(id);
         if (field) field.addEventListener('change', scheduleMergeProbe);
     });
@@ -137,139 +130,73 @@ function refreshOrderNeeds() {
         .catch(() => {});
 }
 
-function currentCatalogMode() {
-    const checked = /** @type {HTMLInputElement | null} */ (
-        document.querySelector('input[name="inventoryCatalogMode"]:checked')
-    );
-    return checked && checked.value === 'item' ? 'item' : 'material';
+/**
+ * Whether a control belongs to the first entry row, the only one the allocations follow.
+ *
+ * @param {Element} control the control
+ * @returns {boolean} true for a control of the first row
+ */
+function inFirstEntry(control) {
+    const first = entryRows()[0];
+    return !!first && first.contains(control);
+}
+
+/**
+ * Reacts to a changed entry field: a catalog pick adapts its row and, in the first row, the order
+ * options; a location or catalog pick re-probes for mergeable stock.
+ *
+ * @param {Event} event the change event
+ */
+function onEntryChange(event) {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+    const row = target.closest('[data-entry-row]');
+    if (!row) return;
+    const field = target.getAttribute('data-entry-field');
+    if (field === 'materialId' || field === 'gameItemId') {
+        if (field === 'gameItemId') syncGameItemNameEcho(target);
+        updateEntryUnit(row);
+        if (inFirstEntry(target)) filterOrderSelects(target.value);
+        scheduleMergeProbe();
+    } else if (field === 'locationId') {
+        scheduleMergeProbe();
+    }
+}
+
+/**
+ * Reacts to typing in an entry field: the first row's quality relabels the order options and
+ * refreshes the provisions; any quality re-probes for mergeable stock.
+ *
+ * @param {Event} event the input event
+ */
+function onEntryInput(event) {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    if (target.getAttribute('data-entry-field') !== 'quality') return;
+    if (inFirstEntry(target)) {
+        relabelOrderOptions();
+        refreshInputProvisions();
+    }
+    scheduleMergeProbe();
 }
 
 function activeCatalogId() {
-    const el = /** @type {HTMLInputElement | HTMLSelectElement | null} */ (
-        document.getElementById(currentCatalogMode() === 'item' ? 'gameItemId' : 'materialId')
-    );
-    return el ? el.value : '';
-}
-
-/**
- * Enables or disables every control of one catalog block.
- *
- * @param {string} blockId the block's element id
- * @param {boolean} disabled whether the controls are disabled
- */
-function setCatalogBlockDisabled(blockId, disabled) {
-    const block = document.getElementById(blockId);
-    if (!block) return;
-    /** @type {NodeListOf<HTMLInputElement>} */ (
-        block.querySelectorAll('input, select, textarea, button')
-    ).forEach((el) => {
-        el.disabled = disabled;
-    });
+    const first = entryRows()[0];
+    const control = first
+        ? entryField(first, currentCatalogMode() === 'item' ? 'gameItemId' : 'materialId')
+        : null;
+    return control ? control.value : '';
 }
 
 function applyCatalogMode() {
-    const mode = currentCatalogMode();
-    const materialBlock = document.getElementById('mode-material-fields');
-    const itemBlock = document.getElementById('mode-item-fields');
-    if (materialBlock) materialBlock.hidden = mode !== 'material';
-    if (itemBlock) itemBlock.hidden = mode !== 'item';
-    setCatalogBlockDisabled('mode-material-fields', mode !== 'material');
-    setCatalogBlockDisabled('mode-item-fields', mode !== 'item');
-    if (mode === 'item') {
-        applyItemAmountMode();
-    } else {
-        const matSelect = /** @type {HTMLSelectElement | null} */ (
-            document.getElementById('materialId')
-        );
-        if (matSelect) updateAmountFieldForMaterial(matSelect);
-    }
+    applyEntryMode();
     syncPersonalAllocations();
     filterOrderSelects(activeCatalogId());
-}
-
-function applyItemAmountMode() {
-    const amountInput = document.getElementById('amount');
-    const unitSpan = document.getElementById('amount-unit');
-    const scuHint = document.getElementById('amount-scu-hint');
-    if (amountInput) amountInput.setAttribute('step', '1');
-    if (unitSpan) unitSpan.textContent = `(${MSG_UNIT_PIECE})`;
-    if (scuHint) scuHint.classList.add('is-hidden');
-    updateMergeOptIn('PIECE');
-}
-
-/**
- * Mirrors the picked game item's label into the hidden name field.
- *
- * @param {HTMLSelectElement | HTMLInputElement} control the game item select or its combobox input
- */
-function syncGameItemNameEcho(control) {
-    const echo = /** @type {HTMLInputElement | null} */ (document.getElementById('gameItemName'));
-    if (!echo) return;
-    let label = '';
-    const wrapper = control.closest('.krt-combobox');
-    if (wrapper) {
-        const textbox = /** @type {HTMLInputElement | null} */ (
-            wrapper.querySelector('.krt-combobox__input')
-        );
-        label = textbox ? textbox.value.trim() : '';
-    } else if (
-        control.tagName === 'SELECT' &&
-        /** @type {HTMLSelectElement} */ (control).selectedOptions[0]
-    ) {
-        label = /** @type {string} */ (
-            /** @type {HTMLSelectElement} */ (control).selectedOptions[0].textContent
-        ).trim();
-    }
-    echo.value = label;
-}
-
-/**
- * Adapts the amount field's step and unit label to the picked material's quantity type.
- *
- * @param {HTMLSelectElement} selectElement the material select
- */
-function updateAmountFieldForMaterial(selectElement) {
-    const amountInput = document.getElementById('amount');
-    const unitSpan = document.getElementById('amount-unit');
-    const scuHint = document.getElementById('amount-scu-hint');
-    if (!amountInput || !unitSpan) return;
-
-    let qtType = selectElement.dataset.quantityType || '';
-    if (!qtType && selectElement.tagName === 'SELECT') {
-        const opt = selectElement.selectedOptions && selectElement.selectedOptions[0];
-        qtType = (opt && opt.getAttribute('data-quantity-type')) || '';
-    }
-
-    if (qtType === 'PIECE') {
-        amountInput.setAttribute('step', '1');
-        unitSpan.textContent = `(${MSG_UNIT_PIECE})`;
-        if (scuHint) scuHint.classList.add('is-hidden');
-    } else if (qtType === 'SCU') {
-        amountInput.setAttribute('step', '0.001');
-        unitSpan.textContent = `(${MSG_UNIT_SCU})`;
-        if (scuHint) scuHint.classList.remove('is-hidden');
-    } else {
-        amountInput.setAttribute('step', '0.001');
-        unitSpan.textContent = '';
-        if (scuHint) scuHint.classList.add('is-hidden');
-    }
-
-    updateMergeOptIn(qtType);
-}
-
-let mergeOptInQuantityType = '';
-let mergeProbeTimer = 0;
-let mergeProbeSequence = 0;
-
-/**
- * Records the picked quantity type and re-probes for a mergeable stack.
- *
- * @param {string} qtType the quantity type, `PIECE`, `SCU` or empty
- */
-function updateMergeOptIn(qtType) {
-    mergeOptInQuantityType = qtType;
     scheduleMergeProbe();
 }
+
+let mergeProbeTimer = 0;
+let mergeProbeSequence = 0;
 
 /**
  * Shows or hides the merge opt-in row; hiding it clears the checkbox.
@@ -310,44 +237,74 @@ function fieldChecked(id) {
     return !!(el && el.checked);
 }
 
-function mergeProbeQuery() {
-    if (currentCatalogMode() !== 'material' || mergeOptInQuantityType !== 'SCU') return null;
-    const materialId = fieldValue('materialId');
-    const locationId = fieldValue('locationId');
-    const quality = fieldValue('quality');
-    if (!materialId || !locationId || !/^\d+$/.test(quality)) return null;
-    const params = new URLSearchParams({
-        materialId,
-        locationId,
-        quality,
-        personal: String(fieldChecked('personal')),
-        stolen: String(fieldChecked('stolen')),
-    });
-    const userId = fieldValue('userId');
-    if (userId) params.set('userId', userId);
-    const owningOrgUnitId = fieldValue('owningOrgUnitId');
-    if (owningOrgUnitId) params.set('owningOrgUnitId', owningOrgUnitId);
-    return params.toString();
+/**
+ * The trimmed value of an enabled field of an entry row, or an empty string.
+ *
+ * @param {Element} row the entry row
+ * @param {string} field the field name
+ * @returns {string} the value
+ */
+function entryValue(row, field) {
+    const control = entryField(row, field);
+    return control && !control.disabled ? String(control.value || '').trim() : '';
 }
 
+/**
+ * The merge-candidate queries of the entries that could join held stock: complete SCU material
+ * entries, each with the holder, pool and markers the booking shares (REQ-INV-026).
+ *
+ * @returns {string[]} the distinct query strings; empty in item mode or without such an entry
+ */
+function mergeProbeQueries() {
+    if (currentCatalogMode() !== 'material') return [];
+    /** @type {Set<string>} */
+    const queries = new Set();
+    entryRows().forEach((row) => {
+        if (entryQuantityType(row) !== 'SCU') return;
+        const materialId = entryValue(row, 'materialId');
+        const locationId = entryValue(row, 'locationId');
+        const quality = entryValue(row, 'quality');
+        if (!materialId || !locationId || !/^\d+$/.test(quality)) return;
+        const params = new URLSearchParams({
+            materialId,
+            locationId,
+            quality,
+            personal: String(fieldChecked('personal')),
+            stolen: String(fieldChecked('stolen')),
+        });
+        const userId = fieldValue('userId');
+        if (userId) params.set('userId', userId);
+        const owningOrgUnitId = fieldValue('owningOrgUnitId');
+        if (owningOrgUnitId) params.set('owningOrgUnitId', owningOrgUnitId);
+        queries.add(params.toString());
+    });
+    return Array.from(queries);
+}
+
+/**
+ * Re-probes every mergeable entry after a short pause and offers the shared merge opt-in when
+ * any of them matches held stock; a failed probe offers it as well.
+ */
 function scheduleMergeProbe() {
     window.clearTimeout(mergeProbeTimer);
-    const query = mergeProbeQuery();
+    const queries = mergeProbeQueries();
     const sequence = ++mergeProbeSequence;
-    if (query === null) {
+    if (queries.length === 0) {
         setMergeOptInVisible(false);
         return;
     }
     mergeProbeTimer = window.setTimeout(() => {
-        krtFetch
-            .getJson(`/inventory/merge-candidates?${query}`)
-            .then((answer) => {
-                if (sequence !== mergeProbeSequence) return;
-                setMergeOptInVisible(!!(answer && answer.exists));
-            })
-            .catch(() => {
-                if (sequence === mergeProbeSequence) setMergeOptInVisible(true);
-            });
+        Promise.all(
+            queries.map((query) =>
+                krtFetch
+                    .getJson(`/inventory/merge-candidates?${query}`)
+                    .then((answer) => !!(answer && answer.exists))
+                    .catch(() => true),
+            ),
+        ).then((matches) => {
+            if (sequence !== mergeProbeSequence) return;
+            setMergeOptInVisible(matches.some(Boolean));
+        });
     }, 250);
 }
 
@@ -702,16 +659,13 @@ function orderItemNeedFor(orderId, gameItemId) {
 }
 
 /**
- * The quantity type of the picked material.
+ * The quantity type of the material the first entry names.
  *
  * @returns {string} `PIECE`, `SCU` or empty
  */
 function pickedMaterialQuantityType() {
-    const el = /** @type {HTMLSelectElement | null} */ (document.getElementById('materialId'));
-    if (!el) return '';
-    if (el.dataset && el.dataset.quantityType) return el.dataset.quantityType;
-    const opt = el.selectedOptions && el.selectedOptions[0];
-    return (opt && opt.getAttribute('data-quantity-type')) || '';
+    const first = entryRows()[0];
+    return first ? entryQuantityType(first) : '';
 }
 
 /**
@@ -829,13 +783,21 @@ function updateAllocOver() {
     overEl.hidden = !over;
 }
 
+/**
+ * Shows the allocation groups only where they apply: not for a personal entry, the missions not
+ * in item mode, and neither for a booking of several entries (REQ-INV-073), whose hint takes
+ * their place; a hidden group loses its rows.
+ */
 function syncPersonalAllocations() {
     const personal = /** @type {HTMLInputElement | null} */ (document.getElementById('personal'));
     const on = !!(personal && personal.checked);
     const itemMode = currentCatalogMode() === 'item';
+    const several = entryRows().length > 1;
+    const singleEntryHint = document.getElementById('inputAllocSingleEntryHint');
+    if (singleEntryHint) singleEntryHint.hidden = !several;
     ['jobOrder', 'mission'].forEach((dimension) => {
         const cfg = allocConfig(dimension);
-        const hide = on || (dimension === 'mission' && itemMode);
+        const hide = on || several || (dimension === 'mission' && itemMode);
         const group = document.getElementById(cfg.group);
         if (group) group.hidden = hide;
         if (hide) {
@@ -881,8 +843,14 @@ function initInventoryInput() {
                     msg = INV_ADD_MSG.personalAssignment;
                 else if (problem && problem.code === 'INVENTORY_ALLOCATION_AMOUNT_MISSING')
                     msg = INV_ADD_MSG.allocAmountMissing;
+                else if (problem && problem.code === 'INVENTORY_ALLOCATION_SINGLE_ENTRY')
+                    msg = INV_ADD_MSG.allocSingleEntry;
                 else if (problem && problem.code === 'VALIDATION') msg = INV_ADD_MSG.validation;
                 else if (problem && problem.detail) msg = problem.detail;
+                const entry = problem && typeof problem.entry === 'number' ? problem.entry : 0;
+                if (entry > 0 && markRefusedEntry(entry)) {
+                    msg = INV_ADD_MSG.entry.replace('{0}', String(entry)).replace('{1}', msg);
+                }
                 showFrontendErrorToast(msg);
                 return true;
             },
@@ -936,10 +904,16 @@ function selectCatalogMode(mode) {
 
 /**
  * Registers the draft adapter of the booking form (REQ-FE-041): it keeps the catalog mode, which
- * enables the fields the values go into, and the number of job-order and mission allocation rows,
- * whose values the generic draft keeps by their indexed names.
+ * enables the fields the values go into, the number of entry rows and the number of job-order and
+ * mission allocation rows, whose values the generic draft keeps by their indexed names.
  */
 function registerInventoryInputDraft() {
+    const bookedEntries = rowCountAdapter({
+        rows: entryRows,
+        add: () => addEntryRow(),
+        remove: (row) => removeEntryRow(row),
+        minimum: 1,
+    });
     const orderRows = allocDraftRows('jobOrder');
     const missionRows = allocDraftRows('mission');
     /** @type {KrtDraftAdapter} */
@@ -947,15 +921,18 @@ function registerInventoryInputDraft() {
         serialize(form) {
             return {
                 mode: currentCatalogMode(),
+                entries: bookedEntries.serialize(form),
                 jobOrder: orderRows.serialize(form),
                 mission: missionRows.serialize(form),
             };
         },
         restore(form, extra) {
-            const parts = /** @type {{mode?: unknown, jobOrder?: unknown, mission?: unknown}} */ (
-                extra && typeof extra === 'object' ? extra : {}
-            );
+            const parts =
+                /** @type {{mode?: unknown, entries?: unknown, jobOrder?: unknown, mission?: unknown}} */ (
+                    extra && typeof extra === 'object' ? extra : {}
+                );
             selectCatalogMode(parts.mode === 'item' ? 'item' : 'material');
+            bookedEntries.restore(form, parts.entries);
             orderRows.restore(form, parts.jobOrder);
             missionRows.restore(form, parts.mission);
         },

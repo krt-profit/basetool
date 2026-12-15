@@ -88,7 +88,8 @@ org-stock writes of REQ-XCH-045, earmarks included) records the same
 events in the Blueprints, Lager, Materialbörse, Hangar and Missionen areas as the same write in the
 web, naming its client (REQ-AUDIT-005):
 
-- **Lager** — create / note / book-out (consume, transfer, sell — a mission-earmarked `SELL`
+- **Lager** — create (a booking of several entries records one create per entry, REQ-INV-073) /
+  note / book-out (consume, transfer, sell — a mission-earmarked `SELL`
   books the seller-chosen per-mission `INCOME` attributions, REQ-INV-027) / **quantity-split
   assignment** (add / change amount / remove a job-order or mission allocation —
   `INVENTORY_ALLOCATION_ADDED` / `INVENTORY_ALLOCATION_CHANGED` / `INVENTORY_ALLOCATION_REMOVED`,

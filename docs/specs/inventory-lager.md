@@ -2184,6 +2184,72 @@ fetch at the terminals: a quiet extra beside the Lager's job, which stays managi
 `static/js/inventory/inventory-sale-value-selection.js` · **Issues:** #3771 · **Related:**
 REQ-INV-002, REQ-INV-034, REQ-INV-053, REQ-UI-015, REQ-DATA-008, REQ-SEC-058 · **Decision:** —
 
+### REQ-INV-073 — One booking books several entries
+
+The Lager booking page (`/inventory/input`) books several stock rows in one go, so a member who
+brings home many materials fills in one form instead of one per material. Each **entry** names its
+material or game item, its quality, its amount and its location; every other field of the booking
+applies to all of its entries.
+
+- **Entries.** The form starts with one entry. „Weiteren Eintrag hinzufügen" under the list, and
+  its short twin „Eintrag" in the section head, add one (the design system's list built row by
+  row): it starts at the last entry's location, material, quality and amount stay empty, and it
+  scrolls to the centre with its first control focused. Every entry has a remove button, disabled
+  while it is the only one. One booking carries at most **50** entries; at the limit both add
+  buttons are disabled and a hint names the limit.
+- **Shared fields.** The catalog mode (Material / Item, REQ-INV-029) is one switch for all entries.
+  The holder (`userId`, global booking), the pool (`owningOrgUnitId`), „persönlich", „gestohlen"
+  (REQ-INV-053) and the merge opt-in (REQ-INV-026) apply to every entry; the opt-in shows while any
+  complete `SCU` material entry matches held stock and then applies to each `SCU` entry.
+- **Allocations only with one entry.** Job-order and mission allocations (REQ-INV-027) stay with a
+  booking of one entry. From the second entry on the allocation pickers are hidden and emptied, and
+  a hint says to assign orders and missions in the Lager after booking in. A booking of several
+  entries that carries an allocation anyway is refused before any backend call: the AJAX path with
+  `422 INVENTORY_ALLOCATION_SINGLE_ENTRY`, the classic form with a form error; the backend's batch
+  refuses it as well (`400 VALIDATION_FAILED`, field `freeOfAllocations`).
+- **All or nothing.** One entry books through `POST /api/v1/inventory` as before. Several book
+  through `POST /api/v1/inventory/batch` (`InventoryItemBatchCreateDto{items}`, 1–50 entries,
+  OpenAPI domain `inventory`), which books them in **one transaction**: each entry passes the checks
+  of a single booking (book-in permission, catalog, location, pool, quality), every destination
+  stock lot is planned before the first write (ADR-0229), and each entry is then written and merged
+  as a single booking would be. When one entry is refused nothing is booked: the problem keeps that
+  refusal's status and code and adds `entry`, the entry's one-based position, which the frontend
+  relays. The page names the entry in its message („Eintrag 2: …"), marks and focuses that row and
+  keeps every input.
+- **Audit, live update, draft.** Each booked entry records its own `INVENTORY_ITEM_CREATED`
+  (REQ-AUDIT-001). Success leads to the Lager as a single booking does, whose `stock` section
+  reaches peers as before (REQ-INV-002). The form draft (REQ-FE-041, version 2) keeps the number of
+  entries. The endpoint has no metric of its own; the HTTP server metrics cover it.
+
+**Acceptance**
+
+- [x] Several entries book in one transaction with the fields they share; a refused entry books
+  none and names its position; more than 50, none, and an allocated entry are refused; a member
+  books for a fellow member of a shared unit but not for an outsider; entries of one stock lot merge
+  into the stock already held. *`InventoryBatchCreateIntegrationTest`,
+  `InventoryBatchEntryExceptionTest`.*
+- [x] One entry goes to the single create with its allocations, several to the batch without any;
+  an allocation, an incomplete entry or more than 50 entries are refused without a backend call,
+  and a refused entry's position is relayed. *`InventoryInputAjaxControllerTest`,
+  `BackendErrorResponsesTest`.*
+- [x] The page renders its first entry with the plain field ids, the entry template, both add
+  buttons and the limit hint. *`InventoryInputFormPatternRenderTest`.*
+- [x] A second entry starts at the first entry's location, hides the allocations, can be removed,
+  and one submit books both materials. *`InventoryOperationsE2eTest#einbuchenBooksSeveralEntriesInOneGo`.*
+
+**Enforced by:** `InventoryBatchCreateIntegrationTest`, `InventoryBatchEntryExceptionTest`,
+`InventoryInputAjaxControllerTest`, `BackendErrorResponsesTest`,
+`InventoryInputFormPatternRenderTest`, `InventoryOperationsE2eTest`, `AuthorizationMatrixTest`,
+`DtoOpenApiContractTest`, `FrontendDtoContractTest` · **Code:**
+`inventory/internal/InventoryItemService#createInventoryItems`, `InventoryItemBatchCreateDto`,
+`InventoryBatchEntryException`, `InventoryProvisionRecorder#bookInScope`,
+`inventory/web/InventoryItemController`; frontend `inventory/model/InventoryForm`,
+`inventory/web/InventoryBookInForms`, `InventoryWriteController`,
+`kernel/web/BackendErrorResponses#propagateBackendError`, `templates/inventory/inventory-input.html`,
+`templates/inventory/fragments/inventory-entry-row.html`,
+`static/js/inventory/inventory-input-entries.js` · **Related:** REQ-INV-026, REQ-INV-027,
+REQ-INV-029, REQ-INV-053, REQ-FE-041, REQ-AUDIT-001 · **Decision:** ADR-0229
+
 ## Out of scope
 
 - Tenancy / visibility scope of inventory (strict-staffel Lager-View) is governed by
