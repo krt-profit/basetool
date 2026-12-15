@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionOverlay;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRunSettlement;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.scmdb.ScmdbCorrections;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBuild;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
@@ -80,6 +81,7 @@ public class P4kImportService {
   private final P4kCatalogueFormatReader reader;
   private final P4kCorrectionOverlay correctionOverlay;
   private final P4kCorrectionRunSettlement correctionSettlement;
+  private final ScmdbCorrections scmdbCorrections;
   private final P4kImportProperties properties;
   private final P4kReconcilers reconcilers;
   private final P4kSweeper sweeper;
@@ -148,13 +150,15 @@ public class P4kImportService {
   }
 
   /**
-   * Applies an import in one transaction: refuses an older Build, records the run, reconciles every
-   * kind, stamps the matched rows with the run, sweeps the complete kinds, moves the personal
-   * blueprints onto the produced-item GUIDs (REQ-P4K-029) and stores the change report. A GUID that
-   * arrives on or leaves a ship type the loaner matrix marks moves its concept mark: the APPLY
-   * notes every such type as pending and takes no loaner-grants lock for it, and {@link
-   * P4kLoanerSettlement} settles them and the members' loaners after the commit (REQ-HANGAR-036).
-   * An APPLY that wrote an item tells the open admin items pages after the commit (REQ-P4K-048).
+   * Applies an import in one transaction: refuses an older Build, brings the scmdb corrections in
+   * line with the list in force (REQ-P4K-098) and applies the live corrections (REQ-P4K-092),
+   * records the run, reconciles every kind, stamps the matched rows with the run, sweeps the
+   * complete kinds, moves the personal blueprints onto the produced-item GUIDs (REQ-P4K-029) and
+   * stores the change report. A GUID that arrives on or leaves a ship type the loaner matrix marks
+   * moves its concept mark: the APPLY notes every such type as pending and takes no loaner-grants
+   * lock for it, and {@link P4kLoanerSettlement} settles them and the members' loaners after the
+   * commit (REQ-HANGAR-036). An APPLY that wrote an item tells the open admin items pages after the
+   * commit (REQ-P4K-048).
    *
    * @param payload the stored upload
    * @param request the job, the uploader and the admin's choices
@@ -169,7 +173,9 @@ public class P4kImportService {
     P4kCatalogue raw = read(payload);
     P4kBuild build = requireBuild(raw.head());
     long changeNumber = refuseOlderBuild(build);
-    P4kCorrectionOverlay.Result corrections = correctionOverlay.overlay(raw);
+    List<P4kCorrectionOverlay.ReportRow> scmdbFindings = scmdbCorrections.follow(raw);
+    P4kCorrectionOverlay.Result corrections =
+        correctionOverlay.overlay(raw).withFindings(scmdbFindings);
     P4kCatalogue catalogue = corrections.catalogue();
     final P4kConceptMarks.MarkHolders guids = conceptMarks.holders();
     Instant now = Instant.now();
@@ -265,6 +271,23 @@ public class P4kImportService {
                   return null;
                 }),
         context);
+  }
+
+  /**
+   * Reads the P4 change number of a stored upload's Build from its head alone.
+   *
+   * @param payload the stored upload, compressed
+   * @return the change number, {@code null} when the head is unreadable or names no Build
+   */
+  @Nullable
+  public Long buildChangeNumber(byte @NotNull [] payload) {
+    try {
+      P4kCatalogueHead head = read(payload, reader::readHead);
+      P4kBuild build = head == null ? null : head.build();
+      return build == null ? null : P4kChangeNumber.parse(build.changeNumber());
+    } catch (BadRequestException _) {
+      return null;
+    }
   }
 
   /**

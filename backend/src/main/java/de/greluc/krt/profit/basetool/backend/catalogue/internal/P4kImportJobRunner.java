@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.scmdb.ScmdbProperties;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.scmdb.ScmdbSync;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.platform.api.AsyncConfig;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
@@ -68,6 +70,8 @@ public class P4kImportJobRunner {
   private final CatalogueAdminLiveSync adminLiveSync;
   private final P4kLoanerSettlement loanerSettlement;
   private final P4kApplyMetrics applyMetrics;
+  private final ScmdbSync scmdbSync;
+  private final ScmdbProperties scmdbProperties;
 
   /**
    * Executes one import job asynchronously on the {@code importExecutor}. Never throws: every
@@ -175,10 +179,10 @@ public class P4kImportJobRunner {
 
   /**
    * Applies the catalogue under the {@link SyncCoordinator} lock, so an APPLY never runs beside a
-   * Wiki or UEX sync and its duplicate merges, then settles the concept marks and loaners the
-   * committed APPLY left, still under that lock ({@link P4kLoanerSettlement}), against the
-   * catalogue's loaner snapshot read right before the APPLY. A failed settlement does not fail the
-   * APPLY.
+   * Wiki or UEX sync and its duplicate merges, after reading scmdb's list for its build outside the
+   * APPLY's transaction (REQ-P4K-097), then settles the concept marks and loaners the committed
+   * APPLY left, still under that lock ({@link P4kLoanerSettlement}), against the catalogue's loaner
+   * snapshot read right before the APPLY. A failed settlement does not fail the APPLY.
    *
    * @param bytes the payload
    * @param request the APPLY parameters
@@ -193,6 +197,7 @@ public class P4kImportJobRunner {
         syncCoordinator.runExclusively(
             APPLY_LOCK_LABEL,
             () -> {
+              readScmdb(bytes);
               LoanerCatalogueSnapshot before = loanerSettlement.beforeApply();
               P4kImportResultDto result = timedApply(bytes, request);
               applied.set(result);
@@ -207,6 +212,22 @@ public class P4kImportJobRunner {
       throw new SyncLockUnavailableException();
     }
     return result;
+  }
+
+  /**
+   * Reads scmdb's set for the upload's build before the APPLY's transaction (REQ-P4K-097); an
+   * unreadable head or a failed read leaves the applied set and lets the APPLY run.
+   *
+   * @param bytes the payload
+   */
+  private void readScmdb(byte @NotNull [] bytes) {
+    if (!scmdbProperties.readBeforeApply()) {
+      return;
+    }
+    Long changeNumber = importService.buildChangeNumber(bytes);
+    if (changeNumber != null) {
+      scmdbSync.readForBuild(changeNumber);
+    }
   }
 
   /**

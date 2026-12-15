@@ -132,6 +132,7 @@ class PersonSearchEndStateTest {
     VALID.put("purchasing_partner.org_tag", TERM);
     VALID.put("p4k_correction.kind", "ITEM");
     VALID.put("p4k_correction.source", "SCMDB");
+    VALID.put("p4k_scmdb_disable.kind", "ITEM");
   }
 
   @Autowired private PersonSearchService personSearchService;

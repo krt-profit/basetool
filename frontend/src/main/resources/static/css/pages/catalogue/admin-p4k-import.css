@@ -114,4 +114,33 @@
         overflow: auto;
         overflow-wrap: anywhere;
     }
+
+    .p4k-scmdb-state .kv-sub {
+        display: block;
+    }
+
+    .p4k-scmdb-state dd .kv-sub {
+        font-size: var(--fs-xs);
+        color: var(--color-gray-2-text);
+    }
+
+    .p4k-scmdb-disable {
+        margin: var(--space-3) var(--space-4);
+    }
+
+    .p4k-scmdb-disable > * {
+        margin-block: 0;
+    }
+
+    .p4k-scmdb-disable > :not(:first-child) {
+        margin-block-start: var(--space-3);
+    }
+
+    .p4k-scmdb-disable .data-value--mono {
+        overflow-wrap: anywhere;
+    }
+
+    .p4k-scmdb-disable input[type='text'] {
+        width: 100%;
+    }
 }

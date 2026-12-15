@@ -94,10 +94,19 @@ class CatalogueAdminLiveSyncTest {
   }
 
   @Test
-  void anApply_announcesTheStarmapShopsRunsAndReviewSectionsInOneFrame() {
+  void anApply_announcesTheStarmapShopsRunsReviewAndScmdbSectionsInOneFrame() {
     liveSync.applied();
 
-    verify(publisher).publishAfterCommit(ROOM, List.of("starmap", "shops", "runs", "review"));
+    verify(publisher)
+        .publishAfterCommit(ROOM, List.of("starmap", "shops", "runs", "review", "scmdb"));
+    verifyNoMoreInteractions(publisher);
+  }
+
+  @Test
+  void anScmdbChange_announcesTheScmdbSectionAfterCommit() {
+    liveSync.scmdbChanged();
+
+    verify(publisher).publishAfterCommit(ROOM, List.of("scmdb"));
     verifyNoMoreInteractions(publisher);
   }
 
@@ -118,6 +127,7 @@ class CatalogueAdminLiveSyncTest {
             CatalogueAdminLiveSync.ITEMS,
             CatalogueAdminLiveSync.RUNS,
             CatalogueAdminLiveSync.REVIEW,
+            CatalogueAdminLiveSync.SCMDB,
             "blueprint-aliases",
             CatalogueAdminLiveSync.LOANER_REVISIONS,
             CatalogueAdminLiveSync.LOANER_TEXTS,
