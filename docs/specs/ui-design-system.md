@@ -3274,7 +3274,7 @@ of an in-page link and a click that has to scroll first.
 - **Popups and drags.** `krt-free-band.js` returns the band this padding leaves free. The allocation
   popover and the searchable-select list are placed inside it (REQ-UI-011), so a popup that opens
   near the footer flips above its trigger instead of opening under it. The crew board's drag
-  auto-scrolls at the band's bottom edge and cancels a touch release below it (REQ-MISSION-005).
+  auto-scrolls at both edges of the band and cancels a touch release outside it (REQ-MISSION-005).
 
 **Acceptance**
 

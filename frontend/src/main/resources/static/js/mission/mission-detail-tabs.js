@@ -454,18 +454,25 @@ function initMissionDetailTabs3() {
         }
     }
 
+    /**
+     * @param {number} depth how far the pointer reaches into an edge zone, in pixels
+     * @returns {number} the scroll step per frame, growing with the depth up to the maximum
+     */
+    function edgeScrollStep(depth) {
+        return Math.min(MAX_SCROLL_STEP_PX, Math.ceil((MAX_SCROLL_STEP_PX * depth) / EDGE_ZONE_PX));
+    }
+
     /** @param {number} y the pointer's client y */
     function driveEdgeScroll(y) {
-        const h = freeBand(board).bottom;
-        if (y <= EDGE_ZONE_PX) {
+        const band = freeBand(board);
+        const topZoneEnd = band.top + EDGE_ZONE_PX;
+        const bottomZoneStart = band.bottom - EDGE_ZONE_PX;
+        if (y <= topZoneEnd) {
             autoScrollDir = -1;
-            autoScrollStep = Math.ceil((MAX_SCROLL_STEP_PX * (EDGE_ZONE_PX - y)) / EDGE_ZONE_PX);
-        } else if (y >= h - EDGE_ZONE_PX) {
+            autoScrollStep = edgeScrollStep(topZoneEnd - y);
+        } else if (y >= bottomZoneStart) {
             autoScrollDir = 1;
-            autoScrollStep = Math.min(
-                MAX_SCROLL_STEP_PX,
-                Math.ceil((MAX_SCROLL_STEP_PX * (y - (h - EDGE_ZONE_PX))) / EDGE_ZONE_PX),
-            );
+            autoScrollStep = edgeScrollStep(y - bottomZoneStart);
         } else {
             autoScrollDir = 0;
             autoScrollStep = 0;
@@ -735,11 +742,12 @@ function initMissionDetailTabs3() {
             return;
         }
         const row = touchRow;
-        const overBar = e.clientY >= freeBand(board).bottom;
-        const zone = overBar ? null : zoneAt(e.clientX, e.clientY);
+        const band = freeBand(board);
+        const overChrome = e.clientY < band.top || e.clientY >= band.bottom;
+        const zone = overChrome ? null : zoneAt(e.clientX, e.clientY);
         endTouchDrag();
         suppressClick = true;
-        if (overBar) return;
+        if (overChrome) return;
         if (zone) {
             if (!zone.contains(row)) moveParticipant(row, zone);
             return;

@@ -49,25 +49,27 @@ Der Nutzer bearbeitet einen Einsatz, filtert die Einsatzliste oder verschiebt au
 
 10. In einem Kontext mit Touch (`hasTouch`) die Zeile eines Teilnehmers im Pool „Ohne Einheit" gedrückt halten und auf die Drop-Zone einer Einheit ziehen — getrieben mit synthetischen `PointerEvent`s.
 11. Auf einer Personenzeile die berechneten Styles und das `contextmenu`-Ereignis des Drucks prüfen, mit dem der Drag beginnt.
+12. In einem Einsatz mit vier Einheiten das Board ans Ende scrollen, eine Zeile gedrückt halten und den Finger 8 px unter der angehefteten Tab-Leiste des Einsatzes ruhen lassen, also am oberen Rand des freien Bands.
+13. Im selben Einsatz den Teilnehmer in die erste Einheit ziehen, das Board ans Ende scrollen und seine Zeile über der angehefteten Tab-Leiste loslassen.
 
 ### Besitzerwechsel mit Versionszähler (`MissionOwnerChangeE2eTest`, #1994, BE-SIMP-03)
 
-12. Im Bearbeiten-Modus den Besitzer über die Server-Such-Combobox auf `test-member` setzen und den Bestätigungsdialog annehmen (`PUT /missions/{id}/owner/ajax`); `#owner-row` trägt vorher `data-ownership-version="0"`.
-13. Den Zähler auf der Zeile auf `0` zurücksetzen — die Seite eines zweiten Verwalters, die vor dem Wechsel geöffnet wurde — und den Besitzer auf `test-officer` setzen.
+14. Im Bearbeiten-Modus den Besitzer über die Server-Such-Combobox auf `test-member` setzen und den Bestätigungsdialog annehmen (`PUT /missions/{id}/owner/ajax`); `#owner-row` trägt vorher `data-ownership-version="0"`.
+15. Den Zähler auf der Zeile auf `0` zurücksetzen — die Seite eines zweiten Verwalters, die vor dem Wechsel geöffnet wurde — und den Besitzer auf `test-officer` setzen.
 
 ### Kompakter Kopf auf dem Smartphone (`MissionPhoneHeadE2eTest`, REQ-MISSION-033)
 
-14. Die Einsatz-Detailseite in der Smartphone-Klasse öffnen, nach unten scrollen und sich über die Mini-Leiste zum Einsatz anmelden.
+16. Die Einsatz-Detailseite in der Smartphone-Klasse öffnen, nach unten scrollen und sich über die Mini-Leiste zum Einsatz anmelden.
 
 ### Angeheftete Bereiche bleiben frei (`MissionPinnedAreasScrollE2eTest`, REQ-MISSION-038)
 
-15. Im Bearbeiten-Tab auf dem Desktop (1280×720) und in der Smartphone-Klasse (375×812) das Feld „Treffpunkt" je einmal mit `scrollIntoView` (`start`, `center`, `end`) ins Bild holen und es dann von beiden Seitenenden aus fokussieren; nach dem Fokus zwei Frames warten, weil WebKit erst im nächsten Rendering-Update scrollt (UC-44).
+17. Im Bearbeiten-Tab auf dem Desktop (1280×720) und in der Smartphone-Klasse (375×812) das Feld „Treffpunkt" je einmal mit `scrollIntoView` (`start`, `center`, `end`) ins Bild holen und es dann von beiden Seitenenden aus fokussieren; nach dem Fokus zwei Frames warten, weil WebKit erst im nächsten Rendering-Update scrollt (UC-44).
 
 ### Einsatzvorlagen (`MissionTemplateEditorE2eTest`, REQ-MISSION-035…037)
 
-16. Auf `/mission-templates` eine Vorlage anlegen, während ein zweiter Kontext die Liste mit offenem Editor zeigt.
-17. Im Anlegeformular eines Einsatzes eine Vorlage anwenden, erneut anwenden und lösen.
-18. Den Plan eines an eine Operation geknüpften Einsatzes als Vorlage unter einem anderen Besitzer speichern.
+18. Auf `/mission-templates` eine Vorlage anlegen, während ein zweiter Kontext die Liste mit offenem Editor zeigt.
+19. Im Anlegeformular eines Einsatzes eine Vorlage anwenden, erneut anwenden und lösen.
+20. Den Plan eines an eine Operation geknüpften Einsatzes als Vorlage unter einem anderen Besitzer speichern.
 
 ## Erwartetes Ergebnis
 
@@ -76,7 +78,7 @@ Der Nutzer bearbeitet einen Einsatz, filtert die Einsatzliste oder verschiebt au
 - **Zähler:** Kopfzeile und Crew-Tab-Badge zeigen **in place** 1 und `0/1`; der Marker überlebt.
 - **Filter:** Die passende Zeile bleibt, die andere verschwindet, ohne Reload; die URL trägt den Parameter `search`.
 - **Live-Sync:** B zeigt den neuen Teilnehmer im Kopfzähler, die neue Zielzeile im Editor bzw. den neuen Party-Lead in der Übersicht — jeweils **in place**, nur durch das Änderungssignal.
-- **Touch:** Der Teilnehmer ist danach an Bord der Einheit und nicht mehr im Pool — der Pointer-Drag erreicht denselben Crew-Endpunkt wie der Maus-Drop. Die Zeile hat `user-select: none`, eine `touch-action`, die vertikales Scrollen und Zoomen dem Browser lässt, und das Board bricht das `contextmenu` des Drucks ab.
+- **Touch:** Der Teilnehmer ist danach an Bord der Einheit und nicht mehr im Pool — der Pointer-Drag erreicht denselben Crew-Endpunkt wie der Maus-Drop. Die Zeile hat `user-select: none`, eine `touch-action`, die vertikales Scrollen und Zoomen dem Browser lässt, und das Board bricht das `contextmenu` des Drucks ab. Unter der Tab-Leiste scrollt die Seite nach oben, obwohl der Finger weit unter dem Fensterrand ruht. Loslassen über der Tab-Leiste bricht den Drag ab: Es geht kein Crew-`DELETE` hinaus, und der Teilnehmer bleibt an Bord.
 - **Besitzerwechsel:** Der erste Wechsel antwortet 200, das Backend führt `test-member` als Besitzer, und `#owner-row` trägt **in place** den Zähler `1` (Marker überlebt). Der Wechsel mit dem veralteten Zähler `0` wird mit **409** abgewiesen, und der Besitzer bleibt `test-member`.
 - **Smartphone-Kopf:** Der Kopf scrollt weg, die Tabs bleiben angeheftet, und die Mini-Leiste übernimmt; ihre Anmeldung wirkt, und sie führt zurück an den Seitenanfang.
 - **Angeheftete Bereiche:** Ober- und Unterkante des Felds treffen jedes Mal das Feld selbst. Weder Kopfzeile, angehefteter Kopf, Speicherleiste, Fußzeile noch Tab-Leiste liegen darüber.
@@ -88,5 +90,6 @@ Der Nutzer bearbeitet einen Einsatz, filtert die Einsatzliste oder verschiebt au
 - **Zwei Wege zurück zu „keiner"** (REQ-FE-011, ADR-0053): Die Combobox verschluckte die leere Option in den Platzhalter und stellte beim Fokusverlust den gerade entfernten Namen wieder her. Der Test deckt beide Wege je in einer Methode ab, auf verschiedenen Einheiten (per `data-name`), damit die Reihenfolge egal ist.
 - **Live-Sync-Mechanik** (REQ-FE-010, ADR-0031, REQ-FE-015, ADR-0094): Der Relay sendet `{"type":"changed","sections":[…]}` an jeden anderen Socket des Einsatzes und schließt die auslösende *Sitzung* aus, nicht den Nutzer. Die Einsatz-Detailseite nutzt den gemeinsamen `/ws/sync`-Socket über das `missionPresence`-Abo `mission:{id}`; der alte Pro-Einsatz-Socket ist mit #1236 entfallen. Der Abschnittsschlüssel `objectives` fehlte einmal sowohl in der Relay-Whitelist als auch im Empfänger — die Ziele anderer Betrachter blieben bis zum Reload veraltet.
 - **Was der Touch-Test nicht beweisen kann:** Synthetische `PointerEvent`s treiben die Zustandsmaschine des Boards von Halten bis Schreibzugriff. Ob Android sein Kontextmenü tatsächlich unterdrückt und die Seite unter dem Finger nicht scrollt, bleibt ein Test mit einem echten Telefon. `isMobile` wird bewusst nicht gesetzt — Firefox lehnt es ab.
+- **Ein kurzes Board heftet die Tab-Leiste nicht an.** Mit nur einer Einheit scrollt die Seite in der Smartphone-Klasse nur 143 px. Der Kopf bleibt dann teilweise stehen, und die Tab-Leiste liegt im Fluss unter dem oberen Rand des freien Bands. Ein Loslassen „über der Tab-Leiste" landet so im freien Band und nimmt den Teilnehmer zu Recht aus der Einheit. Die Tests zum oberen Rand legen deshalb vier Einheiten an und prüfen vorher, dass die Tab-Leiste auf ihrem Sticky-Versatz steht.
 - **Die Besitzer-Kandidaten brauchen keine Staffel.** Ein Besitzerwechsel nimmt jeden existierenden Nutzer an, und die Suche eines nicht gepinnten Admins sieht alle Nutzer; deshalb legt der Seeder `test-member` und `test-officer` nur per `getUserId` (eine Anmeldung) als `app_user` an. `BackendSeeder.ensureIridiumMembership` taugt dafür nicht: Sie ordnet den *angemeldeten* Nutzer selbst zu, über den ADMIN-only-Endpunkt `PATCH /api/v1/org-units/members/{id}/memberships` — für einen Nicht-Admin ohne Staffel ist das ein 403, und die Klasse endet in jeder Matrixzelle mit `initializationError`, bevor der Flow läuft. Einen Nicht-Admin einer Staffel zuzuordnen geht nur über `assignStaffelMembership` mit Admin-Zugangsdaten.
 - **Der Einsatzname bestimmt die Kopfhöhe.** Ist der Titel so breit, dass Status-Badge und Aktionen umbrechen, wächst der angeheftete Kopf bei 1280 px von 237 auf 281 px. Ohne Scroll-Rand legten dann alle Ausrichtungen, die Playwright zum Scrollen probiert, ein Ziel unter den Kopf, die Speicherleiste oder die Kopfzeile. Mit einer zufälligen UUID im Namen geschah das nur selten. `MissionEditDraftE2eTest` legt deshalb Einsätze mit einem Namen an, der den Kopf immer umbricht.

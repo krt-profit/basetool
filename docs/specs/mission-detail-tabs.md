@@ -189,12 +189,14 @@ a long board can be unassigned by dragging into empty space without scrolling to
 row dragged into empty space is a no-op. While a crew row is being dragged, holding the pointer
 near the **top or bottom edge of the visible page auto-scrolls the page** (speed eases with depth
 into the edge band) so units scrolled out of view stay reachable as drop targets; the scroll stops
-on drop / drag-end. The bottom edge is the **bottom of the band the site chrome leaves free**
-(`krt-free-band.js`, REQ-UI-041), not the viewport's bottom: the top of the phone tab bar
-(REQ-UI-026), of the fixed footer or of a sticky save bar above them, whichever is shown. So the
-whole 72 px band lies over page content and a zone the chrome covers scrolls out from under it. A
-touch drag **released below that edge is cancelled**: it neither assigns nor unassigns, because the
-chrome hides whatever lies beneath it.
+on drop / drag-end. Both edges are those of the **band the site chrome leaves free**
+(`krt-free-band.js`, REQ-UI-041), not the viewport's: the top edge is the bottom of the site header
+and the pinned mission head (on a phone, of its tab dock, REQ-MISSION-033); the bottom edge is the
+top of the phone tab bar (REQ-UI-026), of the fixed footer or of a sticky save bar above them,
+whichever is shown. So each 72 px zone lies over page content, a zone the chrome covers scrolls out
+from under it, and a pointer over the chrome itself scrolls at full speed. A touch drag **released
+above the top edge or below the bottom edge is cancelled**: it neither assigns nor unassigns,
+because the chrome hides whatever lies beneath it.
 
 **The board's labels name the click path first, because the drag path does not exist on touch**
 (#1936). Mobile browsers do not synthesise HTML5 drag events from touch input — a long press on a
