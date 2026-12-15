@@ -3256,9 +3256,9 @@ of an in-page link and a click that has to scroll first.
 - **Mechanism.** The root's `scroll-padding-block`, in the `components` layer of `styles.css`
   (REQ-UI-024), beside the rail's `scroll-padding-inline-start` (REQ-UI-026). A height no script has
   published yet counts as 0.
-- **A page with more pinned areas** sets the whole `scroll-padding-block` in its own stylesheet,
-  which the `page` layer lets win, and reserves the site chrome there as well, so nothing is
-  reserved twice. The mission page does that for its pinned head and save bar (REQ-MISSION-038).
+- **A page with more pinned areas at the top** sets `scroll-padding-top` in its own stylesheet,
+  which the `page` layer lets win, and adds the site header there, so nothing is reserved twice. The
+  bottom stays the root's. The mission page does that for its pinned head (REQ-MISSION-038).
 - **An element's own `scroll-margin`** holds only the gap it keeps beyond the reserved chrome, never
   the header's or the tab bar's height again: the profile's sections, the legal pages' headings and
   the confirm button of the P4K review.

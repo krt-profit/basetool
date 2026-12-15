@@ -1,7 +1,7 @@
 /** The sticky form action bars (REQ-UI-027) whose height the page reserves. */
 const BARS = '.form-actions--sticky';
 
-/** The root property that holds the height of the tallest rendered bar. */
+/** The root property that holds the border-box height of the tallest rendered bar, rounded up. */
 const HEIGHT_PROPERTY = '--krt-form-actions-height';
 
 /**
@@ -29,9 +29,9 @@ export function trackStickyActionsHeight() {
             if (!(bar instanceof HTMLElement)) continue;
             if (!observed.has(bar)) {
                 observed.add(bar);
-                sizes.observe(bar);
+                sizes.observe(bar, { box: 'border-box' });
             }
-            height = Math.max(height, bar.offsetHeight);
+            height = Math.max(height, Math.ceil(bar.getBoundingClientRect().height));
         }
         root.style.setProperty(HEIGHT_PROPERTY, `${height}px`);
     };
