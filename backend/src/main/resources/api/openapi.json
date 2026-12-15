@@ -98295,6 +98295,10 @@
             "type" : "number",
             "format" : "double"
           },
+          "damagePerSecond" : {
+            "type" : "number",
+            "format" : "double"
+          },
           "fireRate" : {
             "type" : "number",
             "format" : "double"

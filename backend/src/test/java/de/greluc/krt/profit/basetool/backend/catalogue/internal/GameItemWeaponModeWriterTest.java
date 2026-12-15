@@ -52,14 +52,18 @@ class GameItemWeaponModeWriterTest {
   private static final P4kValueOrigin ORIGIN = P4kValueOrigin.UNENCRYPTED;
 
   private static final FireMode PLASMA =
-      new FireMode(0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 385.0);
+      new FireMode(
+          0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 385.0, null);
 
   private static final FireMode SLUG =
       new FireMode(
-          0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.SECONDARY, 1, 50.0, 200.0);
+          0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.SECONDARY, 1, 50.0, 200.0, null);
 
   private static final FireMode CHARGED =
-      new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null);
+      new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null);
+
+  private static final FireMode BEAM =
+      new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, 1750.0);
 
   @Mock private GameItemWeaponModeRepository repository;
 
@@ -83,8 +87,37 @@ class GameItemWeaponModeWriterTest {
     row.setPellets(mode.pellets());
     row.setDamagePerPellet(mode.damagePerPellet());
     row.setFireRate(mode.fireRate());
+    row.setDamagePerSecond(mode.damagePerSecond());
     row.setP4kValueOrigin(ORIGIN);
     return row;
+  }
+
+  @Test
+  void aBeam_storesItsDamagePerSecondAlone() {
+    boolean changed = writer.write(item, List.of(BEAM), ORIGIN, List.of(), false);
+
+    assertThat(changed).isTrue();
+    ArgumentCaptor<GameItemWeaponMode> saved = ArgumentCaptor.forClass(GameItemWeaponMode.class);
+    verify(repository).save(saved.capture());
+    assertThat(saved.getValue())
+        .extracting(
+            GameItemWeaponMode::getModeKind,
+            GameItemWeaponMode::getPellets,
+            GameItemWeaponMode::getDamagePerPellet,
+            GameItemWeaponMode::getFireRate,
+            GameItemWeaponMode::getDamagePerSecond)
+        .containsExactly(WeaponFireModeKind.BEAM, null, null, null, 1750.0);
+  }
+
+  @Test
+  void aChangedDamagePerSecond_isUpdatedInPlace() {
+    GameItemWeaponMode beam = stored(0, BEAM);
+    FireMode stronger = new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, 2000.0);
+
+    assertThat(writer.write(item, List.of(BEAM), ORIGIN, List.of(beam), false)).isFalse();
+    assertThat(writer.write(item, List.of(stronger), ORIGIN, List.of(beam), false)).isTrue();
+    assertThat(beam.getDamagePerSecond()).isEqualTo(2000.0);
+    verifyNoInteractions(repository);
   }
 
   @Test
@@ -141,7 +174,7 @@ class GameItemWeaponModeWriterTest {
     GameItemWeaponMode plasma = stored(0, PLASMA);
     FireMode faster =
         new FireMode(
-            0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 400.0);
+            0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 400.0, null);
 
     boolean changed = writer.write(item, List.of(faster), ORIGIN, List.of(plasma), false);
 

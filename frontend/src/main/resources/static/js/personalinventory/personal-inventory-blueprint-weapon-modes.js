@@ -11,7 +11,8 @@ import {
 /**
  * @typedef {object} ModeCell
  * @property {ModeStat} stat the value the cell shows
- * @property {number} base the entry's base value: the damage of one projectile or the fire rate
+ * @property {number} base the entry's base value: the damage of one projectile, a beam's damage per
+ *     second or the fire rate
  * @property {number} pellets the projectiles per discharge, 1 for a fire rate
  * @property {HTMLElement} out the value output, per projectile for a damage
  * @property {HTMLElement | null} perShotOut the damage per discharge, null for one projectile
@@ -51,11 +52,29 @@ export function modeStatOf(propertyKey) {
  *
  * @param {BpWeaponMode} mode the entry
  * @param {ModeStat} stat the value
- * @returns {number | null} the damage of one projectile or the fire rate, null when not stated
+ * @returns {number | null} the damage of one projectile or a beam's damage per second, or the fire
+ *     rate; null when not stated
  */
 function baseOf(mode, stat) {
-    const value = stat === 'damage' ? mode.damagePerPellet : mode.fireRate;
+    const value =
+        stat === 'damage' ? (mode.damagePerPellet ?? mode.damagePerSecond) : mode.fireRate;
     return value ?? null;
+}
+
+/**
+ * Names the chip of an entry's single value of one stat.
+ *
+ * @param {BpWeaponMode} mode the entry
+ * @param {ModeStat} stat the value
+ * @returns {string} the label key: the fire rate, a beam's damage per second or the damage
+ */
+function singleChipKey(mode, stat) {
+    if (stat === 'fireRate') {
+        return 'modeFireRate';
+    }
+    return mode.damagePerPellet == null && mode.damagePerSecond != null
+        ? 'modeDamagePerSecond'
+        : 'modeDamage';
 }
 
 /**
@@ -197,7 +216,7 @@ export function renderWeaponModeLines(modes, stats, dict, lang, rateUnit) {
                 cells.push({ stat, base, pellets, out, perShotOut });
                 return;
             }
-            const name = label(dict, stat === 'damage' ? 'modeDamage' : 'modeFireRate');
+            const name = label(dict, singleChipKey(mode, stat));
             cells.push({
                 stat,
                 base,

@@ -1,11 +1,13 @@
 # ADR-0449 — A weapon's damage and fire rate are stored per fire mode and ammunition
 
-- **Status:** Accepted — Amendment 1 reads burst values and a charged mode at full charge
+- **Status:** Accepted — Amendment 1 reads burst values and a charged mode at full charge;
+  Amendment 2 reads a beam's damage per second
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the values per fire mode and ammunition
   (#4005); chose one entry per mode even where the catalogue states no value, the single value as
   the fallback beside the list, and the backend and the display as two changes; chose to show a
-  charged mode's damage at full charge (Amendment 1)
+  charged mode's damage at full charge (Amendment 1); chose a beam's damage per second as a value
+  of its own and to leave its damage ranges to p4kx (Amendment 2)
 - **Related:** REQ-P4K-030 · REQ-P4K-085 ([`p4k-catalogue.md`](../specs/p4k-catalogue.md)) ·
   REQ-OBS-023 · REQ-INV-069 · ADR-0342 · ADR-0446 · ADR-0448
 
@@ -108,3 +110,31 @@ Decisions 2 and 3 change:
 
 The consequence that a charged or burst mode shows no values is void. A charged entry states the
 damage of a full charge only; a burst entry states no burst length or cooldown.
+
+## Amendment 2 (2026-12-14) — a beam's damage per second
+
+A row of model `beam` carries no values of its own. Its value sits on the beam node it names in
+`configurations.weaponActions`, joined by `ownerGuid` and `componentOrdinal`, the row's
+`actionSourceValueOrdinal` matching the node's `sourceValueOrdinal`: `kind.value.damagePerSecond`
+in `damagePerSecondUnit` `damagePointsPerSecond`, a `channels` payload with the six damage types or
+a `parameters` payload with `damageTotal`. On the LIVE Build 13220821 all 62 beam rows, of 47 items
+(the mining lasers, the `volt_smg_energy_01` family, `none_smg_energy_01`, ship beams of Hurston,
+Vanduul and others, `grin_cutter_01`), carry `channels`. The reduced catalogue of p4kx 0.5.2 carries
+neither `fullDamageRange` nor `zeroDamageRange` of a beam.
+
+1. **A value of its own.** `game_item_weapon_mode` gains `damage_per_second` (V507). A beam entry
+   states it alone; its projectiles, damage per projectile and fire rate stay `NULL`. The owner
+   chose this over reusing `damage_per_pellet`, with the unit taken from the mode's kind or from a
+   unit column, which would give one column two meanings.
+2. **The value** is the sum of a `channels` payload's six damage types or a `parameters` payload's
+   `damageTotal`. Another payload (`base`, `authored`), another unit, an unstated or negative
+   damage type, a total that is not positive and a row whose node is not there state none, never
+   zero. Identical beams of a parallel mode add up; a charged beam states none.
+3. **Quality** applies as Decision 6 says: the `weapon_damage` factor multiplies the damage per
+   second.
+4. **The ranges are left out.** Showing them needs p4kx to carry them in the reduced catalogue
+   first; the owner chose to ask for that there (p4kx-org/p4kx#1214) instead of waiting with this
+   change.
+
+A beam mode shows its damage per second instead of no value; it states no fire rate, since a beam
+hits without pause.

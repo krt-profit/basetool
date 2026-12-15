@@ -25,7 +25,8 @@ import org.jetbrains.annotations.Nullable;
 /**
  * The base values of one fire mode and ammunition of a blueprint's crafted weapon, before
  * ingredient quality applies (REQ-P4K-030, ADR-0449): the {@code weapon_damage} modifier scales
- * {@code damagePerPellet}, the {@code weapon_firerate} modifier scales {@code fireRate}.
+ * {@code damagePerPellet} and {@code damagePerSecond}, the {@code weapon_firerate} modifier scales
+ * {@code fireRate}.
  *
  * @param modeIndex the fire mode's slot in the weapon, counted from zero
  * @param modeKind the kind of the fire mode
@@ -33,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * @param pellets the projectiles one discharge fires, or {@code null} when unstated
  * @param damagePerPellet the damage of one projectile, or {@code null} when unstated
  * @param fireRate the discharges per minute, or {@code null} when unstated
+ * @param damagePerSecond the damage per second of a beam, or {@code null} when unstated
  */
 public record BlueprintWeaponModeDto(
     int modeIndex,
@@ -40,7 +42,8 @@ public record BlueprintWeaponModeDto(
     @Nullable WeaponAmmunitionRole ammunitionRole,
     @Nullable Integer pellets,
     @Nullable Double damagePerPellet,
-    @Nullable Double fireRate) {
+    @Nullable Double fireRate,
+    @Nullable Double damagePerSecond) {
 
   /**
    * Maps a stored entry to its DTO.
@@ -56,6 +59,7 @@ public record BlueprintWeaponModeDto(
         mode.getAmmunitionRole(),
         mode.getPellets(),
         mode.getDamagePerPellet(),
-        mode.getFireRate());
+        mode.getFireRate(),
+        mode.getDamagePerSecond());
   }
 }

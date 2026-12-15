@@ -740,12 +740,12 @@ change alone.
   names the mode by its number from 1 and its kind, the ammunition when the weapon fires more than
   one, and the projectiles per discharge when more than one („Modus 1 · Bedingt · Primärmunition ·
   8 Projektile"). A damage shows per projectile and per discharge („Schaden je Projektil 5,75 →
-  6,9", „Schaden je Schuss 46 → 55,2"), or once for one projectile; a fire rate shows in Schuss/min.
-  The quality applies to every entry alike: the value per projectile is the base value times the
-  factor (plus the summand), the value per discharge that times the projectiles. An entry that
-  states none of the block's values, such as a charged mode, keeps its line with „kein Wert im
-  Katalog". A weapon without entries, or whose entries state neither value, keeps the single value
-  of `baseStats`.
+  6,9", „Schaden je Schuss 46 → 55,2"), or once for one projectile; a beam's damage shows per
+  second („Schaden je Sekunde 3150 → 3465"), without a fire rate; a fire rate shows in Schuss/min.
+  The quality applies to every entry alike: the value per projectile or per second is the base
+  value times the factor (plus the summand), the value per discharge that times the projectiles. An
+  entry that states none of the block's values keeps its line with „kein Wert im Katalog". A weapon
+  without entries, or whose entries state neither value, keeps the single value of `baseStats`.
 
 *Amended (#2927, #3040;
 [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md)):*
@@ -763,8 +763,9 @@ a base value comes from the P4K catalogue, or from the SC Wiki where the catalog
 - [x] The recipe response carries the crafted weapon's fire-mode entries in list order.
   *`BlueprintProductServiceTest`.*
 - [x] A weapon's entries replace the single damage or fire rate; each entry gets a line keyed by
-  mode, kind, ammunition and projectiles, with the damage per projectile and per discharge and the
-  fire rate at a quality, and an entry without values names that. *`blueprint-weapon-modes.test.mjs`
+  mode, kind, ammunition and projectiles, with the damage per projectile and per discharge, a beam's
+  damage per second and the fire rate at a quality, and an entry without values names that.
+  *`blueprint-weapon-modes.test.mjs`
   (`:frontend:testBlueprintWeaponModesJs`).*
 
 **Code:** `BlueprintStatBaseDto`, `BlueprintWeaponModeDto`, `BlueprintProductService#resolveRecipe`,
