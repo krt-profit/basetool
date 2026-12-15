@@ -22,6 +22,7 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { registerDraftAdapter } from '/js/kernel/krt-drafts.js';
 import { readDraftFlags } from '/js/kernel/krt-draft-flags.js';
+import { freeBand } from '/js/kernel/krt-free-band.js';
 import { missionHooks } from '/js/mission/mission-hooks.js';
 
 /** The form key of the mission form while it edits a mission the member may edit (REQ-FE-041). */
@@ -453,25 +454,9 @@ function initMissionDetailTabs3() {
         }
     }
 
-    /**
-     * Returns the viewport y at which the visible page ends: the top of the pinned bottom bar
-     * (the phone tab bar or the fixed footer) when one is shown, otherwise the viewport height.
-     *
-     * @returns {number} the lowest client y that still shows page content
-     */
-    function visibleBottom() {
-        let bottom = window.innerHeight;
-        document.querySelectorAll('.mobile-tabbar, .krt-footer').forEach((bar) => {
-            if (getComputedStyle(bar).position !== 'fixed') return;
-            const r = bar.getBoundingClientRect();
-            if (r.height > 0 && r.top < bottom) bottom = r.top;
-        });
-        return bottom;
-    }
-
     /** @param {number} y the pointer's client y */
     function driveEdgeScroll(y) {
-        const h = visibleBottom();
+        const h = freeBand(board).bottom;
         if (y <= EDGE_ZONE_PX) {
             autoScrollDir = -1;
             autoScrollStep = Math.ceil((MAX_SCROLL_STEP_PX * (EDGE_ZONE_PX - y)) / EDGE_ZONE_PX);
@@ -750,7 +735,7 @@ function initMissionDetailTabs3() {
             return;
         }
         const row = touchRow;
-        const overBar = e.clientY >= visibleBottom();
+        const overBar = e.clientY >= freeBand(board).bottom;
         const zone = overBar ? null : zoneAt(e.clientX, e.clientY);
         endTouchDrag();
         suppressClick = true;
