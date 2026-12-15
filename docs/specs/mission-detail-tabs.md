@@ -164,6 +164,9 @@ that has to scroll first, such as „Wiederherstellen" of the draft offer (REQ-F
   `mission-detail-head.js` publishes `--mission-head-edge` (the viewport y where the pinned head
   ends) and `--mission-form-actions-height`. It updates both when the head, the dock or the save bar
   resizes, and when the phone class changes.
+- **Focus.** WebKit does not apply the scroll padding when it reveals a focused control. So a
+  keyboard-focused (`:focus-visible`) control of the tab panes that a pinned area covers is scrolled
+  into the free band. Controls inside a dialog are left alone.
 
 Guarded by `MissionPinnedAreasScrollE2eTest` (each alignment and focus, desktop and phone) and
 `MissionEditDraftE2eTest` (the draft of a mission whose name wraps the head is restored starting

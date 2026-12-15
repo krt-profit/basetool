@@ -27,6 +27,9 @@ const HEAD_EDGE_PROPERTY = '--mission-head-edge';
 /** The root property that holds the height of the edit form's sticky action bar. */
 const FORM_ACTIONS_HEIGHT_PROPERTY = '--mission-form-actions-height';
 
+/** The container of the tab panes, whose focused controls are kept clear of the pinned areas. */
+const PANES_SELECTOR = '.tab-panes';
+
 /**
  * @typedef {object} MissionHeadParts
  * @property {HTMLElement} sticky the head wrapper that carries `--mission-head-top`
@@ -104,6 +107,32 @@ function syncScrollPadding(parts, phone, actions) {
 }
 
 /**
+ * Scrolls a keyboard-focused control of the tab panes into the band the root's scroll padding
+ * leaves free when a pinned area covers it, for engines that ignore the padding on focus
+ * (REQ-MISSION-038). Controls inside a dialog are left alone.
+ *
+ * @param {FocusEvent} event the focus event
+ */
+function keepFocusClear(event) {
+    const target = event.target;
+    if (
+        !(target instanceof HTMLElement) ||
+        !target.closest(PANES_SELECTOR) ||
+        target.closest('dialog') ||
+        !target.matches(':focus-visible')
+    ) {
+        return;
+    }
+    const padding = getComputedStyle(document.documentElement);
+    const top = parseFloat(padding.scrollPaddingTop);
+    const bottom = window.innerHeight - parseFloat(padding.scrollPaddingBottom);
+    const box = target.getBoundingClientRect();
+    if (box.top < top || box.bottom > bottom) {
+        target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+}
+
+/**
  * Copies the mission name and status from the head into the mini bar.
  *
  * @param {MissionHeadParts} parts the head elements
@@ -116,7 +145,8 @@ function syncMini(parts) {
 
 /**
  * Pins the mission head below the site header, reserves it and the edit form's action bar as the
- * page's scroll padding (REQ-MISSION-038) and, on the phone class, shows the condensed mini bar
+ * page's scroll padding and keeps focused controls clear of them (REQ-MISSION-038) and, on the
+ * phone class, shows the condensed mini bar
  * (title, status, sign-up) once the tab dock has stuck (REQ-MISSION-033).
  */
 function initMissionDetailHead() {
@@ -164,6 +194,7 @@ function initMissionDetailHead() {
         subtree: true,
     });
 
+    document.addEventListener('focusin', keepFocusClear);
     window.addEventListener('scroll', scheduleCondensed, { passive: true });
     window.addEventListener('resize', () => {
         syncOffset(parts);
