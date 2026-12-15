@@ -3271,9 +3271,10 @@ of an in-page link and a click that has to scroll first.
   field's own padding can stay under the chrome while its text and caret are clear. Neither the
   root padding nor a scroll margin reaches that box. The mission page scrolls a keyboard-focused
   control fully into its free band (REQ-MISSION-038).
-- **Popups.** `krt-free-band.js` returns the band this padding leaves free. The allocation popover
-  and the searchable-select list are placed inside it (REQ-UI-011), so a popup that opens near the
-  footer flips above its trigger instead of opening under it.
+- **Popups and drags.** `krt-free-band.js` returns the band this padding leaves free. The allocation
+  popover and the searchable-select list are placed inside it (REQ-UI-011), so a popup that opens
+  near the footer flips above its trigger instead of opening under it. The crew board's drag
+  auto-scrolls at the band's bottom edge and cancels a touch release below it (REQ-MISSION-005).
 
 **Acceptance**
 
@@ -3291,7 +3292,7 @@ of an in-page link and a click that has to scroll first.
 `InventoryOperationsE2eTest#allocationPopoverOpensClearOfTheFooter` · **Code:**
 `static/css/kernel/styles.css` (`:root` in `components`), `static/js/kernel/krt-sticky-actions.js`,
 `static/js/kernel/krt-free-band.js` · **Related:** REQ-UI-009, REQ-UI-011, REQ-UI-024, REQ-UI-026,
-REQ-UI-027, REQ-MISSION-038
+REQ-UI-027, REQ-MISSION-005, REQ-MISSION-038
 
 ## Out of scope
 
