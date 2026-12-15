@@ -4,8 +4,8 @@
 |----------------|--------|
 | **Indexgruppe** | Weitere Bereiche |
 | **Tag**        | `e2e` · `smoke` (`AccessibilitySmokeE2eTest`) · `e2e` (alle übrigen) |
-| **Testklasse** | [`AccessibilitySmokeE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AccessibilitySmokeE2eTest.java) · [`TouchClassLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/TouchClassLayoutE2eTest.java) · [`FilterPopoverBottomSheetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterPopoverBottomSheetE2eTest.java) · [`OverflowMenuViewportE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OverflowMenuViewportE2eTest.java) · [`DialogA11yE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DialogA11yE2eTest.java) · [`RowLinkHitAreaE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RowLinkHitAreaE2eTest.java) · [`FilterResetTouchTargetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterResetTouchTargetE2eTest.java) |
-| **Spec**       | [`ui-design-system.md`](../specs/ui-design-system.md) (REQ-UI-009, REQ-UI-013, REQ-UI-020, REQ-UI-027) · [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · [ADR-0177](../adr/0177-the-app-has-exactly-one-dialog-shape.md) · [ADR-0239](../adr/0239-the-browser-baseline-is-baseline-2025-and-trusted-types-follow.md) |
+| **Testklasse** | [`AccessibilitySmokeE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/AccessibilitySmokeE2eTest.java) · [`TouchClassLayoutE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/TouchClassLayoutE2eTest.java) · [`FilterPopoverBottomSheetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterPopoverBottomSheetE2eTest.java) · [`OverflowMenuViewportE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/OverflowMenuViewportE2eTest.java) · [`DialogA11yE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/DialogA11yE2eTest.java) · [`RowLinkHitAreaE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/RowLinkHitAreaE2eTest.java) · [`FilterResetTouchTargetE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/FilterResetTouchTargetE2eTest.java) · [`SiteChromeScrollPaddingE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/SiteChromeScrollPaddingE2eTest.java) |
+| **Spec**       | [`ui-design-system.md`](../specs/ui-design-system.md) (REQ-UI-009, REQ-UI-013, REQ-UI-020, REQ-UI-027, REQ-UI-041) · [ADR-0172](../adr/0172-the-phone-class-gets-its-own-layout-contract.md) · [ADR-0177](../adr/0177-the-app-has-exactly-one-dialog-shape.md) · [ADR-0239](../adr/0239-the-browser-baseline-is-baseline-2025-and-trusted-types-follow.md) |
 
 ## Akteur
 
@@ -53,6 +53,11 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 
 10. Ohne Stack die echte Chip-Leiste in einer Fixture-Seite je Geräteklasse vermessen und ihren Zurücksetzen-Knopf (`data-filter-chips-reset`) antippen.
 
+### Kopfleiste, Footer und Tab-Leiste verdecken nichts (`SiteChromeScrollPaddingE2eTest`, REQ-UI-041)
+
+11. `/profile` in 1280×720 und in 375×812 mit Touch öffnen. Die Checkbox der Blaupausen-Verfügbarkeit (`#shareBlueprintsGlobally`) vom Seitenende aus mit `scrollIntoView` (`start`, `center`, `end`) ins Bild holen, dann von beiden Seitenenden aus fokussieren.
+12. In beiden Größen auf `/profile` den Abschnittslink „Auszahlung" und auf `/privacy` den Inhaltslink zu Abschnitt 10 anklicken.
+
 ## Erwartetes Ergebnis
 
 - **Barrierefreiheit:** Keine Verletzung der Stufen `critical` oder `serious`. Jede Verletzung jeder Stufe wird nach `build/e2e/a11y-<seite>.txt` geschrieben und geloggt, mit Selektor, Markup und Fehlerbeschreibung jedes betroffenen Knotens (bei `color-contrast` samt Farben und Kontrastwert; bis 2026-09-25 nur die Anzahl der Knoten).
@@ -69,6 +74,7 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 - **Dialoge:** Jeder Dialog öffnet modal, hält den Fokus in sich, macht den Hintergrund `inert` und schließt mit Escape und ✕; der Fokus kehrt zum Auslöser zurück. Jede deklarierte `modalId` ist geprüft oder in `UNREACHED` gelistet, und keine Trusted-Types-Verletzung ist aufgetreten — eine absichtlich ausgelöste auf der ersten Seite beweist, dass der Mitschnitt sie hört. Alle Befunde scheitern gesammelt am Ende.
 - **Zeilenlinks:** Jeder Punkt außerhalb eines Bedienelements öffnet den Link der eigenen Zeile; Knopf, Menü-Schalter und jeder Eintrag des offenen Menüs fangen ihre eigenen Klicks. Chevron und Titel leuchten bei Zeilen-Hover und Tastaturfokus orange, in Ruhe und beim Hover über ein Bedienelement nicht.
 - **Filter-Chips:** Zurücksetzen- und Hinzufügen-Knopf (`.filter-add`) sind auf den Touch-Klassen 44 px und auf dem Desktop 32 px hoch, ein Eintrag des Überlaufmenüs 44 bzw. 40 px; der Klick leert den aktiven Filter und blendet die Chip-Leiste aus.
+- **Kopfleiste, Footer und Tab-Leiste:** Nach jeder Bewegung gehören beide Kanten der Checkbox ihr selbst, nicht der Kopfleiste, dem Footer oder der Tab-Leiste (Treffertest mit `elementFromPoint`). Ein Sprungziel liegt genau um seinen eigenen `scroll-margin-top` unter der Unterkante der Kopfleiste (± 2 px): nicht verdeckt und nicht um die Kopfleiste doppelt verschoben.
 
 ## Sonderfälle & Lehren
 
@@ -81,4 +87,6 @@ Jede Seite der Pfadkataloge wird geladen und vermessen bzw. gescannt.
 - **Ein Kontext pro Klasse** statt `setViewportSize` pro Seite: Einige Skripte werten die Media Queries beim Laden aus, und eine nachträglich verkleinerte Seite ist ein Zustand, den ein Telefon nie erreicht.
 - **Artefakte nur aus Chromium.** Jede Engine misst und scheitert an ihren eigenen Befunden, aber nur die Chromium-Zelle schreibt die Screenshots nach `build/e2e-artifacts/touch-layout/` — ~430 Aufnahmen dreifach kosteten die Firefox-Zelle ihren 45-Minuten-Timeout.
 - **Kaskade über Dateigrenzen.** `filters.css` lädt nach `styles.css`, beide im Layer `components`. Eine Telefonregel für `.filter-popover__panel` in `styles.css` verliert deshalb gegen die gleich spezifische Grundregel in `filters.css`: Das Panel blieb `absolute` mit `top` und `bottom` zugleich und schrumpfte auf einen Streifen unter dem Button. Die Telefonregeln einer Komponente stehen darum in ihrer eigenen Datei, nach den Grundregeln.
+- **WebKit scrollt ein fokussiertes Element erst im nächsten Rendering-Update ins Bild**, nicht schon in `focus()`. Ein Treffertest direkt danach sieht mal die alte, mal die neue Lage; `ScrollClearance` wartet deshalb nach dem Fokus und nach einem Sprunglink zwei Animation-Frames.
+- **Checkbox statt Textfeld.** WebKit holt ein fokussiertes Textfeld über dessen innere Textbox ins Bild. Der Innenabstand des Felds bleibt dann bis zu 12 px unter der Leiste, Text und Cursor liegen frei (REQ-UI-041). Weder das `scroll-padding` der Wurzel noch ein `scroll-margin` am Feld erreichen diese Box. Eine Checkbox holt jede Engine mit ihrer Rahmenbox ins Bild.
 - **Warum das zählt:** Seit REQ-UI-020 ist die installierbare Web-App der mobile Client für iPhone und iPad.

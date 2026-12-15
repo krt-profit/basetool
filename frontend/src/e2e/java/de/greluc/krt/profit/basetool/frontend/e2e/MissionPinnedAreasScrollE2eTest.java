@@ -24,14 +24,10 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
-import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.options.ReducedMotion;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.List;
-import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -54,35 +50,6 @@ class MissionPinnedAreasScrollE2eTest {
 
   /** The edit form's control the checks bring into view. */
   private static final String CONTROL = "#mission-meeting-point";
-
-  /** Scrolls the page to its top. */
-  private static final String TO_TOP = "() => window.scrollTo({ top: 0, behavior: 'instant' })";
-
-  /** Scrolls the page to its end. */
-  private static final String TO_END =
-      "() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' })";
-
-  /**
-   * Hit-tests the control's top and bottom edge at its horizontal centre and names what covers
-   * either edge; an empty result means both edges are the control's own.
-   */
-  private static final String COVERED_EDGES =
-      """
-      control => {
-        const describe = (el) => el
-            ? el.tagName.toLowerCase() + (el.id ? '#' + el.id : '')
-                + (el.classList.length ? '.' + [...el.classList].join('.') : '')
-            : 'nothing';
-        const box = control.getBoundingClientRect();
-        const x = box.left + box.width / 2;
-        return [['top', box.top + 2], ['bottom', box.bottom - 2]]
-            .map(([edge, y]) => [edge, document.elementFromPoint(x, y)])
-            .filter(([, hit]) => hit !== control && !control.contains(hit))
-            .map(([edge, hit]) => edge + ' edge at ' + Math.round(box.top) + '..'
-                + Math.round(box.bottom) + ' under ' + describe(hit))
-            .join('; ');
-      }
-      """;
 
   private static Playwright playwright;
   private static Browser browser;
@@ -136,39 +103,13 @@ class MissionPinnedAreasScrollE2eTest {
       try {
         E2eSupport.navigate(page, STACK.baseUrl() + "/missions/" + missionId + "?tab=verw");
         page.waitForLoadState();
-        Locator control = page.locator(CONTROL);
-        List<String> covered = new ArrayList<>();
-        for (String block : List.of("start", "center", "end")) {
-          page.evaluate(TO_END);
-          control.evaluate(
-              "(el, block) => el.scrollIntoView({ block, behavior: 'instant' })", block);
-          record(covered, "scrollIntoView " + block, control);
-        }
-        for (String from : List.of(TO_TOP, TO_END)) {
-          page.evaluate(from);
-          control.evaluate("el => { el.blur(); el.focus(); }");
-          record(covered, "focus from " + (TO_TOP.equals(from) ? "top" : "end"), control);
-        }
-        assertThat(covered).as("covered at %dx%d", width, height).isEmpty();
+        assertThat(ScrollClearance.coveredAfterEachMove(page, page.locator(CONTROL)))
+            .as("covered at %dx%d", width, height)
+            .isEmpty();
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "mission-pinned-areas-" + width + "x" + height);
         throw failure;
       }
-    }
-  }
-
-  /**
-   * Records what covers the control's edges after a move, if anything.
-   *
-   * @param covered the findings so far
-   * @param move the move that brought the control into view
-   * @param control the control
-   */
-  private static void record(
-      @NotNull List<String> covered, @NotNull String move, @NotNull Locator control) {
-    String edges = (String) control.evaluate(COVERED_EDGES);
-    if (!edges.isEmpty()) {
-      covered.add(move + ": " + edges);
     }
   }
 }

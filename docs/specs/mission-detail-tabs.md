@@ -165,11 +165,13 @@ that has to scroll first, such as „Wiederherstellen" of the draft offer (REQ-F
   `--mission-head-height`, `--mission-dock-height` and `--mission-form-actions-height`. The page
   stylesheet adds the site header and, on the phone class, the mini bar. No position is read in
   script, so a stylesheet that applies after the script has run cannot leave the padding stale.
-- **Focus.** WebKit does not apply the scroll padding when it reveals a focused control. So a
-  keyboard-focused (`:focus-visible`) control of the tab panes that a pinned area covers is scrolled
-  into the free band. Controls inside a dialog are left alone.
+- **Focus.** WebKit reveals a focused text field by its inner text box, so the field's own padding
+  can stay under a pinned area (REQ-UI-041). So a keyboard-focused (`:focus-visible`) control of
+  the tab panes that a pinned area covers is scrolled into the free band. Controls inside a dialog
+  are left alone.
 
-Guarded by `MissionPinnedAreasScrollE2eTest` (each alignment and focus, desktop and phone) and
+Guarded by `MissionPinnedAreasScrollE2eTest` (each alignment and focus, desktop and phone, with
+`ScrollClearance`) and
 `MissionEditDraftE2eTest` (the draft of a mission whose name wraps the head is restored starting
 from the end of the page).
 

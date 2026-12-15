@@ -258,6 +258,12 @@
 }
 
 @layer components {
+    /* The footer is fixed only where the tab bar is absent, so at most one bottom term is non-zero. */
+    :root {
+        scroll-padding-block: var(--krt-header-height, 0)
+            calc(var(--krt-footer-height, 0px) + var(--krt-tabbar-height));
+    }
+
     body {
         background-color: var(--surface-canvas);
         color: var(--color-gray-1);

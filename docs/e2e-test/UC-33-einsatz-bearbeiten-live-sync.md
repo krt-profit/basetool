@@ -61,7 +61,7 @@ Der Nutzer bearbeitet einen Einsatz, filtert die Einsatzliste oder verschiebt au
 
 ### Angeheftete Bereiche bleiben frei (`MissionPinnedAreasScrollE2eTest`, REQ-MISSION-038)
 
-15. Im Bearbeiten-Tab auf dem Desktop (1280×720) und in der Smartphone-Klasse (375×812) das Feld „Treffpunkt" je einmal mit `scrollIntoView` (`start`, `center`, `end`) ins Bild holen und es dann von beiden Seitenenden aus fokussieren.
+15. Im Bearbeiten-Tab auf dem Desktop (1280×720) und in der Smartphone-Klasse (375×812) das Feld „Treffpunkt" je einmal mit `scrollIntoView` (`start`, `center`, `end`) ins Bild holen und es dann von beiden Seitenenden aus fokussieren; nach dem Fokus zwei Frames warten, weil WebKit erst im nächsten Rendering-Update scrollt (UC-44).
 
 ### Einsatzvorlagen (`MissionTemplateEditorE2eTest`, REQ-MISSION-035…037)
 

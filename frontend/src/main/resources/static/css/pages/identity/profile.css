@@ -49,7 +49,7 @@
     }
     .profile-sections .card,
     .profile-settings .form-section {
-        scroll-margin-top: 6rem;
+        scroll-margin-top: var(--space-3);
     }
     .profile-settings .form-section__head {
         width: 100%;
