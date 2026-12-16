@@ -154,3 +154,29 @@ ammunition is missing.
    on while their list is complete; a list that is incomplete or empty, or attachments that name
    different ammunition or none, keep the gap. An ammunition the selection names itself still
    wins, and the first primary one still counts first.
+
+## Amendment 4 (2026-12-16) — a default attachment names the container it matches
+
+p4kx 0.5.3 keeps `formatVersion` 1 and `schemaVersion` 3 and adds two fields to the selection of a
+weapon that fires its attached magazine. Each default attachment states the weapon's container its
+magazine matches (`declaredContainer.type`: `primary`, `secondary` with its `slotIndex`, or
+`none`), and an incomplete list names each attachment p4kx could not place with its reasons
+(`unplacedAttachments[].reasons`). Two of the reasons describe a default loadout the game cannot
+mount either: `undeclaredPort`, a port the weapon does not declare, and `unknownEntity`, an entity
+the Build does not hold. The others leave open whether the game mounts it.
+
+On the LIVE Build 13220821 the salvage-repair multitool mounts the weapon's primary magazine on
+`magazine_attach` and a canister that matches no container on `canister_attach`; the charge-drain
+multitool's one attachment matches no container because the weapon declares no primary magazine,
+and names the ammunition of the weapon's own container. The grapple multitool's only entry names
+a port and an entity the game does not have.
+
+3. **The attachments standing in for the primary container decide.** Where the attachments state
+   `declaredContainer`, a weapon that fires its attached magazine takes the ammunition its
+   `primary` attachments agree on; with none of them, the ammunition all its attachments agree on.
+   An incomplete list counts as complete when every unplaced entry carries `undeclaredPort` or
+   `unknownEntity`; any other reason, or an incomplete list that names no entry, keeps the gap. A
+   catalogue whose attachments state no container keeps decision 2, so the gate stays at 0.5.2.
+   On the LIVE Build the salvage-repair multitool now takes the ammunition of its primary
+   magazine, and three weapons keep the gap: the grapple multitool, the weapon with conflicting
+   magazine alternatives and the one whose ammunition is missing.
