@@ -59,6 +59,12 @@ public final class P4kImportReport {
   /** The ports of those trees. */
   private int loadoutPorts;
 
+  /** The items whose own port tree the run wrote. */
+  private int loadoutItems;
+
+  /** The ports of those item trees. */
+  private int loadoutItemPorts;
+
   /** The ship links of the listed paints. */
   private int paintLinks;
 
@@ -393,15 +399,19 @@ public final class P4kImportReport {
   }
 
   /**
-   * Records a ship loadout that was not read in full (REQ-P4K-040).
+   * Records a ship's or an item's loadout that was not read in full (REQ-P4K-040, REQ-P4K-101).
    *
-   * @param ship the ship the loadout belongs to
+   * @param kind the kind of the loadout's owner, {@link P4kKind#SHIP} or {@link P4kKind#ITEM}
+   * @param owner the ship or item the loadout belongs to
    * @param issues the loadout's issue codes, possibly empty
    * @param unresolvedPorts the ports whose attachment could not be resolved
    */
   public void loadoutIssues(
-      @NotNull P4kRecord ship, @NotNull List<String> issues, int unresolvedPorts) {
-    P4kImportChange change = row(P4kKind.SHIP, ship, P4kChangeType.LOADOUT_ISSUES);
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord owner,
+      @NotNull List<String> issues,
+      int unresolvedPorts) {
+    P4kImportChange change = row(kind, owner, P4kChangeType.LOADOUT_ISSUES);
     change.setFieldName(LOADOUT_FIELD);
     change.setOldValue(String.join(",", issues));
     change.setNewValue(Integer.toString(unresolvedPorts));
@@ -438,6 +448,17 @@ public final class P4kImportReport {
   }
 
   /**
+   * Counts an item whose own port tree the run stores, rewritten or found unchanged, or would store
+   * (REQ-P4K-101).
+   *
+   * @param ports the ports of the tree, nested ones included
+   */
+  public void itemLoadoutWritten(int ports) {
+    loadoutItems++;
+    loadoutItemPorts += ports;
+  }
+
+  /**
    * Counts the ship links of a listed paint.
    *
    * @param links the ship types the paint is linked to
@@ -462,6 +483,24 @@ public final class P4kImportReport {
    */
   public int loadoutPorts() {
     return loadoutPorts;
+  }
+
+  /**
+   * Returns the items whose own port tree the run wrote.
+   *
+   * @return the item count
+   */
+  public int loadoutItems() {
+    return loadoutItems;
+  }
+
+  /**
+   * Returns the ports of the item trees the run wrote.
+   *
+   * @return the port count
+   */
+  public int loadoutItemPorts() {
+    return loadoutItemPorts;
   }
 
   /**

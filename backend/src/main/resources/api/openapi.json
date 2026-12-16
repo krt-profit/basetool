@@ -102355,6 +102355,12 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "loadoutPorts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemLoadoutPortDto"
+            }
+          },
           "name" : {
             "type" : "string"
           },
@@ -102464,6 +102470,62 @@
             }
           },
           "unresolvedIngredients" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ItemLoadoutOccupantDto" : {
+        "type" : "object",
+        "properties" : {
+          "gameUuid" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "itemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ItemLoadoutPortDto" : {
+        "type" : "object",
+        "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "displayNameDe" : {
+            "type" : "string"
+          },
+          "fixed" : {
+            "type" : "boolean"
+          },
+          "maxSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "minSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "occupant" : {
+            "$ref" : "#/components/schemas/ItemLoadoutOccupantDto"
+          },
+          "ports" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemLoadoutPortDto"
+            }
+          },
+          "types" : {
             "type" : "array",
             "items" : {
               "type" : "string"

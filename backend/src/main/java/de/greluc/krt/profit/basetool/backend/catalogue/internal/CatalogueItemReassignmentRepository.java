@@ -27,8 +27,8 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Moves the recipe, loadout, paint, shop, default-mount and perk-reward references inside the
- * catalogue module during a verified item reconciliation.
+ * Moves the recipe, loadout, item-loadout, paint, shop, default-mount, fuel-capacity and
+ * perk-reward references inside the catalogue module during a verified item reconciliation.
  */
 interface CatalogueItemReassignmentRepository extends Repository<GameItem, UUID> {
 
@@ -90,6 +90,56 @@ interface CatalogueItemReassignmentRepository extends Repository<GameItem, UUID>
           """,
       nativeQuery = true)
   int loadoutPorts(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
+
+  /**
+   * Repoints the ports of item trees that hold the retired item by default and removes the digests
+   * of their trees, so the next APPLY rewrites them (REQ-P4K-101).
+   *
+   * @param retiredId retired catalogue item
+   * @param survivorId canonical catalogue item
+   * @return affected ports
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      value =
+          """
+          WITH stale_digest AS (
+            DELETE FROM game_item_loadout_digest
+            WHERE game_item_id IN
+              (SELECT held.owner_item_id FROM game_item_loadout_port held
+               WHERE held.game_item_id = :retiredId))
+          UPDATE game_item_loadout_port SET game_item_id = :survivorId
+          WHERE game_item_id = :retiredId
+          """,
+      nativeQuery = true)
+  int itemLoadoutPorts(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
+
+  /**
+   * Moves the retired item's own port tree and its digest onto the survivor (REQ-P4K-101); a
+   * survivor with a tree of its own keeps it, and the retired tree stays with the retired item.
+   *
+   * @param retiredId retired catalogue item
+   * @param survivorId canonical catalogue item
+   * @return moved ports
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      value =
+          """
+          WITH moved_digest AS (
+            UPDATE game_item_loadout_digest SET game_item_id = :survivorId
+            WHERE game_item_id = :retiredId
+              AND NOT EXISTS (SELECT 1 FROM game_item_loadout_port held
+                              WHERE held.owner_item_id = :survivorId)
+              AND NOT EXISTS (SELECT 1 FROM game_item_loadout_digest kept
+                              WHERE kept.game_item_id = :survivorId))
+          UPDATE game_item_loadout_port SET owner_item_id = :survivorId
+          WHERE owner_item_id = :retiredId
+            AND NOT EXISTS (SELECT 1 FROM game_item_loadout_port held
+                            WHERE held.owner_item_id = :survivorId)
+          """,
+      nativeQuery = true)
+  int itemLoadoutTree(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
 
   /**
    * Moves the retired paint's ship links onto the survivor (REQ-P4K-041); a link the survivor

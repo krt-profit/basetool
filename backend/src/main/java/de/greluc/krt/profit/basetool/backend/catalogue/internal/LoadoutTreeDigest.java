@@ -26,13 +26,15 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Computes the digest of a ship type's loadout port tree as the P4K import writes it (REQ-P4K-040):
- * the {@link CanonicalDigest} of every stored value of every port in write order, with each parent
- * named by its place in that order, so neither the random row ids nor the ship type enter it.
+ * Computes the digest of a loadout port tree as the P4K import writes it (REQ-P4K-040,
+ * REQ-P4K-101): the {@link CanonicalDigest} of every stored value of every port in write order,
+ * with each parent named by its place in that order, so neither the random row ids nor the tree's
+ * owner enter it.
  */
 final class LoadoutTreeDigest {
 
@@ -49,11 +51,39 @@ final class LoadoutTreeDigest {
    * @throws IllegalArgumentException when a port's parent does not precede it
    */
   static byte @NotNull [] of(@NotNull List<ShipTypeLoadoutPort> ports) {
-    List<DigestedPort> digested = new ArrayList<>(ports.size());
+    return digest(ports, (port, values) -> values);
+  }
+
+  /**
+   * Computes the digest of an item's tree, whose ports also carry their display names.
+   *
+   * @param ports the tree's ports in write order, every parent before its children
+   * @return the 32-byte SHA-256 digest
+   * @throws IllegalArgumentException when a port's parent does not precede it
+   */
+  static byte @NotNull [] ofItemTree(@NotNull List<GameItemLoadoutPort> ports) {
+    return digest(
+        ports,
+        (port, values) -> new NamedPort(values, port.getDisplayNameEn(), port.getDisplayNameDe()));
+  }
+
+  /**
+   * Digests a tree in the form a tree's kind gives each port.
+   *
+   * @param ports the tree's ports in write order, every parent before its children
+   * @param form the digested form of a port from the port and its shared values
+   * @param <P> the port type
+   * @return the 32-byte SHA-256 digest
+   * @throws IllegalArgumentException when a port's parent does not precede it
+   */
+  private static <P extends LoadoutPortColumns> byte @NotNull [] digest(
+      @NotNull List<P> ports, @NotNull BiFunction<P, DigestedPort, Record> form) {
+    List<Record> digested = new ArrayList<>(ports.size());
     Map<UUID, Integer> placeById = HashMap.newHashMap(ports.size());
     for (int place = 0; place < ports.size(); place++) {
-      ShipTypeLoadoutPort port = ports.get(place);
-      digested.add(DigestedPort.of(port, parentPlace(port.getParentId(), placeById)));
+      P port = ports.get(place);
+      digested.add(
+          form.apply(port, DigestedPort.of(port, parentPlace(port.getParentId(), placeById))));
       placeById.put(port.getId(), place);
     }
     return CanonicalDigest.of(digested);
@@ -79,7 +109,7 @@ final class LoadoutTreeDigest {
   }
 
   /**
-   * Every stored value of one port except its row id and ship type, its parent by place. Public, so
+   * Every stored value every port has except its row id and owner, its parent by place. Public, so
    * {@link CanonicalDigest} can read its components.
    *
    * @param parentPlace the place of its parent, {@link #NO_PARENT} for a top-level port
@@ -106,7 +136,7 @@ final class LoadoutTreeDigest {
       @NotNull List<String> flags,
       @NotNull List<String> requiredTags,
       @Nullable String displayNameKey,
-      @Nullable ShipLoadoutPortSource source,
+      @Nullable LoadoutPortSource source,
       @Nullable UUID itemGuid,
       @Nullable UUID gameItemId,
       @Nullable P4kValueOrigin origin) {
@@ -118,7 +148,7 @@ final class LoadoutTreeDigest {
      * @param parentPlace the place of its parent, {@link #NO_PARENT} for a top-level port
      * @return the port's digested values
      */
-    static @NotNull DigestedPort of(@NotNull ShipTypeLoadoutPort port, int parentPlace) {
+    static @NotNull DigestedPort of(@NotNull LoadoutPortColumns port, int parentPlace) {
       return new DigestedPort(
           parentPlace,
           port.getPosition(),
@@ -135,4 +165,17 @@ final class LoadoutTreeDigest {
           port.getP4kValueOrigin());
     }
   }
+
+  /**
+   * The digested values of an item's port: the shared values and the display names. Public, so
+   * {@link CanonicalDigest} can read its components.
+   *
+   * @param values the values every stored port has
+   * @param displayNameEn the English display name, or {@code null}
+   * @param displayNameDe the German display name, or {@code null}
+   */
+  public record NamedPort(
+      @NotNull DigestedPort values,
+      @Nullable String displayNameEn,
+      @Nullable String displayNameDe) {}
 }

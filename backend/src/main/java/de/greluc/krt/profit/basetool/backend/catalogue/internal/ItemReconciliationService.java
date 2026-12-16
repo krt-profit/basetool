@@ -310,6 +310,8 @@ public class ItemReconciliationService {
     references += recipes.blueprints(retiredId, survivorId);
     references += recipes.ingredients(retiredId, survivorId);
     references += recipes.loadoutPorts(retiredId, survivorId);
+    references += recipes.itemLoadoutPorts(retiredId, survivorId);
+    references += recipes.itemLoadoutTree(retiredId, survivorId);
     references += recipes.paints(retiredId, survivorId);
     references += recipes.shopItems(retiredId, survivorId);
     references += recipes.defaultMounts(retiredId, survivorId);

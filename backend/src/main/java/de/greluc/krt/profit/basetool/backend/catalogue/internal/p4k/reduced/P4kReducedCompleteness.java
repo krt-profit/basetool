@@ -107,8 +107,16 @@ final class P4kReducedCompleteness {
           Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(P4kCatalogue.DEFAULT_MOUNTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(P4kCatalogue.FUEL_TANKS, Set.of(P4kReducedFuelTanks.CONTAINERS)),
+          Map.entry(P4kCatalogue.ITEM_LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(P4kCatalogue.STORAGE_REGISTRATIONS, Set.of(P4kReducedStorage.INVENTORIES)),
           Map.entry(P4kCatalogue.EARNED_SCOPES, Set.of(P4kReducedReputation.CONTRACTS)));
+
+  /**
+   * The fields that need every row of their datasets, so a sufficient restricted selection does not
+   * count for them: the loadouts of ship and vehicle roots leave out the item roots the item
+   * loadouts are built from.
+   */
+  private static final Set<String> ALL_ROWS = Set.of(P4kCatalogue.ITEM_LOADOUTS);
 
   /** Every dataset some kind is built from. */
   private static final Set<String> SOURCE_PATHS =
@@ -154,8 +162,10 @@ final class P4kReducedCompleteness {
       @NotNull Map<String, String> selections, boolean exportComplete) {
     Map<String, P4kKindCompleteness> out = new HashMap<>();
     SOURCES.forEach((field, paths) -> {
+      boolean allRows = ALL_ROWS.contains(field);
       boolean complete =
-          exportComplete && paths.stream().allMatch(path -> isFull(path, selections.get(path)));
+          exportComplete
+              && paths.stream().allMatch(path -> isFull(path, selections.get(path), allRows));
       out.put(
           field,
           new P4kKindCompleteness(
@@ -169,10 +179,12 @@ final class P4kReducedCompleteness {
    *
    * @param path the dataset path
    * @param selection its selection, or {@code null} when the completeness rows lack it
-   * @return {@code true} for {@code all} and a sufficient restricted selection
+   * @param allRows whether the field needs every row, so only {@code all} counts
+   * @return {@code true} for {@code all}, and for a sufficient restricted selection unless the
+   *     field needs every row
    */
-  private static boolean isFull(@NotNull String path, @Nullable String selection) {
+  private static boolean isFull(@NotNull String path, @Nullable String selection, boolean allRows) {
     return ALL.equals(selection)
-        || (selection != null && selection.equals(SUFFICIENT_SELECTIONS.get(path)));
+        || (!allRows && selection != null && selection.equals(SUFFICIENT_SELECTIONS.get(path)));
   }
 }

@@ -66,6 +66,7 @@ class P4kEnumCheckConstraintTest {
           "starmap_object",
           "ship_type",
           "ship_type_loadout_port",
+          "game_item_loadout_port",
           "game_item_weapon_mode",
           "game_item_fuel_capacity",
           "game_faction",
@@ -86,6 +87,8 @@ class P4kEnumCheckConstraintTest {
           "game_item_weapon_mode.ammunition_role",
           "game_item_weapon_mode.p4k_value_origin",
           "game_item_fuel_capacity.p4k_value_origin",
+          "game_item_loadout_port.source",
+          "game_item_loadout_port.p4k_value_origin",
           "game_faction.faction_type",
           "game_faction.default_reaction",
           "game_faction_friendly_fire.reaction");

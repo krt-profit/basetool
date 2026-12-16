@@ -20,10 +20,10 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 /**
- * Where the attachment of a stored loadout port comes from (REQ-P4K-040); stored in {@code
- * ship_type_loadout_port.source}.
+ * Where the attachment of a stored loadout port comes from (REQ-P4K-040, REQ-P4K-101); stored in
+ * {@code ship_type_loadout_port.source} and {@code game_item_loadout_port.source}.
  */
-public enum ShipLoadoutPortSource {
+public enum LoadoutPortSource {
 
   /** The entity's own Default Loadout. */
   LOADOUT,

@@ -22,6 +22,11 @@
         </ul>
         <p class="cell-sub" th:text="#{catalogue.item.availableAt.help}">From the game files; prices and stock come from UEX.</p>
     </section>
+    <section th:if="${!#lists.isEmpty(details.loadoutPorts)}" data-testid="item-loadout-ports">
+        <h3 class="section-title" th:text="#{catalogue.item.loadoutPorts}">Ports from the factory</h3>
+        <th:block th:replace="~{catalogue/fragments/item-catalogue :: loadoutPorts(${details.loadoutPorts})}"></th:block>
+        <p class="cell-sub" th:text="#{catalogue.item.loadoutPorts.help}">From the game files: what each port takes and holds from the factory.</p>
+    </section>
     <p th:if="${details.wikiMetadata == null}" class="cell-sub" th:text="#{catalogue.item.unavailable}">Source details have not been loaded.</p>
     <th:block th:if="${details.wikiMetadata != null}" th:with="wiki=${details.wikiMetadata}">
         <p th:if="${wiki.gameVersion != null}" class="cell-sub" th:text="#{catalogue.source.version(${wiki.gameVersion})}">Source version</p>
@@ -40,7 +45,7 @@
                 <th:block th:if="${wiki.geometry.volumeScu != null}"><dt th:text="#{catalogue.item.volume}">Stored volume (SCU)</dt><dd th:text="${#numbers.formatDecimal(wiki.geometry.volumeScu, 1, 6)}"></dd></th:block>
             </dl>
         </section>
-        <section th:if="${!#lists.isEmpty(wiki.ports)}">
+        <section th:if="${!#lists.isEmpty(wiki.ports) and #lists.isEmpty(details.loadoutPorts)}">
             <h3 class="section-title" th:text="#{catalogue.item.ports}">Equipment compatibility</h3>
             <th:block th:replace="~{catalogue/fragments/item-catalogue :: ports(${wiki.ports})}"></th:block>
         </section>
@@ -105,6 +110,19 @@
         <span th:if="${!#lists.isEmpty(port.requiredTags)}" class="cell-sub" th:text="#{catalogue.item.portRequiredTags(${#strings.listJoin(port.requiredTags, ', ')})}"></span>
         <span th:if="${port.equippedItemUuid != null}" class="cell-sub" th:text="#{catalogue.item.equipped(${port.equippedItemUuid})}"></span>
         <th:block th:if="${!#lists.isEmpty(port.ports)}" th:replace="~{catalogue/fragments/item-catalogue :: ports(${port.ports})}"></th:block>
+    </li>
+</ul>
+<ul th:fragment="loadoutPorts(values)" th:if="${!#lists.isEmpty(values)}">
+    <li th:each="port : ${values}" data-testid="item-loadout-port">
+        <span class="cell-title" th:text="${port.label(#locale)}"></span>
+        <span th:if="${port.singleSize()}" class="chip chip--data" th:text="#{catalogue.item.portSize(${port.minSize})}">Size</span>
+        <span th:if="${!port.singleSize() and (port.minSize != null or port.maxSize != null)}" class="chip chip--data" th:text="#{catalogue.item.portRange(${port.minSize ?: '—'}, ${port.maxSize ?: '—'})}">Size range</span>
+        <span th:if="${port.fixed}" class="cell-sub" th:text="#{catalogue.item.editable.no}">Fixed equipment</span>
+        <span class="cell-sub" th:text="${#strings.listJoin(port.types, ', ')}"></span>
+        <span th:if="${port.occupant == null}" class="cell-sub" data-testid="item-loadout-port-empty" th:text="#{catalogue.item.loadoutPort.empty}">Empty from the factory</span>
+        <span th:if="${port.occupant != null and port.occupant.itemId != null}" class="cell-sub" data-testid="item-loadout-port-occupant"><span th:text="#{catalogue.item.loadoutPort.occupant}">From the factory:</span> <a th:href="@{/inventory/game-item/{id}(id=${port.occupant.itemId})}" th:text="${port.occupant.name}"></a></span>
+        <span th:if="${port.occupant != null and port.occupant.itemId == null}" class="cell-sub" th:text="#{catalogue.item.equipped(${port.occupant.gameUuid})}"></span>
+        <th:block th:replace="~{catalogue/fragments/item-catalogue :: loadoutPorts(${port.ports})}"></th:block>
     </li>
 </ul>
 </body>

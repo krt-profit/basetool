@@ -235,8 +235,9 @@ repository and the integration properties sit in `catalogue.internal`. The P4K i
 orchestrator (`P4kImportService`) that hands the kinds in dependency order to `P4kReconcilers`, one
 reconciler per catalogue kind sharing `P4kRowMatcher` over the rows each kind loads once into a
 `P4kRowIndex`, behind the upload gate `P4kUploadGate`, followed by the paint links and the ship
-loadout trees, which point at the rows the base kinds matched (the loadouts streamed in a second
-pass, REQ-P4K-040, REQ-P4K-041), and the orphan sweep `P4kSweeper`; `P4kImportReportService` and `P4kReviewService` serve the run list, the change
+loadout trees of ships and of items (`LoadoutTrees`, `ShipLoadoutTrees`, `ItemLoadoutTrees`),
+which point at the rows the base kinds matched (the loadouts streamed in a second pass,
+REQ-P4K-040, REQ-P4K-041, REQ-P4K-101, ADR-0457), and the orphan sweep `P4kSweeper`; `P4kImportReportService` and `P4kReviewService` serve the run list, the change
 reports and the review list; its model of the catalogue is `catalogue.internal.p4k`
 (REQ-P4K-001…016), and the streaming reader of p4kx's reduced Basetool catalogue, the one format
 the import reads, is `catalogue.internal.p4k.reduced` (REQ-P4K-082, ADR-0446). Beside the stat
