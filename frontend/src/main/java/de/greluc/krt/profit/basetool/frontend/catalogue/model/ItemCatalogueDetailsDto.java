@@ -26,8 +26,8 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Member-facing catalogue identity, its typed, attributed Wiki enrichment and the shops whose known
- * item lists name it.
+ * Member-facing catalogue identity, its typed, attributed Wiki enrichment, the shops whose known
+ * item lists name it and a fuel tank's capacity.
  *
  * @param id the item
  * @param name the item's name
@@ -36,6 +36,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param wikiMetadata the Wiki snapshot, or {@code null}
  * @param availableAt the shops whose known item list names the item (REQ-P4K-044); empty means
  *     unknown, never "sold nowhere"
+ * @param fuelCapacityScu the fuel a fuel tank holds in SCU, or {@code null} for an item that is no
+ *     fuel tank or whose capacity is unknown
  */
 @DtoMirror
 public record ItemCatalogueDetailsDto(
@@ -44,7 +46,8 @@ public record ItemCatalogueDetailsDto(
     @Nullable UUID gameUuid,
     @Nullable String className,
     @Nullable ItemCatalogueMetadata wikiMetadata,
-    @Unmodifiable List<ItemShopAvailabilityDto> availableAt) {
+    @Unmodifiable List<ItemShopAvailabilityDto> availableAt,
+    @Nullable Double fuelCapacityScu) {
 
   /**
    * Copies the shop list; an absent one reads as empty.
@@ -55,6 +58,7 @@ public record ItemCatalogueDetailsDto(
    * @param className the item's engine class
    * @param wikiMetadata the Wiki snapshot
    * @param availableAt the shops, or {@code null} from a backend without them
+   * @param fuelCapacityScu the fuel a fuel tank holds in SCU
    */
   public ItemCatalogueDetailsDto {
     availableAt = availableAt == null ? List.of() : List.copyOf(availableAt);

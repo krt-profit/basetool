@@ -139,10 +139,14 @@ final class P4kReducedItems {
    *
    * @param texts the text tables
    * @param stats the stat sources
+   * @param fuelTanks the fuel tank capacities
    * @return the items
    */
   @NotNull
-  List<P4kItemDto> build(@NotNull P4kReducedTexts texts, @NotNull P4kReducedItemStats stats) {
+  List<P4kItemDto> build(
+      @NotNull P4kReducedTexts texts,
+      @NotNull P4kReducedItemStats stats,
+      @NotNull P4kReducedFuelTanks fuelTanks) {
     List<P4kItemDto> out = new ArrayList<>(items.size());
     for (Item item : items) {
       Definition definition =
@@ -164,7 +168,8 @@ final class P4kReducedItems {
               definition.manufacturerGuid(),
               item.playability(),
               item.guid() == null ? null : stats.build(item.guid(), definition.type().value()),
-              item.defaultMounts()));
+              item.defaultMounts(),
+              item.guid() == null ? null : fuelTanks.capacity(item.guid())));
     }
     return out;
   }

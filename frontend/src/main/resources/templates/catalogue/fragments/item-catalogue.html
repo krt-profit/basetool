@@ -8,6 +8,7 @@
     <dl class="kv-list">
         <th:block th:if="${details.gameUuid != null}"><dt th:text="#{catalogue.item.uuid}">Game asset identity</dt><dd th:text="${details.gameUuid}"></dd></th:block>
         <th:block th:if="${details.className != null}"><dt th:text="#{catalogue.item.className}">Engine class</dt><dd th:text="${details.className}"></dd></th:block>
+        <th:block th:if="${details.fuelCapacityScu != null}"><dt th:text="#{catalogue.item.fuelCapacity}">Tank capacity</dt><dd data-testid="item-fuel-capacity" th:text="#{catalogue.item.fuelCapacity.value(${details.fuelCapacityScu})}"></dd></th:block>
     </dl>
     <section data-testid="item-available-at">
         <h3 class="section-title" th:text="#{catalogue.item.availableAt}">Available at</h3>

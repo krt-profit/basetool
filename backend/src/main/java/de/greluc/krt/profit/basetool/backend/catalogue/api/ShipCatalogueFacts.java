@@ -22,13 +22,18 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** Normalized Wiki vehicle capacities and durability, with the source build. */
+/**
+ * Normalized vehicle capacities and durability with the Wiki's source build; the fuel capacity
+ * comes from the P4K import (REQ-P4K-031).
+ */
 public record ShipCatalogueFacts(
     @Nullable Double inventoryScu,
     @Nullable Double oreCapacityScu,
     @Nullable Integer medicalTier,
     @Nullable Double hullHealth,
     @Nullable Double shieldHealth,
+    @Nullable Double fuelHydrogenScu,
+    @Nullable Double fuelQuantumScu,
     @Nullable String gameVersion) {
 
   /**
@@ -44,6 +49,8 @@ public record ShipCatalogueFacts(
         ship.getMaxMedicalTier(),
         ship.getHealth(),
         ship.getShieldHp(),
+        ship.getFuelHydrogen(),
+        ship.getFuelQuantum(),
         ship.getScwikiGameVersionSeen());
   }
 }

@@ -48,12 +48,12 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Ship / vehicle catalogue entry, synced from UEX and SC Wiki.
  *
- * <p>The UEX vehicle sync fills the capability flags, dimensions, fuel, URLs and the cross-source
- * keys {@link #externalUuid} / {@link #uexVehicleId}; descriptions ({@link #descriptionEn}, {@link
+ * <p>The UEX vehicle sync fills the capability flags, dimensions, URLs and the cross-source keys
+ * {@link #externalUuid} / {@link #uexVehicleId}; descriptions ({@link #descriptionEn}, {@link
  * #descriptionDe}) come only from the SC Wiki sync and the P4K import. Wiki-side columns are
  * nullable. On a row with a P4K GUID the P4K import leads the class name, manufacturer, name, crew
- * size, role, career, mass, hull health, size, vehicle kind, insurance facts and, when every cargo
- * grid was read, the cargo (REQ-P4K-031).
+ * size, role, career, mass, hull health, size, vehicle kind, fuel capacity, insurance facts and,
+ * when every cargo grid was read, the cargo (REQ-P4K-031); only the P4K import writes the fuel.
  */
 @Entity
 @Getter
@@ -155,11 +155,11 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "pad_type")
   private String padType;
 
-  /** Quantum fuel capacity. */
+  /** The quantum fuel capacity of the default loadout's quantum fuel tanks, in SCU. */
   @Column(name = "fuel_quantum")
   private Double fuelQuantum;
 
-  /** Hydrogen fuel capacity. */
+  /** The hydrogen fuel capacity of the default loadout's hydrogen fuel tanks, in SCU. */
   @Column(name = "fuel_hydrogen")
   private Double fuelHydrogen;
 

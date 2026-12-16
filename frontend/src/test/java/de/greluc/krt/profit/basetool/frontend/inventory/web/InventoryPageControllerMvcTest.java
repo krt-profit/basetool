@@ -143,7 +143,8 @@ class InventoryPageControllerMvcTest {
                 UUID.randomUUID(),
                 "Rifle_Class",
                 metadata,
-                List.of()));
+                List.of(),
+                null));
 
     String html =
         mockMvc
@@ -201,13 +202,14 @@ class InventoryPageControllerMvcTest {
                         "CubbyBlast_Area18",
                         "stanton",
                         null,
-                        null))));
+                        null)),
+                null));
     when(backendApiClient.get(
             eq("/api/v1/game-items/{id}/catalogue"),
             eq(ItemCatalogueDetailsDto.class),
             eq(unlisted)))
         .thenReturn(
-            new ItemCatalogueDetailsDto(unlisted, "Krt Rifle", null, null, null, List.of()));
+            new ItemCatalogueDetailsDto(unlisted, "Krt Rifle", null, null, null, List.of(), null));
 
     String listedHtml =
         mockMvc
@@ -231,6 +233,40 @@ class InventoryPageControllerMvcTest {
     assertThat(unlistedHtml)
         .contains("item-available-at-unknown", "Unknown")
         .doesNotContain("item-available-at-shop", "Not available");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void itemCatalogueDetails_showAFuelTanksCapacity_andNoneForOtherItems() throws Exception {
+    UUID tank = UUID.randomUUID();
+    UUID rifle = UUID.randomUUID();
+    when(backendApiClient.get(
+            eq("/api/v1/game-items/{id}/catalogue"), eq(ItemCatalogueDetailsDto.class), eq(tank)))
+        .thenReturn(
+            new ItemCatalogueDetailsDto(
+                tank, "Gladius Fuel Tank", null, null, null, List.of(), 1.6));
+    when(backendApiClient.get(
+            eq("/api/v1/game-items/{id}/catalogue"), eq(ItemCatalogueDetailsDto.class), eq(rifle)))
+        .thenReturn(
+            new ItemCatalogueDetailsDto(rifle, "Krt Rifle", null, null, null, List.of(), null));
+
+    String tankHtml =
+        mockMvc
+            .perform(get("/inventory/game-item/" + tank).param("lang", "de"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String rifleHtml =
+        mockMvc
+            .perform(get("/inventory/game-item/" + rifle).param("lang", "en"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(tankHtml).contains("item-fuel-capacity", "Tankvolumen", "1,6 SCU");
+    assertThat(rifleHtml).doesNotContain("item-fuel-capacity", "Tank capacity");
   }
 
   /**

@@ -129,6 +129,28 @@ class UexVehicleServiceUuidMatchTest {
   }
 
   @Test
+  void anUpdate_keepsTheFuelCapacityOnlyTheP4kImportWrites() {
+    UexVehicleDto dto = vehicleDto(1, externalUuid.toString(), "100i");
+    ShipType existing = new ShipType();
+    existing.setId(UUID.randomUUID());
+    existing.setName("100i");
+    existing.setExternalUuid(externalUuid);
+    existing.setFuelHydrogen(3.2);
+    existing.setFuelQuantum(1.4);
+    when(uexClient.getVehicles()).thenReturn(fetched(List.of(dto)));
+    when(shipTypeRepository.findByExternalUuid(externalUuid)).thenReturn(Optional.of(existing));
+    when(manufacturerRepository.findByNameIgnoreCase("Origin Jumpworks"))
+        .thenReturn(Optional.of(origin));
+    when(shipTypeRepository.save(any(ShipType.class))).thenAnswer(inv -> inv.getArgument(0));
+    when(shipTypeRepository.markUexDeletedExcept(any(), any())).thenReturn(0);
+
+    service.syncVehicles();
+
+    assertEquals(3.2, existing.getFuelHydrogen());
+    assertEquals(1.4, existing.getFuelQuantum());
+  }
+
+  @Test
   void matchByUexVehicleId_whenUuidIsEmpty() {
     UexVehicleDto dto = vehicleDto(5, "", "Aurora Mk I CL");
     ShipType existing = new ShipType();
@@ -280,8 +302,6 @@ class UexVehicleServiceUuidMatchTest {
             45.6,
             78.9,
             "L",
-            12345.0,
-            6789.0,
             "1,2",
             "store",
             "brochure",
@@ -1069,8 +1089,6 @@ class UexVehicleServiceUuidMatchTest {
         5.0,
         15.0,
         "S",
-        100.0,
-        50.0,
         "1",
         urlStore,
         null,

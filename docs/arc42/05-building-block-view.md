@@ -270,7 +270,10 @@ terminal at or around its place (`ShopPlaces`) by name, tie-break or alias (`Sho
 manual links; `ItemCatalogueDetailsService` shows an item's shops as "available at"
 (REQ-P4K-042…044). `P4kDefaultMountReconciler` stores an item's editable and fixed default mounts
 per vehicle (`GameItemDefaultMount`), which the Lager's turret group reads (REQ-P4K-084,
-REQ-INV-029). `P4kReputationReconciler` imports the game's reputation standings, scopes, contexts
+REQ-INV-029). `P4kFuelCapacityReconciler` stores each fuel tank's capacity
+(`GameItemFuelCapacity`, REQ-P4K-100), and `P4kShipFuels` sums a ship's hydrogen and quantum fuel
+over the tanks of its default loadout before the ships are reconciled (REQ-P4K-031).
+`P4kReputationReconciler` imports the game's reputation standings, scopes, contexts
 and faction reputations (`ReputationStanding`, `ReputationScope`, `ReputationContext`,
 `FactionReputation`), each kind through `P4kGuidRows`, which matches by GUID and resolves the links
 between them, and keeps the scopes released contracts grant each faction; the reader reads only

@@ -22,13 +22,16 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.model;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 
 /**
- * Normalized Wiki vehicle capacities and durability, with source attribution.
+ * Normalized vehicle capacities and durability with the Wiki's source build; the fuel capacity
+ * comes from the P4K import.
  *
  * @param inventoryScu internal inventory capacity in SCU
  * @param oreCapacityScu raw ore capacity in SCU
  * @param medicalTier medical facility tier
  * @param hullHealth hull durability
  * @param shieldHealth total shield health
+ * @param fuelHydrogenScu hydrogen fuel capacity of the default loadout in SCU
+ * @param fuelQuantumScu quantum fuel capacity of the default loadout in SCU
  * @param gameVersion source build
  */
 @DtoMirror
@@ -38,4 +41,6 @@ public record ShipCatalogueFacts(
     Integer medicalTier,
     Double hullHealth,
     Double shieldHealth,
+    Double fuelHydrogenScu,
+    Double fuelQuantumScu,
     String gameVersion) {}

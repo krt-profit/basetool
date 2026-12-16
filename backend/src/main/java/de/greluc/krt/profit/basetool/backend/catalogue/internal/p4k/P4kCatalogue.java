@@ -84,6 +84,14 @@ public record P4kCatalogue(
   public static final String DEFAULT_MOUNTS = "defaultMounts";
 
   /**
+   * The completeness key of the items' fuel tank capacities ({@link P4kItemDto#fuelCapacityScu()}):
+   * complete when the catalogue lists the resource containers of every fuel tank, so an item
+   * without a capacity holds none (REQ-P4K-100). Only the reduced catalogue of p4kx 0.5.3 and later
+   * states it.
+   */
+  public static final String FUEL_TANKS = "fuelTanks";
+
+  /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
    * the reduced catalogue states.
    */

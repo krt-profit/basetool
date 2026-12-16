@@ -4680,8 +4680,9 @@ alerts never carry `source="P4K"`.
     the last run's `UNKNOWN_VALUE` report rows of kind `ITEM` with `field_name` `grade` and
     `itemClass` (REQ-OBS-023). The item reconciler reports them under those two field names. An
     unknown count field of an item's default mounts is an `UNKNOWN_VALUE` row of kind `ITEM` with
-    `field_name` `defaultMountEditability` (REQ-P4K-084); it shows in the change report only and
-    has no gauge of its own.
+    `field_name` `defaultMountEditability` (REQ-P4K-084), and a fuel tank whose capacity is
+    unreadable one with `field_name` `resourceContainers.capacity` (REQ-P4K-100); they show in the
+    change report only and have no gauge of their own.
   - `basetool_p4k_import_last_run_item_class_null_ratio`: the share, 0 to 1, of the catalogue's
     items whose `itemClass` is `null` or blank, stored per run in
     `p4k_import_run.item_class_null_share` (an unknown value is a value, not a `null`); `NaN` before

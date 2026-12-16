@@ -124,6 +124,7 @@ final class ScmdbP4kRecords {
         sourced(manufacturerGuid),
         "player",
         null,
+        null,
         null);
   }
 

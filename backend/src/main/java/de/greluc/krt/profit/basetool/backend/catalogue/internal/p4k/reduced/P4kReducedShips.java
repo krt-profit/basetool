@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
@@ -129,7 +130,8 @@ final class P4kReducedShips {
           vehicleKind,
           facts == null ? P4kSourced.absent() : facts.scu(),
           facts == null ? null : facts.complete(),
-          insurance);
+          insurance,
+          P4kShipFuel.UNSTATED);
     });
   }
 

@@ -1,6 +1,7 @@
 # ADR-0341 — The P4K catalogue leads a ship type's base data and ship types match by class name before name
 
-- **Status:** Accepted — Amendment 1 takes the cargo completeness from p4kx
+- **Status:** Accepted — Amendment 1 takes the cargo completeness from p4kx; Amendment 2 derives
+  the fuel capacity from the default loadout
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-031, REQ-P4K-032), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
@@ -83,3 +84,24 @@ grids of 0 does not say that the total is complete. Decision 2 is replaced:
 2. **Cargo.** The P4K leads `cargoScu` only when the catalogue states the total complete
    (`cargo.scuComplete` `true`). Otherwise, also when it says nothing, the stored value stays,
    and a difference goes to `external_sync_report`.
+
+## Amendment 2 (2026-12-16) — the fuel capacity is the sum of the default loadout's fuel tanks
+
+`ship_type.fuel_hydrogen` and `fuel_quantum` came from UEX alone, which states them for 4 of 286
+vehicles, in units that disagree with each other; no page showed them. The reduced catalogue of
+p4kx 0.5.3 lists the resource containers of every fuel tank
+(`configurations.resourceContainers`, selection `fuelTankOwners`) with their capacity in SCU, but
+no total per ship. The decision adds:
+
+8. **Fuel.** The import stores each fuel tank's capacity (`game_item_fuel_capacity`, REQ-P4K-100)
+   and leads a ship's `fuel_hydrogen` and `fuel_quantum` as the sums over the items of type
+   `FuelTank` and `QuantumFuelTank` its default loadout mounts. An `ExternalFuelTank` (the
+   Starfarer's fuel pods, the Eriesium cargo pods) carries fuel for other ships and does not
+   count. A sum is derived only while the items, the loadouts and the fuel tanks are complete, and
+   stays unstated when a tank port holds an occupant the catalogue cannot name or a tank whose
+   capacity is unreadable. UEX no longer writes the fuel, and its stored values are cleared
+   (`V509`).
+
+Considered and rejected: keeping UEX as a fallback, because its few values do not share a unit
+with the P4K sums; counting external tanks, because a refuelling ship would then show the fuel it
+carries for others as its own range.
