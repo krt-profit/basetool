@@ -98303,6 +98303,10 @@
             "type" : "number",
             "format" : "double"
           },
+          "fullDamageRange" : {
+            "type" : "number",
+            "format" : "double"
+          },
           "modeIndex" : {
             "type" : "integer",
             "format" : "int32"
@@ -98314,6 +98318,10 @@
           "pellets" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "zeroDamageRange" : {
+            "type" : "number",
+            "format" : "double"
           }
         }
       },

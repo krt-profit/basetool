@@ -153,6 +153,38 @@ export function formatModeRange(base, factor, additive, times, lang) {
 }
 
 /**
+ * Appends a beam's damage ranges to its line, which do not change with quality: one chip when the
+ * full damage reaches as far as the beam („Reichweite 10 m"), else one per stated range („Voller
+ * Schaden bis 60 m", „Kein Schaden ab 180 m").
+ *
+ * @param {HTMLElement} line the line
+ * @param {BpWeaponMode} mode the entry
+ * @param {KrtI18nDict} dict the recipe's translations
+ * @param {string} lang a BCP 47 language tag such as `de` or `en`
+ * @returns {void}
+ */
+function appendDamageRanges(line, mode, dict, lang) {
+    const full = mode.fullDamageRange ?? null;
+    const zero = mode.zeroDamageRange ?? null;
+    /** @type {[string, number | null][]} */
+    const ranges =
+        full != null && full === zero
+            ? [['modeRange', full]]
+            : [
+                  ['modeFullDamageRange', full],
+                  ['modeZeroDamageRange', zero],
+              ];
+    const title = label(dict, 'statSourceP4K');
+    const unit = label(dict, 'statUnitMETER');
+    ranges.forEach(([key, metres]) => {
+        if (metres != null) {
+            const out = appendChip(line, label(dict, key), title);
+            out.textContent = `${formatStatNumber(metres, lang)} ${unit}`;
+        }
+    });
+}
+
+/**
  * Appends a data chip „label value" to a line.
  *
  * @param {HTMLElement} line the line
@@ -176,8 +208,9 @@ function appendChip(line, name, title) {
 }
 
 /**
- * Renders one labelled chip line per fire-mode entry with the values of `stats`; an entry that
- * states none of them shows that the catalogue names no value (REQ-INV-069).
+ * Renders one labelled chip line per fire-mode entry with the values of `stats`, a beam's damage
+ * followed by its damage ranges; an entry that states none of them shows that the catalogue names
+ * no value (REQ-INV-069).
  *
  * @param {BpWeaponMode[]} modes the weapon's entries in list order
  * @param {ModeStat[]} stats the values the lines show, damage before fire rate
@@ -224,6 +257,9 @@ export function renderWeaponModeLines(modes, stats, dict, lang, rateUnit) {
                 out: appendChip(line, name, title),
                 perShotOut: null,
             });
+            if (stat === 'damage') {
+                appendDamageRanges(line, mode, dict, lang);
+            }
         });
         if (!stated) {
             const none = document.createElement('span');

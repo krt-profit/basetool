@@ -42,6 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class GameItemWeaponModeWriter {
 
+  /** The beam values of an entry that fires no beam: none stated. */
+  private static final P4kItemStats.Beam NO_BEAM = new P4kItemStats.Beam(null, null, null);
+
   private final GameItemWeaponModeRepository repository;
 
   /**
@@ -101,6 +104,7 @@ public class GameItemWeaponModeWriter {
       int position,
       @NotNull P4kItemStats.FireMode mode,
       @NotNull P4kValueOrigin origin) {
+    P4kItemStats.Beam beam = Objects.requireNonNullElse(mode.beam(), NO_BEAM);
     boolean same =
         row.getPosition() == position
             && row.getModeIndex() == mode.modeIndex()
@@ -109,7 +113,9 @@ public class GameItemWeaponModeWriter {
             && Objects.equals(row.getPellets(), mode.pellets())
             && Objects.equals(row.getDamagePerPellet(), mode.damagePerPellet())
             && Objects.equals(row.getFireRate(), mode.fireRate())
-            && Objects.equals(row.getDamagePerSecond(), mode.damagePerSecond())
+            && Objects.equals(row.getDamagePerSecond(), beam.damagePerSecond())
+            && Objects.equals(row.getFullDamageRange(), beam.fullDamageRange())
+            && Objects.equals(row.getZeroDamageRange(), beam.zeroDamageRange())
             && row.getP4kValueOrigin() == origin;
     if (same) {
       return false;
@@ -121,7 +127,9 @@ public class GameItemWeaponModeWriter {
     row.setPellets(mode.pellets());
     row.setDamagePerPellet(mode.damagePerPellet());
     row.setFireRate(mode.fireRate());
-    row.setDamagePerSecond(mode.damagePerSecond());
+    row.setDamagePerSecond(beam.damagePerSecond());
+    row.setFullDamageRange(beam.fullDamageRange());
+    row.setZeroDamageRange(beam.zeroDamageRange());
     row.setP4kValueOrigin(origin);
     return true;
   }

@@ -39,13 +39,13 @@ import tools.jackson.databind.JsonNode;
  * Builds a weapon's base values per fire mode and ammunition from {@code
  * projections.weaponCombatBases} (REQ-P4K-030, ADR-0449). A row of model {@code nominalBullet} or
  * {@code burst} carries values; a burst's fire rate is the rate within the burst. A row of model
- * {@code beam} carries none of its own: its damage per second is that of the beam node it names in
- * {@code configurations.weaponActions}. A mode lists one entry per ammunition its rows fire, the
- * primary one first; identical rows of one ammunition are one entry, and those of a parallel mode
- * fire together, so their projectiles and beams add up. A charged mode lists the shot its {@code
- * charge} row links at full charge: the damage times the maximum charge multiplier, without a fire
- * rate. A mode without values lists one entry without values; a weapon none of whose modes states a
- * value lists none.
+ * {@code beam} carries none of its own: its damage per second and damage ranges are those of the
+ * beam node it names in {@code configurations.weaponActions}. A mode lists one entry per ammunition
+ * its rows fire, the primary one first; identical rows of one ammunition are one entry, and those
+ * of a parallel mode fire together, so their projectiles and beams add up. A charged mode lists the
+ * shot its {@code charge} row links at full charge: the damage times the maximum charge multiplier,
+ * without a fire rate. A mode without values lists one entry without values; a weapon none of whose
+ * modes states a value lists none.
  */
 final class P4kReducedWeaponModes {
 
@@ -82,7 +82,7 @@ final class P4kReducedWeaponModes {
   private final Map<String, List<Base>> bases = new HashMap<>();
   private final Map<String, List<Charge>> charges = new HashMap<>();
   private final Map<String, Map<String, WeaponAmmunitionRole>> roles = new HashMap<>();
-  private final Map<String, Map<BeamNode, Double>> beamDamage = new HashMap<>();
+  private final Map<String, Map<BeamNode, P4kItemStats.Beam>> beamValues = new HashMap<>();
 
   /**
    * One combat base row of a {@link #VALUED} model or of model {@link #BEAM}.
@@ -90,10 +90,10 @@ final class P4kReducedWeaponModes {
    * @param modeIndex the fire mode's slot
    * @param action the source ordinal of the action the row describes, or {@code null}
    * @param ammunition the record index of the ammunition, or {@code null}
-   * @param beam the beam node whose damage per second the row takes, or {@code null} for a row
-   *     whose values are its own
+   * @param beam the beam node whose values the row takes, or {@code null} for a row whose values
+   *     are its own
    * @param values the row's values; a beam row holds {@link Values#NONE} until {@link #resolved}
-   *     gives it its node's damage per second
+   *     gives it its node's values
    */
   private record Base(
       int modeIndex,
@@ -125,31 +125,31 @@ final class P4kReducedWeaponModes {
    * @param pellets the projectiles per discharge, or {@code null}
    * @param damagePerPellet the damage of one projectile, or {@code null}
    * @param fireRate the discharges per minute, or {@code null}
-   * @param damagePerSecond the damage per second of a beam, or {@code null}
+   * @param beam the values of a beam, or {@code null}
    */
   private record Values(
       @Nullable Integer pellets,
       @Nullable Double damagePerPellet,
       @Nullable Double fireRate,
-      @Nullable Double damagePerSecond) {
+      @Nullable P4kItemStats.Beam beam) {
 
     /** The values of a mode the catalogue states none for. */
     private static final Values NONE = new Values(null, null, null, null);
 
     /**
-     * The values of a beam: its damage per second alone.
+     * The values of a beam alone.
      *
-     * @param damagePerSecond the beam's damage per second, or {@code null}
-     * @return the values, {@link #NONE} when the damage is unstated
+     * @param beam the beam's values, or {@code null}
+     * @return the values, {@link #NONE} when the beam states none
      */
     @NotNull
-    private static Values beam(@Nullable Double damagePerSecond) {
-      return new Values(null, null, null, damagePerSecond);
+    private static Values beam(@Nullable P4kItemStats.Beam beam) {
+      return new Values(null, null, null, beam);
     }
 
     /**
      * The values of this shot at full charge: the damage times the multiplier, without a fire rate,
-     * which the charge time decides. A charged beam's damage per second stays unstated.
+     * which the charge time decides. A charged beam's values stay unstated.
      *
      * @param multiplier the damage multiplier at full charge
      * @return the charged values
@@ -165,18 +165,24 @@ final class P4kReducedWeaponModes {
 
     /**
      * The values of {@code count} identical rows fired together: their projectiles and beams add
-     * up.
+     * up, while the beams' damage ranges stay those of one.
      *
      * @param count the number of rows, at least one
      * @return the values with the summed projectile count and damage per second
      */
     @NotNull
     private Values times(int count) {
+      Double perSecond = beam == null ? null : beam.damagePerSecond();
       return new Values(
           pellets == null ? null : pellets * count,
           damagePerPellet,
           fireRate,
-          damagePerSecond == null ? null : damagePerSecond * count);
+          beam == null
+              ? null
+              : new P4kItemStats.Beam(
+                  perSecond == null ? null : perSecond * count,
+                  beam.fullDamageRange(),
+                  beam.zeroDamageRange()));
     }
   }
 
@@ -236,22 +242,21 @@ final class P4kReducedWeaponModes {
   }
 
   /**
-   * Takes the damage per second of the beam nodes of one row of {@code
-   * configurations.weaponActions}; of two nodes with the same component and ordinal, the first
-   * counts.
+   * Takes the values of the beam nodes of one row of {@code configurations.weaponActions}; of two
+   * nodes with the same component and ordinal, the first counts.
    *
    * @param owner the weapon's GUID
    * @param row the row
    */
   void acceptActions(@NotNull String owner, @NotNull JsonNode row) {
-    Map<String, Double> read = P4kReducedWeaponActions.beamDamagePerSecond(row);
+    Map<String, P4kItemStats.Beam> read = P4kReducedWeaponActions.beams(row);
     if (read.isEmpty()) {
       return;
     }
     Integer component = P4kReducedCells.integer(row.get(COMPONENT));
-    Map<BeamNode, Double> nodes = beamDamage.computeIfAbsent(owner, _ -> new HashMap<>());
-    read.forEach(
-        (action, perSecond) -> nodes.putIfAbsent(new BeamNode(component, action), perSecond));
+    Map<BeamNode, P4kItemStats.Beam> nodes =
+        beamValues.computeIfAbsent(owner, _ -> new HashMap<>());
+    read.forEach((action, beam) -> nodes.putIfAbsent(new BeamNode(component, action), beam));
   }
 
   /**
@@ -299,7 +304,7 @@ final class P4kReducedWeaponModes {
                 values.pellets(),
                 values.damagePerPellet(),
                 values.fireRate(),
-                values.damagePerSecond()));
+                values.beam()));
       }
     }
     return stated ? List.copyOf(out) : null;
@@ -316,7 +321,7 @@ final class P4kReducedWeaponModes {
   @NotNull
   private List<Entry> modeEntries(
       @NotNull String guid, int mode, @NotNull WeaponFireModeKind kind) {
-    Map<BeamNode, Double> beams = beamDamage.getOrDefault(guid, Map.of());
+    Map<BeamNode, P4kItemStats.Beam> beams = beamValues.getOrDefault(guid, Map.of());
     List<Base> rows =
         of(bases.getOrDefault(guid, List.of()), mode).stream()
             .map(row -> resolved(row, beams))
@@ -404,15 +409,15 @@ final class P4kReducedWeaponModes {
   }
 
   /**
-   * Gives a beam row the damage per second of the beam node it names.
+   * Gives a beam row the values of the beam node it names.
    *
    * @param row the row
-   * @param beams the stated damage per second of the weapon's beam nodes
-   * @return the row itself when its values are its own; else the row with the node's damage per
-   *     second, unstated when the node is not among {@code beams}
+   * @param beams the stated values of the weapon's beam nodes
+   * @return the row itself when its values are its own; else the row with the node's values,
+   *     unstated when the node is not among {@code beams}
    */
   @NotNull
-  private static Base resolved(@NotNull Base row, @NotNull Map<BeamNode, Double> beams) {
+  private static Base resolved(@NotNull Base row, @NotNull Map<BeamNode, P4kItemStats.Beam> beams) {
     return row.beam() == null
         ? row
         : new Base(

@@ -34,6 +34,10 @@ import org.jetbrains.annotations.Nullable;
  * @param damagePerPellet the damage of one projectile, or {@code null} when not stated
  * @param fireRate the discharges per minute, or {@code null} when not stated
  * @param damagePerSecond the damage per second of a beam, or {@code null} when not stated
+ * @param fullDamageRange the distance in metres up to which a beam deals its full damage, or {@code
+ *     null} when not stated
+ * @param zeroDamageRange the distance in metres from which a beam deals no damage, or {@code null}
+ *     when not stated
  */
 @DtoMirror
 public record BlueprintWeaponModeDto(
@@ -43,4 +47,6 @@ public record BlueprintWeaponModeDto(
     @Nullable Integer pellets,
     @Nullable Double damagePerPellet,
     @Nullable Double fireRate,
-    @Nullable Double damagePerSecond) {}
+    @Nullable Double damagePerSecond,
+    @Nullable Double fullDamageRange,
+    @Nullable Double zeroDamageRange) {}

@@ -443,7 +443,8 @@ class BlueprintProductServiceTest {
         .thenReturn(
             List.of(
                 mode(0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75),
-                mode(1, WeaponFireModeKind.CHARGED, null, null, null)));
+                mode(1, WeaponFireModeKind.CHARGED, null, null, null),
+                beamMode(2)));
 
     PersonalBlueprintRecipeResponse result = service.resolveRecipe("prism shotgun").orElseThrow();
 
@@ -456,10 +457,24 @@ class BlueprintProductServiceTest {
                 8,
                 5.75,
                 385.0,
+                null,
+                null,
                 null),
             new BlueprintWeaponModeDto(
-                1, WeaponFireModeKind.CHARGED, null, null, null, 385.0, null)),
+                1, WeaponFireModeKind.CHARGED, null, null, null, 385.0, null, null, null),
+            new BlueprintWeaponModeDto(
+                2, WeaponFireModeKind.BEAM, null, null, null, null, 1750.0, 60.0, 180.0)),
         result.weaponModes());
+  }
+
+  private static GameItemWeaponMode beamMode(int modeIndex) {
+    GameItemWeaponMode mode = new GameItemWeaponMode();
+    mode.setModeIndex(modeIndex);
+    mode.setModeKind(WeaponFireModeKind.BEAM);
+    mode.setDamagePerSecond(1750.0);
+    mode.setFullDamageRange(60.0);
+    mode.setZeroDamageRange(180.0);
+    return mode;
   }
 
   private static GameItemWeaponMode mode(

@@ -35,6 +35,10 @@ import org.jetbrains.annotations.Nullable;
  * @param damagePerPellet the damage of one projectile, or {@code null} when unstated
  * @param fireRate the discharges per minute, or {@code null} when unstated
  * @param damagePerSecond the damage per second of a beam, or {@code null} when unstated
+ * @param fullDamageRange the distance in metres up to which a beam deals its full damage, or {@code
+ *     null} when unstated
+ * @param zeroDamageRange the distance in metres from which a beam deals no damage, or {@code null}
+ *     when unstated
  */
 public record BlueprintWeaponModeDto(
     int modeIndex,
@@ -43,7 +47,9 @@ public record BlueprintWeaponModeDto(
     @Nullable Integer pellets,
     @Nullable Double damagePerPellet,
     @Nullable Double fireRate,
-    @Nullable Double damagePerSecond) {
+    @Nullable Double damagePerSecond,
+    @Nullable Double fullDamageRange,
+    @Nullable Double zeroDamageRange) {
 
   /**
    * Maps a stored entry to its DTO.
@@ -60,6 +66,8 @@ public record BlueprintWeaponModeDto(
         mode.getPellets(),
         mode.getDamagePerPellet(),
         mode.getFireRate(),
-        mode.getDamagePerSecond());
+        mode.getDamagePerSecond(),
+        mode.getFullDamageRange(),
+        mode.getZeroDamageRange());
   }
 }

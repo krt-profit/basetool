@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRep
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Beam;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import java.util.List;
 import java.util.UUID;
@@ -63,7 +64,8 @@ class GameItemWeaponModeWriterTest {
       new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null);
 
   private static final FireMode BEAM =
-      new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, 1750.0);
+      new FireMode(
+          0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(1750.0, 60.0, 180.0));
 
   @Mock private GameItemWeaponModeRepository repository;
 
@@ -87,13 +89,17 @@ class GameItemWeaponModeWriterTest {
     row.setPellets(mode.pellets());
     row.setDamagePerPellet(mode.damagePerPellet());
     row.setFireRate(mode.fireRate());
-    row.setDamagePerSecond(mode.damagePerSecond());
+    if (mode.beam() != null) {
+      row.setDamagePerSecond(mode.beam().damagePerSecond());
+      row.setFullDamageRange(mode.beam().fullDamageRange());
+      row.setZeroDamageRange(mode.beam().zeroDamageRange());
+    }
     row.setP4kValueOrigin(ORIGIN);
     return row;
   }
 
   @Test
-  void aBeam_storesItsDamagePerSecondAlone() {
+  void aBeam_storesItsDamagePerSecondAndRangesAlone() {
     boolean changed = writer.write(item, List.of(BEAM), ORIGIN, List.of(), false);
 
     assertThat(changed).isTrue();
@@ -105,18 +111,51 @@ class GameItemWeaponModeWriterTest {
             GameItemWeaponMode::getPellets,
             GameItemWeaponMode::getDamagePerPellet,
             GameItemWeaponMode::getFireRate,
-            GameItemWeaponMode::getDamagePerSecond)
-        .containsExactly(WeaponFireModeKind.BEAM, null, null, null, 1750.0);
+            GameItemWeaponMode::getDamagePerSecond,
+            GameItemWeaponMode::getFullDamageRange,
+            GameItemWeaponMode::getZeroDamageRange)
+        .containsExactly(WeaponFireModeKind.BEAM, null, null, null, 1750.0, 60.0, 180.0);
   }
 
   @Test
   void aChangedDamagePerSecond_isUpdatedInPlace() {
     GameItemWeaponMode beam = stored(0, BEAM);
-    FireMode stronger = new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, 2000.0);
+    FireMode stronger =
+        new FireMode(
+            0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(2000.0, 60.0, 180.0));
 
     assertThat(writer.write(item, List.of(BEAM), ORIGIN, List.of(beam), false)).isFalse();
     assertThat(writer.write(item, List.of(stronger), ORIGIN, List.of(beam), false)).isTrue();
     assertThat(beam.getDamagePerSecond()).isEqualTo(2000.0);
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  void aChangedDamageRange_isUpdatedInPlace() {
+    GameItemWeaponMode beam = stored(0, BEAM);
+    FireMode farther =
+        new FireMode(
+            0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(1750.0, 60.0, 200.0));
+
+    assertThat(writer.write(item, List.of(farther), ORIGIN, List.of(beam), false)).isTrue();
+    assertThat(beam)
+        .extracting(GameItemWeaponMode::getFullDamageRange, GameItemWeaponMode::getZeroDamageRange)
+        .containsExactly(60.0, 200.0);
+    verifyNoInteractions(repository);
+  }
+
+  @Test
+  void anEntryThatNoLongerFiresABeam_dropsTheBeamValues() {
+    GameItemWeaponMode beam = stored(0, BEAM);
+    FireMode unstated = new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, null);
+
+    assertThat(writer.write(item, List.of(unstated), ORIGIN, List.of(beam), false)).isTrue();
+    assertThat(beam)
+        .extracting(
+            GameItemWeaponMode::getDamagePerSecond,
+            GameItemWeaponMode::getFullDamageRange,
+            GameItemWeaponMode::getZeroDamageRange)
+        .containsExactly(null, null, null);
     verifyNoInteractions(repository);
   }
 

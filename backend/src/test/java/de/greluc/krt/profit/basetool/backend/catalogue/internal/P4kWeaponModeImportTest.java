@@ -86,7 +86,16 @@ class P4kWeaponModeImportTest {
   /** The damage per second of {@link #BEAM_KIND}: 1500 energy and 250 distortion. */
   private static final double BEAM_DAMAGE_PER_SECOND = 1750;
 
-  /** A beam node's kind in the shape p4kx exports, with the damage types as channels. */
+  /** The distance in metres up to which {@link #BEAM_KIND} deals its full damage. */
+  private static final double BEAM_FULL_DAMAGE_RANGE = 60;
+
+  /** The distance in metres from which {@link #BEAM_KIND} deals no damage. */
+  private static final double BEAM_ZERO_DAMAGE_RANGE = 180;
+
+  /**
+   * A beam node's kind in the shape p4kx exports, with the damage types as channels and both damage
+   * ranges.
+   */
   private static final String BEAM_KIND =
       """
       {"type":"beam","value":{
@@ -100,7 +109,13 @@ class P4kWeaponModeImportTest {
             "thermal":{"state":"present","value":0,"containsEncryptedSource":false},
             "biochemical":{"state":"present","value":0,"containsEncryptedSource":false},
             "stun":{"state":"present","value":0,"containsEncryptedSource":false}}}},
-        "damagePerSecondUnit":"damagePointsPerSecond"}}
+        "damagePerSecondUnit":"damagePointsPerSecond",
+        "fullDamageRange":{"state":"present","value":{"type":"f32","finite":60.0},
+          "containsEncryptedSource":false},
+        "fullDamageRangeUnit":"metres",
+        "zeroDamageRange":{"state":"present","value":{"type":"f32","finite":180.0},
+          "containsEncryptedSource":false},
+        "zeroDamageRangeUnit":"metres"}}
       """;
 
   /** Parses the replacement nodes the beam test puts into the fixture. */
@@ -141,7 +156,7 @@ class P4kWeaponModeImportTest {
   }
 
   @Test
-  void aBeamMode_storesTheDamagePerSecondOfItsBeamNode_withoutProjectilesOrFireRate() {
+  void aBeamMode_storesTheDamagePerSecondAndRangesOfItsBeamNode_withoutProjectilesOrFireRate() {
     GameItem smg = item();
     ObjectNode root = P4kTestCatalogues.tree();
     ObjectNode actions = P4kReducedRecords.row(root, WEAPON_ACTIONS, OWNER, SMG.toString());
@@ -166,10 +181,21 @@ class P4kWeaponModeImportTest {
             GameItemWeaponMode::getPellets,
             GameItemWeaponMode::getDamagePerPellet,
             GameItemWeaponMode::getFireRate,
-            GameItemWeaponMode::getDamagePerSecond)
+            GameItemWeaponMode::getDamagePerSecond,
+            GameItemWeaponMode::getFullDamageRange,
+            GameItemWeaponMode::getZeroDamageRange)
         .containsExactly(
-            tuple(0, BEAM, null, null, null, null, BEAM_DAMAGE_PER_SECOND),
-            tuple(1, CHARGED, PRIMARY, 1, SMG_FULL_CHARGE_DAMAGE, null, null));
+            tuple(
+                0,
+                BEAM,
+                null,
+                null,
+                null,
+                null,
+                BEAM_DAMAGE_PER_SECOND,
+                BEAM_FULL_DAMAGE_RANGE,
+                BEAM_ZERO_DAMAGE_RANGE),
+            tuple(1, CHARGED, PRIMARY, 1, SMG_FULL_CHARGE_DAMAGE, null, null, null, null));
   }
 
   @Test
