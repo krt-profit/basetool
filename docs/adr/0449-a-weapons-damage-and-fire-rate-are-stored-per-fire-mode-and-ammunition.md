@@ -1,13 +1,14 @@
 # ADR-0449 — A weapon's damage and fire rate are stored per fire mode and ammunition
 
 - **Status:** Accepted — Amendment 1 reads burst values and a charged mode at full charge;
-  Amendment 2 reads a beam's damage per second
+  Amendment 2 reads a beam's damage per second; Amendment 3 reads a beam's damage ranges
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the values per fire mode and ammunition
   (#4005); chose one entry per mode even where the catalogue states no value, the single value as
   the fallback beside the list, and the backend and the display as two changes; chose to show a
   charged mode's damage at full charge (Amendment 1); chose a beam's damage per second as a value
-  of its own and to leave its damage ranges to p4kx (Amendment 2)
+  of its own and to leave its damage ranges to p4kx (Amendment 2); chose to import the damage
+  ranges at once, in their own change (Amendment 3)
 - **Related:** REQ-P4K-030 · REQ-P4K-085 ([`p4k-catalogue.md`](../specs/p4k-catalogue.md)) ·
   REQ-OBS-023 · REQ-INV-069 · ADR-0342 · ADR-0446 · ADR-0448
 
@@ -138,3 +139,24 @@ neither `fullDamageRange` nor `zeroDamageRange` of a beam.
 
 A beam mode shows its damage per second instead of no value; it states no fire rate, since a beam
 hits without pause.
+
+## Amendment 3 (2026-12-16) — a beam's damage ranges
+
+The reduced catalogue of p4kx 0.5.3 carries both damage ranges of a beam node as sourced cells:
+`kind.value.fullDamageRange` and `zeroDamageRange`, with `fullDamageRangeUnit` and
+`zeroDamageRangeUnit` `metres`. On the LIVE Build 13220821 all 105 beam nodes state both, from 5 m
+to 10,000 m, and none states a zero-damage range below its full-damage one. Amendment 2 decision 4
+is void.
+
+1. **Two values of their own.** `game_item_weapon_mode` gains `full_damage_range` and
+   `zero_damage_range` (V508), each positive and the second never below the first. They sit beside
+   the damage per second on the beam's entry; a projectile entry leaves them `NULL`.
+2. **The values** are read in `metres` only. A range that is absent, in another unit or not
+   positive is unstated; a pair whose zero-damage range lies below its full-damage range states
+   neither. A beam with ranges but no damage per second states its ranges. Identical beams of a
+   parallel mode keep the ranges of one; a charged beam states none.
+3. **Quality does not apply.** No recipe modifier names a range, so the recipe shows the ranges
+   beside the damage per second as they are.
+
+A catalogue before 0.5.3 leaves both ranges unstated; the next import of a 0.5.3 catalogue fills
+them.

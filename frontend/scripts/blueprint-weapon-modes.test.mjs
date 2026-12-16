@@ -20,7 +20,7 @@
 /**
  * Regression tests for the blueprint recipe's fire-mode lines (REQ-INV-069, ADR-0449): which stat
  * the entries replace, each line's key, the values per projectile and per discharge at a quality,
- * a beam's damage per second, and an entry without values.
+ * a beam's damage per second and damage ranges, and an entry without values.
  */
 
 import assert from 'node:assert/strict';
@@ -99,6 +99,10 @@ const DICT = {
     modeDamagePerPellet: 'Damage per projectile',
     modeDamagePerShot: 'Damage per shot',
     modeDamagePerSecond: 'Damage per second',
+    modeRange: 'Range',
+    modeFullDamageRange: 'Full damage up to',
+    modeZeroDamageRange: 'No damage from',
+    statUnitMETER: 'm',
     modeKindBEAM: 'Beam',
     modeFireRate: 'Fire rate',
     modeNoValue: 'no value in the catalogue',
@@ -242,5 +246,47 @@ assert.deepEqual(
     partsOf(beamLines.element.children[0]),
     ['Mode 1 · Automatic · Primary ammunition', 'Damage 13 → 15.6'],
     'a projectile keeps its damage label beside a beam',
+);
+
+const miningBeam = { ...beam, modeIndex: 0, fullDamageRange: 60, zeroDamageRange: 180 };
+const rangedLines = renderWeaponModeLines([miningBeam], ['damage'], DICT, 'en', 'rpm');
+rangedLines.show('damage', 1.2, false);
+assert.deepEqual(
+    partsOf(rangedLines.element.children[0]),
+    [
+        'Mode 1 · Beam',
+        'Damage per second 1,750 → 2,100',
+        'Full damage up to 60 m',
+        'No damage from 180 m',
+    ],
+    'the ranges of a beam follow its damage and stay as they are at any quality',
+);
+assert.equal(rangedLines.element.children[0].children[2].title, 'Source: P4K');
+assert.equal(rangedLines.element.children[0].children[2].className, 'chip chip--data');
+
+const abruptBeam = { ...miningBeam, fullDamageRange: 10, zeroDamageRange: 10 };
+const abruptLines = renderWeaponModeLines([abruptBeam], ['damage'], DICT, 'de', 'rpm');
+abruptLines.show('damage', 1.2, false);
+assert.deepEqual(
+    partsOf(abruptLines.element.children[0]).slice(2),
+    ['Range 10 m'],
+    'a beam whose full damage reaches as far as the beam shows one range',
+);
+
+const halfStated = { ...miningBeam, fullDamageRange: 4000, zeroDamageRange: null };
+assert.deepEqual(
+    partsOf(
+        renderWeaponModeLines([halfStated], ['damage'], DICT, 'en', 'rpm').element.children[0],
+    ).slice(2),
+    ['Full damage up to 4,000 m'],
+    'an unstated range is left out',
+);
+
+assert.deepEqual(
+    partsOf(
+        renderWeaponModeLines([miningBeam], ['fireRate'], DICT, 'en', 'rpm').element.children[0],
+    ),
+    ['Mode 1 · Beam', 'no value in the catalogue'],
+    'the ranges belong to the damage and stay off a line without it',
 );
 console.log('blueprint-weapon-modes: all assertions passed');

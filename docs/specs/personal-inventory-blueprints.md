@@ -741,7 +741,9 @@ change alone.
   one, and the projectiles per discharge when more than one („Modus 1 · Bedingt · Primärmunition ·
   8 Projektile"). A damage shows per projectile and per discharge („Schaden je Projektil 5,75 →
   6,9", „Schaden je Schuss 46 → 55,2"), or once for one projectile; a beam's damage shows per
-  second („Schaden je Sekunde 3150 → 3465"), without a fire rate; a fire rate shows in Schuss/min.
+  second („Schaden je Sekunde 3150 → 3465"), without a fire rate, followed by its damage ranges,
+  which no quality changes („Voller Schaden bis 60 m", „Kein Schaden ab 180 m", or „Reichweite
+  10 m" when both are equal; an unstated range is left out); a fire rate shows in Schuss/min.
   The quality applies to every entry alike: the value per projectile or per second is the base
   value times the factor (plus the summand), the value per discharge that times the projectiles. An
   entry that states none of the block's values keeps its line with „kein Wert im Katalog". A weapon
@@ -764,7 +766,8 @@ a base value comes from the P4K catalogue, or from the SC Wiki where the catalog
   *`BlueprintProductServiceTest`.*
 - [x] A weapon's entries replace the single damage or fire rate; each entry gets a line keyed by
   mode, kind, ammunition and projectiles, with the damage per projectile and per discharge, a beam's
-  damage per second and the fire rate at a quality, and an entry without values names that.
+  damage per second and the fire rate at a quality, a beam's damage ranges beside its damage, and an
+  entry without values names that.
   *`blueprint-weapon-modes.test.mjs`
   (`:frontend:testBlueprintWeaponModesJs`).*
 
