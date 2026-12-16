@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Beam;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
@@ -242,9 +243,22 @@ class P4kReducedLiveCatalogueTest {
         .containsEntry(
             MINING_LASER,
             List.of(
-                new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, MINING_BEAM_POWER),
                 new FireMode(
-                    1, WeaponFireModeKind.BEAM, null, null, null, null, EXTRACTION_BEAM_POWER)));
+                    0,
+                    WeaponFireModeKind.BEAM,
+                    null,
+                    null,
+                    null,
+                    null,
+                    new Beam(MINING_BEAM_POWER, null, null)),
+                new FireMode(
+                    1,
+                    WeaponFireModeKind.BEAM,
+                    null,
+                    null,
+                    null,
+                    null,
+                    new Beam(EXTRACTION_BEAM_POWER, null, null))));
   }
 
   @Test

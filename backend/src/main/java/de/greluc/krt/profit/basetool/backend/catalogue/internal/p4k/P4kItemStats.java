@@ -97,8 +97,8 @@ public record P4kItemStats(
    * @param damagePerPellet the damage of one projectile summed over its damage types, or {@code
    *     null} when unstated
    * @param fireRate the discharges per minute, or {@code null} when unstated
-   * @param damagePerSecond the damage per second of a beam summed over its damage types, or {@code
-   *     null} when unstated
+   * @param beam the values of the beam the mode fires, or {@code null} for a mode that fires no
+   *     beam or one that states no value
    */
   public record FireMode(
       int modeIndex,
@@ -107,7 +107,22 @@ public record P4kItemStats(
       @Nullable Integer pellets,
       @Nullable Double damagePerPellet,
       @Nullable Double fireRate,
-      @Nullable Double damagePerSecond) {}
+      @Nullable Beam beam) {}
+
+  /**
+   * The values of one beam.
+   *
+   * @param damagePerSecond the damage per second summed over its damage types, or {@code null} when
+   *     unstated
+   * @param fullDamageRange the distance in metres up to which the beam deals its full damage, or
+   *     {@code null} when unstated
+   * @param zeroDamageRange the distance in metres from which the beam deals no damage, never below
+   *     {@code fullDamageRange}, or {@code null} when unstated
+   */
+  public record Beam(
+      @Nullable Double damagePerSecond,
+      @Nullable Double fullDamageRange,
+      @Nullable Double zeroDamageRange) {}
 
   /**
    * One fire mode.

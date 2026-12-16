@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Beam;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
@@ -374,7 +375,9 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, beamBase(0, 3, "11"));
 
     assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM)))
-        .containsExactly(new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, 1750.0));
+        .containsExactly(
+            new FireMode(
+                0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(1750.0, null, null)));
   }
 
   @Test
@@ -385,8 +388,8 @@ class P4kReducedWeaponModesTest {
     modes.acceptActions(WEAPON, beamActions(3, "11", beam("parameters", parameters)));
 
     assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM)))
-        .extracting(FireMode::damagePerSecond, FireMode::damagePerPellet, FireMode::fireRate)
-        .containsExactly(tuple(420.0, null, null));
+        .extracting(FireMode::beam, FireMode::damagePerPellet, FireMode::fireRate)
+        .containsExactly(tuple(new Beam(420.0, null, null), null, null));
   }
 
   @Test
@@ -460,7 +463,123 @@ class P4kReducedWeaponModesTest {
 
     assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.PARALLEL)))
         .containsExactly(
-            new FireMode(0, WeaponFireModeKind.PARALLEL, null, null, null, null, 800.0));
+            new FireMode(
+                0,
+                WeaponFireModeKind.PARALLEL,
+                null,
+                null,
+                null,
+                null,
+                new Beam(800.0, null, null)));
+  }
+
+  /**
+   * Adds a damage range in metres to a beam node's {@code kind.value}, as a sourced cell.
+   *
+   * @param beam the beam node's {@code kind.value}
+   * @param field the range's field
+   * @param unit the unit the range is stated in
+   * @param metres the range
+   * @return {@code beam}
+   */
+  @NotNull
+  private static ObjectNode withRange(
+      @NotNull ObjectNode beam, @NotNull String field, @NotNull String unit, double metres) {
+    ObjectNode cell = beam.putObject(field).put("state", "present");
+    cell.putObject("value").put("type", "f32").put("finite", metres);
+    cell.put("containsEncryptedSource", false);
+    beam.put(field + "Unit", unit);
+    return beam;
+  }
+
+  /**
+   * Adds both damage ranges in metres to a beam node's {@code kind.value}.
+   *
+   * @param beam the beam node's {@code kind.value}
+   * @param full the full-damage range
+   * @param zero the zero-damage range
+   * @return {@code beam}
+   */
+  @NotNull
+  private static ObjectNode ranged(@NotNull ObjectNode beam, double full, double zero) {
+    return withRange(
+        withRange(beam, "fullDamageRange", "metres", full), "zeroDamageRange", "metres", zero);
+  }
+
+  @Test
+  void aBeamMode_takesTheDamageRangesOfTheBeamNodeItNames() {
+    modes.acceptActions(
+        WEAPON, beamActions(3, "11", ranged(beam("channels", channels(1500, 250)), 60, 180)));
+    modes.acceptBase(WEAPON, beamBase(0, 3, "11"));
+
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM)))
+        .containsExactly(
+            new FireMode(
+                0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(1750.0, 60.0, 180.0)));
+  }
+
+  @Test
+  void aBeamRangeInAnotherUnit_orNotPositive_orAbsent_isUnstated() {
+    ObjectNode otherUnit =
+        withRange(beam("channels", channels(1500, 0)), "fullDamageRange", "feet", 60);
+    ObjectNode zero =
+        withRange(beam("channels", channels(1500, 0)), "fullDamageRange", "metres", 0);
+    ObjectNode zeroOnly =
+        withRange(beam("channels", channels(1500, 0)), "zeroDamageRange", "metres", 25);
+    modes.acceptActions(WEAPON, beamActions(0, "10", otherUnit));
+    modes.acceptActions(WEAPON, beamActions(1, "10", zero));
+    modes.acceptActions(WEAPON, beamActions(2, "10", zeroOnly));
+    for (int component = 0; component < 3; component++) {
+      modes.acceptBase(WEAPON, beamBase(component, component, "10"));
+    }
+
+    assertThat(
+            modes.build(
+                WEAPON,
+                List.of(WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM)))
+        .extracting(FireMode::beam)
+        .containsExactly(
+            new Beam(1500.0, null, null),
+            new Beam(1500.0, null, null),
+            new Beam(1500.0, null, 25.0));
+  }
+
+  @Test
+  void rangesWhoseZeroDamageRangeLiesBelowTheFullOne_stateNeither() {
+    modes.acceptActions(
+        WEAPON, beamActions(3, "11", ranged(beam("channels", channels(1500, 0)), 180, 60)));
+    modes.acceptBase(WEAPON, beamBase(0, 3, "11"));
+
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM)))
+        .extracting(FireMode::beam)
+        .containsExactly(new Beam(1500.0, null, null));
+  }
+
+  @Test
+  void aBeamWithRangesButNoDamage_statesItsRanges() {
+    ObjectNode noDamage =
+        ranged(
+            MAPPER.createObjectNode().put("damagePerSecondUnit", "damagePointsPerSecond"), 10, 10);
+    modes.acceptActions(WEAPON, beamActions(3, "11", noDamage));
+    modes.acceptBase(WEAPON, beamBase(0, 3, "11"));
+
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM)))
+        .extracting(FireMode::beam)
+        .containsExactly(new Beam(null, 10.0, 10.0));
+  }
+
+  @Test
+  void identicalBeamsOfAParallelMode_keepTheRangesOfOne() {
+    modes.acceptActions(
+        WEAPON, beamActions(null, "11", ranged(beam("channels", channels(400, 0)), 45, 135)));
+    modes.acceptActions(
+        WEAPON, beamActions(null, "12", ranged(beam("channels", channels(400, 0)), 45, 135)));
+    modes.acceptBase(WEAPON, beamBase(0, null, "11"));
+    modes.acceptBase(WEAPON, beamBase(0, null, "12"));
+
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.PARALLEL)))
+        .extracting(FireMode::beam)
+        .containsExactly(new Beam(800.0, 45.0, 135.0));
   }
 
   @Test

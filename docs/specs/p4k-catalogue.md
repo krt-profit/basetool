@@ -2048,8 +2048,12 @@ column (`P4K`, `SCWIKI`):
   damage types or a `parameters` payload's `damageTotal`, without projectiles, damage per
   projectile or fire rate. Another payload or unit, an unstated or negative damage type, a total
   that is not positive and a node that is not there state none; identical beams of a parallel mode
-  add up, and a charged beam states none. The reduced catalogue carries no damage range of a
-  beam. A charged mode without a charge, a multiplier or a linked shot, and a mode of another
+  add up, and a charged beam states none. The entry also states the node's damage ranges in metres
+  (`full_damage_range`, `zero_damage_range`), read from `kind.value.fullDamageRange` and
+  `zeroDamageRange` where `fullDamageRangeUnit` and `zeroDamageRangeUnit` are `metres` (p4kx 0.5.3
+  and later): a range that is absent, in another unit or not positive is unstated, a pair whose
+  zero-damage range lies below its full-damage range states neither, and parallel beams keep the
+  ranges of one. A charged mode without a charge, a multiplier or a linked shot, and a mode of another
   model, list one entry without values; a weapon none of whose modes states a value lists none. A weapon whose ammunition is unstated keeps its stored
   entries, and a list the weapon no longer carries is removed while `items` are `complete`.
   `GPP_Weapon_Damage` and `GPP_Weapon_FireRate` stay the single value beside it, the one the SC Wiki
@@ -2079,6 +2083,9 @@ column (`P4K`, `SCWIKI`):
 - [x] A beam mode lists the damage per second of the beam node it names, its summed channels or its
   parameters' total; a node that is not there, an absent payload and another payload or unit state
   none, never zero.
+- [x] A beam mode lists the damage ranges of its beam node in metres; a range in another unit, one
+  that is not positive and a pair out of order state none, and a beam with ranges but no damage
+  states its ranges.
 - [x] An unchanged catalogue keeps the same entries; an unstated ammunition keeps the stored ones; a
   list the weapon no longer carries is removed only from a complete catalogue.
 
@@ -2088,7 +2095,7 @@ column (`P4K`, `SCWIKI`):
 `GameItemWeaponModeWriterTest`, `P4kWeaponModeImportTest`, `BlueprintProductServiceTest` ·
 **Code:** `GameItemStatSource`, `P4kItemStatExtractor`, `P4kItemStatReconciler`,
 `GameItemStatWriter`, `P4kReducedWeaponModes`, `P4kReducedWeaponActions`,
-`GameItemWeaponModeWriter`, `GameItemWeaponMode`, V356, V490, V507 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
+`GameItemWeaponModeWriter`, `GameItemWeaponMode`, V356, V490, V507, V508 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
 REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) · **Issues:** #2927, #3040, #4005
 
 ## Ships

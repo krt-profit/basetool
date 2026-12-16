@@ -32,10 +32,10 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Reads one row of {@code configurations.weaponActions}: the fire modes, their kinds, the tractor
- * beam and the damage per second of each beam of a weapon. Its {@code actionNodes} form a graph by
- * index: a {@code sequence} or {@code parallel} node stands for its children, a {@code charged} or
- * {@code wrapped} node fires its one child. Each walk over the graph is bounded by a {@link
- * P4kReducedGraphWalk}.
+ * beam and the damage per second and damage ranges of each beam of a weapon. Its {@code
+ * actionNodes} form a graph by index: a {@code sequence} or {@code parallel} node stands for its
+ * children, a {@code charged} or {@code wrapped} node fires its one child. Each walk over the graph
+ * is bounded by a {@link P4kReducedGraphWalk}.
  */
 final class P4kReducedWeaponActions {
 
@@ -57,8 +57,17 @@ final class P4kReducedWeaponActions {
   /** The node kind of a damage or mining beam. */
   private static final String BEAM = "beam";
 
+  /** The field of a node's payload stating its damage per second. */
+  private static final String DAMAGE_PER_SECOND = "damagePerSecond";
+
   /** The one unit a beam's {@code damagePerSecond} is read in. */
   private static final String DAMAGE_POINTS_PER_SECOND = "damagePointsPerSecond";
+
+  /** The one unit a beam's damage ranges are read in. */
+  private static final String METRES = "metres";
+
+  /** The suffix of the field that states the unit of a beam value. */
+  private static final String UNIT = "Unit";
 
   /** The beam damage payload that states one amount per damage type. */
   private static final String CHANNELS_PAYLOAD = "channels";
@@ -160,27 +169,63 @@ final class P4kReducedWeaponActions {
   }
 
   /**
-   * Reads the damage per second of every beam node of one row.
+   * Reads the values of every beam node of one row.
    *
    * @param row the {@code configurations.weaponActions} row
-   * @return the positive damage per second by the node's {@code sourceValueOrdinal}, the first node
-   *     of an ordinal counting; a beam whose damage {@link #perSecond(JsonNode)} leaves unstated is
-   *     left out
+   * @return the values by the node's {@code sourceValueOrdinal}, the first node of an ordinal
+   *     counting; a beam that states none of its values is left out
    */
   @NotNull
-  static Map<String, Double> beamDamagePerSecond(@NotNull JsonNode row) {
-    Map<String, Double> out = new HashMap<>();
+  static Map<String, P4kItemStats.Beam> beams(@NotNull JsonNode row) {
+    Map<String, P4kItemStats.Beam> out = new HashMap<>();
     for (JsonNode node : P4kReducedCells.list(row.get("actionNodes"))) {
       JsonNode kind = P4kReducedCells.field(node, "kind");
       String ordinal = P4kReducedCells.text(node.get("sourceValueOrdinal"));
       if (ordinal != null && BEAM.equals(P4kReducedCells.text(kind.get(TYPE)))) {
-        Double perSecond = perSecond(P4kReducedCells.value(kind.get(VALUE)));
-        if (perSecond != null) {
-          out.putIfAbsent(ordinal, perSecond);
+        P4kItemStats.Beam beam = beam(P4kReducedCells.value(kind.get(VALUE)));
+        if (beam != null) {
+          out.putIfAbsent(ordinal, beam);
         }
       }
     }
     return Map.copyOf(out);
+  }
+
+  /**
+   * Reads the values of one beam: its damage per second and its two damage ranges. A pair of ranges
+   * whose zero-damage range lies below its full-damage range states neither.
+   *
+   * @param beam the beam node's {@code kind.value}
+   * @return the values, or {@code null} when the beam states none of them
+   */
+  @Nullable
+  private static P4kItemStats.Beam beam(@NotNull JsonNode beam) {
+    Double perSecond = perSecond(beam);
+    Double full = range(beam, "fullDamageRange");
+    Double zero = range(beam, "zeroDamageRange");
+    if (full != null && zero != null && zero < full) {
+      full = null;
+      zero = null;
+    }
+    return perSecond == null && full == null && zero == null
+        ? null
+        : new P4kItemStats.Beam(perSecond, full, zero);
+  }
+
+  /**
+   * Reads one damage range of a beam, whose unit the field named after it plus {@code Unit} states.
+   *
+   * @param beam the beam node's {@code kind.value}
+   * @param field the range's field
+   * @return the range in metres, or {@code null} when it is absent, in another unit or not positive
+   */
+  @Nullable
+  private static Double range(@NotNull JsonNode beam, @NotNull String field) {
+    if (!METRES.equals(P4kReducedCells.text(beam.get(field + UNIT)))) {
+      return null;
+    }
+    Double range = P4kReducedCells.number(beam.get(field));
+    return range == null || range <= 0 ? null : range;
   }
 
   /**
@@ -194,10 +239,11 @@ final class P4kReducedWeaponActions {
    */
   @Nullable
   private static Double perSecond(@NotNull JsonNode beam) {
-    if (!DAMAGE_POINTS_PER_SECOND.equals(P4kReducedCells.text(beam.get("damagePerSecondUnit")))) {
+    if (!DAMAGE_POINTS_PER_SECOND.equals(
+        P4kReducedCells.text(beam.get(DAMAGE_PER_SECOND + UNIT)))) {
       return null;
     }
-    JsonNode damage = P4kReducedCells.field(beam, "damagePerSecond");
+    JsonNode damage = P4kReducedCells.field(beam, DAMAGE_PER_SECOND);
     String payload = P4kReducedCells.text(damage.get(TYPE));
     JsonNode inputs = P4kReducedCells.value(damage.get(VALUE));
     Double total = null;
@@ -270,7 +316,7 @@ final class P4kReducedWeaponActions {
     return new P4kItemStats.FireAction(
         fireRate,
         P4kReducedCells.text(payload.get("hitType")),
-        damage(payload.get("damagePerSecond")));
+        damage(payload.get(DAMAGE_PER_SECOND)));
   }
 
   /**
