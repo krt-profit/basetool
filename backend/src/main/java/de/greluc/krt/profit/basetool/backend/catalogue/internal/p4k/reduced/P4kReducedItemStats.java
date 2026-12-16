@@ -76,6 +76,21 @@ final class P4kReducedItemStats {
   /** The field of an ammunition selection naming the ammunition. */
   private static final String AMMO_RECORD_INDEX = "ammoRecordIndex";
 
+  /** The field of a default attachment naming the weapon's container its magazine matches. */
+  private static final String DECLARED_CONTAINER = "declaredContainer";
+
+  /**
+   * The container type of a default attachment whose magazine matches the weapon's primary
+   * container, which it stands in for on a weapon that ignores its own magazine.
+   */
+  private static final String PRIMARY_CONTAINER = "primary";
+
+  /**
+   * The reasons p4kx gives for a default attachment it could not place that the game cannot mount
+   * either: a port the weapon does not declare and an entity the Build does not hold.
+   */
+  private static final Set<String> UNMOUNTABLE = Set.of("undeclaredPort", "unknownEntity");
+
   /**
    * The source types of an authored attachable effect that may hold a weapon modifier, since p4kx
    * types every other weapon modifier and item-port traversal it reads.
@@ -411,25 +426,78 @@ final class P4kReducedItemStats {
 
   /**
    * Reads the ammunition of a weapon that ignores its own magazine and fires that of the magazine
-   * attached to it: the ammunition every default attachment names, when the list is complete.
+   * attached to it: the ammunition its default attachments agree on. Where the attachments name the
+   * container they match ({@code declaredContainer}), those standing in for the primary container
+   * count alone when there are any, and every attachment p4kx could not place must be one the game
+   * cannot mount either; otherwise the list must be complete.
    *
    * @param selection the selection's value
    * @return the ammunition's record index, or {@code null} when the selection is of another reason,
-   *     its list is incomplete or empty, or an attachment names another ammunition or none
+   *     the attachments that count name no ammunition, another one each, or are listed incompletely
    */
   @Nullable
   private static Long attachedAmmunition(@NotNull JsonNode selection) {
-    if (!ATTACHMENT_MAGAZINE.equals(P4kReducedCells.text(selection.get("reason")))
-        || !Boolean.TRUE.equals(
-            P4kReducedCells.bool(selection.get("defaultAttachmentsComplete")))) {
+    if (!ATTACHMENT_MAGAZINE.equals(P4kReducedCells.text(selection.get("reason")))) {
       return null;
     }
+    List<JsonNode> attachments = P4kReducedCells.list(selection.get("defaultAttachments"));
+    boolean complete =
+        Boolean.TRUE.equals(P4kReducedCells.bool(selection.get("defaultAttachmentsComplete")));
+    boolean matched =
+        attachments.stream().anyMatch(attachment -> attachment.has(DECLARED_CONTAINER));
+    List<JsonNode> counted;
+    if (matched) {
+      if (!complete && !unplacedAreUnmountable(selection)) {
+        return null;
+      }
+      List<JsonNode> standIns =
+          attachments.stream()
+              .filter(attachment -> PRIMARY_CONTAINER.equals(declaredContainer(attachment)))
+              .toList();
+      counted = standIns.isEmpty() ? attachments : standIns;
+    } else {
+      if (!complete) {
+        return null;
+      }
+      counted = attachments;
+    }
     List<Long> named =
-        P4kReducedCells.list(selection.get("defaultAttachments")).stream()
+        counted.stream()
             .map(attachment -> P4kReducedCells.whole(attachment.get(AMMO_RECORD_INDEX)))
             .distinct()
             .toList();
     return named.size() == 1 ? named.getFirst() : null;
+  }
+
+  /**
+   * Reads the type of the container a default attachment matches.
+   *
+   * @param attachment the default attachment
+   * @return {@code primary}, {@code secondary}, {@code none}, or {@code null} when not stated
+   */
+  @Nullable
+  private static String declaredContainer(@NotNull JsonNode attachment) {
+    return P4kReducedCells.text(
+        P4kReducedCells.value(attachment.get(DECLARED_CONTAINER)).get(TYPE));
+  }
+
+  /**
+   * Whether an incomplete list of default attachments names only attachments the game cannot mount
+   * either: each unplaced one's port is not declared on the weapon or its entity does not exist in
+   * the Build.
+   *
+   * @param selection the selection's value
+   * @return {@code true} when the list names unplaced attachments and each carries a reason in
+   *     {@link #UNMOUNTABLE}; {@code false} when it names none or one of another reason only
+   */
+  private static boolean unplacedAreUnmountable(@NotNull JsonNode selection) {
+    List<JsonNode> unplaced = P4kReducedCells.list(selection.get("unplacedAttachments"));
+    return !unplaced.isEmpty()
+        && unplaced.stream()
+            .allMatch(attachment ->
+                P4kReducedCells.list(attachment.get("reasons")).stream()
+                    .map(P4kReducedCells::text)
+                    .anyMatch(UNMOUNTABLE::contains));
   }
 
   /**

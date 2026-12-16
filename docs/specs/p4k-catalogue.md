@@ -213,7 +213,11 @@ The reader joins datasets by key; of several rows for one key, the first counts.
 ammunition selections (`projections.weaponProjectileAmmoSelections`), the first primary one (`role`
 `primary`, or the type `declaredPrimary`) that names an ammunition counts, else the first that
 names one; the types `noAmmunition` and `noAdmittedOwnContainer` state that the weapon fires none.
-An attachable modifier's salvage values are read from its first `weapon` effect, also inside an
+A weapon that fires its attached magazine takes the ammunition its default attachments agree on;
+where they state the container they match, the attachments standing in for the primary container
+count alone when there are any, and an attachment p4kx could not place only for a port or an
+entity the game lacks (`undeclaredPort`, `unknownEntity`) leaves the list complete (ADR-0446,
+Amendment 4). An attachable modifier's salvage values are read from its first `weapon` effect, also inside an
 `itemPortTraversal`; an `authored` effect before it names the gap only when its `sourceType` is
 missing or may hold a weapon modifier (`ItemWeaponModifiersParams`,
 `ItemportTraversingModifiersParams`). A weapon's action
@@ -241,6 +245,11 @@ than 4,096 nodes makes the catalogue unreadable, so its PREVIEW or APPLY job fai
   its default attachments agree on while their list is complete; one whose attachments disagree,
   name no ammunition or are listed incompletely, one of another magazine route and one whose
   ammunition is missing name the gap.
+- [x] Where the default attachments state the container they match (`declaredContainer`, p4kx
+  0.5.3), those standing in for the primary container decide alone when there are any; an
+  incomplete list whose every unplaced attachment carries `undeclaredPort` or `unknownEntity`
+  counts as complete, and an unplaced attachment of another reason, or an incomplete list that
+  names none, names the gap.
 - [x] Salvage values inside an item-port traversal are read; an authored effect of another source
   names no gap.
 

@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -55,6 +56,12 @@ class P4kReducedItemStatsTest {
 
   /** The radius multiplier of the salvage modifier the modifier rows hold. */
   private static final double RADIUS = 1.5;
+
+  /** The container type of a default attachment that matches no container of its weapon. */
+  private static final String NO_CONTAINER = "{'type':'none'}";
+
+  /** The container type of a default attachment that stands in for its weapon's primary one. */
+  private static final String PRIMARY_CONTAINER = "{'type':'primary'}";
 
   /** A weapon effect holding a salvage modifier. */
   private static final String SALVAGE =
@@ -238,6 +245,106 @@ class P4kReducedItemStatsTest {
     assertThat(build().lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
   }
 
+  @Test
+  void aWeaponFiringItsAttachedMagazine_takesTheAmmunitionOfThePrimaryStandIn() {
+    weapon();
+    selection(
+        attachmentMagazine(
+            true, mount(SECONDARY_AMMO, PRIMARY_CONTAINER), mount(PRIMARY_AMMO, NO_CONTAINER)));
+
+    P4kItemStats built = build();
+
+    assertThat(built.weapon().ammo().damage().energy()).isEqualTo(SECONDARY_DAMAGE);
+    assertThat(built.lacks(P4kStatGap.WEAPON_AMMO)).isFalse();
+  }
+
+  @Test
+  void anUnplacedAttachmentTheGameCannotMount_leavesThePrimaryStandInRead() {
+    weapon();
+    selection(
+        attachmentMagazineWithUnplaced(
+            false,
+            "[{'portName':'grapple_attach','entityClassName':'tool_grapple',"
+                + "'entityClassReference':null,'reasons':['undeclaredPort','unknownEntity']},"
+                + "{'portName':null,'entityClassName':'tool_gone','entityClassReference':null,"
+                + "'reasons':['unknownEntity']}]",
+            mount(SECONDARY_AMMO, PRIMARY_CONTAINER)));
+
+    assertThat(build().weapon().ammo().damage().energy()).isEqualTo(SECONDARY_DAMAGE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "[{'portName':'grapple_attach','reasons':['ambiguousEntity']}]",
+        "[{'portName':'grapple_attach','reasons':['undeclaredPort']},"
+            + "{'portName':null,'reasons':['outsideScope']}]",
+        "[{'portName':null,'entityClassName':null,'entityClassReference':null,"
+            + "'reasons':['unreadable']}]",
+        "[]",
+        ""
+      })
+  void anUnplacedAttachmentTheGameMayMount_leavesTheAmmunitionGap(@NotNull String unplaced) {
+    weapon();
+    selection(
+        attachmentMagazineWithUnplaced(
+            false, unplaced.isEmpty() ? null : unplaced, mount(SECONDARY_AMMO, PRIMARY_CONTAINER)));
+
+    assertThat(build().lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
+  }
+
+  @Test
+  void noPlacedAttachmentBesideOnesTheGameCannotMount_leavesTheAmmunitionGap() {
+    weapon();
+    selection(
+        attachmentMagazineWithUnplaced(
+            false,
+            "[{'portName':'grapple_attach','entityClassName':'tool_grapple',"
+                + "'entityClassReference':null,'reasons':['undeclaredPort','unknownEntity']}]"));
+
+    assertThat(build().lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
+  }
+
+  @Test
+  void attachmentsWithoutAPrimaryStandIn_giveTheAmmunitionTheyAgreeOn() {
+    weapon();
+    selection(
+        attachmentMagazine(
+            true,
+            mount(SECONDARY_AMMO, NO_CONTAINER),
+            mount(SECONDARY_AMMO, "{'type':'secondary','slotIndex':0}")));
+
+    assertThat(build().weapon().ammo().damage().energy()).isEqualTo(SECONDARY_DAMAGE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{'type':'secondary','slotIndex':0}|" + NO_CONTAINER,
+        PRIMARY_CONTAINER + "|" + PRIMARY_CONTAINER,
+      })
+  void attachmentsThatDisagreeWithoutOnePrimaryStandIn_leaveTheAmmunitionGap(
+      @NotNull String containers) {
+    String[] types = containers.split("\\|", -1);
+    weapon();
+    selection(
+        attachmentMagazine(true, mount(SECONDARY_AMMO, types[0]), mount(PRIMARY_AMMO, types[1])));
+
+    assertThat(build().lacks(P4kStatGap.WEAPON_AMMO)).isTrue();
+  }
+
+  /**
+   * A default attachment with the container its magazine matches.
+   *
+   * @param ammo the record index of its ammunition
+   * @param container its {@code declaredContainer}
+   * @return the attachment
+   */
+  @NotNull
+  private static String mount(long ammo, @NotNull String container) {
+    return "{'ammoRecordIndex':" + ammo + ",'declaredContainer':" + container + "}";
+  }
+
   /**
    * An {@code otherMagazineRoute} selection whose weapon fires the magazine attached to it.
    *
@@ -247,12 +354,28 @@ class P4kReducedItemStatsTest {
    */
   @NotNull
   private static String attachmentMagazine(boolean complete, @NotNull String... attachments) {
+    return attachmentMagazineWithUnplaced(complete, null, attachments);
+  }
+
+  /**
+   * An {@code otherMagazineRoute} selection whose weapon fires the magazine attached to it, with
+   * the attachments p4kx could not place.
+   *
+   * @param complete whether the list of default attachments is complete
+   * @param unplaced its {@code unplacedAttachments} array, or {@code null} to leave it out
+   * @param attachments the default attachments
+   * @return the selection
+   */
+  @NotNull
+  private static String attachmentMagazineWithUnplaced(
+      boolean complete, @Nullable String unplaced, @NotNull String... attachments) {
     return "{'type':'otherMagazineRoute','reason':'attachmentMagazine',"
         + "'shouldIgnorePrimaryAmmoContainer':true,'linkedAmmoRecordIndex':1,"
         + "'defaultAttachments':["
         + String.join(",", attachments)
         + "],'defaultAttachmentsComplete':"
         + complete
+        + (unplaced == null ? "" : ",'unplacedAttachments':" + unplaced)
         + "}";
   }
 
