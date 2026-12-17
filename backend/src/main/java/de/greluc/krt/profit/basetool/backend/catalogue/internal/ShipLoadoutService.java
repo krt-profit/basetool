@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitVerdict;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.util.Comparator;
@@ -113,8 +114,7 @@ public class ShipLoadoutService {
   public Page<LoadoutFitDto> fittingItems(
       @NotNull UUID shipTypeId, @NotNull String path, @NotNull Pageable pageable) {
     ShipTypeLoadoutPort port =
-        LoadoutPortForest.find(ports(shipTypeId), path)
-            .orElseThrow(() -> new NotFoundException("Loadout port not found"));
+        Entities.require(LoadoutPortForest.find(ports(shipTypeId), path), "Loadout port not found");
     LoadoutFitRule rule = LoadoutFitRule.of(port);
     Map<UUID, LoadoutCandidate> candidates = new LinkedHashMap<>();
     Set<String> types = rule.takenTypes();
