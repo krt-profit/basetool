@@ -517,6 +517,11 @@ GitHub Advisory Database, not the NVD (REQ-OPS-054, ADR-0325):
   fails its `Scan (<target>)` job; outside PRs the SARIF goes to the Security
   tab under `trivy-deps-<target>`. A failed weekly scan opens the issue
   *Weekly vulnerability scan failed*.
+- **The same workflow scans every digest-pinned image of the Quadlet units**,
+  advisory, under `trivy-image-<repository>`. A change that drops an image
+  repository from the units is followed by a run of the workflow with
+  `retire_categories` naming its category, which closes the alerts it left
+  open (ADR-0460).
 - **Dependabot alerts** report a new advisory against `main` between scans.
 
 If your change introduces a finding, expect to address it before merge.

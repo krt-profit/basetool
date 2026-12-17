@@ -1765,6 +1765,23 @@ class LiveSyncWebSocketHandlerTest {
     assertThat(alice.closeStatus).isEqualTo(LiveSyncWebSocketHandler.TOKEN_EXPIRED);
   }
 
+  /**
+   * A socket already gone when its HTTP session ends is logged with the close code alone, never
+   * with the close status's reason text.
+   */
+  @Test
+  void httpSessionEnded_socketAlreadyGone_logsTheCloseCodeWithoutTheReason() throws Exception {
+    FakeSession alice = openInHttpSession(oidcUser("user-1", "Alice"), "http-1");
+    alice.failClose = true;
+    logAppender.list.clear();
+
+    handler.onHttpSessionEnded(new SessionDeletedEvent(this, new MapSession("http-1")));
+
+    assertThat(LogLines.rendered(logAppender.list))
+        .contains(String.valueOf(LiveSyncWebSocketHandler.TOKEN_EXPIRED.getCode()))
+        .doesNotContain(LiveSyncWebSocketHandler.TOKEN_EXPIRED.getReason());
+  }
+
   @Test
   void reauthorization_rejectedToken_closesTheSocketWith4401() throws Exception {
     FakeSession alice = openSubscribed(operationTopic(), oidcUser("user-1", "Alice"));
@@ -2223,6 +2240,7 @@ class LiveSyncWebSocketHandlerTest {
     final List<WebSocketMessage<?>> sent = new ArrayList<>();
     boolean open;
     boolean failSend;
+    boolean failClose;
     URI uri;
     Principal principal;
     CloseStatus closeStatus;
@@ -2318,7 +2336,10 @@ class LiveSyncWebSocketHandlerTest {
     }
 
     @Override
-    public void close(CloseStatus status) {
+    public void close(CloseStatus status) throws IOException {
+      if (failClose) {
+        throw new IOException("simulated socket already gone");
+      }
       this.closeStatus = status;
       this.open = false;
     }
