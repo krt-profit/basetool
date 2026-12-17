@@ -232,6 +232,16 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Nullable
   private List<String> requiredItemTags;
 
+  /**
+   * The container sizes in SCU the vehicle's cargo grids take, ascending, from the P4K catalogue
+   * (REQ-P4K-104); empty for a vehicle without a grid that holds containers, {@code null} when the
+   * catalogue has not stated them.
+   */
+  @JdbcTypeCode(SqlTypes.ARRAY)
+  @Column(name = "cargo_container_scu", columnDefinition = "double precision[]")
+  @Nullable
+  private List<Double> cargoContainerScu;
+
   /** Whether an insurance claim restores the ship with its loadout, from the P4K catalogue. */
   @Column(name = "insurance_restore_on_claim")
   @Nullable

@@ -36,8 +36,9 @@ import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Joins {@code ships} with {@code projections.shipBaseFacts} by GUID into the catalogue's ships;
- * each stored value keeps the origin of the cell it is read from (REQ-P4K-085).
+ * Joins {@code ships} with {@code projections.shipBaseFacts} by GUID into the catalogue's ships,
+ * with the container sizes their cargo grids take; each stored value keeps the origin of the cell
+ * it is read from (REQ-P4K-085).
  */
 final class P4kReducedShips {
 
@@ -69,8 +70,12 @@ final class P4kReducedShips {
    *
    * @param texts the text tables
    * @param cargo the cargo facts by ship GUID
+   * @param containerSizes the container sizes a ship's cargo grids take, by ship GUID
    */
-  private record Built(@NotNull P4kReducedTexts texts, @NotNull Map<String, Cargo> cargo) {}
+  private record Built(
+      @NotNull P4kReducedTexts texts,
+      @NotNull Map<String, Cargo> cargo,
+      @NotNull Function<String, P4kSourced<List<Double>>> containerSizes) {}
 
   /**
    * Takes one row.
@@ -135,6 +140,7 @@ final class P4kReducedShips {
           requiredItemTags,
           facts == null ? P4kSourced.absent() : facts.scu(),
           facts == null ? null : facts.complete(),
+          guid == null ? P4kSourced.absent() : built.containerSizes().apply(guid),
           insurance,
           P4kShipFuel.UNSTATED);
     });
@@ -144,11 +150,14 @@ final class P4kReducedShips {
    * Builds the catalogue's ships in the order of {@code ships}.
    *
    * @param texts the text tables
+   * @param containerSizes the container sizes a ship's cargo grids take, by ship GUID
    * @return the ships
    */
   @NotNull
-  List<P4kShipDto> build(@NotNull P4kReducedTexts texts) {
-    Built built = new Built(texts, cargo);
+  List<P4kShipDto> build(
+      @NotNull P4kReducedTexts texts,
+      @NotNull Function<String, P4kSourced<List<Double>>> containerSizes) {
+    Built built = new Built(texts, cargo, containerSizes);
     return ships.stream().map(ship -> ship.apply(built)).toList();
   }
 

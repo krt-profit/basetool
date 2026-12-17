@@ -37,8 +37,9 @@ import tools.jackson.databind.JsonNode;
 /**
  * Joins {@code items} with {@code definitions.items} by GUID into the catalogue's items: the item
  * row names the record and its default mounts, its attachment component the type, size, grade,
- * tags, manufacturer and texts, its physics component the mass. Each value but the default mounts
- * keeps the origin of the cell it is read from (REQ-P4K-085).
+ * tags, manufacturer, texts and, for a cargo item, the space it takes in a cargo grid, its physics
+ * component the mass. Each value but the default mounts keeps the origin of the cell it is read
+ * from (REQ-P4K-085).
  */
 final class P4kReducedItems {
 
@@ -65,7 +66,8 @@ final class P4kReducedItems {
           P4kSourced.absent(),
           P4kSourced.absent(),
           P4kSourced.absent(),
-          null);
+          null,
+          P4kSourced.absent());
 
   /** The items in catalogue order. */
   private final List<Item> items = new ArrayList<>();
@@ -105,6 +107,7 @@ final class P4kReducedItems {
    * @param descriptionId the text id of the description
    * @param mass the physics mass
    * @param tags the attachment's tags, or {@code null} when it does not state them
+   * @param occupancy the space a cargo item takes in a cargo grid, absent for any other item
    */
   private record Definition(
       @NotNull P4kSourced<String> type,
@@ -115,7 +118,8 @@ final class P4kReducedItems {
       @NotNull P4kSourced<String> nameId,
       @NotNull P4kSourced<String> descriptionId,
       @NotNull P4kSourced<Double> mass,
-      @Nullable P4kItemTags tags) {}
+      @Nullable P4kItemTags tags,
+      @NotNull P4kSourced<P4kCargoShape> occupancy) {}
 
   /**
    * Takes one row.
@@ -213,7 +217,61 @@ final class P4kReducedItems {
         P4kReducedCells.sourcedNumber(P4kReducedCells.child(physics, "mass")),
         tags(
             P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "tags")),
-            P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "requiredTags"))));
+            P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "requiredTags"))),
+        occupancy(attachment));
+  }
+
+  /**
+   * Collects the space the cargo items take in a cargo grid, each distinct shape once
+   * (REQ-P4K-104).
+   *
+   * @return the shapes, each with {@link P4kValueOrigin#UNENCRYPTED} when one definition states it
+   *     in readable cells, else {@link P4kValueOrigin#ENCRYPTED}
+   */
+  @NotNull
+  Map<P4kCargoShape, P4kValueOrigin> cargoShapes() {
+    Map<P4kCargoShape, P4kValueOrigin> shapes = new HashMap<>();
+    for (Definition definition : definitions.values()) {
+      P4kCargoShape shape = definition.occupancy().value();
+      if (shape != null) {
+        shapes.merge(shape, definition.occupancy().origin(), P4kReducedItems::readable);
+      }
+    }
+    return shapes;
+  }
+
+  /**
+   * Picks the more open of two statements of one shape.
+   *
+   * @param stored the origin of the statements read so far
+   * @param next the origin of the next statement
+   * @return {@link P4kValueOrigin#UNENCRYPTED} when either is
+   */
+  @NotNull
+  private static P4kValueOrigin readable(
+      @NotNull P4kValueOrigin stored, @NotNull P4kValueOrigin next) {
+    return stored == P4kValueOrigin.UNENCRYPTED ? stored : next;
+  }
+
+  /**
+   * Reads the space a cargo item takes in a cargo grid from its attachment.
+   *
+   * @param attachment the attachment component's cell, or {@code null}
+   * @return the shape with the stricter origin of the volume and dimension cells; the absent value
+   *     when the attachment states no positive volume with readable dimensions
+   */
+  @NotNull
+  private static P4kSourced<P4kCargoShape> occupancy(@Nullable JsonNode attachment) {
+    JsonNode volume = P4kReducedCells.child(attachment, "inventoryOccupancyVolume");
+    JsonNode dimensions = P4kReducedCells.child(attachment, "inventoryOccupancyDimensions");
+    Double scu = P4kReducedCargoUnits.scu(volume);
+    P4kCargoBox box = P4kCargoBox.read(dimensions);
+    if (scu == null || scu <= 0 || box == null) {
+      return P4kSourced.absent();
+    }
+    return new P4kSourced<>(
+        new P4kCargoShape(scu, box),
+        P4kReducedCells.strictest(volume).and(P4kReducedCells.strictest(dimensions)));
   }
 
   /**

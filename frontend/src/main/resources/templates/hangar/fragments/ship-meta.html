@@ -32,6 +32,10 @@
               th:text="#{catalogue.ship.fuelHydrogen(${facts.fuelHydrogenScu})}">Hydrogen</span>
         <span th:if="${facts.fuelQuantumScu != null}" class="chip chip--data" data-testid="hangar-fuel-quantum"
               th:text="#{catalogue.ship.fuelQuantum(${facts.fuelQuantumScu})}">Quantum fuel</span>
+        <span th:if="${facts.cargoContainerScu != null and !facts.cargoContainerScu.isEmpty()}"
+              class="chip chip--data" data-testid="hangar-cargo-containers"
+              th:with="sizes=${facts.cargoContainerScu},smallest=${sizes[0]},largest=${sizes[sizes.size() - 1]}"
+              th:text="${sizes.size() == 1} ? #{catalogue.ship.container(${smallest})} : #{catalogue.ship.containers(${smallest}, ${largest})}">Containers</span>
         <span th:if="${facts.gameVersion != null}" class="cell-sub"
               th:text="#{catalogue.source.version(${facts.gameVersion})}">Source version</span>
     </span>

@@ -102,6 +102,13 @@ public record P4kCatalogue(
   public static final String ITEM_LOADOUTS = "itemLoadouts";
 
   /**
+   * The completeness key of the ships' container sizes ({@link P4kShipDto#cargoContainerScu()}):
+   * complete when the catalogue lists every cargo grid, every facility mount and every item
+   * definition, so a ship's sizes are every size its grids take (REQ-P4K-104).
+   */
+  public static final String CARGO_CONTAINERS = "cargoContainers";
+
+  /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
    * the reduced catalogue states.
    */

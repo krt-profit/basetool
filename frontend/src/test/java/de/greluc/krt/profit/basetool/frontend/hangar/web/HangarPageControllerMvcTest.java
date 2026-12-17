@@ -34,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ManufacturerDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipCatalogueFacts;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
 import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
@@ -64,17 +65,63 @@ class HangarPageControllerMvcTest {
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
   void shipCatalogueFacts_showNormalizedCapacitiesAndSourceBuild() throws Exception {
+    String html =
+        hangarWith(
+            new ShipCatalogueFacts(
+                0.71, 12.0, 2, 1000.0, 500.0, 7.8, 4.6, List.of(1.0, 2.0, 32.0), "4.10.2-LIVE"),
+            "en");
+
+    assertThat(html)
+        .contains(
+            "hangar-catalogue-facts",
+            "Inventory: 0.71 SCU",
+            "Ore capacity: 12 SCU",
+            "Medical: T2",
+            "Hull: 1,000",
+            "Shields: 500",
+            "Hydrogen: 7.8 SCU",
+            "Quantum fuel: 4.6 SCU",
+            "Containers: 1–32 SCU",
+            "4.10.2-LIVE");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aShipWhoseGridsTakeOneContainerSize_namesThatSize() throws Exception {
+    String html =
+        hangarWith(
+            new ShipCatalogueFacts(null, null, null, null, null, null, null, List.of(32.0), null),
+            "de");
+
+    assertThat(html).contains("hangar-cargo-containers", "Container: 32 SCU");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void aShipWithoutContainerGrids_orWithUnknownSizes_showsNoContainerChip() throws Exception {
+    assertThat(
+            hangarWith(
+                new ShipCatalogueFacts(null, null, null, null, null, null, null, List.of(), null),
+                "en"))
+        .doesNotContain("hangar-cargo-containers");
+    assertThat(
+            hangarWith(
+                new ShipCatalogueFacts(null, null, null, null, null, null, null, null, null), "en"))
+        .doesNotContain("hangar-cargo-containers");
+  }
+
+  /**
+   * Renders the hangar with one ship of a type with the given catalogue facts.
+   *
+   * @param facts the type's catalogue facts
+   * @param lang the page language
+   * @return the page's HTML
+   * @throws Exception when the request fails
+   */
+  private String hangarWith(ShipCatalogueFacts facts, String lang) throws Exception {
     ShipTypeDto type =
         new ShipTypeDto(
-            UUID.randomUUID(),
-            "Avenger Stalker",
-            null,
-            null,
-            BigDecimal.ZERO,
-            false,
-            new de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipCatalogueFacts(
-                0.71, 12.0, 2, 1000.0, 500.0, 7.8, 4.6, "4.10.2-LIVE"),
-            false);
+            UUID.randomUUID(), "Avenger Stalker", null, null, BigDecimal.ZERO, false, facts, false);
     ShipDto ship =
         new ShipDto(
             UUID.randomUUID(),
@@ -94,25 +141,12 @@ class HangarPageControllerMvcTest {
     when(backendApiClient.get(eq("/api/v1/hangar/my-ships?page=0&size=50"), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(ship), 0, 50, 1, 1, List.of()));
 
-    String html =
-        mockMvc
-            .perform(get("/hangar").param("lang", "en"))
-            .andExpect(status().isOk())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-
-    assertThat(html)
-        .contains(
-            "hangar-catalogue-facts",
-            "Inventory: 0.71 SCU",
-            "Ore capacity: 12 SCU",
-            "Medical: T2",
-            "Hull: 1,000",
-            "Shields: 500",
-            "Hydrogen: 7.8 SCU",
-            "Quantum fuel: 4.6 SCU",
-            "4.10.2-LIVE");
+    return mockMvc
+        .perform(get("/hangar").param("lang", lang))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getResponse()
+        .getContentAsString();
   }
 
   @Test

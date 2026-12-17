@@ -57,6 +57,9 @@ import org.jetbrains.annotations.Nullable;
  *     true}
  * @param cargoComplete whether the catalogue states the cargo total complete ({@code
  *     cargo.scuComplete}), or {@code null} when it does not say
+ * @param cargoContainerScu the container sizes in SCU the ship's cargo grids take, ascending; empty
+ *     for a ship without a grid that holds containers, absent when the catalogue cannot tell
+ *     (REQ-P4K-104)
  * @param insurance the insurance facts, or {@code null}
  * @param fuel the fuel capacity the import derives from the default loadout, {@link
  *     P4kShipFuel#UNSTATED} until it does
@@ -82,6 +85,7 @@ public record P4kShipDto(
     @NotNull P4kSourced<List<String>> requiredItemTags,
     @NotNull P4kSourced<Double> cargoScu,
     @Nullable Boolean cargoComplete,
+    @NotNull P4kSourced<List<Double>> cargoContainerScu,
     @Nullable P4kShipInsurance insurance,
     @With @NotNull P4kShipFuel fuel)
     implements P4kRecord {}

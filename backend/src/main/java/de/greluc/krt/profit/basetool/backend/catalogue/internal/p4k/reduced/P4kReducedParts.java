@@ -19,11 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -48,6 +50,7 @@ final class P4kReducedParts {
   private final P4kReducedItems items = new P4kReducedItems();
   private final P4kReducedItemStats stats = new P4kReducedItemStats();
   private final P4kReducedFuelTanks fuelTanks = new P4kReducedFuelTanks();
+  private final P4kReducedCargoGrids cargoGrids = new P4kReducedCargoGrids();
   private final P4kReducedShips ships = new P4kReducedShips();
   private final P4kReducedResources resources = new P4kReducedResources();
   private final P4kReducedStarmap starmap = new P4kReducedStarmap();
@@ -116,6 +119,8 @@ final class P4kReducedParts {
       stats.accept(path, row);
     } else if (P4kReducedFuelTanks.CONTAINERS.equals(path)) {
       fuelTanks.accept(row);
+    } else if (P4kReducedCargoGrids.PATHS.contains(path)) {
+      cargoGrids.accept(path, row);
     } else if (P4kReducedShips.PATHS.contains(path)) {
       ships.accept(path, row);
     } else if (P4kReducedResources.PATHS.contains(path)) {
@@ -152,12 +157,14 @@ final class P4kReducedParts {
   @NotNull
   P4kCatalogue build(@NotNull P4kCatalogueHead head) {
     P4kShipStorePledges shipStorePledges = pledges.build();
+    Map<P4kCargoShape, P4kValueOrigin> cargoShapes = items.cargoShapes();
+    boolean cargoComplete = head.isComplete(P4kCatalogue.CARGO_CONTAINERS);
     return new P4kCatalogue(
         head.withCompleteness(
             P4kKind.SHIP_PLEDGE, shipStorePledges.isComplete(head.exportComplete())),
         listings.manufacturers(texts),
         items.build(texts, stats, fuelTanks),
-        ships.build(texts),
+        ships.build(texts, guid -> cargoGrids.containerSizes(guid, cargoShapes, cargoComplete)),
         resources.commodities(texts),
         blueprints.blueprints(texts),
         starmap.build(texts, storage),
@@ -184,6 +191,7 @@ final class P4kReducedParts {
     held.addAll(P4kReducedItems.PATHS);
     held.addAll(P4kReducedItemStats.PATHS);
     held.add(P4kReducedFuelTanks.CONTAINERS);
+    held.addAll(P4kReducedCargoGrids.PATHS);
     held.addAll(P4kReducedShips.PATHS);
     held.addAll(P4kReducedPledges.PATHS);
     held.addAll(P4kReducedResources.PATHS);

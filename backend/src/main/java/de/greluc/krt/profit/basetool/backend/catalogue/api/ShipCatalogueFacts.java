@@ -19,12 +19,24 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.util.List;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * Normalized vehicle capacities and durability with the Wiki's source build; the fuel capacity
- * comes from the P4K import (REQ-P4K-031).
+ * (REQ-P4K-031) and the container sizes (REQ-P4K-104) come from the P4K import.
+ *
+ * @param inventoryScu internal inventory capacity in SCU
+ * @param oreCapacityScu raw ore capacity in SCU
+ * @param medicalTier medical facility tier
+ * @param hullHealth hull durability
+ * @param shieldHealth total shield health
+ * @param fuelHydrogenScu hydrogen fuel capacity of the default loadout in SCU
+ * @param fuelQuantumScu quantum fuel capacity of the default loadout in SCU
+ * @param cargoContainerScu the container sizes in SCU the cargo grids take, ascending; empty for a
+ *     vehicle without a grid that holds containers, {@code null} when unknown
+ * @param gameVersion the Wiki's source build
  */
 public record ShipCatalogueFacts(
     @Nullable Double inventoryScu,
@@ -34,7 +46,25 @@ public record ShipCatalogueFacts(
     @Nullable Double shieldHealth,
     @Nullable Double fuelHydrogenScu,
     @Nullable Double fuelQuantumScu,
+    @Nullable List<Double> cargoContainerScu,
     @Nullable String gameVersion) {
+
+  /**
+   * Copies the container sizes.
+   *
+   * @param inventoryScu internal inventory capacity in SCU
+   * @param oreCapacityScu raw ore capacity in SCU
+   * @param medicalTier medical facility tier
+   * @param hullHealth hull durability
+   * @param shieldHealth total shield health
+   * @param fuelHydrogenScu hydrogen fuel capacity of the default loadout in SCU
+   * @param fuelQuantumScu quantum fuel capacity of the default loadout in SCU
+   * @param cargoContainerScu the container sizes in SCU, or {@code null} when unknown
+   * @param gameVersion the Wiki's source build
+   */
+  public ShipCatalogueFacts {
+    cargoContainerScu = cargoContainerScu == null ? null : List.copyOf(cargoContainerScu);
+  }
 
   /**
    * Projects only scalar catalogue fields without loading a relationship.
@@ -51,6 +81,7 @@ public record ShipCatalogueFacts(
         ship.getShieldHp(),
         ship.getFuelHydrogen(),
         ship.getFuelQuantum(),
+        ship.getCargoContainerScu(),
         ship.getScwikiGameVersionSeen());
   }
 }
