@@ -510,6 +510,7 @@ class ArchitectureTest {
           NotificationRetentionProperties.class,
           de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock.class,
           de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest.class,
+          de.greluc.krt.profit.basetool.backend.kernel.ListPages.class,
           OrgUnitContextualAuthority.class,
           OrgUnitLabels.class,
           Permissions.class,
@@ -1406,7 +1407,7 @@ class ArchitectureTest {
 
   @Test
   void leafHelpersMustStayDependencyLeaves() {
-    assertClassFloor("leafHelpersMustStayDependencyLeaves", LEAF_HELPERS, 135);
+    assertClassFloor("leafHelpersMustStayDependencyLeaves", LEAF_HELPERS, 136);
     leafHelpersMustStayDependencyLeavesRule(
             LEAF_HELPERS, LEAF_HELPERS.or(MODEL_CODE).or(REPOSITORY_CODE), ROOT_PACKAGE)
         .check(CLASSES);

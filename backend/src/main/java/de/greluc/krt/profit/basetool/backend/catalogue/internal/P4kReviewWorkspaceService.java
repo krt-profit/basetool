@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import java.time.Instant;
@@ -45,7 +46,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -91,7 +91,7 @@ public class P4kReviewWorkspaceService {
             .filter(group -> readiness == null || group.readiness() == readiness)
             .sorted(Comparator.comparing(P4kReviewGroupDto::readiness))
             .toList();
-    return page(summaries, pageable);
+    return ListPages.page(summaries, pageable);
   }
 
   private Map<UUID, P4kReviewReadiness> summarize(List<P4kReviewCaseSource> open) {
@@ -114,7 +114,7 @@ public class P4kReviewWorkspaceService {
    * @return the group's case snapshots
    */
   public Page<P4kReviewCaseDto> groupMembers(@NotNull UUID groupId, @NotNull Pageable pageable) {
-    return page(
+    return ListPages.page(
         findGroup(groupId).map(P4kReviewWorkspaceGroups.Group::members).orElseGet(List::of),
         pageable);
   }
@@ -328,11 +328,5 @@ public class P4kReviewWorkspaceService {
             .filter(review -> reason == null || review.getReason() == reason)
             .toList();
     return reviewService.workspaceCases(open);
-  }
-
-  private static <T> Page<T> page(List<T> values, Pageable pageable) {
-    int start = (int) Math.min(pageable.getOffset(), values.size());
-    int end = start + Math.min(pageable.getPageSize(), values.size() - start);
-    return new PageImpl<>(values.subList(start, end), pageable, values.size());
   }
 }

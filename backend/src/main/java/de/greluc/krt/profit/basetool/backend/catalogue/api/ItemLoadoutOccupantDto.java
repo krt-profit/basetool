@@ -24,7 +24,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The item a loadout port of an item holds from the factory (REQ-P4K-101).
+ * The item a loadout port of an item or of a ship type holds from the factory (REQ-P4K-101,
+ * REQ-P4K-103).
  *
  * @param gameUuid the item's GUID in the game files
  * @param itemId the catalogue item, or {@code null} when the catalogue has none with that GUID

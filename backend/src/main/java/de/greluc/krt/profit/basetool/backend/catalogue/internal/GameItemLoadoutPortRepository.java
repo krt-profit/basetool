@@ -49,33 +49,6 @@ public interface GameItemLoadoutPortRepository extends JpaRepository<GameItemLoa
   List<UUID> findOwnerItemIds();
 
   /**
-   * Reads the names of the catalogue items some ports hold.
-   *
-   * @param itemIds the items; never empty
-   * @return one entry per item found
-   */
-  @Query("SELECT g.id AS id, g.name AS name FROM GameItem g WHERE g.id IN :itemIds")
-  List<ItemName> findItemNames(@Param("itemIds") Collection<UUID> itemIds);
-
-  /** The name of a catalogue item as {@link #findItemNames} reads it. */
-  interface ItemName {
-
-    /**
-     * Returns the item.
-     *
-     * @return the item's id
-     */
-    UUID getId();
-
-    /**
-     * Returns the item's name.
-     *
-     * @return the name
-     */
-    String getName();
-  }
-
-  /**
    * Deletes the whole port trees of some items; a bulk delete, so it runs before their new trees
    * are inserted.
    *

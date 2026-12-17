@@ -276,6 +276,9 @@ REQ-INV-029). `P4kFuelCapacityReconciler` stores each fuel tank's capacity
 over the tanks of its default loadout before the ships are reconciled (REQ-P4K-031).
 `P4kItemTagReconciler` stores the tags of each item's attachment (`GameItemTags`), and the loadout
 ports keep the tags they offer beside those they require (REQ-P4K-102).
+`LoadoutFitRule` judges a catalogue item against a ship's loadout port by type, size and tags, and
+`ShipLoadoutService` serves a ship type's ports by path and the items each port takes, for the
+hangar loadouts (REQ-P4K-103, ADR-0458).
 `P4kReputationReconciler` imports the game's reputation standings, scopes, contexts
 and faction reputations (`ReputationStanding`, `ReputationScope`, `ReputationContext`,
 `FactionReputation`), each kind through `P4kGuidRows`, which matches by GUID and resolves the links

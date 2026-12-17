@@ -1542,3 +1542,7 @@ authoritative.
 `ADMIN`, `LOGISTICIAN` and `KRT_MEMBER`, matching the full game-item catalogue audience.
 Material details and ship summaries retain their existing access gates and add read-only
 source facts. These reads grant no editing permission and expose no third-party exchange surface.
+
+`GET /api/v1/ship-types/{id}/loadout` and its `/fitting-items` read serve a ship type's default
+loadout ports and the items each port takes by the fit rule (REQ-P4K-103) to the same audience:
+`ADMIN`, `LOGISTICIAN` and `KRT_MEMBER`. They are read-only.

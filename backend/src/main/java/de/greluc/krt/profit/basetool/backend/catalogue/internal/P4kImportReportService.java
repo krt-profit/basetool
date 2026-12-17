@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
+import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.time.Duration;
 import java.util.List;
@@ -30,7 +31,6 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -122,8 +122,6 @@ public class P4kImportReportService {
     }
     List<P4kImportChangeDto> rows =
         report.stream().filter(row -> row.matches(kind, changeType)).toList();
-    int from = (int) Math.min(pageable.getOffset(), rows.size());
-    int to = Math.min(from + pageable.getPageSize(), rows.size());
-    return new PageImpl<>(rows.subList(from, to), pageable, rows.size());
+    return ListPages.page(rows, pageable);
   }
 }
