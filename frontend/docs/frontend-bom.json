@@ -1,10 +1,10 @@
 {
   "bomFormat" : "CycloneDX",
   "specVersion" : "1.6",
-  "serialNumber" : "urn:uuid:b58e4235-356f-44b9-b296-13e7cc1ee379",
+  "serialNumber" : "urn:uuid:ed6dc0eb-edac-4f04-8a0a-78a95467d8be",
   "version" : 1,
   "metadata" : {
-    "timestamp" : "2026-12-10T12:43:00Z",
+    "timestamp" : "2026-12-17T20:14:25Z",
     "tools" : {
       "components" : [
         {
@@ -17,16 +17,16 @@
     },
     "component" : {
       "type" : "application",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.29.1?project_path=%3Afrontend",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.30.0?project_path=%3Afrontend",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "frontend",
-      "version" : "1.29.1",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.29.1?project_path=%3Afrontend",
+      "version" : "1.30.0",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.30.0?project_path=%3Afrontend",
       "modified" : false,
       "externalReferences" : [
         {
           "type" : "build-system",
-          "url" : "https://github.com/krt-profit/basetool/actions/runs/48547979134"
+          "url" : "https://github.com/krt-profit/basetool/actions/runs/50147198291"
         },
         {
           "type" : "vcs",
@@ -1027,11 +1027,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.30.0?project_path=%3Alogging-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "logging-support",
-      "version" : "1.29.1",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
+      "version" : "1.30.0",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.30.0?project_path=%3Alogging-support",
       "modified" : false,
       "properties" : [
         {
@@ -1042,11 +1042,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.30.0?project_path=%3Atechnical-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "technical-support",
-      "version" : "1.29.1",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
+      "version" : "1.30.0",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.30.0?project_path=%3Atechnical-support",
       "modified" : false,
       "properties" : [
         {
@@ -1057,11 +1057,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.30.0?project_path=%3Atls-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "tls-support",
-      "version" : "1.29.1",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
+      "version" : "1.30.0",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.30.0?project_path=%3Atls-support",
       "modified" : false,
       "properties" : [
         {
@@ -12328,43 +12328,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar",
+      "bom-ref" : "pkg:maven/tools.jackson.core/jackson-core@3.3.1?type=jar",
       "group" : "tools.jackson.core",
       "name" : "jackson-core",
-      "version" : "3.3.0",
+      "version" : "3.3.1",
       "description" : "Core Jackson processing abstractions (aka Streaming API), implementation for JSON",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "53850566791686fc3c6c5b1e6476b812"
+          "content" : "1dda3900fafde4f7fc654a8e2304982e"
         },
         {
           "alg" : "SHA-1",
-          "content" : "f5be074915f20d6ba1f25a7cc1ce9d24595720f4"
+          "content" : "c61f4bc21f2b9bf130ab2b48a6f8747ddc2d0985"
         },
         {
           "alg" : "SHA-256",
-          "content" : "1496eda4c353276416bd4f672fb3f98be95fb4c86707e8ffcebe04425d63aa63"
+          "content" : "8a5fb3771f8ead7123bde52b5cf8d704e2e528547f0a67a1cf12b459971226eb"
         },
         {
           "alg" : "SHA-512",
-          "content" : "a11be3ca10043c9470381bd5800c11d21fd6c90942f2ebf27c128088bd3e4d4546bec51c3c6e67c1a4805dccccf20b0d18daf3381266ce7ebc18889821caed9d"
+          "content" : "345209bcb6d57d0ac1c92278e354013ce7c943bbfa08d8989636648265489a96d05d432a563c70db8aad1df83b581e9126f11348a6273c1f5925b7898ce30e6c"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "0e5e80bb52176dd9f33052ae69c00e740b8bb3063dbfeeddb85503c667ea86c9"
+          "content" : "487667f2c2caf4dcc2050c15a8cb823053748fbd3bf7bccc3a043e2743de0752"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "551d93f34ecb29f504b368e132a9dfb49ead4be5a94e2ba45c49dd25dca7060703a831a57c78b259875156df47e850cb064f27a067b95728a6387196e814ab7e"
+          "content" : "1e6a440c5f2d5b5c2b3b29a73575f9bc4d3770cf7d54cb501b0b0fddbab77ca5b75bc72f4cc18e608017c8581b727ede40d0bbc37a66ce8c86174ddc348d8889"
         },
         {
           "alg" : "SHA-384",
-          "content" : "36b58a7988f4aa64f66ebf88bbe209b34c882d9bdef26b9f9ba6db646c1597556921e10c7ad0591a2ddfc21a09ec63d2"
+          "content" : "4a9bb58c8cf47383c594914e9de970e54c49a735cdf10a038248b32fba76a509f5e06529a7f983f7ce3163d2106d2e5d"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "4f4a3d1b667e0855ce6a627451903b3b5f24b6cecb232aa15069afa2becb28ba9ccba770f27b8638bc07b9a89fdd591e"
+          "content" : "63bf66d8a6b087505efe1cb4efbc78247e56c00db0c9f3ac656f89d13973cc7a5a06d142582e2e3130d72ae9fd608108"
         }
       ],
       "licenses" : [
@@ -12374,7 +12374,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar",
+      "purl" : "pkg:maven/tools.jackson.core/jackson-core@3.3.1?type=jar",
       "modified" : false,
       "externalReferences" : [
         {
@@ -12391,43 +12391,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar",
+      "bom-ref" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar",
       "group" : "tools.jackson.core",
       "name" : "jackson-databind",
-      "version" : "3.3.0",
+      "version" : "3.3.1",
       "description" : "General data-binding functionality for Jackson: works on core streaming API",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "bb4fc49acb822827f3ded051f7f1e6da"
+          "content" : "c483bd3b057eff6d44d477c126290f54"
         },
         {
           "alg" : "SHA-1",
-          "content" : "03adf043af5f653a88e92473895771e0d701d982"
+          "content" : "d92d239c3527d84c574981aa88af47b67203a660"
         },
         {
           "alg" : "SHA-256",
-          "content" : "856b7348bd08efe5791cf617cc3bed21f5f4a02569507c61e946666d13c33ba4"
+          "content" : "da2c7a89502cec02cbfaa725a27ea7fe7b3668f01040f1fd8be0de739b7994a0"
         },
         {
           "alg" : "SHA-512",
-          "content" : "212b06338a352fd11cc226aff03cb9fc2fc131c1652343d7089af7db7432258c4242221858d28a8ac661026b148d31367ed858f14e19f85daf07eb9b41d78609"
+          "content" : "145b9e419c5e7a6607580b2c507763c67a109b65b46538ccd10d846070d8f4ebf9bea2ef1b1814211d4e9b88669a65fd5820d6f421675bff37acc72d3e7963fe"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "8556b7d4146197ad850b987abd688c3bfbffab813adee8f6fd656950ec25a589"
+          "content" : "dee1b021f7d6113eb320860cf159172d0f149769c67e7a02e0df4b348f62ff45"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "0bdac4872de74802afb7209340dde3579b984cfa7113ab591837ae9d94fad8b8f915a6cbc97fada1ec9f1adda8dc52f2534eb149c8db8064e8eec1323ccf6413"
+          "content" : "99c21a62647dff1deb7ac97cc916a76caaefb80d4a86973dd89adf49b05168aa51c0c39c46350c901eae556cc362f23a0433792100143df6561f52a1991cb639"
         },
         {
           "alg" : "SHA-384",
-          "content" : "f44b20547faa17f499508fc8bae97baa18c726c6d677cb1632d35edd33b473a7dd7ea6aae404d96f650d0d1694a8aefc"
+          "content" : "fffb802b58222dcf618a58cde817a085ba178c3e43d51162a9187adfcb66fa36fcca888478fd194bfda0afbb8bdd14d8"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "b4b6ee6f9940bd8ee238a63d29f5c7c25269a464dcd3c85ef7919c5e651d3b5593dc02ee6fc3217672ffc9f97c0e6390"
+          "content" : "3e2d912f9ff46b3bf097e20d9cfc3207a85189c965a22cbfe4522e393f1278a3bd0d905de23998a4675d1d53ec5b99e5"
         }
       ],
       "licenses" : [
@@ -12437,7 +12437,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar",
+      "purl" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar",
       "modified" : false,
       "externalReferences" : [
         {
@@ -12454,43 +12454,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar",
+      "bom-ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.1?type=jar",
       "group" : "tools.jackson.dataformat",
       "name" : "jackson-dataformat-cbor",
-      "version" : "3.3.0",
+      "version" : "3.3.1",
       "description" : "Support for reading and writing Concise Binary Object Representation ([CBOR](https://www.rfc-editor.org/info/rfc7049) encoded data using Jackson abstractions (streaming API, data binding, tree model)",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "68a7135dfa8521bf0f43b2c58a8c8978"
+          "content" : "d90300908b610c80d18e6fd128447fc8"
         },
         {
           "alg" : "SHA-1",
-          "content" : "2efde6c184e19a944e59d46311accf65987affff"
+          "content" : "f73baee201a29937a0d6fa8daf4862f99faa7e3a"
         },
         {
           "alg" : "SHA-256",
-          "content" : "148040821b940de6824fff34ee2637334370f5c977c1db58c750bd40a05e0ac1"
+          "content" : "29b5083d9f7f4e9ffeb14b2105bd4b64f6b056102133a1b1a293ed98b2d64c97"
         },
         {
           "alg" : "SHA-512",
-          "content" : "ecaf347a26d4ed1d025d5d8073b39013c1217ff20ae205e4e50dd360521187f39897497de17ff7482d3c792f16737466ee508b79d2d20c4e630168b7a095ebab"
+          "content" : "7d09935b0360aa8095f9bce67538e5595537fe7b6709865de69d371e0f72db7bc535fec0c6407949a649eda5efe254a8a25ce9c417290ee7a090f1ddfec5fb7b"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "091a5f49db99b7e57268bdc3f425de847c3805ca9f589eca5307e2dabee58bc1"
+          "content" : "2547ae835e8d9fd870f0077c9c49d54d523ea8474b1b5e34dfcb4fe9395c6a4c"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "e5b74fc725096691a7639948f07a3c6b9f1b1041105a3c75356f09ca7411073dd4e3e7885795c8b22066a6f724f9015282082a7ec738efd614926f1b1d4b32b0"
+          "content" : "ab15aa4fd8c7c4f3260ffbeafbc675b41a5a5ddad971c873f59f55b5cf76607a08b0f121a0ee6f8bd2ca736cf4248d4b6e043022f1f3cd2b5176f4551aa86f8e"
         },
         {
           "alg" : "SHA-384",
-          "content" : "92d0d260397a089f5253a29cc7766d5325658faf6acb73175e4334c027593af47ab8cef352e6064adda1acfec1179cb6"
+          "content" : "b7fd2e512ec525e9b64ecfb0de429aa6423453224b2f103588ded9e9a4b270a44a3d72386a409862ec2518350ad2c132"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "df8bd6117399c4ba97360e222404afeab0f1722ebb9b0386b9db0be0bbbd248913e2511aab94d891668903b6dc1f2cdc"
+          "content" : "cf9f15139e783fb31f9144970c319ff699403b2bf135bd36c86e5dbc346245da3f0b0d2eb2f424018fc89a4bbb655fc3"
         }
       ],
       "licenses" : [
@@ -12500,7 +12500,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar",
+      "purl" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.1?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -12511,11 +12511,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom",
+      "bom-ref" : "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom",
       "publisher" : "FasterXML",
       "group" : "tools.jackson",
       "name" : "jackson-bom",
-      "version" : "3.3.0",
+      "version" : "3.3.1",
       "description" : "Bill of Materials pom for getting full, complete set of compatible versions of Jackson 3.x components maintained by FasterXML.com",
       "licenses" : [
         {
@@ -12524,7 +12524,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom",
+      "purl" : "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom",
       "modified" : false,
       "externalReferences" : [
         {
@@ -12635,12 +12635,12 @@
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.29.1?project_path=%3Afrontend",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/frontend@1.30.0?project_path=%3Afrontend",
       "dependsOn" : [
         "pkg:maven/com.github.ben-manes.caffeine/caffeine@3.3.1?type=jar",
-        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
-        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
-        "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.30.0?project_path=%3Alogging-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.30.0?project_path=%3Atechnical-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.30.0?project_path=%3Atls-support",
         "pkg:maven/io.github.resilience4j/resilience4j-reactor@2.4.0?type=jar",
         "pkg:maven/io.github.resilience4j/resilience4j-spring-boot3@2.4.0?type=jar",
         "pkg:maven/io.micrometer/context-propagation@1.2.1?type=jar",
@@ -12660,25 +12660,25 @@
         "pkg:maven/org.springframework.boot/spring-boot-starter-websocket@4.2.0?type=jar",
         "pkg:maven/org.springframework.session/spring-session-data-redis@4.2.0?type=jar",
         "pkg:maven/org.thymeleaf.extras/thymeleaf-extras-springsecurity6@3.1.7.RELEASE?type=jar",
-        "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar"
+        "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.1?type=jar"
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.30.0?project_path=%3Alogging-support",
       "dependsOn" : [
         "pkg:maven/ch.qos.logback/logback-classic@1.6.6?type=jar",
         "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
-        "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar"
+        "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar"
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.30.0?project_path=%3Atechnical-support",
       "dependsOn" : [
         "pkg:maven/io.micrometer/micrometer-observation@1.18.0?type=jar"
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.30.0?project_path=%3Atls-support",
       "dependsOn" : [ ]
     },
     {
@@ -13244,7 +13244,7 @@
     {
       "ref" : "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
       "dependsOn" : [
-        "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar"
+        "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar"
       ]
     },
     {
@@ -13409,7 +13409,7 @@
       "ref" : "pkg:maven/org.springframework.boot/spring-boot-jackson@4.2.0?type=jar",
       "dependsOn" : [
         "pkg:maven/org.springframework.boot/spring-boot@4.2.0?type=jar",
-        "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar"
+        "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar"
       ]
     },
     {
@@ -13986,29 +13986,29 @@
       ]
     },
     {
-      "ref" : "pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar",
+      "ref" : "pkg:maven/tools.jackson.core/jackson-core@3.3.1?type=jar",
       "dependsOn" : [
-        "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom"
+        "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom"
       ]
     },
     {
-      "ref" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar",
+      "ref" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar",
       "dependsOn" : [
         "pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar",
-        "pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar",
-        "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom"
+        "pkg:maven/tools.jackson.core/jackson-core@3.3.1?type=jar",
+        "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom"
       ]
     },
     {
-      "ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar",
+      "ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.1?type=jar",
       "dependsOn" : [
-        "pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar",
-        "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar",
-        "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom"
+        "pkg:maven/tools.jackson.core/jackson-core@3.3.1?type=jar",
+        "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar",
+        "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom"
       ]
     },
     {
-      "ref" : "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom",
+      "ref" : "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom",
       "dependsOn" : [ ]
     }
   ]
