@@ -52,3 +52,23 @@ loadout ports, ships' and items', 6,748 resolve and 106,261 do not.
   only changed ones.
 - Until p4kx publishes the port texts, most port names on the page are technical names.
 - Racks rarely name their missiles in the game files; their ports show as empty from the factory.
+
+## Amendment 1 (2026-12-17) — the port texts arrive, and ship ports are named too
+
+p4kx 0.5.3 publishes the text of every loadout port's `displayNameKey`, of ship and item roots at
+every depth, in `texts.gameTexts` (p4kx-org/p4kx#1221); English and German are published each where
+the game has them, so a German text may be missing. The key lookup of decision 2 needs no change:
+with such a catalogue it resolves nearly every port name, and the item page shows the technical
+name only where the game has no text.
+
+- **Ship ports store their display names as well**, in `display_name_en` and `display_name_de` of
+  `ship_type_loadout_port` (`V513`). The columns move into `LoadoutPortColumns`, and `LoadoutTrees`
+  resolves them for both kinds, so the item pass no longer adds anything of its own.
+- **Both kinds share one digest form**, the shared values plus the display names. The item trees'
+  digests stay as they are; every ship tree's digest changes once, so the first APPLY after `V513`
+  rewrites every listed ship tree and fills the names.
+- The ship loadout read (REQ-P4K-103) returns each port's display names; a German name that the
+  game lacks is `null`, and a consumer falls back to the English one as the item page does.
+
+The consequence "until p4kx publishes the port texts, most port names on the page are technical
+names" ends with the first APPLY of a 0.5.3 catalogue.

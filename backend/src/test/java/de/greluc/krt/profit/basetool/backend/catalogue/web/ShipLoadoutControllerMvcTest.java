@@ -105,6 +105,8 @@ class ShipLoadoutControllerMvcTest {
     nose.setMinSize(1);
     nose.setMaxSize(3);
     nose.setPortTags(List.of("$Krt_Hull"));
+    nose.setDisplayNameEn("Nose Hardpoint");
+    nose.setDisplayNameDe("Bug-Waffenpunkt");
     nose.setItemGuid(UUID.randomUUID());
     nose.setGameItemId(occupant.getId());
     portRepository.saveAll(
@@ -196,6 +198,8 @@ class ShipLoadoutControllerMvcTest {
         .andExpect(jsonPath("$.itemPortTags", contains("KRT_Scythe")))
         .andExpect(jsonPath("$.requiredItemTags", empty()))
         .andExpect(jsonPath("$.ports[*].path", contains("hardpoint_nose")))
+        .andExpect(jsonPath("$.ports[0].displayName", is("Nose Hardpoint")))
+        .andExpect(jsonPath("$.ports[0].displayNameDe", is("Bug-Waffenpunkt")))
         .andExpect(jsonPath("$.ports[0].minSize", is(1)))
         .andExpect(jsonPath("$.ports[0].maxSize", is(3)))
         .andExpect(jsonPath("$.ports[0].types", contains(GUN + ".Gun")))

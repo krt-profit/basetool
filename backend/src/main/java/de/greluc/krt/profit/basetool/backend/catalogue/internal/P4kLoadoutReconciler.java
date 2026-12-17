@@ -83,6 +83,7 @@ class P4kLoadoutReconciler {
             P4kRowIds.load(entityManager, P4kKind.SHIP, context),
             items,
             catalogue.ships(),
+            catalogue.gameTexts(),
             context,
             entityManager,
             portRepository,

@@ -116116,6 +116116,12 @@
       "ShipLoadoutPortDto" : {
         "type" : "object",
         "properties" : {
+          "displayName" : {
+            "type" : "string"
+          },
+          "displayNameDe" : {
+            "type" : "string"
+          },
           "fixed" : {
             "type" : "boolean"
           },

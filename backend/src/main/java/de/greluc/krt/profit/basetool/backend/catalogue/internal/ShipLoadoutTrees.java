@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import jakarta.persistence.EntityManager;
@@ -44,6 +45,7 @@ final class ShipLoadoutTrees extends LoadoutTrees<ShipTypeLoadoutPort> {
    * @param ships the ship types by P4K GUID
    * @param items the items by P4K GUID
    * @param records the catalogue's ships, for the report rows
+   * @param texts the catalogue's texts by key
    * @param context the run
    * @param entityManager the persistence context the trees are written through
    * @param portRepository the ship types' ports
@@ -53,6 +55,7 @@ final class ShipLoadoutTrees extends LoadoutTrees<ShipTypeLoadoutPort> {
       @NotNull P4kRowIds ships,
       @NotNull P4kRowIds items,
       @NotNull List<P4kShipDto> records,
+      @NotNull P4kGameTexts texts,
       @NotNull P4kImportContext context,
       @NotNull EntityManager entityManager,
       @NotNull ShipTypeLoadoutPortRepository portRepository,
@@ -64,7 +67,8 @@ final class ShipLoadoutTrees extends LoadoutTrees<ShipTypeLoadoutPort> {
         records,
         context,
         context.isApply() ? storedDigests(digestRepository) : Map.of(),
-        entityManager);
+        entityManager,
+        texts);
     this.portRepository = portRepository;
     this.digestRepository = digestRepository;
   }
@@ -91,11 +95,6 @@ final class ShipLoadoutTrees extends LoadoutTrees<ShipTypeLoadoutPort> {
     ShipTypeLoadoutPort port = new ShipTypeLoadoutPort();
     port.setShipTypeId(ownerId);
     return port;
-  }
-
-  @Override
-  byte @NotNull [] digest(@NotNull List<ShipTypeLoadoutPort> ports) {
-    return LoadoutTreeDigest.of(ports);
   }
 
   @NotNull

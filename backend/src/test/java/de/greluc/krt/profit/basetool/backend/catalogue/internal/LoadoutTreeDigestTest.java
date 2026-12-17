@@ -42,9 +42,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * The digest of a loadout port tree covers every stored value of every port, its origin and its
- * place in the tree, an item port's display names included, and nothing the import draws at random
- * (REQ-P4K-040, REQ-P4K-085, REQ-P4K-101).
+ * The digest of a loadout port tree covers every stored value of every port, its display names, its
+ * origin and its place in the tree, and nothing the import draws at random (REQ-P4K-040,
+ * REQ-P4K-085, REQ-P4K-101).
  */
 class LoadoutTreeDigestTest {
 
@@ -70,16 +70,12 @@ class LoadoutTreeDigestTest {
           entry("portTags", port -> port.setPortTags(List.of("$AEGS_Avenger_Base"))),
           entry("requiredTags", port -> port.setRequiredTags(List.of("Paint_Avenger"))),
           entry("displayNameKey", port -> port.setDisplayNameKey(null)),
+          entry("displayNameEn", port -> port.setDisplayNameEn("Gun Slot")),
+          entry("displayNameDe", port -> port.setDisplayNameDe(null)),
           entry("source", port -> port.setSource(LoadoutPortSource.LOADOUT)),
           entry("itemGuid", port -> port.setItemGuid(null)),
           entry("gameItemId", port -> port.setGameItemId(UUID.randomUUID())),
           entry("p4kValueOrigin", port -> port.setP4kValueOrigin(P4kValueOrigin.ENCRYPTED)));
-
-  /** A change of each field only an item port has, made to the nested port of {@link #tree}. */
-  private static final Map<String, Consumer<GameItemLoadoutPort>> ITEM_CHANGES =
-      Map.of(
-          "displayNameEn", port -> port.setDisplayNameEn("Gun Slot"),
-          "displayNameDe", port -> port.setDisplayNameDe(null));
 
   /** The default item of the nested port. */
   private static final UUID ITEM_GUID = UUID.fromString("df89e9ca-8a11-477c-8abd-f4837a277dbe");
@@ -111,7 +107,8 @@ class LoadoutTreeDigestTest {
   }
 
   /**
-   * Builds the nose tree: a gimbal port holding a gun port, the second with every value set.
+   * Builds the nose tree: a gimbal port holding a gun port, the second with every value set and
+   * named in both languages.
    *
    * @param factory builds an empty port of the tree's owner
    * @param change a change made to the gun port
@@ -129,6 +126,8 @@ class LoadoutTreeDigestTest {
     gun.setPortTags(List.of());
     gun.setRequiredTags(List.of());
     gun.setDisplayNameKey("@itemport_slot");
+    gun.setDisplayNameEn("Weapon Slot");
+    gun.setDisplayNameDe("Waffenplatz");
     gun.setSource(LoadoutPortSource.OVERRIDE);
     gun.setItemGuid(ITEM_GUID);
     gun.setGameItemId(ITEM_ROW);
@@ -156,7 +155,7 @@ class LoadoutTreeDigestTest {
   }
 
   /**
-   * Builds the nose tree of an item, the gun port named in both languages.
+   * Builds the nose tree of an item.
    *
    * @param change a change made to the gun port
    * @return the ports in write order
@@ -170,11 +169,7 @@ class LoadoutTreeDigestTest {
           port.setOwnerItemId(ownerItemId);
           return port;
         },
-        port -> {
-          port.setDisplayNameEn("Weapon Slot");
-          port.setDisplayNameDe("Waffenplatz");
-          change.accept(port);
-        });
+        change);
   }
 
   /**
@@ -195,7 +190,7 @@ class LoadoutTreeDigestTest {
    */
   private static byte @NotNull [] itemDigest(
       @NotNull Consumer<? super GameItemLoadoutPort> change) {
-    return LoadoutTreeDigest.ofItemTree(itemTree(change));
+    return LoadoutTreeDigest.of(itemTree(change));
   }
 
   /**
@@ -224,15 +219,6 @@ class LoadoutTreeDigestTest {
     return CHANGES.keySet().stream().sorted();
   }
 
-  /**
-   * Names the fields only an item port has, for the parameterized test.
-   *
-   * @return the field names
-   */
-  static @NotNull Stream<String> itemFields() {
-    return ITEM_CHANGES.keySet().stream().sorted();
-  }
-
   @Test
   void everyFieldOfAShipPortIsCoveredOrDeliberatelyLeftOut() {
     Set<String> known = new HashSet<>(CHANGES.keySet());
@@ -244,7 +230,7 @@ class LoadoutTreeDigestTest {
   @Test
   void everyFieldOfAnItemPortIsCoveredOrDeliberatelyLeftOut() {
     Set<String> known = new HashSet<>(CHANGES.keySet());
-    known.addAll(ITEM_CHANGES.keySet());
+
     known.addAll(ITEM_LEFT_OUT);
 
     assertThat(fields(GameItemLoadoutPort.class)).isEqualTo(known);
@@ -257,18 +243,12 @@ class LoadoutTreeDigestTest {
     assertThat(itemDigest(CHANGES.get(field))).isNotEqualTo(itemDigest(_ -> {}));
   }
 
-  @ParameterizedTest
-  @MethodSource("itemFields")
-  void aChangeOfADisplayNameChangesTheItemDigest(String field) {
-    assertThat(itemDigest(ITEM_CHANGES.get(field))).isNotEqualTo(itemDigest(_ -> {}));
-  }
-
   @Test
   void freshRowIdsAndAnotherOwnerKeepTheDigest() {
     byte[] first = LoadoutTreeDigest.of(shipTree(_ -> {}));
     byte[] second = LoadoutTreeDigest.of(shipTree(_ -> {}));
-    byte[] firstItem = LoadoutTreeDigest.ofItemTree(itemTree(_ -> {}));
-    byte[] secondItem = LoadoutTreeDigest.ofItemTree(itemTree(_ -> {}));
+    byte[] firstItem = LoadoutTreeDigest.of(itemTree(_ -> {}));
+    byte[] secondItem = LoadoutTreeDigest.of(itemTree(_ -> {}));
 
     assertThat(second).isEqualTo(first).hasSize(32);
     assertThat(secondItem).isEqualTo(firstItem).hasSize(32);
@@ -291,12 +271,12 @@ class LoadoutTreeDigestTest {
     assertThat(digest(port -> port.setDisplayNameKey("")))
         .isNotEqualTo(digest(port -> port.setDisplayNameKey(null)));
     assertThat(
-            itemDigest(port -> {
+            digest(port -> {
               port.setDisplayNameEn("Slot");
               port.setDisplayNameDe(null);
             }))
         .isNotEqualTo(
-            itemDigest(port -> {
+            digest(port -> {
               port.setDisplayNameEn(null);
               port.setDisplayNameDe("Slot");
             }));
@@ -309,8 +289,7 @@ class LoadoutTreeDigestTest {
 
     assertThatThrownBy(() -> LoadoutTreeDigest.of(List.of(ports.get(1), ports.get(0))))
         .isInstanceOf(IllegalArgumentException.class);
-    assertThatThrownBy(
-            () -> LoadoutTreeDigest.ofItemTree(List.of(itemPorts.get(1), itemPorts.get(0))))
+    assertThatThrownBy(() -> LoadoutTreeDigest.of(List.of(itemPorts.get(1), itemPorts.get(0))))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }
