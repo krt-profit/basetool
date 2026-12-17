@@ -102343,6 +102343,10 @@
           "className" : {
             "type" : "string"
           },
+          "fuelCapacityScu" : {
+            "type" : "number",
+            "format" : "double"
+          },
           "gameUuid" : {
             "type" : "string",
             "format" : "uuid"
@@ -115574,6 +115578,14 @@
       "ShipCatalogueFacts" : {
         "type" : "object",
         "properties" : {
+          "fuelHydrogenScu" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "fuelQuantumScu" : {
+            "type" : "number",
+            "format" : "double"
+          },
           "gameVersion" : {
             "type" : "string"
           },

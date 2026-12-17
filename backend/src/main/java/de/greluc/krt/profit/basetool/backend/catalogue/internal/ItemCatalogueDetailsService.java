@@ -40,13 +40,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class ItemCatalogueDetailsService {
   private final GameItemRepository repository;
   private final ShopRepository shopRepository;
+  private final GameItemFuelCapacityRepository fuelCapacityRepository;
 
   /**
-   * Loads an item's scalar identity, immutable Wiki snapshot and the shops whose known item lists
-   * name it.
+   * Loads an item's scalar identity, immutable Wiki snapshot, the shops whose known item lists name
+   * it and, for a fuel tank, its capacity.
    *
    * @param id current or redirected local item id
-   * @return identity, source evidence and the shops, one per name and place
+   * @return identity, source evidence, the shops, one per name and place, and the tank capacity
    */
   public ItemCatalogueDetailsDto get(@NotNull UUID id) {
     var item = Entities.require(repository.findById(id), "Game item not found");
@@ -56,7 +57,11 @@ public class ItemCatalogueDetailsService {
         item.getExternalUuid(),
         item.getClassName(),
         item.getWikiMetadata(),
-        availableAt(item.getId()));
+        availableAt(item.getId()),
+        fuelCapacityRepository
+            .findById(item.getId())
+            .map(GameItemFuelCapacity::getCapacityScu)
+            .orElse(null));
   }
 
   /**

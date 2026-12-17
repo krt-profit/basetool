@@ -154,6 +154,26 @@ interface CatalogueItemReassignmentRepository extends Repository<GameItem, UUID>
   int defaultMounts(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
 
   /**
+   * Moves the retired item's fuel tank capacity onto the survivor (REQ-P4K-100) unless the survivor
+   * has one; a retired row the survivor's row outranks goes with the retired item.
+   *
+   * @param retiredId retired catalogue item
+   * @param survivorId canonical catalogue item
+   * @return moved rows
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      value =
+          """
+          UPDATE game_item_fuel_capacity SET game_item_id = :survivorId
+          WHERE game_item_id = :retiredId
+            AND NOT EXISTS
+              (SELECT 1 FROM game_item_fuel_capacity held WHERE held.game_item_id = :survivorId)
+          """,
+      nativeQuery = true)
+  int fuelCapacity(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
+
+  /**
    * Moves the reward of every perk that rewards the retired item onto the survivor (REQ-P4K-090).
    *
    * @param retiredId retired catalogue item

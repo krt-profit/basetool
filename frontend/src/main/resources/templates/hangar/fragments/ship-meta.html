@@ -28,6 +28,10 @@
               th:text="#{catalogue.ship.hull(${facts.hullHealth})}">Hull health</span>
         <span th:if="${facts.shieldHealth != null}" class="chip chip--data"
               th:text="#{catalogue.ship.shield(${facts.shieldHealth})}">Shield health</span>
+        <span th:if="${facts.fuelHydrogenScu != null}" class="chip chip--data" data-testid="hangar-fuel-hydrogen"
+              th:text="#{catalogue.ship.fuelHydrogen(${facts.fuelHydrogenScu})}">Hydrogen</span>
+        <span th:if="${facts.fuelQuantumScu != null}" class="chip chip--data" data-testid="hangar-fuel-quantum"
+              th:text="#{catalogue.ship.fuelQuantum(${facts.fuelQuantumScu})}">Quantum fuel</span>
         <span th:if="${facts.gameVersion != null}" class="cell-sub"
               th:text="#{catalogue.source.version(${facts.gameVersion})}">Source version</span>
     </span>

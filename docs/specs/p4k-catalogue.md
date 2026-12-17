@@ -282,12 +282,13 @@ states:
   `abbreviation`, `name`, `name_de`, `description` and `description_de`.
 - **A ship type** attests `class_name`, `name`, `name_de`, `manufacturer_id`, `crew_max`, `role`,
   `career`, `mass`, `health`, `size_class`, `vehicle_kind`, the five insurance facts,
-  `description_en`, `description_de`, `name_key` and `scu`. Its manufacturer (REQ-P4K-059) takes
+  `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its manufacturer (REQ-P4K-059) takes
   the stricter origin of the ship's name, which decides between brand and GUID, and of the value
   that names the manufacturer: the GUID, or every manufacturer name, code and class name that
   carries the brand word. The insurance facts take the strictest origin of the insurance cell; a
   record without insurance withdraws their attestations. `scu` is attested only while p4kx states
-  the cargo total complete (REQ-P4K-031).
+  the cargo total complete (REQ-P4K-031). A fuel sum takes the strictest origin of its tanks'
+  capacities and ports.
 - **A starmap object** attests `class_name`, `record_path`, `type` (the stricter origin of the type
   link and the type's name), `star_system`, `hide_in_starmap`, `position_x`, `position_y` and
   `position_z` (the strictest origin of the position), `name`, `name_de` and `parent_id`. While the
@@ -346,7 +347,8 @@ states:
   row (`shop_item`) the origin of the item's GUID cell; a paint's ship link (`ship_type_paint`) the
   stricter origin of the paint's and the ship's GUID, which p4kx states in the paint row's
   `fieldOrigins`; an item's default mounts (`game_item_default_mount`) the strictest origin of its
-  `defaultMountEditability` cell; a ship variant (`ship_type_p4k_variant`) the stricter origin of
+  `defaultMountEditability` cell; a fuel tank's capacity (`game_item_fuel_capacity`) the strictest
+  origin of its containers' capacity cells; a ship variant (`ship_type_p4k_variant`) the stricter origin of
   the variant's identity and its `variantOf` link. An APPLY sets the origin of a row it keeps as
   well as of one it adds, and a changed origin rewrites an item's default mounts like changed
   counts. A row stored before has none.
@@ -2119,6 +2121,15 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
   (`projections.shipBaseFacts[].cargo.scuComplete` `true`). Otherwise the value is a lower bound or
   unknown, also when every cargo grid was read: the stored value stays, and a difference goes to
   `external_sync_report` with `cargoComplete` in its detail.
+- **Fuel:** the catalogue states no fuel total, so the import sums it: `fuel_hydrogen` is the
+  capacity (REQ-P4K-100) of every item of type `FuelTank` the ship's default loadout mounts, nested
+  ports included, and `fuel_quantum` that of every `QuantumFuelTank`, both in SCU rounded to three
+  decimals. An `ExternalFuelTank` carries fuel for other ships and does not count. A sum is derived
+  only while the items, the loadouts and the fuel tanks are complete; it stays unstated when a port
+  that admits a fuel tank holds an occupant the catalogue cannot name or a tank whose capacity is
+  unreadable, and a fuel without a tank in the loadout stays unstated as well. Each sum takes the
+  strictest origin of its tanks' capacities and ports. Only the P4K import writes the fuel; UEX
+  states it for a handful of ships in mixed units.
 - **UEX keeps** store URLs, purchasability and prices. `shipStoreSlugs` is curated, not extracted:
   it cross-checks the UEX store URL into `external_sync_report` and gives the row holding each
   active binding's GUID its RSI identity (REQ-P4K-087). Dimensions stay with the Wiki.
@@ -2132,12 +2143,17 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
 - [x] A UEX sync leaves the P4K crew and role of a P4K-known ship.
 - [x] A store slug that maps to another ship than the UEX URL is reported, nothing is written.
 - [x] An exosuit of the reduced catalogue is stored with the vehicle kind `EXOSUIT`.
+- [x] A ship's hydrogen and quantum fuel are the sums of its default loadout's fuel tanks, external
+  tanks left out; an unresolved tank port, an unnamed occupant of one or an unreadable tank
+  capacity leaves the fuel unstated, and the stored value stays.
+- [x] A UEX sync leaves a ship's fuel as it is.
 
 The columns: `crewSize` → `crew_max` (the game has no minimum crew, so `crew_min` stays with UEX;
 the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and `career` → `role` and `career` (the English label), `mass` → `mass`, `hullHealth` →
 `health`, `size` → `size_class`, `vehicleKind` → `vehicle_kind` (`SPACESHIP`, `GROUND_VEHICLE`,
 `EXOSUIT`; another value is an unknown closed-set value of REQ-P4K-003), `insurance` → `insurance_*`,
-`cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`); `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
+`cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`), the fuel sums → `fuel_hydrogen` and
+`fuel_quantum`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
 name another ship type already holds is not taken (`name` is unique) and is reported instead. The
 Wiki and UEX write a led column on a P4K-known row only while it is empty (`P4kLedColumns`); every
@@ -2145,8 +2161,9 @@ disagreement is one `P4K_DISAGREEMENT` event of the writing source's run, its `d
 `column=…;stored=…;source=…` entries.
 
 **Enforced by:** `P4kShipPrecedenceTest`, `UexVehicleServiceUuidMatchTest`,
-`ScWikiVehicleSyncServiceTest`, `P4kReducedImportTest`, `P4kEnumCheckConstraintTest` · **Code:**
-`P4kShipBaseData`, `P4kReducedShips`, `P4kShipStoreSlugCheck`, `P4kLedColumns`, V484 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
+`ScWikiVehicleSyncServiceTest`, `P4kReducedImportTest`, `P4kEnumCheckConstraintTest`,
+`P4kShipFuelsTest`, `P4kFuelCapacityImportTest` · **Code:** `P4kShipBaseData`, `P4kReducedShips`,
+`P4kShipFuels`, `P4kShipStoreSlugCheck`, `P4kLedColumns`, V484, V509 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
 
 ### REQ-P4K-032 — ship types match by GUID and class name first, by name last, and never pick a duplicate
 
@@ -3938,6 +3955,45 @@ room `catalogue-admin` after the commit (REQ-FE-015), so a peer's page follows w
 `AdminP4kScmdbController`, `ScmdbService`, `ScmdbDisable`, `p4k-scmdb.js` (V504) · **ADR:**
 [ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
 #3108
+
+### REQ-P4K-100 — a fuel tank's capacity is stored per item and shown on its page
+
+The reduced catalogue of p4kx 0.5.3 lists the resource containers of every fuel tank in
+`configurations.resourceContainers` (selection `fuelTankOwners`). The import reads each row's
+`capacity` into SCU (`standardCargoUnit` as it is, `centiCargoUnit` divided by 100,
+`microCargoUnit` by 1,000,000), adds the containers of one owner and stores the sum in
+`game_item_fuel_capacity` (`V509`): one row per item, the capacity above 0, with the strictest
+origin of its capacity cells (REQ-P4K-085). A container whose capacity is no positive amount of a
+known unit leaves the item's capacity unreadable, which every run, a preview too, reports as an
+`UNKNOWN_VALUE` row of the item (field `resourceContainers.capacity`, REQ-P4K-003).
+
+An APPLY writes only while the catalogue lists every fuel tank's containers (completeness key
+`fuelTanks`, the dataset with the selection `all` or `fuelTankOwners`); an older catalogue states
+no key and writes nothing. It then stores each listed item's changed capacity, removes the row of a
+listed item without containers, keeps the row of one whose capacity is unreadable, and a complete
+item kind also removes the rows of items it no longer lists. A partial catalogue and a preview keep
+the stored rows. An item merge moves the row onto a survivor that has none. The capacities give the
+ships their fuel sums (REQ-P4K-031). The Lager's item page shows a stored capacity as the tank
+capacity (`GET /api/v1/game-items/{id}/catalogue`, `fuelCapacityScu`).
+
+**Acceptance**
+
+- [x] Capacities in SCU, hundredths and millionths of an SCU are read in SCU; the containers of one
+  tank add up with the strictest origin.
+- [x] A container without a positive amount of a known unit leaves the tank's capacity unreadable.
+- [x] An APPLY stores a tank's capacity, a second one updates it and removes the row of an item
+  without containers; an unreadable capacity is reported and keeps the stored one.
+- [x] A complete item kind removes the row of an item it no longer lists; a partial catalogue, a
+  catalogue without the dataset and a preview write nothing.
+- [x] An item merge moves the row onto a survivor without one and keeps a survivor's own.
+- [x] The item page shows the tank capacity; another item shows none.
+
+**Enforced by:** `P4kReducedFuelTanksTest`, `P4kFuelCapacityImportTest`,
+`P4kEnumCheckConstraintTest`, `ItemReconciliationIntegrationTest`,
+`InventoryPageControllerMvcTest` · **Code:** `P4kReducedFuelTanks`, `P4kFuelCapacityReconciler`,
+`GameItemFuelCapacity`, `CatalogueItemReassignmentRepository`, `ItemCatalogueDetailsService`, V509
+· **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md)
+Amendment 2
 
 ## Out of scope
 

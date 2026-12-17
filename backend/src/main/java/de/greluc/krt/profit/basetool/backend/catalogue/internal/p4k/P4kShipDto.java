@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -51,6 +52,8 @@ import org.jetbrains.annotations.Nullable;
  * @param cargoComplete whether the catalogue states the cargo total complete ({@code
  *     cargo.scuComplete}), or {@code null} when it does not say
  * @param insurance the insurance facts, or {@code null}
+ * @param fuel the fuel capacity the import derives from the default loadout, {@link
+ *     P4kShipFuel#UNSTATED} until it does
  */
 public record P4kShipDto(
     @Nullable String guid,
@@ -71,5 +74,6 @@ public record P4kShipDto(
     @NotNull P4kSourced<String> vehicleKind,
     @NotNull P4kSourced<Double> cargoScu,
     @Nullable Boolean cargoComplete,
-    @Nullable P4kShipInsurance insurance)
+    @Nullable P4kShipInsurance insurance,
+    @With @NotNull P4kShipFuel fuel)
     implements P4kRecord {}

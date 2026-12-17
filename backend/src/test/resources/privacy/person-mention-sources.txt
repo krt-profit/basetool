@@ -353,6 +353,7 @@ exempt-table|game_faction_enemy
 exempt-table|game_faction_friendly_fire
 exempt-table|game_item
 exempt-table|game_item_default_mount
+exempt-table|game_item_fuel_capacity
 exempt-table|game_item_price
 exempt-table|game_item_redirect
 exempt-table|game_item_stat

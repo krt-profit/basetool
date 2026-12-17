@@ -44,8 +44,6 @@ import java.math.BigDecimal;
  * @param height metres
  * @param length metres (entity column {@code length_m})
  * @param padType landing pad size class ({@code "XS"} to {@code "XL"})
- * @param fuelQuantum quantum fuel capacity
- * @param fuelHydrogen hydrogen fuel capacity
  * @param containerSizes comma-separated SCU container sizes (e.g. {@code "1,2"})
  * @param urlStore RSI pledge store URL
  * @param urlBrochure marketing brochure URL
@@ -106,8 +104,6 @@ public record UexVehicleDto(
     @JsonProperty("height") Double height,
     @JsonProperty("length") Double length,
     @JsonProperty("pad_type") String padType,
-    @JsonProperty("fuel_quantum") Double fuelQuantum,
-    @JsonProperty("fuel_hydrogen") Double fuelHydrogen,
     @JsonProperty("container_sizes") String containerSizes,
     @JsonProperty("url_store") String urlStore,
     @JsonProperty("url_brochure") String urlBrochure,

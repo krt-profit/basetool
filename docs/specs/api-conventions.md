@@ -1910,7 +1910,8 @@ REQ-API-003, REQ-API-015, REQ-XCH-021
 
 `GET /api/v1/game-items/{id}/catalogue` is a read-only full-catalogue projection for `ADMIN`,
 `LOGISTICIAN` and `KRT_MEMBER`. It accepts a current or retained redirected local id and returns
-typed source/build/loading-state evidence (REQ-DATA-034, REQ-DATA-037). Its `catalogue` domain
+typed source/build/loading-state evidence (REQ-DATA-034, REQ-DATA-037), and for a fuel tank its
+capacity in SCU, `fuelCapacityScu` (REQ-P4K-100). Its `catalogue` domain
 is included in the generated OpenAPI document. Game content is not added to the frozen exchange
 DTOs by this projection. Material list DTOs remain lightweight; mining evidence is returned only
 by the material detail projection.

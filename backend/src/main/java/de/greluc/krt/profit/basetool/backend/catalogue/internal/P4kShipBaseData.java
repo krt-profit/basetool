@@ -28,6 +28,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipFuel;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kVehicleKind;
@@ -46,7 +47,8 @@ import org.springframework.stereotype.Component;
 /**
  * Writes the ship base data the P4K catalogue leads (REQ-P4K-031, ADR-0341): class name,
  * manufacturer, name, crew size ({@code crew_max}), role, career, mass, hull health ({@code
- * health}), size ({@code size_class}), vehicle kind and the insurance facts, plus the cargo ({@code
+ * health}), size ({@code size_class}), vehicle kind, the fuel capacity its default loadout sums to
+ * ({@code fuel_hydrogen}, {@code fuel_quantum}) and the insurance facts, plus the cargo ({@code
  * scu}) when every cargo grid was read. A {@code null} catalogue value never clears a stored one.
  * An APPLY attests the origin of each of these columns (REQ-P4K-085).
  */
@@ -369,6 +371,21 @@ class P4kShipBaseData {
         ship.vehicleKind().origin(),
         row::setVehicleKind,
         Enum::name);
+    P4kShipFuel fuel = ship.fuel();
+    sink.put(
+        "fuel_hydrogen",
+        row.getFuelHydrogen(),
+        fuel.hydrogenScu().value(),
+        fuel.hydrogenScu().origin(),
+        row::setFuelHydrogen,
+        String::valueOf);
+    sink.put(
+        "fuel_quantum",
+        row.getFuelQuantum(),
+        fuel.quantumScu().value(),
+        fuel.quantumScu().origin(),
+        row::setFuelQuantum,
+        String::valueOf);
     P4kShipInsurance insurance = ship.insurance();
     insuranceFacts(row, insurance == null ? NO_INSURANCE : insurance, sink);
   }

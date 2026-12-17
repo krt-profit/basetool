@@ -396,8 +396,6 @@ public class UexVehicleService {
     shipType.setHeight(dto.height());
     shipType.setLengthM(dto.length());
     shipType.setPadType(dto.padType());
-    shipType.setFuelQuantum(dto.fuelQuantum());
-    shipType.setFuelHydrogen(dto.fuelHydrogen());
     shipType.setContainerSizes(dto.containerSizes());
     shipType.setUrlStore(dto.urlStore());
     shipType.setUrlBrochure(dto.urlBrochure());

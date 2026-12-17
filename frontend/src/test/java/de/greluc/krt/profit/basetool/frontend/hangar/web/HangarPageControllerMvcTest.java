@@ -73,7 +73,7 @@ class HangarPageControllerMvcTest {
             BigDecimal.ZERO,
             false,
             new de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipCatalogueFacts(
-                0.71, 12.0, 2, 1000.0, 500.0, "4.10.2-LIVE"),
+                0.71, 12.0, 2, 1000.0, 500.0, 7.8, 4.6, "4.10.2-LIVE"),
             false);
     ShipDto ship =
         new ShipDto(
@@ -110,6 +110,8 @@ class HangarPageControllerMvcTest {
             "Medical: T2",
             "Hull: 1,000",
             "Shields: 500",
+            "Hydrogen: 7.8 SCU",
+            "Quantum fuel: 4.6 SCU",
             "4.10.2-LIVE");
   }
 

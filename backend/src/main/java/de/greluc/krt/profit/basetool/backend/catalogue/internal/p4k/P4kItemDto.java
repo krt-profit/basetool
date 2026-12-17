@@ -47,6 +47,9 @@ import org.jetbrains.annotations.Nullable;
  *     null} for an item without one
  * @param defaultMounts the item's default mounts per vehicle (REQ-P4K-084), or {@code null} when
  *     the item's cell holds no value
+ * @param fuelCapacityScu the capacity in SCU of a fuel tank's resource containers (REQ-P4K-100);
+ *     the absent value when a container states no readable capacity, {@code null} when the
+ *     catalogue lists no container of the item
  */
 public record P4kItemDto(
     @Nullable String guid,
@@ -64,5 +67,6 @@ public record P4kItemDto(
     @NotNull P4kSourced<String> manufacturerGuid,
     @Nullable String playability,
     @Nullable P4kItemStats stats,
-    @Nullable P4kDefaultMounts defaultMounts)
+    @Nullable P4kDefaultMounts defaultMounts,
+    @Nullable P4kSourced<Double> fuelCapacityScu)
     implements P4kRecord {}

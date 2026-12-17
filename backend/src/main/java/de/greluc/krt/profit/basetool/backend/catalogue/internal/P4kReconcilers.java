@@ -41,6 +41,7 @@ class P4kReconcilers {
   private final P4kItemReconciler itemReconciler;
   private final P4kItemStatReconciler itemStatReconciler;
   private final P4kDefaultMountReconciler defaultMountReconciler;
+  private final P4kFuelCapacityReconciler fuelCapacityReconciler;
   private final P4kShipReconciler shipReconciler;
   private final P4kResourceGroupReconciler resourceGroupReconciler;
   private final P4kCommodityReconciler commodityReconciler;
@@ -59,12 +60,13 @@ class P4kReconcilers {
 
   /**
    * Reconciles every kind of a catalogue: the base kinds with the items' default mounts
-   * (REQ-P4K-084), the resource groups and the blueprint categories, then the paints and the ship
-   * loadouts (REQ-P4K-040, REQ-P4K-041), the starmap tree and its UEX links when the catalogue
-   * lists starmap objects (REQ-P4K-034, REQ-P4K-035), then the storage places against the
-   * registrations when it states them completely (REQ-P4K-088), the shops with their item lists and
-   * terminal links when it lists shops (REQ-P4K-042…044), and the reputation records (REQ-P4K-089,
-   * REQ-P4K-090).
+   * (REQ-P4K-084) and fuel tank capacities (REQ-P4K-100), the ships with the fuel capacity their
+   * default loadouts sum to (REQ-P4K-031), the resource groups and the blueprint categories, then
+   * the paints and the ship loadouts (REQ-P4K-040, REQ-P4K-041), the starmap tree and its UEX links
+   * when the catalogue lists starmap objects (REQ-P4K-034, REQ-P4K-035), then the storage places
+   * against the registrations when it states them completely (REQ-P4K-088), the shops with their
+   * item lists and terminal links when it lists shops (REQ-P4K-042…044), and the reputation records
+   * (REQ-P4K-089, REQ-P4K-090).
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts, which it does not hold in memory
@@ -79,8 +81,9 @@ class P4kReconcilers {
     itemReconciler.reconcile(catalogue, context);
     itemStatReconciler.reconcile(catalogue, context);
     defaultMountReconciler.reconcile(catalogue, context);
+    fuelCapacityReconciler.reconcile(catalogue, context);
     final List<P4kShipBaseRepairs.Repair> shipRepairs =
-        shipReconciler.reconcile(catalogue, loadouts, context);
+        shipReconciler.reconcile(P4kShipFuels.attach(catalogue, loadouts), loadouts, context);
     manufacturerReconciler.finish(catalogue, context);
     final P4kResourceTypes types = P4kResourceTypes.of(catalogue);
     resourceGroupReconciler.reconcile(catalogue, types, context);
