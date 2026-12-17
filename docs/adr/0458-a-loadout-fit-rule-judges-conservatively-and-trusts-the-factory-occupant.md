@@ -61,3 +61,27 @@ Three gaps in the game data shape the rule:
   verifiable at every port.
 - The fitting-items read judges every item of the port's types on each call and stores no
   verdicts, so a new catalogue changes them without a migration.
+
+## Amendment 1 (2026-12-17) — the vehicle's own tags
+
+p4kx 0.5.3 publishes the root tag attributes of each vehicle's implementation on its ship
+(`itemPortTags`, `requiredItemTags`, p4kx-org/p4kx#1222), and the import stores them on the ship
+type (REQ-P4K-102). The export states that they apply to the vehicle's own ports and leaves open
+whether they reach the ports of items mounted on it. The rule now weighs them by where the port
+sits:
+
+- **At a vehicle's own port** (a top-level port) the vehicle's tags add to the port's. An item that
+  lacks a tag the vehicle requires does not fit (`MISSING_REQUIRED_TAG`), and an item that requires
+  a tag neither the port nor the vehicle offers does not fit either (`PORT_LACKS_TAG`): with the
+  vehicle's tags known, the port's offer is complete.
+- **At a port of a mounted item** the vehicle's tags cannot decide: an item that lacks a tag the
+  vehicle requires is `LACKS_VEHICLE_TAG`, and an item that requires a tag the port does not show
+  stays `PORT_TAGS_INCOMPLETE`, both not verifiable.
+- **A ship type whose vehicle tags are unknown** (no 0.5.3 catalogue applied yet, or an
+  implementation p4kx cannot read) leaves every fit `VEHICLE_TAGS_UNKNOWN`, not verifiable, in
+  line with decision 3: the vehicle may require a tag the item lacks.
+
+The loadout read returns the vehicle's tags beside its ports, so a consumer can show why a part
+fits. The consequence that ship-specific parts stay not verifiable "until p4kx publishes the
+vehicles' port tags" ends with the first APPLY of a 0.5.3 catalogue; until then every fit of a ship
+is not verifiable.

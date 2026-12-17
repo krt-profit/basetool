@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitVerdict;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
@@ -28,6 +29,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -35,9 +37,11 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * Judges whether an item fits one loadout port (REQ-P4K-103, ADR-0458): the port must take the
  * item's type and subtype and its size, the item must carry the tags the port requires, and the
- * port must offer the tags the item requires. Types and tags compare ignoring ASCII case, tags
- * without a leading {@code $}. The port's factory occupant always fits, since the game files place
- * some occupants outside their port's stated constraints.
+ * port must offer the tags the item requires. At a vehicle's own (top-level) port the vehicle's
+ * tags add to the port's; at a port of a mounted item their reach is undecided, so they can only
+ * leave the fit unverified. Types and tags compare ignoring ASCII case, tags without a leading
+ * {@code $}. The port's factory occupant always fits, since the game files place some occupants
+ * outside their port's stated constraints.
  */
 final class LoadoutFitRule {
 
@@ -68,33 +72,58 @@ final class LoadoutFitRule {
   /** The tags the port requires, normalized. */
   @NotNull private final Set<String> requiredTags;
 
-  /** The tags the port offers, normalized. */
-  @NotNull private final Set<String> portTags;
+  /**
+   * The tags the vehicle requires of the items on its own ports, normalized, or {@code null} when
+   * the catalogue has not stated them.
+   */
+  @Nullable private final Set<String> vehicleRequiredTags;
+
+  /** The tags the port offers, with the vehicle's at a vehicle's own port, normalized. */
+  @NotNull private final Set<String> offeredTags;
+
+  /** Whether the port is the vehicle's own, a top-level port of its tree. */
+  private final boolean vehiclePort;
+
+  /** Whether {@link #offeredTags} holds every tag the port offers. */
+  private final boolean offeredComplete;
 
   /**
    * Reads the constraints of a port.
    *
    * @param port the stored port
+   * @param vehicle the tags of the port's vehicle, or {@code null} when the catalogue has not
+   *     stated them
    */
-  private LoadoutFitRule(@NotNull LoadoutPortColumns port) {
+  private LoadoutFitRule(@NotNull LoadoutPortColumns port, @Nullable VehicleTags vehicle) {
     factoryOccupant = port.getGameItemId();
     fixed = port.getFlags().contains(LoadoutPortForest.UNEDITABLE);
     types = List.copyOf(port.getTypes());
     minSize = port.getMinSize();
     maxSize = port.getMaxSize();
     requiredTags = normalized(port.getRequiredTags());
-    portTags = normalized(port.getPortTags());
+    vehicleRequiredTags = vehicle == null ? null : normalized(vehicle.requiredItemTags());
+    vehiclePort = port.getParentId() == null;
+    Set<String> own = normalized(port.getPortTags());
+    if (vehiclePort && vehicle != null) {
+      offeredComplete = true;
+      offeredTags = union(own, normalized(vehicle.itemPortTags()));
+    } else {
+      offeredComplete = false;
+      offeredTags = own;
+    }
   }
 
   /**
    * Builds the rule of one port.
    *
    * @param port the stored port
+   * @param vehicle the tags of the port's vehicle, or {@code null} when the catalogue has not
+   *     stated them
    * @return the rule that judges items against it
    */
   @NotNull
-  static LoadoutFitRule of(@NotNull LoadoutPortColumns port) {
-    return new LoadoutFitRule(port);
+  static LoadoutFitRule of(@NotNull LoadoutPortColumns port, @Nullable VehicleTags vehicle) {
+    return new LoadoutFitRule(port, vehicle);
   }
 
   /**
@@ -134,17 +163,38 @@ final class LoadoutFitRule {
     if (size != null) {
       reasons.add(size);
     }
+    tags(tags, reasons);
+    return Fit.of(reasons);
+  }
+
+  /**
+   * Checks the tags each side requires of the other.
+   *
+   * @param tags the item's stored tags, or {@code null} when the catalogue states none
+   * @param reasons takes the reasons the tags give
+   */
+  private void tags(@Nullable GameItemTags tags, @NotNull Set<LoadoutFitReason> reasons) {
+    if (vehicleRequiredTags == null) {
+      reasons.add(LoadoutFitReason.VEHICLE_TAGS_UNKNOWN);
+    }
     if (tags == null) {
       reasons.add(LoadoutFitReason.ITEM_TAGS_UNKNOWN);
-    } else {
-      if (!normalized(tags.getTags()).containsAll(requiredTags)) {
-        reasons.add(LoadoutFitReason.MISSING_REQUIRED_TAG);
-      }
-      if (!portTags.containsAll(normalized(tags.getRequiredTags()))) {
-        reasons.add(LoadoutFitReason.PORT_TAGS_INCOMPLETE);
-      }
+      return;
     }
-    return Fit.of(reasons);
+    Set<String> carried = normalized(tags.getTags());
+    if (!carried.containsAll(requiredTags)) {
+      reasons.add(LoadoutFitReason.MISSING_REQUIRED_TAG);
+    }
+    if (vehicleRequiredTags != null && !carried.containsAll(vehicleRequiredTags)) {
+      reasons.add(
+          vehiclePort ? LoadoutFitReason.MISSING_REQUIRED_TAG : LoadoutFitReason.LACKS_VEHICLE_TAG);
+    }
+    if (!offeredTags.containsAll(normalized(tags.getRequiredTags()))) {
+      reasons.add(
+          offeredComplete
+              ? LoadoutFitReason.PORT_LACKS_TAG
+              : LoadoutFitReason.PORT_TAGS_INCOMPLETE);
+    }
   }
 
   /**
@@ -243,6 +293,53 @@ final class LoadoutFitRule {
         .map(tag -> tag.startsWith(TAG_MARK) ? tag.substring(TAG_MARK.length()) : tag)
         .map(tag -> tag.toLowerCase(Locale.ROOT))
         .collect(Collectors.toUnmodifiableSet());
+  }
+
+  /**
+   * Joins two normalized tag sets.
+   *
+   * @param first the one set
+   * @param second the other set
+   * @return the tags of both
+   */
+  @NotNull
+  private static Set<String> union(@NotNull Set<String> first, @NotNull Set<String> second) {
+    return Stream.concat(first.stream(), second.stream()).collect(Collectors.toUnmodifiableSet());
+  }
+
+  /**
+   * The tags a vehicle declares for its own ports (REQ-P4K-102).
+   *
+   * @param itemPortTags the tags it gives its own ports
+   * @param requiredItemTags the tags it requires of the items on its own ports
+   */
+  record VehicleTags(
+      @NotNull @Unmodifiable List<String> itemPortTags,
+      @NotNull @Unmodifiable List<String> requiredItemTags) {
+
+    /**
+     * Copies the tags.
+     *
+     * @param itemPortTags the tags it gives its own ports
+     * @param requiredItemTags the tags it requires of the items on its own ports
+     */
+    VehicleTags {
+      itemPortTags = List.copyOf(itemPortTags);
+      requiredItemTags = List.copyOf(requiredItemTags);
+    }
+
+    /**
+     * Reads a ship type's vehicle tags.
+     *
+     * @param ship the ship type
+     * @return its tags, or {@code null} when the catalogue has not stated both lists
+     */
+    @Nullable
+    static VehicleTags of(@NotNull ShipType ship) {
+      List<String> offered = ship.getItemPortTags();
+      List<String> required = ship.getRequiredItemTags();
+      return offered == null || required == null ? null : new VehicleTags(offered, required);
+    }
   }
 
   /**

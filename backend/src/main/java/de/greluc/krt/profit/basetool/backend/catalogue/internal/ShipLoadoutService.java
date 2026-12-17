@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitVerdict;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipLoadoutPortDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
@@ -79,10 +80,13 @@ public class ShipLoadoutService {
    */
   @NotNull
   public ShipLoadoutDto loadout(@NotNull UUID shipTypeId) {
-    List<ShipTypeLoadoutPort> ports = ports(shipTypeId);
+    ShipType ship = ship(shipTypeId);
+    List<ShipTypeLoadoutPort> ports = portRepository.findByShipTypeId(shipTypeId);
     Map<UUID, String> names = items.occupantNames(ports);
     return new ShipLoadoutDto(
         shipTypeId,
+        ship.getItemPortTags(),
+        ship.getRequiredItemTags(),
         LoadoutPortForest.shown(
             ports,
             (port, path, nested) ->
@@ -113,9 +117,12 @@ public class ShipLoadoutService {
   @NotNull
   public Page<LoadoutFitDto> fittingItems(
       @NotNull UUID shipTypeId, @NotNull String path, @NotNull Pageable pageable) {
+    ShipType ship = ship(shipTypeId);
     ShipTypeLoadoutPort port =
-        Entities.require(LoadoutPortForest.find(ports(shipTypeId), path), "Loadout port not found");
-    LoadoutFitRule rule = LoadoutFitRule.of(port);
+        Entities.require(
+            LoadoutPortForest.find(portRepository.findByShipTypeId(shipTypeId), path),
+            "Loadout port not found");
+    LoadoutFitRule rule = LoadoutFitRule.of(port, LoadoutFitRule.VehicleTags.of(ship));
     Map<UUID, LoadoutCandidate> candidates = new LinkedHashMap<>();
     Set<String> types = rule.takenTypes();
     if (!types.isEmpty()) {
@@ -138,18 +145,15 @@ public class ShipLoadoutService {
   }
 
   /**
-   * Reads the stored ports of a ship type's tree.
+   * Reads a ship type.
    *
    * @param shipTypeId the ship type
-   * @return its ports in no particular order, empty when it has no tree
+   * @return the ship type
    * @throws NotFoundException when the ship type does not exist
    */
   @NotNull
-  private List<ShipTypeLoadoutPort> ports(@NotNull UUID shipTypeId) {
-    if (!shipTypes.existsById(shipTypeId)) {
-      throw new NotFoundException("Ship type not found");
-    }
-    return portRepository.findByShipTypeId(shipTypeId);
+  private ShipType ship(@NotNull UUID shipTypeId) {
+    return Entities.require(shipTypes.findById(shipTypeId), "Ship type not found");
   }
 
   /**

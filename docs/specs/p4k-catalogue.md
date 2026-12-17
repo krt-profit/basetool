@@ -281,8 +281,8 @@ states:
   type), `item_class`, `mass`, `description_en`, `description_de` and `name_key`; a manufacturer
   `abbreviation`, `name`, `name_de`, `description` and `description_de`.
 - **A ship type** attests `class_name`, `name`, `name_de`, `manufacturer_id`, `crew_max`, `role`,
-  `career`, `mass`, `health`, `size_class`, `vehicle_kind`, the five insurance facts,
-  `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its manufacturer (REQ-P4K-059) takes
+  `career`, `mass`, `health`, `size_class`, `vehicle_kind`, `item_port_tags`,
+  `required_item_tags`, the five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its manufacturer (REQ-P4K-059) takes
   the stricter origin of the ship's name, which decides between brand and GUID, and of the value
   that names the manufacturer: the GUID, or every manufacturer name, code and class name that
   carries the brand word. The insurance facts take the strictest origin of the insurance cell; a
@@ -2152,7 +2152,8 @@ REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-
 The columns: `crewSize` → `crew_max` (the game has no minimum crew, so `crew_min` stays with UEX;
 the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and `career` → `role` and `career` (the English label), `mass` → `mass`, `hullHealth` →
 `health`, `size` → `size_class`, `vehicleKind` → `vehicle_kind` (`SPACESHIP`, `GROUND_VEHICLE`,
-`EXOSUIT`; another value is an unknown closed-set value of REQ-P4K-003), `insurance` → `insurance_*`,
+`EXOSUIT`; another value is an unknown closed-set value of REQ-P4K-003), `itemPortTags` and
+`requiredItemTags` → `item_port_tags` and `required_item_tags` (REQ-P4K-102), `insurance` → `insurance_*`,
 `cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`), the fuel sums → `fuel_hydrogen` and
 `fuel_quantum`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
@@ -2163,8 +2164,8 @@ disagreement is one `P4K_DISAGREEMENT` event of the writing source's run, its `d
 
 **Enforced by:** `P4kShipPrecedenceTest`, `UexVehicleServiceUuidMatchTest`,
 `ScWikiVehicleSyncServiceTest`, `P4kReducedImportTest`, `P4kEnumCheckConstraintTest`,
-`P4kShipFuelsTest`, `P4kFuelCapacityImportTest` · **Code:** `P4kShipBaseData`, `P4kReducedShips`,
-`P4kShipFuels`, `P4kShipStoreSlugCheck`, `P4kLedColumns`, V484, V509 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
+`P4kShipFuelsTest`, `P4kFuelCapacityImportTest`, `P4kVehicleTagImportTest` · **Code:** `P4kShipBaseData`,
+`P4kReducedShips`, `P4kShipFuels`, `P4kShipStoreSlugCheck`, `P4kLedColumns`, V484, V509, V512 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
 
 ### REQ-P4K-032 — ship types match by GUID and class name first, by name last, and never pick a duplicate
 
@@ -4061,14 +4062,20 @@ The import stores both sides as the catalogue spells them, a leading `$` include
 - A port's `portTags` go to `port_tags` of `ship_type_loadout_port` and `game_item_loadout_port`
   beside `required_tags`. The tree digest of REQ-P4K-040 covers them, so the first APPLY after
   `V511` rewrites every tree it lists.
+- A vehicle's own tags, the root attributes of its implementation that p4kx 0.5.3 publishes on
+  each ship (`ships[].itemPortTags`, `ships[].requiredItemTags`, p4kx#1222), go to
+  `item_port_tags` and `required_item_tags` of `ship_type` (`V512`): the tags the vehicle gives its
+  own ports and those it requires of the items on them, each a list without repeats in catalogue
+  order. An attribute the vehicle leaves out (state `absent`) is an empty list; a cell the
+  catalogue cannot read and a catalogue without the field state nothing. They are led ship facts
+  of REQ-P4K-031: a stated list replaces a different stored one, and nothing never clears it.
 
 An APPLY replaces the row of each listed item whose tags or their origin changed and keeps the row
 of a listed item whose attachment states no tags; a complete item kind also removes the rows of
 items it no longer lists. A partial item kind and a preview keep the stored rows. An item merge
 moves the row onto a survivor that has none. The tags are no game text (REQ-P4K-033), and no
-exchange route serves them. The reduced catalogue does not carry the port tags a vehicle declares
-for its own ports (its implementation's `itemPortTags`, p4kx#1222), so a top-level ship port does
-not yet show the tags a ship-specific part requires.
+exchange route serves them. The catalogue leaves open whether a vehicle's tags reach the ports of
+items mounted on it; REQ-P4K-103 judges them accordingly.
 
 **Acceptance**
 
@@ -4080,12 +4087,17 @@ not yet show the tags a ship-specific part requires.
   and a preview writes nothing.
 - [x] An item merge moves the row onto a survivor without one and keeps a survivor's own.
 - [x] A port's tags are stored beside its required tags, and the tree digest covers them.
+- [x] A vehicle's tags are read as lists without repeats or blanks; an omitted attribute is an
+  empty list, an unreadable cell or a missing field states nothing.
+- [x] An APPLY stores a vehicle's tags with their origin; an unreadable cell or a catalogue without
+  the field keeps the stored ones and withdraws their origin.
 
 **Enforced by:** `P4kReducedCatalogueReaderTest`, `P4kItemTagImportTest`, `P4kLoadoutImportTest`,
-`LoadoutTreeDigestTest`, `P4kEnumCheckConstraintTest`, `ItemReconciliationIntegrationTest` ·
-**Code:** `P4kReducedItems`, `P4kReducedLoadouts`, `P4kItemTagReconciler`, `GameItemTags`,
-`LoadoutPortColumns`, `LoadoutTreeDigest`, `CatalogueItemReassignmentRepository#itemTags`, V511 ·
-**Issues:** #2822
+`LoadoutTreeDigestTest`, `P4kEnumCheckConstraintTest`, `ItemReconciliationIntegrationTest`,
+`P4kReducedVehicleTagsTest`, `P4kVehicleTagImportTest` · **Code:** `P4kReducedItems`,
+`P4kReducedLoadouts`, `P4kReducedShips#vehicleTags`, `P4kItemTagReconciler`, `GameItemTags`,
+`LoadoutPortColumns`, `LoadoutTreeDigest`, `CatalogueItemReassignmentRepository#itemTags`,
+`P4kShipBaseData`, V511, V512 · **Issues:** #2822
 
 ### REQ-P4K-103 — a fit rule judges which catalogue item a ship's loadout port takes
 
@@ -4106,15 +4118,26 @@ reason decides the verdict (`FITS`, `UNVERIFIED`, `DOES_NOT_FIT`):
   outside does not fit (`SIZE_OUT_OF_RANGE`); an item without a size against a bounded port cannot
   be checked (`SIZE_UNKNOWN`, unverified).
 - **Tags**, compared ignoring case and a leading `$`: the item must carry every tag the port
-  requires (`MISSING_REQUIRED_TAG`, does not fit), and the port should show every tag the item
-  requires. A tag the item requires and the port does not show leaves the fit unverified
-  (`PORT_TAGS_INCOMPLETE`): the catalogue lacks the tags a vehicle gives its own ports (p4kx#1222),
-  so the port may still offer it. An item without a stored tag row cannot be checked against
-  either side (`ITEM_TAGS_UNKNOWN`, unverified).
+  requires (`MISSING_REQUIRED_TAG`, does not fit), and the port must offer every tag the item
+  requires. The vehicle's own tags (REQ-P4K-102) count by where the port sits:
+  - At a vehicle's own port, a top-level port of its tree, the vehicle's tags add to the port's:
+    the item must also carry every tag the vehicle requires (`MISSING_REQUIRED_TAG`), and a tag the
+    item requires that neither the port nor the vehicle offers does not fit (`PORT_LACKS_TAG`).
+  - At a port of a mounted item, whether the vehicle's tags reach it is undecided: an item that
+    lacks a tag the vehicle requires is unverified (`LACKS_VEHICLE_TAG`), and so is an item that
+    requires a tag the port does not show (`PORT_TAGS_INCOMPLETE`).
+  - A ship type whose vehicle tags the catalogue has not stated leaves every fit unverified
+    (`VEHICLE_TAGS_UNKNOWN`), and a tag the item requires that the port does not show is
+    `PORT_TAGS_INCOMPLETE` at every port.
+
+  An item without a stored tag row cannot be checked against either side (`ITEM_TAGS_UNKNOWN`,
+  unverified).
 
 Two member reads (`ADMIN`, `LOGISTICIAN`, `KRT_MEMBER`) serve the hangar loadouts (#2820):
 
-- `GET /api/v1/ship-types/{id}/loadout` returns the ship type's shown ports in game order (as on
+- `GET /api/v1/ship-types/{id}/loadout` returns the vehicle's tags (`itemPortTags`,
+  `requiredItemTags`, `null` while the catalogue has not stated them) and the ship type's shown
+  ports in game order (as on
   the item page, REQ-P4K-101: a port flagged `invisible` or taking no item type is left out with its
   nested ports), each with its `path`, name, sizes, types, fixed flag, `portTags`, `requiredTags`,
   factory occupant and nested ports. A port's `path` is the port names from the ship down, joined
@@ -4134,8 +4157,11 @@ An unknown ship type or path is `404`. A ship type without a stored tree returns
   any, refuses every item at a port without types and cannot check an item without a type.
 - [x] The size rule keeps an item within the bounds, treats an absent bound as open and cannot
   check an item without a size against a bounded port.
-- [x] A missing required tag does not fit; a tag the port does not show and an item without tags
-  leave the fit unverified; tags compare ignoring case and a leading `$`.
+- [x] A missing required tag does not fit; an item without tags leaves the fit unverified; tags
+  compare ignoring case and a leading `$`.
+- [x] At a vehicle's own port the vehicle's tags add to the port's, and a tag the item requires
+  that neither offers does not fit; at a port of a mounted item the vehicle's tags only leave the
+  fit unverified; unknown vehicle tags leave every fit unverified.
 - [x] The worst reason decides the verdict, and every reason is listed.
 - [x] The loadout read shows the shown ports with their paths, constraints and occupants; the
   fitting-items read lists the occupant first, then the items that fit, then the unverified ones,

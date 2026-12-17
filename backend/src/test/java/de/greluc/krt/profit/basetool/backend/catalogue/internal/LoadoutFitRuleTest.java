@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFitVerdict;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
@@ -31,7 +32,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-/** The fit rule judges an item against a port by type, size and tags (REQ-P4K-103, ADR-0458). */
+/**
+ * The fit rule judges an item against a port by type, size and tags, the vehicle's tags included
+ * (REQ-P4K-103, ADR-0458).
+ */
 class LoadoutFitRuleTest {
 
   /** The port's factory occupant. */
@@ -58,6 +62,29 @@ class LoadoutFitRuleTest {
     port.setPortTags(List.of("$Krt_Hull"));
     port.setRequiredTags(List.of());
     port.setGameItemId(OCCUPANT);
+    return port;
+  }
+
+  /**
+   * Builds the rule of a port whose vehicle declares no tags.
+   *
+   * @param port the port
+   * @return the rule
+   */
+  @NotNull
+  private static LoadoutFitRule rule(@NotNull ShipTypeLoadoutPort port) {
+    return LoadoutFitRule.of(port, new LoadoutFitRule.VehicleTags(List.of(), List.of()));
+  }
+
+  /**
+   * Builds a port of a mounted item, nested below a top-level port.
+   *
+   * @return the nested port
+   */
+  @NotNull
+  private static ShipTypeLoadoutPort nestedPort() {
+    ShipTypeLoadoutPort port = port();
+    port.setParentId(UUID.randomUUID());
     return port;
   }
 
@@ -89,7 +116,7 @@ class LoadoutFitRuleTest {
 
   @Test
   void anItemThatMeetsEveryRule_fits() {
-    LoadoutFitRule.Fit fit = LoadoutFitRule.of(port()).judge(item("WeaponGun", "Gun", 2), NO_TAGS);
+    LoadoutFitRule.Fit fit = rule(port()).judge(item("WeaponGun", "Gun", 2), NO_TAGS);
 
     assertThat(fit.verdict()).isEqualTo(LoadoutFitVerdict.FITS);
     assertThat(fit.reasons()).isEmpty();
@@ -101,7 +128,7 @@ class LoadoutFitRuleTest {
     port.setFlags(List.of("uneditable"));
     LoadoutCandidate occupant = new LoadoutCandidate(OCCUPANT, "Gun", null, "Shield", null, 9);
 
-    LoadoutFitRule.Fit fit = LoadoutFitRule.of(port).judge(occupant, null);
+    LoadoutFitRule.Fit fit = rule(port).judge(occupant, null);
 
     assertThat(fit.verdict()).isEqualTo(LoadoutFitVerdict.FITS);
     assertThat(fit.reasons()).isEmpty();
@@ -112,7 +139,7 @@ class LoadoutFitRuleTest {
     ShipTypeLoadoutPort port = port();
     port.setFlags(List.of("uneditable"));
 
-    assertThat(LoadoutFitRule.of(port).judge(item("WeaponGun", "Gun", 2), NO_TAGS).reasons())
+    assertThat(rule(port).judge(item("WeaponGun", "Gun", 2), NO_TAGS).reasons())
         .containsExactly(LoadoutFitReason.FIXED_PORT);
   }
 
@@ -130,8 +157,7 @@ class LoadoutFitRuleTest {
   })
   void theTypeAndSubtype_mustBeAnEntryOfThePort(
       String type, String subType, LoadoutFitVerdict verdict) {
-    assertThat(LoadoutFitRule.of(port()).judge(item(type, subType, 2), NO_TAGS).verdict())
-        .isEqualTo(verdict);
+    assertThat(rule(port()).judge(item(type, subType, 2), NO_TAGS).verdict()).isEqualTo(verdict);
   }
 
   @Test
@@ -139,7 +165,7 @@ class LoadoutFitRuleTest {
     ShipTypeLoadoutPort port = port();
     port.setTypes(List.of("WeaponGun"));
 
-    assertThat(LoadoutFitRule.of(port).judge(item("WeaponGun", "Rocket", 2), NO_TAGS).verdict())
+    assertThat(rule(port).judge(item("WeaponGun", "Rocket", 2), NO_TAGS).verdict())
         .isEqualTo(LoadoutFitVerdict.FITS);
   }
 
@@ -148,16 +174,16 @@ class LoadoutFitRuleTest {
     ShipTypeLoadoutPort port = port();
     port.setTypes(List.of());
 
-    assertThat(LoadoutFitRule.of(port).judge(item("WeaponGun", "Gun", 2), NO_TAGS).reasons())
+    assertThat(rule(port).judge(item("WeaponGun", "Gun", 2), NO_TAGS).reasons())
         .containsExactly(LoadoutFitReason.TYPE_MISMATCH);
-    assertThat(LoadoutFitRule.of(port).takenTypes()).isEmpty();
+    assertThat(rule(port).takenTypes()).isEmpty();
   }
 
   @ParameterizedTest
   @CsvSource({"0, SIZE_OUT_OF_RANGE", "1, ", "3, ", "4, SIZE_OUT_OF_RANGE", ", SIZE_UNKNOWN"})
   void theSize_mustLieInThePortsRange(Integer size, LoadoutFitReason reason) {
     List<LoadoutFitReason> reasons =
-        LoadoutFitRule.of(port()).judge(item("WeaponGun", "Gun", size), NO_TAGS).reasons();
+        rule(port()).judge(item("WeaponGun", "Gun", size), NO_TAGS).reasons();
 
     assertThat(reasons).isEqualTo(reason == null ? List.of() : List.of(reason));
   }
@@ -168,7 +194,7 @@ class LoadoutFitRuleTest {
     port.setMinSize(null);
     port.setMaxSize(null);
 
-    assertThat(LoadoutFitRule.of(port).judge(item("WeaponGun", "Gun", null), NO_TAGS).verdict())
+    assertThat(rule(port).judge(item("WeaponGun", "Gun", null), NO_TAGS).verdict())
         .isEqualTo(LoadoutFitVerdict.FITS);
   }
 
@@ -176,7 +202,7 @@ class LoadoutFitRuleTest {
   void theItem_mustCarryEveryTagThePortRequires_ignoringTheMarkAndCase() {
     ShipTypeLoadoutPort port = port();
     port.setRequiredTags(List.of("Paint_Krt", "$Primary"));
-    LoadoutFitRule rule = LoadoutFitRule.of(port);
+    LoadoutFitRule rule = rule(port);
     LoadoutCandidate gun = item("WeaponGun", "Gun", 2);
 
     assertThat(rule.judge(gun, tags(List.of("paint_krt", "PRIMARY", "Other"), List.of())).verdict())
@@ -186,20 +212,78 @@ class LoadoutFitRuleTest {
   }
 
   @Test
-  void aTagTheItemRequires_andThePortDoesNotShow_leavesTheFitUnverified() {
-    LoadoutFitRule rule = LoadoutFitRule.of(port());
+  void atAVehiclesOwnPort_aTagTheItemRequires_mustBeOfferedByThePortOrTheVehicle() {
+    LoadoutFitRule rule =
+        LoadoutFitRule.of(
+            port(), new LoadoutFitRule.VehicleTags(List.of("$KRT_Scythe"), List.of()));
     LoadoutCandidate gun = item("WeaponGun", "Gun", 2);
 
     assertThat(rule.judge(gun, tags(List.of(), List.of("krt_hull"))).verdict())
         .isEqualTo(LoadoutFitVerdict.FITS);
-    LoadoutFitRule.Fit foreign = rule.judge(gun, tags(List.of(), List.of("VNCL_Scythe_Base")));
-    assertThat(foreign.verdict()).isEqualTo(LoadoutFitVerdict.UNVERIFIED);
-    assertThat(foreign.reasons()).containsExactly(LoadoutFitReason.PORT_TAGS_INCOMPLETE);
+    assertThat(rule.judge(gun, tags(List.of(), List.of("krt_scythe"))).verdict())
+        .isEqualTo(LoadoutFitVerdict.FITS);
+    LoadoutFitRule.Fit foreign = rule.judge(gun, tags(List.of(), List.of("VNCL_Blade")));
+    assertThat(foreign.verdict()).isEqualTo(LoadoutFitVerdict.DOES_NOT_FIT);
+    assertThat(foreign.reasons()).containsExactly(LoadoutFitReason.PORT_LACKS_TAG);
+  }
+
+  @Test
+  void atAVehiclesOwnPort_theItem_mustCarryEveryTagTheVehicleRequires() {
+    LoadoutFitRule rule =
+        LoadoutFitRule.of(port(), new LoadoutFitRule.VehicleTags(List.of(), List.of("Krt_Only")));
+    LoadoutCandidate gun = item("WeaponGun", "Gun", 2);
+
+    assertThat(rule.judge(gun, tags(List.of("$krt_only"), List.of())).verdict())
+        .isEqualTo(LoadoutFitVerdict.FITS);
+    assertThat(rule.judge(gun, NO_TAGS).reasons())
+        .containsExactly(LoadoutFitReason.MISSING_REQUIRED_TAG);
+  }
+
+  @Test
+  void atAPortOfAMountedItem_theVehiclesTags_canOnlyLeaveTheFitUnverified() {
+    LoadoutFitRule rule =
+        LoadoutFitRule.of(
+            nestedPort(),
+            new LoadoutFitRule.VehicleTags(List.of("KRT_Scythe"), List.of("Krt_Only")));
+    LoadoutCandidate gun = item("WeaponGun", "Gun", 2);
+
+    assertThat(rule.judge(gun, tags(List.of("Krt_Only"), List.of("krt_hull"))).verdict())
+        .isEqualTo(LoadoutFitVerdict.FITS);
+    assertThat(rule.judge(gun, NO_TAGS).reasons())
+        .containsExactly(LoadoutFitReason.LACKS_VEHICLE_TAG);
+    LoadoutFitRule.Fit inherited =
+        rule.judge(gun, tags(List.of("Krt_Only"), List.of("KRT_Scythe")));
+    assertThat(inherited.verdict()).isEqualTo(LoadoutFitVerdict.UNVERIFIED);
+    assertThat(inherited.reasons()).containsExactly(LoadoutFitReason.PORT_TAGS_INCOMPLETE);
+  }
+
+  @Test
+  void unknownVehicleTags_leaveEveryFitUnverified_andATagThePortDoesNotShowIncomplete() {
+    LoadoutFitRule rule = LoadoutFitRule.of(port(), null);
+    LoadoutCandidate gun = item("WeaponGun", "Gun", 2);
+
+    LoadoutFitRule.Fit plain = rule.judge(gun, NO_TAGS);
+    assertThat(plain.verdict()).isEqualTo(LoadoutFitVerdict.UNVERIFIED);
+    assertThat(plain.reasons()).containsExactly(LoadoutFitReason.VEHICLE_TAGS_UNKNOWN);
+    assertThat(rule.judge(gun, tags(List.of(), List.of("VNCL_Scythe_Base"))).reasons())
+        .containsExactly(
+            LoadoutFitReason.VEHICLE_TAGS_UNKNOWN, LoadoutFitReason.PORT_TAGS_INCOMPLETE);
+  }
+
+  @Test
+  void theVehicleTags_areKnownOnlyWhenTheShipTypeStatesBothLists() {
+    ShipType ship = new ShipType();
+    ship.setItemPortTags(List.of("KRT_Scythe"));
+
+    assertThat(LoadoutFitRule.VehicleTags.of(ship)).isNull();
+    ship.setRequiredItemTags(List.of());
+    assertThat(LoadoutFitRule.VehicleTags.of(ship))
+        .isEqualTo(new LoadoutFitRule.VehicleTags(List.of("KRT_Scythe"), List.of()));
   }
 
   @Test
   void anItemWithoutStoredTags_cannotBeVerified() {
-    assertThat(LoadoutFitRule.of(port()).judge(item("WeaponGun", "Gun", 2), null).reasons())
+    assertThat(rule(port()).judge(item("WeaponGun", "Gun", 2), null).reasons())
         .containsExactly(LoadoutFitReason.ITEM_TAGS_UNKNOWN);
   }
 
@@ -208,7 +292,7 @@ class LoadoutFitRuleTest {
     ShipTypeLoadoutPort port = port();
     port.setFlags(List.of("uneditable"));
 
-    LoadoutFitRule.Fit fit = LoadoutFitRule.of(port).judge(item("Shield", null, null), null);
+    LoadoutFitRule.Fit fit = rule(port).judge(item("Shield", null, null), null);
 
     assertThat(fit.verdict()).isEqualTo(LoadoutFitVerdict.DOES_NOT_FIT);
     assertThat(fit.reasons())
@@ -221,7 +305,6 @@ class LoadoutFitRuleTest {
 
   @Test
   void theTakenTypes_areThePortsTypesWithoutSubtypes_inLowerCase() {
-    assertThat(LoadoutFitRule.of(port()).takenTypes())
-        .containsExactlyInAnyOrder("weapongun", "turret");
+    assertThat(rule(port()).takenTypes()).containsExactlyInAnyOrder("weapongun", "turret");
   }
 }

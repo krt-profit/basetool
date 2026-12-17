@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kVehicleKi
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -47,10 +48,11 @@ import org.springframework.stereotype.Component;
 /**
  * Writes the ship base data the P4K catalogue leads (REQ-P4K-031, ADR-0341): class name,
  * manufacturer, name, crew size ({@code crew_max}), role, career, mass, hull health ({@code
- * health}), size ({@code size_class}), vehicle kind, the fuel capacity its default loadout sums to
- * ({@code fuel_hydrogen}, {@code fuel_quantum}) and the insurance facts, plus the cargo ({@code
- * scu}) when every cargo grid was read. A {@code null} catalogue value never clears a stored one.
- * An APPLY attests the origin of each of these columns (REQ-P4K-085).
+ * health}), size ({@code size_class}), vehicle kind, the vehicle's port tags ({@code
+ * item_port_tags}, {@code required_item_tags}, REQ-P4K-102), the fuel capacity its default loadout
+ * sums to ({@code fuel_hydrogen}, {@code fuel_quantum}) and the insurance facts, plus the cargo
+ * ({@code scu}) when every cargo grid was read. A {@code null} catalogue value never clears a
+ * stored one. An APPLY attests the origin of each of these columns (REQ-P4K-085).
  */
 @Component
 @RequiredArgsConstructor
@@ -371,6 +373,20 @@ class P4kShipBaseData {
         ship.vehicleKind().origin(),
         row::setVehicleKind,
         Enum::name);
+    sink.put(
+        "item_port_tags",
+        row.getItemPortTags(),
+        ship.itemPortTags().value(),
+        ship.itemPortTags().origin(),
+        row::setItemPortTags,
+        List::toString);
+    sink.put(
+        "required_item_tags",
+        row.getRequiredItemTags(),
+        ship.requiredItemTags().value(),
+        ship.requiredItemTags().origin(),
+        row::setRequiredItemTags,
+        List::toString);
     P4kShipFuel fuel = ship.fuel();
     sink.put(
         "fuel_hydrogen",

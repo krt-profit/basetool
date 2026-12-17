@@ -22,24 +22,37 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * A ship type's default loadout from the game files, as the ports a member can fit (REQ-P4K-103).
  *
  * @param shipTypeId the ship type
+ * @param itemPortTags the tags the vehicle gives its own ports (REQ-P4K-102), or {@code null} when
+ *     the catalogue has not stated them
+ * @param requiredItemTags the tags the vehicle requires of the items on its own ports, or {@code
+ *     null} when the catalogue has not stated them
  * @param ports the top-level ports in game order, empty when the import stored no tree
  */
 public record ShipLoadoutDto(
-    @NotNull UUID shipTypeId, @NotNull @Unmodifiable List<ShipLoadoutPortDto> ports) {
+    @NotNull UUID shipTypeId,
+    @Nullable @Unmodifiable List<String> itemPortTags,
+    @Nullable @Unmodifiable List<String> requiredItemTags,
+    @NotNull @Unmodifiable List<ShipLoadoutPortDto> ports) {
 
   /**
-   * Copies the ports.
+   * Copies the tags and the ports.
    *
    * @param shipTypeId the ship type
+   * @param itemPortTags the tags the vehicle gives its own ports, or {@code null}
+   * @param requiredItemTags the tags the vehicle requires of the items on its own ports, or {@code
+   *     null}
    * @param ports the top-level ports
    */
   public ShipLoadoutDto {
+    itemPortTags = itemPortTags == null ? null : List.copyOf(itemPortTags);
+    requiredItemTags = requiredItemTags == null ? null : List.copyOf(requiredItemTags);
     ports = List.copyOf(ports);
   }
 }
