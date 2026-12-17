@@ -134,6 +134,82 @@ check_alloy_validate() {
   echo "alloy validate: no output"
 }
 
+# Pushes journald-shaped lines through the configured container_mask pipeline into a loki.echo sink.
+# Podman's journald driver ends every MESSAGE with a newline; the pipeline must cut it, or no LogQL
+# `$` anchor matches a container line. The push is BusyBox wget from the pinned Prometheus image,
+# run in the harness's network namespace, so no port is published.
+check_alloy_container_lines() {
+  local image client dir cid ns payload got="" want pushed=0
+  local edge='203.0.113.7 - - [17/Dec/2026:12:46:35 +0000] "GET /missions HTTP/2.0" 200 5120 "-" "Mozilla/5.0" profit-base.online X25519MLKEM768'
+  local config="${MONITORING_DIR}/alloy/config.alloy"
+  image="$(image_of alloy)" || return 1
+  client="$(image_of prometheus)" || return 1
+  if ! grep -q '^loki\.process "container_mask" {' "$config"; then
+    echo 'config.alloy has no top-level loki.process "container_mask" block' >&2
+    return 1
+  fi
+  dir="${WORK}/alloy-lines"
+  mkdir -p "$dir"
+  {
+    cat <<'ALLOY'
+logging {
+	level  = "info"
+	format = "json"
+}
+
+loki.source.api "journal" {
+	http {
+		listen_address = "0.0.0.0"
+		listen_port    = 3500
+	}
+	forward_to = [loki.process.container_mask.receiver]
+}
+
+loki.echo "out" { }
+
+ALLOY
+    awk '/^loki\.process "container_mask" \{/,/^\}/' "$config" \
+      | sed 's/forward_to = \[loki\.write\.default\.receiver\]/forward_to = [loki.echo.out.receiver]/'
+  } >"${dir}/harness.alloy"
+  chmod 0755 "$WORK" "$dir"
+  chmod 0644 "${dir}/harness.alloy"
+  cid="$(docker run -d -v "${dir}:/cfg:ro" "$image" run /cfg/harness.alloy --storage.path=/tmp/alloy)" \
+    || return 1
+  ns="$(date +%s%N)"
+  payload="$(jq -cn --arg ts "$ns" --arg edge "$edge" '{streams: [
+    {stream: {app: "edge"}, values: [[$ts, ($edge + "\n")], [$ts, $edge]]},
+    {stream: {app: "backend-stdout"}, values: [[$ts, "first\nsecond\n"]]}]}')"
+  for _ in $(seq 1 60); do
+    if docker run --rm --network "container:${cid}" --entrypoint wget "$client" -q -O /dev/null \
+      --header 'Content-Type: application/json' --post-data "$payload" \
+      http://127.0.0.1:3500/loki/api/v1/push 2>/dev/null; then
+      pushed=1
+      break
+    fi
+    sleep 1
+  done
+  for _ in $(seq 1 30); do
+    ((pushed == 1)) || break
+    got="$(docker logs "$cid" 2>&1 \
+      | jq -Rc 'fromjson? | select(.component_id == "loki.echo.out" and .msg == "received log entry") | .entry' \
+      | sort)"
+    (($(grep -c . <<<"$got") >= 3)) && break
+    sleep 1
+  done
+  if ((pushed == 0)); then
+    echo "the Alloy harness never accepted a push:" >&2
+    docker logs "$cid" 2>&1 | tail -n 20 >&2
+  fi
+  docker rm -f "$cid" >/dev/null
+  ((pushed == 1)) || return 1
+  want="$(jq -cn --arg edge "$edge" '$edge, $edge, "first\nsecond"' | sort)"
+  if [[ "$got" != "$want" ]]; then
+    printf 'lines after loki.process "container_mask":\n%s\nexpected:\n%s\n' "$got" "$want" >&2
+    return 1
+  fi
+  echo "container lines arrive without the journald newline"
+}
+
 check_loki() {
   local image
   image="$(image_of loki)" || return 1
@@ -193,6 +269,7 @@ run_check "prometheus: promtool check web-config (TLS half)" check_web_config pr
 run_check "alertmanager: amtool check-config (rendered template)" check_alertmanager
 run_check "alloy: fmt --test" check_alloy_fmt
 run_check "alloy: validate (empty output)" check_alloy_validate
+run_check "alloy: container lines arrive without the journald newline" check_alloy_container_lines
 run_check "loki: -verify-config" check_loki
 if [[ "${CHECK_GRAFANA_PLUGINS:-1}" == "1" ]]; then
   run_check "grafana: bundled data source plugins meet their minimum versions" check_grafana_plugins

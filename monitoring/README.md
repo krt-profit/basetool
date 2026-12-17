@@ -922,8 +922,9 @@ workstation). CI runs the structural gates in `repo-lint.yml`:
 
 ```bash
 # All four configuration files at once -- Prometheus (+ the rule files it loads), Alertmanager
-# (rendered with dummy values the way the runbook renders it), Alloy (fmt, and validate gated on
-# EMPTY OUTPUT) and Loki -- in the digest-pinned images docker-compose.monitoring.yml names. This is
+# (rendered with dummy values the way the runbook renders it), Alloy (fmt, validate gated on EMPTY
+# OUTPUT, and journald-shaped lines through the container pipeline, which must lose the journal's
+# trailing newline) and Loki -- in the digest-pinned images docker-compose.monitoring.yml names. This is
 # the CI gate (repo-lint, since 2026-09-22); the .test.sh breaks each file once and must see it fail.
 scripts/check-monitoring-configs.sh
 scripts/check-monitoring-configs.test.sh
