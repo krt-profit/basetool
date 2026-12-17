@@ -69,6 +69,7 @@ class P4kEnumCheckConstraintTest {
           "game_item_loadout_port",
           "game_item_weapon_mode",
           "game_item_fuel_capacity",
+          "game_item_mining_laser",
           "game_item_tags",
           "game_faction",
           "game_faction_friendly_fire");
@@ -88,6 +89,7 @@ class P4kEnumCheckConstraintTest {
           "game_item_weapon_mode.ammunition_role",
           "game_item_weapon_mode.p4k_value_origin",
           "game_item_fuel_capacity.p4k_value_origin",
+          "game_item_mining_laser.p4k_value_origin",
           "game_item_tags.p4k_value_origin",
           "game_item_loadout_port.source",
           "game_item_loadout_port.p4k_value_origin",

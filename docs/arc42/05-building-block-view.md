@@ -274,6 +274,8 @@ per vehicle (`GameItemDefaultMount`), which the Lager's turret group reads (REQ-
 REQ-INV-029). `P4kFuelCapacityReconciler` stores each fuel tank's capacity
 (`GameItemFuelCapacity`, REQ-P4K-100), and `P4kShipFuels` sums a ship's hydrogen and quantum fuel
 over the tanks of its default loadout before the ships are reconciled (REQ-P4K-031).
+`P4kMiningLaserReconciler` stores each mining laser's throttle minimum and modifiers
+(`GameItemMiningLaser`, REQ-P4K-105), which a mining laser blueprint's recipe shows.
 `P4kReducedCargoGrids` derives the container sizes a ship's cargo grids take from the grids it
 mounts and the freight containers `P4kCargoContainers` picks from the space the cargo items occupy
 (`P4kCargoBox`, REQ-P4K-104, ADR-0459).

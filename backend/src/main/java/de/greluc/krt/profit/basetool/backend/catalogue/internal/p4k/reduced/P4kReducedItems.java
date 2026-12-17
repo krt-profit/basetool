@@ -153,13 +153,15 @@ final class P4kReducedItems {
    * @param texts the text tables
    * @param stats the stat sources
    * @param fuelTanks the fuel tank capacities
+   * @param miningLasers the mining laser components
    * @return the items
    */
   @NotNull
   List<P4kItemDto> build(
       @NotNull P4kReducedTexts texts,
       @NotNull P4kReducedItemStats stats,
-      @NotNull P4kReducedFuelTanks fuelTanks) {
+      @NotNull P4kReducedFuelTanks fuelTanks,
+      @NotNull P4kReducedMiningLasers miningLasers) {
     List<P4kItemDto> out = new ArrayList<>(items.size());
     for (Item item : items) {
       Definition definition =
@@ -183,7 +185,8 @@ final class P4kReducedItems {
               item.guid() == null ? null : stats.build(item.guid(), definition.type().value()),
               item.defaultMounts(),
               item.guid() == null ? null : fuelTanks.capacity(item.guid()),
-              definition.tags()));
+              definition.tags(),
+              item.guid() == null ? null : miningLasers.laser(item.guid())));
     }
     return out;
   }

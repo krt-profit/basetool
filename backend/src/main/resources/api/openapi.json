@@ -98330,6 +98330,47 @@
           }
         }
       },
+      "BlueprintMiningLaserDto" : {
+        "type" : "object",
+        "properties" : {
+          "catastrophicWindowRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "clusterFactor" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "inertMaterial" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "instability" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "optimalWindowRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "optimalWindowSize" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "resistance" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "shatterDamage" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "throttleMinimum" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
       "BlueprintOverviewEntryDto" : {
         "type" : "object",
         "properties" : {
@@ -113363,6 +113404,9 @@
             "items" : {
               "$ref" : "#/components/schemas/BlueprintRequirementIngredientDto"
             }
+          },
+          "miningLaser" : {
+            "$ref" : "#/components/schemas/BlueprintMiningLaserDto"
           },
           "productName" : {
             "type" : "string"

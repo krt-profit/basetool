@@ -44,8 +44,9 @@ final class P4kReducedCompleteness {
   /**
    * The restricted selections that still list every record a kind is built from: the loadouts of
    * ship and vehicle roots are every loadout the import stores, the placements of bound starmap
-   * objects are every placement an object the import stores can have, and the containers of fuel
-   * tank owners are every container a fuel tank holds.
+   * objects are every placement an object the import stores can have, the containers of fuel tank
+   * owners are every container a fuel tank holds, and the lasers of exported items are every laser
+   * an item can have.
    */
   private static final Map<String, String> SUFFICIENT_SELECTIONS =
       Map.of(
@@ -54,7 +55,9 @@ final class P4kReducedCompleteness {
           P4kReducedStarmap.PLACEMENTS,
           "boundStarmapObjects",
           P4kReducedFuelTanks.CONTAINERS,
-          P4kReducedFuelTanks.SELECTION);
+          P4kReducedFuelTanks.SELECTION,
+          P4kReducedMiningLasers.LASERS,
+          P4kReducedMiningLasers.SELECTION);
 
   /**
    * The datasets each kind of the model and the items' default mounts are built from; a kind counts
@@ -107,6 +110,7 @@ final class P4kReducedCompleteness {
           Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(P4kCatalogue.DEFAULT_MOUNTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(P4kCatalogue.FUEL_TANKS, Set.of(P4kReducedFuelTanks.CONTAINERS)),
+          Map.entry(P4kCatalogue.MINING_LASERS, Set.of(P4kReducedMiningLasers.LASERS)),
           Map.entry(P4kCatalogue.ITEM_LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(
               P4kCatalogue.CARGO_CONTAINERS,

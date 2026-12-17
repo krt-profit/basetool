@@ -20,7 +20,8 @@
 /**
  * Regression tests for the blueprint recipe's fire-mode lines (REQ-INV-069, ADR-0449): which stat
  * the entries replace, each line's key, the values per projectile and per discharge at a quality,
- * a beam's damage per second and damage ranges, a tool beam's values, and an entry without values.
+ * a beam's damage per second and damage ranges, a tool beam's values, an entry without values, and
+ * a mining laser's line (REQ-P4K-105).
  */
 
 import assert from 'node:assert/strict';
@@ -117,6 +118,16 @@ const DICT = {
     modeHealingDoseRate: 'Dose',
     modeDoseUnit: 'mSCU/s',
     modeCollectionRate: 'Collection rate',
+    laserLine: 'Laser',
+    laserThrottleMinimum: 'Minimum power',
+    laserInstability: 'Instability',
+    laserOptimalWindowSize: 'Optimal charge window',
+    laserOptimalWindowRate: 'Optimal charge rate',
+    laserResistance: 'Resistance',
+    laserShatterDamage: 'Shatter damage',
+    laserClusterFactor: 'Cluster factor',
+    laserCatastrophicWindowRate: 'Catastrophic charge rate',
+    laserInertMaterial: 'Inert material',
 };
 
 const shotgunPrimary = {
@@ -344,5 +355,58 @@ assert.deepEqual(
     partsOf(miningWithGathering.element.children[1]),
     ['Mode 2 · Gathering', 'Collection rate 4'],
     'a gathering beam beside a mining beam shows its collection rate, not „no value"',
+);
+
+const hofstede = {
+    throttleMinimum: 0.1,
+    instability: 10,
+    optimalWindowSize: 60,
+    optimalWindowRate: 20,
+    resistance: -30,
+    shatterDamage: null,
+    clusterFactor: null,
+    catastrophicWindowRate: 0,
+    inertMaterial: -40,
+};
+const withLaser = renderWeaponModeLines([miningBeam], ['damage'], DICT, 'en', 'rpm', hofstede);
+withLaser.show('damage', 1.2, false);
+assert.equal(withLaser.element.children.length, 2, 'the laser line follows the fire-mode lines');
+assert.deepEqual(
+    partsOf(withLaser.element.children[1]),
+    [
+        'Laser',
+        'Minimum power 10 %',
+        'Instability +10 %',
+        'Optimal charge window +60 %',
+        'Optimal charge rate +20 %',
+        'Resistance -30 %',
+        'Catastrophic charge rate ±0 %',
+        'Inert material -40 %',
+    ],
+    'a mining laser shows its throttle minimum and each stated modifier, a present zero included',
+);
+assert.equal(withLaser.element.children[1].children[1].title, 'Source: P4K');
+assert.equal(withLaser.element.children[1].children[1].className, 'chip chip--data');
+
+const germanLaser = renderWeaponModeLines([miningBeam], ['damage'], DICT, 'de', 'rpm', {
+    throttleMinimum: 0.25,
+    resistance: 12.5,
+});
+assert.deepEqual(
+    partsOf(germanLaser.element.children[1]),
+    ['Laser', 'Minimum power 25 %', 'Resistance +12,5 %'],
+    'a laser value is formatted in the page language',
+);
+
+const silentLaser = renderWeaponModeLines([miningBeam], ['damage'], DICT, 'en', 'rpm', {
+    throttleMinimum: null,
+    instability: null,
+});
+assert.equal(silentLaser.element.children.length, 1, 'a laser without values adds no line');
+assert.equal(
+    renderWeaponModeLines([miningBeam], ['damage'], DICT, 'en', 'rpm', null).element.children
+        .length,
+    1,
+    'an item without a laser adds no line',
 );
 console.log('blueprint-weapon-modes: all assertions passed');

@@ -37,6 +37,7 @@ import org.jetbrains.annotations.Nullable;
  * @param baseStats the crafted item's stat base values per property key; empty when none is stored
  * @param weaponModes the crafted weapon's base values per fire mode and ammunition in list order;
  *     empty when none is stored
+ * @param miningLaser the crafted mining laser's values, or {@code null} when none is stored
  * @param wikiMetadata source unlock conditions, aspect choices and complete tier evidence
  */
 @DtoMirror
@@ -48,4 +49,5 @@ public record PersonalBlueprintRecipeDto(
     List<BlueprintRequirementIngredientDto> ingredients,
     List<BlueprintStatBaseDto> baseStats,
     List<BlueprintWeaponModeDto> weaponModes,
+    @Nullable BlueprintMiningLaserDto miningLaser,
     @Nullable BlueprintCatalogueMetadata wikiMetadata) {}

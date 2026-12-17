@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintCatalogueMetadata;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintMiningLaserDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementGroupDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementIngredientDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementModifierDto;
@@ -45,6 +46,8 @@ import org.jetbrains.annotations.Nullable;
  *     none is stored
  * @param weaponModes the crafted weapon's base values per fire mode and ammunition in list order
  *     (REQ-P4K-030); empty when none is stored
+ * @param miningLaser the crafted mining laser's values (REQ-P4K-105), or {@code null} when none is
+ *     stored
  * @param wikiMetadata source unlock conditions and complete tier evidence
  */
 public record PersonalBlueprintRecipeResponse(
@@ -55,4 +58,5 @@ public record PersonalBlueprintRecipeResponse(
     List<BlueprintRequirementIngredientDto> ingredients,
     List<BlueprintStatBaseDto> baseStats,
     List<BlueprintWeaponModeDto> weaponModes,
+    @Nullable BlueprintMiningLaserDto miningLaser,
     @Nullable BlueprintCatalogueMetadata wikiMetadata) {}
