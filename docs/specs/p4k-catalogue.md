@@ -4191,8 +4191,13 @@ of the reduced catalogue of p4kx 0.5.3 (p4kx#1223): the cargo grids of `configur
 metres, `miningOnly`), the facilities each ship mounts in `placements.facilityInstances` (by owner
 GUID and component ordinal), and the occupancy a cargo item's attachment states in
 `definitions.items` (`inventoryOccupancyVolume` in SCU, hundredths or millionths of an SCU, and
-`inventoryOccupancyDimensions` in metres). Every distinct occupancy is a container size.
+`inventoryOccupancyDimensions` in metres).
 
+- **Containers.** A container size is an occupancy volume that is a whole number of SCU; a
+  hand-carried box, an eighth-SCU box and the placeholder volume of a prop state other volumes and
+  are no container. A size takes the dimensions most items of that volume state; on a tie, the
+  box whose extents, compared from the smallest, are shorter. A few items state a container's
+  volume with another shape's dimensions, and they do not decide the size's shape.
 - **Fit.** A grid takes a container whose dimensions, each sorted by length, are no longer than the
   grid's interior and its largest permitted item size and no shorter than its smallest permitted
   item size, with 1 mm of slack: a container lies in a grid in any orientation. A grid without a
@@ -4201,7 +4206,7 @@ GUID and component ordinal), and the occupancy a cargo item's attachment states 
 - **Ship.** A ship's sizes are those any of its mounted grids takes; a ship without such a grid has
   none (an empty list).
 - **Unknown.** The import states no sizes, so the stored ones stay (REQ-P4K-031), while the
-  catalogue lists one of the three datasets with a restricted selection or states no cargo item,
+  catalogue lists one of the three datasets with a restricted selection or states no container,
   and for a ship that mounts a facility the catalogue does not list, a mount without a readable
   owner, or a grid whose mining flag, interior or limits it cannot read.
 - **Origin.** The sizes take the strictest origin of the mounts, grids and container shapes they
@@ -4217,8 +4222,10 @@ GUID and component ordinal), and the occupancy a cargo item's attachment states 
   ship's grids join ascending and distinct, with their origin.
 - [x] A smallest permitted size leaves out smaller containers; a mining-only grid and another
   facility take none; a ship without a grid stores an empty list.
+- [x] An occupancy of no whole number of SCU is no container; each size takes the shape most items
+  of its volume state, and a tie the shorter box.
 - [x] An unknown mining flag, an unreadable limit, a mount of an unlisted facility or without an
-  owner, a partial dataset and a catalogue without cargo items state no sizes and keep the stored
+  owner, a partial dataset and a catalogue without containers state no sizes and keep the stored
   ones.
 - [x] An encrypted grid cell or container shape marks the sizes encrypted; a volume in hundredths
   of an SCU is converted.
@@ -4226,8 +4233,8 @@ GUID and component ordinal), and the occupancy a cargo item's attachment states 
 
 **Enforced by:** `P4kReducedCargoGridsTest`, `P4kCargoBoxTest`, `P4kReducedCargoShapesTest`,
 `P4kCargoContainerImportTest`, `HangarPageControllerMvcTest` · **Code:** `P4kReducedCargoGrids`,
-`P4kCargoBox`, `P4kCargoShape`, `P4kReducedItems`, `P4kReducedCargoUnits`, `P4kShipBaseData`,
-`ShipCatalogueFacts`, `hangar/fragments/ship-meta.html`, V514 · **ADR:**
+`P4kCargoBox`, `P4kCargoShape`, `P4kCargoContainers`, `P4kReducedItems`, `P4kReducedCargoUnits`,
+`P4kShipBaseData`, `ShipCatalogueFacts`, `hangar/fragments/ship-meta.html`, V514 · **ADR:**
 [ADR-0459](../adr/0459-a-ships-container-sizes-are-derived-from-its-cargo-grids-in-any-orientation.md)
 · **Issues:** #2822
 

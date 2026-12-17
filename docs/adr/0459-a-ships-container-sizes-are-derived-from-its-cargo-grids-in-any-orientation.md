@@ -26,14 +26,23 @@ A survey of the 0.5.2 LIVE export (531 ships with grids) showed:
   references a container the export cannot resolve, so its limits and mining flag are missing.
 - Within the admitted sizes there are no gaps, so a range names them for the member.
 
+The 0.5.3 LIVE export states an occupancy for 1708 item definitions, all of type `Cargo`, and
+not only for freight containers: hand-carried boxes state odd volumes (a 2.207166 SCU box of
+1.302 m), eighth-SCU boxes 0.125 SCU, props a placeholder of one millionth of an SCU. A few
+definitions state a container's volume with another shape's dimensions (a 2 SCU canister in a
+1 SCU cube, a 4 SCU crate of 0.65 × 2 × 2.5 m), while about 190 definitions per size agree on the
+seven freight containers of 1, 2, 4, 8, 16, 24 and 32 SCU.
+
 ## Decision
 
 1. **Derived at import, stored as a list.** The import derives a ship's container sizes and stores
    them ascending and distinct in `ship_type.cargo_container_scu`, a P4K-led column with its
    origin (REQ-P4K-031, REQ-P4K-085). The list keeps every size; a reader may present it shorter.
-2. **Every distinct cargo occupancy is a container size.** A size is the volume of an item that
-   states an occupancy, with that item's dimensions; the same shape stated by several items counts
-   once.
+2. **A container size is a whole number of SCU, with the shape most items state.** A size is an
+   occupancy volume without a fractional part; its dimensions are the ones most definitions of
+   that volume state, and on a tie the box whose extents, compared from the smallest, are shorter.
+   Neither the volume nor the item names are listed in the code, so a new container size in a
+   patch is taken up as it comes.
 3. **Sorted extents, 1 mm of slack.** A grid takes a container whose extents, each sorted by
    length, are within the grid's interior and largest permitted size and not below its smallest
    permitted size. The slack absorbs the 32-bit floats of the export.
@@ -41,11 +50,11 @@ A survey of the 0.5.2 LIVE export (531 ships with grids) showed:
    mined material take none.
 5. **Unknown is not none.** When a ship mounts a grid the import cannot judge (an unknown mining
    flag, an unreadable limit or interior, a facility or owner it cannot resolve), or the catalogue
-   states one of the three datasets partially or names no cargo item, the import states no sizes and
+   states one of the three datasets partially or names no container, the import states no sizes and
    the stored ones stay. A ship whose grids are all judged and that takes no container stores an
    empty list, which the hangar shows like an unknown value: no chip.
 6. **The origin is the strictest of what the sizes rest on**: the mounts, the grids and the shapes;
-   a shape stated by several items takes the most open of their origins.
+   a container shape stated by several items takes the most open of their origins.
 7. **The hangar shows one chip** with the range from the smallest to the largest size, or the one
    size.
 
