@@ -67,6 +67,9 @@ final class P4kReducedCells {
   /** The {@code state} of a sourced cell whose source leaves the value out. */
   private static final String ABSENT = "absent";
 
+  /** The {@code state} of a sourced cell whose source explicitly stores no value. */
+  private static final String NULL_STATE = "null";
+
   /** The {@code kind} of a tagged link that points at a record. */
   private static final String RECORD = "record";
 
@@ -534,6 +537,21 @@ final class P4kReducedCells {
    */
   static boolean isAbsentCell(@Nullable JsonNode node) {
     return node != null && isCell(node) && ABSENT.equals(node.path(STATE).stringValue());
+  }
+
+  /**
+   * Whether a node is a sourced cell whose source leaves the value out or explicitly stores none,
+   * as opposed to one the catalogue cannot read; a missing field is not such a cell.
+   *
+   * @param node the node, or {@code null}
+   * @return {@code true} for a sourced cell in the state {@code absent} or {@code null}
+   */
+  static boolean isUnstated(@Nullable JsonNode node) {
+    if (node == null || !isCell(node)) {
+      return false;
+    }
+    String state = node.path(STATE).stringValue();
+    return ABSENT.equals(state) || NULL_STATE.equals(state);
   }
 
   /**

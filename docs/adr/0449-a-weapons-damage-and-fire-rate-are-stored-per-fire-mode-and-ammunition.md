@@ -2,7 +2,8 @@
 
 - **Status:** Accepted — Amendment 1 reads burst values and a charged mode at full charge;
   Amendment 2 reads a beam's damage per second; Amendment 3 reads a beam's damage ranges;
-  Amendment 4 gives a tool beam's mode a kind and values of its own
+  Amendment 4 gives a tool beam's mode a kind and values of its own; Amendment 5 shows a mining
+  laser's own values in the fire-mode list
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the values per fire mode and ammunition
   (#4005); chose one entry per mode even where the catalogue states no value, the single value as
@@ -11,9 +12,11 @@
   of its own and to leave its damage ranges to p4kx (Amendment 2); chose to import the damage
   ranges at once, in their own change (Amendment 3); chose kinds of their own for tool beams, with
   their repair rates, material efficiency, dose and collection rate in the recipe's fire-mode list
-  (Amendment 4, #2822)
-- **Related:** REQ-P4K-030 · REQ-P4K-085 ([`p4k-catalogue.md`](../specs/p4k-catalogue.md)) ·
-  REQ-OBS-023 · REQ-INV-069 · ADR-0342 · ADR-0446 · ADR-0448
+  (Amendment 4, #2822); chose to ask p4kx for a mining laser's throttle and modifiers and to show
+  them there too (Amendment 5, #2822, p4kx#1224)
+- **Related:** REQ-P4K-030 · REQ-P4K-085 · REQ-P4K-105
+  ([`p4k-catalogue.md`](../specs/p4k-catalogue.md)) · REQ-OBS-023 · REQ-INV-069 · ADR-0342 ·
+  ADR-0446 · ADR-0448
 
 ## Context
 
@@ -189,3 +192,26 @@ is never a slot's node; its beams stay `BEAM`.
 4. **The gauge keeps counting weapons.** `basetool_catalogue_weapons_with_fire_modes` counts the
    items with an entry that states a projectile's or a beam's value, so a tool with tool values
    only does not keep `P4kWeaponFireModesMissing` silent while the combat bases yield nothing.
+
+## Amendment 5 (2026-12-17) — a mining laser's own values
+
+A mining laser fires two beams whose damage per second and damage ranges are its power and ranges
+(Amendment 2, Amendment 3). The values a miner compares lasers by are not on its beams: the game
+states them on the laser's `SEntityComponentMiningLaserParams`, and p4kx 0.5.3 lists them in
+`configurations.miningLasers` (p4kx#1224): the throttle minimum, the laser's modifiers and its ore
+filter (REQ-P4K-105).
+
+1. **A row per item, not per mode.** The values belong to the laser, not to one of its beams, so
+   they go into `game_item_mining_laser` (V516), one row per item, which the import keeps like a
+   fuel tank's capacity (REQ-P4K-100): written only while the dataset is complete, a value it
+   cannot read reported and the stored row kept.
+2. **The catalogue's numbers.** The table stores the values as the catalogue states them: the
+   throttle minimum as a share, each modifier as a change in percent, the ore filter as its share.
+   Only a `FloatModifierMultiplicative` is read; another modifier kind is reported, not guessed.
+3. **Shown as the game shows them.** The recipe's fire-mode list shows the values in a line of their
+   own after the modes, each modifier as a signed change. The ore filter shows as the change of the
+   inert material, its share negated, because the game's item text states a filter of 40 as
+   "Inert Material Level: -40%". No recipe modifier names these values, so quality does not change
+   them.
+4. **One component.** An item with several mining laser components takes the one with the lowest
+   ordinal.

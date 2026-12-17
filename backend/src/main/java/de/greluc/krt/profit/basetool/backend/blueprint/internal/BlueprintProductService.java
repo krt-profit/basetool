@@ -28,11 +28,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintFormerNameRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIdNameRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintMapper;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintMiningLaserDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintProductRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMiningLaserRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
@@ -82,6 +84,7 @@ public class BlueprintProductService implements BlueprintProducts {
   private final BlueprintMapper blueprintMapper;
   private final GameItemStatRepository gameItemStatRepository;
   private final GameItemWeaponModeRepository gameItemWeaponModeRepository;
+  private final GameItemMiningLaserRepository gameItemMiningLaserRepository;
   private final GameItemRepository gameItemRepository;
 
   /**
@@ -247,6 +250,7 @@ public class BlueprintProductService implements BlueprintProducts {
             blueprintMapper.toIngredientDtos(recipe.getIngredients()),
             baseStats(recipe.getOutputItem()),
             weaponModes(recipe.getOutputItem()),
+            miningLaser(recipe.getOutputItem()),
             recipe.getWikiMetadata()));
   }
 
@@ -282,6 +286,23 @@ public class BlueprintProductService implements BlueprintProducts {
     return gameItemWeaponModeRepository.findByGameItemIdOrderByPosition(outputItem.getId()).stream()
         .map(BlueprintWeaponModeDto::of)
         .toList();
+  }
+
+  /**
+   * Reads the stored values of a recipe's crafted mining laser (REQ-P4K-105).
+   *
+   * @param outputItem the crafted item, or {@code null} when the recipe names none
+   * @return the values, or {@code null} when none is stored
+   */
+  @Nullable
+  private BlueprintMiningLaserDto miningLaser(@Nullable GameItem outputItem) {
+    if (outputItem == null || outputItem.getId() == null) {
+      return null;
+    }
+    return gameItemMiningLaserRepository
+        .findById(outputItem.getId())
+        .map(BlueprintMiningLaserDto::of)
+        .orElse(null);
   }
 
   /**

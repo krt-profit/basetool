@@ -698,6 +698,7 @@ class ItemReconciliationIntegrationTest {
             "game_item_stat.game_item_id",
             "game_item_default_mount.game_item_id",
             "game_item_fuel_capacity.game_item_id",
+            "game_item_mining_laser.game_item_id",
             "game_item_tags.game_item_id",
             "game_item_loadout_digest.game_item_id",
             "game_item_loadout_port.owner_item_id",

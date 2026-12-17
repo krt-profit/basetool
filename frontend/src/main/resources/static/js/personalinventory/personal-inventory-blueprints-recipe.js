@@ -81,6 +81,8 @@ let activeRow = null;
  * @typedef {object} StatBasis
  * @property {Map<string, BpStatBase>} byKey the crafted item's stat base values per property key
  * @property {ApiDto<'BlueprintWeaponModeDto'>[]} modes the crafted weapon's fire-mode entries
+ * @property {ApiDto<'BlueprintMiningLaserDto'> | null} laser the crafted mining laser's values,
+ *     null for an item without them
  */
 
 /**
@@ -472,6 +474,7 @@ function renderRecipe(recipe) {
         const basis = {
             byKey: indexBaseStats(recipe.baseStats),
             modes: recipe.weaponModes || [],
+            laser: recipe.miningLaser ?? null,
         };
         const recipeModifiers = recipe.recipeModifiers || [];
         if (recipeModifiers.length > 0) {
@@ -665,6 +668,7 @@ function appendModifierAffects(block, mods, quality, ariaLabel, basis) {
                   i18n(),
                   document.documentElement.lang,
                   statUnitLabels().ROUNDS_PER_MINUTE,
+                  basis.laser,
               )
             : null;
     /**

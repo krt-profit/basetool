@@ -747,7 +747,11 @@ change alone.
   tool beam's line shows its own values, which no quality changes: a salvage or repair beam's
   („Bergen/Reparieren") „Reparaturrate", „Schadensbild-Reparatur" and „Materialeffizienz", a
   healing beam's („Heilen") „Dosis" in mSCU/s and a gathering beam's („Sammeln") „Sammelrate"; a
-  tractor beam's line reads „Traktorstrahl".
+  tractor beam's line reads „Traktorstrahl". A crafted mining laser's values (`miningLaser`,
+  REQ-P4K-105) follow the entries in a line of their own, keyed „Laser", which no quality changes:
+  „Mindestleistung" as a share of full power („10 %") and each stated modifier as a signed change
+  („Instabilität +10 %", „Optimales Ladefenster +60 %", „Optimale Laderate +20 %", „Widerstand
+  -30 %", „Splitterschaden", „Clusterfaktor", „Katastrophale Laderate", „Inertes Material -40 %").
   The quality applies to every entry alike: the value per projectile or per second is the base
   value times the factor (plus the summand), the value per discharge that times the projectiles. An
   entry that states none of the block's values keeps its line with „kein Wert im Katalog". A weapon
@@ -774,8 +778,12 @@ a base value comes from the P4K catalogue, or from the SC Wiki where the catalog
   beam's own values, and an entry without values names that.
   *`blueprint-weapon-modes.test.mjs`
   (`:frontend:testBlueprintWeaponModesJs`).*
+- [x] The recipe response carries a crafted mining laser's values, and a laser line with its
+  throttle minimum and signed modifiers follows the entries; a laser without values adds none.
+  *`BlueprintProductServiceTest`, `blueprint-weapon-modes.test.mjs`.*
 
-**Code:** `BlueprintStatBaseDto`, `BlueprintWeaponModeDto`, `BlueprintProductService#resolveRecipe`,
+**Code:** `BlueprintStatBaseDto`, `BlueprintWeaponModeDto`, `BlueprintMiningLaserDto`,
+`BlueprintProductService#resolveRecipe`,
 `personal-inventory-blueprint-stats.js`, `personal-inventory-blueprint-weapon-modes.js`,
 `personal-inventory-blueprints-recipe.js` `renderQualityBlock` / `appendModifierAffects` /
 `showChipValue` · **Decision:** ADR-0309, ADR-0342, ADR-0449 · **Issues:** #4005

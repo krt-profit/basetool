@@ -348,9 +348,11 @@ states:
   stricter origin of the paint's and the ship's GUID, which p4kx states in the paint row's
   `fieldOrigins`; an item's default mounts (`game_item_default_mount`) the strictest origin of its
   `defaultMountEditability` cell; a fuel tank's capacity (`game_item_fuel_capacity`) the strictest
-  origin of its containers' capacity cells; an item's tags (`game_item_tags`, REQ-P4K-102) the
-  stricter origin of its two tag texts; a ship variant (`ship_type_p4k_variant`) the stricter origin of
-  the variant's identity and its `variantOf` link. An APPLY sets the origin of a row it keeps as
+  origin of its containers' capacity cells; a mining laser's values (`game_item_mining_laser`,
+  REQ-P4K-105) the strictest origin of the cells they are read from; an item's tags
+  (`game_item_tags`, REQ-P4K-102) the stricter origin of its two tag texts; a ship variant
+  (`ship_type_p4k_variant`) the stricter origin of the variant's identity and its `variantOf` link.
+  An APPLY sets the origin of a row it keeps as
   well as of one it adds, and a changed origin rewrites an item's default mounts like changed
   counts. A row stored before has none.
 
@@ -4243,15 +4245,73 @@ GUID and component ordinal), and the occupancy a cargo item's attachment states 
 `ShipCatalogueFacts`, `hangar/fragments/ship-meta.html`, V514 · **ADR:**
 [ADR-0459](../adr/0459-a-ships-container-sizes-are-derived-from-its-cargo-grids-in-any-orientation.md)
 · **Issues:** #2822
+### REQ-P4K-105 — a mining laser's own values are stored per item and shown in its recipe
+
+The reduced catalogue of p4kx 0.5.3 lists the mining laser component of every ship and personal
+mining laser in `configurations.miningLasers` (selection `miningLaserItems`, p4kx#1224), joined to
+its item by `ownerGuid`. The import reads the laser's `throttleMinimum`, the share of its full power
+it can be throttled down to, and its modifiers: from `miningLaserModifiers` the `laserInstability`,
+`optimalChargeWindowSizeModifier`, `optimalChargeWindowRateModifier`, `resistanceModifier`,
+`shatterdamageModifier`, `clusterFactorModifier` and `catastrophicChargeWindowRateModifier`, and
+from `filterParams` the ore filter's `filterModifier`. The laser's power and ranges are its beams'
+damage per second and damage ranges (REQ-P4K-030).
+
+- **Values.** A modifier counts as a `FloatModifierMultiplicative`, whose value is a change in
+  percent. A modifier or group that is absent or holds `null` states no value; a present zero is a
+  value. A throttle minimum outside 0 to 1, a modifier of another kind, a value that is no finite
+  number, a field the row or a group lacks and a cell in another state (`unreadable`,
+  `unsupported`, `invalid`) cannot be read.
+- **Components.** An item with several mining laser components takes the one with the lowest
+  `componentOrdinal`.
+- **Storage.** The values go into `game_item_mining_laser` (`V516`), one row per item that states at
+  least one value, with the strictest origin of the cells read (REQ-P4K-085).
+- **Unreadable.** Every run, a preview too, reports each value it cannot read as an
+  `UNKNOWN_VALUE` row of the item (field `miningLasers.<path>`, such as
+  `miningLasers.miningLaserModifiers.resistanceModifier`, REQ-P4K-003).
+- **Writes.** An APPLY writes only while the catalogue lists every item's mining laser (completeness
+  key `miningLasers`, the dataset with the selection `all` or `miningLaserItems`); an older
+  catalogue states no key and writes nothing. It then stores each listed laser's changed values,
+  removes the row of a listed item without a laser that states a value, keeps the row of one with a
+  value it cannot read, and a complete item kind also removes the rows of items it no longer lists.
+  A partial catalogue and a preview keep the stored rows. An item merge moves the row onto a
+  survivor that has none.
+- **Read.** The recipe response carries a crafted mining laser's values as `miningLaser`, the ore
+  filter as the change of the inert material, its share negated: the game's item text states a
+  filter of 40 as an inert material level of -40 %. The recipe's fire-mode list shows them in a
+  line of their own after the modes, which ingredient quality does not change (REQ-INV-069).
+
+**Acceptance**
+
+- [x] A laser's throttle minimum and modifiers are read with their origin; a present zero is a
+  value, an absent or `null` modifier none; an encrypted value cell marks the laser encrypted.
+- [x] A modifier of another kind, an unreadable group, a field the row or a group lacks and a
+  throttle minimum that is no share are unreadable and state no value; a `null` group states none;
+  of several components the lowest ordinal stands for the item.
+- [x] An APPLY stores a laser's values, a second one updates them and removes the row of an item
+  without a laser; an unreadable value is reported and keeps the stored row.
+- [x] A complete item kind removes the row of an item it no longer lists; a partial catalogue, a
+  catalogue without the dataset and a preview write nothing.
+- [x] An item merge moves the row onto a survivor without one and keeps a survivor's own.
+- [x] The recipe carries the crafted laser's values with the filter as the change of the inert
+  material, and its fire-mode list shows them in a laser line; an item without values has none.
+
+**Enforced by:** `P4kReducedMiningLasersTest`, `P4kMiningLaserImportTest`,
+`P4kEnumCheckConstraintTest`, `ItemReconciliationIntegrationTest`, `BlueprintProductServiceTest`,
+`blueprint-weapon-modes.test.mjs` · **Code:** `P4kReducedMiningLasers`, `P4kMiningLaser`,
+`P4kMiningLaserReconciler`, `GameItemMiningLaser`, `CatalogueItemReassignmentRepository`,
+`BlueprintMiningLaserDto`, `BlueprintProductService`,
+`personal-inventory-blueprint-weapon-modes.js`, V516 · **ADR:**
+[ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md)
+Amendment 5 · **Issues:** #2822
 
 ## Out of scope
 
 - **Media** (3D models, icons, textures, UI renders; #2826): the import reads and stores no media
   from the game archive. Fan Kit manufacturer logos (REQ-P4K-022) are not archive media.
 - **PTU preview:** no catalogue of `PTU`, `EPTU`, `TECH-PREVIEW` or `HOTFIX` is read in any form.
-- **Further catalogue kinds without a consumer** (contracts, missions, reputation, loot, mining,
-  crafters, blueprint pools, quality distributions and quantizations, mineable elements, refining
-  processes, item recovery): ignored by the import. scmdb's pool and contract entries are therefore
+- **Further catalogue kinds without a consumer** (contracts, missions, reputation, loot, mining
+  beyond the mining laser values of REQ-P4K-105, crafters, blueprint pools, quality distributions
+  and quantizations, mineable elements, refining processes, item recovery): ignored by the import. scmdb's pool and contract entries are therefore
   stored and counted, not applied (REQ-P4K-098).
 - **scmdb's PTU lists and its attribution on the member route:** only the LIVE list is read
   (REQ-P4K-096); the member route names scmdb as a correction's source once it shows corrections

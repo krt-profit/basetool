@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.blueprint.internal;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -37,6 +38,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintCatalogueMetadata;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIdNameRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintMapper;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintMiningLaserDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintNameNormalizer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintProductRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
@@ -47,6 +49,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatUnit;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMiningLaser;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMiningLaserRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
@@ -76,6 +80,7 @@ class BlueprintProductServiceTest {
   @Mock private BlueprintMapper blueprintMapper;
   @Mock private GameItemStatRepository gameItemStatRepository;
   @Mock private GameItemWeaponModeRepository gameItemWeaponModeRepository;
+  @Mock private GameItemMiningLaserRepository gameItemMiningLaserRepository;
   @Mock private GameItemRepository gameItemRepository;
 
   private BlueprintProductService service;
@@ -90,6 +95,7 @@ class BlueprintProductServiceTest {
             blueprintMapper,
             gameItemStatRepository,
             gameItemWeaponModeRepository,
+            gameItemMiningLaserRepository,
             gameItemRepository);
   }
 
@@ -496,6 +502,53 @@ class BlueprintProductServiceTest {
                 null,
                 null)),
         result.weaponModes());
+  }
+
+  @Test
+  void resolveRecipe_carriesTheOutputItemsMiningLaser_withTheFilterAsTheInertMaterialChange() {
+    UUID id = UUID.randomUUID();
+    UUID itemId = UUID.randomUUID();
+    when(blueprintRepository.findActiveIdNameRows())
+        .thenReturn(List.of(new BlueprintIdNameRow(id, "Hofstede-S2 Mining Laser", null, false)));
+    GameItem item = new GameItem();
+    item.setId(itemId);
+    Blueprint recipe = new Blueprint();
+    recipe.setOutputItem(item);
+    when(blueprintRepository.findById(id)).thenReturn(Optional.of(recipe));
+    GameItemMiningLaser laser = new GameItemMiningLaser();
+    laser.setGameItemId(itemId);
+    laser.setThrottleMinimum(0.1);
+    laser.setInstability(10.0);
+    laser.setOptimalWindowSize(60.0);
+    laser.setResistance(-30.0);
+    laser.setCatastrophicWindowRate(0.0);
+    laser.setInertFilter(40.0);
+    when(gameItemMiningLaserRepository.findById(itemId)).thenReturn(Optional.of(laser));
+
+    PersonalBlueprintRecipeResponse result =
+        service.resolveRecipe("hofstede-s2 mining laser").orElseThrow();
+
+    assertEquals(
+        new BlueprintMiningLaserDto(0.1, 10.0, 60.0, null, -30.0, null, null, 0.0, -40.0),
+        result.miningLaser());
+  }
+
+  @Test
+  void resolveRecipe_carriesNoMiningLaser_forAnItemWithoutOne() {
+    UUID id = UUID.randomUUID();
+    UUID itemId = UUID.randomUUID();
+    when(blueprintRepository.findActiveIdNameRows())
+        .thenReturn(List.of(new BlueprintIdNameRow(id, "Prism Shotgun", null, false)));
+    GameItem item = new GameItem();
+    item.setId(itemId);
+    Blueprint recipe = new Blueprint();
+    recipe.setOutputItem(item);
+    when(blueprintRepository.findById(id)).thenReturn(Optional.of(recipe));
+    when(gameItemMiningLaserRepository.findById(itemId)).thenReturn(Optional.empty());
+
+    PersonalBlueprintRecipeResponse result = service.resolveRecipe("prism shotgun").orElseThrow();
+
+    assertNull(result.miningLaser());
   }
 
   private static GameItemWeaponMode beamMode(int modeIndex) {

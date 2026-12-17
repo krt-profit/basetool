@@ -1,10 +1,13 @@
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import {
+    formatFactorPercent,
     formatStatNumber,
     statValueAt,
 } from '/js/personalinventory/personal-inventory-blueprint-stats.js';
 
 /** @typedef {ApiDto<'BlueprintWeaponModeDto'>} BpWeaponMode */
+
+/** @typedef {ApiDto<'BlueprintMiningLaserDto'>} BpMiningLaser */
 
 /** @typedef {'damage' | 'fireRate'} ModeStat */
 
@@ -220,6 +223,66 @@ export function appendToolValues(line, mode, dict, lang) {
 }
 
 /**
+ * Formats a change in percent as the signed change it makes: `10` is „+10 %", `-30` „-30 %" and
+ * `0` „±0 %".
+ *
+ * @param {number} percent the change in percent
+ * @param {string} lang a BCP 47 language tag such as `de` or `en`
+ * @returns {string} the signed percentage
+ */
+export function formatPercentChange(percent, lang) {
+    return formatFactorPercent(1 + percent / 100, lang);
+}
+
+/**
+ * Renders a mining laser's line, whose values do not change with quality: the share of full power
+ * it can be throttled down to and each stated modifier as a signed change („Laser · Mindestleistung
+ * 10 % · Instabilität +10 % · Widerstand -30 %").
+ *
+ * @param {BpMiningLaser} laser the laser's values
+ * @param {KrtI18nDict} dict the recipe's translations
+ * @param {string} lang a BCP 47 language tag such as `de` or `en`
+ * @returns {HTMLElement | null} the line, null when the laser states no value
+ */
+export function renderMiningLaserLine(laser, dict, lang) {
+    /** @type {[string, number | null | undefined][]} */
+    const changes = [
+        ['laserInstability', laser.instability],
+        ['laserOptimalWindowSize', laser.optimalWindowSize],
+        ['laserOptimalWindowRate', laser.optimalWindowRate],
+        ['laserResistance', laser.resistance],
+        ['laserShatterDamage', laser.shatterDamage],
+        ['laserClusterFactor', laser.clusterFactor],
+        ['laserCatastrophicWindowRate', laser.catastrophicWindowRate],
+        ['laserInertMaterial', laser.inertMaterial],
+    ];
+    const throttle = laser.throttleMinimum ?? null;
+    if (throttle == null && changes.every(([, value]) => value == null)) {
+        return null;
+    }
+    const line = document.createElement('div');
+    line.className = 'chip-line';
+    const key = document.createElement('span');
+    key.className = 'chip-line__key';
+    key.textContent = label(dict, 'laserLine');
+    line.appendChild(key);
+    const title = label(dict, 'statSourceP4K');
+    if (throttle != null) {
+        appendChip(line, label(dict, 'laserThrottleMinimum'), title).textContent =
+            `${formatStatNumber(throttle * 100, lang)} %`;
+    }
+    changes.forEach(([name, value]) => {
+        if (value != null) {
+            appendChip(line, label(dict, name), title).textContent = formatPercentChange(
+                value,
+                lang,
+            );
+        }
+    });
+    return line;
+}
+
+/**
  * Appends a data chip „label value" to a line.
  *
  * @param {HTMLElement} line the line
@@ -245,16 +308,18 @@ function appendChip(line, name, title) {
 /**
  * Renders one labelled chip line per fire-mode entry with the values of `stats`, a beam's damage
  * followed by its damage ranges, and a tool beam's values; an entry that states none of them shows
- * that the catalogue names no value (REQ-INV-069).
+ * that the catalogue names no value (REQ-INV-069). A mining laser's line follows the entries.
  *
  * @param {BpWeaponMode[]} modes the weapon's entries in list order
  * @param {ModeStat[]} stats the values the lines show, damage before fire rate
  * @param {KrtI18nDict} dict the recipe's translations
  * @param {string} lang a BCP 47 language tag such as `de` or `en`
  * @param {string} rateUnit the label of the fire rate's unit
+ * @param {BpMiningLaser | null | undefined} laser the crafted mining laser's values, null for an
+ *     item without them
  * @returns {WeaponModeLines} the lines and the writer of their values
  */
-export function renderWeaponModeLines(modes, stats, dict, lang, rateUnit) {
+export function renderWeaponModeLines(modes, stats, dict, lang, rateUnit, laser) {
     const element = document.createElement('div');
     element.className = 'krt-bp-mode-lines';
     element.setAttribute('role', 'group');
@@ -305,6 +370,10 @@ export function renderWeaponModeLines(modes, stats, dict, lang, rateUnit) {
         }
         element.appendChild(line);
     });
+    const laserLine = laser ? renderMiningLaserLine(laser, dict, lang) : null;
+    if (laserLine) {
+        element.appendChild(laserLine);
+    }
     return {
         element,
         show(stat, factor, additive) {

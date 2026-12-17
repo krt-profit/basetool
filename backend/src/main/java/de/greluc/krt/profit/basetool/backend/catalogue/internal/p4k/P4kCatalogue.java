@@ -95,6 +95,14 @@ public record P4kCatalogue(
   public static final String FUEL_TANKS = "fuelTanks";
 
   /**
+   * The completeness key of the items' mining laser values ({@link P4kItemDto#miningLaser()}):
+   * complete when the catalogue lists the mining laser component of every item, so an item without
+   * one is no mining laser (REQ-P4K-105). Only the reduced catalogue of p4kx 0.5.3 and later states
+   * it.
+   */
+  public static final String MINING_LASERS = "miningLasers";
+
+  /**
    * The completeness key of the item loadouts: complete when the loadouts list the roots of every
    * item, not only those of ships and vehicles, so an item without a loadout has no ports
    * (REQ-P4K-101). Only the reduced catalogue of p4kx 0.5.3 and later states it.
