@@ -928,8 +928,9 @@ class UexItemSyncServiceTest {
   }
 
   @Test
-  void aUuidMismatchKeepsTheLocalUuidAndIsSummarisedOncePerRunAtWarn() {
+  void aUuidMismatchNoKnownDefectExplainsIsReportedAsAConflictAndWarnedOncePerRun() {
     UUID local = UUID.randomUUID();
+    UUID uexUuid = UUID.randomUUID();
     GameItem first = storedItem(88, local);
     GameItem second = storedItem(89, UUID.randomUUID());
     when(gameItemRepository.findByUexItemId(88)).thenReturn(Optional.of(first));
@@ -940,32 +941,41 @@ class UexItemSyncServiceTest {
     when(uexClient.getItemsForCategory(3))
         .thenReturn(
             fetched(
-                helmetDto(88, "Helmet A", UUID.randomUUID().toString(), helmetsCategory),
+                helmetDto(88, "Helmet A", uexUuid.toString(), helmetsCategory),
                 helmetDto(89, "Helmet B", UUID.randomUUID().toString(), helmetsCategory)));
-    Logger serviceLog = (Logger) LoggerFactory.getLogger(UexItemSyncService.class);
-    ListAppender<ILoggingEvent> appender = new ListAppender<>();
-    appender.start();
-    serviceLog.addAppender(appender);
-    Level previous = serviceLog.getLevel();
-    serviceLog.setLevel(Level.DEBUG);
-    try {
-      service.syncItems();
-    } finally {
-      serviceLog.setLevel(previous);
-      serviceLog.detachAppender(appender);
-    }
+
+    List<ILoggingEvent> events = syncItemsCapturingLog();
 
     assertEquals(local, first.getExternalUuid());
     List<ILoggingEvent> perItem =
-        appender.list.stream()
+        events.stream()
             .filter(e -> e.getFormattedMessage().contains("local row already has external_uuid"))
             .toList();
-    List<ILoggingEvent> warnings =
-        appender.list.stream().filter(e -> e.getLevel() == Level.WARN).toList();
+    List<ILoggingEvent> warnings = events.stream().filter(e -> e.getLevel() == Level.WARN).toList();
     assertEquals(2, perItem.size());
     assertTrue(perItem.stream().allMatch(e -> e.getLevel() == Level.DEBUG));
     assertEquals(1, warnings.size());
-    assertTrue(warnings.getFirst().getFormattedMessage().startsWith("2 UEX item(s) carry a uuid"));
+    assertTrue(
+        warnings
+            .getFirst()
+            .getFormattedMessage()
+            .startsWith("2 UEX item(s) carry a uuid of their"));
+    verify(syncReportService)
+        .logUexEvent(
+            any(),
+            eq(SyncEventType.SOURCE_IDENTITY_CONFLICT),
+            eq("game_item"),
+            eq(uexUuid),
+            eq("Helmet A"),
+            contains("UEX item 88 serves this game UUID; its row keeps external_uuid " + local));
+    verify(syncReportService, times(2))
+        .logUexEvent(
+            any(),
+            eq(SyncEventType.SOURCE_IDENTITY_CONFLICT),
+            eq("game_item"),
+            any(),
+            any(),
+            any());
     verify(syncReportService)
         .logUexEvent(
             any(),
@@ -973,7 +983,67 @@ class UexItemSyncServiceTest {
             eq("game_item"),
             isNull(),
             isNull(),
-            contains("uuidMismatches=2"));
+            contains("uuidMismatches=2, uuidConflicts=2"));
+  }
+
+  @Test
+  void aUuidUexServesOnSeveralItemsIsAMismatchWithoutConflictOrWarning() {
+    UUID copied = UUID.randomUUID();
+    GameItem base = storedItem(88, UUID.randomUUID());
+    GameItem variant = storedItem(89, UUID.randomUUID());
+    when(gameItemRepository.findByUexItemId(88)).thenReturn(Optional.of(base));
+    when(gameItemRepository.findByUexItemId(89)).thenReturn(Optional.of(variant));
+    when(gameItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    when(categoryRefService.syncCategoriesResult())
+        .thenReturn(new UexCategoryRefService.CategorySyncResult(List.of(helmetsCategory), true));
+    when(uexClient.getItemsForCategory(3))
+        .thenReturn(
+            fetched(
+                helmetDto(88, "Helmet Base", copied.toString(), helmetsCategory),
+                helmetDto(89, "Helmet Variant", copied.toString(), helmetsCategory)));
+
+    List<ILoggingEvent> events = syncItemsCapturingLog();
+
+    assertTrue(events.stream().noneMatch(e -> e.getLevel() == Level.WARN));
+    verify(syncReportService, never())
+        .logUexEvent(any(), eq(SyncEventType.SOURCE_IDENTITY_CONFLICT), any(), any(), any(), any());
+    verify(syncReportService)
+        .logUexEvent(
+            any(),
+            eq(SyncEventType.SYNC_RUN_SUMMARY),
+            eq("game_item"),
+            isNull(),
+            isNull(),
+            contains("uuidMismatches=2, uuidConflicts=0"));
+  }
+
+  @Test
+  void aUuidMismatchOnARowWhoseUuidIsItsP4kGuidIsNoConflict() {
+    UUID gameGuid = UUID.randomUUID();
+    GameItem confirmed = storedItem(88, gameGuid);
+    confirmed.setP4kUuid(gameGuid);
+    when(gameItemRepository.findByUexItemId(88)).thenReturn(Optional.of(confirmed));
+    when(gameItemRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    when(categoryRefService.syncCategoriesResult())
+        .thenReturn(new UexCategoryRefService.CategorySyncResult(List.of(helmetsCategory), true));
+    when(uexClient.getItemsForCategory(3))
+        .thenReturn(
+            fetched(helmetDto(88, "Helmet A", UUID.randomUUID().toString(), helmetsCategory)));
+
+    List<ILoggingEvent> events = syncItemsCapturingLog();
+
+    assertEquals(gameGuid, confirmed.getExternalUuid());
+    assertTrue(events.stream().noneMatch(e -> e.getLevel() == Level.WARN));
+    verify(syncReportService, never())
+        .logUexEvent(any(), eq(SyncEventType.SOURCE_IDENTITY_CONFLICT), any(), any(), any(), any());
+    verify(syncReportService)
+        .logUexEvent(
+            any(),
+            eq(SyncEventType.SYNC_RUN_SUMMARY),
+            eq("game_item"),
+            isNull(),
+            isNull(),
+            contains("uuidMismatches=1, uuidConflicts=0"));
   }
 
   @Test
@@ -1093,6 +1163,27 @@ class UexItemSyncServiceTest {
     c.setSection(section);
     c.setName(name);
     return c;
+  }
+
+  /**
+   * Runs {@link UexItemSyncService#syncItems()} with the service's logger at DEBUG.
+   *
+   * @return every event the service logged during the run
+   */
+  private List<ILoggingEvent> syncItemsCapturingLog() {
+    Logger serviceLog = (Logger) LoggerFactory.getLogger(UexItemSyncService.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    serviceLog.addAppender(appender);
+    Level previous = serviceLog.getLevel();
+    serviceLog.setLevel(Level.DEBUG);
+    try {
+      service.syncItems();
+    } finally {
+      serviceLog.setLevel(previous);
+      serviceLog.detachAppender(appender);
+    }
+    return appender.list;
   }
 
   /**
