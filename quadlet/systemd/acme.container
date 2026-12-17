@@ -3,7 +3,7 @@
 StartLimitIntervalSec=0
 
 [Container]
-Image=docker.io/goacme/lego:v5.10.2@sha256:d8c8e7e1aa065077f9f8dedbf205219c637d29b727de25baf907eb2d112040f4
+Image=docker.io/goacme/lego:v5.10.3@sha256:0fa29493509862be957ae838f71b1694dc62f57bd39deedad339b9d62d43bbf3
 ContainerName=acme
 LogDriver=journald
 ReadOnly=true
