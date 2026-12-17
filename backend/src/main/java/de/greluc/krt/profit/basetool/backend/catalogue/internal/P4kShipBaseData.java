@@ -49,10 +49,11 @@ import org.springframework.stereotype.Component;
  * Writes the ship base data the P4K catalogue leads (REQ-P4K-031, ADR-0341): class name,
  * manufacturer, name, crew size ({@code crew_max}), role, career, mass, hull health ({@code
  * health}), size ({@code size_class}), vehicle kind, the vehicle's port tags ({@code
- * item_port_tags}, {@code required_item_tags}, REQ-P4K-102), the fuel capacity its default loadout
- * sums to ({@code fuel_hydrogen}, {@code fuel_quantum}) and the insurance facts, plus the cargo
- * ({@code scu}) when every cargo grid was read. A {@code null} catalogue value never clears a
- * stored one. An APPLY attests the origin of each of these columns (REQ-P4K-085).
+ * item_port_tags}, {@code required_item_tags}, REQ-P4K-102), the container sizes its cargo grids
+ * take ({@code cargo_container_scu}, REQ-P4K-104), the fuel capacity its default loadout sums to
+ * ({@code fuel_hydrogen}, {@code fuel_quantum}) and the insurance facts, plus the cargo ({@code
+ * scu}) when every cargo grid was read. A {@code null} catalogue value never clears a stored one.
+ * An APPLY attests the origin of each of these columns (REQ-P4K-085).
  */
 @Component
 @RequiredArgsConstructor
@@ -386,6 +387,13 @@ class P4kShipBaseData {
         ship.requiredItemTags().value(),
         ship.requiredItemTags().origin(),
         row::setRequiredItemTags,
+        List::toString);
+    sink.put(
+        "cargo_container_scu",
+        row.getCargoContainerScu(),
+        ship.cargoContainerScu().value(),
+        ship.cargoContainerScu().origin(),
+        row::setCargoContainerScu,
         List::toString);
     P4kShipFuel fuel = ship.fuel();
     sink.put(

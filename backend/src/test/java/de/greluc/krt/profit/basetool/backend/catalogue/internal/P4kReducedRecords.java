@@ -118,6 +118,12 @@ final class P4kReducedRecords {
   /** The default loadouts of ships and vehicles. */
   static final String LOADOUTS = "loadouts";
 
+  /** The facility configurations, among them the cargo grids. */
+  static final String FACILITIES = "configurations.facilities";
+
+  /** The facilities each ship mounts. */
+  static final String FACILITY_MOUNTS = "placements.facilityInstances";
+
   /** The public names, the table {@link #name} adds texts to. */
   static final String PUBLIC_NAMES = "texts.publicNames";
 
@@ -624,6 +630,89 @@ final class P4kReducedRecords {
   @NotNull
   static ObjectNode cargo(@NotNull ObjectNode root, @NotNull UUID guid) {
     return (ObjectNode) value(row(root, SHIP_FACTS, SHIP_GUID, guid.toString()).get("cargo"));
+  }
+
+  /**
+   * Adds a cargo grid that holds containers, every value a read cell of origin {@code UNENCRYPTED}.
+   *
+   * @param root the envelope
+   * @param owner the GUID of the grid's physical owner
+   * @param ordinal the grid component's ordinal on its owner
+   * @param minimum the smallest permitted item size, {@code x, y, z} in metres
+   * @param maximum the largest permitted item size
+   * @param interior the interior
+   * @return the row, to vary
+   */
+  @NotNull
+  static ObjectNode cargoGrid(
+      @NotNull ObjectNode root,
+      @NotNull UUID owner,
+      int ordinal,
+      double @NotNull [] minimum,
+      double @NotNull [] maximum,
+      double @NotNull [] interior) {
+    ObjectNode row = rows(root, FACILITIES).addObject().put("kind", "cargoGrid");
+    readCell(row, OWNER).put(VALUE, owner.toString());
+    readCell(row, "componentOrdinal").put(VALUE, ordinal);
+    vector(row, "minPermittedItemSize", minimum);
+    vector(row, "maxPermittedItemSize", maximum);
+    vector(row, "interiorDimensions", interior);
+    readCell(row, "miningOnly").put(VALUE, false);
+    return row;
+  }
+
+  /**
+   * Mounts a facility on a ship, as a loadout placement of origin {@code UNENCRYPTED}.
+   *
+   * @param root the envelope
+   * @param ship the ship's GUID
+   * @param owner the GUID of the facility's physical owner
+   * @param ordinal the facility component's ordinal on its owner
+   */
+  static void mountFacility(
+      @NotNull ObjectNode root, @NotNull UUID ship, @NotNull UUID owner, int ordinal) {
+    ObjectNode row = rows(root, FACILITY_MOUNTS).addObject();
+    readCell(row, SHIP_GUID).put(VALUE, ship.toString());
+    row.putObject("source").put("kind", "loadout");
+    ObjectNode facility =
+        row.putArray("configurations").addObject().put("kind", "facility").putObject("owner");
+    readCell(facility, OWNER).put(VALUE, owner.toString());
+    readCell(facility, "componentOrdinal").put(VALUE, ordinal);
+  }
+
+  /**
+   * Gives an item the space it takes in a cargo grid, as p4kx 0.5.3 states it on the attachment of
+   * a cargo item, every value a read cell of origin {@code UNENCRYPTED}.
+   *
+   * @param root the envelope
+   * @param item the item's GUID
+   * @param scu the occupancy volume in SCU
+   * @param dimensions the occupancy dimensions, {@code x, y, z} in metres
+   */
+  static void occupancy(
+      @NotNull ObjectNode root, @NotNull UUID item, double scu, double @NotNull [] dimensions) {
+    ObjectNode attachment = attachment(root, item);
+    ObjectNode volume = readCell(attachment, "inventoryOccupancyVolume").putObject(VALUE);
+    volume.put("kind", "standardCargoUnit");
+    readCell(volume, "sourceType").put(VALUE, "SStandardCargoUnit");
+    readCell(volume, "standardCargoUnits").putObject(VALUE).put("type", "f32").put("finite", scu);
+    vector(attachment, "inventoryOccupancyDimensions", dimensions);
+  }
+
+  /**
+   * Puts a vector cell whose axes are read cells of 32-bit floats into a holder.
+   *
+   * @param holder the row or object holding the field
+   * @param field the field
+   * @param extents the extents, {@code x, y, z}
+   */
+  private static void vector(
+      @NotNull ObjectNode holder, @NotNull String field, double @NotNull [] extents) {
+    ObjectNode vector = readCell(holder, field).putObject(VALUE);
+    String[] axes = {"x", "y", "z"};
+    for (int axis = 0; axis < axes.length; axis++) {
+      readCell(vector, axes[axis]).putObject(VALUE).put("type", "f32").put("finite", extents[axis]);
+    }
   }
 
   /**

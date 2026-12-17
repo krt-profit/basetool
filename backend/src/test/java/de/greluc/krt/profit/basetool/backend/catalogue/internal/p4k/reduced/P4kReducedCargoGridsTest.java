@@ -1,0 +1,330 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import java.util.List;
+import java.util.Map;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The container sizes a ship's cargo grids take (REQ-P4K-104). */
+class P4kReducedCargoGridsTest {
+
+  private static final JsonMapper MAPPER = JsonMapper.builder().build();
+
+  /** The ship every mount belongs to. */
+  private static final String SHIP = "11111111-2222-3333-4444-555555555555";
+
+  /** The physical owner of every grid. */
+  private static final String OWNER = "99999999-2222-3333-4444-555555555555";
+
+  /** A 1 SCU container. */
+  private static final P4kCargoShape ONE = shape(1, 1.25, 1.25, 1.25);
+
+  /** A 2 SCU container. */
+  private static final P4kCargoShape TWO = shape(2, 1.25, 2.5, 1.25);
+
+  /** An 8 SCU container. */
+  private static final P4kCargoShape EIGHT = shape(8, 2.5, 2.5, 2.5);
+
+  /** The three containers, readable. */
+  private static final Map<P4kCargoShape, P4kValueOrigin> SHAPES =
+      Map.of(
+          ONE, P4kValueOrigin.UNENCRYPTED,
+          TWO, P4kValueOrigin.UNENCRYPTED,
+          EIGHT, P4kValueOrigin.UNENCRYPTED);
+
+  /** A grid with no lower limit beyond the 1 SCU container. */
+  private static final String SMALLEST = vector(1.25, 1.25, 1.25, false);
+
+  private final P4kReducedCargoGrids grids = new P4kReducedCargoGrids();
+
+  @Test
+  void theSizesOfEveryGrid_join_ascendingAndDistinct() {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        grid(1, SMALLEST, vector(1.25, 2.5, 1.25, false), vector(5, 5, 5, false), "false"));
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        grid(2, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(2.5, 2.5, 2.5, false), "false"));
+    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1, 2));
+
+    assertThat(sizes())
+        .isEqualTo(new P4kSourced<>(List.of(1.0, 2.0, 8.0), P4kValueOrigin.UNENCRYPTED));
+  }
+
+  @Test
+  void aContainerLargerThanTheInterior_isRefused_inEveryOrientation() {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        grid(1, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(1.25, 5, 5, false), "false"));
+    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
+
+    assertThat(sizes().value()).containsExactly(1.0, 2.0);
+  }
+
+  @Test
+  void anotherFacility_andAMiningOnlyGrid_takeNoContainer() {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        json(
+            "{'kind':'medBed','ownerGuid':"
+                + cell("'" + OWNER + "'", false)
+                + ",'componentOrdinal':"
+                + cell("1", false)
+                + "}"));
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        grid(2, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "true"));
+    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1, 2));
+
+    assertThat(sizes()).isEqualTo(new P4kSourced<>(List.of(), P4kValueOrigin.UNENCRYPTED));
+  }
+
+  @Test
+  void aShipWithoutMounts_takesNoContainer() {
+    assertThat(sizes().value()).isEmpty();
+  }
+
+  @Test
+  void anUnknownMiningFlag_anUnreadableLimit_orAnUnreadableLowerLimit_leaveTheSizesUnknown() {
+    String unreadable = "{'state':'unreadable','value':null,'containsEncryptedSource':null}";
+    String largest = vector(2.5, 2.5, 2.5, false);
+    String interior = vector(5, 5, 5, false);
+    List<JsonNode> unjudged =
+        List.of(
+            grid(1, SMALLEST, largest, interior, null),
+            grid(1, SMALLEST, "null", interior, "false"),
+            grid(1, unreadable, largest, interior, "false"));
+
+    for (JsonNode grid : unjudged) {
+      P4kReducedCargoGrids single = new P4kReducedCargoGrids();
+      single.accept(P4kReducedCargoGrids.FACILITIES, grid);
+      single.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
+      assertThat(single.containerSizes(SHIP, SHAPES, true)).isEqualTo(P4kSourced.absent());
+    }
+  }
+
+  @Test
+  void aGridWithoutASmallestPermittedSize_hasNoLowerLimit() {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        grid(1, "null", vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "false"));
+    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
+
+    assertThat(sizes().value()).containsExactly(1.0, 2.0, 8.0);
+  }
+
+  @Test
+  void aMountOfAnUnlistedFacility_orWithoutAnOwner_leavesTheSizesUnknown() {
+    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(7));
+    assertThat(sizes()).isEqualTo(P4kSourced.absent());
+
+    P4kReducedCargoGrids ownerless = new P4kReducedCargoGrids();
+    ownerless.accept(
+        P4kReducedCargoGrids.MOUNTS,
+        json(
+            "{'shipGuid':"
+                + cell("'" + SHIP + "'", false)
+                + ",'configurations':[{'kind':'facility','owner':{'ownerGuid':"
+                + "{'state':'unreadable','value':null,'containsEncryptedSource':null}}}]}"));
+    assertThat(ownerless.containerSizes(SHIP, SHAPES, true)).isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void aPartialCatalogue_orOneWithoutContainers_leavesTheSizesUnknown() {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        grid(1, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "false"));
+    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
+
+    assertThat(grids.containerSizes(SHIP, SHAPES, false)).isEqualTo(P4kSourced.absent());
+    assertThat(grids.containerSizes(SHIP, Map.of(), true)).isEqualTo(P4kSourced.absent());
+  }
+
+  @Test
+  void anEncryptedGridCell_orAnEncryptedContainer_marksTheSizesEncrypted() {
+    grids.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        grid(1, SMALLEST, vector(2.5, 2.5, 2.5, true), vector(5, 5, 5, false), "false"));
+    grids.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
+    assertThat(sizes().origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+
+    P4kReducedCargoGrids readable = new P4kReducedCargoGrids();
+    readable.accept(
+        P4kReducedCargoGrids.FACILITIES,
+        grid(1, SMALLEST, vector(2.5, 2.5, 2.5, false), vector(5, 5, 5, false), "false"));
+    readable.accept(P4kReducedCargoGrids.MOUNTS, mounts(1));
+    assertThat(readable.containerSizes(SHIP, Map.of(ONE, P4kValueOrigin.ENCRYPTED), true).origin())
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  /**
+   * Derives the ship's sizes from the three readable containers of a complete catalogue.
+   *
+   * @return the sizes
+   */
+  @NotNull
+  private P4kSourced<List<Double>> sizes() {
+    return grids.containerSizes(SHIP, SHAPES, true);
+  }
+
+  /**
+   * Builds a container shape.
+   *
+   * @param scu the volume in SCU
+   * @param x the first extent
+   * @param y the second extent
+   * @param z the third extent
+   * @return the shape
+   */
+  @NotNull
+  private static P4kCargoShape shape(double scu, double x, double y, double z) {
+    return new P4kCargoShape(scu, P4kCargoBox.read(json(vector(x, y, z, false))));
+  }
+
+  /**
+   * Writes a cargo grid row of {@link #OWNER}.
+   *
+   * @param ordinal the grid component's ordinal
+   * @param minimum the smallest permitted item size's JSON, with single quotes
+   * @param maximum the largest permitted item size's JSON
+   * @param interior the interior's JSON
+   * @param miningOnly the mining flag's JSON, or {@code null} for an absent flag
+   * @return the row
+   */
+  @NotNull
+  private static JsonNode grid(
+      int ordinal,
+      @NotNull String minimum,
+      @NotNull String maximum,
+      @NotNull String interior,
+      @Nullable String miningOnly) {
+    String flag =
+        miningOnly == null
+            ? "{'state':'absent','value':null,'containsEncryptedSource':false}"
+            : cell(miningOnly, false);
+    return json(
+        "{'kind':'cargoGrid','ownerGuid':"
+            + cell("'" + OWNER + "'", false)
+            + ",'componentOrdinal':"
+            + cell(String.valueOf(ordinal), false)
+            + ",'minPermittedItemSize':"
+            + minimum
+            + ",'maxPermittedItemSize':"
+            + maximum
+            + ",'interiorDimensions':"
+            + interior
+            + ",'miningOnly':"
+            + flag
+            + "}");
+  }
+
+  /**
+   * Writes the facility mounts of {@link #SHIP}, each a grid of {@link #OWNER}.
+   *
+   * @param ordinals the mounted grids' component ordinals
+   * @return the row
+   */
+  @NotNull
+  private static JsonNode mounts(int... ordinals) {
+    StringBuilder configurations = new StringBuilder();
+    for (int ordinal : ordinals) {
+      if (!configurations.isEmpty()) {
+        configurations.append(',');
+      }
+      configurations
+          .append("{'kind':'facility','owner':{'ownerGuid':")
+          .append(cell("'" + OWNER + "'", false))
+          .append(",'componentOrdinal':")
+          .append(cell(String.valueOf(ordinal), false))
+          .append("}}");
+    }
+    return json(
+        "{'shipGuid':"
+            + cell("'" + SHIP + "'", false)
+            + ",'configurations':[{'kind':'inventory'},"
+            + configurations
+            + "]}");
+  }
+
+  /**
+   * Writes a vector cell whose axes are 32-bit floats.
+   *
+   * @param x the x extent
+   * @param y the y extent
+   * @param z the z extent
+   * @param encrypted whether the x axis has an encrypted source
+   * @return the cell's JSON, with single quotes
+   */
+  @NotNull
+  private static String vector(double x, double y, double z, boolean encrypted) {
+    return cell(
+        "{'x':"
+            + cell(number(x), encrypted)
+            + ",'y':"
+            + cell(number(y), false)
+            + ",'z':"
+            + cell(number(z), false)
+            + "}",
+        false);
+  }
+
+  /**
+   * Writes a 32-bit float.
+   *
+   * @param value the value
+   * @return the typed number's JSON, with single quotes
+   */
+  @NotNull
+  private static String number(double value) {
+    return "{'type':'f32','finite':" + value + "}";
+  }
+
+  /**
+   * Wraps a value in a present sourced cell.
+   *
+   * @param value the value's JSON, with single quotes
+   * @param encrypted whether the cell has an encrypted source
+   * @return the cell's JSON, with single quotes
+   */
+  @NotNull
+  private static String cell(@NotNull String value, boolean encrypted) {
+    return "{'state':'present','value':" + value + ",'containsEncryptedSource':" + encrypted + "}";
+  }
+
+  /**
+   * Parses JSON written with single quotes.
+   *
+   * @param text the JSON with single quotes for double quotes
+   * @return the tree
+   */
+  @NotNull
+  private static JsonNode json(@NotNull String text) {
+    return MAPPER.readTree(text.replace('\'', '"'));
+  }
+}

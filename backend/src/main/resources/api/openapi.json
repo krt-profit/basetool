@@ -115997,6 +115997,13 @@
       "ShipCatalogueFacts" : {
         "type" : "object",
         "properties" : {
+          "cargoContainerScu" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number",
+              "format" : "double"
+            }
+          },
           "fuelHydrogenScu" : {
             "type" : "number",
             "format" : "double"

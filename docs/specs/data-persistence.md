@@ -1965,8 +1965,9 @@ Wiki vehicle `vehicle_inventory` is micro-SCU and is normalized to SCU at the in
 Refreshes derive their value from the current source payload; no migration blindly divides
 historical values whose provenance is unknown. Hull/shield values retain fractional precision;
 medical tiers are parsed explicitly. Inventory, ore capacity, medical tier, hull/shield health,
-the P4K import's hydrogen and quantum fuel capacity in SCU (REQ-P4K-031) and source build are
-available through the ship catalogue projection.
+the P4K import's hydrogen and quantum fuel capacity in SCU (REQ-P4K-031), the container sizes its
+cargo grids take (REQ-P4K-104) and source build are available through the ship catalogue
+projection.
 
 Physical dimensions, cargo dimensions, UI dimensions and volume are distinct values. Explicit
 physical dimensions lead the physical axes; a UI/cargo box never silently substitutes for them.

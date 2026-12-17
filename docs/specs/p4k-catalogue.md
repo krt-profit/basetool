@@ -282,7 +282,7 @@ states:
   `abbreviation`, `name`, `name_de`, `description` and `description_de`.
 - **A ship type** attests `class_name`, `name`, `name_de`, `manufacturer_id`, `crew_max`, `role`,
   `career`, `mass`, `health`, `size_class`, `vehicle_kind`, `item_port_tags`,
-  `required_item_tags`, the five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its manufacturer (REQ-P4K-059) takes
+  `required_item_tags`, `cargo_container_scu`, the five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its manufacturer (REQ-P4K-059) takes
   the stricter origin of the ship's name, which decides between brand and GUID, and of the value
   that names the manufacturer: the GUID, or every manufacturer name, code and class name that
   carries the brand word. The insurance facts take the strictest origin of the insurance cell; a
@@ -2153,7 +2153,8 @@ The columns: `crewSize` → `crew_max` (the game has no minimum crew, so `crew_m
 the UEX sync and an APPLY lower a `crew_min` above `crew_max` to it), `role` and `career` → `role` and `career` (the English label), `mass` → `mass`, `hullHealth` →
 `health`, `size` → `size_class`, `vehicleKind` → `vehicle_kind` (`SPACESHIP`, `GROUND_VEHICLE`,
 `EXOSUIT`; another value is an unknown closed-set value of REQ-P4K-003), `itemPortTags` and
-`requiredItemTags` → `item_port_tags` and `required_item_tags` (REQ-P4K-102), `insurance` → `insurance_*`,
+`requiredItemTags` → `item_port_tags` and `required_item_tags` (REQ-P4K-102), the container sizes
+its cargo grids take → `cargo_container_scu` (REQ-P4K-104), `insurance` → `insurance_*`,
 `cargoScu` → `scu` (`projections.shipBaseFacts[].cargo.scu`), the fuel sums → `fuel_hydrogen` and
 `fuel_quantum`; `name_de` comes with REQ-P4K-023. On a matched row the import writes a non-null
 catalogue value over a different stored one and logs it as `CHANGED`; a `null` never clears. A
@@ -2164,8 +2165,9 @@ disagreement is one `P4K_DISAGREEMENT` event of the writing source's run, its `d
 
 **Enforced by:** `P4kShipPrecedenceTest`, `UexVehicleServiceUuidMatchTest`,
 `ScWikiVehicleSyncServiceTest`, `P4kReducedImportTest`, `P4kEnumCheckConstraintTest`,
-`P4kShipFuelsTest`, `P4kFuelCapacityImportTest`, `P4kVehicleTagImportTest` · **Code:** `P4kShipBaseData`,
-`P4kReducedShips`, `P4kShipFuels`, `P4kShipStoreSlugCheck`, `P4kLedColumns`, V484, V509, V512 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
+`P4kShipFuelsTest`, `P4kFuelCapacityImportTest`, `P4kVehicleTagImportTest`,
+`P4kCargoContainerImportTest` · **Code:** `P4kShipBaseData`, `P4kReducedShips`, `P4kShipFuels`,
+`P4kShipStoreSlugCheck`, `P4kLedColumns`, V484, V509, V512, V514 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md) · **Issues:** #2897
 
 ### REQ-P4K-032 — ship types match by GUID and class name first, by name last, and never pick a duplicate
 
@@ -4179,6 +4181,62 @@ An unknown ship type or path is `404`. A ship type without a stored tree returns
 `LoadoutFitVerdict` · **ADR:**
 [ADR-0458](../adr/0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md)
 · **Issues:** #2822, #2820
+
+### REQ-P4K-104 — a ship type's container sizes derive from its cargo grids and the cargo items
+
+The import derives the container sizes a ship type's cargo grids take and stores them ascending in
+`ship_type.cargo_container_scu` (`V514`), a fact the P4K leads (REQ-P4K-031). It reads three parts
+of the reduced catalogue of p4kx 0.5.3 (p4kx#1223): the cargo grids of `configurations.facilities`
+(kind `cargoGrid`: `interiorDimensions`, `minPermittedItemSize` and `maxPermittedItemSize` in
+metres, `miningOnly`), the facilities each ship mounts in `placements.facilityInstances` (by owner
+GUID and component ordinal), and the occupancy a cargo item's attachment states in
+`definitions.items` (`inventoryOccupancyVolume` in SCU, hundredths or millionths of an SCU, and
+`inventoryOccupancyDimensions` in metres).
+
+- **Containers.** A container size is an occupancy volume that is a whole number of SCU; a
+  hand-carried box, an eighth-SCU box and the placeholder volume of a prop state other volumes and
+  are no container. A size takes the dimensions most items of that volume state; on a tie, the
+  box whose extents, compared from the smallest, are shorter. A few items state a container's
+  volume with another shape's dimensions, and they do not decide the size's shape.
+- **Fit.** A grid takes a container whose dimensions, each sorted by length, are no longer than the
+  grid's interior and its largest permitted item size and no shorter than its smallest permitted
+  item size, with 1 mm of slack: a container lies in a grid in any orientation. A grid without a
+  smallest permitted size has no lower limit. A grid marked mining-only takes no container, nor
+  does any other facility.
+- **Ship.** A ship's sizes are those any of its mounted grids takes; a ship without such a grid has
+  none (an empty list).
+- **Unknown.** The import states no sizes, so the stored ones stay (REQ-P4K-031), while the
+  catalogue lists one of the three datasets with a restricted selection or states no container,
+  and for a ship that mounts a facility the catalogue does not list, a mount without a readable
+  owner, or a grid whose mining flag, interior or limits it cannot read.
+- **Origin.** The sizes take the strictest origin of the mounts, grids and container shapes they
+  rest on (REQ-P4K-085); a shape several items state takes the most open of their origins.
+- **Read.** The ship catalogue projection carries the sizes (`ShipCatalogueFacts.cargoContainerScu`,
+  REQ-DATA-037). The hangar shows them beside the fuel as one chip from the smallest to the largest
+  size ("Containers: 1–32 SCU"), or the one size ("Container: 32 SCU"); no chip for a ship without
+  sizes or with unknown ones. The stored list keeps every size.
+
+**Acceptance**
+
+- [x] A grid takes the containers that fit it in any orientation and its interior; the sizes of a
+  ship's grids join ascending and distinct, with their origin.
+- [x] A smallest permitted size leaves out smaller containers; a mining-only grid and another
+  facility take none; a ship without a grid stores an empty list.
+- [x] An occupancy of no whole number of SCU is no container; each size takes the shape most items
+  of its volume state, and a tie the shorter box.
+- [x] An unknown mining flag, an unreadable limit, a mount of an unlisted facility or without an
+  owner, a partial dataset and a catalogue without containers state no sizes and keep the stored
+  ones.
+- [x] An encrypted grid cell or container shape marks the sizes encrypted; a volume in hundredths
+  of an SCU is converted.
+- [x] The hangar shows the range, a single size, and no chip without sizes.
+
+**Enforced by:** `P4kReducedCargoGridsTest`, `P4kCargoBoxTest`, `P4kReducedCargoShapesTest`,
+`P4kCargoContainerImportTest`, `HangarPageControllerMvcTest` · **Code:** `P4kReducedCargoGrids`,
+`P4kCargoBox`, `P4kCargoShape`, `P4kCargoContainers`, `P4kReducedItems`, `P4kReducedCargoUnits`,
+`P4kShipBaseData`, `ShipCatalogueFacts`, `hangar/fragments/ship-meta.html`, V514 · **ADR:**
+[ADR-0459](../adr/0459-a-ships-container-sizes-are-derived-from-its-cargo-grids-in-any-orientation.md)
+· **Issues:** #2822
 
 ## Out of scope
 
