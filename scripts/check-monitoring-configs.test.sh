@@ -56,7 +56,8 @@ expect_only_failure() {
     "scraped exporters: promtool check web-config" "alertmanager: promtool check web-config" \
     "prometheus: promtool check web-config (TLS half)" \
     "alertmanager: amtool check-config (rendered template)" \
-    "alloy: fmt --test" "alloy: validate (empty output)" "loki: -verify-config"; do
+    "alloy: fmt --test" "alloy: validate (empty output)" \
+    "alloy: container lines arrive without the journald newline" "loki: -verify-config"; do
     if [[ "$other" != "$name" && "$LAST_OUTPUT" == *"::error title=monitoring-configs::${other} failed"* ]]; then
       bad=1
     fi
@@ -128,6 +129,13 @@ sed -i '0,/forward_to = \[loki\.write\.default\.receiver\]/s//forward_to = [loki
   "${root}/monitoring/alloy/config.alloy"
 run_checker "$root"
 expect_only_failure "alloy: validate (empty output)" "an unknown Alloy component fails validate despite exit 0"
+rm -rf "$root"
+
+root="$(fixture)"
+sed -i 's/expression = "(\\\\n)\$"/expression = "(\\\\r)$"/' "${root}/monitoring/alloy/config.alloy"
+run_checker "$root"
+expect_only_failure "alloy: container lines arrive without the journald newline" \
+  "a container pipeline that keeps the journald newline fails"
 rm -rf "$root"
 
 root="$(fixture)"
