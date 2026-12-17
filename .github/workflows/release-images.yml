@@ -427,6 +427,7 @@ jobs:
           output: trivy-${{ matrix.module }}-${{ env.PLATFORM_PAIR }}.sarif
           severity: HIGH,CRITICAL
           ignore-unfixed: true
+          limit-severities-for-sarif: true
           exit-code: '0'
 
       - name: Upload Trivy SARIF to GitHub Security

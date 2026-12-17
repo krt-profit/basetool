@@ -2050,7 +2050,8 @@ finding** in any of the three app images or the Keycloak image, on either archit
 reached. "The digest it is about to promote" is literal: the scan legs read their digest from the
 `resolve` job's output, the same value `verify` checks and `promote` re-tags, never from the tag
 (ADR-0155 Amendment 1). The scan uses settings **identical** to the advisory scan in `release-images.yml`
-(`severity: HIGH,CRITICAL`, `ignore-unfixed: true`), so the Security tab and the gate can never
+(`severity: HIGH,CRITICAL`, `ignore-unfixed: true`), and the advisory scan's SARIF is limited to
+that severity (`limit-severities-for-sarif`, ADR-0460), so the Security tab and the gate can never
 disagree about what counts.
 
 The same finding is therefore advisory at build time and blocking at promotion, and the split is
@@ -2103,7 +2104,8 @@ that is not production — gating it would make the bypass routine and wear it o
   `needs: [validate-inputs, resolve, scan, host-scripts]`, so a reviewer is only asked about the
   listed digests after they passed — or about ones whose bypass the approval step states.
 - [ ] Severity and `ignore-unfixed` match `release-images.yml` exactly; a change to one is a change
-  to both.
+  to both. `release-images.yml` sets `limit-severities-for-sarif`, so its SARIF carries no finding
+  below `HIGH`.
 - [ ] `TRIVY_PLATFORM` is pinned to the matrix platform on both legs — the pushed artifact is an OCI
   index (image + provenance + SBOM manifests) and Trivy's default child selection is hardcoded to
   `linux/amd64`, which fails outright on the arm64 leg.
@@ -3948,12 +3950,20 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
 - **The third-party runtime images are scanned too.** The same workflow, also on pull requests that
   touch `quadlet/systemd/*.container`, lists every digest-pinned `Image=` of the production and
   monitoring units (PostgreSQL, Redis, NGINX, Keycloak, Grafana, Loki, Tempo, Prometheus, the
-  exporters, lego) and runs Trivy over each digest. Each `Scan image (<image>)` job writes the
+  exporters, lego) and runs Trivy over each digest. Each `Scan image (<repository>)` job writes the
   number of `HIGH,CRITICAL` findings with and without a fix to the run summary and, outside pull
-  requests, the fixed ones as SARIF under `trivy-image-<image>`. The image scan is advisory: a
-  finding never fails it, because a digest moves only with the upstream rebuild, while a job that
-  cannot scan counts as a failed scheduled scan. The project's own images are gated at promotion
-  instead (REQ-OPS-024).
+  requests, the fixed ones as SARIF under `trivy-image-<repository>`: the image's repository name
+  without tag or digest, so a bump uploads into the same code-scanning configuration and a finding
+  the new version fixes closes (ADR-0460). Two pins of one repository fail the listing. The image
+  scan is advisory: a finding never fails it, because a digest moves only with the upstream
+  rebuild, while a job that cannot scan counts as a failed scheduled scan. The project's own images
+  are gated at promotion instead (REQ-OPS-024).
+- **A category no unit pins any more is retired.** A configuration that gets no more uploads keeps
+  its alerts open. `workflow_dispatch` with `retire_categories` (space-separated `trivy-image-*`
+  names) adds a `Retire category (<name>)` leg per name to the same job, which uploads a Trivy
+  SARIF with no results under that category and so closes its alerts as fixed. It refuses any other
+  name and the category of a pinned image. A change that drops an image repository from the units
+  is followed by this dispatch.
 - **Grafana's bundled data sources meet their minimum versions.** `scripts/check-monitoring-configs.sh`
   starts the pinned Grafana image and refuses one whose bundled data source plugins fall below
   `monitoring/grafana/plugin-minimums.json` (the Prometheus data source at least `13.2.6`, which fixes
@@ -3973,8 +3983,12 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
   MEDIUM finding of the backend SBOM once MEDIUM is included.
 - [ ] *Dependency review* and every `Scan (<target>)` job pass on the pull request that introduces
   them.
-- [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<image>)` job whose summary
-  counts fixed and unfixed `HIGH,CRITICAL` findings.
+- [ ] Every digest-pinned image of `quadlet/systemd` gets a `Scan image (<repository>)` job whose
+  summary counts fixed and unfixed `HIGH,CRITICAL` findings.
+- [ ] A runtime image's SARIF category is `trivy-image-<repository>`; two pins of one repository
+  fail `List the runtime images`.
+- [ ] A dispatch with `retire_categories` uploads an empty Trivy SARIF from `scan-runtime-image` for
+  each listed category and refuses a name outside `trivy-image-*` or one a unit still pins.
 - [ ] A bundled Grafana data source below its minimum version fails the monitoring config check
   (`check-monitoring-configs.test.sh`).
 
@@ -3982,6 +3996,7 @@ which identifies packages by Package URL and needs no local dataset (ADR-0325). 
 `.github/workflows/vulnerability-scan.yml` · `.github/trivy/ignore.yaml` ·
 `.github/actions/report-failed-run` · **Decision:**
 [ADR-0325](../adr/0325-dependencies-are-checked-against-the-github-advisory-database.md) ·
+[ADR-0460](../adr/0460-a-code-scanning-category-names-the-scanned-image-never-its-version.md) ·
 **Related:** REQ-OPS-024, REQ-OPS-025, REQ-OPS-034
 
 ### REQ-OPS-055 — Agent instructions live in `AGENTS.md`, stay within the reading limit, and every skill has a stub
