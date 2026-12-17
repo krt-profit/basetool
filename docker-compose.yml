@@ -21,7 +21,7 @@ x-internal-ca: &internal-ca ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/ca.crt:/run
 x-server-ca: &server-ca ${BASETOOL_INTERNAL_TLS_HOST_DIR:-./tls}/ca.crt:/run/secrets/tls/ca.crt:ro
 
 x-db-backend: &db-backend-template
-  image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+  image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
   restart: unless-stopped
   logging: *default-logging
   security_opt:
@@ -70,7 +70,7 @@ x-db-backend: &db-backend-template
         pids: 512
 
 x-db-keycloak: &db-keycloak-template
-  image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+  image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
   restart: unless-stopped
   logging: *default-logging
   security_opt:
@@ -924,7 +924,7 @@ services:
 
   acme:
     profiles: ["prod"]
-    image: goacme/lego:v5.10.2@sha256:d8c8e7e1aa065077f9f8dedbf205219c637d29b727de25baf907eb2d112040f4
+    image: goacme/lego:v5.10.3@sha256:0fa29493509862be957ae838f71b1694dc62f57bd39deedad339b9d62d43bbf3
     container_name: acme
     restart: unless-stopped
     logging: *default-logging
