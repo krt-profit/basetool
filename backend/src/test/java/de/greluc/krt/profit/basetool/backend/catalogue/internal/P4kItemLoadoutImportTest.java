@@ -399,6 +399,7 @@ class P4kItemLoadoutImportTest {
     own.setName("hardpoint_own");
     own.setTypes(List.of("Shield"));
     own.setFlags(List.of());
+    own.setPortTags(List.of());
     own.setRequiredTags(List.of());
     entityManager.persist(own);
     entityManager.flush();

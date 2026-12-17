@@ -57,6 +57,7 @@ final class P4kReducedLoadouts {
           "maxSize",
           "types",
           "flags",
+          "portTags",
           "requiredTags",
           "displayNameKey",
           "itemGuid");
@@ -107,6 +108,7 @@ final class P4kReducedLoadouts {
         P4kReducedCells.integer(port.get("maxSize")),
         types(port.get("types")),
         orEmpty(P4kReducedCells.texts(port.get("flags"))),
+        orEmpty(P4kReducedCells.texts(port.get("portTags"))),
         orEmpty(P4kReducedCells.texts(port.get("requiredTags"))),
         displayNameKey(port.get("displayNameKey")),
         P4kReducedCells.text(port.get("itemGuid")),

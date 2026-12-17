@@ -67,6 +67,7 @@ class LoadoutTreeDigestTest {
           entry("maxSize", port -> port.setMaxSize(3)),
           entry("types", port -> port.setTypes(List.of("WeaponGun"))),
           entry("flags", port -> port.setFlags(List.of())),
+          entry("portTags", port -> port.setPortTags(List.of("$AEGS_Avenger_Base"))),
           entry("requiredTags", port -> port.setRequiredTags(List.of("Paint_Avenger"))),
           entry("displayNameKey", port -> port.setDisplayNameKey(null)),
           entry("source", port -> port.setSource(LoadoutPortSource.LOADOUT)),
@@ -104,6 +105,7 @@ class LoadoutTreeDigestTest {
     port.setName(name);
     port.setTypes(List.of());
     port.setFlags(List.of());
+    port.setPortTags(List.of());
     port.setRequiredTags(List.of());
     return port;
   }
@@ -124,6 +126,7 @@ class LoadoutTreeDigestTest {
     gun.setMaxSize(2);
     gun.setTypes(List.of("WeaponGun.Gun"));
     gun.setFlags(List.of("uneditable"));
+    gun.setPortTags(List.of());
     gun.setRequiredTags(List.of());
     gun.setDisplayNameKey("@itemport_slot");
     gun.setSource(LoadoutPortSource.OVERRIDE);

@@ -274,6 +274,8 @@ per vehicle (`GameItemDefaultMount`), which the Lager's turret group reads (REQ-
 REQ-INV-029). `P4kFuelCapacityReconciler` stores each fuel tank's capacity
 (`GameItemFuelCapacity`, REQ-P4K-100), and `P4kShipFuels` sums a ship's hydrogen and quantum fuel
 over the tanks of its default loadout before the ships are reconciled (REQ-P4K-031).
+`P4kItemTagReconciler` stores the tags of each item's attachment (`GameItemTags`), and the loadout
+ports keep the tags they offer beside those they require (REQ-P4K-102).
 `P4kReputationReconciler` imports the game's reputation standings, scopes, contexts
 and faction reputations (`ReputationStanding`, `ReputationScope`, `ReputationContext`,
 `FactionReputation`), each kind through `P4kGuidRows`, which matches by GUID and resolves the links

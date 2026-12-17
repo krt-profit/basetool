@@ -52,9 +52,6 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class P4kDefaultMountReconciler {
 
-  /** The most new rows one flush writes before they leave the persistence context. */
-  private static final int WRITE_BATCH = 500;
-
   private final GameItemDefaultMountRepository mountRepository;
   private final EntityManager entityManager;
 
@@ -98,7 +95,7 @@ class P4kDefaultMountReconciler {
       stored.keySet().stream().filter(itemId -> !listed.containsKey(itemId)).forEach(outdated::add);
     }
     P4kLinkDiff.inChunks(outdated, mountRepository::deleteByItems);
-    write(fresh);
+    P4kRowBatches.persist(entityManager, fresh);
     log.info(
         "P4K default mounts stored: rows of {} items deleted, {} rows written",
         outdated.size(),
@@ -162,22 +159,6 @@ class P4kDefaultMountReconciler {
               new Mounts(row.getEditableMounts(), row.getFixedMounts(), row.getP4kValueOrigin()));
     }
     return stored;
-  }
-
-  /**
-   * Persists new rows in flushes of at most {@value #WRITE_BATCH}, each detached afterwards so the
-   * persistence context stays small.
-   *
-   * @param rows the rows to insert
-   */
-  private void write(@NotNull List<GameItemDefaultMount> rows) {
-    for (int from = 0; from < rows.size(); from += WRITE_BATCH) {
-      List<GameItemDefaultMount> batch =
-          rows.subList(from, Math.min(rows.size(), from + WRITE_BATCH));
-      batch.forEach(entityManager::persist);
-      entityManager.flush();
-      batch.forEach(entityManager::detach);
-    }
   }
 
   /**

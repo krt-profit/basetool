@@ -192,6 +192,8 @@ class P4kLoadoutImportTest {
     assertThat(nose.getMaxSize()).isEqualTo(4);
     assertThat(nose.getTypes()).containsExactly("Turret.Gun", "Turret.GunTurret", "WeaponGun.Gun");
     assertThat(nose.getSource()).isEqualTo(LoadoutPortSource.LOADOUT);
+    assertThat(nose.getPortTags()).containsExactly("$AEGS_Avenger_Base");
+    assertThat(nose.getRequiredTags()).isEmpty();
     assertThat(nose.getItemGuid()).isEqualTo(GIMBAL);
     assertThat(nose.getGameItemId()).isEqualTo(gimbal.getId());
     ShipTypeLoadoutPort gun = port(ports, "hardpoint_class_2", nose);
@@ -203,8 +205,10 @@ class P4kLoadoutImportTest {
     assertThat(barrel.getSource()).isEqualTo(LoadoutPortSource.UNSET);
     assertThat(barrel.getFlags()).containsExactly("uneditable");
     assertThat(barrel.getItemGuid()).isNull();
-    assertThat(port(ports, "hardpoint_paint", null).getRequiredTags())
-        .containsExactly("Paint_Avenger");
+    ShipTypeLoadoutPort paint = port(ports, "hardpoint_paint", null);
+    assertThat(paint.getRequiredTags()).containsExactly("Paint_Avenger");
+    assertThat(paint.getPortTags()).containsExactly("Paint_Avenger");
+    assertThat(barrel.getPortTags()).isEmpty();
     assertThat(port(ports, "hardpoint_scanner", null).getSource())
         .isEqualTo(LoadoutPortSource.VEHICLE);
   }
@@ -335,6 +339,7 @@ class P4kLoadoutImportTest {
     kept.setName("hardpoint_kept");
     kept.setTypes(List.of());
     kept.setFlags(List.of());
+    kept.setPortTags(List.of());
     kept.setRequiredTags(List.of());
     entityManager.persist(kept);
     ObjectNode partial = P4kTestCatalogues.tree();

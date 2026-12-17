@@ -62,6 +62,7 @@ class ItemLoadoutPortTreeTest {
     port.setName(name);
     port.setTypes(types);
     port.setFlags(flags);
+    port.setPortTags(List.of());
     port.setRequiredTags(List.of());
     return port;
   }

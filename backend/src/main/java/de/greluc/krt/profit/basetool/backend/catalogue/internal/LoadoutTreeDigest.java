@@ -119,6 +119,7 @@ final class LoadoutTreeDigest {
    * @param maxSize the largest item size it takes, or {@code null}
    * @param types the item types it takes
    * @param flags the port flags
+   * @param portTags the tags it offers
    * @param requiredTags the tags an item must carry
    * @param displayNameKey the localisation key of its name, or {@code null}
    * @param source where its default item comes from, or {@code null}
@@ -134,6 +135,7 @@ final class LoadoutTreeDigest {
       @Nullable Integer maxSize,
       @NotNull List<String> types,
       @NotNull List<String> flags,
+      @NotNull List<String> portTags,
       @NotNull List<String> requiredTags,
       @Nullable String displayNameKey,
       @Nullable LoadoutPortSource source,
@@ -157,6 +159,7 @@ final class LoadoutTreeDigest {
           port.getMaxSize(),
           port.getTypes(),
           port.getFlags(),
+          port.getPortTags(),
           port.getRequiredTags(),
           port.getDisplayNameKey(),
           port.getSource(),

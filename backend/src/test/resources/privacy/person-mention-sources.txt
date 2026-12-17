@@ -359,6 +359,7 @@ exempt-table|game_item_loadout_port
 exempt-table|game_item_price
 exempt-table|game_item_redirect
 exempt-table|game_item_stat
+exempt-table|game_item_tags
 exempt-table|game_item_weapon_mode
 exempt-table|jurisdiction
 exempt-table|loaner_matrix_application

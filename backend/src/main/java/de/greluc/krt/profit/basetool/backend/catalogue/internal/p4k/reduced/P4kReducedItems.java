@@ -22,12 +22,14 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kDefaultMounts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemTags;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
@@ -35,10 +37,13 @@ import tools.jackson.databind.JsonNode;
 /**
  * Joins {@code items} with {@code definitions.items} by GUID into the catalogue's items: the item
  * row names the record and its default mounts, its attachment component the type, size, grade,
- * manufacturer and texts, its physics component the mass. Each value but the default mounts keeps
- * the origin of the cell it is read from (REQ-P4K-085).
+ * tags, manufacturer and texts, its physics component the mass. Each value but the default mounts
+ * keeps the origin of the cell it is read from (REQ-P4K-085).
  */
 final class P4kReducedItems {
+
+  /** What separates the tags in an attachment's {@code tags} and {@code requiredTags} text. */
+  private static final Pattern TAG_SEPARATOR = Pattern.compile("\\s+");
 
   /** The item list. */
   static final String ITEMS = "items";
@@ -59,7 +64,8 @@ final class P4kReducedItems {
           P4kSourced.absent(),
           P4kSourced.absent(),
           P4kSourced.absent(),
-          P4kSourced.absent());
+          P4kSourced.absent(),
+          null);
 
   /** The items in catalogue order. */
   private final List<Item> items = new ArrayList<>();
@@ -98,6 +104,7 @@ final class P4kReducedItems {
    * @param nameId the text id of the name
    * @param descriptionId the text id of the description
    * @param mass the physics mass
+   * @param tags the attachment's tags, or {@code null} when it does not state them
    */
   private record Definition(
       @NotNull P4kSourced<String> type,
@@ -107,7 +114,8 @@ final class P4kReducedItems {
       @NotNull P4kSourced<String> manufacturerGuid,
       @NotNull P4kSourced<String> nameId,
       @NotNull P4kSourced<String> descriptionId,
-      @NotNull P4kSourced<Double> mass) {}
+      @NotNull P4kSourced<Double> mass,
+      @Nullable P4kItemTags tags) {}
 
   /**
    * Takes one row.
@@ -169,7 +177,8 @@ final class P4kReducedItems {
               item.playability(),
               item.guid() == null ? null : stats.build(item.guid(), definition.type().value()),
               item.defaultMounts(),
-              item.guid() == null ? null : fuelTanks.capacity(item.guid())));
+              item.guid() == null ? null : fuelTanks.capacity(item.guid()),
+              definition.tags()));
     }
     return out;
   }
@@ -201,6 +210,44 @@ final class P4kReducedItems {
         P4kReducedCells.sourcedLink(P4kReducedCells.child(attachment, "manufacturer")),
         P4kReducedCells.sourcedText(localization.get("name")),
         P4kReducedCells.sourcedText(localization.get("description")),
-        P4kReducedCells.sourcedNumber(P4kReducedCells.child(physics, "mass")));
+        P4kReducedCells.sourcedNumber(P4kReducedCells.child(physics, "mass")),
+        tags(
+            P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "tags")),
+            P4kReducedCells.sourcedText(P4kReducedCells.child(attachment, "requiredTags"))));
+  }
+
+  /**
+   * Splits an attachment's two tag texts into its tags.
+   *
+   * @param tags the text of the tags the item carries
+   * @param requiredTags the text of the tags the item requires
+   * @return the tags with the stricter origin of the two texts, or {@code null} when either text is
+   *     absent
+   */
+  @Nullable
+  private static P4kItemTags tags(
+      @NotNull P4kSourced<String> tags, @NotNull P4kSourced<String> requiredTags) {
+    String carried = tags.value();
+    String required = requiredTags.value();
+    if (carried == null || required == null) {
+      return null;
+    }
+    return new P4kItemTags(
+        split(carried), split(required), tags.origin().and(requiredTags.origin()));
+  }
+
+  /**
+   * Splits a tag text at its whitespace.
+   *
+   * @param text the text, e.g. {@code VNCL LaserCannon flightReady}
+   * @return the distinct tags in text order, empty for a blank text
+   */
+  @NotNull
+  private static List<String> split(@NotNull String text) {
+    return TAG_SEPARATOR
+        .splitAsStream(text.strip())
+        .filter(tag -> !tag.isEmpty())
+        .distinct()
+        .toList();
   }
 }

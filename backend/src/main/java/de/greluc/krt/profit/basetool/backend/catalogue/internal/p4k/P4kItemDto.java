@@ -50,6 +50,8 @@ import org.jetbrains.annotations.Nullable;
  * @param fuelCapacityScu the capacity in SCU of a fuel tank's resource containers (REQ-P4K-100);
  *     the absent value when a container states no readable capacity, {@code null} when the
  *     catalogue lists no container of the item
+ * @param tags the tags of the item's attachment (REQ-P4K-102), or {@code null} when the catalogue
+ *     does not state both the carried and the required tags
  */
 public record P4kItemDto(
     @Nullable String guid,
@@ -68,5 +70,6 @@ public record P4kItemDto(
     @Nullable String playability,
     @Nullable P4kItemStats stats,
     @Nullable P4kDefaultMounts defaultMounts,
-    @Nullable P4kSourced<Double> fuelCapacityScu)
+    @Nullable P4kSourced<Double> fuelCapacityScu,
+    @Nullable P4kItemTags tags)
     implements P4kRecord {}

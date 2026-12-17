@@ -339,8 +339,8 @@ states:
   `game_item_weapon_mode.p4k_value_origin`; only the P4K import writes them, so every entry has
   one, and an item merge that moves the entries moves their origin with them.
 - **Loadout ports** keep in `ship_type_loadout_port.p4k_value_origin` the strictest origin of the
-  cells the port stores (`name`, `minSize`, `maxSize`, `types`, `flags`, `requiredTags`,
-  `displayNameKey`, `itemGuid`), its nested ports left out; an empty port whose absent item p4kx
+  cells the port stores (`name`, `minSize`, `maxSize`, `types`, `flags`, `portTags`,
+  `requiredTags`, `displayNameKey`, `itemGuid`), its nested ports left out; an empty port whose absent item p4kx
   leaves unmarked is `ENCRYPTED`. The origin enters the tree digest of REQ-P4K-040, so a changed
   origin rewrites the tree; a port stored before has none.
 - **Link rows only the P4K import writes** keep their origin in `p4k_value_origin`: a shop's item
@@ -348,7 +348,8 @@ states:
   stricter origin of the paint's and the ship's GUID, which p4kx states in the paint row's
   `fieldOrigins`; an item's default mounts (`game_item_default_mount`) the strictest origin of its
   `defaultMountEditability` cell; a fuel tank's capacity (`game_item_fuel_capacity`) the strictest
-  origin of its containers' capacity cells; a ship variant (`ship_type_p4k_variant`) the stricter origin of
+  origin of its containers' capacity cells; an item's tags (`game_item_tags`, REQ-P4K-102) the
+  stricter origin of its two tag texts; a ship variant (`ship_type_p4k_variant`) the stricter origin of
   the variant's identity and its `variantOf` link. An APPLY sets the origin of a row it keeps as
   well as of one it adds, and a changed origin rewrites an item's default mounts like changed
   counts. A row stored before has none.
@@ -3335,8 +3336,8 @@ The owner's decision (@greluc, 2026-11-05) fixes the edges:
 ### REQ-P4K-040 — a ship type's default loadout is stored as its port tree
 
 The P4K is the only source. The `loadouts` kind is stored as a port tree per `ship_type`
-(`entityKind = ship`): port `name`, `minSize`, `maxSize`, `types`, `flags`, `requiredTags`, the
-default item (`itemGuid`, a nullable reference to `game_item`), `source`, and nested ports through a
+(`entityKind = ship`): port `name`, `minSize`, `maxSize`, `types`, `flags`, `portTags` and
+`requiredTags` (REQ-P4K-102), the default item (`itemGuid`, a nullable reference to `game_item`), `source`, and nested ports through a
 parent reference. Item loadouts (`entityKind = item`) are stored per item (REQ-P4K-101). A ship
 port keeps `displayNameKey` as a key only. APPLY stores the tree of every ship the `loadouts` kind
 lists; a `partial` kind leaves the trees of unlisted ships as they are, a `complete` kind also
@@ -4045,6 +4046,46 @@ shows the Wiki's as before.
 `LoadoutTrees`, `ItemLoadoutTrees`, `GameItemLoadoutPort`, `P4kGameTexts`, `ItemLoadoutPortTree`,
 `ItemCatalogueDetailsService`, V510 · **ADR:**
 [ADR-0457](../adr/0457-an-items-own-default-loadout-is-stored-as-a-port-tree-beside-the-ships.md)
+
+### REQ-P4K-102 — an item's tags and a port's tags are stored as the catalogue spells them
+
+Besides its types and sizes (REQ-P4K-040), a port takes an item by tags: the tags an item's
+attachment carries (`definitions.items[]`, component `attachment`, `tags`) hold the port's
+`requiredTags`, and the port's `portTags` hold the tags the attachment requires (`requiredTags`).
+The import stores both sides as the catalogue spells them, a leading `$` included:
+
+- An item's tags go to `game_item_tags` (`V511`): one row per item whose attachment states both tag
+  texts, each text split at its whitespace into a list without repeats in catalogue order, a blank
+  text an empty list, with the stricter origin of the two texts (REQ-P4K-085). An attachment that
+  leaves either text without a value stores no row.
+- A port's `portTags` go to `port_tags` of `ship_type_loadout_port` and `game_item_loadout_port`
+  beside `required_tags`. The tree digest of REQ-P4K-040 covers them, so the first APPLY after
+  `V511` rewrites every tree it lists.
+
+An APPLY replaces the row of each listed item whose tags or their origin changed and keeps the row
+of a listed item whose attachment states no tags; a complete item kind also removes the rows of
+items it no longer lists. A partial item kind and a preview keep the stored rows. An item merge
+moves the row onto a survivor that has none. The tags are no game text (REQ-P4K-033), and no
+exchange route serves them. The reduced catalogue does not carry the port tags a vehicle declares
+for its own ports (its implementation's `itemPortTags`, p4kx#1222), so a top-level ship port does
+not yet show the tags a ship-specific part requires.
+
+**Acceptance**
+
+- [x] The tag texts are read as lists split at whitespace without repeats; a blank text is an
+  empty list, an encrypted text makes the tags encrypted, and a text without a value states none.
+- [x] An APPLY stores an item's tags with their origin; a second one replaces changed tags, and an
+  attachment that states none keeps the stored ones.
+- [x] A complete item kind removes the row of an item it no longer lists; a partial one keeps it,
+  and a preview writes nothing.
+- [x] An item merge moves the row onto a survivor without one and keeps a survivor's own.
+- [x] A port's tags are stored beside its required tags, and the tree digest covers them.
+
+**Enforced by:** `P4kReducedCatalogueReaderTest`, `P4kItemTagImportTest`, `P4kLoadoutImportTest`,
+`LoadoutTreeDigestTest`, `P4kEnumCheckConstraintTest`, `ItemReconciliationIntegrationTest` ·
+**Code:** `P4kReducedItems`, `P4kReducedLoadouts`, `P4kItemTagReconciler`, `GameItemTags`,
+`LoadoutPortColumns`, `LoadoutTreeDigest`, `CatalogueItemReassignmentRepository#itemTags`, V511 ·
+**Issues:** #2822
 
 ## Out of scope
 
