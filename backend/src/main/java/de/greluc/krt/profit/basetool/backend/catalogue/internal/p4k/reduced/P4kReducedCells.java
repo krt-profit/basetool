@@ -64,6 +64,9 @@ final class P4kReducedCells {
   /** The {@code state} of a sourced cell that holds a value and the {@code status} of a link. */
   private static final String PRESENT = "present";
 
+  /** The {@code state} of a sourced cell whose source leaves the value out. */
+  private static final String ABSENT = "absent";
+
   /** The {@code kind} of a tagged link that points at a record. */
   private static final String RECORD = "record";
 
@@ -520,6 +523,17 @@ final class P4kReducedCells {
     List<String> out = new ArrayList<>();
     list(node).forEach(element -> out.add(link(element)));
     return out;
+  }
+
+  /**
+   * Whether a node is a sourced cell whose source leaves the value out, as opposed to one the
+   * catalogue cannot read.
+   *
+   * @param node the node, or {@code null}
+   * @return {@code true} for a sourced cell in the state {@code absent}
+   */
+  static boolean isAbsentCell(@Nullable JsonNode node) {
+    return node != null && isCell(node) && ABSENT.equals(node.path(STATE).stringValue());
   }
 
   /**

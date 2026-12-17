@@ -105125,7 +105125,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "FIXED_PORT", "TYPE_MISMATCH", "TYPE_UNKNOWN", "SIZE_OUT_OF_RANGE", "SIZE_UNKNOWN", "MISSING_REQUIRED_TAG", "ITEM_TAGS_UNKNOWN", "PORT_TAGS_INCOMPLETE" ]
+              "enum" : [ "FIXED_PORT", "TYPE_MISMATCH", "TYPE_UNKNOWN", "SIZE_OUT_OF_RANGE", "SIZE_UNKNOWN", "MISSING_REQUIRED_TAG", "LACKS_VEHICLE_TAG", "ITEM_TAGS_UNKNOWN", "VEHICLE_TAGS_UNKNOWN", "PORT_LACKS_TAG", "PORT_TAGS_INCOMPLETE" ]
             }
           },
           "size" : {
@@ -116089,10 +116089,22 @@
       "ShipLoadoutDto" : {
         "type" : "object",
         "properties" : {
+          "itemPortTags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
           "ports" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ShipLoadoutPortDto"
+            }
+          },
+          "requiredItemTags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
             }
           },
           "shipTypeId" : {

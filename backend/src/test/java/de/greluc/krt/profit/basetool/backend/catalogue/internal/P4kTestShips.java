@@ -71,6 +71,8 @@ final class P4kTestShips {
         P4kSourced.absent(),
         P4kSourced.absent(),
         P4kSourced.absent(),
+        P4kSourced.absent(),
+        P4kSourced.absent(),
         null,
         null,
         P4kShipFuel.UNSTATED);

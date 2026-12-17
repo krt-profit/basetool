@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import java.util.List;
 import lombok.With;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -47,6 +48,11 @@ import org.jetbrains.annotations.Nullable;
  * @param size the item size of the attach definition
  * @param vehicleKind {@code spaceship}, {@code groundVehicle} or another value; read as a {@link
  *     P4kVehicleKind}
+ * @param itemPortTags the tags the vehicle gives its own ports (p4kx {@code itemPortTags}), in
+ *     catalogue order without repeats; empty when the vehicle declares none, absent when the
+ *     catalogue cannot read them
+ * @param requiredItemTags the tags the vehicle requires of the items on its own ports (p4kx {@code
+ *     requiredItemTags}), in the same form
  * @param cargoScu the cargo capacity in SCU, a lower bound unless {@code cargoComplete} is {@code
  *     true}
  * @param cargoComplete whether the catalogue states the cargo total complete ({@code
@@ -72,6 +78,8 @@ public record P4kShipDto(
     @NotNull P4kSourced<Double> hullHealth,
     @NotNull P4kSourced<Integer> size,
     @NotNull P4kSourced<String> vehicleKind,
+    @NotNull P4kSourced<List<String>> itemPortTags,
+    @NotNull P4kSourced<List<String>> requiredItemTags,
     @NotNull P4kSourced<Double> cargoScu,
     @Nullable Boolean cargoComplete,
     @Nullable P4kShipInsurance insurance,

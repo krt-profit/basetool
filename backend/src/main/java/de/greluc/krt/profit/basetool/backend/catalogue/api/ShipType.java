@@ -33,6 +33,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -211,6 +212,25 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   @Column(name = "vehicle_kind", length = 16)
   @Nullable
   private ShipVehicleKind vehicleKind;
+
+  /**
+   * The tags the vehicle gives its own loadout ports, from the P4K catalogue (REQ-P4K-102); empty
+   * when it declares none, {@code null} when the catalogue has not stated them.
+   */
+  @JdbcTypeCode(SqlTypes.ARRAY)
+  @Column(name = "item_port_tags", columnDefinition = "text[]")
+  @Nullable
+  private List<String> itemPortTags;
+
+  /**
+   * The tags the vehicle requires of the items on its own loadout ports, from the P4K catalogue
+   * (REQ-P4K-102); empty when it declares none, {@code null} when the catalogue has not stated
+   * them.
+   */
+  @JdbcTypeCode(SqlTypes.ARRAY)
+  @Column(name = "required_item_tags", columnDefinition = "text[]")
+  @Nullable
+  private List<String> requiredItemTags;
 
   /** Whether an insurance claim restores the ship with its loadout, from the P4K catalogue. */
   @Column(name = "insurance_restore_on_claim")

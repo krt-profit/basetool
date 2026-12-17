@@ -28,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
@@ -108,6 +109,8 @@ final class P4kReducedShips {
     P4kSourced<Double> hullHealth = P4kReducedCells.sourcedNumber(row.get("hullHealth"));
     P4kSourced<Integer> size = P4kReducedCells.sourcedInteger(row.get("size"));
     P4kSourced<String> vehicleKind = P4kReducedCells.sourcedText(row.get("vehicleKind"));
+    P4kSourced<List<String>> itemPortTags = vehicleTags(row.get("itemPortTags"));
+    P4kSourced<List<String>> requiredItemTags = vehicleTags(row.get("requiredItemTags"));
     P4kShipInsurance insurance = insurance(row.get("insurance"));
     ships.add(built -> {
       Cargo facts = guid == null ? null : built.cargo().get(guid);
@@ -128,6 +131,8 @@ final class P4kReducedShips {
           hullHealth,
           size,
           vehicleKind,
+          itemPortTags,
+          requiredItemTags,
           facts == null ? P4kSourced.absent() : facts.scu(),
           facts == null ? null : facts.complete(),
           insurance,
@@ -145,6 +150,28 @@ final class P4kReducedShips {
   List<P4kShipDto> build(@NotNull P4kReducedTexts texts) {
     Built built = new Built(texts, cargo);
     return ships.stream().map(ship -> ship.apply(built)).toList();
+  }
+
+  /**
+   * Reads a vehicle tag cell (p4kx {@code itemPortTags} or {@code requiredItemTags}). A vehicle
+   * that leaves the attribute out declares no tags.
+   *
+   * @param node the cell, or {@code null} for a catalogue without it
+   * @return the tags in catalogue order without repeats, with the cell's origin; empty for an
+   *     omitted attribute; the absent value for a cell the catalogue cannot read and for no cell
+   */
+  @NotNull
+  static P4kSourced<List<String>> vehicleTags(@Nullable JsonNode node) {
+    if (P4kReducedCells.isAbsentCell(node)) {
+      return P4kSourced.of(List.of(), P4kReducedCells.origin(node));
+    }
+    List<String> tags = P4kReducedCells.texts(node);
+    if (tags == null) {
+      return P4kSourced.absent();
+    }
+    List<String> distinct =
+        tags.stream().filter(Objects::nonNull).filter(tag -> !tag.isBlank()).distinct().toList();
+    return P4kSourced.of(distinct, P4kReducedCells.origin(node));
   }
 
   /**

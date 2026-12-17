@@ -88,12 +88,15 @@ class ShipLoadoutControllerMvcTest {
     mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
     ShipType shipType = new ShipType();
     shipType.setName("Krt Loadout Hull " + memberId);
+    shipType.setItemPortTags(List.of("KRT_Scythe"));
+    shipType.setRequiredItemTags(List.of());
     shipTypeId = shipTypeRepository.save(shipType).getId();
     occupant = item("Krt Factory Gun", "Gun", 5, null);
     item("Krt Alpha Gun", "Gun", 2, List.of());
     item("Krt Beta Gun", "UNDEFINED", 1, List.of("$krt_hull"));
     item("Krt Gamma Gun", "Gun", 3, List.of("Krt_Other_Base"));
     item("Krt Delta Gun", "Gun", 2, null);
+    item("Krt Epsilon Gun", "Gun", 2, List.of("krt_scythe"));
     item("Krt Big Gun", "Gun", 4, List.of());
     item("Krt Rocket", "Rocket", 2, List.of());
     item("Krt Hidden Gun", "Gun", 2, List.of()).setP4kHiddenAt(Instant.now());
@@ -190,6 +193,8 @@ class ShipLoadoutControllerMvcTest {
         .perform(asMember(get(BASE, shipTypeId)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.shipTypeId", is(shipTypeId.toString())))
+        .andExpect(jsonPath("$.itemPortTags", contains("KRT_Scythe")))
+        .andExpect(jsonPath("$.requiredItemTags", empty()))
         .andExpect(jsonPath("$.ports[*].path", contains("hardpoint_nose")))
         .andExpect(jsonPath("$.ports[0].minSize", is(1)))
         .andExpect(jsonPath("$.ports[0].maxSize", is(3)))
@@ -216,17 +221,44 @@ class ShipLoadoutControllerMvcTest {
                     "Krt Factory Gun",
                     "Krt Alpha Gun",
                     "Krt Beta Gun",
-                    "Krt Delta Gun",
-                    "Krt Gamma Gun")))
+                    "Krt Epsilon Gun",
+                    "Krt Delta Gun")))
         .andExpect(jsonPath("$.totalElements", is(5)))
         .andExpect(jsonPath("$.content[0].factoryOccupant", is(true)))
         .andExpect(jsonPath("$.content[0].verdict", is("FITS")))
         .andExpect(jsonPath("$.content[1].reasons", empty()))
-        .andExpect(jsonPath("$.content[3].verdict", is("UNVERIFIED")))
-        .andExpect(jsonPath("$.content[3].reasons", contains("ITEM_TAGS_UNKNOWN")))
-        .andExpect(jsonPath("$.content[4].reasons", contains("PORT_TAGS_INCOMPLETE")))
-        .andExpect(jsonPath("$.content[4].size", is(3)))
-        .andExpect(jsonPath("$.content[4].type", is(GUN)));
+        .andExpect(jsonPath("$.content[3].verdict", is("FITS")))
+        .andExpect(jsonPath("$.content[3].size", is(2)))
+        .andExpect(jsonPath("$.content[3].type", is(GUN)))
+        .andExpect(jsonPath("$.content[4].verdict", is("UNVERIFIED")))
+        .andExpect(jsonPath("$.content[4].reasons", contains("ITEM_TAGS_UNKNOWN")));
+  }
+
+  @Test
+  void withoutTheVehicleTags_everyItemButTheOccupantIsUnverified() throws Exception {
+    ShipType shipType = shipTypeRepository.findById(shipTypeId).orElseThrow();
+    shipType.setItemPortTags(null);
+    shipType.setRequiredItemTags(null);
+    shipTypeRepository.flush();
+
+    mockMvc
+        .perform(asMember(get(BASE + "/fitting-items", shipTypeId).param("path", "hardpoint_nose")))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath(
+                "$.content[*].name",
+                contains(
+                    "Krt Factory Gun",
+                    "Krt Alpha Gun",
+                    "Krt Beta Gun",
+                    "Krt Delta Gun",
+                    "Krt Epsilon Gun",
+                    "Krt Gamma Gun")))
+        .andExpect(jsonPath("$.content[0].verdict", is("FITS")))
+        .andExpect(jsonPath("$.content[1].reasons", contains("VEHICLE_TAGS_UNKNOWN")))
+        .andExpect(
+            jsonPath(
+                "$.content[5].reasons", contains("VEHICLE_TAGS_UNKNOWN", "PORT_TAGS_INCOMPLETE")));
   }
 
   @Test
@@ -239,7 +271,7 @@ class ShipLoadoutControllerMvcTest {
                     .param("page", "1")
                     .param("size", "2")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[*].name", contains("Krt Beta Gun", "Krt Delta Gun")))
+        .andExpect(jsonPath("$.content[*].name", contains("Krt Beta Gun", "Krt Epsilon Gun")))
         .andExpect(jsonPath("$.totalElements", is(5)))
         .andExpect(jsonPath("$.totalPages", is(3)));
   }

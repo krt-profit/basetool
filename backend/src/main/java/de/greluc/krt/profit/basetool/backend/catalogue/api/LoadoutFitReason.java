@@ -42,8 +42,17 @@ public enum LoadoutFitReason {
   /** The port bounds the size, and the catalogue states no size of the item. */
   SIZE_UNKNOWN(LoadoutFitVerdict.UNVERIFIED),
 
-  /** The item lacks a tag the port requires. */
+  /**
+   * The item lacks a tag the port requires, or at a vehicle's own port a tag the vehicle requires
+   * of the items on its ports.
+   */
   MISSING_REQUIRED_TAG(LoadoutFitVerdict.DOES_NOT_FIT),
+
+  /**
+   * At a port of a mounted item, the item lacks a tag the vehicle requires of the items on its own
+   * ports; whether that requirement reaches the ports of mounted items is undecided.
+   */
+  LACKS_VEHICLE_TAG(LoadoutFitVerdict.UNVERIFIED),
 
   /**
    * The catalogue states no tags of the item, so neither the tags the port requires nor those the
@@ -52,8 +61,20 @@ public enum LoadoutFitReason {
   ITEM_TAGS_UNKNOWN(LoadoutFitVerdict.UNVERIFIED),
 
   /**
-   * The item requires a tag the port does not show; the catalogue lacks the tags a vehicle gives
-   * its own ports, so the port may still offer it.
+   * The catalogue states no tags of the port's vehicle, so the tags the vehicle requires and those
+   * it gives its ports cannot be checked.
+   */
+  VEHICLE_TAGS_UNKNOWN(LoadoutFitVerdict.UNVERIFIED),
+
+  /**
+   * At a vehicle's own port, the item requires a tag that neither the port nor the vehicle offers.
+   */
+  PORT_LACKS_TAG(LoadoutFitVerdict.DOES_NOT_FIT),
+
+  /**
+   * The item requires a tag the port does not show, and the catalogue cannot rule out that the port
+   * offers it: the vehicle's tags are unknown, or the port belongs to a mounted item, whose ports
+   * may inherit the vehicle's tags.
    */
   PORT_TAGS_INCOMPLETE(LoadoutFitVerdict.UNVERIFIED);
 
