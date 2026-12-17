@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The space a cargo item takes, read from its attachment (REQ-P4K-104). */
+/** The freight containers, picked from the space the cargo items take (REQ-P4K-104). */
 class P4kReducedCargoShapesTest {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
@@ -36,13 +36,19 @@ class P4kReducedCargoShapesTest {
   /** The occupancy dimensions of a 32 SCU container, readable. */
   private static final String LONG_BOX = vector("2.5", "10", "2.5");
 
+  /** The occupancy dimensions of a 1 SCU container, readable. */
+  private static final String CUBE = vector("1.25", "1.25", "1.25");
+
+  /** The occupancy dimensions of a 2 SCU container, readable. */
+  private static final String DOUBLE_CUBE = vector("1.25", "2.5", "1.25");
+
   private final P4kReducedItems items = new P4kReducedItems();
 
   @Test
   void aCargoItemsOccupancy_isReadAsItsShape() {
     items.accept(P4kReducedItems.DEFINITIONS, definition("a", standard("32", false), LONG_BOX));
 
-    assertThat(items.cargoShapes())
+    assertThat(items.containerShapes())
         .containsExactly(
             Map.entry(
                 new P4kCargoShape(32, new P4kCargoBox(2.5, 2.5, 10)), P4kValueOrigin.UNENCRYPTED));
@@ -57,7 +63,9 @@ class P4kReducedCargoShapesTest {
             cell("{'kind':'centiCargoUnit','centiSCU':" + cell("3200", false) + "}", false),
             LONG_BOX));
 
-    assertThat(items.cargoShapes().keySet()).extracting(P4kCargoShape::scu).containsExactly(32.0);
+    assertThat(items.containerShapes().keySet())
+        .extracting(P4kCargoShape::scu)
+        .containsExactly(32.0);
   }
 
   @Test
@@ -65,9 +73,9 @@ class P4kReducedCargoShapesTest {
     items.accept(P4kReducedItems.DEFINITIONS, definition("a", standard("32", true), LONG_BOX));
     items.accept(P4kReducedItems.DEFINITIONS, definition("b", standard("32", false), LONG_BOX));
 
-    assertThat(items.cargoShapes())
+    assertThat(items.containerShapes())
         .containsOnlyKeys(new P4kCargoShape(32, new P4kCargoBox(2.5, 2.5, 10)));
-    assertThat(items.cargoShapes()).containsValue(P4kValueOrigin.UNENCRYPTED);
+    assertThat(items.containerShapes()).containsValue(P4kValueOrigin.UNENCRYPTED);
   }
 
   @Test
@@ -80,7 +88,51 @@ class P4kReducedCargoShapesTest {
         P4kReducedItems.DEFINITIONS,
         json("{'guid':" + cell("'d'", false) + ",'components':" + cell("[]", false) + "}"));
 
-    assertThat(items.cargoShapes()).isEmpty();
+    assertThat(items.containerShapes()).isEmpty();
+  }
+
+  @Test
+  void aVolumeOfNoWholeScu_isNoContainer() {
+    items.accept(
+        P4kReducedItems.DEFINITIONS,
+        definition("box", standard("2.207166", false), vector("1.302", "1.302", "1.302")));
+    items.accept(
+        P4kReducedItems.DEFINITIONS,
+        definition("eighth", standard("0.125", false), vector("0.15", "0.15", "0.15")));
+    items.accept(
+        P4kReducedItems.DEFINITIONS,
+        definition(
+            "prop",
+            cell("{'kind':'microCargoUnit','microSCU':" + cell("1", false) + "}", false),
+            vector("0.15", "0.15", "0.15")));
+
+    assertThat(items.containerShapes()).isEmpty();
+  }
+
+  @Test
+  void eachSize_takesTheShapeMostItemsOfItsVolumeState() {
+    items.accept(P4kReducedItems.DEFINITIONS, definition("a", standard("2", false), DOUBLE_CUBE));
+    items.accept(P4kReducedItems.DEFINITIONS, definition("b", standard("2", false), DOUBLE_CUBE));
+    items.accept(P4kReducedItems.DEFINITIONS, definition("c", standard("2", false), CUBE));
+    items.accept(P4kReducedItems.DEFINITIONS, definition("d", standard("1", false), CUBE));
+
+    assertThat(items.containerShapes())
+        .containsOnlyKeys(
+            new P4kCargoShape(1, new P4kCargoBox(1.25, 1.25, 1.25)),
+            new P4kCargoShape(2, new P4kCargoBox(1.25, 1.25, 2.5)));
+  }
+
+  @Test
+  void aTieBetweenShapesOfOneVolume_goesToTheShorterBox() {
+    items.accept(
+        P4kReducedItems.DEFINITIONS,
+        definition("a", standard("4", false), vector("2.5", "2.5", "1.25")));
+    items.accept(
+        P4kReducedItems.DEFINITIONS,
+        definition("b", standard("4", false), vector("0.65", "2", "2.5")));
+
+    assertThat(items.containerShapes())
+        .containsOnlyKeys(new P4kCargoShape(4, new P4kCargoBox(0.65, 2, 2.5)));
   }
 
   /**

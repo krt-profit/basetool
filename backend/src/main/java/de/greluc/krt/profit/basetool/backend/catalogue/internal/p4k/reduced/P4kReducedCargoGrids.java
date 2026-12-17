@@ -182,11 +182,11 @@ final class P4kReducedCargoGrids {
    * Derives the container sizes a ship's cargo grids take.
    *
    * @param shipGuid the ship's GUID
-   * @param shapes the space each cargo item takes, with its origin
+   * @param shapes the freight containers' shapes, one per size, with their origin
    * @param complete whether the catalogue lists every facility, mount and item definition
    * @return the sizes in SCU, ascending and distinct, with the strictest origin of the mounts,
    *     grids and shapes they rest on; empty for a ship without a grid that holds containers; the
-   *     absent value for a partial catalogue, a catalogue without cargo items and a ship with a
+   *     absent value for a partial catalogue, a catalogue without containers and a ship with a
    *     mount the catalogue cannot name or a grid it cannot judge
    */
   @NotNull

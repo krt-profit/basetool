@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -225,35 +226,15 @@ final class P4kReducedItems {
   }
 
   /**
-   * Collects the space the cargo items take in a cargo grid, each distinct shape once
-   * (REQ-P4K-104).
+   * Picks the freight containers from the space the cargo items take in a cargo grid (REQ-P4K-104).
    *
-   * @return the shapes, each with {@link P4kValueOrigin#UNENCRYPTED} when one definition states it
-   *     in readable cells, else {@link P4kValueOrigin#ENCRYPTED}
+   * @return one shape per container size with its origin, as {@link P4kCargoContainers#of} picks
+   *     them
    */
   @NotNull
-  Map<P4kCargoShape, P4kValueOrigin> cargoShapes() {
-    Map<P4kCargoShape, P4kValueOrigin> shapes = new HashMap<>();
-    for (Definition definition : definitions.values()) {
-      P4kCargoShape shape = definition.occupancy().value();
-      if (shape != null) {
-        shapes.merge(shape, definition.occupancy().origin(), P4kReducedItems::readable);
-      }
-    }
-    return shapes;
-  }
-
-  /**
-   * Picks the more open of two statements of one shape.
-   *
-   * @param stored the origin of the statements read so far
-   * @param next the origin of the next statement
-   * @return {@link P4kValueOrigin#UNENCRYPTED} when either is
-   */
-  @NotNull
-  private static P4kValueOrigin readable(
-      @NotNull P4kValueOrigin stored, @NotNull P4kValueOrigin next) {
-    return stored == P4kValueOrigin.UNENCRYPTED ? stored : next;
+  @Unmodifiable
+  Map<P4kCargoShape, P4kValueOrigin> containerShapes() {
+    return P4kCargoContainers.of(definitions.values().stream().map(Definition::occupancy).toList());
   }
 
   /**

@@ -160,14 +160,14 @@ final class P4kReducedParts {
   @NotNull
   P4kCatalogue build(@NotNull P4kCatalogueHead head) {
     P4kShipStorePledges shipStorePledges = pledges.build();
-    Map<P4kCargoShape, P4kValueOrigin> cargoShapes = items.cargoShapes();
+    Map<P4kCargoShape, P4kValueOrigin> containerShapes = items.containerShapes();
     boolean cargoComplete = head.isComplete(P4kCatalogue.CARGO_CONTAINERS);
     return new P4kCatalogue(
         head.withCompleteness(
             P4kKind.SHIP_PLEDGE, shipStorePledges.isComplete(head.exportComplete())),
         listings.manufacturers(texts),
         items.build(texts, stats, fuelTanks, miningLasers),
-        ships.build(texts, guid -> cargoGrids.containerSizes(guid, cargoShapes, cargoComplete)),
+        ships.build(texts, guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete)),
         resources.commodities(texts),
         blueprints.blueprints(texts),
         starmap.build(texts, storage),
