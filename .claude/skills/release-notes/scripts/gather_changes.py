@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Collect the raw material for release notes from one starting point onward.
 
-Prints the CHANGELOG.md sections in the window ([Unreleased] plus in-window version
-sections) and the git log in range, bucketed by Conventional-Commit type.
+Prints the CHANGELOG.md sections in the window ([Unreleased] plus the version sections
+that shipped in it, a section without a git tag counted with the next tagged release
+above it) and the git log in range, bucketed by Conventional-Commit type.
 
 --since / --until take a date (YYYY-MM-DD, whole day), a date+time
 (YYYY-MM-DD HH:MM or YYYY-MM-DDTHH:MM), a tag or a commit SHA. Without --since the
@@ -27,6 +28,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from collections.abc import Container, Iterable, Sequence
 
 import release_state
 import release_window
@@ -102,20 +104,66 @@ def version_ref_key(value: str) -> tuple[int, int, int] | None:
     return tuple(int(part) for part in match.groups()) if match else None  # type: ignore[return-value]
 
 
-def select_changelog(changelog_path: str, window_tags: set[str]) -> str:
-    """Return ``[Unreleased]`` plus every version section whose tag is in ``window_tags``."""
+def untagged_note(version: str, shipped_with: str | None) -> str:
+    """Return the line printed above the section ``version``, which has no git tag.
+
+    ``shipped_with`` is the nearest tagged release above the section, ``None`` when there is none.
+    """
+    if shipped_with is None:
+        return (
+            f"NOTE: [{version}] has no tag and no tagged release above it; "
+            "its entries are not released yet"
+        )
+    return f"NOTE: [{version}] has no tag; its entries shipped with {shipped_with}"
+
+
+def untagged_warning(untagged: Sequence[tuple[str, str | None]]) -> str:
+    """Return the one warning line naming every ``(version, shipped_with)`` section without a tag."""
+    listed = ", ".join(
+        f"[{version}] -> {shipped_with or 'not released yet'}" for version, shipped_with in untagged
+    )
+    return (
+        "WARNING: CHANGELOG.md version sections without a git tag, each counted with the "
+        f"next tagged release above it: {listed}"
+    )
+
+
+def select_changelog(
+    changelog_path: str, window_tags: Container[str], known_tags: Container[str]
+) -> str:
+    """Return ``[Unreleased]`` plus every version section that shipped in the window.
+
+    Sections run newest first. A section whose version is in ``known_tags`` shipped with
+    that tag; one without shipped with the nearest tagged section above it, and with none
+    above it is unreleased and printed like ``[Unreleased]``. A section is printed when the
+    tag it shipped with is in ``window_tags``. A printed untagged section is preceded by its
+    :func:`untagged_note`, and an :func:`untagged_warning` leads when any section has no tag.
+    """
     if not os.path.isfile(changelog_path):
         return f"(no CHANGELOG.md found at {changelog_path})"
     with open(changelog_path, encoding="utf-8") as handle:
         lines = handle.read().splitlines()
 
     out: list[str] = []
+    untagged: list[tuple[str, str | None]] = []
+    tagged_above: str | None = None
     for header, body in iter_level2_blocks(lines):
         match = VERSION_HEADER_RE.match(header)
-        if UNRELEASED_HEADER_RE.match(header) or (match and match.group(1) in window_tags):
-            out.append(header)
-            out.extend(body)
-    return "\n".join(out).strip() or "(no [Unreleased] or in-window version sections)"
+        if match is None:
+            if UNRELEASED_HEADER_RE.match(header):
+                out += [header, *body]
+            continue
+        version = match.group(1)
+        if version in known_tags:
+            tagged_above = version
+            if version in window_tags:
+                out += [header, *body]
+            continue
+        untagged.append((version, tagged_above))
+        if tagged_above is None or tagged_above in window_tags:
+            out += [untagged_note(version, tagged_above), header, *body]
+    selected = "\n".join(out).strip() or "(no [Unreleased] or in-window version sections)"
+    return f"{untagged_warning(untagged)}\n\n{selected}" if untagged else selected
 
 
 def unreleased_fragments(repo: str, rev: str) -> str:
@@ -385,8 +433,66 @@ WINDOW_SELFTEST_LINES: dict[str, list[tuple[str, str]]] = {
 """Release tags per root line of history: ``old`` is a history that ``main`` rewrote, so no
 tag of ``old`` is an ancestor of any ``main`` commit, and ``side`` is unrelated to both."""
 
-WINDOW_SELFTEST_EXPECTED = {"v1.3.0", "v1.3.1", "v1.4.0"}
-"""The tags after ``v1.2.0`` and at or before ``v1.4.0``, by ancestry or by commit time."""
+WINDOW_SELFTEST_UNTAGGED: dict[str, str | None] = {
+    "v1.6.0": None,
+    "v1.4.1": "v1.5.0",
+    "v1.3.2": "v1.4.0",
+    "v1.1.1": "v1.2.0",
+}
+"""CHANGELOG sections without a tag, newest first, each mapped to the tagged release above it:
+``v1.3.2`` shipped inside the window, ``v1.4.1`` and ``v1.1.1`` outside it, and ``v1.6.0`` has
+no tagged release above it."""
+
+WINDOW_SELFTEST_EXPECTED = {"v1.3.0", "v1.3.1", "v1.3.2", "v1.4.0", "v1.6.0"}
+"""The sections printed for the window after ``v1.2.0`` through ``v1.4.0``: the tags in it by
+ancestry or by commit time, ``v1.3.2`` that shipped with ``v1.4.0``, and the unreleased
+``v1.6.0``."""
+
+
+def selftest_heading(version: str) -> str:
+    """Return the self-test changelog's section heading for ``version``."""
+    return f"## [{version}](https://example.invalid/{version})"
+
+
+def selftest_changelog(repo: str, name: str, untagged: Iterable[str]) -> str:
+    """Write the changelog ``name`` into ``repo`` and return its path.
+
+    It holds ``[Unreleased]`` and, newest first, a section for every release of
+    :data:`WINDOW_SELFTEST_LINES` and every version in ``untagged``.
+    """
+    tagged = [tag for releases in WINDOW_SELFTEST_LINES.values() for tag, _ in releases]
+    lines = ["# Changelog", "", "## [Unreleased]", ""]
+    for version in sorted([*tagged, *untagged], key=release_state.version_key, reverse=True):
+        lines += [selftest_heading(version), "", f"- {version}", ""]
+    selftest_write(repo, name, "\n".join(lines))
+    return os.path.join(repo, name)
+
+
+def gapped_selection_failures(shown: str) -> list[str]:
+    """Return how ``shown``, the selection from the changelog with untagged sections, is wrong.
+
+    It must print the sections of :data:`WINDOW_SELFTEST_EXPECTED`, each printed untagged one
+    directly under its :func:`untagged_note`, and one :func:`untagged_warning` for all of
+    :data:`WINDOW_SELFTEST_UNTAGGED`.
+    """
+    lines = shown.splitlines()
+    printed = {match.group(1) for match in map(VERSION_HEADER_RE.match, lines) if match}
+    notes = {(line, after) for line, after in zip(lines, lines[1:]) if line.startswith("NOTE:")}
+    expected_notes = {
+        (untagged_note(version, shipped_with), selftest_heading(version))
+        for version, shipped_with in WINDOW_SELFTEST_UNTAGGED.items()
+        if version in WINDOW_SELFTEST_EXPECTED
+    }
+    warnings = [line for line in lines if line.startswith("WARNING:")]
+    expected_warnings = [untagged_warning(list(WINDOW_SELFTEST_UNTAGGED.items()))]
+    failures = []
+    if printed != WINDOW_SELFTEST_EXPECTED:
+        failures.append(f"printed {sorted(printed)}, expected {sorted(WINDOW_SELFTEST_EXPECTED)}")
+    if notes != expected_notes:
+        failures.append(f"noted {sorted(notes)}, expected {sorted(expected_notes)}")
+    if warnings != expected_warnings:
+        failures.append(f"warned {warnings}, expected {expected_warnings}")
+    return failures
 
 
 def check_window(repo: str) -> list[str]:
@@ -394,11 +500,11 @@ def check_window(repo: str) -> list[str]:
 
     Builds :data:`WINDOW_SELFTEST_LINES` with lightweight tags on ``old`` and ``main`` and
     annotated ones, tagged later than their commits, on ``side``; then the window from
-    ``v1.2.0`` to ``v1.4.0``, given as tags, as commits or as dates, must print exactly the
-    sections of :data:`WINDOW_SELFTEST_EXPECTED`.
+    ``v1.2.0`` to ``v1.4.0``, given as tags, as commits or as dates, must select from a
+    changelog with the untagged sections of :data:`WINDOW_SELFTEST_UNTAGGED` as
+    :func:`gapped_selection_failures` expects, and must not warn on one without them.
     """
     selftest_git(repo, "init", "-q")
-    sections = ["# Changelog", "", "## [Unreleased]", ""]
     for line, releases in WINDOW_SELFTEST_LINES.items():
         selftest_git(repo, "symbolic-ref", "HEAD", f"refs/heads/{line}")
         for tag, date in releases:
@@ -407,9 +513,9 @@ def check_window(repo: str) -> list[str]:
                 selftest_git(repo, "tag", "-a", tag, "-m", tag)
             else:
                 selftest_git(repo, "tag", tag)
-            sections += [f"## [{tag}](https://example.invalid/{tag}) - {date[:10]}", "", f"- {tag}"]
-    changelog = os.path.join(repo, "CHANGELOG.md")
-    selftest_write(repo, "CHANGELOG.md", "\n".join(sections) + "\n")
+    gapped = selftest_changelog(repo, "CHANGELOG.md", WINDOW_SELFTEST_UNTAGGED)
+    complete = selftest_changelog(repo, "CHANGELOG-complete.md", ())
+    known = release_window.version_tag_times(repo).keys()
     start, end = (
         selftest_git(repo, "rev-parse", f"{tag}^{{commit}}").strip() for tag in ("v1.2.0", "v1.4.0")
     )
@@ -420,15 +526,13 @@ def check_window(repo: str) -> list[str]:
     }
     failures = []
     for label, (since, until) in windows.items():
-        shown = select_changelog(changelog, tags_in_window(repo, since, until))
-        printed = {
-            match.group(1) for match in map(VERSION_HEADER_RE.match, shown.splitlines()) if match
-        }
-        if printed != WINDOW_SELFTEST_EXPECTED:
-            failures.append(
-                f"the window given as {label} printed {sorted(printed)}, "
-                f"expected {sorted(WINDOW_SELFTEST_EXPECTED)}"
-            )
+        in_window = tags_in_window(repo, since, until)
+        failures += [
+            f"the window given as {label} {failure}"
+            for failure in gapped_selection_failures(select_changelog(gapped, in_window, known))
+        ]
+        if "WARNING:" in select_changelog(complete, in_window, known):
+            failures.append(f"the window given as {label} warned although every section has a tag")
     return failures
 
 
@@ -506,12 +610,17 @@ def main() -> None:
     print("\n### SOURCE 1 -- CHANGELOG.md: [Unreleased] + version sections in range")
     print("# Reconciled changelogs carry dated '## [vX.Y.Z] - DATE' sections; those whose")
     print("#   tag lies after the start and at or before the end are printed below")
-    print("#   (richest descriptions). [Unreleased] then holds only not-yet-released")
+    print("#   (richest descriptions). A section without a git tag shipped with the next")
+    print("#   tagged release above it and is printed with that release under a NOTE line;")
+    print("#   with no tagged release above it, it is unreleased. A WARNING lists every")
+    print("#   section without a tag. [Unreleased] then holds only not-yet-released")
     print("#   entries. A legacy all-in-[Unreleased] changelog prints whole. Cross-check")
     print("#   the git log for the exact boundary.\n")
     print(
         select_changelog(
-            os.path.join(repo, "CHANGELOG.md"), tags_in_window(repo, since, args.until)
+            os.path.join(repo, "CHANGELOG.md"),
+            tags_in_window(repo, since, args.until),
+            release_window.version_tag_times(repo).keys(),
         )
     )
 
