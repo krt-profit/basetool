@@ -42,7 +42,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
-import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.SessionLimitExceededException;
@@ -143,7 +142,7 @@ final class LiveSyncSubscriptions {
       return;
     }
     if (tokenLapsed(session)) {
-      closeQuietly(session, LiveSyncWebSocketHandler.TOKEN_EXPIRED);
+      LiveSyncSessionRegistry.closeQuietly(session, LiveSyncWebSocketHandler.TOKEN_EXPIRED);
       return;
     }
     if (subs.size() >= MAX_TOPICS_PER_SESSION) {
@@ -191,7 +190,7 @@ final class LiveSyncSubscriptions {
       log.debug(
           "Live-sync socket holding {} checked room(s) closed: its captured token lapsed",
           checked.size());
-      closeQuietly(session, LiveSyncWebSocketHandler.TOKEN_EXPIRED);
+      LiveSyncSessionRegistry.closeQuietly(session, LiveSyncWebSocketHandler.TOKEN_EXPIRED);
       return;
     }
     AtomicLong due = claimDueReauthorization(session, nowNanos);
@@ -274,7 +273,7 @@ final class LiveSyncSubscriptions {
       sendControlFrame(session, "denied", topic.canonical(), reason);
       subscribeCounter(topic, MetricNames.OUTCOME_DENIED, reason).increment();
       if (decision == LiveSyncSubscriptionAuthorizer.Decision.DENY_TOKEN_REJECTED) {
-        closeQuietly(session, LiveSyncWebSocketHandler.TOKEN_EXPIRED);
+        LiveSyncSessionRegistry.closeQuietly(session, LiveSyncWebSocketHandler.TOKEN_EXPIRED);
       }
       return;
     }
@@ -415,7 +414,7 @@ final class LiveSyncSubscriptions {
         if (verdict == LiveSyncSubscriptionAuthorizer.Decision.DENY) {
           evict(session, topic);
         } else if (verdict == LiveSyncSubscriptionAuthorizer.Decision.DENY_TOKEN_REJECTED) {
-          closeQuietly(session, LiveSyncWebSocketHandler.TOKEN_EXPIRED);
+          LiveSyncSessionRegistry.closeQuietly(session, LiveSyncWebSocketHandler.TOKEN_EXPIRED);
           return;
         }
       }
@@ -565,20 +564,6 @@ final class LiveSyncSubscriptions {
     return session.getAttributes().get(LiveSyncWebSocketHandler.ATTR_TOKEN_EXPIRES_AT)
             instanceof Instant
         && !tokenLapsed(session);
-  }
-
-  /**
-   * Closes a session with the given status, tolerating one that is already gone.
-   *
-   * @param session the session to close
-   * @param status the close status carrying the client's reconnect instruction
-   */
-  private static void closeQuietly(@NotNull WebSocketSession session, @NotNull CloseStatus status) {
-    try {
-      session.close(status);
-    } catch (IOException | RuntimeException e) {
-      log.debug("Live-sync socket close with {} failed", status.getCode(), e);
-    }
   }
 
   /**

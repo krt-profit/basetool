@@ -240,16 +240,18 @@ final class LiveSyncSessionRegistry {
   }
 
   /**
-   * Closes one socket with the given status, tolerating one already gone.
+   * Closes one socket with the given status, tolerating one already gone; the log line names the
+   * close code alone, never the status's reason text.
    *
-   * @param session the socket's decorator
-   * @param status the close status
+   * @param session the socket to close
+   * @param status the close status carrying the client's reconnect instruction
    */
-  private static void closeQuietly(@NotNull WebSocketSession session, @NotNull CloseStatus status) {
+  static void closeQuietly(@NotNull WebSocketSession session, @NotNull CloseStatus status) {
     try {
       session.close(status);
     } catch (IOException | RuntimeException e) {
-      log.debug("Live-sync socket could not be closed ({}); it is already gone", status, e);
+      log.debug(
+          "Live-sync socket could not be closed with {}; it is already gone", status.getCode(), e);
     }
   }
 
