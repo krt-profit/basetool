@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.HashMap;
@@ -86,6 +87,16 @@ final class P4kReducedTexts {
     return origin == text.origin()
         ? text
         : new P4kLocalisedText(text.key(), text.en(), text.de(), origin);
+  }
+
+  /**
+   * Returns the texts by key, for a value that names its text by key (REQ-P4K-101).
+   *
+   * @return every text of both tables that carries a key
+   */
+  @NotNull
+  P4kGameTexts byKey() {
+    return P4kGameTexts.of(byId.values());
   }
 
   /**

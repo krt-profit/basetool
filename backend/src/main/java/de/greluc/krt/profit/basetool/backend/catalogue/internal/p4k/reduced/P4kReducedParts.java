@@ -169,7 +169,8 @@ final class P4kReducedParts {
         resources.types(texts),
         blueprints.categories(texts),
         blueprints.references(texts),
-        reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)));
+        reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)),
+        texts.byKey());
   }
 
   /**

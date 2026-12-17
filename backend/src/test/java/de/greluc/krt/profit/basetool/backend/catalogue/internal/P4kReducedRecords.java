@@ -297,6 +297,39 @@ final class P4kReducedRecords {
   }
 
   /**
+   * Adds a game text that a catalogue value names by its key, as a loadout port's display name,
+   * every value a read cell of origin {@code UNENCRYPTED}.
+   *
+   * @param root the envelope
+   * @param key the localisation key, e.g. {@code @itemport_slot}
+   * @param en the English text, or {@code null}
+   * @param de the German text, or {@code null}
+   */
+  static void gameText(
+      @NotNull ObjectNode root, @NotNull String key, @Nullable String en, @Nullable String de) {
+    ArrayNode texts = rows(root, GAME_TEXTS);
+    String id = "text:" + texts.size() + ":" + key;
+    ObjectNode row = texts.addObject();
+    readCell(row, "id").put(VALUE, id);
+    readCell(row, "key").put(VALUE, key);
+    ObjectNode translations = readCell(row, "translations").putObject(VALUE);
+    readCell(translations.putObject("en"), "displayText").put(VALUE, en);
+    readCell(translations.putObject("de"), "displayText").put(VALUE, de);
+  }
+
+  /**
+   * Puts a read cell of origin {@code UNENCRYPTED} without its value into a holder.
+   *
+   * @param holder the row or object holding the field
+   * @param field the field
+   * @return the cell, to put its value into
+   */
+  @NotNull
+  private static ObjectNode readCell(@NotNull ObjectNode holder, @NotNull String field) {
+    return holder.putObject(field).put(STATE, "present").put(ENCRYPTED, false);
+  }
+
+  /**
    * Points a text field at a new public name.
    *
    * @param root the envelope

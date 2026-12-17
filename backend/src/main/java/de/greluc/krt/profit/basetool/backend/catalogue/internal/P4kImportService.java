@@ -556,6 +556,10 @@ public class P4kImportService {
         + report.loadoutShips()
         + "; loadoutPorts="
         + report.loadoutPorts()
+        + "; loadoutItems="
+        + report.loadoutItems()
+        + "; loadoutItemPorts="
+        + report.loadoutItemPorts()
         + "; paintLinks="
         + report.paintLinks()
         + "; createItemsAndShips="

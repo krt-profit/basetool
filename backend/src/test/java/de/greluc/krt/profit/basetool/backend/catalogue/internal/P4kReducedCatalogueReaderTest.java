@@ -199,6 +199,22 @@ class P4kReducedCatalogueReaderTest {
   }
 
   @Test
+  void theItemLoadouts_areCompleteOnlyWhenEveryLoadoutIsListed() {
+    P4kCatalogueHead every =
+        read(P4kTestCatalogues.withSelection(P4kTestCatalogues.reducedTree(), "loadouts", "all"))
+            .head();
+    P4kCatalogueHead shipRoots =
+        read(P4kTestCatalogues.withSelection(
+                P4kTestCatalogues.reducedTree(), "loadouts", "shipAndVehicleRoots"))
+            .head();
+
+    assertThat(every.isComplete(P4kCatalogue.ITEM_LOADOUTS)).isTrue();
+    assertThat(every.isComplete(P4kCatalogue.LOADOUTS)).isTrue();
+    assertThat(shipRoots.isComplete(P4kCatalogue.ITEM_LOADOUTS)).isFalse();
+    assertThat(shipRoots.isComplete(P4kCatalogue.LOADOUTS)).isTrue();
+  }
+
+  @Test
   void anIncompleteExport_listsNoKindCompletely() {
     ObjectNode root = P4kTestCatalogues.reducedTree();
     ((ObjectNode) root.get("catalog").get("source")).put("encryptedEntriesUnread", 1);

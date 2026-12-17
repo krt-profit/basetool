@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKindCompleteness;
@@ -276,7 +277,8 @@ class P4kShipFuelsTest {
         List.of(),
         List.of(),
         P4kCraftingReferences.of(List.of(), List.of(), null),
-        P4kReputationCatalogue.EMPTY);
+        P4kReputationCatalogue.EMPTY,
+        P4kGameTexts.EMPTY);
   }
 
   /**

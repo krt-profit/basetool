@@ -28,8 +28,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * The parts of a catalogue the import holds in memory: the head, the five base kinds, the starmap
  * objects, the shops, the curated ship store slugs and pledges, the paints, the resource groups,
  * the resource types, the blueprint categories, the crafting records the blueprints refer to and
- * the reputation records. The loadouts are streamed in a pass of their own ({@link
- * P4kCatalogueFormatReader#readLoadouts}); every other kind of the file is skipped while reading.
+ * the reputation records and the texts by key. The loadouts are streamed in a pass of their own
+ * ({@link P4kCatalogueFormatReader#readLoadouts}); every other kind of the file is skipped while
+ * reading.
  *
  * @param head the head
  * @param manufacturers the manufacturers, empty when the file has none
@@ -48,6 +49,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param blueprintCategories the blueprint categories, empty when the file has none
  * @param crafting the gameplay properties, dismantle processes and crafting globals
  * @param reputation the reputation records
+ * @param gameTexts the texts by localisation key, for values that name their text by key
  */
 public record P4kCatalogue(
     @NotNull P4kCatalogueHead head,
@@ -65,7 +67,8 @@ public record P4kCatalogue(
     @NotNull @Unmodifiable List<P4kResourceTypeDto> resourceTypes,
     @NotNull @Unmodifiable List<P4kBlueprintCategoryDto> blueprintCategories,
     @NotNull P4kCraftingReferences crafting,
-    @NotNull P4kReputationCatalogue reputation) {
+    @NotNull P4kReputationCatalogue reputation,
+    @NotNull P4kGameTexts gameTexts) {
 
   /** The top-level field holding the paints, also its completeness key. */
   public static final String PAINTS = "paints";
@@ -90,6 +93,13 @@ public record P4kCatalogue(
    * states it.
    */
   public static final String FUEL_TANKS = "fuelTanks";
+
+  /**
+   * The completeness key of the item loadouts: complete when the loadouts list the roots of every
+   * item, not only those of ships and vehicles, so an item without a loadout has no ports
+   * (REQ-P4K-101). Only the reduced catalogue of p4kx 0.5.3 and later states it.
+   */
+  public static final String ITEM_LOADOUTS = "itemLoadouts";
 
   /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
@@ -240,7 +250,8 @@ public record P4kCatalogue(
                 P4kKind.GAME_FACTION,
                 reputation.gameFactions(),
                 P4kGameFactionDto.class,
-                mapper)));
+                mapper)),
+        gameTexts);
   }
 
   /**

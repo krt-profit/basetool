@@ -40,6 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ItemCatalogueDetailsDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ItemCatalogueMetadata;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ItemLoadoutOccupantDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.ItemLoadoutPortDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ItemShopAvailabilityDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.AggregatedInventoryDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.GroupedInventoryDto;
@@ -144,7 +146,8 @@ class InventoryPageControllerMvcTest {
                 "Rifle_Class",
                 metadata,
                 List.of(),
-                null));
+                null,
+                List.of()));
 
     String html =
         mockMvc
@@ -203,13 +206,15 @@ class InventoryPageControllerMvcTest {
                         "stanton",
                         null,
                         null)),
-                null));
+                null,
+                List.of()));
     when(backendApiClient.get(
             eq("/api/v1/game-items/{id}/catalogue"),
             eq(ItemCatalogueDetailsDto.class),
             eq(unlisted)))
         .thenReturn(
-            new ItemCatalogueDetailsDto(unlisted, "Krt Rifle", null, null, null, List.of(), null));
+            new ItemCatalogueDetailsDto(
+                unlisted, "Krt Rifle", null, null, null, List.of(), null, List.of()));
 
     String listedHtml =
         mockMvc
@@ -244,11 +249,12 @@ class InventoryPageControllerMvcTest {
             eq("/api/v1/game-items/{id}/catalogue"), eq(ItemCatalogueDetailsDto.class), eq(tank)))
         .thenReturn(
             new ItemCatalogueDetailsDto(
-                tank, "Gladius Fuel Tank", null, null, null, List.of(), 1.6));
+                tank, "Gladius Fuel Tank", null, null, null, List.of(), 1.6, List.of()));
     when(backendApiClient.get(
             eq("/api/v1/game-items/{id}/catalogue"), eq(ItemCatalogueDetailsDto.class), eq(rifle)))
         .thenReturn(
-            new ItemCatalogueDetailsDto(rifle, "Krt Rifle", null, null, null, List.of(), null));
+            new ItemCatalogueDetailsDto(
+                rifle, "Krt Rifle", null, null, null, List.of(), null, List.of()));
 
     String tankHtml =
         mockMvc
@@ -267,6 +273,107 @@ class InventoryPageControllerMvcTest {
 
     assertThat(tankHtml).contains("item-fuel-capacity", "Tankvolumen", "1,6 SCU");
     assertThat(rifleHtml).doesNotContain("item-fuel-capacity", "Tank capacity");
+  }
+
+  @Test
+  @WithMockUser(roles = "KRT_MEMBER")
+  void itemCatalogueDetails_showTheItemsOwnPortsFromTheFactory_inPlaceOfTheWikiPorts()
+      throws Exception {
+    UUID rack = UUID.randomUUID();
+    UUID missile = UUID.randomUUID();
+    ItemCatalogueMetadata.Port wikiPort =
+        new ItemCatalogueMetadata.Port(
+            "wiki_port",
+            "Wiki Port Name",
+            null,
+            2,
+            null,
+            List.of(),
+            List.of(),
+            List.of(),
+            null,
+            null,
+            List.of());
+    ItemCatalogueMetadata metadata =
+        new ItemCatalogueMetadata(
+            ItemCatalogueMetadata.Source.SC_WIKI,
+            null,
+            Set.of(),
+            null,
+            null,
+            List.of(),
+            List.of(),
+            List.of(wikiPort),
+            List.of(),
+            null,
+            List.of(),
+            null,
+            List.of(),
+            List.of(),
+            null);
+    ItemLoadoutPortDto nested =
+        new ItemLoadoutPortDto(
+            "hardpoint_nested",
+            null,
+            null,
+            1,
+            1,
+            List.of("Missile.Missile"),
+            false,
+            new ItemLoadoutOccupantDto(UUID.randomUUID(), null, null),
+            List.of());
+    List<ItemLoadoutPortDto> ports =
+        List.of(
+            new ItemLoadoutPortDto(
+                "hardpoint_missile_01",
+                "Missile Mount",
+                "Raketenhalterung",
+                2,
+                3,
+                List.of("Missile.Missile"),
+                true,
+                new ItemLoadoutOccupantDto(UUID.randomUUID(), missile, "Ignite II Missile"),
+                List.of(nested)),
+            new ItemLoadoutPortDto(
+                "hardpoint_missile_02",
+                null,
+                null,
+                2,
+                2,
+                List.of("Missile.Missile"),
+                false,
+                null,
+                List.of()));
+    when(backendApiClient.get(
+            eq("/api/v1/game-items/{id}/catalogue"), eq(ItemCatalogueDetailsDto.class), eq(rack)))
+        .thenReturn(
+            new ItemCatalogueDetailsDto(
+                rack, "Missile Rack", null, null, metadata, List.of(), null, ports));
+
+    String html =
+        mockMvc
+            .perform(get("/inventory/game-item/" + rack).param("lang", "de"))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains(
+            "item-loadout-ports",
+            "Ports ab Werk",
+            "Missile Mount",
+            "hardpoint_missile_02",
+            "hardpoint_nested",
+            "Gr\u00f6\u00dfen: 2\u20133",
+            "Fest verbaut",
+            "Missile.Missile",
+            "/inventory/game-item/" + missile,
+            "Ignite II Missile",
+            "Ab Werk leer",
+            "Verbautes Spielobjekt")
+        .doesNotContain(
+            "Raketenhalterung", "Wiki Port Name", "Ausr\u00fcstungskompatibilit\u00e4t");
   }
 
   /**

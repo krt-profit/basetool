@@ -27,7 +27,7 @@ import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Member-facing catalogue identity, its typed, attributed Wiki enrichment, the shops whose known
- * item lists name it and a fuel tank's capacity.
+ * item lists name it, a fuel tank's capacity and the item's own ports from the game files.
  *
  * @param id the item
  * @param name the item's name
@@ -38,6 +38,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *     unknown, never "sold nowhere"
  * @param fuelCapacityScu the fuel a fuel tank holds in SCU (REQ-P4K-100), or {@code null} for an
  *     item that is no fuel tank or whose capacity is unknown
+ * @param loadoutPorts the ports of the item's own default loadout (REQ-P4K-101); empty when the
+ *     import stored none
  */
 public record ItemCatalogueDetailsDto(
     UUID id,
@@ -46,10 +48,11 @@ public record ItemCatalogueDetailsDto(
     @Nullable String className,
     @Nullable ItemCatalogueMetadata wikiMetadata,
     @NotNull @Unmodifiable List<ItemShopAvailabilityDto> availableAt,
-    @Nullable Double fuelCapacityScu) {
+    @Nullable Double fuelCapacityScu,
+    @NotNull @Unmodifiable List<ItemLoadoutPortDto> loadoutPorts) {
 
   /**
-   * Copies the shop list.
+   * Copies the lists.
    *
    * @param id the item
    * @param name the item's name
@@ -58,8 +61,10 @@ public record ItemCatalogueDetailsDto(
    * @param wikiMetadata the Wiki snapshot
    * @param availableAt the shops whose known item list names the item
    * @param fuelCapacityScu the fuel a fuel tank holds in SCU
+   * @param loadoutPorts the ports of the item's own default loadout
    */
   public ItemCatalogueDetailsDto {
     availableAt = List.copyOf(availableAt);
+    loadoutPorts = List.copyOf(loadoutPorts);
   }
 }

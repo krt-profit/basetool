@@ -40,6 +40,9 @@ public record P4kLoadoutDto(
   /** The {@code entityKind} of a ship's loadout. */
   public static final String SHIP = "ship";
 
+  /** The {@code entityKind} of an item's loadout. */
+  public static final String ITEM = "item";
+
   /**
    * Whether the loadout belongs to an entry of {@code ships}.
    *
@@ -47,5 +50,14 @@ public record P4kLoadoutDto(
    */
   public boolean isShip() {
     return SHIP.equals(entityKind);
+  }
+
+  /**
+   * Whether the loadout belongs to an entry of {@code items}.
+   *
+   * @return {@code true} for {@code entityKind = item}
+   */
+  public boolean isItem() {
+    return ITEM.equals(entityKind);
   }
 }

@@ -2806,7 +2806,9 @@ A column is classified by its content, not its source, and has exactly one class
   admin): `GameItem.description_en/_de`, `ShipType.description_en/_de`, `Manufacturer.description`
   and `description_de`, `Material.description`, and on every column filled from a catalogue field
   that holds a game text, an id of the table `texts.gameTexts` the contract marks `"x-gameText":
-  true` (`displayType` should it be persisted, the starmap object's `name` and `name_de`).
+  true` (`displayType` should it be persisted, the starmap object's `name` and `name_de`), and on
+  every column filled from a text the catalogue names by key (an item loadout port's
+  `display_name_en` and `display_name_de`, REQ-P4K-101).
 - A catalogue description column that no game-data source fills, only an admin in the Basetool,
   holds no game text and stays unmarked: `Location.description`, `StarSystem.description`,
   `FrequencyType.description`, `RefiningMethod.description` and `JobType.description`. Should a
@@ -3335,10 +3337,10 @@ The owner's decision (@greluc, 2026-11-05) fixes the edges:
 The P4K is the only source. The `loadouts` kind is stored as a port tree per `ship_type`
 (`entityKind = ship`): port `name`, `minSize`, `maxSize`, `types`, `flags`, `requiredTags`, the
 default item (`itemGuid`, a nullable reference to `game_item`), `source`, and nested ports through a
-parent reference. Item loadouts (`entityKind = item`) are not stored. `displayNameKey` is kept as a
-key only. APPLY stores the tree of every ship the `loadouts` kind lists; a `partial` kind leaves
-the trees of unlisted ships as they are, a `complete` kind also removes the trees of ships it no
-longer lists. APPLY rewrites a tree only when it changed: `ship_type_loadout_digest` (`V485`) keeps
+parent reference. Item loadouts (`entityKind = item`) are stored per item (REQ-P4K-101). A ship
+port keeps `displayNameKey` as a key only. APPLY stores the tree of every ship the `loadouts` kind
+lists; a `partial` kind leaves the trees of unlisted ships as they are, a `complete` kind also
+removes the trees of ships it no longer lists. APPLY rewrites a tree only when it changed: `ship_type_loadout_digest` (`V485`) keeps
 the kernel's canonical digest (`CanonicalDigest`, ADR-0447) of every stored value of the tree's
 ports in write order (each parent by its place in that order, the resolved item row included, the
 random row ids and the ship type left out), and a tree whose digest equals the stored one keeps its
@@ -3994,6 +3996,55 @@ capacity (`GET /api/v1/game-items/{id}/catalogue`, `fuelCapacityScu`).
 `GameItemFuelCapacity`, `CatalogueItemReassignmentRepository`, `ItemCatalogueDetailsService`, V509
 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md)
 Amendment 2
+
+### REQ-P4K-101 — an item's own default loadout is stored per item and shown on its page
+
+The `loadouts` kind also lists the default loadout of items (`entityKind = item`). The import stores
+each listed item's tree in `game_item_loadout_port` (`V510`) with the columns of
+`ship_type_loadout_port` (REQ-P4K-040), the item as `owner_item_id`, and the port's display name
+in `display_name_en` and `display_name_de`: the catalogue names it by localisation key
+(`displayNameKey`), which the import resolves through the text tables, case-insensitively. The names
+are game texts (REQ-P4K-033); a resolved name's origin joins the port's (REQ-P4K-085), and a key
+without a text stores no name. An item the import cannot match stores no tree, and a repeated item
+keeps its first tree.
+
+An APPLY rewrites an item's tree only when it changed: `game_item_loadout_digest` keeps the digest
+of REQ-P4K-040 over the same values plus the display names, so a changed text rewrites the tree.
+An APPLY removes the trees and digests of items it no longer lists only while the catalogue lists
+every loadout (completeness key `itemLoadouts`, the `loadouts` dataset with selection `all`); the
+selection `shipAndVehicleRoots` leaves the item trees as they are, and a run that lists no item
+loadout removes nothing. An item loadout with `issues` or unresolved ports is one `LOADOUT_ISSUES`
+report row of the item, and the run summary counts the item trees and their ports beside the ship
+trees. A preview writes nothing. An item merge repoints the ports that hold the retired item and
+drops the digests of their trees, and moves the retired item's own tree and digest onto a survivor
+without a tree of its own.
+
+The Lager's item page (`GET /api/v1/game-items/{id}/catalogue`, `loadoutPorts`) shows the stored
+ports in game order with their display name, else their name, their sizes, their item types, the
+`uneditable` flag as fixed equipment and the item they hold from the factory: a catalogue item by
+name with a link to its page, an occupant the catalogue cannot name by its GUID, no occupant as
+empty. A port flagged `invisible` or taking no item type is left out with its nested ports. Where
+the item has stored ports, the page shows them in place of the SC Wiki's ports; without them it
+shows the Wiki's as before.
+
+**Acceptance**
+
+- [x] An item's tree is stored with nested ports, occupants and the display names of their keys;
+  an encrypted text makes its port encrypted.
+- [x] An unchanged APPLY keeps the tree; a changed display text rewrites it.
+- [x] The selection `shipAndVehicleRoots` keeps the trees of unlisted items; the selection `all`
+  removes them, and a run without item loadouts removes nothing.
+- [x] An item loadout with issues is reported under its item; a preview stores nothing.
+- [x] An item merge repoints the occupant and drops the digest, moves the retired item's tree onto
+  a survivor without one and keeps a survivor's own.
+- [x] The item page shows the fittable ports with their occupants in place of the Wiki's ports.
+
+**Enforced by:** `P4kItemLoadoutImportTest`, `ItemLoadoutPortTreeTest`, `LoadoutTreeDigestTest`,
+`P4kGameTextsTest`, `P4kReducedCatalogueReaderTest`, `P4kEnumCheckConstraintTest`,
+`ItemReconciliationIntegrationTest`, `InventoryPageControllerMvcTest` · **Code:**
+`LoadoutTrees`, `ItemLoadoutTrees`, `GameItemLoadoutPort`, `P4kGameTexts`, `ItemLoadoutPortTree`,
+`ItemCatalogueDetailsService`, V510 · **ADR:**
+[ADR-0457](../adr/0457-an-items-own-default-loadout-is-stored-as-a-port-tree-beside-the-ships.md)
 
 ## Out of scope
 
