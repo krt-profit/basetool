@@ -6,9 +6,11 @@ Each alert in :data:`SIGNATURES` lists log lines it must fire on and must stay s
 lines recorded verbatim from production, application lines in their Logstash encoder's shape, and
 edge access lines in the edge's ``krt_no_query`` format. An alert in :data:`CLEARED_BY` also lists
 the lines its ``unless`` leg must match, and :data:`WRITTEN_BY` names the repository file that must
-still hold a recorded line, or the format that writes it, verbatim. The line filters are applied
-in pipeline order, with Python's ``re`` standing in for RE2. After a Temurin or lego bump or a
-change of the logging code, re-record the lines rather than editing them to fit the filter.
+still hold a recorded line, or the format that writes it, verbatim. The lines are recorded as Loki
+stores them, after Alloy cut the newline the journal ends each one with. The line filters are
+applied in pipeline order, with Python's ``re`` standing in for RE2 and each ``$`` held to RE2's
+end of text. After a Temurin or lego bump or a change of the logging code, re-record the lines
+rather than editing them to fit the filter.
 
 Usage:
     check-loki-rule-signatures.py            # check the committed rules
@@ -184,6 +186,39 @@ WRITTEN_BY: dict[str, str] = {
 FILTER = re.compile(r'(\|~|\|=|!~|!=)\s*"((?:[^"\\]|\\.)*)"')
 UNLESS = re.compile(r'"(?:[^"\\]|\\.)*"|`[^`]*`|\bunless\b')
 RANGE = re.compile(r'"(?:[^"\\]|\\.)*"|`[^`]*`|\[')
+MULTILINE_FLAG = re.compile(r"\(\?[a-zA-Z]*m")
+
+
+def re2(pattern: str) -> str:
+    """Translate an RE2 pattern into Python's ``re`` where the two dialects differ.
+
+    Without the ``m`` flag RE2's ``$`` matches only at the very end of the text, while Python's
+    also matches before a final newline, so each unescaped ``$`` outside a character class becomes
+    ``\\Z``.
+
+    :param pattern: the RE2 pattern.
+    :return: a Python pattern that matches the same lines.
+    """
+    if MULTILINE_FLAG.search(pattern):
+        return pattern
+    out: list[str] = []
+    i = 0
+    in_class = False
+    while i < len(pattern):
+        c = pattern[i]
+        if c == "\\":
+            out.append(pattern[i : i + 2])
+            i += 2
+            continue
+        if in_class:
+            in_class = c != "]"
+        elif c == "[":
+            in_class = True
+        elif c == "$":
+            c = r"\Z"
+        out.append(c)
+        i += 1
+    return "".join(out)
 
 
 def logql_string(raw: str) -> str:
@@ -237,9 +272,9 @@ def passes(line: str, filters: list[tuple[str, str]]) -> bool:
             return False
         if op == "!=" and value in line:
             return False
-        if op == "|~" and not re.search(value, line):
+        if op == "|~" and not re.search(re2(value), line):
             return False
-        if op == "!~" and re.search(value, line):
+        if op == "!~" and re.search(re2(value), line):
             return False
     return True
 
@@ -396,6 +431,11 @@ def selftest() -> int:
         ('sum(count_over_time({app="x"} |~ " [0-9]{3} " != "probe" [5m]))', "a 200 b", True),
         ('sum(count_over_time({app="x"} |~ " [0-9]{3} " != "probe" [5m]))', "a 20 b", False),
         ('sum(count_over_time({app="x"} |~ " [0-9]{3} " != "probe" [5m]))', "a 200 probe", False),
+        ('sum(count_over_time({app="x"} |~ " [0-9A-Za-z]+$" [5m]))', "a X25519", True),
+        ('sum(count_over_time({app="x"} |~ " [0-9A-Za-z]+$" [5m]))', "a X25519\n", False),
+        ('sum(count_over_time({app="x"} !~ "MLKEM[0-9]+$" [5m]))', "a X25519MLKEM768\n", True),
+        ('sum(count_over_time({app="x"} |~ "cost \\\\$5 [$]" [5m]))', "a cost $5 $", True),
+        ('sum(count_over_time({app="x"} |~ "(?m)^b$" [5m]))', "a\nb\nc", True),
     ]
     failures = 0
     for expr, line, expected in cases:

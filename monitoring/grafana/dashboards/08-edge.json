@@ -332,6 +332,7 @@
       },
       "type": "timeseries",
       "title": "Edge error-line rate",
+      "description": "Lines per second of the edge's nginx error log (warn and above: upstream failures, rate-limit refusals, buffered bodies), told apart from the access lines of the same stream by the error log's date-and-level prefix (REQ-OBS-010).",
       "datasource": {
         "type": "loki",
         "uid": "loki"
@@ -370,7 +371,7 @@
       },
       "targets": [
         {
-          "expr": "sum(rate({app=\"edge\"}[5m]))",
+          "expr": "sum(rate({app=\"edge\"} |~ \"^[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} \\\\[[a-z]+\\\\] [0-9]+#[0-9]+: \" [5m]))",
           "refId": "A",
           "legendFormat": "errors",
           "datasource": {
