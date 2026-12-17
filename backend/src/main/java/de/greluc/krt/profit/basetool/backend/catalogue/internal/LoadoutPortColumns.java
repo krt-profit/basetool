@@ -81,7 +81,15 @@ public abstract class LoadoutPortColumns {
   @Column(nullable = false, columnDefinition = "text[]")
   private List<String> flags;
 
-  /** The tags an item must carry to fit the port, compared as stored. */
+  /**
+   * The tags the port offers as the catalogue spells them, which an item's required tags must be
+   * among (REQ-P4K-102).
+   */
+  @JdbcTypeCode(SqlTypes.ARRAY)
+  @Column(name = "port_tags", nullable = false, columnDefinition = "text[]")
+  private List<String> portTags;
+
+  /** The tags an item must carry to fit the port, as the catalogue spells them. */
   @JdbcTypeCode(SqlTypes.ARRAY)
   @Column(name = "required_tags", nullable = false, columnDefinition = "text[]")
   private List<String> requiredTags;

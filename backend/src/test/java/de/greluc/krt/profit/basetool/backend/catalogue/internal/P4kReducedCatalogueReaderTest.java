@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.management.ThreadMXBean;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
@@ -32,7 +33,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTo
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFactionReputationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFriendlyFireOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFactionDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemTags;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
@@ -68,8 +71,9 @@ import tools.jackson.databind.node.ObjectNode;
 
 /**
  * The head of the reduced catalogue: which files it recognises, which kinds a reduced export lists
- * completely (REQ-P4K-001, REQ-P4K-003), how it reads the storage registrations (REQ-P4K-083) and
- * the reputation records with the fields it keeps of the contracts (REQ-P4K-089).
+ * completely (REQ-P4K-001, REQ-P4K-003), how it reads the storage registrations (REQ-P4K-083), the
+ * items' attachment tags (REQ-P4K-102) and the reputation records with the fields it keeps of the
+ * contracts (REQ-P4K-089).
  */
 class P4kReducedCatalogueReaderTest {
 
@@ -77,6 +81,9 @@ class P4kReducedCatalogueReaderTest {
 
   /** The fixture's countermeasure launcher. */
   private static final String CHAFF_LAUNCHER = "8eed19d9-064d-4f69-b985-919fbf84f2b0";
+
+  /** The fixture's laser cannon, whose attachment carries tags and required tags. */
+  private static final UUID LASER_CANNON = UUID.fromString("00ab31a0-7de2-44f7-a567-7ff88fdbad49");
 
   /** The record index of the ammunition the countermeasure launcher selects. */
   private static final long CHAFF_AMMUNITION = 79_764L;
@@ -323,6 +330,53 @@ class P4kReducedCatalogueReaderTest {
             new P4kItemStats.Ammo(new P4kItemStats.Damage(10.0, null, null, null, null, null)));
   }
 
+  @Test
+  void theAttachmentsTags_areReadAsTheCatalogueSpellsThem() {
+    assertThat(item(read(P4kTestCatalogues.reducedTree()), LASER_CANNON).tags())
+        .isEqualTo(
+            new P4kItemTags(
+                List.of("VNCL", "LaserCannon", "flightReady", "weaponMountUsable"),
+                List.of("VNCL_Scythe_Base"),
+                P4kValueOrigin.UNENCRYPTED));
+  }
+
+  @Test
+  void aTagText_isSplitAtItsWhitespace_withoutRepeats_andABlankOneHoldsNoTag() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ObjectNode attachment = P4kReducedRecords.attachment(root, LASER_CANNON);
+    cell(attachment, "tags").put("value", " VNCL  LaserCannon\tVNCL flightReady ");
+    cell(attachment, "requiredTags").put("value", "");
+
+    P4kItemTags tags = item(read(root), LASER_CANNON).tags();
+
+    assertThat(tags).isNotNull();
+    assertThat(tags.tags()).containsExactly("VNCL", "LaserCannon", "flightReady");
+    assertThat(tags.requiredTags()).isEmpty();
+  }
+
+  @Test
+  void anEncryptedTagText_marksTheTagsEncrypted() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    cell(P4kReducedRecords.attachment(root, LASER_CANNON), "requiredTags")
+        .put("containsEncryptedSource", true);
+
+    P4kItemTags tags = item(read(root), LASER_CANNON).tags();
+
+    assertThat(tags).isNotNull();
+    assertThat(tags.origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"tags", "requiredTags"})
+  void aTagTextWithoutValue_statesNoTags(String field) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    cell(P4kReducedRecords.attachment(root, LASER_CANNON), field)
+        .put("state", "absent")
+        .putNull("value");
+
+    assertThat(item(read(root), LASER_CANNON).tags()).isNull();
+  }
+
   @ParameterizedTest
   @CsvSource({
     "definitions.damageResistanceMacros, source",
@@ -503,6 +557,33 @@ class P4kReducedCatalogueReaderTest {
         .putObject("damage")
         .put("physical", physical);
     return cell;
+  }
+
+  /**
+   * Finds an item of a catalogue.
+   *
+   * @param catalogue the catalogue
+   * @param guid the item's GUID
+   * @return the item
+   */
+  @NotNull
+  private static P4kItemDto item(@NotNull P4kCatalogue catalogue, @NotNull UUID guid) {
+    return catalogue.items().stream()
+        .filter(item -> guid.toString().equals(item.guid()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /**
+   * Returns a sourced cell of an object.
+   *
+   * @param holder the object
+   * @param field the cell's field
+   * @return the cell, mutable
+   */
+  @NotNull
+  private static ObjectNode cell(@NotNull ObjectNode holder, @NotNull String field) {
+    return (ObjectNode) holder.get(field);
   }
 
   private void drain(byte @NotNull [] content) throws IOException {

@@ -106,6 +106,7 @@ class P4kShipFuelsTest {
                 null,
                 null,
                 null,
+                null,
                 QUANTUM.toString(),
                 null,
                 null,
@@ -132,6 +133,7 @@ class P4kShipFuelsTest {
             null,
             null,
             types("FuelTank"),
+            null,
             null,
             null,
             null,
@@ -319,7 +321,8 @@ class P4kShipFuelsTest {
         "player",
         null,
         null,
-        capacity);
+        capacity,
+        null);
   }
 
   /**
@@ -339,6 +342,7 @@ class P4kShipFuelsTest {
         null,
         null,
         types(type),
+        null,
         null,
         null,
         null,

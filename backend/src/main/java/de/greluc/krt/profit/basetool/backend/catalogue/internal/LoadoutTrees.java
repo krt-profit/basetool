@@ -434,6 +434,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       port.setMaxSize(P4kFields.nonNegative(dto.maxSize()));
       port.setTypes(types(listOf(dto.types())));
       port.setFlags(List.copyOf(listOf(dto.flags())));
+      port.setPortTags(List.copyOf(listOf(dto.portTags())));
       port.setRequiredTags(List.copyOf(listOf(dto.requiredTags())));
       port.setDisplayNameKey(StringNormalization.blankToNull(dto.displayNameKey()));
       port.setSource(source(dto.source()));

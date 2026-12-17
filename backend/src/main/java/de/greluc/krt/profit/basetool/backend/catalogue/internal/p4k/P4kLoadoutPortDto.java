@@ -26,8 +26,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * One port of a loadout (contract, "Loadouts", "Ports"), bound to the fields the import stores or
- * counts; {@code portTags}, {@code visibility}, {@code itemClassName} and {@code dockedVehicle} are
- * skipped.
+ * counts; {@code visibility}, {@code itemClassName} and {@code dockedVehicle} are skipped.
  *
  * @param name the port name
  * @param source {@code loadout}, {@code override}, {@code port_default}, {@code unset}, {@code
@@ -37,6 +36,8 @@ import org.jetbrains.annotations.Nullable;
  * @param maxSize the largest item size the port takes, or {@code null}
  * @param types the item types the port takes, in stored order
  * @param flags the port's flags without a leading {@code $}
+ * @param portTags the tags the port offers, which an item's required tags must be among
+ *     (REQ-P4K-102)
  * @param requiredTags the tags an item must carry to fit the port
  * @param displayNameKey the localisation key of the port's display name, or {@code null}
  * @param itemGuid the GUID of the entity the port holds by default, or {@code null} for an empty
@@ -54,6 +55,7 @@ public record P4kLoadoutPortDto(
     @Nullable Integer maxSize,
     @Nullable List<P4kPortTypeDto> types,
     @Nullable List<String> flags,
+    @Nullable List<String> portTags,
     @Nullable List<String> requiredTags,
     @Nullable String displayNameKey,
     @Nullable String itemGuid,
