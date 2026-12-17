@@ -4087,6 +4087,68 @@ not yet show the tags a ship-specific part requires.
 `LoadoutPortColumns`, `LoadoutTreeDigest`, `CatalogueItemReassignmentRepository#itemTags`, V511 ·
 **Issues:** #2822
 
+### REQ-P4K-103 — a fit rule judges which catalogue item a ship's loadout port takes
+
+A port of a ship type's default loadout (REQ-P4K-040) takes an item by type, size and tags
+(REQ-P4K-102). The backend judges one item against one port by these rules, from the stored port
+and the item's stored type, subtype, size and tags. Each rule that fails adds a reason, and the worst
+reason decides the verdict (`FITS`, `UNVERIFIED`, `DOES_NOT_FIT`):
+
+- **Factory occupant:** the item the port holds from the factory always fits, whatever the other
+  rules say; the game files hold default occupants that break their port's stated size or type.
+- **Fixed port:** a port flagged `uneditable` takes no other item (`FIXED_PORT`, does not fit).
+- **Type:** the item's type must equal an entry of the port's types, ignoring case: an entry
+  `Type` takes every subtype, an entry `Type.SubType` that subtype; a subtype that is absent, blank
+  or `UNDEFINED` on either side matches any. A port without types takes no other item
+  (`TYPE_MISMATCH`, does not fit); an item without a type cannot be checked (`TYPE_UNKNOWN`,
+  unverified).
+- **Size:** the item's size must lie within the port's bounds; an absent bound is open. A size
+  outside does not fit (`SIZE_OUT_OF_RANGE`); an item without a size against a bounded port cannot
+  be checked (`SIZE_UNKNOWN`, unverified).
+- **Tags**, compared ignoring case and a leading `$`: the item must carry every tag the port
+  requires (`MISSING_REQUIRED_TAG`, does not fit), and the port should show every tag the item
+  requires. A tag the item requires and the port does not show leaves the fit unverified
+  (`PORT_TAGS_INCOMPLETE`): the catalogue lacks the tags a vehicle gives its own ports (p4kx#1222),
+  so the port may still offer it. An item without a stored tag row cannot be checked against
+  either side (`ITEM_TAGS_UNKNOWN`, unverified).
+
+Two member reads (`ADMIN`, `LOGISTICIAN`, `KRT_MEMBER`) serve the hangar loadouts (#2820):
+
+- `GET /api/v1/ship-types/{id}/loadout` returns the ship type's shown ports in game order (as on
+  the item page, REQ-P4K-101: a port flagged `invisible` or taking no item type is left out with its
+  nested ports), each with its `path`, name, sizes, types, fixed flag, `portTags`, `requiredTags`,
+  factory occupant and nested ports. A port's `path` is the port names from the ship down, joined
+  with `/`; it names the port in the second read and in a stored loadout.
+- `GET /api/v1/ship-types/{id}/loadout/fitting-items?path=…` finds the port by path, ignoring case
+  and including hidden ports, and judges every catalogue item a new reference may take whose type
+  the port names, plus the port's factory occupant. It lists the items that fit and those the rule
+  cannot verify, each with its verdict and reasons, the factory occupant first, then by verdict and
+  name; items that do not fit are left out. The list is paged (REQ-API-005).
+
+An unknown ship type or path is `404`. A ship type without a stored tree returns no ports.
+
+**Acceptance**
+
+- [x] The factory occupant fits; a fixed port takes no other item.
+- [x] The type rule matches an entry ignoring case, treats a missing or `UNDEFINED` subtype as
+  any, refuses every item at a port without types and cannot check an item without a type.
+- [x] The size rule keeps an item within the bounds, treats an absent bound as open and cannot
+  check an item without a size against a bounded port.
+- [x] A missing required tag does not fit; a tag the port does not show and an item without tags
+  leave the fit unverified; tags compare ignoring case and a leading `$`.
+- [x] The worst reason decides the verdict, and every reason is listed.
+- [x] The loadout read shows the shown ports with their paths, constraints and occupants; the
+  fitting-items read lists the occupant first, then the items that fit, then the unverified ones,
+  paged, and leaves out the items that do not fit and those a new reference may not take.
+- [x] An unknown ship type or path is `404`; a signed-in user without a member role is refused.
+
+**Enforced by:** `LoadoutFitRuleTest`, `LoadoutPortForestTest`, `ShipLoadoutControllerMvcTest`,
+`ListPagesTest`, `AuthorizationMatrixTest` · **Code:** `LoadoutFitRule`, `LoadoutPortForest`,
+`ShipLoadoutService`, `LoadoutItemRepository`, `ShipLoadoutController`, `LoadoutFitReason`,
+`LoadoutFitVerdict` · **ADR:**
+[ADR-0458](../adr/0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md)
+· **Issues:** #2822, #2820
+
 ## Out of scope
 
 - **Media** (3D models, icons, textures, UI renders; #2826): the import reads and stores no media
@@ -4105,7 +4167,7 @@ not yet show the tags a ship-specific part requires.
   data basis (starmap objects with positions and visibility, ship cargo); the route calculation and
   the map view are designed there.
 - **Features on top of loadouts and paints** (hangar configuration, Erkul import, VerseKit sync;
-  #2822, #2820, #2821).
+  #2820, #2821); the fit rule they use is REQ-P4K-103.
 
 ### REQ-P4K-049 — the review workspace presents evidence and records explicit catalogue decisions
 

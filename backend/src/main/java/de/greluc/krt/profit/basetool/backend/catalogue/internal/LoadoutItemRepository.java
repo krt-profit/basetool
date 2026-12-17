@@ -1,0 +1,115 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.SelectableGameItemJpql;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
+
+/** Reads the catalogue items a loadout tree names or might take (REQ-P4K-101, REQ-P4K-103). */
+@org.springframework.stereotype.Repository
+public interface LoadoutItemRepository extends Repository<GameItem, UUID> {
+
+  /** The constructor expression of {@link LoadoutCandidate} over the item aliased {@code gi}. */
+  String CANDIDATE =
+      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.internal.LoadoutCandidate("
+          + "gi.id, gi.name, gi.nameDe, gi.p4kType, gi.p4kSubType, gi.p4kSize) FROM GameItem gi ";
+
+  /**
+   * Reads the names of the catalogue items some ports hold.
+   *
+   * @param itemIds the items; never empty
+   * @return one entry per item found
+   */
+  @Query("SELECT g.id AS id, g.name AS name FROM GameItem g WHERE g.id IN :itemIds")
+  List<ItemName> findItemNames(@Param("itemIds") Collection<UUID> itemIds);
+
+  /**
+   * Reads the names of the catalogue items the ports of a tree hold, in one query.
+   *
+   * @param ports the stored ports
+   * @return the names by item id, empty when no port holds a catalogue item
+   */
+  @NotNull
+  default Map<UUID, String> occupantNames(@NotNull Collection<? extends LoadoutPortColumns> ports) {
+    Set<UUID> occupants = new HashSet<>();
+    for (LoadoutPortColumns port : ports) {
+      if (port.getGameItemId() != null) {
+        occupants.add(port.getGameItemId());
+      }
+    }
+    Map<UUID, String> names = new HashMap<>();
+    if (!occupants.isEmpty()) {
+      for (ItemName item : findItemNames(occupants)) {
+        names.put(item.getId(), item.getName());
+      }
+    }
+    return names;
+  }
+
+  /**
+   * Reads the items a new reference may take whose type in the game files is one of some types,
+   * ignoring case.
+   *
+   * @param types the types in lower case; never empty
+   * @return the items' facts in no particular order
+   */
+  @Query(
+      CANDIDATE + "WHERE LOWER(gi.p4kType) IN :types AND" + SelectableGameItemJpql.SELECTABLE_ITEM)
+  List<LoadoutCandidate> findSelectableOfTypes(@Param("types") Collection<String> types);
+
+  /**
+   * Reads one item's facts, whether or not a new reference may take it.
+   *
+   * @param itemId the item
+   * @return its facts, if the item exists
+   */
+  @Query(CANDIDATE + "WHERE gi.id = :itemId")
+  Optional<LoadoutCandidate> findCandidate(@Param("itemId") UUID itemId);
+
+  /** The name of a catalogue item as {@link #findItemNames} reads it. */
+  interface ItemName {
+
+    /**
+     * Returns the item.
+     *
+     * @return the item's id
+     */
+    UUID getId();
+
+    /**
+     * Returns the item's name.
+     *
+     * @return the name
+     */
+    String getName();
+  }
+}

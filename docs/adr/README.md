@@ -524,3 +524,4 @@ either end.
 | [0455](0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md) | Member reputation is its own module, keyed by faction and scope | Accepted |
 | [0456](0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) | scmdb corrections are read per build and followed at APPLY | Accepted |
 | [0457](0457-an-items-own-default-loadout-is-stored-as-a-port-tree-beside-the-ships.md) | An item's own default loadout is stored as a port tree beside the ship's | Accepted |
+| [0458](0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md) | A loadout fit rule judges conservatively and trusts the factory occupant | Accepted |

@@ -25,12 +25,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ItemShopAvailabilityDto;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -46,6 +43,7 @@ public class ItemCatalogueDetailsService {
   private final ShopRepository shopRepository;
   private final GameItemFuelCapacityRepository fuelCapacityRepository;
   private final GameItemLoadoutPortRepository loadoutPortRepository;
+  private final LoadoutItemRepository loadoutItems;
 
   /**
    * Loads an item's scalar identity, immutable Wiki snapshot, the shops whose known item lists name
@@ -81,20 +79,7 @@ public class ItemCatalogueDetailsService {
   @NotNull
   private List<ItemLoadoutPortDto> loadoutPorts(@NotNull UUID itemId) {
     List<GameItemLoadoutPort> ports = loadoutPortRepository.findByOwnerItemId(itemId);
-    Set<UUID> occupants = new HashSet<>();
-    for (GameItemLoadoutPort port : ports) {
-      if (port.getGameItemId() != null) {
-        occupants.add(port.getGameItemId());
-      }
-    }
-    Map<UUID, String> names = new HashMap<>();
-    if (!occupants.isEmpty()) {
-      for (GameItemLoadoutPortRepository.ItemName item :
-          loadoutPortRepository.findItemNames(occupants)) {
-        names.put(item.getId(), item.getName());
-      }
-    }
-    return ItemLoadoutPortTree.of(ports, names);
+    return ItemLoadoutPortTree.of(ports, loadoutItems.occupantNames(ports));
   }
 
   /**

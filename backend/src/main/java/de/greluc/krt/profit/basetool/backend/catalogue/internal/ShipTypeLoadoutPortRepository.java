@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -30,6 +31,14 @@ import org.springframework.stereotype.Repository;
 /** Spring Data repository for the ship types' loadout port trees (REQ-P4K-040). */
 @Repository
 public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoadoutPort, UUID> {
+
+  /**
+   * Reads the port tree of one ship type.
+   *
+   * @param shipTypeId the ship type
+   * @return its ports in no particular order, empty when it has no tree
+   */
+  List<ShipTypeLoadoutPort> findByShipTypeId(UUID shipTypeId);
 
   /**
    * Deletes the whole port trees of some ship types; a bulk delete, so it runs before their new
