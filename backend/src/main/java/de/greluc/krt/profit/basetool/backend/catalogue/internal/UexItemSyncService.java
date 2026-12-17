@@ -74,6 +74,9 @@ public class UexItemSyncService {
   /** Maximum length of an upstream item name in log lines, logged through {@link LogSafe}. */
   private static final int MAX_NAME_LOG_LENGTH = 64;
 
+  /** The sync-report aggregate of every event this sync records. */
+  private static final String GAME_ITEM_AGGREGATE = "game_item";
+
   private final UexClient uexClient;
   private final UexCategoryRefService categoryRefService;
   private final GameItemRepository gameItemRepository;
@@ -169,13 +172,14 @@ public class UexItemSyncService {
       }
     }
     for (DeferredItem input : inputs) {
-      upsertAndTally(input.dto(), input.category(), now, lookups, tally);
+      upsertAndTally(input.dto(), input.category(), now, lookups, tally, runId);
     }
-    if (tally.uuidMismatches > 0) {
+    if (tally.uuidConflicts > 0) {
       log.warn(
-          "{} UEX item(s) carry a uuid that differs from the external_uuid their game_item row"
-              + " keeps; the item ids are logged at DEBUG",
-          tally.uuidMismatches);
+          "{} UEX item(s) carry a uuid of their own that differs from the external_uuid their"
+              + " game_item row keeps and no P4K GUID confirms; each is a SOURCE_IDENTITY_CONFLICT"
+              + " in the UEX sync report",
+          tally.uuidConflicts);
     }
     int twinsMerged =
         twinMerger.mergeTwins(inputs.stream().map(DeferredItem::dto).toList(), census, runId);
@@ -211,14 +215,15 @@ public class UexItemSyncService {
     log.info(
         "Finished UEX item sync: {} categories visited, {} items upserted ({} new, {} updated), {}"
             + " shared-uuid sibling(s) kept external_uuid null, {} uuid mismatch(es) kept the local"
-            + " external_uuid, {} reassigned UEX id(s) rebound by UUID, {} merged listing(s)"
-            + " skipped, {} twin(s) merged",
+            + " external_uuid ({} identity conflict(s) reported), {} reassigned UEX id(s) rebound"
+            + " by UUID, {} merged listing(s) skipped, {} twin(s) merged",
         categoriesProcessed,
         itemsProcessed,
         itemsCreated,
         itemsProcessed - itemsCreated,
         sharedUuidDeclined,
         tally.uuidMismatches,
+        tally.uuidConflicts,
         tally.idsReassigned,
         tally.mergedListings,
         twinsMerged);
@@ -226,11 +231,12 @@ public class UexItemSyncService {
     syncReportService.logUexEvent(
         runId,
         SyncEventType.SYNC_RUN_SUMMARY,
-        "game_item",
+        GAME_ITEM_AGGREGATE,
         null,
         null,
         ("categories=%d, upserted=%d, created=%d, updated=%d, uexDeleted=%d, sharedUuidDeclined=%d,"
-                + " uuidMismatches=%d, idsReassigned=%d, mergedListings=%d, twinsMerged=%d")
+                + " uuidMismatches=%d, uuidConflicts=%d, idsReassigned=%d, mergedListings=%d,"
+                + " twinsMerged=%d")
             .formatted(
                 categoriesProcessed,
                 itemsProcessed,
@@ -239,6 +245,7 @@ public class UexItemSyncService {
                 marked,
                 sharedUuidDeclined,
                 tally.uuidMismatches,
+                tally.uuidConflicts,
                 tally.idsReassigned,
                 tally.mergedListings,
                 twinsMerged));
@@ -273,9 +280,15 @@ public class UexItemSyncService {
    * @param now timestamp to stamp on the row
    * @param lookups the run's preloaded id maps
    * @param tally the run's counters
+   * @param runId the current run, for the sync-report events
    */
   private void upsertAndTally(
-      UexItemDto dto, UexCategory category, Instant now, ItemLookups lookups, RunTally tally) {
+      UexItemDto dto,
+      UexCategory category,
+      Instant now,
+      ItemLookups lookups,
+      RunTally tally,
+      UUID runId) {
     try {
       ItemWriteOutcome result =
           self.getObject().writeItemWithinTransaction(dto, category, now, lookups);
@@ -300,7 +313,7 @@ public class UexItemSyncService {
       if (uexUuid != null && item.getExternalUuid() == null) {
         tally.sharedUuidDeclined++;
       } else if (uexUuid != null && !uexUuid.equals(item.getExternalUuid())) {
-        tally.uuidMismatches++;
+        tallyUuidMismatch(dto, uexUuid, item, lookups.census(), tally, runId);
       }
     } catch (Exception e) {
       tally.failed++;
@@ -312,6 +325,41 @@ public class UexItemSyncService {
           LogSafe.text(dto.name(), MAX_NAME_LOG_LENGTH),
           e);
     }
+  }
+
+  /**
+   * Counts a UEX game UUID that differs from the {@code external_uuid} the row keeps, and records
+   * it as a {@link SyncEventType#SOURCE_IDENTITY_CONFLICT} unless a known upstream defect explains
+   * it: UEX serves the UUID on several item ids, or the row's UUID is its P4K GUID (REQ-DATA-028).
+   *
+   * @param dto inbound UEX row
+   * @param uexUuid the UUID UEX serves for the item
+   * @param item the written row, whose {@code external_uuid} differs from {@code uexUuid}
+   * @param census this run's identity census
+   * @param tally the run's counters
+   * @param runId the current run, for the sync-report event
+   */
+  private void tallyUuidMismatch(
+      UexItemDto dto,
+      UUID uexUuid,
+      @NotNull GameItem item,
+      @NotNull UexIdentityCensus census,
+      @NotNull RunTally tally,
+      UUID runId) {
+    tally.uuidMismatches++;
+    if (!census.uniqueUuid(uexUuid) || Objects.equals(item.getExternalUuid(), item.getP4kUuid())) {
+      return;
+    }
+    tally.uuidConflicts++;
+    syncReportService.logUexEvent(
+        runId,
+        SyncEventType.SOURCE_IDENTITY_CONFLICT,
+        GAME_ITEM_AGGREGATE,
+        uexUuid,
+        dto.name(),
+        ("UEX item %d serves this game UUID; its row keeps external_uuid %s, which no P4K GUID"
+                + " confirms.")
+            .formatted(dto.id(), item.getExternalUuid()));
   }
 
   /**
@@ -710,6 +758,12 @@ public class UexItemSyncService {
 
     /** Rows that keep an {@code external_uuid} differing from the UUID UEX sends. */
     private int uuidMismatches;
+
+    /**
+     * Mismatches no known upstream defect explains, each recorded as a {@link
+     * SyncEventType#SOURCE_IDENTITY_CONFLICT}.
+     */
+    private int uuidConflicts;
 
     /** UEX ids released from their old row because UEX moved them to another item. */
     private int idsReassigned;

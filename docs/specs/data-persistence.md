@@ -1729,11 +1729,21 @@ the run, the sync clears `uex_item_id` on the old row in its own transaction (th
 right rows. If the UUID occurs more than once in the run, it is ambiguous and the id match stands.
 The run summary reports the number of released ids as `idsReassigned`.
 
+An id match that stands while the row stores a different UUID keeps the stored UUID and is counted
+in `uuidMismatches`. Two UEX defects explain most of them, and neither is reported: a UUID UEX serves
+on several item ids (a variant that inherited its base item's UUID), and a row whose stored UUID
+is its P4K GUID (`external_uuid = p4k_uuid`), which the game data confirms. Any other mismatch — a
+UUID only this item carries in a complete fetch, on a row no P4K GUID confirms — may be a wrong
+match of ours: it is recorded as a `SOURCE_IDENTITY_CONFLICT` in the UEX sync report, with the UEX
+id and both UUIDs, and counted as `uuidConflicts`.
+
 **Acceptance**
 
 - [x] Two items whose UEX ids are swapped keep their rows; each row ends with its new id.
 - [x] A UUID served twice in one run never moves an id.
 - [x] An id whose row stores another UUID that no row knows yet keeps its row and its stored UUID.
+- [x] A kept mismatch is a `SOURCE_IDENTITY_CONFLICT` only when UEX serves its UUID on that item
+  alone and the row's UUID is not its P4K GUID.
 
 **Enforced by:** `UexItemSyncServiceTest` · **Code:** `UexItemSyncService`,
 `GameItemRepository.findExternalUuidRefs`
