@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.util.Comparator;
@@ -118,8 +119,9 @@ public class ShipLoadoutService {
       @NotNull UUID shipTypeId, @NotNull String path, @NotNull Pageable pageable) {
     ShipType ship = ship(shipTypeId);
     ShipTypeLoadoutPort port =
-        LoadoutPortForest.find(portRepository.findByShipTypeId(shipTypeId), path)
-            .orElseThrow(() -> new NotFoundException("Loadout port not found"));
+        Entities.require(
+            LoadoutPortForest.find(portRepository.findByShipTypeId(shipTypeId), path),
+            "Loadout port not found");
     LoadoutFitRule rule = LoadoutFitRule.of(port, LoadoutFitRule.VehicleTags.of(ship));
     Map<UUID, LoadoutCandidate> candidates = new LinkedHashMap<>();
     Set<String> types = rule.takenTypes();
@@ -151,9 +153,7 @@ public class ShipLoadoutService {
    */
   @NotNull
   private ShipType ship(@NotNull UUID shipTypeId) {
-    return shipTypes
-        .findById(shipTypeId)
-        .orElseThrow(() -> new NotFoundException("Ship type not found"));
+    return Entities.require(shipTypes.findById(shipTypeId), "Ship type not found");
   }
 
   /**
