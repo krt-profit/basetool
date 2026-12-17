@@ -417,11 +417,18 @@ is `DEBUG`, because at any higher level it is a log-flood vector; an operator-ac
   `basetool_external_fetch_errors_total{source="uex"}`, so a category that keeps failing shows up in
   `ExternalFetchErrors` while the WARN names which run lost its orphan detection (REQ-DATA-014).
 - **UEX uuid mismatch** (`UexItemSyncService`) — a UEX item whose uuid differs from the
-  `external_uuid` its `game_item` row keeps is a standing upstream state, not an event: UEX serves
-  wrong UUIDs on otherwise correct ids, the row keeps its own, and the same items recur on every
-  daily run (58 items, 580 WARN lines a week in production before this rule). Each item is `DEBUG`
-  with its id and both UUIDs; the run `WARN`s **once** with the count, and the count also goes into
-  the `SYNC_RUN_SUMMARY` event as `uuidMismatches`. **Enforced by:** `UexItemSyncServiceTest`.
+  `external_uuid` its `game_item` row keeps is a standing state, not an event: the row keeps its
+  own, and the same items recur on every daily run. Each item is `DEBUG` with its id and both
+  UUIDs, and the run counts them as `uuidMismatches` on the `Finished …` line and in the
+  `SYNC_RUN_SUMMARY` event. A mismatch a known UEX defect explains — UEX serves the uuid on several
+  item ids, or the row's UUID is its P4K GUID — ends there, because no operator action can change
+  it; a `WARN` for every mismatch repeated the same count of 58 every day. Only a mismatch nothing
+  explains
+  may be a wrong match of ours (REQ-DATA-028): it is recorded as a `SOURCE_IDENTITY_CONFLICT` in the
+  UEX sync report with the UEX id and both UUIDs, counted as `uuidConflicts`, and the run `WARN`s
+  **once** with that count. The report rows also count in
+  `basetool_sync_events_total{event_type="SOURCE_IDENTITY_CONFLICT"}`; no alert fires on them.
+  **Enforced by:** `UexItemSyncServiceTest`.
 - **UEX envelope outcome** (`UexClient`) — exactly **one** line per 2xx: `INFO` with the row count
   and the envelope status on a healthy response; `WARN` plus a fetch-error counter when `data` is
   `null` or when `status` is present and not `ok` (the rows are still returned). A blank/absent
