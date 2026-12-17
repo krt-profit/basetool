@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
@@ -97,6 +98,12 @@ class P4kReducedLiveCatalogueTest {
 
   /** The energy damage per second of the mining laser's extraction beam, its second fire mode. */
   private static final double EXTRACTION_BEAM_POWER = 1295.0;
+
+  /** A multitool, whose modes repair, heal, pull and mine. */
+  private static final String MULTITOOL = "396ccb0d-c251-484d-998e-cc3616a37ee5";
+
+  /** A ship's salvage head, whose modes salvage and pull. */
+  private static final String SALVAGE_HEAD = "f8aabcb1-83b9-4b08-8846-acc77082cd4d";
 
   private final P4kReducedCatalogueReader reader = P4kTestCatalogues.reader();
 
@@ -206,6 +213,7 @@ class P4kReducedLiveCatalogueTest {
                 8,
                 SHOTGUN_PRIMARY_DAMAGE,
                 385.0,
+                null,
                 null),
             new FireMode(
                 0,
@@ -214,6 +222,7 @@ class P4kReducedLiveCatalogueTest {
                 1,
                 50.0,
                 200.0,
+                null,
                 null));
   }
 
@@ -227,8 +236,24 @@ class P4kReducedLiveCatalogueTest {
       }
     }
 
+    assertThat(modes.get(MULTITOOL))
+        .extracting(FireMode::kind, FireMode::tool)
+        .containsExactly(
+            tuple(
+                WeaponFireModeKind.SALVAGE_REPAIR,
+                new P4kItemStats.Tool(310.0, 10.0, 0.8, null, null)),
+            tuple(WeaponFireModeKind.HEALING, new P4kItemStats.Tool(null, null, null, 8.0, null)),
+            tuple(WeaponFireModeKind.TRACTOR, null),
+            tuple(WeaponFireModeKind.PARALLEL, null));
+    assertThat(modes.get(SALVAGE_HEAD))
+        .extracting(FireMode::kind, FireMode::tool)
+        .containsExactly(
+            tuple(
+                WeaponFireModeKind.SALVAGE_REPAIR,
+                new P4kItemStats.Tool(10.0, 10.0, 1.0, null, null)),
+            tuple(WeaponFireModeKind.TRACTOR, null));
     assertThat(modes)
-        .containsOnlyKeys(SHOTGUN, LASER_CANNON, MINING_LASER)
+        .containsOnlyKeys(SHOTGUN, LASER_CANNON, MINING_LASER, MULTITOOL, SALVAGE_HEAD)
         .containsEntry(
             LASER_CANNON,
             List.of(
@@ -239,6 +264,7 @@ class P4kReducedLiveCatalogueTest {
                     1,
                     50.0,
                     350.0,
+                    null,
                     null)))
         .containsEntry(
             MINING_LASER,
@@ -250,7 +276,8 @@ class P4kReducedLiveCatalogueTest {
                     null,
                     null,
                     null,
-                    new Beam(MINING_BEAM_POWER, null, null)),
+                    new Beam(MINING_BEAM_POWER, null, null),
+                    null),
                 new FireMode(
                     1,
                     WeaponFireModeKind.BEAM,
@@ -258,7 +285,8 @@ class P4kReducedLiveCatalogueTest {
                     null,
                     null,
                     null,
-                    new Beam(EXTRACTION_BEAM_POWER, null, null))));
+                    new Beam(EXTRACTION_BEAM_POWER, null, null),
+                    null)));
   }
 
   @Test

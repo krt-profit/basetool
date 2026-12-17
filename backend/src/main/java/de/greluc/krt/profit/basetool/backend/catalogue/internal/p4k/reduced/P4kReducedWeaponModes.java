@@ -284,15 +284,21 @@ final class P4kReducedWeaponModes {
    *
    * @param guid the weapon's GUID
    * @param modeKinds the kind of each of the weapon's fire-mode slots, by slot
+   * @param modeTools the tool values of the slots that state one, by slot; every entry of the slot
+   *     carries them
    * @return the entries in list order, or {@code null} when no mode states a value
    */
   @Nullable
   List<P4kItemStats.FireMode> build(
-      @NotNull String guid, @NotNull List<WeaponFireModeKind> modeKinds) {
+      @NotNull String guid,
+      @NotNull List<WeaponFireModeKind> modeKinds,
+      @NotNull Map<Integer, P4kItemStats.Tool> modeTools) {
     List<P4kItemStats.FireMode> out = new ArrayList<>();
     boolean stated = false;
     for (int mode = 0; mode < modeKinds.size(); mode++) {
       WeaponFireModeKind kind = modeKinds.get(mode);
+      P4kItemStats.Tool tool = modeTools.get(mode);
+      stated |= tool != null;
       for (Entry entry : modeEntries(guid, mode, kind)) {
         Values values = entry.values();
         stated |= !Values.NONE.equals(values);
@@ -304,7 +310,8 @@ final class P4kReducedWeaponModes {
                 values.pellets(),
                 values.damagePerPellet(),
                 values.fireRate(),
-                values.beam()));
+                values.beam(),
+                tool));
       }
     }
     return stated ? List.copyOf(out) : null;

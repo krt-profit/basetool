@@ -36,7 +36,8 @@ import org.springframework.stereotype.Component;
 /**
  * The gauges {@code basetool_catalogue_items_with_stats{source}}, the game items with a stored
  * blueprint stat base value per {@link GameItemStatSource} (REQ-OBS-023, ADR-0342), and {@code
- * basetool_catalogue_weapons_with_fire_modes}, the game items with stored fire modes (ADR-0449).
+ * basetool_catalogue_weapons_with_fire_modes}, the game items with a stored fire mode that states a
+ * projectile's or a beam's value (ADR-0449).
  */
 @Component
 @RequiredArgsConstructor

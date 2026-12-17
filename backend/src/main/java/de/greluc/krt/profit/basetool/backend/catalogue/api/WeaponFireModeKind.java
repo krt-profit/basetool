@@ -44,21 +44,33 @@ public enum WeaponFireModeKind {
   PARALLEL,
   /** One of several child actions, picked by a game condition such as the loaded ammunition. */
   CONDITIONAL,
-  /** Any other action, such as a tractor, healing or salvage-repair beam. */
+  /** A beam that salvages or repairs a hull. */
+  SALVAGE_REPAIR,
+  /** A beam that heals a person. */
+  HEALING,
+  /** A beam that collects material. */
+  GATHERING,
+  /** A tractor beam. */
+  TRACTOR,
+  /** Any other action, such as an authored action. */
   OTHER;
 
   /** The action kinds of the reduced catalogue that name a kind of their own. */
   private static final Map<String, WeaponFireModeKind> BY_ACTION =
-      Map.of(
-          "single", SINGLE,
-          "rapid", RAPID,
-          "burst", BURST,
-          "charged", CHARGED,
-          "beam", BEAM,
-          "sequence", SEQUENCE,
-          "parallel", PARALLEL,
-          "conditional", CONDITIONAL,
-          "dynamicConditional", CONDITIONAL);
+      Map.ofEntries(
+          Map.entry("single", SINGLE),
+          Map.entry("rapid", RAPID),
+          Map.entry("burst", BURST),
+          Map.entry("charged", CHARGED),
+          Map.entry("beam", BEAM),
+          Map.entry("sequence", SEQUENCE),
+          Map.entry("parallel", PARALLEL),
+          Map.entry("conditional", CONDITIONAL),
+          Map.entry("dynamicConditional", CONDITIONAL),
+          Map.entry("salvageRepair", SALVAGE_REPAIR),
+          Map.entry("healingBeam", HEALING),
+          Map.entry("gatheringBeam", GATHERING),
+          Map.entry("tractorBeam", TRACTOR));
 
   /**
    * Resolves the kind of a catalogue action node.

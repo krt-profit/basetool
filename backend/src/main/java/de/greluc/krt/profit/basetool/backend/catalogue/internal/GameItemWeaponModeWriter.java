@@ -45,6 +45,10 @@ public class GameItemWeaponModeWriter {
   /** The beam values of an entry that fires no beam: none stated. */
   private static final P4kItemStats.Beam NO_BEAM = new P4kItemStats.Beam(null, null, null);
 
+  /** The tool values of an entry that fires no tool beam: none stated. */
+  private static final P4kItemStats.Tool NO_TOOL =
+      new P4kItemStats.Tool(null, null, null, null, null);
+
   private final GameItemWeaponModeRepository repository;
 
   /**
@@ -105,6 +109,7 @@ public class GameItemWeaponModeWriter {
       @NotNull P4kItemStats.FireMode mode,
       @NotNull P4kValueOrigin origin) {
     P4kItemStats.Beam beam = Objects.requireNonNullElse(mode.beam(), NO_BEAM);
+    P4kItemStats.Tool tool = Objects.requireNonNullElse(mode.tool(), NO_TOOL);
     boolean same =
         row.getPosition() == position
             && row.getModeIndex() == mode.modeIndex()
@@ -116,6 +121,11 @@ public class GameItemWeaponModeWriter {
             && Objects.equals(row.getDamagePerSecond(), beam.damagePerSecond())
             && Objects.equals(row.getFullDamageRange(), beam.fullDamageRange())
             && Objects.equals(row.getZeroDamageRange(), beam.zeroDamageRange())
+            && Objects.equals(row.getHealthRepairRate(), tool.healthRepairRate())
+            && Objects.equals(row.getDamageMapRepairRate(), tool.damageMapRepairRate())
+            && Objects.equals(row.getMaterialEfficiency(), tool.materialEfficiency())
+            && Objects.equals(row.getHealingDoseRate(), tool.healingDoseRate())
+            && Objects.equals(row.getCollectionRate(), tool.collectionRate())
             && row.getP4kValueOrigin() == origin;
     if (same) {
       return false;
@@ -130,6 +140,11 @@ public class GameItemWeaponModeWriter {
     row.setDamagePerSecond(beam.damagePerSecond());
     row.setFullDamageRange(beam.fullDamageRange());
     row.setZeroDamageRange(beam.zeroDamageRange());
+    row.setHealthRepairRate(tool.healthRepairRate());
+    row.setDamageMapRepairRate(tool.damageMapRepairRate());
+    row.setMaterialEfficiency(tool.materialEfficiency());
+    row.setHealingDoseRate(tool.healingDoseRate());
+    row.setCollectionRate(tool.collectionRate());
     row.setP4kValueOrigin(origin);
     return true;
   }

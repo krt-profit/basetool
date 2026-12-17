@@ -99,6 +99,8 @@ public record P4kItemStats(
    * @param fireRate the discharges per minute, or {@code null} when unstated
    * @param beam the values of the beam the mode fires, or {@code null} for a mode that fires no
    *     beam or one that states no value
+   * @param tool the values of the tool beam the mode fires, or {@code null} for a mode that fires
+   *     none or one that states no value
    */
   public record FireMode(
       int modeIndex,
@@ -107,7 +109,27 @@ public record P4kItemStats(
       @Nullable Integer pellets,
       @Nullable Double damagePerPellet,
       @Nullable Double fireRate,
-      @Nullable Beam beam) {}
+      @Nullable Beam beam,
+      @Nullable Tool tool) {}
+
+  /**
+   * The values of one tool beam: a salvage or repair beam's two repair rates and its material
+   * efficiency, a healing beam's dose rate or a gathering beam's collection rate. A value the beam
+   * does not state, or states as zero or less, is {@code null}.
+   *
+   * @param healthRepairRate the highest rate at which a salvage or repair beam restores health
+   * @param damageMapRepairRate the highest rate at which a salvage or repair beam clears the damage
+   *     map
+   * @param materialEfficiency a salvage or repair beam's {@code materialEfficiency}
+   * @param healingDoseRate a healing beam's {@code mSCUPerSec}, in thousandths of an SCU per second
+   * @param collectionRate a gathering beam's {@code collectionRate}
+   */
+  public record Tool(
+      @Nullable Double healthRepairRate,
+      @Nullable Double damageMapRepairRate,
+      @Nullable Double materialEfficiency,
+      @Nullable Double healingDoseRate,
+      @Nullable Double collectionRate) {}
 
   /**
    * The values of one beam.

@@ -346,7 +346,9 @@ final class P4kReducedItemStats {
       }
       weapon =
           new P4kItemStats.Weapon(
-              actions.fireActions(), ammo, weaponModes.build(guid, actions.modeKinds()));
+              actions.fireActions(),
+              ammo,
+              weaponModes.build(guid, actions.modeKinds(), actions.modeTools()));
       if (ammo == null
           && !MINING_LASER.equalsIgnoreCase(itemType)
           && mayFireAmmunition(selection)) {

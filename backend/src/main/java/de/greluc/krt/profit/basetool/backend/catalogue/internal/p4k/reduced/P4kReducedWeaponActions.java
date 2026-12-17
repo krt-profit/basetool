@@ -31,11 +31,11 @@ import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Reads one row of {@code configurations.weaponActions}: the fire modes, their kinds, the tractor
- * beam and the damage per second and damage ranges of each beam of a weapon. Its {@code
- * actionNodes} form a graph by index: a {@code sequence} or {@code parallel} node stands for its
- * children, a {@code charged} or {@code wrapped} node fires its one child. Each walk over the graph
- * is bounded by a {@link P4kReducedGraphWalk}.
+ * Reads one row of {@code configurations.weaponActions}: the fire modes, their kinds and tool
+ * values, the tractor beam and the damage per second and damage ranges of each beam of a weapon.
+ * Its {@code actionNodes} form a graph by index: a {@code sequence} or {@code parallel} node stands
+ * for its children, a {@code charged} or {@code wrapped} node fires its one child. Each walk over
+ * the graph is bounded by a {@link P4kReducedGraphWalk}.
  */
 final class P4kReducedWeaponActions {
 
@@ -53,6 +53,15 @@ final class P4kReducedWeaponActions {
 
   /** The node kind of a tractor beam. */
   private static final String TRACTOR_BEAM = "tractorBeam";
+
+  /** The node kind of a salvage or repair beam. */
+  private static final String SALVAGE_REPAIR = "salvageRepair";
+
+  /** The node kind of a healing beam. */
+  private static final String HEALING_BEAM = "healingBeam";
+
+  /** The node kind of a gathering beam. */
+  private static final String GATHERING_BEAM = "gatheringBeam";
 
   /** The node kind of a damage or mining beam. */
   private static final String BEAM = "beam";
@@ -84,6 +93,10 @@ final class P4kReducedWeaponActions {
   /** The field of a child entry and of a wrapping node naming the child. */
   private static final String WEAPON_ACTION = "weaponAction";
 
+  /** The tool values of a tool beam that states none. */
+  private static final P4kItemStats.Tool NO_TOOL_VALUE =
+      new P4kItemStats.Tool(null, null, null, null, null);
+
   /** The six damage channels. */
   private static final List<String> CHANNELS =
       List.of("physical", "energy", "distortion", "thermal", "biochemical", "stun");
@@ -106,11 +119,13 @@ final class P4kReducedWeaponActions {
    * @param fireActions the fire modes in stored order
    * @param tractorBeam the first tractor beam the aim and fire actions reach, or {@code null}
    * @param modeKinds the kind of each slot of {@code fireActions}, by slot
+   * @param modeTools the tool values of each slot whose node is a tool beam stating one, by slot
    */
   record Read(
       @NotNull List<P4kItemStats.FireAction> fireActions,
       @Nullable P4kItemStats.TractorBeam tractorBeam,
-      @NotNull List<WeaponFireModeKind> modeKinds) {}
+      @NotNull List<WeaponFireModeKind> modeKinds,
+      @NotNull Map<Integer, P4kItemStats.Tool> modeTools) {}
 
   /**
    * Reads the fire modes and the tractor beam of a row.
@@ -135,9 +150,20 @@ final class P4kReducedWeaponActions {
     actions.walk(P4kReducedCells.integer(row.get("aimAction")), reach, order);
     fireRoots.forEach(root -> actions.walk(root, reach, order));
     List<WeaponFireModeKind> modeKinds = new ArrayList<>(fireRoots.size());
-    fireRoots.forEach(root -> modeKinds.add(actions.modeKind(root)));
+    Map<Integer, P4kItemStats.Tool> modeTools = new HashMap<>();
+    for (int slot = 0; slot < fireRoots.size(); slot++) {
+      Integer root = fireRoots.get(slot);
+      modeKinds.add(actions.modeKind(root));
+      P4kItemStats.Tool tool = actions.modeTool(root);
+      if (tool != null) {
+        modeTools.put(slot, tool);
+      }
+    }
     return new Read(
-        List.copyOf(fireActions), actions.firstTractorBeam(order), List.copyOf(modeKinds));
+        List.copyOf(fireActions),
+        actions.firstTractorBeam(order),
+        List.copyOf(modeKinds),
+        Map.copyOf(modeTools));
   }
 
   /**
@@ -371,6 +397,53 @@ final class P4kReducedWeaponActions {
   private WeaponFireModeKind modeKind(@Nullable Integer index) {
     JsonNode kind = kind(index);
     return WeaponFireModeKind.ofAction(kind == null ? null : type(kind));
+  }
+
+  /**
+   * Returns the tool values of the node a slot of {@code fireActions} points at.
+   *
+   * @param index the node index, or {@code null}
+   * @return the values of a salvage or repair, healing or gathering beam, or {@code null} for
+   *     another node or one that states none of its values
+   */
+  @Nullable
+  private P4kItemStats.Tool modeTool(@Nullable Integer index) {
+    JsonNode kind = kind(index);
+    if (kind == null) {
+      return null;
+    }
+    JsonNode payload = P4kReducedCells.value(kind.get(VALUE));
+    String type = type(kind);
+    P4kItemStats.Tool tool;
+    if (SALVAGE_REPAIR.equals(type)) {
+      tool =
+          new P4kItemStats.Tool(
+              positive(payload, "maxHealthRepairRate"),
+              positive(payload, "maxDamageMapRepairRate"),
+              positive(payload, "materialEfficiency"),
+              null,
+              null);
+    } else if (HEALING_BEAM.equals(type)) {
+      tool = new P4kItemStats.Tool(null, null, null, positive(payload, "mSCUPerSec"), null);
+    } else if (GATHERING_BEAM.equals(type)) {
+      tool = new P4kItemStats.Tool(null, null, null, null, positive(payload, "collectionRate"));
+    } else {
+      return null;
+    }
+    return NO_TOOL_VALUE.equals(tool) ? null : tool;
+  }
+
+  /**
+   * Reads a positive number of a node's payload.
+   *
+   * @param payload the node's {@code kind.value}
+   * @param field the number's field
+   * @return the number, or {@code null} when it is absent or not positive
+   */
+  @Nullable
+  private static Double positive(@NotNull JsonNode payload, @NotNull String field) {
+    Double value = P4kReducedCells.number(payload.get(field));
+    return value == null || value <= 0 ? null : value;
   }
 
   /**

@@ -26,7 +26,7 @@ import org.jetbrains.annotations.Nullable;
  * The base values of one fire mode and ammunition of a blueprint's crafted weapon, before
  * ingredient quality applies (REQ-P4K-030, ADR-0449): the {@code weapon_damage} modifier scales
  * {@code damagePerPellet} and {@code damagePerSecond}, the {@code weapon_firerate} modifier scales
- * {@code fireRate}.
+ * {@code fireRate}. A tool beam's values do not change with quality.
  *
  * @param modeIndex the fire mode's slot in the weapon, counted from zero
  * @param modeKind the kind of the fire mode
@@ -39,6 +39,15 @@ import org.jetbrains.annotations.Nullable;
  *     null} when unstated
  * @param zeroDamageRange the distance in metres from which a beam deals no damage, or {@code null}
  *     when unstated
+ * @param healthRepairRate a salvage or repair beam's highest health repair rate, or {@code null}
+ *     when unstated
+ * @param damageMapRepairRate a salvage or repair beam's highest damage-map repair rate, or {@code
+ *     null} when unstated
+ * @param materialEfficiency a salvage or repair beam's material efficiency, or {@code null} when
+ *     unstated
+ * @param healingDoseRate a healing beam's dose rate in thousandths of an SCU per second, or {@code
+ *     null} when unstated
+ * @param collectionRate a gathering beam's collection rate, or {@code null} when unstated
  */
 public record BlueprintWeaponModeDto(
     int modeIndex,
@@ -49,13 +58,18 @@ public record BlueprintWeaponModeDto(
     @Nullable Double fireRate,
     @Nullable Double damagePerSecond,
     @Nullable Double fullDamageRange,
-    @Nullable Double zeroDamageRange) {
+    @Nullable Double zeroDamageRange,
+    @Nullable Double healthRepairRate,
+    @Nullable Double damageMapRepairRate,
+    @Nullable Double materialEfficiency,
+    @Nullable Double healingDoseRate,
+    @Nullable Double collectionRate) {
 
   /**
    * Maps a stored entry to its DTO.
    *
    * @param mode the stored entry
-   * @return the DTO carrying the entry's mode, ammunition role and values
+   * @return the DTO carrying the entry's mode, ammunition role and values, tool values included
    */
   @NotNull
   public static BlueprintWeaponModeDto of(@NotNull GameItemWeaponMode mode) {
@@ -68,6 +82,11 @@ public record BlueprintWeaponModeDto(
         mode.getFireRate(),
         mode.getDamagePerSecond(),
         mode.getFullDamageRange(),
-        mode.getZeroDamageRange());
+        mode.getZeroDamageRange(),
+        mode.getHealthRepairRate(),
+        mode.getDamageMapRepairRate(),
+        mode.getMaterialEfficiency(),
+        mode.getHealingDoseRate(),
+        mode.getCollectionRate());
   }
 }

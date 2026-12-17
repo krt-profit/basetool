@@ -40,9 +40,9 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * The base damage and fire rate of one fire mode and ammunition of a weapon, before any ingredient
- * quality applies (REQ-P4K-030, ADR-0449): a projectile's damage per pellet and fire rate, or a
- * beam's damage per second and damage ranges. Written by the P4K import only; a value the catalogue
- * does not state for the mode is {@code null}.
+ * quality applies (REQ-P4K-030, ADR-0449): a projectile's damage per pellet and fire rate, a beam's
+ * damage per second and damage ranges, or a tool beam's rates. Written by the P4K import only; a
+ * value the catalogue does not state for the mode is {@code null}.
  */
 @Entity
 @Table(name = "game_item_weapon_mode")
@@ -112,6 +112,31 @@ public class GameItemWeaponMode extends AbstractEntity<UUID> {
   @Nullable
   @Column(name = "zero_damage_range")
   private Double zeroDamageRange;
+
+  /** A salvage or repair beam's highest health repair rate, or {@code null}. */
+  @Nullable
+  @Column(name = "health_repair_rate")
+  private Double healthRepairRate;
+
+  /** A salvage or repair beam's highest damage-map repair rate, or {@code null}. */
+  @Nullable
+  @Column(name = "damage_map_repair_rate")
+  private Double damageMapRepairRate;
+
+  /** A salvage or repair beam's material efficiency, or {@code null}. */
+  @Nullable
+  @Column(name = "material_efficiency")
+  private Double materialEfficiency;
+
+  /** A healing beam's dose rate in thousandths of an SCU per second, or {@code null}. */
+  @Nullable
+  @Column(name = "healing_dose_rate")
+  private Double healingDoseRate;
+
+  /** A gathering beam's collection rate, or {@code null}. */
+  @Nullable
+  @Column(name = "collection_rate")
+  private Double collectionRate;
 
   /** The origin of the entry's values, that of the item's stats (REQ-P4K-085). */
   @Enumerated(EnumType.STRING)

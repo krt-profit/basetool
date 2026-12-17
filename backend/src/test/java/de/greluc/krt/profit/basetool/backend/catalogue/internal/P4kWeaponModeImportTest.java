@@ -24,7 +24,9 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole.PRIMARY;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.BEAM;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.CHARGED;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.GATHERING;
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.RAPID;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind.SALVAGE_REPAIR;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -34,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
 import java.util.UUID;
@@ -118,7 +121,30 @@ class P4kWeaponModeImportTest {
         "zeroDamageRangeUnit":"metres"}}
       """;
 
-  /** Parses the replacement nodes the beam test puts into the fixture. */
+  /** The health repair rate of the salvage beam the tool test puts into the fixture. */
+  private static final double REPAIR_HEALTH_RATE = 10;
+
+  /** The damage-map repair rate of the salvage beam the tool test puts into the fixture. */
+  private static final double REPAIR_DAMAGE_MAP_RATE = 12;
+
+  /** The material efficiency of the salvage beam the tool test puts into the fixture. */
+  private static final double REPAIR_MATERIAL_EFFICIENCY = 0.8;
+
+  /** A salvage beam node's kind in the shape p4kx exports. */
+  private static final String SALVAGE_REPAIR_KIND =
+      """
+      {"type":"salvageRepair","value":{
+        "hitType":{"state":"present","value":"ElectricArc","containsEncryptedSource":false},
+        "salvageRepairMode":{"state":"present","value":"Salvage","containsEncryptedSource":false},
+        "maxHealthRepairRate":{"state":"present","value":{"type":"f32","finite":10.0},
+          "containsEncryptedSource":false},
+        "maxDamageMapRepairRate":{"state":"present","value":{"type":"f32","finite":12.0},
+          "containsEncryptedSource":false},
+        "materialEfficiency":{"state":"present","value":{"type":"f32","finite":0.8},
+          "containsEncryptedSource":false}}}
+      """;
+
+  /** Parses the replacement nodes the beam and tool tests put into the fixture. */
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
   @Autowired private P4kImportService service;
@@ -199,6 +225,50 @@ class P4kWeaponModeImportTest {
   }
 
   @Test
+  void aToolBeamMode_storesItsKindOfItsOwnAndItsToolValues() {
+    GameItem smg = item();
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode actions = P4kReducedRecords.row(root, WEAPON_ACTIONS, OWNER, SMG.toString());
+    ((ObjectNode) actions.get("actionNodes").get(0))
+        .set("kind", MAPPER.readTree(SALVAGE_REPAIR_KIND));
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(modes(smg))
+        .extracting(
+            GameItemWeaponMode::getModeIndex,
+            GameItemWeaponMode::getModeKind,
+            GameItemWeaponMode::getHealthRepairRate,
+            GameItemWeaponMode::getDamageMapRepairRate,
+            GameItemWeaponMode::getMaterialEfficiency,
+            GameItemWeaponMode::getHealingDoseRate,
+            GameItemWeaponMode::getCollectionRate)
+        .containsExactly(
+            tuple(
+                0,
+                SALVAGE_REPAIR,
+                REPAIR_HEALTH_RATE,
+                REPAIR_DAMAGE_MAP_RATE,
+                REPAIR_MATERIAL_EFFICIENCY,
+                null,
+                null),
+            tuple(1, CHARGED, null, null, null, null, null));
+  }
+
+  @Test
+  void aToolWithToolValuesOnly_isNotCountedAsAWeaponWithFireModes() {
+    long before = modeRepository.countWeapons();
+    GameItemWeaponMode gathering = mode(other("Hofstede-S0"), GATHERING);
+    gathering.setCollectionRate(4.0);
+    GameItemWeaponMode beam = mode(other("Lancet MH1"), BEAM);
+    beam.setDamagePerSecond(BEAM_DAMAGE_PER_SECOND);
+    modeRepository.saveAll(List.of(gathering, beam));
+    entityManager.flush();
+
+    assertThat(modeRepository.countWeapons()).isEqualTo(before + 1);
+  }
+
+  @Test
   void aCellP4kxMarksEncrypted_storesEveryModeOfTheWeaponAsEncrypted() {
     GameItem smg = item();
     ObjectNode root = P4kTestCatalogues.tree();
@@ -273,6 +343,24 @@ class P4kWeaponModeImportTest {
     item.setP4kUuid(SMG);
     item.setSourceSystems(GameItemSourceSystem.BOTH);
     return gameItemRepository.save(item);
+  }
+
+  private GameItem other(String name) {
+    GameItem item = new GameItem();
+    item.setName(name);
+    item.setP4kUuid(UUID.randomUUID());
+    item.setSourceSystems(GameItemSourceSystem.BOTH);
+    return gameItemRepository.save(item);
+  }
+
+  private static GameItemWeaponMode mode(GameItem item, WeaponFireModeKind kind) {
+    GameItemWeaponMode mode = new GameItemWeaponMode();
+    mode.setGameItem(item);
+    mode.setPosition(0);
+    mode.setModeIndex(0);
+    mode.setModeKind(kind);
+    mode.setP4kValueOrigin(UNENCRYPTED);
+    return mode;
   }
 
   private List<GameItemWeaponMode> modes(GameItem item) {
