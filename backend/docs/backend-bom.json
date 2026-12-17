@@ -1,10 +1,10 @@
 {
   "bomFormat" : "CycloneDX",
   "specVersion" : "1.6",
-  "serialNumber" : "urn:uuid:29be9b83-7037-41d2-ad68-dbdb75f3d217",
+  "serialNumber" : "urn:uuid:5e878363-c230-4736-985f-90cc89ca4ac9",
   "version" : 1,
   "metadata" : {
-    "timestamp" : "2026-12-10T12:43:00Z",
+    "timestamp" : "2026-12-17T20:14:25Z",
     "tools" : {
       "components" : [
         {
@@ -17,16 +17,16 @@
     },
     "component" : {
       "type" : "application",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.29.1?project_path=%3Abackend",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.30.0?project_path=%3Abackend",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "backend",
-      "version" : "1.29.1",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.29.1?project_path=%3Abackend",
+      "version" : "1.30.0",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.30.0?project_path=%3Abackend",
       "modified" : false,
       "externalReferences" : [
         {
           "type" : "build-system",
-          "url" : "https://github.com/krt-profit/basetool/actions/runs/48547979134"
+          "url" : "https://github.com/krt-profit/basetool/actions/runs/50147198291"
         },
         {
           "type" : "vcs",
@@ -427,43 +427,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/com.github.librepdf/openpdf@4.0.0?type=jar",
+      "bom-ref" : "pkg:maven/com.github.librepdf/openpdf@4.0.1?type=jar",
       "group" : "com.github.librepdf",
       "name" : "openpdf",
-      "version" : "4.0.0",
+      "version" : "4.0.1",
       "description" : "Open and Free PDF library. It uses the new package name `org.openpdf`.",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "8ee8162727afe0fdf00790bfe1ad13b7"
+          "content" : "cebf5cbcd4e0bc45e088590e5f94a1c3"
         },
         {
           "alg" : "SHA-1",
-          "content" : "c53cb162b679c9572c857b9716a7146e09af5843"
+          "content" : "9b6e65eb05f8e4bbc8d4c1066c4bbb4a75946b1f"
         },
         {
           "alg" : "SHA-256",
-          "content" : "01f23f8ba0f43c9c72693402485d9e73afc7fa6c6bffd921904ebbaab612a5d7"
+          "content" : "f05589afdc290ca162c6ecb0c57d6a348914e62c26967c6e05b77ad3695418c4"
         },
         {
           "alg" : "SHA-512",
-          "content" : "0985b5f52046ff15e6f0c3e0317e0066697f6c8f7ee95f01c258bbec5466acb146d88d970fcbbd6f567836d44cd7b797e33e2ce786ea4136f590aa7ac95b33c1"
+          "content" : "fcde1138cec95e67276c3b4fbbcf75296bfe946771f23db8a41be5a121d56242954ae0c5247c880361924adaf1772dbf7e05a10cb60998469dafdf1798c49705"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "b6e8ad39c91e292bafe9e2a9499956793cee3528c977bb5f52b651279a9c1d28"
+          "content" : "d67b274f287609606a936f2746751a4522b62737b22d320a4d2b6bdc191de04a"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "dfd12b89e0568cb39601edcb907f34809f5855a129525e86f8330a7030817c4cf85daad51cf62fea18d27e7a263b7a1ef6942e7e1873b9e857c2c5bd04e0371a"
+          "content" : "a61ad6130d58c4e0831a4bdd715a090bf484afa5e66b23ef78705e61c33242e3e890e45e0bb1771473bb5a3e77059beb19b396630f4452cf5a1fdcf53994e2f2"
         },
         {
           "alg" : "SHA-384",
-          "content" : "8d7deebfe2fc4080bc7e394ecf11f616b186fedad5f4fca2f1dd3f0558a0e2c8d99bb32feb38f6151ba847499971ae7f"
+          "content" : "e7ec3d10a8effbb180db33eeff7fd8575968875142ec9ac1cd38f372c843057794df76c0acad15a8eb4d67f3c3bc0bf2"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "c60db46cdb3b902ea5bba6c9f5d4dd326e002b7144979f64876205d2a04eacf4188679af3ce1be89078f2d17e65e1880"
+          "content" : "894d282fa6e1bf7a6262a293f9a4a30dfbbd2995e755603b669060a273612c8d21f0184ecc2498c9cddbafa4cde6279f"
         }
       ],
       "licenses" : [
@@ -480,7 +480,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/com.github.librepdf/openpdf@4.0.0?type=jar",
+      "purl" : "pkg:maven/com.github.librepdf/openpdf@4.0.1?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -491,44 +491,44 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar",
+      "bom-ref" : "pkg:maven/com.github.luben/zstd-jni@1.6.0-2?type=jar",
       "publisher" : "com.github.luben",
       "group" : "com.github.luben",
       "name" : "zstd-jni",
-      "version" : "1.6.0-1",
+      "version" : "1.6.0-2",
       "description" : "JNI bindings for Zstd native library that provides fast and high compression lossless algorithm for Java and all JVM languages.",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "0c1ae32148c95d9d8ce3cd781858fd1f"
+          "content" : "075b4a97d7753c2a3b45551acd90c7f4"
         },
         {
           "alg" : "SHA-1",
-          "content" : "1221261a8bdcba917d5ad7fff9425424a7e6a777"
+          "content" : "a4da02413e24670766a516e1fdaf739be79b9f64"
         },
         {
           "alg" : "SHA-256",
-          "content" : "07fe8156007e68217b737b75845af1d6b2a987d789ada966b1c311ba2a1c679b"
+          "content" : "871954b8a6e9382a7163f2c54ea1d05996942440b3899a3cbb6c972506d7c570"
         },
         {
           "alg" : "SHA-512",
-          "content" : "e68c9e41e3202741ded801b28c91c44563223bfcb006071c0398774b26a4b724b93bbda6dbb034fb93c209e941af97adbec5ed1fc40a6ef812fd26ca277d0915"
+          "content" : "4b7bff671694c76b20cc3335322b72391c2fae13209c0090cba9c4127d080c1fb6361b5b4919c89cfc9d6517fd66de2e7abfc4d350b29f522d498ca344e38e89"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "b0385f196a48553effa9521e2a62dde5c732920431c32af55c274c56b4edb1a4"
+          "content" : "ce97117095181eab6c2aeaf0546d843f00f8289dbff01f43bb635a8ad25fbe3f"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "ff7086880057762cd3a04bb9caf4f245a49bb9fa855771f319684ed4b22f64933f152ef14fd709d79bc1baaf3cdb2ea4b22694c03822c8278e51c5918eaf9ef4"
+          "content" : "c735a9454ccf4e5467c844df83ce17c7693ea917c7014b377de5883c7314bad667970e3c8e39b1a0e78e95bd1d671a206baf0f885ac306c28ebc8d74558804b6"
         },
         {
           "alg" : "SHA-384",
-          "content" : "e72a46a26996bb6609d637f8935e51b3267c57e8ede11fad750110219702587612684c9417a9d6cfac2b969ed3dc1b2a"
+          "content" : "4ab3239b0dc7c09b11ba4be802ce61615cb80ddddfad8f819cbec00ba56e5d96fb0908b06466981fc6e4bc3aa0b8db71"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "1e146c5964dd696ffa8e3cad92a727c398f7f0ead8f50d84f1b8d04452542e032ab2dbb80a1a1b6b6e5a4c00040aa0bf"
+          "content" : "7da18a7d7d41dbc2357a2b36c5b53c57914d396db9079d589269e146bd536c02832dba2c072fbc081db2ab801d1d0075"
         }
       ],
       "licenses" : [
@@ -538,7 +538,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar",
+      "purl" : "pkg:maven/com.github.luben/zstd-jni@1.6.0-2?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -1299,11 +1299,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.30.0?project_path=%3Alogging-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "logging-support",
-      "version" : "1.29.1",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
+      "version" : "1.30.0",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.30.0?project_path=%3Alogging-support",
       "modified" : false,
       "properties" : [
         {
@@ -1314,11 +1314,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.30.0?project_path=%3Atechnical-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "technical-support",
-      "version" : "1.29.1",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
+      "version" : "1.30.0",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.30.0?project_path=%3Atechnical-support",
       "modified" : false,
       "properties" : [
         {
@@ -1329,11 +1329,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
+      "bom-ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.30.0?project_path=%3Atls-support",
       "group" : "de.greluc.krt.profit.basetool",
       "name" : "tls-support",
-      "version" : "1.29.1",
-      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
+      "version" : "1.30.0",
+      "purl" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.30.0?project_path=%3Atls-support",
       "modified" : false,
       "properties" : [
         {
@@ -5056,42 +5056,42 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar",
+      "bom-ref" : "pkg:maven/org.flywaydb/flyway-core@13.14.0?type=jar",
       "group" : "org.flywaydb",
       "name" : "flyway-core",
-      "version" : "13.13.0",
+      "version" : "13.14.0",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "318ed81a137e8c8e6dde06d219988b9d"
+          "content" : "613bb0ac376c360068c4952025063332"
         },
         {
           "alg" : "SHA-1",
-          "content" : "0818804bf671e993ac34f2272cd2c73dd578d438"
+          "content" : "9e591e26bc64b76b6cd21b875d78174733516af6"
         },
         {
           "alg" : "SHA-256",
-          "content" : "2b86eac1b6b5aeb7bc1f39aa487c5aea1d24b3b433875c3cea95b1d6bc4f9681"
+          "content" : "614b90be5f17c46e9a2628123d30fc5ebca1c8ddd1e7408dc07bcd527ec7b22f"
         },
         {
           "alg" : "SHA-512",
-          "content" : "ec6fafe9f4eb3749efcfc1fc8297bc133e548f7a1f7fbcf24a513a22a0cce7156037ebabcd2efe4c62fe3621a20e2982a0c5f9983b5d197365580ea7018b95f8"
+          "content" : "d058478369c3f09b3a747803beb85e146271cf7e1dc39a28dc876c102665981ffac14f83c001d5250d31ce317fa36fc29422ab35da2ad7534099a361a10779ea"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "4db6509b3a77a0916c90d5cdb2ef8502f63212a16e3b51a9e21240d9c831a115"
+          "content" : "79e85667b6ecc71eae15ea98ea99dddca062bd94189d28ed049b6a65fb0daf0b"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "e4b6f1afbb091c9b7e67bbca63cadc4a9604998aeb21a2ac7d15d5499d638c269112f0fa2a6f761330873a4c082cb3f8fbf1f2aa32ec83405bf53916b18b55a9"
+          "content" : "27601bcb6a7b4f99637557ba3273287969c92770d39ec51050add8e4c8a0e835ffdbb969c1030c705fca62eea8448ade75a419dc68064c52b8c90d177915f9c5"
         },
         {
           "alg" : "SHA-384",
-          "content" : "9d3ea4aa1827270d012854d74ef4cc717d5653a640530ac01035a300b238d5d293ed4f404191da68433d752ffd0e899d"
+          "content" : "b36f7e1e1b465e7364d286d23da61a36fc782bb4d84ba64fd67dd6657875c1f57b650d324ad330ab6b5d5eb65973c206"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "b4223db045e49bd6f957d30d1543bda43d405a747b520624f05ac8181890d2ccd4d66da7f006d1715cee356f80c68693"
+          "content" : "63de76af14db7c2106c0b4a9646a023a7c6d58a6bff5c55188cc5a6dcc37b6dfc73fcb2bfa2dc263c66277b9c22768d8"
         }
       ],
       "licenses" : [
@@ -5101,7 +5101,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar",
+      "purl" : "pkg:maven/org.flywaydb/flyway-core@13.14.0?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -5112,42 +5112,42 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.13.0?type=jar",
+      "bom-ref" : "pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.14.0?type=jar",
       "group" : "org.flywaydb",
       "name" : "flyway-database-cockroachdb",
-      "version" : "13.13.0",
+      "version" : "13.14.0",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "e80795eefd0c16da3f0b75af21c48458"
+          "content" : "4f96bdedb7833192f3c7f9a08074cd17"
         },
         {
           "alg" : "SHA-1",
-          "content" : "5cba21dfcb2c7b4fa337c1fdd934dfc24857a75a"
+          "content" : "35c9eb90ed578a0ebd587e3688c68519cd6faacc"
         },
         {
           "alg" : "SHA-256",
-          "content" : "a4edcb3217c580e83e479e0d85df979399037a6357b387ad4c97347fdc4a3381"
+          "content" : "0cf4026e6a447fbbdf415d2910f70eead443c9842a3a2a4190f0551380e069e6"
         },
         {
           "alg" : "SHA-512",
-          "content" : "8930539e602383bab277ce2719ec0f51ff87741869378b6adea20ec0225e048bb4ed115e8b1070fb2b81fc6c7a48360b406ee182b9510246986686c3882a5abd"
+          "content" : "ede30343aa9f1cc60bf0c38e932c68894f407ddd068c5fef900cedcc3266f5dda5e3372afbfb52e754910769e079ef95f954319272e5954f960d3cfbdaba25a9"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "17d1ea17ef71918dbb22c7067b1069ef876620368e17b0dcddb6a197160fd1c5"
+          "content" : "c1da303f80c80f2555cd922bd4cc4b65aac5c01cbfa57d36e0f3ec6c9a8ba4b8"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "d9529e4f2fcbfaf36c06dea3c6fb174da50b235f390798bf2aa0bb7910996ebffb281e6e588fa0a0a0c29c050136e5b656cb443301a9ba830c2a1583cb851b11"
+          "content" : "f1853d8a6a97471295dffb9d0880ac109a6927e0620cfe07669aa2a259a1268664910e99ffab70d92fb1ad822e1496261896ac32e83ade3950078fa4608f77bf"
         },
         {
           "alg" : "SHA-384",
-          "content" : "66f612a51959ed60d141c33f029ea9ff013c3ef02c7cbccd426d3f734006fe6be19673fb22540b21fc6dbd56970b80e5"
+          "content" : "b767e2766e1172901f129739d0a2fe3804a5c96485edbc5acfb90e41f5d65ab29427257297a297c0f08fb34eba3ade13"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "d404cc939cbb3286dc63f8d05fa12aaba86bb13eacca5163a3ecf6a0929278d6c1a1d0792107f1b7c261e9855918dcc7"
+          "content" : "3958ee365dcc45b36c057afaa22ea91caaa6842d9cc4d566cfdd0132b1ae195a4686b1f01d8b6bb34efb0310604ae046"
         }
       ],
       "licenses" : [
@@ -5157,7 +5157,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.13.0?type=jar",
+      "purl" : "pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.14.0?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -5168,42 +5168,42 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/org.flywaydb/flyway-database-postgresql@13.13.0?type=jar",
+      "bom-ref" : "pkg:maven/org.flywaydb/flyway-database-postgresql@13.14.0?type=jar",
       "group" : "org.flywaydb",
       "name" : "flyway-database-postgresql",
-      "version" : "13.13.0",
+      "version" : "13.14.0",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "14481759fae7459b94e54708f9b51c82"
+          "content" : "e28acb5382d304669fe1da571ecf2ee4"
         },
         {
           "alg" : "SHA-1",
-          "content" : "f6d8180bad8daa09ad1e6c1ef5687edb5fd39563"
+          "content" : "cfa190c88c338e5030a418edb4039a1057a428dc"
         },
         {
           "alg" : "SHA-256",
-          "content" : "4eecce17133eb64f960014ee1c6606182730eba7836ce0c46342a348be32661c"
+          "content" : "2325f12225a0517adabbf62b5d2557651ea046aed264852f01aa3a25d5667b32"
         },
         {
           "alg" : "SHA-512",
-          "content" : "d6c5d44715829afd0638b842174795e6785c11626be6c833758d2b9025f4b53594bfa851e2248561d2f1d95c2e4b50971a2c8c1941825dd999e9df670a7b190e"
+          "content" : "941511184c1abfb5c87e93c0e3cb261f0b42098512771a0a4529ae8c68d5325d6cd65b41565375063220a5a9f0c68314c3cd80fa5f11af5e6b814d2f24494f4f"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "21de83e4c349a8eb8c1af91c5cecd461c1704ae0660416d98dbeade4b9d7a2d9"
+          "content" : "5e959052a2e34199a8c7d4e9afb2ab1fa39c1badba664fd32c2f5b3a84b571bc"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "1b9f10dd51280a41cf2d9fb5ebe63e1c64d1c67e8aa240eb48a9cc98b8baf4934fc909adc013d5442baff89ad188b86bd5244634d94f526502766fca98ba813c"
+          "content" : "bb4cd66eb2b81c120ea2a00e1a90b28c1e1c0490067e6f12c1409ef15179952964ca0c548ceea0ed4256ca6a0a0856b811490862c619b8ef82ab6c8e95a671a7"
         },
         {
           "alg" : "SHA-384",
-          "content" : "9c65d3093da48af8b86bba08107d5b293cc1ed9e42f0a504969b4f065e8d8578c3b0f3bf5a8f19c5e93341ed2b49adf0"
+          "content" : "628e1015fa11a81e1a9f58b50a617e45fd249f030b96e0e6489b52778df85d5ef75000389f8370fbea68b2318a7b6c59"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "d61cb705582c953f9f8e2229eb25720b7d8deb2127c09b4d098771093a3532f5b22e5312ae6dde36f84a43cf1d185651"
+          "content" : "6f0094c55b0e1bccc47cae0027fd5411b0e29ab431afc4eb4be3cfccb50d10c469163571d9147e60b07d097af9f401d6"
         }
       ],
       "licenses" : [
@@ -5213,7 +5213,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/org.flywaydb/flyway-database-postgresql@13.13.0?type=jar",
+      "purl" : "pkg:maven/org.flywaydb/flyway-database-postgresql@13.14.0?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -6170,43 +6170,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/org.semver4j/semver4j@6.1.0?type=jar",
+      "bom-ref" : "pkg:maven/org.semver4j/semver4j@6.2.0?type=jar",
       "group" : "org.semver4j",
       "name" : "semver4j",
-      "version" : "6.1.0",
+      "version" : "6.2.0",
       "description" : "Semantic versioning for Java apps.",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "4d4153eb8f8fee1be649ad3225022c50"
+          "content" : "e8635da6358249d361c93107f10ac4b9"
         },
         {
           "alg" : "SHA-1",
-          "content" : "4f798b5a902714be3ce8ec053b259cda65d9bbae"
+          "content" : "b4734f699f770fe1cdc4f71f4cab248338e7b766"
         },
         {
           "alg" : "SHA-256",
-          "content" : "c8a5c0d6253a4be09b60ba031d8541eb8452486689f0ab00008a5a00e8ea4233"
+          "content" : "4050772ac98a71449996209a2ab7de5690dac2c6d037edc2b3119bc63d21cc41"
         },
         {
           "alg" : "SHA-512",
-          "content" : "7d3bcf91c26dff90011bd43da48804157359538aa56ec7fc72973475716ca0f20f6b07b0af052c18450a7f740fff075f73c0d80201f2ff5c122742de2d3a3097"
+          "content" : "d100ca3e0e0479c3d11674b389c8259e93aea20201fc69c4111f76cd45c81b6dabe76d4616d5104f497cce5ecb8044cad19ceb71a615807e999b2d6bc14eec7c"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "fa73a1d5d64359efca1f001f64b6f5ac13c984b6a20cf98888467a074ecaad5d"
+          "content" : "3fe9135f0b0d590bfc9730e5a566cca196e274a6be0e1be77a0a834f3290124b"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "9d1d4ec7da3e2531f875705b2f52705db4bf0b9ad19b6511792fbfb850f45fe8ea97e7bf7ca8659206c21b29e8b35e783e23d04f883d5a0ba4552d7a04f40742"
+          "content" : "98e32bd30809668e2cba3d7d400043fa8bc1910d7977545e97d8f5ddecfea077333430c535a90707884487f709ee74482b1824c403f9e1105324d63c2df0bdb7"
         },
         {
           "alg" : "SHA-384",
-          "content" : "6440427a0442c17f282c799f47343c677b1aea90619f3d8bc9e1e001837f54dc7dd2184f5d7122bdae85b837976b1923"
+          "content" : "d40702d92e03dbed4b40be8f0d28f53c32029735555ce416742ce433e5c9e7819ef6219a6d01f6c2a876a2d699be4fd5"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "b308a79fd6523b904ea3cb90c799387808fcc19392e478e4e122d51b6debbf468b1ac1064b0dcbf995e488cb62aa7e38"
+          "content" : "ce1663d67a419343c0dbe9046f1b7c8c9de770b8f6d167693a49f5fbb7042bca701a3cd4f5822ba50d2618e269b77fca"
         }
       ],
       "licenses" : [
@@ -6216,7 +6216,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/org.semver4j/semver4j@6.1.0?type=jar",
+      "purl" : "pkg:maven/org.semver4j/semver4j@6.2.0?type=jar",
       "modified" : false,
       "externalReferences" : [
         {
@@ -6416,42 +6416,42 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.1?type=jar",
+      "bom-ref" : "pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.3.0?type=jar",
       "group" : "org.springdoc",
       "name" : "springdoc-openapi-starter-common",
-      "version" : "3.2.1",
+      "version" : "3.3.0",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "6f2700082797b5492d40864032df25c9"
+          "content" : "5a3bccae10811559d60642ba05d55b4d"
         },
         {
           "alg" : "SHA-1",
-          "content" : "cac9b85808cf7147b71c4f2eea4d0eb5654bc94f"
+          "content" : "f61ba4b62f7ea0fbb1fd9a67224327b465ef79d4"
         },
         {
           "alg" : "SHA-256",
-          "content" : "8580f0b9e6d68fdc52b974a3190714553a3434b9f10a0ae3ed89bfc41dbebb3e"
+          "content" : "e3f8ced3686fff73b4d821a4cf657444b9c1b3fad0dd5d56bdd39689f5139f8d"
         },
         {
           "alg" : "SHA-512",
-          "content" : "0d0573ced7d62420c976c479a98e0deeb86c60b8a13611e22f566c8f0c263d9ad411c7556da1116751a8ce0fb22efe39aaa968cd9bb0e158489c6b66a3d667e3"
+          "content" : "ebfd8a54f321e2d4602ccff0876bd25b0139dc52410ec58b8fde7e601d0ed31cbec4e6205e6cf9d14e491c26acf2c131209cdfdb2cf6b2a356f9e16abaf2d175"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "315c56ea99efb38280ba7102014168b565379a3246cb0e811824943945a44d27"
+          "content" : "3cc4c8d228d805c09c934a7d6de36c081be5a27f7df7a73608660822d44f35f3"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "145a632054454556a8c66089475e1d465888ae16e2b7cc6f50963b285295d54300293bcbfc27535cda43441109e346ff76c3bd2d40028ed8ec53fd2a01d138fb"
+          "content" : "a8812a4ba16bd774fa5097b205c07b4557bdae8ba4e2d2503b7ac96a230ff656fa796da42d8ad8e293815fd3b7af097a89453d6bd835946689f66b00ab5ed0d0"
         },
         {
           "alg" : "SHA-384",
-          "content" : "b5cf911ac4224c733baaf81f3871d7816744f9b87261d56cf1d8be561bc82435e4127ef01bdecd85c76960150bda6171"
+          "content" : "4e1c14c5c4fd6a2dd8660a0359994e1157e311e0cdd6eb6911607cbd4e3dbe592af1596bb85ddb029d5b36c1e81eebe3"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "3c24f7b9e9e7806696d26c0227c8a6243076af89a1d05a24ca2a570b37ef9c4a827ef1c8d20d620b2d2b26ec699bb0f4"
+          "content" : "f91170f1b875caea494d8adfd6ed1fda52fc19d2ef14298bd5430bcf013618cc843bf1c177b8432792672d31c0e82ac5"
         }
       ],
       "licenses" : [
@@ -6461,7 +6461,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.1?type=jar",
+      "purl" : "pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.3.0?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -6472,42 +6472,42 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.1?type=jar",
+      "bom-ref" : "pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.3.0?type=jar",
       "group" : "org.springdoc",
       "name" : "springdoc-openapi-starter-webmvc-api",
-      "version" : "3.2.1",
+      "version" : "3.3.0",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "e820c3f73dd65b4c4b2a0ebf20da518e"
+          "content" : "18d9af6b4f17efbba6f86b309756d6e5"
         },
         {
           "alg" : "SHA-1",
-          "content" : "8b1ede53b97fa4faf0b90a403897885c0b1e6ce8"
+          "content" : "ad21c21741a0527b35c93168f5172914d6226038"
         },
         {
           "alg" : "SHA-256",
-          "content" : "e046d387c44e0c981bee91ba6106298f45d602d946e9e6fdc41b435a51e324fa"
+          "content" : "6a5d9a4ad78fa8d40223e358c292803cf0cee48274dadd7917eb2a2a5d8e25fe"
         },
         {
           "alg" : "SHA-512",
-          "content" : "f7b5ed3cddaba7e9a4ed1eb6c17b06140d9e6c7bb96b599066527cb5544d7370a8660e2893e78b5318b8c0ac6fd3bc1ad1106793a225cb189d77666280b0f8fb"
+          "content" : "802453382478f0b709ab5f674db3332be0d1649e06f16c2d097aa8f5e238323110897679f626f0f6023abf9997a3d3c2d123fb86686454ab8122a60379921162"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "0a350182b6e8626986c321b4783dd6b55e1f17d24cfc4b5326961b77e4c2920d"
+          "content" : "863e0f2eabf14177c161be5be6be3ee663accf88d19be63de9889d997058e006"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "c73c11dbb497e0979e41068758175be2a281db90242796a81392214bc144f08f9d32860e2bab88a81b3f2d481108813de9bd9c034723ff6bf02e8f3fc0f867de"
+          "content" : "62a005eeb67a05fa58acb73322fe957931ac9f4a3750f42d573280551e9d77ba8e5736b8812a3d81d73449a0f1830e77964c8e8cd518f0e88c942807e356d127"
         },
         {
           "alg" : "SHA-384",
-          "content" : "844a49541b0b4eb1ddf3a834daefc9aa6ba8d3f3e3ce89b33d92a718d7101f78272ac70d0df414d961ccd1a9230d412a"
+          "content" : "0d945c78578e9c3b077623bbe6330b862dce23f17aa2d84d8d652ee8349d2491027e194bff01601224ccd1f4192613c1"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "a7075fd7b72546bc1d16924891eaa3b6343e9407c9ccb9c14f0e45942e66be024eceb18a5dec107ae6bfaa0f4800f728"
+          "content" : "30cc759db7c9ac93187f654e4f84d9249fc08a420e2cbfe4a6333f5cc8d44a0e9e46adba20c706c1270d47eb9aae1921"
         }
       ],
       "licenses" : [
@@ -6517,7 +6517,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.1?type=jar",
+      "purl" : "pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.3.0?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -11958,43 +11958,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar",
+      "bom-ref" : "pkg:maven/tools.jackson.core/jackson-core@3.3.1?type=jar",
       "group" : "tools.jackson.core",
       "name" : "jackson-core",
-      "version" : "3.3.0",
+      "version" : "3.3.1",
       "description" : "Core Jackson processing abstractions (aka Streaming API), implementation for JSON",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "53850566791686fc3c6c5b1e6476b812"
+          "content" : "1dda3900fafde4f7fc654a8e2304982e"
         },
         {
           "alg" : "SHA-1",
-          "content" : "f5be074915f20d6ba1f25a7cc1ce9d24595720f4"
+          "content" : "c61f4bc21f2b9bf130ab2b48a6f8747ddc2d0985"
         },
         {
           "alg" : "SHA-256",
-          "content" : "1496eda4c353276416bd4f672fb3f98be95fb4c86707e8ffcebe04425d63aa63"
+          "content" : "8a5fb3771f8ead7123bde52b5cf8d704e2e528547f0a67a1cf12b459971226eb"
         },
         {
           "alg" : "SHA-512",
-          "content" : "a11be3ca10043c9470381bd5800c11d21fd6c90942f2ebf27c128088bd3e4d4546bec51c3c6e67c1a4805dccccf20b0d18daf3381266ce7ebc18889821caed9d"
+          "content" : "345209bcb6d57d0ac1c92278e354013ce7c943bbfa08d8989636648265489a96d05d432a563c70db8aad1df83b581e9126f11348a6273c1f5925b7898ce30e6c"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "0e5e80bb52176dd9f33052ae69c00e740b8bb3063dbfeeddb85503c667ea86c9"
+          "content" : "487667f2c2caf4dcc2050c15a8cb823053748fbd3bf7bccc3a043e2743de0752"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "551d93f34ecb29f504b368e132a9dfb49ead4be5a94e2ba45c49dd25dca7060703a831a57c78b259875156df47e850cb064f27a067b95728a6387196e814ab7e"
+          "content" : "1e6a440c5f2d5b5c2b3b29a73575f9bc4d3770cf7d54cb501b0b0fddbab77ca5b75bc72f4cc18e608017c8581b727ede40d0bbc37a66ce8c86174ddc348d8889"
         },
         {
           "alg" : "SHA-384",
-          "content" : "36b58a7988f4aa64f66ebf88bbe209b34c882d9bdef26b9f9ba6db646c1597556921e10c7ad0591a2ddfc21a09ec63d2"
+          "content" : "4a9bb58c8cf47383c594914e9de970e54c49a735cdf10a038248b32fba76a509f5e06529a7f983f7ce3163d2106d2e5d"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "4f4a3d1b667e0855ce6a627451903b3b5f24b6cecb232aa15069afa2becb28ba9ccba770f27b8638bc07b9a89fdd591e"
+          "content" : "63bf66d8a6b087505efe1cb4efbc78247e56c00db0c9f3ac656f89d13973cc7a5a06d142582e2e3130d72ae9fd608108"
         }
       ],
       "licenses" : [
@@ -12004,7 +12004,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar",
+      "purl" : "pkg:maven/tools.jackson.core/jackson-core@3.3.1?type=jar",
       "modified" : false,
       "externalReferences" : [
         {
@@ -12021,43 +12021,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar",
+      "bom-ref" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar",
       "group" : "tools.jackson.core",
       "name" : "jackson-databind",
-      "version" : "3.3.0",
+      "version" : "3.3.1",
       "description" : "General data-binding functionality for Jackson: works on core streaming API",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "bb4fc49acb822827f3ded051f7f1e6da"
+          "content" : "c483bd3b057eff6d44d477c126290f54"
         },
         {
           "alg" : "SHA-1",
-          "content" : "03adf043af5f653a88e92473895771e0d701d982"
+          "content" : "d92d239c3527d84c574981aa88af47b67203a660"
         },
         {
           "alg" : "SHA-256",
-          "content" : "856b7348bd08efe5791cf617cc3bed21f5f4a02569507c61e946666d13c33ba4"
+          "content" : "da2c7a89502cec02cbfaa725a27ea7fe7b3668f01040f1fd8be0de739b7994a0"
         },
         {
           "alg" : "SHA-512",
-          "content" : "212b06338a352fd11cc226aff03cb9fc2fc131c1652343d7089af7db7432258c4242221858d28a8ac661026b148d31367ed858f14e19f85daf07eb9b41d78609"
+          "content" : "145b9e419c5e7a6607580b2c507763c67a109b65b46538ccd10d846070d8f4ebf9bea2ef1b1814211d4e9b88669a65fd5820d6f421675bff37acc72d3e7963fe"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "8556b7d4146197ad850b987abd688c3bfbffab813adee8f6fd656950ec25a589"
+          "content" : "dee1b021f7d6113eb320860cf159172d0f149769c67e7a02e0df4b348f62ff45"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "0bdac4872de74802afb7209340dde3579b984cfa7113ab591837ae9d94fad8b8f915a6cbc97fada1ec9f1adda8dc52f2534eb149c8db8064e8eec1323ccf6413"
+          "content" : "99c21a62647dff1deb7ac97cc916a76caaefb80d4a86973dd89adf49b05168aa51c0c39c46350c901eae556cc362f23a0433792100143df6561f52a1991cb639"
         },
         {
           "alg" : "SHA-384",
-          "content" : "f44b20547faa17f499508fc8bae97baa18c726c6d677cb1632d35edd33b473a7dd7ea6aae404d96f650d0d1694a8aefc"
+          "content" : "fffb802b58222dcf618a58cde817a085ba178c3e43d51162a9187adfcb66fa36fcca888478fd194bfda0afbb8bdd14d8"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "b4b6ee6f9940bd8ee238a63d29f5c7c25269a464dcd3c85ef7919c5e651d3b5593dc02ee6fc3217672ffc9f97c0e6390"
+          "content" : "3e2d912f9ff46b3bf097e20d9cfc3207a85189c965a22cbfe4522e393f1278a3bd0d905de23998a4675d1d53ec5b99e5"
         }
       ],
       "licenses" : [
@@ -12067,7 +12067,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar",
+      "purl" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar",
       "modified" : false,
       "externalReferences" : [
         {
@@ -12084,43 +12084,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar",
+      "bom-ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.1?type=jar",
       "group" : "tools.jackson.dataformat",
       "name" : "jackson-dataformat-cbor",
-      "version" : "3.3.0",
+      "version" : "3.3.1",
       "description" : "Support for reading and writing Concise Binary Object Representation ([CBOR](https://www.rfc-editor.org/info/rfc7049) encoded data using Jackson abstractions (streaming API, data binding, tree model)",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "68a7135dfa8521bf0f43b2c58a8c8978"
+          "content" : "d90300908b610c80d18e6fd128447fc8"
         },
         {
           "alg" : "SHA-1",
-          "content" : "2efde6c184e19a944e59d46311accf65987affff"
+          "content" : "f73baee201a29937a0d6fa8daf4862f99faa7e3a"
         },
         {
           "alg" : "SHA-256",
-          "content" : "148040821b940de6824fff34ee2637334370f5c977c1db58c750bd40a05e0ac1"
+          "content" : "29b5083d9f7f4e9ffeb14b2105bd4b64f6b056102133a1b1a293ed98b2d64c97"
         },
         {
           "alg" : "SHA-512",
-          "content" : "ecaf347a26d4ed1d025d5d8073b39013c1217ff20ae205e4e50dd360521187f39897497de17ff7482d3c792f16737466ee508b79d2d20c4e630168b7a095ebab"
+          "content" : "7d09935b0360aa8095f9bce67538e5595537fe7b6709865de69d371e0f72db7bc535fec0c6407949a649eda5efe254a8a25ce9c417290ee7a090f1ddfec5fb7b"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "091a5f49db99b7e57268bdc3f425de847c3805ca9f589eca5307e2dabee58bc1"
+          "content" : "2547ae835e8d9fd870f0077c9c49d54d523ea8474b1b5e34dfcb4fe9395c6a4c"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "e5b74fc725096691a7639948f07a3c6b9f1b1041105a3c75356f09ca7411073dd4e3e7885795c8b22066a6f724f9015282082a7ec738efd614926f1b1d4b32b0"
+          "content" : "ab15aa4fd8c7c4f3260ffbeafbc675b41a5a5ddad971c873f59f55b5cf76607a08b0f121a0ee6f8bd2ca736cf4248d4b6e043022f1f3cd2b5176f4551aa86f8e"
         },
         {
           "alg" : "SHA-384",
-          "content" : "92d0d260397a089f5253a29cc7766d5325658faf6acb73175e4334c027593af47ab8cef352e6064adda1acfec1179cb6"
+          "content" : "b7fd2e512ec525e9b64ecfb0de429aa6423453224b2f103588ded9e9a4b270a44a3d72386a409862ec2518350ad2c132"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "df8bd6117399c4ba97360e222404afeab0f1722ebb9b0386b9db0be0bbbd248913e2511aab94d891668903b6dc1f2cdc"
+          "content" : "cf9f15139e783fb31f9144970c319ff699403b2bf135bd36c86e5dbc346245da3f0b0d2eb2f424018fc89a4bbb655fc3"
         }
       ],
       "licenses" : [
@@ -12130,7 +12130,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar",
+      "purl" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.1?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -12141,43 +12141,43 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.0?type=jar",
+      "bom-ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.1?type=jar",
       "group" : "tools.jackson.dataformat",
       "name" : "jackson-dataformat-yaml",
-      "version" : "3.3.0",
+      "version" : "3.3.1",
       "description" : "Support for reading and writing YAML-encoded data via Jackson abstractions.",
       "hashes" : [
         {
           "alg" : "MD5",
-          "content" : "bb5992cfee025c789b2e5ae52bc57347"
+          "content" : "9f4c827f1c6b44780cff71a047f4727f"
         },
         {
           "alg" : "SHA-1",
-          "content" : "33ab57bcd75ec04664889d0a925775e7159c050c"
+          "content" : "475478628d7d39328e2eb6ee64b8dfb1068be23e"
         },
         {
           "alg" : "SHA-256",
-          "content" : "0291c4d70e05d01a7381605282a933c8225aa711503bd7c7aed3baa6c1a2fe68"
+          "content" : "e4b9a6305ef20b763b0911f39a6f48fff8cf3d365e36786357482ed4ba4a2eec"
         },
         {
           "alg" : "SHA-512",
-          "content" : "115069462b8b920cde18859a2c7311af3160c23a67cfb6fd0e24aaf402962400412494e4988e5d25b15ffe604b2d9f20a80037360af361848b5e1845843c40fe"
+          "content" : "f47fde0a26aa195face2e4899fd7c9aab205d9c464e2a4f071a6e951cc309d49f41c8de0928f58aa30e1e2cd204b13bdba68059392daad1f7ace00ff1059cc5c"
         },
         {
           "alg" : "SHA3-256",
-          "content" : "31c5aca8062b30806e443f601eb9bdb9bbbb8d3108227d4e4188a31ea79362c0"
+          "content" : "078e2f49c24242933be3d75016ee7ac230042336467e0f1cce5e1a1791042e10"
         },
         {
           "alg" : "SHA3-512",
-          "content" : "17c6860f5d28658bd1e8e2f23d6c17621b086003107d83372eb78573b16eec8aba4fb3ca91718b2589eed9376a4d11b2a86ceeb0f776f68d7059fc0189b150db"
+          "content" : "ba61714faf0bae37c7aa1323fe6775dd163deac2477c8f341b7879a3ecebd1dffa71de2471dcfcf5bf343ad941955c59282bb510699c65f0a98ab5675f8ddeec"
         },
         {
           "alg" : "SHA-384",
-          "content" : "49bee55dc0d4a8f7dc919b36ea23b339b50c320b64af10e22efa10937266e96c20feffe7afc4cc9fff7c784394308e76"
+          "content" : "d2420bc984af3f3ad8a66eb1a4453c752a96e95c063aac595ed7fd23acd43370c3b99dcaf41bc77ba450b759d6505541"
         },
         {
           "alg" : "SHA3-384",
-          "content" : "fd7f09ef80f466b68f15894f7f4716a267077348856436fd99aeea7b4a24743cb86a58e36ddfd1185807aed24ece0f93"
+          "content" : "1cc0b7bf900c6f928ba9cd58d7a8ee3f645a04d7b75f5c8ff3bf2f89f0a7dde865a775756e3790645bb05c9cbac7a3bb"
         }
       ],
       "licenses" : [
@@ -12187,7 +12187,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.0?type=jar",
+      "purl" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.1?type=jar",
       "modified" : false,
       "properties" : [
         {
@@ -12198,11 +12198,11 @@
     },
     {
       "type" : "library",
-      "bom-ref" : "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom",
+      "bom-ref" : "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom",
       "publisher" : "FasterXML",
       "group" : "tools.jackson",
       "name" : "jackson-bom",
-      "version" : "3.3.0",
+      "version" : "3.3.1",
       "description" : "Bill of Materials pom for getting full, complete set of compatible versions of Jackson 3.x components maintained by FasterXML.com",
       "licenses" : [
         {
@@ -12211,7 +12211,7 @@
           }
         }
       ],
-      "purl" : "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom",
+      "purl" : "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom",
       "modified" : false,
       "externalReferences" : [
         {
@@ -12267,11 +12267,11 @@
       ]
     },
     {
-      "ref" : "pkg:maven/com.github.librepdf/openpdf@4.0.0?type=jar",
+      "ref" : "pkg:maven/com.github.librepdf/openpdf@4.0.1?type=jar",
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar",
+      "ref" : "pkg:maven/com.github.luben/zstd-jni@1.6.0-2?type=jar",
       "dependsOn" : [ ]
     },
     {
@@ -12344,24 +12344,24 @@
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.29.1?project_path=%3Abackend",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/backend@1.30.0?project_path=%3Abackend",
       "dependsOn" : [
         "pkg:maven/com.bucket4j/bucket4j_jdk17-core@8.23.0?type=jar",
         "pkg:maven/com.github.ben-manes.caffeine/caffeine@3.3.1?type=jar",
-        "pkg:maven/com.github.librepdf/openpdf@4.0.0?type=jar",
-        "pkg:maven/com.github.luben/zstd-jni@1.6.0-1?type=jar",
+        "pkg:maven/com.github.librepdf/openpdf@4.0.1?type=jar",
+        "pkg:maven/com.github.luben/zstd-jni@1.6.0-2?type=jar",
         "pkg:maven/com.google.guava/guava@33.8.0-jre?type=jar",
-        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
-        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
-        "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.30.0?project_path=%3Alogging-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.30.0?project_path=%3Atechnical-support",
+        "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.30.0?project_path=%3Atls-support",
         "pkg:maven/io.micrometer/micrometer-registry-prometheus@1.18.0?type=jar",
         "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
-        "pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar",
-        "pkg:maven/org.flywaydb/flyway-database-postgresql@13.13.0?type=jar",
+        "pkg:maven/org.flywaydb/flyway-core@13.14.0?type=jar",
+        "pkg:maven/org.flywaydb/flyway-database-postgresql@13.14.0?type=jar",
         "pkg:maven/org.mapstruct/mapstruct@1.6.3?type=jar",
         "pkg:maven/org.postgresql/postgresql@42.7.14?type=jar",
-        "pkg:maven/org.semver4j/semver4j@6.1.0?type=jar",
-        "pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.1?type=jar",
+        "pkg:maven/org.semver4j/semver4j@6.2.0?type=jar",
+        "pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.3.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-devtools@4.2.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-http-client@4.2.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-starter-actuator@4.2.0?type=jar",
@@ -12374,25 +12374,25 @@
         "pkg:maven/org.springframework.boot/spring-boot-starter-security@4.2.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-starter-validation@4.2.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-starter-web@4.2.0?type=jar",
-        "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar"
+        "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.1?type=jar"
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.29.1?project_path=%3Alogging-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/logging-support@1.30.0?project_path=%3Alogging-support",
       "dependsOn" : [
         "pkg:maven/ch.qos.logback/logback-classic@1.6.6?type=jar",
         "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
-        "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar"
+        "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar"
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.29.1?project_path=%3Atechnical-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/technical-support@1.30.0?project_path=%3Atechnical-support",
       "dependsOn" : [
         "pkg:maven/io.micrometer/micrometer-observation@1.18.0?type=jar"
       ]
     },
     {
-      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.29.1?project_path=%3Atls-support",
+      "ref" : "pkg:maven/de.greluc.krt.profit.basetool/tls-support@1.30.0?project_path=%3Atls-support",
       "dependsOn" : [ ]
     },
     {
@@ -12695,8 +12695,8 @@
         "pkg:maven/jakarta.validation/jakarta.validation-api@3.1.1?type=jar",
         "pkg:maven/jakarta.xml.bind/jakarta.xml.bind-api@4.0.5?type=jar",
         "pkg:maven/org.slf4j/slf4j-api@2.0.20?type=jar",
-        "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar",
-        "pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.0?type=jar"
+        "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar",
+        "pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.1?type=jar"
       ]
     },
     {
@@ -12748,7 +12748,7 @@
     {
       "ref" : "pkg:maven/net.logstash.logback/logstash-logback-encoder@9.0?type=jar",
       "dependsOn" : [
-        "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar"
+        "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar"
       ]
     },
     {
@@ -12803,20 +12803,20 @@
       ]
     },
     {
-      "ref" : "pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar",
+      "ref" : "pkg:maven/org.flywaydb/flyway-core@13.14.0?type=jar",
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.13.0?type=jar",
+      "ref" : "pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.14.0?type=jar",
       "dependsOn" : [
-        "pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar"
+        "pkg:maven/org.flywaydb/flyway-core@13.14.0?type=jar"
       ]
     },
     {
-      "ref" : "pkg:maven/org.flywaydb/flyway-database-postgresql@13.13.0?type=jar",
+      "ref" : "pkg:maven/org.flywaydb/flyway-database-postgresql@13.14.0?type=jar",
       "dependsOn" : [
-        "pkg:maven/org.flywaydb/flyway-core@13.13.0?type=jar",
-        "pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.13.0?type=jar"
+        "pkg:maven/org.flywaydb/flyway-core@13.14.0?type=jar",
+        "pkg:maven/org.flywaydb/flyway-database-cockroachdb@13.14.0?type=jar"
       ]
     },
     {
@@ -12909,7 +12909,7 @@
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/org.semver4j/semver4j@6.1.0?type=jar",
+      "ref" : "pkg:maven/org.semver4j/semver4j@6.2.0?type=jar",
       "dependsOn" : [
         "pkg:maven/org.jspecify/jspecify@1.0.1?type=jar"
       ]
@@ -12929,7 +12929,7 @@
       "dependsOn" : [ ]
     },
     {
-      "ref" : "pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.1?type=jar",
+      "ref" : "pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.3.0?type=jar",
       "dependsOn" : [
         "pkg:maven/io.swagger.core.v3/swagger-core@3.0.0?type=jar",
         "pkg:maven/org.apache.commons/commons-lang3@3.21.0?type=jar",
@@ -12937,13 +12937,13 @@
         "pkg:maven/org.springframework.boot/spring-boot-jackson@4.2.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-starter@4.2.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-validation@4.2.0?type=jar",
-        "pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.0?type=jar"
+        "pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.1?type=jar"
       ]
     },
     {
-      "ref" : "pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.2.1?type=jar",
+      "ref" : "pkg:maven/org.springdoc/springdoc-openapi-starter-webmvc-api@3.3.0?type=jar",
       "dependsOn" : [
-        "pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.2.1?type=jar",
+        "pkg:maven/org.springdoc/springdoc-openapi-starter-common@3.3.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-web-server@4.2.0?type=jar",
         "pkg:maven/org.springframework.boot/spring-boot-webmvc@4.2.0?type=jar"
       ]
@@ -13041,7 +13041,7 @@
       "ref" : "pkg:maven/org.springframework.boot/spring-boot-jackson@4.2.0?type=jar",
       "dependsOn" : [
         "pkg:maven/org.springframework.boot/spring-boot@4.2.0?type=jar",
-        "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar"
+        "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar"
       ]
     },
     {
@@ -13566,38 +13566,38 @@
       ]
     },
     {
-      "ref" : "pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar",
+      "ref" : "pkg:maven/tools.jackson.core/jackson-core@3.3.1?type=jar",
       "dependsOn" : [
-        "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom"
+        "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom"
       ]
     },
     {
-      "ref" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar",
+      "ref" : "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar",
       "dependsOn" : [
         "pkg:maven/com.fasterxml.jackson.core/jackson-annotations@2.23?type=jar",
-        "pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar",
-        "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom"
+        "pkg:maven/tools.jackson.core/jackson-core@3.3.1?type=jar",
+        "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom"
       ]
     },
     {
-      "ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.0?type=jar",
+      "ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-cbor@3.3.1?type=jar",
       "dependsOn" : [
-        "pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar",
-        "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar",
-        "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom"
+        "pkg:maven/tools.jackson.core/jackson-core@3.3.1?type=jar",
+        "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar",
+        "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom"
       ]
     },
     {
-      "ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.0?type=jar",
+      "ref" : "pkg:maven/tools.jackson.dataformat/jackson-dataformat-yaml@3.3.1?type=jar",
       "dependsOn" : [
         "pkg:maven/org.snakeyaml/snakeyaml-engine@3.0.1?type=jar",
-        "pkg:maven/tools.jackson.core/jackson-core@3.3.0?type=jar",
-        "pkg:maven/tools.jackson.core/jackson-databind@3.3.0?type=jar",
-        "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom"
+        "pkg:maven/tools.jackson.core/jackson-core@3.3.1?type=jar",
+        "pkg:maven/tools.jackson.core/jackson-databind@3.3.1?type=jar",
+        "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom"
       ]
     },
     {
-      "ref" : "pkg:maven/tools.jackson/jackson-bom@3.3.0?type=pom",
+      "ref" : "pkg:maven/tools.jackson/jackson-bom@3.3.1?type=pom",
       "dependsOn" : [ ]
     }
   ]

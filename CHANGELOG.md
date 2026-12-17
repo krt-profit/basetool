@@ -2,6 +2,267 @@
 
 ## [Unreleased]
 
+## [v1.30.0](https://github.com/krt-profit/basetool/releases/tag/v1.30.0) - 2026-12-17
+
+### Added
+
+- **P4K-Import.** Der Import liest den reduzierten Basetool-Katalog von p4kx 0.5.1
+  (`p4kx catalog basetool`). Dazu kommen die
+  ATLS-Exosuits als eigene Fahrzeugart, die Artikel der Shops, die Schiffe der Lackierungen und die
+  Untertypen der Fahrzeug-Ports.
+
+- **Monitoring: Frühwarnung für die Datenbank.** `PostgresTableSeqScanHeavy` meldet eine Tabelle über
+  2000 Zeilen, die eine Stunde lang mit mehr als 1000 Zeilen/s sequenziell gelesen wird (ein fehlender
+  Index), `PostgresDatabaseOutgrowsSharedBuffers` eine Anwendungsdatenbank über 80 % von
+  `shared_buffers`. Das PostgreSQL-Dashboard zeigt beides.
+
+- **P4K-Import, Sternenkarte.** Der Import übernimmt aus dem reduzierten Katalog, welche Orte das
+  Spiel als Spieler-Lager registriert (mit den Flags „für Spieler sichtbar", „gesetzlich" und
+  „Beschlagnahme" sowie dem Ort, dessen Lager ein anderer mitnutzt). Die Objektliste unter
+  „Sternenkarte" zeigt das in der neuen Spalte „P4K: Lager"; Lagerorte legt der Import weiterhin
+  nicht an.
+
+- **Lager und Materialbörse: Türme auf editierbaren Ports.** Ein Turm oder Utility-Turm ist jetzt
+  auch buchbar, wenn ein angebotener Schiffstyp ihn in seiner Standardausstattung auf einem
+  editierbaren Port trägt, etwa der VariPuck S1. Fest verbaute Türme wie die Kamera-Türme der Idris
+  bleiben draußen. Der P4K-Import speichert dafür die Standard-Halterungen je Fahrzeug
+  (`game_item_default_mount`, ab p4kx 0.5.1).
+
+- **P4K-Import.** Zu jedem Wert von Items, ihren Blueprint-Basiswerten, Herstellern, Schiffstypen,
+  den Ports ihrer Standard-Loadouts, Sternenkarten-Objekten, Shops und ihren Sortimenten,
+  Lackierungen, Standard-Halterungen, Schiffsvarianten, Rohstoffen, Ressourcengruppen,
+  Bauplan-Kategorien und Bauplänen mit ihren Rezepten speichert der Import, ob er nur aus
+  unverschlüsselten Spieldateien stammt. Überschreibt eine andere Quelle den Wert, verliert er
+  diese Herkunft, bis der nächste Import ihn wieder bestätigt.
+
+- **Schiffskatalog.** Der P4K-Import liest den gepflegten Pledge-Datensatz von p4kx 0.5.1: Schiffe, die RSI verkauft, die aber noch nicht flugbereit sind, werden als Konzeptschiffe markiert und zeigen ihren Stand („Im Konzept" / „In Produktion"); fehlt ein solches Schiff im Katalog, legt der Import es auf Wunsch an. Unklare Fälle landen in der Prüfliste, und ein Lauf, der zu viele Markierungen auf einmal ändern würde, wartet auf die Bestätigung des Admins.
+
+- **Schiffskatalog.** Schiffstypen tragen ihre RSI-Identität (RSI-Schiffs-ID, Shop-Slug und Shopname). Darüber finden der UEX-Abgleich, die Vorschläge der Loaner-Matrix und der Exchange (`rsiName`) ein Schiff auch dann, wenn sein Name abweicht.
+
+- **Blueprints.** Das Rezept einer Waffe zeigt Schaden und Feuerrate je Feuermodus und Munition bei
+  der gewählten Qualität, bei Schrotflinten je Projektil und je Schuss. Die Werte stammen aus dem
+  P4K-Katalog; eine Waffe ohne solche Werte zeigt weiter den einen Grundwert.
+
+- **Sternenkarte (Admin): Lagerort-Vorschläge.** `/admin/starmap` listet die sichtbaren Objekte, auf
+  denen das Spiel ein Spielerlager registriert und die noch keinen Lagerort haben. Ein Admin legt den
+  Lagerort über den bestehenden Dialog an oder verwirft den Vorschlag endgültig (auditiert); der
+  Import selbst legt weiter keine Lagerorte an.
+
+- **P4K-Import (Admin): Prüffall für Lagerorte ohne Spielerlager.** Bietet das Spiel an einem
+  Lagerort – direkt am Sternenkarten-Objekt oder über Stadt bzw. Station – kein nutzbares
+  Spielerlager mehr an, öffnet der Import einen Prüffall. Der Admin behält den Lagerort oder blendet
+  ihn in den Auswahllisten aus (auditiert); der Import selbst löscht oder versteckt keine Lagerorte.
+
+- **P4K-Import: Ruf der Fraktionen.** Der Import übernimmt die Rufstufen, Rufbereiche, Rufkontexte
+  und den Fraktionsruf des Spiels mit Verbündeten, Feinden, den Schwellen für Feindschaft und
+  Bündnis und den Rufbereichen, die freigegebene Aufträge einer Fraktion vergeben; Bericht und
+  Ergebnis der Importseite zählen die vier neuen Arten (REQ-P4K-089).
+
+- **Rolle „Catalogue Curator“.** Admins können die neue Rolle auf der Mitgliederseite vergeben. Sie
+  öffnet die Katalogpflege ohne den übrigen Adminbereich: P4K-Prüffälle und Laufberichte,
+  Sternenkarte, Shops, Items, Materialien, Orte und die Sichtbarkeit in den Schiffsdaten. Der
+  P4K-Import selbst und das Löschen eines Materials bleiben Admins vorbehalten.
+
+- **P4K-Import: Fraktionen und Rufbelohnungen.** Der Import übernimmt die Fraktionen des Spiels
+  (Art, Haltung gegenüber Fremden, Festnahme- und Polizeirechte, Verbündete, Feinde, Eigenbeschuss
+  und zugehöriger Fraktionsruf) und die Belohnungslisten der Rufstufen; Bericht und Ergebnis der
+  Importseite zählen die zwei neuen Arten (REQ-P4K-090).
+
+- **P4K-Import.** Ein falscher Wert der Spieldaten lässt sich als Korrektur hinterlegen, die jeder
+  Import anwendet, bis sie aufgehoben wird; der Änderungsbericht zeigt sie als „Korrigiert“.
+  Behebt CIG den Wert, ändert sich der Rohwert oder trifft die Korrektur nichts mehr, öffnet der
+  Lauf einen Prüffall, den die Katalogpflege behält oder mit „Korrektur aufheben“ schließt.
+
+- **Ruf der Mitglieder: Backend.** Mitglieder speichern je Fraktion und Rufbereich eine Rufstufe aus
+  den Ranglisten des P4K-Katalogs, Admins pflegen die eines Mitglieds; jede Änderung landet im neuen
+  Audit-Bereich „Ruf“, im Datenexport und im Kontozusammenführen (REQ-REP-001…005).
+
+- **Seite „Mein Ruf“.** Unter „Persönlich“ halten Mitglieder ihre Rufstufe je Fraktion und Bereich
+  fest; eine Auswahl speichert sofort, Suche und Filter „Erfasst · Offen“ grenzen die Liste ein, und
+  offene Seiten folgen live. Admins pflegen den Ruf eines Mitglieds im neuen Mitglieder-Tab „Ruf“
+  (REQ-REP-006).
+
+- **P4K-Import.** Vor jedem APPLY liest das Backend die scmdb-Liste bekannter Fehler der
+  Spieldaten für den importierten Build und übernimmt ihre Einträge als Korrekturen mit Quelle
+  scmdb; eine eigene Korrektur der Katalogpflege hat Vorrang. Die Importseite zeigt die geltende
+  Liste, liest sie auf Knopfdruck neu und erlaubt, einzelne scmdb-Korrekturen mit Begründung zu
+  deaktivieren und wieder zu aktivieren.
+
+- **Ruf der Org-Einheit.** Die Seite „Ruf“ hat neben „Mein Ruf“ den Tab „Org-Einheit“: je Fraktion,
+  Bereich und Rufstufe, wie viele Mitglieder der Einheit sie halten und wer, filterbar nach Fraktion,
+  Bereich und Mindeststufe. Der Tab folgt jeder Änderung live (REQ-REP-007).
+
+- **Ruf freigeben.** Im Profil kann jedes Mitglied seinen Ruf dem ganzen Kartell zeigen
+  (standardmäßig aus). Dann erscheint es im Tab „Org-Einheit“ jeder Einheit, außerhalb der eigenen
+  Einheiten mit dem Hinweis „kein Einheitsmitglied“; wer die Seite öffnen darf, ändert sich nicht
+  (REQ-REP-008).
+
+- **Ruf beim Patchwechsel zurücksetzen.** Der Patchwechsel hat die Option „Fraktionsruf zurücksetzen“ (beim Full Wipe vorbelegt): Sie löscht alle Rufstufen, die vor der Live-Zeit gespeichert wurden, wie das Spiel den Ruf zurücksetzt. „Mein Ruf“ und der Tab „Org-Einheit“ aktualisieren sich sofort (REQ-PATCH-019).
+
+- **Blueprints.** Strahlwaffen wie Bergbaulaser und Energie-SMGs zeigen im Rezept ihren Schaden je
+  Sekunde bei der gewählten Qualität („Schaden je Sekunde"), statt „kein Wert im Katalog". Der
+  P4K-Import übernimmt den Wert aus dem reduzierten Katalog von p4kx.
+
+- **Lager.** Beim Einbuchen nimmt eine Buchung bis zu 50 Einträge auf: „Weiteren Eintrag
+  hinzufügen“ ergänzt Material, Qualität, Menge und Lagerort, alle übrigen Angaben gelten für jeden
+  Eintrag. Die Buchung gelingt ganz oder gar nicht; ein abgelehnter Eintrag wird benannt, und
+  Aufträge und Einsätze werden bei mehreren Einträgen danach im Lager zugeordnet.
+
+- **Blueprints.** Strahlwaffen wie Bergbaulaser zeigen im Rezept neben dem Schaden je Sekunde ihre
+  Reichweite („Voller Schaden bis 60 m", „Kein Schaden ab 180 m"). Der P4K-Import übernimmt die
+  Werte aus dem reduzierten Katalog ab p4kx 0.5.3.
+
+- **Treibstoff aus den Spieldateien.** Der Hangar zeigt je Schiff, wie viel Wasserstoff und
+  Quantum-Treibstoff seine Standard-Tanks fassen (in SCU, ohne externe Tanks); die Artikelseite im
+  Lager zeigt das Tankvolumen eines Tanks. Die Werte kommen aus dem P4K-Import (p4kx 0.5.3);
+  die wenigen, uneinheitlichen UEX-Werte entfallen.
+
+- **Ports ab Werk auf der Artikelseite.** Das Lager zeigt bei einem Teil seine Ports aus den
+  Spieldateien: Größen, Typen, fest verbaute Plätze und was ab Werk eingebaut ist (etwa die Aufsätze
+  einer Waffe oder die Geschütze eines Turms). Sie ersetzen dort die Port-Angaben aus dem SC Wiki;
+  bis p4kx die Port-Texte liefert, erscheinen viele Ports unter ihrem technischen Namen.
+
+- **Hangar: Containergrößen.** Ein Schiffstyp zeigt neben dem Treibstoff, welche Frachtcontainer
+  seine Cargo-Grids aufnehmen, z. B. „Container: 1–32 SCU“. Die Größen leitet der P4K-Import aus
+  den Grids und den Containermaßen der Spieldateien ab (ab p4kx 0.5.3).
+
+- **Blaupausen-Rezept: Werkzeugstrahlen.** Die Feuermodus-Liste nennt Bergungs-/Reparatur-, Heil-,
+  Sammel- und Traktorstrahlen als eigene Modus-Arten statt „Sonstiger“ und zeigt ihre Werte aus den
+  Spieldateien: Reparaturraten, Materialeffizienz, Dosis und Sammelrate.
+
+- **Blaupausen-Rezept: Bergbaulaser.** Das Rezept eines Bergbaulasers zeigt unter seinen
+  Feuermodi eine Zeile „Laser“ mit den Werten aus den Spieldateien: Mindestleistung, Instabilität,
+  Ladefenster und -rate, Widerstand, Splitterschaden, Clusterfaktor und inertes Material. Der
+  P4K-Import liest sie ab p4kx 0.5.3.
+
+### Changed
+
+- **P4K-Import.** Einen reduzierten Katalog, den p4kx ohne Archivschlüssel oder mit ungelesenen
+  verschlüsselten Einträgen exportiert hat, lehnt der Upload ab (Grund `incomplete_export`, mit
+  Alert); einen reduzierten Katalog älter als p4kx 0.5.1 ebenso (Grund `schema_version`). Den
+  Waffenschaden einer Waffe, deren Munition über ein anderes Magazin kommt (etwa beim Multitool),
+  liefert der Katalog nicht; dieser Wert bleibt wie gespeichert.
+
+- **P4K-Import.** Das Limit für den im Speicher gehaltenen Teil eines Katalogs liegt bei
+  256.000.000 Byte (`krt.p4k-import.held-limit-bytes`).
+
+- **P4K-Import.** Ein APPLY schreibt den Standard-Loadout eines Schiffstyps nur noch neu, wenn er
+  sich geändert hat; unveränderte Port-Bäume bleiben stehen, der Import läuft dadurch deutlich
+  schneller.
+
+- **Aufträge.** Die Auftragsauswahl im Lager und die Bedarfsübersichten der Aufträge laden schneller:
+  Gegenstände, Blaupausen und Materialien werden nicht mehr für jede Bedarfszeile neu gelesen, sondern
+  nur einmal pro Eintrag.
+
+- **P4K-Import.** Der Upload nimmt nur noch reduzierte Kataloge von p4kx 0.5.2 oder neuer an;
+  ältere lehnt er ab (Grund `schema_version`).
+
+- **P4K-Import.** Multitools und Salvage-Reparaturwerkzeuge bekommen ihren Waffenschaden jetzt aus
+  der Munition ihres angesetzten Magazins. Feuermodi „Salve" zeigen Schaden und Feuerrate innerhalb
+  der Salve, Feuermodi „Aufgeladen" den Schaden bei voller Ladung, ohne Feuerrate.
+
+- **Abhängigkeiten.** Flyway 13.14, springdoc 3.3, Jackson 2.23.1/3.3.1, Gradle 9.9.4 und
+  Node.js 26.15 sowie aktuelle Images für Prometheus 3.17, redis_exporter 1.100, lego 5.10.2,
+  PostgreSQL 18 und Redis 8. Keine Änderung an Oberfläche oder Konfiguration.
+
+- **Betrieb.** Der UEX-Item-Sync warnt nicht mehr täglich über UUIDs, die UEX bekanntermaßen falsch
+  liefert (kopierte UUIDs von Item-Varianten, vom P4K bestätigte Zeilen). Nur eine unerklärte
+  Abweichung erscheint als „Widersprüchliche Quelldaten“ im UEX-Sync-Bericht und als eine WARN pro
+  Lauf.
+
+### Removed
+
+- **P4K-Import.** Der Import liest nur noch den reduzierten Basetool-Katalog von p4kx 0.5.1 oder
+  neuer. Einen Katalog im bisherigen Format (Version 2, p4kx 0.4) lehnt der Upload mit dem Grund
+  `schema_version` ab.
+
+### Fixed
+
+- **Kartellbank.** Eine stornierte Buchung trägt im Buchungsverlauf beider Kontoansichten den Chip
+  „Storniert" und bietet kein „Stornieren" mehr an, das nur mit einem Konflikt geendet hätte.
+
+- **Kartellbank.** Die Halter-Buchungen tragen bei einer stornierten Buchung ebenfalls den Chip
+  „Storniert", und Kontoauszug und Drei-Monats-Bericht weisen sie als „(storniert)" aus, wenn das
+  Storno im gewählten Zeitraum liegt.
+
+- **Kartellbank.** Auf einem Tablet passt der Buchungsverlauf eines Kontos in seine Box: „Stornieren"
+  ist ohne seitliches Scrollen erreichbar, und die Gegenpartei bekommt mehr Platz.
+
+- **P4K-Import.** Ein Item oder Schiff mit einer Schwester-Herstellerangabe (etwa „GRIN_Weapons“
+  für Greycat Industrial) bekommt seinen Hersteller schon beim ersten Import, und ein vorhandener
+  Hersteller wird nicht mehr an die Schwesterangabe statt an seine Marke gebunden. Ein zweiter
+  Import desselben Katalogs meldet keine Änderung mehr.
+
+- **P4K-Import.** Die Vorschau meldet dieselben Zeilen wie der Import danach: Eine
+  Schwester-Herstellerangabe, eine Schiffsedition oder eine Item-Kopie, deren Basis im selben Lauf
+  einen Eintrag ohne P4K-GUID übernimmt, erscheint auch in der Vorschau als abgedeckt statt als
+  GUID-Konflikt.
+
+- **P4K-Import.** Legt ein Import einen neuen Hersteller an, zeigt auch die Vorschau, dass vorhandene
+  Items und Schiffe dieses Herstellers ihn bekommen; bisher fehlte diese Herstelleränderung nur in
+  der Vorschau.
+
+- **P4K-Import.** Die Vorschau meldet dieselben Zeilen wie der Import danach, wenn ein Eintrag im
+  selben Lauf einen neuen Namen oder Klassennamen bekommt: Spätere Datensätze finden ihn unter dem
+  neuen Namen, und der alte Name ist frei – statt eines falschen „Hinzugefügt“ oder GUID-Konflikts.
+
+- **P4K-Import.** Die Frachtkapazität eines Schiffs übernimmt der Import nur noch, wenn p4kx sie als
+  vollständig ausweist (`cargo.scuComplete`), nicht schon, wenn kein Frachtgitter unlesbar ist. Bei
+  Fahrzeugen wie Cyclone, Nox, Centurion und Spartan bleibt damit der gespeicherte Wert; eine
+  Abweichung erscheint im Sync-Bericht.
+
+- **P4K-Import.** Ein reduzierter Katalog mit einer einzelnen übergroßen Loadout-Zeile wird beim
+  Upload als `too_large` abgelehnt, statt beim APPLY den Heap des Backends zu erschöpfen. Das
+  Limit pro Zeile liegt bei 16.000.000 Byte (`krt.p4k-import.loadout-row-limit-bytes`); die größte
+  Zeile des reduzierten LIVE-Exports misst 1,7 MB.
+
+- **Tabellen auf dem Smartphone.** Steht in einer gestapelten Tabellenzeile eine leere Zelle, endet
+  die Zeile nicht mehr mit einem überzähligen Trennpunkt.
+
+- Admin-Audit-Log: Der Ereignistyp-Filter im Bank-Tab zeigt keinen unaufgelösten Schlüssel mehr: Das Ereignis „Gelöschte Konten erneut gelöscht oder aus der Sperrliste entfernt" gehört zum Rollen-Tab und ist nur noch dort filterbar.
+
+- **„Org-Einheit“ folgt Mitgliederwechseln live.** Tritt ein Mitglied einer Org-Einheit bei oder
+  verlässt es sie, aktualisiert sich der Tab „Org-Einheit“ der Ruf-Seite ohne Neuladen
+  (REQ-ORG-033, REQ-REP-007).
+
+- **Discord-Anmeldung.** Eine abgelehnte Discord-Anmeldung zeigt wieder den Grund (kein Mitglied des
+  Discord-Servers bzw. ohne Rolle „KRT-Mitglied“, oder schon ein Konto vorhanden) statt „Die Aktion
+  ist nicht mehr gültig.“; die Seite lässt sich jederzeit neu laden. Neue Blackbox-Probe und Alarm
+  `KeycloakLoginNoticeBroken` überwachen sie.
+
+- **Einsätze.** Ein Feld, das per Tastatur oder Scrollen ins Bild kommt, liegt nicht mehr unter dem
+  angehefteten Kopf oder der Speicherleiste. Auch „Wiederherstellen" eines Entwurfs ist nach dem
+  Neuladen wieder sicher klickbar.
+
+- **Alle Seiten.** Ein Feld oder Abschnitt, der per Tastatur, Sprunglink oder Scrollen ins Bild
+  kommt, liegt nicht mehr unter der Kopfleiste, der Fußleiste oder der Tab-Leiste am Handy.
+
+- **Formulare mit Speichern-Leiste.** Ein Feld, das per Tastatur oder Scrollen ins Bild kommt, liegt
+  nicht mehr unter der angehefteten Speichern-Leiste.
+
+- **Lager: Zuordnen-Popup und Auswahllisten.** Ein Popup oder eine Auswahlliste, die dicht am
+  Footer aufgeht, öffnet sich jetzt darüber, statt unter dem Footer zu liegen.
+
+- **Einsatz: Crew-Board ziehen.** Hält man einen Teilnehmer direkt unter dem angehefteten Einsatzkopf
+  oder den Tabs, scrollt die Seite nach oben, nicht erst über der Kopfzeile. Wer ihn über Kopfzeile,
+  Einsatzkopf oder Tabs loslässt, bricht den Zug ab, statt ihn aus seiner Einheit zu nehmen.
+
+- **P4K-Import.** Das Salvage-Repair-Multitool bekommt seinen Schaden aus den Spieldateien statt
+  den gespeicherten Wert zu behalten: Eine Waffe, die das angesteckte Magazin verschießt, nimmt die
+  Munition des Aufsatzes, den p4kx 0.5.3 ihrem Primärmagazin zuordnet.
+
+- **Monitoring / Edge-Dashboard.** Die Panels zum Post-Quantum-Anteil und zu den
+  Key-Exchange-Gruppen zeigen wieder Daten, und der Alarm `EdgePostQuantumKeyExchangeAbsent` kann
+  wieder auslösen: Alloy schneidet den Zeilenumbruch ab, den das Journal an jede Container-Zeile
+  hängt. Das Panel „Edge error-line rate" zählt nur noch Zeilen aus dem Fehler-Log der Edge statt
+  aller Edge-Zeilen.
+
+### Security
+
+- **Edge.** Der Webserver läuft auf nginx 1.31.11. Die Version schließt sechs Sicherheitslücken,
+  darunter einen Absturz bei TLS-1.3-Keepalive-Verbindungen und einen Use-after-free bei HTTP/3.
+  Keine Änderung an Oberfläche oder Konfiguration.
+
 ## [v1.29.1](https://github.com/krt-profit/basetool/releases/tag/v1.29.1) - 2026-12-10
 
 ### Changed
