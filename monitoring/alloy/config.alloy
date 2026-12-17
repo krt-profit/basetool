@@ -328,6 +328,13 @@ loki.process "container_mask" {
 		drop_counter_reason = "reject_old_samples_guard"
 	}
 
+	// Podman's journald driver keeps each line's terminating newline in MESSAGE, and RE2's `$` matches
+	// only at the very end of the text: without this stage no LogQL `$` anchor matches a container line.
+	stage.replace {
+		expression = "(\\n)$"
+		replace    = ""
+	}
+
 	stage.match {
 		selector = "{app=\"mon-grafana\"}"
 

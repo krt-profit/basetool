@@ -916,6 +916,17 @@ rule — no blanket "everything is masked" claim:
   must fire on and lines they must stay silent on, so a reworded log message fails the check instead
   of silencing the alert.
 
+**Container lines reach Loki without the journal's line end.** Podman's journald driver keeps each
+line's terminating newline in `MESSAGE`, and `loki.source.journal` ships `MESSAGE` as it is. LogQL
+compiles its regular expressions with RE2, whose `$` matches only at the very end of the text, so
+without help a filter anchored on a line's last field — the edge's key-exchange group (REQ-OBS-012)
+— matches no container line, and its panels read "No data" and its alert can never fire. The first
+stage of `loki.process.container_mask` therefore cuts that one newline; a newline inside a
+multi-line entry stays. `scripts/check-monitoring-configs.sh` pushes journald-shaped lines through
+that pipeline in the digest-pinned Alloy image and fails unless they come out without it, and
+`scripts/check-loki-rule-signatures.py` reads `$` as RE2 does, so a recorded line with the newline
+would not pass for one without.
+
 **Every shipper-side mask captures the secret and nothing else, and captures all of it.** Two
 rules, because the masks broke both ways:
 
@@ -1348,7 +1359,9 @@ abuse detection:
   (`$ssl_curve`: `X25519MLKEM768`, `X25519`, `prime256v1`, or `-` without TLS). It names no
   person and feeds the post-quantum share and alert of REQ-OBS-012, which anchor on it, so it stays
   last; `check-edge-nginx.sh` asserts on a running edge that an HTTP/2 and an HTTP/3 line end with
-  the group the client forced and a plain-HTTP line with `-`.
+  the group the client forced and a plain-HTTP line with `-`. Because both logs share the stream,
+  the *Edge* dashboard's error-line rate counts the error log alone, by the
+  `YYYY/MM/DD hh:mm:ss [level] pid#tid:` prefix nginx starts each of its lines with.
 
   **The error log is redacted inside the container, before its first durable write** (ADR-0426).
   nginx writes an error line for every refused body, rate-limit refusal, buffered body and upstream
@@ -3406,7 +3419,8 @@ monitoring plane therefore **asserts** that posture continuously from where a cl
   probes: the pinned blackbox exporter offers `X25519MLKEM768` on every request (verified against
   an edge that offers the hybrid group alone), so while the edge offers it, hybrid lines never stop. The
   group is matched at the end of the line, where no client-supplied value can stand, so a user
-  agent naming the group cannot clear the alert. The daily `edge-deny-probe.yml` run offers the
+  agent naming the group cannot clear the alert. That anchor needs the line to reach Loki without
+  the journal's trailing newline (REQ-OBS-007). The daily `edge-deny-probe.yml` run offers the
   hybrid group alone over HTTP/2 and HTTP/3 from a pinned Fedora image (the runner's OpenSSL has no
   ML-KEM) and requires curl's session line to name it.
 - **Keycloak `/admin` allow-list** — asserted **externally** by the daily
@@ -3541,9 +3555,11 @@ off the probe jobs removes only the false page, not any real signal. (2026-07-12
   own ports 8080, 8443 or 8081 accept a connection on the public address.
 - [ ] `EdgePostQuantumKeyExchangeAbsent` fires on classical TLS access lines without a hybrid one
   in 30 minutes and is cleared by an `X25519MLKEM768` line; plain-HTTP lines, error lines and a user
-  agent that names the group do not move it (`check-loki-rule-signatures.py`). The
-  `edge-deny-probe` workflow fails when a public host does not negotiate `X25519MLKEM768` over
-  HTTP/2 or HTTP/3 with a client that offers that group alone.
+  agent that names the group do not move it (`check-loki-rule-signatures.py`, `$` read as RE2
+  does). The edge's access lines reach Loki without the journal's trailing newline, so the alert
+  and the two post-quantum panels of the *Edge* dashboard match them
+  (`check-monitoring-configs.sh`). The `edge-deny-probe` workflow fails when a public host does not
+  negotiate `X25519MLKEM768` over HTTP/2 or HTTP/3 with a client that offers that group alone.
 - [ ] `PublicApiHostResolvesAgain` fires when `api.profit-base.online` carries an address record
   again while the apex still resolves, and stays silent while public DNS itself is failing
   (`public_api_host_resolves_again_test.yml`); `DnsResolutionFailed` does not also fire for it.
@@ -3577,6 +3593,8 @@ reachability jobs; `blackbox-api-absent` / `blackbox-api-absent-aaaa`; the per-`
 `monitoring/loki/rules/fake/basetool-log-alerts.yml` (`EdgePostQuantumKeyExchangeAbsent`) and
 `scripts/check-loki-rule-signatures.py` · `monitoring/grafana/dashboards/08-edge.json` ·
 `scripts/check-edge-nginx.sh` (the group at the end of the access line) ·
+`monitoring/alloy/config.alloy` and `scripts/check-monitoring-configs.sh` (the line without the
+journal's newline) ·
 `.github/workflows/edge-deny-probe.yml`
 
 ### REQ-OBS-013 — Telemetry-sink failures are not application errors
@@ -3984,7 +4002,9 @@ therefore alerts on:
   it fails when the template gains a placeholder the documented render does not set — which the
   host render would fill with an empty string. The same check runs `promtool check config` over
   `prometheus.yml` (following its `rule_files`), `alloy fmt --test` and `alloy validate` (gated on
-  **empty output**, because `validate` exits 0 on failure) over `config.alloy`, and
+  **empty output**, because `validate` exits 0 on failure) over `config.alloy`, a push of
+  journald-shaped lines through its container pipeline that must come out without the journal's
+  trailing newline (REQ-OBS-007), and
   `loki -verify-config` over `loki-config.yml`, each in the digest-pinned image
   `docker-compose.monitoring.yml` names (`scripts/check-monitoring-configs.sh`, audit item
   OPS-CI-01); its self-test breaks each file once and must see the matching check fail.
@@ -4069,7 +4089,8 @@ groups, incl. `MonitoringReconcileDisabled`) · `monitoring/prometheus/alerts/in
 `containerrestartloop_changes_test.yml` and `container_start_time_never_started_test.yml`) ·
 `scripts/check-loki-rules.sh` (every Loki rule file parses and every LogQL expression is valid — a group the ruler skips alerts on nothing) ·
 `scripts/check-monitoring-configs.sh` + `.test.sh` (repo-lint `Container checks`: the Prometheus,
-Alertmanager, Alloy and Loki configuration files, each validated by its own tool in the pinned image) ·
+Alertmanager, Alloy and Loki configuration files, each validated by its own tool in the pinned image,
+and Alloy's container pipeline run on journald-shaped lines) ·
 `monitoring/prometheus/alerts/containers-runtime.yml` (the `basetool:container:*` normalisation and
 the two collector-liveness alerts) · `scripts/cgroup-container-metrics.py` +
 `basetool-container-metrics.timer` and `ansible/roles/basetool_host/tasks/27-observability.yml` (the
