@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.kernel.GameText;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Table;
@@ -28,12 +27,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
-import org.jetbrains.annotations.Nullable;
 
-/**
- * One port of an item's own default loadout, the P4K's port tree of an item root (REQ-P4K-101),
- * with the port's display name in English and German.
- */
+/** One port of an item's own default loadout, the P4K's port tree of an item root (REQ-P4K-101). */
 @Entity
 @Table(name = "game_item_loadout_port")
 @Getter
@@ -45,16 +40,4 @@ public class GameItemLoadoutPort extends LoadoutPortColumns {
   /** The item whose own default the tree describes. */
   @Column(name = "owner_item_id", nullable = false)
   private UUID ownerItemId;
-
-  /** The English display name of {@link #getDisplayNameKey()}, a game text, or {@code null}. */
-  @Nullable
-  @GameText
-  @Column(name = "display_name_en", columnDefinition = "text")
-  private String displayNameEn;
-
-  /** The German display name of {@link #getDisplayNameKey()}, a game text, or {@code null}. */
-  @Nullable
-  @GameText
-  @Column(name = "display_name_de", columnDefinition = "text")
-  private String displayNameDe;
 }

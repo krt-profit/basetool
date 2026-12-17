@@ -30,6 +30,8 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param path the port names from the ship down to this port, joined with {@code /}
  * @param name the port's name in the game files
+ * @param displayName the English display name, a game text, or {@code null}
+ * @param displayNameDe the German display name, a game text, or {@code null}
  * @param minSize the smallest item size it takes, or {@code null}
  * @param maxSize the largest item size it takes, or {@code null}
  * @param types the item types it takes, each {@code Type} or {@code Type.SubType}
@@ -42,6 +44,8 @@ import org.jetbrains.annotations.Unmodifiable;
 public record ShipLoadoutPortDto(
     @NotNull String path,
     @NotNull String name,
+    @Nullable String displayName,
+    @Nullable String displayNameDe,
     @Nullable Integer minSize,
     @Nullable Integer maxSize,
     @NotNull @Unmodifiable List<String> types,
@@ -56,6 +60,8 @@ public record ShipLoadoutPortDto(
    *
    * @param path the port's path from the ship
    * @param name the port's name in the game files
+   * @param displayName the English display name
+   * @param displayNameDe the German display name
    * @param minSize the smallest item size it takes
    * @param maxSize the largest item size it takes
    * @param types the item types it takes

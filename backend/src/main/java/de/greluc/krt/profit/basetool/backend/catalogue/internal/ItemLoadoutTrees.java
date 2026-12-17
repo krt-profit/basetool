@@ -22,8 +22,6 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutPortDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import jakarta.persistence.EntityManager;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -33,17 +31,11 @@ import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
-/**
- * One run's pass over the item loadouts (REQ-P4K-101), stored per item with each port's display
- * name resolved through the catalogue's texts; a resolved name's origin joins the port's.
- */
+/** One run's pass over the item loadouts (REQ-P4K-101), stored per item. */
 final class ItemLoadoutTrees extends LoadoutTrees<GameItemLoadoutPort> {
 
   /** The most owners one sweep delete names. */
   private static final int SWEEP_BATCH = 1000;
-
-  /** The catalogue's texts by key, for the ports' display names. */
-  private final P4kGameTexts texts;
 
   /** The items' ports. */
   private final GameItemLoadoutPortRepository portRepository;
@@ -77,8 +69,8 @@ final class ItemLoadoutTrees extends LoadoutTrees<GameItemLoadoutPort> {
         records,
         context,
         context.isApply() ? storedDigests(digestRepository) : Map.of(),
-        entityManager);
-    this.texts = texts;
+        entityManager,
+        texts);
     this.portRepository = portRepository;
     this.digestRepository = digestRepository;
   }
@@ -108,24 +100,8 @@ final class ItemLoadoutTrees extends LoadoutTrees<GameItemLoadoutPort> {
   }
 
   @Override
-  void describe(@NotNull GameItemLoadoutPort port, @NotNull P4kLoadoutPortDto dto) {
-    P4kLocalisedText name = texts.byKey(port.getDisplayNameKey());
-    if (name == null) {
-      return;
-    }
-    port.setDisplayNameEn(P4kLocalisedText.enOf(name));
-    port.setDisplayNameDe(P4kLocalisedText.deOf(name));
-    port.setP4kValueOrigin(dto.origin().and(name.origin()));
-  }
-
-  @Override
   void counted(int ports) {
     context().getReport().itemLoadoutWritten(ports);
-  }
-
-  @Override
-  byte @NotNull [] digest(@NotNull List<GameItemLoadoutPort> ports) {
-    return LoadoutTreeDigest.ofItemTree(ports);
   }
 
   @NotNull

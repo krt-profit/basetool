@@ -2809,8 +2809,8 @@ A column is classified by its content, not its source, and has exactly one class
   and `description_de`, `Material.description`, and on every column filled from a catalogue field
   that holds a game text, an id of the table `texts.gameTexts` the contract marks `"x-gameText":
   true` (`displayType` should it be persisted, the starmap object's `name` and `name_de`), and on
-  every column filled from a text the catalogue names by key (an item loadout port's
-  `display_name_en` and `display_name_de`, REQ-P4K-101).
+  every column filled from a text the catalogue names by key (a ship or item loadout port's
+  `display_name_en` and `display_name_de`, REQ-P4K-040, REQ-P4K-101).
 - A catalogue description column that no game-data source fills, only an admin in the Basetool,
   holds no game text and stays unmarked: `Location.description`, `StarSystem.description`,
   `FrequencyType.description`, `RefiningMethod.description` and `JobType.description`. Should a
@@ -3340,7 +3340,10 @@ The P4K is the only source. The `loadouts` kind is stored as a port tree per `sh
 (`entityKind = ship`): port `name`, `minSize`, `maxSize`, `types`, `flags`, `portTags` and
 `requiredTags` (REQ-P4K-102), the default item (`itemGuid`, a nullable reference to `game_item`), `source`, and nested ports through a
 parent reference. Item loadouts (`entityKind = item`) are stored per item (REQ-P4K-101). A ship
-port keeps `displayNameKey` as a key only. APPLY stores the tree of every ship the `loadouts` kind
+port keeps `displayNameKey` and stores its display name in `display_name_en` and `display_name_de`
+(`V513`), resolved as an item port's (REQ-P4K-101): p4kx 0.5.3 publishes the text of every
+loadout port's key in `texts.gameTexts` (p4kx#1221), English and German each where the game has
+them. APPLY stores the tree of every ship the `loadouts` kind
 lists; a `partial` kind leaves the trees of unlisted ships as they are, a `complete` kind also
 removes the trees of ships it no longer lists. APPLY rewrites a tree only when it changed: `ship_type_loadout_digest` (`V485`) keeps
 the kernel's canonical digest (`CanonicalDigest`, ADR-0447) of every stored value of the tree's
@@ -3371,9 +3374,11 @@ because it is most of the file. An item merge moves the default item of a port o
 - [x] An unchanged APPLY rewrites no tree; a changed port rewrites only its ship's tree, and a
   missing digest rewrites the tree.
 - [x] The digest covers every stored value of a port and its place in the tree, not the row ids.
+- [x] A ship port stores the display names of its key with their origin; a changed text rewrites
+  the tree.
 
 **Enforced by:** `P4kLoadoutImportTest`, `LoadoutTreeDigestTest`, `CanonicalDigestTest` ·
-**Related:** ADR-0447 · **Issues:** #3027, #3045
+**Related:** ADR-0447, ADR-0457 · **Issues:** #3027, #3045, #2822
 
 ### REQ-P4K-041 — a paint is an item, and its ships are a link table
 
@@ -4011,7 +4016,7 @@ without a text stores no name. An item the import cannot match stores no tree, a
 keeps its first tree.
 
 An APPLY rewrites an item's tree only when it changed: `game_item_loadout_digest` keeps the digest
-of REQ-P4K-040 over the same values plus the display names, so a changed text rewrites the tree.
+of REQ-P4K-040, which covers the display names, so a changed text rewrites the tree.
 An APPLY removes the trees and digests of items it no longer lists only while the catalogue lists
 every loadout (completeness key `itemLoadouts`, the `loadouts` dataset with selection `all`); the
 selection `shipAndVehicleRoots` leaves the item trees as they are, and a run that lists no item
@@ -4137,11 +4142,11 @@ Two member reads (`ADMIN`, `LOGISTICIAN`, `KRT_MEMBER`) serve the hangar loadout
 
 - `GET /api/v1/ship-types/{id}/loadout` returns the vehicle's tags (`itemPortTags`,
   `requiredItemTags`, `null` while the catalogue has not stated them) and the ship type's shown
-  ports in game order (as on
-  the item page, REQ-P4K-101: a port flagged `invisible` or taking no item type is left out with its
-  nested ports), each with its `path`, name, sizes, types, fixed flag, `portTags`, `requiredTags`,
-  factory occupant and nested ports. A port's `path` is the port names from the ship down, joined
-  with `/`; it names the port in the second read and in a stored loadout.
+  ports in game order (as on the item page, REQ-P4K-101: a port flagged `invisible` or taking no
+  item type is left out with its nested ports), each with its `path`, name, display names
+  (`displayName`, `displayNameDe`), sizes, types, fixed flag, `portTags`, `requiredTags`, factory
+  occupant and nested ports. A port's `path` is the port names from the ship down, joined with `/`;
+  it names the port in the second read and in a stored loadout.
 - `GET /api/v1/ship-types/{id}/loadout/fitting-items?path=…` finds the port by path, ignoring case
   and including hidden ports, and judges every catalogue item a new reference may take whose type
   the port names, plus the port's factory occupant. It lists the items that fit and those the rule

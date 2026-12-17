@@ -93,6 +93,8 @@ public class ShipLoadoutService {
                 new ShipLoadoutPortDto(
                     path,
                     port.getName(),
+                    port.getDisplayNameEn(),
+                    port.getDisplayNameDe(),
                     port.getMinSize(),
                     port.getMaxSize(),
                     port.getTypes(),

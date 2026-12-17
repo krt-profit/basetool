@@ -172,6 +172,40 @@ class P4kLoadoutImportTest {
   }
 
   @Test
+  void aShipPortCarriesTheDisplayNamesOfItsKey_andTheirOriginJoinsThePorts() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    ObjectNode root = P4kTestCatalogues.tree();
+    P4kReducedRecords.gameText(root, "@itemport_slot", "Weapon Slot", null);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+    List<ShipTypeLoadoutPort> ports = ports(titan);
+
+    ShipTypeLoadoutPort nose = port(ports, "hardpoint_weapon_class2_nose", null);
+    assertThat(nose.getDisplayNameEn()).isNull();
+    assertThat(nose.getDisplayNameDe()).isNull();
+    ShipTypeLoadoutPort gun = port(ports, "hardpoint_class_2", nose);
+    assertThat(gun.getDisplayNameEn()).isEqualTo("Weapon Slot");
+    assertThat(gun.getDisplayNameDe()).isNull();
+    assertThat(gun.getP4kValueOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void aChangedDisplayText_rewritesTheShipsTree() {
+    ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    Set<UUID> before = portIds(titan);
+    ObjectNode named = P4kTestCatalogues.tree();
+    P4kReducedRecords.gameText(named, "@itemport_slot", "Weapon Slot", "Waffenplatz");
+
+    runs.apply(P4kTestCatalogues.bytes(named), false);
+
+    List<ShipTypeLoadoutPort> after = ports(titan);
+    assertThat(after).extracting(ShipTypeLoadoutPort::getId).doesNotContainAnyElementsOf(before);
+    ShipTypeLoadoutPort nose = port(after, "hardpoint_weapon_class2_nose", null);
+    assertThat(port(after, "hardpoint_class_2", nose).getDisplayNameDe()).isEqualTo("Waffenplatz");
+  }
+
+  @Test
   void aShipsTreeIsStoredWithNestedPortsAndDefaultItems() {
     ShipType titan = ship("Avenger Titan", "AEGS_Avenger_Titan");
     GameItem gimbal = item(GIMBAL, "Gimbal Mount S4");

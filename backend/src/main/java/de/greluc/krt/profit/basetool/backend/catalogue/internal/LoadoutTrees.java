@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
@@ -46,10 +47,11 @@ import org.jetbrains.annotations.UnmodifiableView;
 
 /**
  * One run's pass over the loadouts of one kind of owner, ships or items (REQ-P4K-040, REQ-P4K-101):
- * builds each owner's port tree with each port's origin (REQ-P4K-085), reports a loadout that was
- * not read in full, and on an APPLY rewrites a tree only when its digest differs from the stored
- * one or none is stored. Trees are written in batches whose rows leave the persistence context once
- * flushed, so the kind never sits in memory as a whole.
+ * builds each owner's port tree with each port's origin (REQ-P4K-085) and display names resolved
+ * through the catalogue's texts, reports a loadout that was not read in full, and on an APPLY
+ * rewrites a tree only when its digest differs from the stored one or none is stored. Trees are
+ * written in batches whose rows leave the persistence context once flushed, so the kind never sits
+ * in memory as a whole.
  *
  * @param <P> the stored port type
  */
@@ -85,6 +87,9 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   /** The persistence context the trees are written through. */
   private final EntityManager entityManager;
 
+  /** The catalogue's texts by key, for the ports' display names. */
+  private final P4kGameTexts texts;
+
   /** The owners whose tree the run stores, whether it rewrote the tree or kept it. */
   private final Set<UUID> stored = new HashSet<>();
 
@@ -107,6 +112,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
    * @param context the run
    * @param storedDigests the stored digests by owner, empty for a preview
    * @param entityManager the persistence context the trees are written through
+   * @param texts the catalogue's texts by key, for the ports' display names
    */
   LoadoutTrees(
       @NotNull P4kKind kind,
@@ -115,7 +121,8 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       @NotNull List<? extends P4kRecord> records,
       @NotNull P4kImportContext context,
       @NotNull Map<UUID, byte[]> storedDigests,
-      @NotNull EntityManager entityManager) {
+      @NotNull EntityManager entityManager,
+      @NotNull P4kGameTexts texts) {
     this.kind = kind;
     this.owners = owners;
     this.items = items;
@@ -123,6 +130,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     this.context = context;
     this.storedDigests = storedDigests;
     this.entityManager = entityManager;
+    this.texts = texts;
   }
 
   /**
@@ -133,14 +141,6 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
    */
   @NotNull
   abstract P newPort(@NotNull UUID ownerId);
-
-  /**
-   * Computes the digest of a tree.
-   *
-   * @param ports the tree's ports in write order
-   * @return the 32-byte digest
-   */
-  abstract byte @NotNull [] digest(@NotNull List<P> ports);
 
   /**
    * Builds the stored digest of an owner's tree.
@@ -167,12 +167,21 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   abstract void deleteTreesExcept(@NotNull Set<UUID> kept);
 
   /**
-   * Adds what a kind stores beyond the shared values to a port built from the catalogue.
+   * Sets a port's display names from the catalogue's text of its key; a resolved name's origin
+   * joins the port's.
    *
-   * @param port the port with its shared values set
+   * @param port the port with its key set
    * @param dto the catalogue port
    */
-  void describe(@NotNull P port, @NotNull P4kLoadoutPortDto dto) {}
+  private void describe(@NotNull P port, @NotNull P4kLoadoutPortDto dto) {
+    P4kLocalisedText name = texts.byKey(port.getDisplayNameKey());
+    if (name == null) {
+      return;
+    }
+    port.setDisplayNameEn(P4kLocalisedText.enOf(name));
+    port.setDisplayNameDe(P4kLocalisedText.deOf(name));
+    port.setP4kValueOrigin(dto.origin().and(name.origin()));
+  }
 
   /**
    * Counts a tree the run stores or would store in the run's report.
@@ -268,7 +277,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
    * @param ports the tree's ports in write order
    */
   private void rewriteIfChanged(@NotNull UUID ownerId, @NotNull List<P> ports) {
-    byte[] digest = digest(ports);
+    byte[] digest = LoadoutTreeDigest.of(ports);
     if (Arrays.equals(digest, storedDigests.get(ownerId))) {
       return;
     }

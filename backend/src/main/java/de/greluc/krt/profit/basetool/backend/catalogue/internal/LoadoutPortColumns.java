@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.kernel.GameText;
 import jakarta.persistence.Column;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -98,6 +99,18 @@ public abstract class LoadoutPortColumns {
   @Nullable
   @Column(name = "display_name_key")
   private String displayNameKey;
+
+  /** The English display name of {@link #getDisplayNameKey()}, a game text, or {@code null}. */
+  @Nullable
+  @GameText
+  @Column(name = "display_name_en", columnDefinition = "text")
+  private String displayNameEn;
+
+  /** The German display name of {@link #getDisplayNameKey()}, a game text, or {@code null}. */
+  @Nullable
+  @GameText
+  @Column(name = "display_name_de", columnDefinition = "text")
+  private String displayNameDe;
 
   /** Where the attachment comes from; {@code null} for a value the import does not know. */
   @Nullable
