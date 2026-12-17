@@ -20,7 +20,7 @@
 /**
  * Regression tests for the blueprint recipe's fire-mode lines (REQ-INV-069, ADR-0449): which stat
  * the entries replace, each line's key, the values per projectile and per discharge at a quality,
- * a beam's damage per second and damage ranges, and an entry without values.
+ * a beam's damage per second and damage ranges, a tool beam's values, and an entry without values.
  */
 
 import assert from 'node:assert/strict';
@@ -108,6 +108,15 @@ const DICT = {
     modeNoValue: 'no value in the catalogue',
     statValueTitle: 'Base value → value at the chosen quality',
     statSourceP4K: 'Source: P4K',
+    modeKindSALVAGE_REPAIR: 'Salvage/repair',
+    modeKindHEALING: 'Healing',
+    modeKindGATHERING: 'Gathering',
+    modeHealthRepairRate: 'Repair rate',
+    modeDamageMapRepairRate: 'Damage-map repair',
+    modeMaterialEfficiency: 'Material efficiency',
+    modeHealingDoseRate: 'Dose',
+    modeDoseUnit: 'mSCU/s',
+    modeCollectionRate: 'Collection rate',
 };
 
 const shotgunPrimary = {
@@ -288,5 +297,52 @@ assert.deepEqual(
     ),
     ['Mode 1 · Beam', 'no value in the catalogue'],
     'the ranges belong to the damage and stay off a line without it',
+);
+const repairBeam = {
+    modeIndex: 0,
+    modeKind: 'SALVAGE_REPAIR',
+    healthRepairRate: 310,
+    damageMapRepairRate: 10,
+    materialEfficiency: 0.8,
+};
+const healingBeam = { modeIndex: 1, modeKind: 'HEALING', healingDoseRate: 8 };
+const gatheringBeam = { modeIndex: 1, modeKind: 'GATHERING', collectionRate: 4 };
+const toolLines = renderWeaponModeLines(
+    [repairBeam, healingBeam, gatheringBeam],
+    ['damage'],
+    DICT,
+    'en',
+    'rpm',
+);
+toolLines.show('damage', 1.2, false);
+assert.deepEqual(
+    toolLines.element.children.map(partsOf),
+    [
+        [
+            'Mode 1 · Salvage/repair',
+            'Repair rate 310',
+            'Damage-map repair 10',
+            'Material efficiency 0.8',
+        ],
+        ['Mode 2 · Healing', 'Dose 8 mSCU/s'],
+        ['Mode 2 · Gathering', 'Collection rate 4'],
+    ],
+    'a tool beam shows its own values, which stay as they are at any quality',
+);
+assert.equal(toolLines.element.children[2].children[1].title, 'Source: P4K');
+assert.equal(toolLines.element.children[2].children[1].className, 'chip chip--data');
+
+const miningWithGathering = renderWeaponModeLines(
+    [{ ...miningBeam, fullDamageRange: null, zeroDamageRange: null }, gatheringBeam],
+    ['damage'],
+    DICT,
+    'de',
+    'rpm',
+);
+miningWithGathering.show('damage', 1.2, false);
+assert.deepEqual(
+    partsOf(miningWithGathering.element.children[1]),
+    ['Mode 2 · Gathering', 'Collection rate 4'],
+    'a gathering beam beside a mining beam shows its collection rate, not „no value"',
 );
 console.log('blueprint-weapon-modes: all assertions passed');

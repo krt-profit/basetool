@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormatException;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import java.util.List;
+import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,10 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** The action graph of a weapon: its fire modes and its tractor beam (REQ-P4K-030, REQ-P4K-082). */
+/**
+ * The action graph of a weapon: its fire modes, their tool values and its tractor beam
+ * (REQ-P4K-030, REQ-P4K-082).
+ */
 class P4kReducedWeaponActionsTest {
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
@@ -122,7 +126,53 @@ class P4kReducedWeaponActionsTest {
             WeaponFireModeKind.PARALLEL,
             WeaponFireModeKind.CHARGED,
             WeaponFireModeKind.CONDITIONAL,
-            WeaponFireModeKind.OTHER);
+            WeaponFireModeKind.TRACTOR);
+  }
+
+  @Test
+  void aToolBeamSlot_takesTheKindOfItsBeam_andItsValues() {
+    P4kReducedWeaponActions.Read read =
+        P4kReducedWeaponActions.read(
+            row(
+                null,
+                List.of(0, 1, 2, 3),
+                node(
+                    "salvageRepair",
+                    MAPPER
+                        .createObjectNode()
+                        .put("maxHealthRepairRate", 10)
+                        .put("maxDamageMapRepairRate", 12)
+                        .put("materialEfficiency", 0.8)),
+                node("healingBeam", MAPPER.createObjectNode().put("mSCUPerSec", 8)),
+                node("gatheringBeam", MAPPER.createObjectNode().put("collectionRate", 4)),
+                tractorBeam(5)));
+
+    assertThat(read.modeKinds())
+        .containsExactly(
+            WeaponFireModeKind.SALVAGE_REPAIR,
+            WeaponFireModeKind.HEALING,
+            WeaponFireModeKind.GATHERING,
+            WeaponFireModeKind.TRACTOR);
+    assertThat(read.modeTools())
+        .containsOnly(
+            Map.entry(0, new P4kItemStats.Tool(10.0, 12.0, 0.8, null, null)),
+            Map.entry(1, new P4kItemStats.Tool(null, null, null, 8.0, null)),
+            Map.entry(2, new P4kItemStats.Tool(null, null, null, null, 4.0)));
+  }
+
+  @Test
+  void aToolBeamWithoutAPositiveValue_statesNoToolValues() {
+    P4kReducedWeaponActions.Read read =
+        P4kReducedWeaponActions.read(
+            row(
+                null,
+                List.of(0, 1),
+                node("gatheringBeam", MAPPER.createObjectNode().put("collectionRate", 0)),
+                node("healingBeam", MAPPER.createObjectNode())));
+
+    assertThat(read.modeKinds())
+        .containsExactly(WeaponFireModeKind.GATHERING, WeaponFireModeKind.HEALING);
+    assertThat(read.modeTools()).isEmpty();
   }
 
   @Test

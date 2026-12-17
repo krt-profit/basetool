@@ -185,6 +185,41 @@ function appendDamageRanges(line, mode, dict, lang) {
 }
 
 /**
+ * Appends a tool beam's values to its line, which do not change with quality: a salvage or repair
+ * beam's repair rates and material efficiency, a healing beam's dose rate, a gathering beam's
+ * collection rate.
+ *
+ * @param {HTMLElement} line the line
+ * @param {BpWeaponMode} mode the entry
+ * @param {KrtI18nDict} dict the recipe's translations
+ * @param {string} lang a BCP 47 language tag such as `de` or `en`
+ * @returns {boolean} true when the entry states at least one tool value
+ */
+export function appendToolValues(line, mode, dict, lang) {
+    const doseUnit = label(dict, 'modeDoseUnit');
+    /** @type {[string, number | null | undefined, string | null][]} */
+    const values = [
+        ['modeHealthRepairRate', mode.healthRepairRate, null],
+        ['modeDamageMapRepairRate', mode.damageMapRepairRate, null],
+        ['modeMaterialEfficiency', mode.materialEfficiency, null],
+        ['modeHealingDoseRate', mode.healingDoseRate, doseUnit],
+        ['modeCollectionRate', mode.collectionRate, null],
+    ];
+    const title = label(dict, 'statSourceP4K');
+    let stated = false;
+    values.forEach(([key, value, unit]) => {
+        if (value != null) {
+            const number = formatStatNumber(value, lang);
+            appendChip(line, label(dict, key), title).textContent = unit
+                ? `${number} ${unit}`
+                : number;
+            stated = true;
+        }
+    });
+    return stated;
+}
+
+/**
  * Appends a data chip „label value" to a line.
  *
  * @param {HTMLElement} line the line
@@ -209,8 +244,8 @@ function appendChip(line, name, title) {
 
 /**
  * Renders one labelled chip line per fire-mode entry with the values of `stats`, a beam's damage
- * followed by its damage ranges; an entry that states none of them shows that the catalogue names
- * no value (REQ-INV-069).
+ * followed by its damage ranges, and a tool beam's values; an entry that states none of them shows
+ * that the catalogue names no value (REQ-INV-069).
  *
  * @param {BpWeaponMode[]} modes the weapon's entries in list order
  * @param {ModeStat[]} stats the values the lines show, damage before fire rate
@@ -261,6 +296,7 @@ export function renderWeaponModeLines(modes, stats, dict, lang, rateUnit) {
                 appendDamageRanges(line, mode, dict, lang);
             }
         });
+        stated = appendToolValues(line, mode, dict, lang) || stated;
         if (!stated) {
             const none = document.createElement('span');
             none.className = 'text-muted';

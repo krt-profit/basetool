@@ -1,14 +1,17 @@
 # ADR-0449 — A weapon's damage and fire rate are stored per fire mode and ammunition
 
 - **Status:** Accepted — Amendment 1 reads burst values and a charged mode at full charge;
-  Amendment 2 reads a beam's damage per second; Amendment 3 reads a beam's damage ranges
+  Amendment 2 reads a beam's damage per second; Amendment 3 reads a beam's damage ranges;
+  Amendment 4 gives a tool beam's mode a kind and values of its own
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the values per fire mode and ammunition
   (#4005); chose one entry per mode even where the catalogue states no value, the single value as
   the fallback beside the list, and the backend and the display as two changes; chose to show a
   charged mode's damage at full charge (Amendment 1); chose a beam's damage per second as a value
   of its own and to leave its damage ranges to p4kx (Amendment 2); chose to import the damage
-  ranges at once, in their own change (Amendment 3)
+  ranges at once, in their own change (Amendment 3); chose kinds of their own for tool beams, with
+  their repair rates, material efficiency, dose and collection rate in the recipe's fire-mode list
+  (Amendment 4, #2822)
 - **Related:** REQ-P4K-030 · REQ-P4K-085 ([`p4k-catalogue.md`](../specs/p4k-catalogue.md)) ·
   REQ-OBS-023 · REQ-INV-069 · ADR-0342 · ADR-0446 · ADR-0448
 
@@ -160,3 +163,29 @@ is void.
 
 A catalogue before 0.5.3 leaves both ranges unstated; the next import of a 0.5.3 catalogue fills
 them.
+
+## Amendment 4 (2026-12-17) — a tool beam's kind and values
+
+A tool's fire-mode slot points at a node of its own kind in `configurations.weaponActions`: a
+salvage head and the multitool at `salvageRepair`, a medical gun at `healingBeam`, the Hofstede S0
+at `gatheringBeam`, a tractor beam at `tractorBeam`. Until now these modes were `OTHER` and listed
+one entry without values, although each node's `kind.value` states the tool's own values in the
+reduced catalogue of p4kx 0.5.2: a salvage or repair beam's `maxHealthRepairRate`,
+`maxDamageMapRepairRate` and `materialEfficiency`, a healing beam's `mSCUPerSec` (p4kx: a dose
+rate, no direct health gain), a gathering beam's `collectionRate`. A mining laser's `mining` node
+is never a slot's node; its beams stay `BEAM`.
+
+1. **Kinds of their own.** `WeaponFireModeKind` gains `SALVAGE_REPAIR`, `HEALING`, `GATHERING` and
+   `TRACTOR`; V515 widens the check constraint. The owner chose these over `OTHER`, which stays for
+   an authored or unknown action.
+2. **Values of their own.** `game_item_weapon_mode` gains `health_repair_rate`,
+   `damage_map_repair_rate`, `material_efficiency`, `healing_dose_rate` (thousandths of an SCU per
+   second) and `collection_rate` (V515), each positive. Every entry of a tool beam's mode carries
+   the node's values; a value that is absent or not positive is unstated, and a weapon whose modes
+   state tool values only lists its modes. A tractor beam states none here: its force and ranges
+   are the item's stats.
+3. **Quality does not apply.** No recipe modifier names a tool value, so the recipe's fire-mode
+   list shows them beside the mode's other values as they are.
+4. **The gauge keeps counting weapons.** `basetool_catalogue_weapons_with_fire_modes` counts the
+   items with an entry that states a projectile's or a beam's value, so a tool with tool values
+   only does not keep `P4kWeaponFireModesMissing` silent while the combat bases yield nothing.

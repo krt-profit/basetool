@@ -50,10 +50,17 @@ public interface GameItemWeaponModeRepository extends JpaRepository<GameItemWeap
   List<GameItemWeaponMode> findByGameItemIdIn(Collection<UUID> gameItemIds);
 
   /**
-   * Counts the weapons with at least one stored entry.
+   * Counts the weapons with at least one entry that states a projectile's or a beam's value; a tool
+   * whose entries state tool values only is not counted.
    *
-   * @return the number of distinct game items with a {@code game_item_weapon_mode} row
+   * @return the number of distinct game items with such a {@code game_item_weapon_mode} row
    */
-  @Query("SELECT COUNT(DISTINCT m.gameItem) FROM GameItemWeaponMode m")
+  @Query(
+      """
+      SELECT COUNT(DISTINCT m.gameItem) FROM GameItemWeaponMode m
+      WHERE m.pellets IS NOT NULL OR m.damagePerPellet IS NOT NULL OR m.fireRate IS NOT NULL
+         OR m.damagePerSecond IS NOT NULL OR m.fullDamageRange IS NOT NULL
+         OR m.zeroDamageRange IS NOT NULL
+      """)
   long countWeapons();
 }

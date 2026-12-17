@@ -98576,6 +98576,14 @@
             "type" : "string",
             "enum" : [ "PRIMARY", "SECONDARY" ]
           },
+          "collectionRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "damageMapRepairRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
           "damagePerPellet" : {
             "type" : "number",
             "format" : "double"
@@ -98592,13 +98600,25 @@
             "type" : "number",
             "format" : "double"
           },
+          "healingDoseRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "healthRepairRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "materialEfficiency" : {
+            "type" : "number",
+            "format" : "double"
+          },
           "modeIndex" : {
             "type" : "integer",
             "format" : "int32"
           },
           "modeKind" : {
             "type" : "string",
-            "enum" : [ "SINGLE", "RAPID", "BURST", "CHARGED", "BEAM", "SEQUENCE", "PARALLEL", "CONDITIONAL", "OTHER" ]
+            "enum" : [ "SINGLE", "RAPID", "BURST", "CHARGED", "BEAM", "SEQUENCE", "PARALLEL", "CONDITIONAL", "SALVAGE_REPAIR", "HEALING", "GATHERING", "TRACTOR", "OTHER" ]
           },
           "pellets" : {
             "type" : "integer",

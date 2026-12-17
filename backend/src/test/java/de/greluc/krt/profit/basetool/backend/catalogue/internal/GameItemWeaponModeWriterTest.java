@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRep
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Beam;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import java.util.List;
@@ -54,18 +55,43 @@ class GameItemWeaponModeWriterTest {
 
   private static final FireMode PLASMA =
       new FireMode(
-          0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 385.0, null);
+          0,
+          WeaponFireModeKind.CONDITIONAL,
+          WeaponAmmunitionRole.PRIMARY,
+          8,
+          5.75,
+          385.0,
+          null,
+          null);
 
   private static final FireMode SLUG =
       new FireMode(
-          0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.SECONDARY, 1, 50.0, 200.0, null);
+          0,
+          WeaponFireModeKind.CONDITIONAL,
+          WeaponAmmunitionRole.SECONDARY,
+          1,
+          50.0,
+          200.0,
+          null,
+          null);
 
   private static final FireMode CHARGED =
-      new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null);
+      new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null, null);
 
   private static final FireMode BEAM =
       new FireMode(
-          0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(1750.0, 60.0, 180.0));
+          0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(1750.0, 60.0, 180.0), null);
+
+  private static final FireMode REPAIR =
+      new FireMode(
+          0,
+          WeaponFireModeKind.SALVAGE_REPAIR,
+          null,
+          null,
+          null,
+          null,
+          null,
+          new P4kItemStats.Tool(10.0, 12.0, 0.8, null, null));
 
   @Mock private GameItemWeaponModeRepository repository;
 
@@ -94,8 +120,52 @@ class GameItemWeaponModeWriterTest {
       row.setFullDamageRange(mode.beam().fullDamageRange());
       row.setZeroDamageRange(mode.beam().zeroDamageRange());
     }
+    if (mode.tool() != null) {
+      row.setHealthRepairRate(mode.tool().healthRepairRate());
+      row.setDamageMapRepairRate(mode.tool().damageMapRepairRate());
+      row.setMaterialEfficiency(mode.tool().materialEfficiency());
+      row.setHealingDoseRate(mode.tool().healingDoseRate());
+      row.setCollectionRate(mode.tool().collectionRate());
+    }
     row.setP4kValueOrigin(ORIGIN);
     return row;
+  }
+
+  @Test
+  void aToolBeam_storesItsValues_andAChangedValueRewritesTheEntry() {
+    writer.write(item, List.of(REPAIR), ORIGIN, List.of(), false);
+
+    ArgumentCaptor<GameItemWeaponMode> saved = ArgumentCaptor.forClass(GameItemWeaponMode.class);
+    verify(repository).save(saved.capture());
+    assertThat(saved.getValue())
+        .extracting(
+            GameItemWeaponMode::getModeKind,
+            GameItemWeaponMode::getHealthRepairRate,
+            GameItemWeaponMode::getDamageMapRepairRate,
+            GameItemWeaponMode::getMaterialEfficiency,
+            GameItemWeaponMode::getHealingDoseRate,
+            GameItemWeaponMode::getCollectionRate)
+        .containsExactly(WeaponFireModeKind.SALVAGE_REPAIR, 10.0, 12.0, 0.8, null, null);
+
+    GameItemWeaponMode row = stored(0, REPAIR);
+    FireMode healing =
+        new FireMode(
+            0,
+            WeaponFireModeKind.HEALING,
+            null,
+            null,
+            null,
+            null,
+            null,
+            new P4kItemStats.Tool(null, null, null, 8.0, null));
+    assertThat(writer.write(item, List.of(REPAIR), ORIGIN, List.of(row), false)).isFalse();
+    assertThat(writer.write(item, List.of(healing), ORIGIN, List.of(row), false)).isTrue();
+    assertThat(row)
+        .extracting(
+            GameItemWeaponMode::getModeKind,
+            GameItemWeaponMode::getHealthRepairRate,
+            GameItemWeaponMode::getHealingDoseRate)
+        .containsExactly(WeaponFireModeKind.HEALING, null, 8.0);
   }
 
   @Test
@@ -122,7 +192,14 @@ class GameItemWeaponModeWriterTest {
     GameItemWeaponMode beam = stored(0, BEAM);
     FireMode stronger =
         new FireMode(
-            0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(2000.0, 60.0, 180.0));
+            0,
+            WeaponFireModeKind.BEAM,
+            null,
+            null,
+            null,
+            null,
+            new Beam(2000.0, 60.0, 180.0),
+            null);
 
     assertThat(writer.write(item, List.of(BEAM), ORIGIN, List.of(beam), false)).isFalse();
     assertThat(writer.write(item, List.of(stronger), ORIGIN, List.of(beam), false)).isTrue();
@@ -135,7 +212,14 @@ class GameItemWeaponModeWriterTest {
     GameItemWeaponMode beam = stored(0, BEAM);
     FireMode farther =
         new FireMode(
-            0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(1750.0, 60.0, 200.0));
+            0,
+            WeaponFireModeKind.BEAM,
+            null,
+            null,
+            null,
+            null,
+            new Beam(1750.0, 60.0, 200.0),
+            null);
 
     assertThat(writer.write(item, List.of(farther), ORIGIN, List.of(beam), false)).isTrue();
     assertThat(beam)
@@ -147,7 +231,8 @@ class GameItemWeaponModeWriterTest {
   @Test
   void anEntryThatNoLongerFiresABeam_dropsTheBeamValues() {
     GameItemWeaponMode beam = stored(0, BEAM);
-    FireMode unstated = new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, null);
+    FireMode unstated =
+        new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, null, null);
 
     assertThat(writer.write(item, List.of(unstated), ORIGIN, List.of(beam), false)).isTrue();
     assertThat(beam)
@@ -213,7 +298,14 @@ class GameItemWeaponModeWriterTest {
     GameItemWeaponMode plasma = stored(0, PLASMA);
     FireMode faster =
         new FireMode(
-            0, WeaponFireModeKind.CONDITIONAL, WeaponAmmunitionRole.PRIMARY, 8, 5.75, 400.0, null);
+            0,
+            WeaponFireModeKind.CONDITIONAL,
+            WeaponAmmunitionRole.PRIMARY,
+            8,
+            5.75,
+            400.0,
+            null,
+            null);
 
     boolean changed = writer.write(item, List.of(faster), ORIGIN, List.of(plasma), false);
 

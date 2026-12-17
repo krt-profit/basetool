@@ -28,7 +28,7 @@ import org.jetbrains.annotations.Nullable;
  * and ammunition before ingredient quality applies (REQ-P4K-030, ADR-0449).
  *
  * @param modeIndex the fire mode's slot, from 0
- * @param modeKind the mode's kind, e.g. {@code "RAPID"}, {@code "CHARGED"} or {@code "CONDITIONAL"}
+ * @param modeKind the mode's kind, e.g. {@code "RAPID"}, {@code "CHARGED"} or {@code "GATHERING"}
  * @param ammunitionRole {@code "PRIMARY"} or {@code "SECONDARY"}, or {@code null} without a role
  * @param pellets the projectiles per discharge, or {@code null} when not stated
  * @param damagePerPellet the damage of one projectile, or {@code null} when not stated
@@ -38,6 +38,15 @@ import org.jetbrains.annotations.Nullable;
  *     null} when not stated
  * @param zeroDamageRange the distance in metres from which a beam deals no damage, or {@code null}
  *     when not stated
+ * @param healthRepairRate a salvage or repair beam's highest health repair rate, or {@code null}
+ *     when not stated
+ * @param damageMapRepairRate a salvage or repair beam's highest damage-map repair rate, or {@code
+ *     null} when not stated
+ * @param materialEfficiency a salvage or repair beam's material efficiency, or {@code null} when
+ *     not stated
+ * @param healingDoseRate a healing beam's dose rate in thousandths of an SCU per second, or {@code
+ *     null} when not stated
+ * @param collectionRate a gathering beam's collection rate, or {@code null} when not stated
  */
 @DtoMirror
 public record BlueprintWeaponModeDto(
@@ -49,4 +58,9 @@ public record BlueprintWeaponModeDto(
     @Nullable Double fireRate,
     @Nullable Double damagePerSecond,
     @Nullable Double fullDamageRange,
-    @Nullable Double zeroDamageRange) {}
+    @Nullable Double zeroDamageRange,
+    @Nullable Double healthRepairRate,
+    @Nullable Double damageMapRepairRate,
+    @Nullable Double materialEfficiency,
+    @Nullable Double healingDoseRate,
+    @Nullable Double collectionRate) {}

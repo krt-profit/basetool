@@ -1964,8 +1964,9 @@ reports.
   empties them while the import or sync keeps succeeding; the gauge is what makes that visible.
   Backs `ScWikiItemStatsMissing` (the maximum over both sources == 0 for 48h, warning).
 - `basetool_catalogue_weapons_with_fire_modes` gauge (untagged, `CatalogueStatBusinessGauges`),
-  the number of weapons with a row in `game_item_weapon_mode`, their damage and fire rate per
-  fire mode and ammunition (REQ-P4K-030, ADR-0449), registered at zero when the backend starts
+  the number of weapons with a row in `game_item_weapon_mode` that states a projectile's or a
+  beam's value, their damage and fire rate per fire mode and ammunition (REQ-P4K-030, ADR-0449); a
+  tool whose entries state tool values only is not counted. Registered at zero when the backend starts
   and sampled on the business-metrics interval. Only the P4K import writes the rows, from the
   reduced catalogue's `projections.weaponCombatBases`, so a changed model there empties them
   while the import keeps succeeding. Backs `P4kWeaponFireModesMissing` (== 0 while

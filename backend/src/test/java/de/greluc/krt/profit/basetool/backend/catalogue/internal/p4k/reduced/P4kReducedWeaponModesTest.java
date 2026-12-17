@@ -24,9 +24,11 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Beam;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import java.util.List;
+import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -102,7 +104,7 @@ class P4kReducedWeaponModesTest {
     modes.acceptSelection(WEAPON, selection("20", "selected", "secondary"));
     modes.acceptSelection(WEAPON, selection("10", "selectedLinkedMagazine", "primary"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.CONDITIONAL)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.CONDITIONAL), Map.of()))
         .containsExactly(
             new FireMode(
                 0,
@@ -111,6 +113,7 @@ class P4kReducedWeaponModesTest {
                 8,
                 5.75,
                 385.0,
+                null,
                 null),
             new FireMode(
                 0,
@@ -119,7 +122,22 @@ class P4kReducedWeaponModesTest {
                 1,
                 50.0,
                 200.0,
+                null,
                 null));
+  }
+
+  @Test
+  void aToolBeamSlot_carriesItsToolValues_andAWeaponWithOnlyToolValuesListsItsModes() {
+    P4kItemStats.Tool gathering = new P4kItemStats.Tool(null, null, null, null, 4.0);
+
+    assertThat(
+            modes.build(
+                WEAPON,
+                List.of(WeaponFireModeKind.BEAM, WeaponFireModeKind.GATHERING),
+                Map.of(1, gathering)))
+        .containsExactly(
+            new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, null, null),
+            new FireMode(1, WeaponFireModeKind.GATHERING, null, null, null, null, null, gathering));
   }
 
   @Test
@@ -127,7 +145,7 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 20, 600));
     modes.acceptSelection(WEAPON, selection("10", "declaredPrimary", null));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SINGLE)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SINGLE), Map.of()))
         .extracting(FireMode::ammunitionRole)
         .containsExactly(WeaponAmmunitionRole.PRIMARY);
   }
@@ -138,7 +156,7 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 20, 100));
     modes.acceptSelection(WEAPON, selection("10", "selected", "secondary"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.CONDITIONAL)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.CONDITIONAL), Map.of()))
         .extracting(FireMode::ammunitionRole, FireMode::damagePerPellet)
         .containsExactly(tuple(WeaponAmmunitionRole.SECONDARY, 20.0), tuple(null, 10.0));
   }
@@ -148,8 +166,9 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 120));
     modes.acceptBase(WEAPON, bullet(0, "11", 1L, 1, 30, 120));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.PARALLEL)))
-        .containsExactly(new FireMode(0, WeaponFireModeKind.PARALLEL, null, 2, 30.0, 120.0, null));
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.PARALLEL), Map.of()))
+        .containsExactly(
+            new FireMode(0, WeaponFireModeKind.PARALLEL, null, 2, 30.0, 120.0, null, null));
   }
 
   @Test
@@ -157,8 +176,9 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 120));
     modes.acceptBase(WEAPON, bullet(0, "11", 1L, 1, 30, 120));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SEQUENCE)))
-        .containsExactly(new FireMode(0, WeaponFireModeKind.SEQUENCE, null, 1, 30.0, 120.0, null));
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SEQUENCE), Map.of()))
+        .containsExactly(
+            new FireMode(0, WeaponFireModeKind.SEQUENCE, null, 1, 30.0, 120.0, null, null));
   }
 
   @Test
@@ -166,7 +186,7 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 120));
     modes.acceptBase(WEAPON, bullet(0, "11", 1L, 1, 45, 60));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.PARALLEL)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.PARALLEL), Map.of()))
         .extracting(FireMode::pellets, FireMode::damagePerPellet, FireMode::fireRate)
         .containsExactly(tuple(1, 30.0, 120.0), tuple(1, 45.0, 60.0));
   }
@@ -203,10 +223,12 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, charge(1, "11", 1.5));
     modes.acceptBase(WEAPON, bullet(1, "11", 1L, 1, 30, 120));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.RAPID, WeaponFireModeKind.CHARGED)))
+    assertThat(
+            modes.build(
+                WEAPON, List.of(WeaponFireModeKind.RAPID, WeaponFireModeKind.CHARGED), Map.of()))
         .containsExactly(
-            new FireMode(0, WeaponFireModeKind.RAPID, null, 1, 13.0, 800.0, null),
-            new FireMode(1, WeaponFireModeKind.CHARGED, null, 1, 45.0, null, null));
+            new FireMode(0, WeaponFireModeKind.RAPID, null, 1, 13.0, 800.0, null, null),
+            new FireMode(1, WeaponFireModeKind.CHARGED, null, 1, 45.0, null, null, null));
   }
 
   @Test
@@ -215,10 +237,17 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, bullet(0, "11", 1L, 1, 30, 120));
     modes.acceptSelection(WEAPON, selection("11", "selectedLinkedMagazine", "primary"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.CHARGED)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.CHARGED), Map.of()))
         .containsExactly(
             new FireMode(
-                0, WeaponFireModeKind.CHARGED, WeaponAmmunitionRole.PRIMARY, 1, 60.0, null, null));
+                0,
+                WeaponFireModeKind.CHARGED,
+                WeaponAmmunitionRole.PRIMARY,
+                1,
+                60.0,
+                null,
+                null,
+                null));
   }
 
   @Test
@@ -226,9 +255,11 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 13, 800));
     modes.acceptBase(WEAPON, bullet(1, "11", 1L, 1, 30, 120));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.RAPID, WeaponFireModeKind.CHARGED)))
+    assertThat(
+            modes.build(
+                WEAPON, List.of(WeaponFireModeKind.RAPID, WeaponFireModeKind.CHARGED), Map.of()))
         .last()
-        .isEqualTo(new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null));
+        .isEqualTo(new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null, null));
   }
 
   @Test
@@ -245,11 +276,12 @@ class P4kReducedWeaponModesTest {
                 List.of(
                     WeaponFireModeKind.CHARGED,
                     WeaponFireModeKind.CHARGED,
-                    WeaponFireModeKind.SINGLE)))
+                    WeaponFireModeKind.SINGLE),
+                Map.of()))
         .containsExactly(
-            new FireMode(0, WeaponFireModeKind.CHARGED, null, null, null, null, null),
-            new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null),
-            new FireMode(2, WeaponFireModeKind.SINGLE, null, 1, 10.0, 60.0, null));
+            new FireMode(0, WeaponFireModeKind.CHARGED, null, null, null, null, null, null),
+            new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null, null),
+            new FireMode(2, WeaponFireModeKind.SINGLE, null, 1, 10.0, 60.0, null, null));
   }
 
   @Test
@@ -259,8 +291,9 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, charge(0, "11", 1.25));
     modes.acceptBase(WEAPON, burst);
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.CHARGED)))
-        .containsExactly(new FireMode(0, WeaponFireModeKind.CHARGED, null, 2, 25.0, null, null));
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.CHARGED), Map.of()))
+        .containsExactly(
+            new FireMode(0, WeaponFireModeKind.CHARGED, null, 2, 25.0, null, null, null));
   }
 
   @Test
@@ -270,8 +303,9 @@ class P4kReducedWeaponModesTest {
     ((ObjectNode) burst.get("model").get("values")).put("shotCount", 3);
     modes.acceptBase(WEAPON, burst);
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BURST)))
-        .containsExactly(new FireMode(0, WeaponFireModeKind.BURST, null, 1, 40.0, 900.0, null));
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BURST), Map.of()))
+        .containsExactly(
+            new FireMode(0, WeaponFireModeKind.BURST, null, 1, 40.0, 900.0, null, null));
   }
 
   @Test
@@ -279,8 +313,9 @@ class P4kReducedWeaponModesTest {
     ObjectNode values = MAPPER.createObjectNode().put("fireRateRpm", 300);
     modes.acceptBase(WEAPON, base(0, "10", null, "burst", values));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BURST)))
-        .containsExactly(new FireMode(0, WeaponFireModeKind.BURST, null, null, null, 300.0, null));
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BURST), Map.of()))
+        .containsExactly(
+            new FireMode(0, WeaponFireModeKind.BURST, null, null, null, 300.0, null, null));
   }
 
   @Test
@@ -288,10 +323,12 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 600));
     modes.acceptBase(WEAPON, base(1, "11", null, "beam", MAPPER.createObjectNode()));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.RAPID, WeaponFireModeKind.BEAM)))
+    assertThat(
+            modes.build(
+                WEAPON, List.of(WeaponFireModeKind.RAPID, WeaponFireModeKind.BEAM), Map.of()))
         .containsExactly(
-            new FireMode(0, WeaponFireModeKind.RAPID, null, 1, 30.0, 600.0, null),
-            new FireMode(1, WeaponFireModeKind.BEAM, null, null, null, null, null));
+            new FireMode(0, WeaponFireModeKind.RAPID, null, 1, 30.0, 600.0, null, null),
+            new FireMode(1, WeaponFireModeKind.BEAM, null, null, null, null, null, null));
   }
 
   /**
@@ -374,10 +411,17 @@ class P4kReducedWeaponModesTest {
     modes.acceptActions(WEAPON, beamActions(3, "11", beam("channels", channels(1500, 250))));
     modes.acceptBase(WEAPON, beamBase(0, 3, "11"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM), Map.of()))
         .containsExactly(
             new FireMode(
-                0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(1750.0, null, null)));
+                0,
+                WeaponFireModeKind.BEAM,
+                null,
+                null,
+                null,
+                null,
+                new Beam(1750.0, null, null),
+                null));
   }
 
   @Test
@@ -387,7 +431,7 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, beamBase(0, 3, "11"));
     modes.acceptActions(WEAPON, beamActions(3, "11", beam("parameters", parameters)));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM), Map.of()))
         .extracting(FireMode::beam, FireMode::damagePerPellet, FireMode::fireRate)
         .containsExactly(tuple(new Beam(420.0, null, null), null, null));
   }
@@ -402,12 +446,12 @@ class P4kReducedWeaponModesTest {
     assertThat(
             modes.build(
                 WEAPON,
-                List.of(
-                    WeaponFireModeKind.RAPID, WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM)))
+                List.of(WeaponFireModeKind.RAPID, WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM),
+                Map.of()))
         .containsExactly(
-            new FireMode(0, WeaponFireModeKind.RAPID, null, 1, 30.0, 600.0, null),
-            new FireMode(1, WeaponFireModeKind.BEAM, null, null, null, null, null),
-            new FireMode(2, WeaponFireModeKind.BEAM, null, null, null, null, null));
+            new FireMode(0, WeaponFireModeKind.RAPID, null, 1, 30.0, 600.0, null, null),
+            new FireMode(1, WeaponFireModeKind.BEAM, null, null, null, null, null, null),
+            new FireMode(2, WeaponFireModeKind.BEAM, null, null, null, null, null, null));
   }
 
   @Test
@@ -430,7 +474,8 @@ class P4kReducedWeaponModesTest {
                     WeaponFireModeKind.BEAM,
                     WeaponFireModeKind.BEAM,
                     WeaponFireModeKind.BEAM,
-                    WeaponFireModeKind.BEAM)))
+                    WeaponFireModeKind.BEAM),
+                Map.of()))
         .isNull();
   }
 
@@ -450,7 +495,8 @@ class P4kReducedWeaponModesTest {
     assertThat(
             modes.build(
                 WEAPON,
-                List.of(WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM)))
+                List.of(WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM),
+                Map.of()))
         .isNull();
   }
 
@@ -461,7 +507,7 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, beamBase(0, null, "11"));
     modes.acceptBase(WEAPON, beamBase(0, null, "12"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.PARALLEL)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.PARALLEL), Map.of()))
         .containsExactly(
             new FireMode(
                 0,
@@ -470,7 +516,8 @@ class P4kReducedWeaponModesTest {
                 null,
                 null,
                 null,
-                new Beam(800.0, null, null)));
+                new Beam(800.0, null, null),
+                null));
   }
 
   /**
@@ -512,10 +559,17 @@ class P4kReducedWeaponModesTest {
         WEAPON, beamActions(3, "11", ranged(beam("channels", channels(1500, 250)), 60, 180)));
     modes.acceptBase(WEAPON, beamBase(0, 3, "11"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM), Map.of()))
         .containsExactly(
             new FireMode(
-                0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(1750.0, 60.0, 180.0)));
+                0,
+                WeaponFireModeKind.BEAM,
+                null,
+                null,
+                null,
+                null,
+                new Beam(1750.0, 60.0, 180.0),
+                null));
   }
 
   @Test
@@ -536,7 +590,8 @@ class P4kReducedWeaponModesTest {
     assertThat(
             modes.build(
                 WEAPON,
-                List.of(WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM)))
+                List.of(WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM, WeaponFireModeKind.BEAM),
+                Map.of()))
         .extracting(FireMode::beam)
         .containsExactly(
             new Beam(1500.0, null, null),
@@ -550,7 +605,7 @@ class P4kReducedWeaponModesTest {
         WEAPON, beamActions(3, "11", ranged(beam("channels", channels(1500, 0)), 180, 60)));
     modes.acceptBase(WEAPON, beamBase(0, 3, "11"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM), Map.of()))
         .extracting(FireMode::beam)
         .containsExactly(new Beam(1500.0, null, null));
   }
@@ -563,7 +618,7 @@ class P4kReducedWeaponModesTest {
     modes.acceptActions(WEAPON, beamActions(3, "11", noDamage));
     modes.acceptBase(WEAPON, beamBase(0, 3, "11"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM), Map.of()))
         .extracting(FireMode::beam)
         .containsExactly(new Beam(null, 10.0, 10.0));
   }
@@ -577,7 +632,7 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, beamBase(0, null, "11"));
     modes.acceptBase(WEAPON, beamBase(0, null, "12"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.PARALLEL)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.PARALLEL), Map.of()))
         .extracting(FireMode::beam)
         .containsExactly(new Beam(800.0, 45.0, 135.0));
   }
@@ -587,7 +642,7 @@ class P4kReducedWeaponModesTest {
     modes.acceptActions(OTHER_WEAPON, beamActions(3, "11", beam("channels", channels(1500, 0))));
     modes.acceptBase(WEAPON, beamBase(0, 3, "11"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM))).isNull();
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM), Map.of())).isNull();
   }
 
   @Test
@@ -597,7 +652,7 @@ class P4kReducedWeaponModesTest {
     values.putObject("damage").putObject("perProjectile").put("physical", 2.5).put("energy", 10.0);
     modes.acceptBase(WEAPON, base(0, "10", 1L, "nominalBullet", values));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SINGLE)))
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SINGLE), Map.of()))
         .extracting(FireMode::damagePerPellet, FireMode::fireRate)
         .containsExactly(tuple(25.0, null));
   }
@@ -610,9 +665,11 @@ class P4kReducedWeaponModesTest {
     values.putObject("damage").putObject("perProjectile").put("energy", 40.0);
     modes.acceptBase(WEAPON, base(1, "11", 1L, "nominalBullet", values));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SINGLE, WeaponFireModeKind.SINGLE)))
+    assertThat(
+            modes.build(
+                WEAPON, List.of(WeaponFireModeKind.SINGLE, WeaponFireModeKind.SINGLE), Map.of()))
         .last()
-        .isEqualTo(new FireMode(1, WeaponFireModeKind.SINGLE, null, null, null, null, null));
+        .isEqualTo(new FireMode(1, WeaponFireModeKind.SINGLE, null, null, null, null, null, null));
   }
 
   @Test
@@ -620,7 +677,9 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(WEAPON, base(0, "10", null, "beam", MAPPER.createObjectNode()));
     modes.acceptBase(WEAPON, base(1, "11", 1L, "burst", MAPPER.createObjectNode()));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.BEAM, WeaponFireModeKind.BURST)))
+    assertThat(
+            modes.build(
+                WEAPON, List.of(WeaponFireModeKind.BEAM, WeaponFireModeKind.BURST), Map.of()))
         .isNull();
   }
 
@@ -628,7 +687,7 @@ class P4kReducedWeaponModesTest {
   void aWeaponWithoutAFireMode_listsNone() {
     modes.acceptBase(WEAPON, bullet(0, "10", 1L, 1, 30, 120));
 
-    assertThat(modes.build(WEAPON, List.of())).isNull();
+    assertThat(modes.build(WEAPON, List.of(), Map.of())).isNull();
   }
 
   @Test
@@ -636,6 +695,6 @@ class P4kReducedWeaponModesTest {
     modes.acceptBase(OTHER_WEAPON, bullet(0, "10", 1L, 1, 30, 120));
     modes.acceptSelection(OTHER_WEAPON, selection("10", "selected", "primary"));
 
-    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SINGLE))).isNull();
+    assertThat(modes.build(WEAPON, List.of(WeaponFireModeKind.SINGLE), Map.of())).isNull();
   }
 }

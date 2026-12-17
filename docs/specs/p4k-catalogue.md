@@ -2065,7 +2065,16 @@ column (`P4K`, `SCWIKI`):
   `zeroDamageRange` where `fullDamageRangeUnit` and `zeroDamageRangeUnit` are `metres` (p4kx 0.5.3
   and later): a range that is absent, in another unit or not positive is unstated, a pair whose
   zero-damage range lies below its full-damage range states neither, and parallel beams keep the
-  ranges of one. A charged mode without a charge, a multiplier or a linked shot, and a mode of another
+  ranges of one. A tool beam's mode has a kind of its own, after the node its slot points at: a
+  salvage or repair beam (`salvageRepair`) is `SALVAGE_REPAIR`, a healing beam (`healingBeam`)
+  `HEALING`, a gathering beam (`gatheringBeam`) `GATHERING` and a tractor beam (`tractorBeam`)
+  `TRACTOR`. Every entry of such a mode states the node's own values from its `kind.value`, which
+  no quality changes: a salvage or repair beam's `maxHealthRepairRate`, `maxDamageMapRepairRate`
+  and `materialEfficiency` (`health_repair_rate`, `damage_map_repair_rate`,
+  `material_efficiency`), a healing beam's `mSCUPerSec` in thousandths of an SCU per second
+  (`healing_dose_rate`) and a gathering beam's `collectionRate` (`collection_rate`); a value that
+  is absent or not positive is unstated, and a weapon whose modes state tool values only lists
+  them. A tractor beam's values stay the item's stats. A charged mode without a charge, a multiplier or a linked shot, and a mode of another
   model, list one entry without values; a weapon none of whose modes states a value lists none. A weapon whose ammunition is unstated keeps its stored
   entries, and a list the weapon no longer carries is removed while `items` are `complete`.
   `GPP_Weapon_Damage` and `GPP_Weapon_FireRate` stay the single value beside it, the one the SC Wiki
@@ -2100,14 +2109,18 @@ column (`P4K`, `SCWIKI`):
   states its ranges.
 - [x] An unchanged catalogue keeps the same entries; an unstated ammunition keeps the stored ones; a
   list the weapon no longer carries is removed only from a complete catalogue.
+- [x] A salvage or repair, healing, gathering and tractor beam's mode takes its own kind; the first
+  three state their repair rates and material efficiency, dose rate and collection rate, a value
+  that is not positive states none, and a weapon with tool values only lists its modes.
 
 **Enforced by:** `P4kItemStatImportTest`, `P4kItemStatExtractorTest`, `BlueprintStatPropertyTest`,
 `GameItemStatWriterTest`, `ScWikiItemStatExtractorTest`, `ItemReconciliationIntegrationTest`,
-`P4kReducedImportTest`, `P4kReducedWeaponModesTest`, `P4kReducedLiveCatalogueTest`,
+`P4kReducedImportTest`, `P4kReducedWeaponModesTest`, `P4kReducedWeaponActionsTest`,
+`P4kReducedLiveCatalogueTest`,
 `GameItemWeaponModeWriterTest`, `P4kWeaponModeImportTest`, `BlueprintProductServiceTest` ·
 **Code:** `GameItemStatSource`, `P4kItemStatExtractor`, `P4kItemStatReconciler`,
 `GameItemStatWriter`, `P4kReducedWeaponModes`, `P4kReducedWeaponActions`,
-`GameItemWeaponModeWriter`, `GameItemWeaponMode`, V356, V490, V507, V508 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
+`GameItemWeaponModeWriter`, `GameItemWeaponMode`, V356, V490, V507, V508, V515 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
 REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) · **Issues:** #2927, #3040, #4005
 
 ## Ships
