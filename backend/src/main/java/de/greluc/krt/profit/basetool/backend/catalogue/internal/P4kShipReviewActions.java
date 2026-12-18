@@ -125,24 +125,19 @@ class P4kShipReviewActions implements P4kReviewActionProvider {
           .or(() -> ships.findByExternalUuid(baseGuid))
           .ifPresent(ship -> rows.put(ship.getId(), ship));
     }
-    List<UUID> shipGuids =
-        rows.values().stream()
-            .map(ShipType::getP4kUuid)
-            .filter(Objects::nonNull)
-            .distinct()
-            .toList();
-    Map<UUID, ShipTypeP4kVariant> recordedVariants =
-        shipGuids.isEmpty()
-            ? Map.of()
-            : variants.findAllById(shipGuids).stream()
-                .collect(Collectors.toMap(ShipTypeP4kVariant::getVariantUuid, Function.identity()));
+    Map<UUID, ShipTypeP4kVariant> variantsOfGuid =
+        variants.findByBaseUuid(guid).stream()
+            .collect(Collectors.toMap(ShipTypeP4kVariant::getVariantUuid, Function.identity()));
+    if (!variantsOfGuid.isEmpty()) {
+      ships.findByP4kUuidIn(variantsOfGuid.keySet()).forEach(ship -> rows.put(ship.getId(), ship));
+    }
     List<P4kReviewCandidate> candidates = new ArrayList<>();
     for (ShipType ship : rows.values()) {
       UUID heldGuid = ship.getP4kUuid();
-      ShipTypeP4kVariant variant = heldGuid == null ? null : recordedVariants.get(heldGuid);
+      ShipTypeP4kVariant variant = heldGuid == null ? null : variantsOfGuid.get(heldGuid);
       boolean stampedVariant = isStampedVariant(ship, guid, variant);
       boolean related =
-          stampedVariant
+          variant != null
               || (baseGuid != null
                   && (baseGuid.equals(heldGuid) || baseGuid.equals(ship.getExternalUuid())));
       boolean repairable =

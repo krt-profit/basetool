@@ -249,6 +249,15 @@ public interface ShipTypeRepository
   Optional<ShipType> findByP4kUuid(UUID p4kUuid);
 
   /**
+   * Finds the ShipType rows holding any of the P4K GUIDs; {@code p4k_uuid} is unique per kind
+   * (REQ-P4K-007).
+   *
+   * @param p4kUuids the P4K GUIDs
+   * @return the rows holding one of them, at most one per GUID
+   */
+  List<ShipType> findByP4kUuidIn(Collection<UUID> p4kUuids);
+
+  /**
    * Finds a ship type by UEX's integer vehicle id, the fallback when the UEX payload carries no
    * UUID.
    *

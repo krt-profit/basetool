@@ -4370,10 +4370,13 @@ control scrolls clear of the bottom navigation on touch devices.
 Manufacturer branding records do not supply canonical company fields. Confirmed manufacturer
 aliases survive later imports. Manufacturer and item merges retain source identities and catalogue
 references. A manufacturer row only UEX created beside the row of its brand that holds the P4K GUID
-needs no case: the UEX sync merges it through the same merge (REQ-DATA-045). Ship variant links preserve the distinct identity of the variant and its base. A confirmed base
-repair stays open and waits for a compatible complete import that can rebuild the stored source
-data and its dependent catalogue relationships. The administrator can withdraw a pending repair
-and review the case again.
+needs no case: the UEX sync merges it through the same merge (REQ-DATA-045). Ship variant links
+preserve the distinct identity of the variant and its base. A ship case whose GUID is the base of
+recorded variants offers each ship type holding one of those variants for inspection, so a base
+that no ship type holds still names the editions to check instead of being blocked. A confirmed
+base repair stays open and waits for a compatible complete import that can rebuild the stored
+source data and its dependent catalogue relationships. The administrator can withdraw a pending
+repair and review the case again.
 UEX place and terminal proposals use the resolved place hierarchy. Confirming a parent link updates
 candidate eligibility for its children and shops. Resource grouping reviews use the live catalogue
 after the P4K sweep.

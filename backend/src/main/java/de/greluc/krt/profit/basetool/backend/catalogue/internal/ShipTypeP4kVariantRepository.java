@@ -19,10 +19,20 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 /** Spring Data repository for the P4K ship variant groups (REQ-P4K-032). */
 @Repository
-public interface ShipTypeP4kVariantRepository extends JpaRepository<ShipTypeP4kVariant, UUID> {}
+public interface ShipTypeP4kVariantRepository extends JpaRepository<ShipTypeP4kVariant, UUID> {
+
+  /**
+   * Lists the recorded variants of one group base.
+   *
+   * @param baseUuid the P4K GUID of the group's base
+   * @return the variants whose {@code variantOf} is the base, empty when it has none
+   */
+  List<ShipTypeP4kVariant> findByBaseUuid(UUID baseUuid);
+}
