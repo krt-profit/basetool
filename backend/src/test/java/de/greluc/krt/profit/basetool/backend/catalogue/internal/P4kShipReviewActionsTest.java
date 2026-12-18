@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -161,13 +162,43 @@ class P4kShipReviewActionsTest {
   }
 
   @Test
+  void aBaseNoRowHoldsOffersTheRowsHoldingItsRecordedVariantsForInspection() {
+    UUID base = UUID.randomUUID();
+    UUID edition = UUID.randomUUID();
+    String editionClass = "RSI_Polaris_Collector_Military";
+    ShipType editionRow = wikiShip(UUID.randomUUID(), editionClass);
+    editionRow.setP4kUuid(edition);
+    ShipTypeP4kVariant relation = new ShipTypeP4kVariant(edition, editionClass, base, null);
+    when(variants.findByBaseUuid(base)).thenReturn(List.of(relation));
+    when(ships.findByP4kUuidIn(Set.of(edition))).thenReturn(List.of(editionRow));
+    when(ships.findAll()).thenReturn(List.of(editionRow));
+    when(variants.findAll()).thenReturn(List.of(relation));
+    P4kReviewCaseDto review = review(base, "RSI_Polaris");
+
+    P4kReviewOptions options = actions.options(review, null);
+
+    assertThat(options.readiness()).isEqualTo(P4kReviewReadiness.CHECK_REQUIRED);
+    assertThat(options.candidates())
+        .singleElement()
+        .satisfies(candidate -> {
+          assertThat(candidate.action()).isEqualTo(P4kReviewAction.INSPECT);
+          assertThat(candidate.targetId()).isEqualTo(editionRow.getId());
+          assertThat(candidate.evidence())
+              .containsExactly(P4kReviewEvidence.OTHER_P4K_GUID, P4kReviewEvidence.P4K_VARIANT);
+        });
+    assertThat(actions.summarize(List.of(new P4kReviewCaseSource(review, null))))
+        .doesNotContainKey(review.id());
+  }
+
+  @Test
   void aProvenVariantStampQueuesTheBaseWithoutChangingTheShip() {
     UUID oldGuid = UUID.randomUUID();
     String oldClass = "ANVL_Carrack_AI";
     ship.setP4kUuid(oldGuid);
     ship.setClassName(oldClass);
-    when(variants.findAllById(List.of(oldGuid)))
+    when(variants.findByBaseUuid(incoming))
         .thenReturn(List.of(new ShipTypeP4kVariant(oldGuid, oldClass, incoming, null)));
+    when(ships.findByP4kUuidIn(Set.of(oldGuid))).thenReturn(List.of(ship));
     when(ships.findById(ship.getId())).thenReturn(Optional.of(ship));
     P4kReviewCaseDto review = review(incoming, CLASS);
     P4kReviewCase pending = new P4kReviewCase();
