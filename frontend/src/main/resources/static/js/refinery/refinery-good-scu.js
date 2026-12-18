@@ -29,9 +29,9 @@ const SCU_FRACTION_DIGITS = 3;
  * Shows the SCU amount of a goods row, its output units divided by {@link UNITS_PER_SCU}, in the
  * row's read-only SCU field (REQ-REFINERY-030).
  *
- * Both fields are enhanced before they are read and written: a `krt:swapped` handler runs before
- * the number-input observer has seen the swapped-in fields, and that observer reads text it did not
- * write as display text, where the German group separator would turn `0.290` into 290.
+ * Both fields are enhanced before they are read and written: a draft restore clones a row and
+ * raises `input` on it before the number-input observer has seen the clone, and that observer would
+ * read a written `0.290` as German display text, 290.
  *
  * @param {number | string | null} index the row index, as a number or its `data-index` text
  */
