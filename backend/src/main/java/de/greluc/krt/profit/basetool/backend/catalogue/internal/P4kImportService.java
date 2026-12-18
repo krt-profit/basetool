@@ -196,7 +196,8 @@ public class P4kImportService {
     final List<P4kKind> overridden =
         sweepAndFollow(catalogue, context, reconciled, request.overrideMassGuard());
     run.setKinds(kinds(catalogue.head(), context.getReport()));
-    recorder.record(run.getId(), context.getReport());
+    final int unmatchedRowsDropped =
+        recorder.record(run.getId(), context.getReport(), run.completeKinds());
     correctionSettlement.settle(corrections, run.getId(), context.getNow());
     P4kImportResultDto result = result(catalogue, build, context, reconciled.ingredientsResolved());
     overridden.forEach(kind -> auditOverride(run, context.getReport().sweepResult(kind)));
@@ -210,7 +211,8 @@ public class P4kImportService {
         auditDetails(run, result)
             .with("adminCategoriesRetired", context.getAdminCategoriesRetired())
             .with("shipBaseRepairs", reconciled.shipBaseRepairs())
-            .with("conceptMarksPending", pendingMarks));
+            .with("conceptMarksPending", pendingMarks)
+            .with("unmatchedRowsDropped", unmatchedRowsDropped));
     syncReportService.pruneRuns(SyncSourceSystem.P4K);
     revision.changed();
     if (context.getReport().wroteRowsOf(P4kKind.ITEM)) {

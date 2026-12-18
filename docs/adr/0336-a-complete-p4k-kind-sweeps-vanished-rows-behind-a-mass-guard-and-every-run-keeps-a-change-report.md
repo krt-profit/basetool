@@ -1,7 +1,8 @@
 # ADR-0336 — A complete P4K kind sweeps vanished rows behind a mass guard and every run keeps a change report
 
 - **Status:** Accepted (implemented for the five base kinds; the category, starmap and shop tables
-  join the sweep with their areas)
+  join the sweep with their areas). Amendment 1 (2026-12-18): a later complete run replaces a
+  kind's `UNMATCHED` report rows.
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-011…016), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
@@ -64,7 +65,8 @@ which rows need a human decision.
   admin tick.
 - Rows vanished from the game stay referenced by member data, and members see that they left the
   game.
-- `p4k_import_change` grows with every APPLY and is never pruned; no catalogue snapshot is kept.
+- `p4k_import_change` grows with every APPLY and is never pruned, apart from the `UNMATCHED` rows
+  of Amendment 1; no catalogue snapshot is kept.
 - The sweep gets its own requirement in the P4K catalogue spec, `docs/specs/p4k-catalogue.md`, and
   REQ-DATA-014 points to it. The review resolutions are audited (ADR-0346); the stamped count,
   skipped sweeps and open review cases are monitored (REQ-OBS-022).
@@ -75,3 +77,23 @@ which rows need a human decision.
   filter left out would be stamped.
 - **A review copy per run.** Rejected for a lasting status on the row, so a decided case stays
   decided and an open one is listed once.
+
+## Amendment 1 (2026-12-18) — a later complete run replaces a kind's unmatched list
+
+**Context.** `PostgresDatabaseOutgrowsSharedBuffers` fired on 2026-12-17 with the application
+database at 336 MB against 384 MB `shared_buffers` (REQ-DATA-016). `p4k_import_change` held 47 MB of
+it, 117 845 rows in four runs. Every run had stored its `UNMATCHED` list again — 12 241, 13 053,
+13 059 and 13 040 rows, nearly the same records each time — so about 4 MB of each APPLY's report
+repeated the run before it. An `UNMATCHED` row describes the catalogue's state, the records without
+a Basetool row, not a change the run made.
+
+**Decision.** An APPLY drops, in its own transaction, the `UNMATCHED` rows that every other run
+wrote for the kinds it read completely; a partial kind replaces nothing. A kind's unmatched list is
+therefore the one of the latest run that read it completely. The run's counts in
+`p4k_import_run_kind` stay, every other change type stays for good, and `CATALOGUE_P4K_APPLIED`
+records the number of rows dropped. `V517` applies the rule to the runs before it. Decided by
+@greluc on 2026-12-18.
+
+**Consequences.** The report grows by a run's changes only, about 1 MB per APPLY instead of 5 MB.
+An older run's report no longer lists its unmatched records, while its counts still show how many
+there were.

@@ -47,6 +47,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.NotNull;
@@ -57,9 +58,12 @@ import org.jetbrains.annotations.UnmodifiableView;
  * A crafting blueprint, keyed by its P4K GUID and its SC Wiki UUID. The P4K leads its recipe and
  * the SC Wiki blueprint sync fills the gaps (REQ-P4K-027, ADR-0340). It produces an output {@link
  * GameItem} from ordered {@link BlueprintIngredient}s and yields {@link BlueprintDismantleReturn}s
- * when dismantled; it owns both child collections with cascade and orphan removal.
+ * when dismantled; it owns both child collections with cascade and orphan removal. An update writes
+ * only the changed columns, so a sync that stamps the row leaves its stored JSON in place
+ * (REQ-DATA-016).
  */
 @Entity
+@DynamicUpdate
 @Table(name = "blueprint")
 @Getter
 @Setter

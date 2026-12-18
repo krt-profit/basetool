@@ -1166,14 +1166,23 @@ for the first time), `UexVehicleDto` (eleven phantom components; the crew range 
 
 ### REQ-DATA-016 — `db-backend` is tuned as a small, fully-cached OLTP database, and it is observable
 
-The application database is **285 MB** (December 2026), most of it catalogue data, against a
-384 MB `shared_buffers`; its buffer cache hit ratio was **99.984 %** when last measured. It fits in
+The application database is **336 MB** (18 December 2026), most of it catalogue data, against a
+512 MB `shared_buffers`; its buffer cache hit ratio was **99.984 %** when last measured. It fits in
 memory. Every query is CPU work and none of it is I/O, and that single fact decides the server's
 tuning: storage-shaped settings are close to irrelevant here, while anything that adds CPU per query
 is paid in full, on every request.
 `PostgresDatabaseOutgrowsSharedBuffers` warns when the database passes 80 % of `shared_buffers`, and
 `PostgresTableSeqScanHeavy` when a table needs the index its size has so far made unnecessary
 (REQ-OBS-026).
+
+Two rules keep the catalogue from growing faster than its data. The daily UEX and Wiki syncs stamp
+every catalogue row they read (`uex_synced_at`, `scwiki_synced_at`), about 20 000 updates a day;
+`GameItem` and `Blueprint` are `@DynamicUpdate`, so such an update writes only the changed columns,
+and their `wiki_metadata` JSON, stored out of line, is not written to the TOAST table again. A
+full-row update stored it anew every time, and the freed space kept `game_item` at 112 MB for
+14 612 rows (57 MB of it TOAST, 2026-12-18). And a P4K APPLY keeps a kind's `UNMATCHED` report rows
+only under the latest run that read the kind completely (REQ-P4K-014). Space freed inside a table
+is reused, but the file does not shrink; a one-time `VACUUM FULL` on production gives it back.
 
 Three settings shipped at values that contradicted that, and are set explicitly on the `db-backend`
 `command:` line in `docker-compose.yml` — which `scripts/generate-quadlet.py` carries into the `Exec=`
@@ -1215,10 +1224,15 @@ hand-over — and warns elsewhere, as designed.
   `WARNING` naming the reason.
 - [x] `V240` creates no schema object, so `ddl-auto=validate` is unaffected and no JPA entity can
   drift against it.
+- [x] `shared_buffers=512MB` is set on the `command:` and `Exec=` lines, sized from the database in
+  the sizing ledger of REQ-OPS-020.
+- [x] A sync that stamps a `game_item` or `blueprint` row and hands it equal Wiki evidence keeps the
+  row's stored `wiki_metadata` value.
 
-**Enforced by:** the Flyway migration chain running in every `@SpringBootTest` and the E2E stack ·
+**Enforced by:** the Flyway migration chain running in every `@SpringBootTest` and the E2E stack,
+`SyncStampKeepsStoredMetadataTest` ·
 **Code:** `V240__enable_pg_stat_statements.sql`, `docker-compose.yml` (db-backend `command:`),
-`quadlet/systemd/db-backend.container` (generated `Exec=`) ·
+`quadlet/systemd/db-backend.container` (generated `Exec=`), `GameItem`, `Blueprint` ·
 **Decision:** [ADR-0174](../adr/0174-the-authorities-cache-ttl-is-an-operational-knob.md) (the
 investigation this came out of)
 
