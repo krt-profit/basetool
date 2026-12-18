@@ -43,7 +43,9 @@ methods and the UEX refinery sync are already audited in `REFINERY`, quality tie
    the details payload.
 4. **Read access and retention as in every domain.** Read, export and purge are admin-only;
    retention is the global 730 days through `AuditRetentionTask`. `p4k_import_change` stays the
-   never-pruned detail record.
+   detail record of a run; only a kind's `UNMATCHED` rows are replaced by a later complete run
+   ([ADR-0336](0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md)
+   Amendment 1).
 5. **Monitoring.** `CATALOGUE` joins the low-traffic exclusion regex of
    `AuditDomainSilenceAnomaly`; sync outages stay with the existing sync monitoring. The
    `audit_events` counter gains the domain tag on its own.

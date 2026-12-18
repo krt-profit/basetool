@@ -590,7 +590,8 @@ For every kind the import enriches and reconciles the rows it matches; a catalog
 match creates no row unless a kind's seeding rule below says so. The `seedNew` request parameter,
 the `seed_new` column of `p4k_import_job`, the admin checkbox and the seeding code paths of the old
 import are removed. Each run records the number of unmatched records per kind, and the change report
-lists them by GUID (`UNMATCHED`, REQ-P4K-014), so an admin can add a missing row by hand.
+of the latest run that read the kind completely lists them by GUID (`UNMATCHED`, REQ-P4K-014), so
+an admin can add a missing row by hand.
 
 The kind-specific seeding rules are REQ-P4K-009 (items, ships), REQ-P4K-021 (manufacturers),
 REQ-P4K-026 (commodities) and REQ-P4K-028 (blueprints).
@@ -599,9 +600,10 @@ REQ-P4K-026 (commodities) and REQ-P4K-028 (blueprints).
 
 - [x] An APPLY without the seeding checkbox creates no row of any kind and lists every unmatched
   record in the report.
-- [x] The run's unmatched count per kind equals the number of `UNMATCHED` report rows.
+- [x] The run's unmatched count per kind equals the number of `UNMATCHED` report rows it wrote; a
+  later run that reads the kind completely replaces those rows and keeps the count (REQ-P4K-014).
 
-**Enforced by:** `P4kImportServiceMatchOnlyTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #2886
+**Enforced by:** `P4kImportServiceMatchOnlyTest`, `P4kChangeReportTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #2886
 
 ### REQ-P4K-009 — items and ships are seeded only when playable, behind a per-run checkbox
 
@@ -3659,7 +3661,8 @@ as not obtainable or offers again (REQ-P4K-048), each concept-ship override an a
 each concept mark that moves with it (REQ-P4K-081), each material an APPLY hides as sourceless
 (REQ-P4K-075) or retires as a leftover (REQ-P4K-076…078), and each correction a curator makes,
 changes or lifts (REQ-P4K-093). `p4k_import_change` stays the
-never-pruned detail record; the audit event carries no free text.
+detail record of a run, whose `UNMATCHED` rows a later complete run of the kind replaces
+(REQ-P4K-014); the audit event carries no free text.
 
 **Acceptance**
 
