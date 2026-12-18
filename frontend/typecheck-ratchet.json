@@ -334,6 +334,8 @@
       "purchasing/purchasing-report.js"
     ],
     "refinery": [
+      "refinery/refinery-good-scu.js",
+      "refinery/refinery-hidden-input.js",
       "refinery/refinery-order-edit-draft.js",
       "refinery/refinery-orders-create.js",
       "refinery/refinery-orders-details.js",

@@ -106,6 +106,11 @@ class RefineryOrderDetailFragmentMvcTest {
   }
 
   private MaterialDto material(String name) {
+    return material(name, null);
+  }
+
+  /** A material with the given visibility; {@code null} leaves it unset like a lean DTO. */
+  private MaterialDto material(String name, Boolean visible) {
     return new MaterialDto(
         UUID.randomUUID(),
         name,
@@ -120,7 +125,7 @@ class RefineryOrderDetailFragmentMvcTest {
         null,
         null,
         null,
-        null,
+        visible,
         1L);
   }
 
@@ -131,15 +136,14 @@ class RefineryOrderDetailFragmentMvcTest {
 
   /** Stubs the order read for {@code orderId} with a single SCU output good of the given id. */
   private void stubOrder(UUID orderId, UUID userId, UUID goodId) {
+    stubOrder(orderId, userId, goodId, material("Quantanium Ore"));
+  }
+
+  /** Stubs the order read for {@code orderId} with one good refining the given input material. */
+  private void stubOrder(UUID orderId, UUID userId, UUID goodId, MaterialDto inputMaterial) {
     RefineryGoodDto good =
         new RefineryGoodDto(
-            goodId,
-            material("Quantanium Ore"),
-            100,
-            material("Refined Quantanium"),
-            100,
-            100,
-            null);
+            goodId, inputMaterial, 100, material("Refined Quantanium"), 100, 100, null);
     RefineryOrderDto order =
         new RefineryOrderDto(
             orderId,
@@ -230,6 +234,51 @@ class RefineryOrderDetailFragmentMvcTest {
     Matcher tag =
         Pattern.compile("<input[^>]*name=\"" + Pattern.quote(name) + "\"[^>]*>").matcher(html);
     assertThat(tag.find()).as("input " + name).isTrue();
+    return tag.group();
+  }
+
+  /** REQ-REFINERY-030: a hidden stored input the catalogue omits stays the row's marked choice. */
+  @Test
+  void orderFragment_rendersAHiddenStoredInputAsTheRowsChoice_withTheHiddenHint() throws Exception {
+    UUID orderId = UUID.randomUUID();
+    UUID userId = UUID.randomUUID();
+    MaterialDto hidden = material("Manual Hidden Ore", false);
+    stubOrder(orderId, userId, UUID.randomUUID(), hidden);
+
+    String html = render(orderId, userId, "?fragment=order");
+
+    assertThat(optionTag(html, hidden.id()))
+        .contains("selected=\"selected\"")
+        .contains("data-hidden-material=\"true\"")
+        .endsWith(">Manual Hidden Ore</option>");
+    assertThat(html)
+        .contains(
+            "<p id=\"inputMaterialHidden_0\" class=\"form-hint form-hint--status rod-good__hint\""
+                + " data-rod-hidden-input data-testid=\"refinery-input-hidden\">")
+        .contains("<span class=\"chip chip--muted\">Ausgeblendet</span>");
+  }
+
+  /** REQ-REFINERY-030: a visible stored input the cached catalogue misses renders unmarked. */
+  @Test
+  void orderFragment_rendersAVisibleStoredInputMissingFromTheCatalogue_withoutTheHint()
+      throws Exception {
+    UUID orderId = UUID.randomUUID();
+    UUID userId = UUID.randomUUID();
+    MaterialDto visible = material("Fresh Manual Ore", true);
+    stubOrder(orderId, userId, UUID.randomUUID(), visible);
+
+    String html = render(orderId, userId, "?fragment=order");
+
+    assertThat(optionTag(html, visible.id()))
+        .contains("selected=\"selected\"")
+        .doesNotContain("data-hidden-material");
+    assertThat(html).doesNotContain("data-rod-hidden-input");
+  }
+
+  private static String optionTag(String html, UUID value) {
+    Matcher tag =
+        Pattern.compile("<option[^>]*value=\"" + value + "\"[^>]*>[^<]*</option>").matcher(html);
+    assertThat(tag.find()).as("option " + value).isTrue();
     return tag.group();
   }
 

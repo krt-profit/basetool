@@ -3185,8 +3185,9 @@ types**, without breaking the input.
   canonical value with localized messages (`number.validation.*`), the bound shown in the page
   language; an SCU or piece field checks positivity instead (REQ-INV-042/-043).
 - **Dynamic markup.** Fields in fragments swapped in later or built by a script are enhanced as they
-  appear; a script that builds one and sets its value calls `krtNumberInput.enhance` first; a form
-  reset re-formats them.
+  appear; a script that builds one and sets its value calls `krtNumberInput.enhance` first, and so
+  does a `krt:swapped` handler that sets the value of a field the swap just inserted, since it runs
+  before the enhancement would read that value as display text; a form reset re-formats them.
 
 Order money fields use the `data-number-input="exact-whole"` mode. They group as the user types
 and keep the caret and canonical FormData contract. They preserve a valid positive whole amount
