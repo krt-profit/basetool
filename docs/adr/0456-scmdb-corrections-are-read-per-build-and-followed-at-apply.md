@@ -65,3 +65,23 @@ build: applied to another, an entry can name a value CIG has since moved or fixe
 - The owner holds scmdb's consent to import, apply and pass on its corrections (#3106); the consent
   is not recorded in the repository. Each correction names scmdb as its source, and the member
   route names it once it shows corrections (#3100).
+
+## Amendment 1 (2026-12-18) — a manufacturer names a brand, a label names the produced item
+
+Decided by the owner. On LIVE 4.10.201 eight entries stayed unmapped although the export carries
+their records: six MaxOx weapons, whose record borrows Aegis's English name, and two blueprint
+labels, whose blueprints carry no name of their own.
+
+1. **An entity's `manufacturer` names a brand, grouped as the import groups them (REQ-P4K-058).**
+   A canonical record names its brand by its code and by its own English name; a borrowed English
+   name names no brand, and paint-logo and shop records name none. The Basetool's manufacturer row
+   holding a record's GUID names that record's brand by its name, which is how scmdb's spelling of a
+   borrower reaches it. A sibling stands for its brand's primary, and an item already of the named
+   brand keeps its GUID, so a sibling's item gets no correction.
+2. **A blueprint's label is the English name of its produced item.** A blueprint is named through
+   that item (REQ-P4K-027), so the correction is the item's `name.en`. A label whose produced item
+   the export does not list rests like any entry about an unlisted record; a label of a blueprint
+   that produces no item maps onto nothing.
+
+The rejected alternatives were matching a manufacturer only by code, which leaves scmdb's names of
+borrowers unmapped, and giving blueprints a name of their own, which REQ-P4K-027 rules out.
