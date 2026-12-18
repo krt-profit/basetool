@@ -3185,9 +3185,9 @@ types**, without breaking the input.
   canonical value with localized messages (`number.validation.*`), the bound shown in the page
   language; an SCU or piece field checks positivity instead (REQ-INV-042/-043).
 - **Dynamic markup.** Fields in fragments swapped in later or built by a script are enhanced as they
-  appear; a script that builds one and sets its value calls `krtNumberInput.enhance` first, and so
-  does a `krt:swapped` handler that sets the value of a field the swap just inserted, since it runs
-  before the enhancement would read that value as display text; a form reset re-formats them.
+  appear. Every field a swap inserted is enhanced before the first `krt:swapped` handler runs, so a
+  handler reads and sets its value directly; a script that builds a field and sets its value calls
+  `krtNumberInput.enhance` first; a form reset re-formats them.
 
 Order money fields use the `data-number-input="exact-whole"` mode. They group as the user types
 and keep the caret and canonical FormData contract. They preserve a valid positive whole amount
@@ -3205,9 +3205,12 @@ including malformed pasted numbers, stays visible and invalid. No input is round
 - [x] `value`, `FormData` and a native GET submit carry the canonical value.
 - [x] `0` in a field with `min="1"`, `1500,5` in a whole field and `0` in an SCU field are invalid
   with the localized message.
+- [x] A `krt:swapped` handler that sets `0.290` into an SCU field the swap inserted shows `0,29` on
+  a German page and reads `0.29`.
 
 **Enforced by:** `:frontend:testNumberFormatJs` (separators per language, sign, decimals, rounding,
-caret, separator deletes) · **Code:** `static/js/kernel/krt-number-format.js`,
+caret, separator deletes), `:frontend:testNumberInputSwapJs` (fields of a swap enhanced before its
+handlers) · **Code:** `static/js/kernel/krt-number-format.js`,
 `static/js/kernel/krt-number-input.js`, `kernel/fragments/head.html` · **Related:** REQ-BANK-065,
 REQ-INV-042, REQ-INV-043, REQ-NOTIF-031, REQ-FE-018, ADR-0305
 
