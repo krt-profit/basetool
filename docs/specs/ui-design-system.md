@@ -3188,6 +3188,9 @@ types**, without breaking the input.
   appear; a script that builds one and sets its value calls `krtNumberInput.enhance` first, and so
   does a `krt:swapped` handler that sets the value of a field the swap just inserted, since it runs
   before the enhancement would read that value as display text; a form reset re-formats them.
+- **Draft restore.** A draft adapter whose `restore` builds rows enhances their number fields
+  before it returns, since the restore writes the stored canonical values into them in the same
+  task (REQ-FE-041).
 
 Order money fields use the `data-number-input="exact-whole"` mode. They group as the user types
 and keep the caret and canonical FormData contract. They preserve a valid positive whole amount
@@ -3205,9 +3208,12 @@ including malformed pasted numbers, stays visible and invalid. No input is round
 - [x] `value`, `FormData` and a native GET submit carry the canonical value.
 - [x] `0` in a field with `min="1"`, `1500,5` in a whole field and `0` in an SCU field are invalid
   with the localized message.
+- [x] On a German page a script-built field keeps an assigned `0.29` as 0,29, and a draft restores
+  `5.25` into a rebuilt row as 5,25, never as 29 or 525.
 
 **Enforced by:** `:frontend:testNumberFormatJs` (separators per language, sign, decimals, rounding,
-caret, separator deletes) · **Code:** `static/js/kernel/krt-number-format.js`,
+caret, separator deletes), `JobOrderProductionE2eTest`, `InventoryOperationsE2eTest` (script-built
+and draft-restored fields) · **Code:** `static/js/kernel/krt-number-format.js`,
 `static/js/kernel/krt-number-input.js`, `kernel/fragments/head.html` · **Related:** REQ-BANK-065,
 REQ-INV-042, REQ-INV-043, REQ-NOTIF-031, REQ-FE-018, ADR-0305
 

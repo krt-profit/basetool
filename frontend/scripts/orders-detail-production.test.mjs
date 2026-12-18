@@ -37,6 +37,8 @@ const STUBS = {
     '/js/kernel/krt-fetch.js': 'const krtFetch = { getJson: (url) => __net.getJson(url) };',
     '/js/kernel/krt-page-sections.js': 'const krtPageSections = { publish() {} };',
     '/js/kernel/krt-html.js': 'const krtHtml = { set() {} };',
+    '/js/kernel/krt-number-input.js':
+        'const krtNumberInput = { enhance() {}, enhanceWithin() {} };',
     '/js/joborder/orders-detail-edit.js':
         'function krtOrderWrite(opts) { __net.writes.push(opts); }',
 };

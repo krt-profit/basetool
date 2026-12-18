@@ -27,6 +27,7 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { renderOwnerPicker } from '/js/kernel/krt-owner-picker.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { krtNumberInput } from '/js/kernel/krt-number-input.js';
 import { joborderHooks } from '/js/joborder/joborder-hooks.js';
 
 function initOrdersDetailProduction() {
@@ -514,7 +515,8 @@ export function openProductionModal(button) {
 }
 
 /**
- * Renders the linked stock entries of a material card with an allocation input each.
+ * Renders the linked stock entries of a material card with an allocation input each, enhanced as a
+ * number field at once, so a value written into it is read as canonical (REQ-UI-037).
  *
  * @param {Element} card the material card
  * @param {OdProdMaterial} mat the material with its entries
@@ -559,6 +561,7 @@ function _renderProdMaterialEntries(card, mat) {
         }" value="0" data-prod-alloc data-prod-idx="${idx}"></div>`;
     });
     krtHtml.set(entriesEl, html);
+    krtNumberInput.enhanceWithin(entriesEl);
     entriesEl.querySelectorAll('[data-prod-alloc]').forEach((el) => {
         const inp = /** @type {HTMLInputElement} */ (el);
         const entry = mat.entries[Number(inp.getAttribute('data-prod-idx'))];
