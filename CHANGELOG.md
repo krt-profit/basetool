@@ -2,6 +2,45 @@
 
 ## [Unreleased]
 
+## [v1.30.2](https://github.com/krt-profit/basetool/releases/tag/v1.30.2) - 2026-12-18
+
+### Fixed
+
+- **P4K-Import.** Ein Schiffstyp, der noch die GUID einer Sonderedition trägt (etwa die Carrack
+  „Best in Show 2950“), wechselt beim nächsten Import auf sein Basisschiff, auch wenn seine
+  Beschreibung aus dem SC Wiki stammt. Die Beschreibung bleibt erhalten, und der Typ zeigt danach
+  zum Beispiel die Standardausrüstung des Basisschiffs. Das gilt auch für eine Korrektur, die ein
+  Admin im Prüffall bestätigt hat.
+
+- **P4K-Import (Admin): Prüffall einer Schiffsbasis.** Hält kein Schiffstyp die GUID einer
+  Schiffsbasis, zeigt ihr Prüffall jetzt die Schiffstypen, die eine ihrer Varianten halten, zur
+  Prüfung an, statt leer und blockiert zu bleiben.
+
+- **P4K-Import, scmdb.** Ein Hersteller in scmdbs Liste wird jetzt wie beim Import einer Marke
+  zugeordnet, auch über den Namen der Hersteller-Zeile im Basetool (etwa „MaxOx", dessen Datensatz
+  den Namen von Aegis trägt). Ein Label eines Blueprints korrigiert den englischen Namen des
+  hergestellten Items. Damit bleiben die sechs MaxOx-Waffen und die zwei Antium-Blueprints nicht
+  mehr als „nicht zugeordnet" stehen.
+
+- **Blaupausen.** Deine Einträge der BlackFire-, BlueFlame- und WhiteHot-Rennhelme und -Rennanzüge
+  unter ihren alten Namen gehören nach dem nächsten P4K-APPLY wieder zu ihrem Neutrino-Produkt.
+  Benennt der SC-Wiki-Abgleich eine Blaupause um, bleibt der alte Name ebenfalls ein Name des
+  Produkts (Migration V518).
+
+- **Raffinerie-Auftrag.** Die SCU-Menge eines Materials zeigt nach dem Speichern weiter den
+  richtigen Wert (z. B. 0,29 statt 290), auch nach einer Änderung von anderer Seite und nach dem
+  Screenshot-Import.
+
+- **Raffinerie-Auftrag.** Ist das gespeicherte Eingangsmaterial inzwischen ausgeblendet, zeigt das
+  Formular es weiter an, markiert als „Ausgeblendet“, und behält es beim Speichern, bis ein anderes
+  Material gewählt wird.
+
+- **Aufträge.** Der Herstellungs-Dialog trägt einen vorbelegten Verbrauch mit Nachkommastellen wieder
+  richtig ein: 0,29 SCU bleiben 0,29 und werden nicht als 29 angezeigt und gebucht.
+
+- **Lager.** Ein wiederhergestellter Entwurf beim Einbuchen behält Mengen mit Nachkommastellen in
+  zusätzlichen Einträgen und Zuordnungen: 7,5 SCU bleiben 7,5 statt 75.
+
 ## [v1.30.1](https://github.com/krt-profit/basetool/releases/tag/v1.30.1) - 2026-12-18
 
 ### Fixed
