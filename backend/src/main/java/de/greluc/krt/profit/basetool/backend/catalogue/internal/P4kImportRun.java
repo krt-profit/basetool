@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import jakarta.persistence.CollectionTable;
@@ -38,8 +39,11 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -172,6 +176,19 @@ public class P4kImportRun extends AbstractEntity<UUID> {
   @UnmodifiableView
   public List<P4kImportRunKind> getKinds() {
     return Collections.unmodifiableList(kinds);
+  }
+
+  /**
+   * Returns the kinds this run read completely (REQ-P4K-006).
+   *
+   * @return a new set of the kinds whose completeness is {@code COMPLETE}
+   */
+  @NotNull
+  Set<P4kKind> completeKinds() {
+    return kinds.stream()
+        .filter(row -> row.getCompleteness() == P4kCompleteness.COMPLETE)
+        .map(P4kImportRunKind::getKind)
+        .collect(Collectors.toCollection(() -> EnumSet.noneOf(P4kKind.class)));
   }
 
   /**

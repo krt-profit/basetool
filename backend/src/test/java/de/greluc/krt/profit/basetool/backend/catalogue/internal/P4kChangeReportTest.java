@@ -67,6 +67,7 @@ class P4kChangeReportTest {
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private BlueprintRepository blueprintRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
+  @Autowired private P4kImportRunRepository runRepository;
 
   private P4kImportRuns runs;
 
@@ -162,6 +163,36 @@ class P4kChangeReportTest {
 
     assertThat(previewed).isNotEmpty();
     assertThat(written).containsExactlyInAnyOrderElementsOf(previewed);
+  }
+
+  @Test
+  void aLaterApply_replacesTheUnmatchedRowsOfTheKindsItReadCompletely_andKeepsTheRest() {
+    P4kImportResultDto first = runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    Set<P4kKind> complete = runRepository.findById(first.runId()).orElseThrow().completeKinds();
+    List<P4kImportChange> firstReport = P4kImportRuns.report(changeRepository, first.runId());
+    List<P4kImportChange> replaced =
+        firstReport.stream().filter(c -> isUnmatchedOf(c, complete)).toList();
+
+    P4kImportResultDto second = runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    assertThat(replaced).isNotEmpty();
+    assertThat(P4kImportRuns.report(changeRepository, first.runId()))
+        .containsExactlyInAnyOrderElementsOf(
+            firstReport.stream().filter(c -> !isUnmatchedOf(c, complete)).toList());
+    assertThat(P4kImportRuns.report(changeRepository, second.runId()))
+        .filteredOn(c -> isUnmatchedOf(c, complete))
+        .hasSameSizeAs(replaced);
+  }
+
+  /**
+   * Tells whether a report row is an {@code UNMATCHED} row of one of some kinds.
+   *
+   * @param change the report row
+   * @param kinds the kinds
+   * @return whether the row lists an unmatched record of one of the kinds
+   */
+  private static boolean isUnmatchedOf(P4kImportChange change, Set<P4kKind> kinds) {
+    return change.getChangeType() == P4kChangeType.UNMATCHED && kinds.contains(change.getKind());
   }
 
   /**

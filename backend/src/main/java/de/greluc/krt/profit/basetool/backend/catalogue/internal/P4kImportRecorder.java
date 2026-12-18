@@ -33,8 +33,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Persists an APPLY's change report and review cases (REQ-P4K-014, REQ-P4K-016): every report row
- * under the run, and each review case once, keeping a case found by an earlier run and pointing it
- * at the latest run.
+ * under the run, the {@code UNMATCHED} list of a complete kind only under the latest run, and each
+ * review case once, keeping a case found by an earlier run and pointing it at the latest run.
  */
 @Component
 @RequiredArgsConstructor
@@ -47,15 +47,34 @@ public class P4kImportRecorder {
   private final P4kReviewCaseRepository reviewCaseRepository;
 
   /**
-   * Writes the report of one run; must run inside the APPLY's transaction.
+   * Writes the report of one run and drops the {@code UNMATCHED} rows other runs wrote for the
+   * kinds this run read completely, whose list replaces theirs (REQ-P4K-014); must run inside the
+   * APPLY's transaction.
+   *
+   * @param runId the run
+   * @param report the run's report
+   * @param completeKinds the kinds the run read completely
+   * @return the number of other runs' {@code UNMATCHED} rows dropped
+   */
+  public int record(
+      @NotNull UUID runId, @NotNull P4kImportReport report, @NotNull Set<P4kKind> completeKinds) {
+    List<P4kImportChange> changes = report.changes();
+    changes.forEach(change -> change.setRunId(runId));
+    changeRepository.saveAll(changes);
+    recordReviewCases(runId, report);
+    return completeKinds.isEmpty()
+        ? 0
+        : changeRepository.deleteOtherRuns(P4kChangeType.UNMATCHED, completeKinds, runId);
+  }
+
+  /**
+   * Stores each review case of the run once, keeping a case an earlier run found and pointing it at
+   * this run (REQ-P4K-016).
    *
    * @param runId the run
    * @param report the run's report
    */
-  public void record(@NotNull UUID runId, @NotNull P4kImportReport report) {
-    List<P4kImportChange> changes = report.changes();
-    changes.forEach(change -> change.setRunId(runId));
-    changeRepository.saveAll(changes);
+  private void recordReviewCases(@NotNull UUID runId, @NotNull P4kImportReport report) {
     List<P4kImportReport.ReviewFinding> findings = report.reviews();
     Map<P4kReviewKey, P4kReviewCase> stored = storedCases(findings);
     List<P4kReviewCase> cases = new ArrayList<>(findings.size());

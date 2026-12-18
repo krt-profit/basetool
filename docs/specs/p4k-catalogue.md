@@ -820,7 +820,7 @@ are all retired answers as unknown there.
 `ExchangeGoldenAnswerTest` (ingest)
 · **ADR:** [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888
 
-### REQ-P4K-014 — every run keeps a change report, and the report is never pruned
+### REQ-P4K-014 — every run keeps a change report, and only its unmatched list is replaced
 
 `p4k_import_change` references `p4k_import_run` and holds one row per change: kind, GUID, change
 type, field name, old value, new value, and the record's `class_name`, `name_en` and
@@ -836,14 +836,28 @@ type, field name, old value, new value, and the record's `class_name`, `name_en`
 The report also records skipped sweeps (partial, void census, mass guard), the identity mismatches
 of REQ-P4K-007, the unknown closed-set values per field (REQ-P4K-003), each concept-ship override
 that contradicts the run's result (`CONCEPT_OVERRIDE_CONTRADICTED`, REQ-P4K-081) and each
-disagreement the area rules route to it. `external_sync_report` receives only the run summary. Report rows are never
-pruned; they hold identifiers, short names and fact values only, never a game text.
+disagreement the area rules route to it. `external_sync_report` receives only the run summary.
+Report rows hold identifiers, short names and fact values only, never a game text.
+
+Report rows are never pruned, with one exception: the `UNMATCHED` rows of a kind describe the
+catalogue's state rather than a change, and every run that reads the kind completely lists them all
+again. Such an APPLY drops the `UNMATCHED` rows of that kind that every other run wrote, in its own
+transaction, so a kind's unmatched list is the one of the latest run that read it completely; a
+partial kind replaces nothing. `V517` applied the rule to the runs before it. The run's counts in
+`p4k_import_run_kind` stay, the report panel says that only the latest complete run lists the
+unmatched entries, and `CATALOGUE_P4K_APPLIED` records the number of rows dropped as
+`unmatchedRowsDropped`. Before the rule, the same ~13 000 rows came with every APPLY and the
+report grew by about 5 MB per run (2026-12-18, REQ-DATA-016).
 
 **Acceptance**
 
 - [x] A run that renames an item, adds a ship and vanishes a blueprint writes one `CHANGED`, one
   `ADDED` and one `VANISHED` row with the right old and new values.
 - [x] No report row holds a `description` or `displayType` value.
+- [x] A later APPLY drops an earlier run's `UNMATCHED` rows of the kinds it read completely, and
+  keeps every other row of that run.
+- [x] `V517` keeps a kind's `UNMATCHED` rows only under the latest run that read the kind
+  completely.
 
 A `CHANGED` row names the column the import wrote (`class_name`, `manufacturer_id`, `mass`,
 `name_key`, …); a game-text column (`description_en`, `description_de`, `description`) is logged
@@ -852,7 +866,7 @@ by name with both values `null`. An item's rename shows as its `name` and its `n
 "still live in UEX/Wiki" flag of a `VANISHED` row. A row of the pledge dataset names the step that
 found its ship type in `match_key` (`RSI_ID`, `SLUG`, `STORE_NAME`, REQ-P4K-087).
 
-**Enforced by:** `P4kChangeReportTest` · **Code:** `P4kImportReport`, `P4kRowWriter` · **ADR:** [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888
+**Enforced by:** `P4kChangeReportTest`, `V517P4kUnmatchedRowsMigrationTest` · **Code:** `P4kImportReport`, `P4kRowWriter`, `P4kImportRecorder` · **ADR:** [ADR-0336](../adr/0336-a-complete-p4k-kind-sweeps-vanished-rows-behind-a-mass-guard-and-every-run-keeps-a-change-report.md) · **Issues:** #2888
 
 ### REQ-P4K-015 — the admin page lists the runs and shows each report, the preview included
 

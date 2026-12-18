@@ -27,6 +27,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -56,6 +57,26 @@ public interface P4kImportChangeRepository extends JpaRepository<P4kImportChange
    */
   List<P4kImportChange> findByChangeTypeAndRunIdInAndGuidIn(
       P4kChangeType changeType, Collection<UUID> runIds, Collection<UUID> guids);
+
+  /**
+   * Deletes the rows of one change type and some kinds that every run but one wrote (REQ-P4K-014);
+   * flushes the persistence context first, so the kept run's pending rows are written before.
+   *
+   * @param changeType the change type
+   * @param kinds the kinds, not empty
+   * @param keptRunId the run whose rows stay
+   * @return the number of rows deleted
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      """
+      DELETE FROM P4kImportChange c
+      WHERE c.changeType = :changeType AND c.kind IN :kinds AND c.runId <> :keptRunId
+      """)
+  int deleteOtherRuns(
+      @Param("changeType") P4kChangeType changeType,
+      @Param("kinds") Collection<P4kKind> kinds,
+      @Param("keptRunId") UUID keptRunId);
 
   /**
    * Pages the report rows of one run in the order the run found them, optionally filtered by kind

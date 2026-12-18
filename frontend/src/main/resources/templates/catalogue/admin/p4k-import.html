@@ -183,6 +183,7 @@
                         th:text="#{admin.p4kImport.apply.panel.cancel}">Schließen</button>
             </div>
             <p id="krt-p4k-report-pledges" class="form-hint" data-testid="p4k-report-pledges" hidden></p>
+            <p class="form-hint" th:text="#{admin.p4kImport.report.unmatchedHint}">Nicht zugeordnete Einträge listet nur der letzte Lauf, der den Typ vollständig gelesen hat.</p>
             <div class="p4k-review-filters">
                 <div class="form-group">
                     <label for="krt-p4k-report-kind" th:text="#{admin.p4kImport.col.type}">Typ</label>

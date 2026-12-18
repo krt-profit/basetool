@@ -304,6 +304,23 @@ class AdminP4kImportPageControllerMvcTest {
 
   @Test
   @WithMockUser(roles = "ADMIN")
+  void theReport_saysThatOnlyTheLatestCompleteRunListsItsUnmatchedEntries() throws Exception {
+    String html =
+        mockMvc
+            .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(html)
+        .contains(
+            "<p class=\"form-hint\">Nicht zugeordnete Einträge listet nur der letzte Lauf, der den"
+                + " Typ vollständig gelesen hat.</p>");
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
   void theRunList_namesTheAdmins() throws Exception {
     P4kImportRunDto run =
         new P4kImportRunDto(

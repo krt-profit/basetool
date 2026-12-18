@@ -39,6 +39,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.ToString;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.NotNull;
@@ -51,9 +52,11 @@ import org.jetbrains.annotations.Nullable;
  * Wiki-sourced ones, updating {@link #sourceSystems}. {@link #kind} follows the more-specific-wins
  * rule. The P4K leads name, manufacturer, type, sub-type, size, grade, class and mass: where its
  * {@code p4k_*} value is non-null the displayed column holds it and the other sources leave it
- * alone (REQ-P4K-017).
+ * alone (REQ-P4K-017). An update writes only the changed columns, so a sync that stamps the row
+ * leaves its stored JSON and texts in place (REQ-DATA-016).
  */
 @Entity
+@DynamicUpdate
 @Table(name = "game_item")
 @Getter
 @Setter

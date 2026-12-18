@@ -35,7 +35,7 @@ x-db-backend: &db-backend-template
     - SETUID
   command: >
     postgres
-    -c shared_buffers=384MB
+    -c shared_buffers=512MB
     -c effective_cache_size=1024MB
     -c work_mem=8MB
     -c maintenance_work_mem=64MB
