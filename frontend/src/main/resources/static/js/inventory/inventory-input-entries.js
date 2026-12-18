@@ -22,6 +22,7 @@
 import { krtEnhanceComboboxes } from '/js/kernel/krt-searchable-select.js';
 import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtFocusNewRow } from '/js/kernel/krt-row-focus.js';
+import { krtNumberInput } from '/js/kernel/krt-number-input.js';
 
 const ENTRIES_ID = 'inventory-entries';
 const TEMPLATE_ID = 'inventoryEntryTemplate';
@@ -251,7 +252,8 @@ function announceChange() {
 }
 
 /**
- * Appends an empty entry row that starts at the last row's location (REQ-INV-073).
+ * Appends an empty entry row that starts at the last row's location (REQ-INV-073); its amount is
+ * enhanced as a number field at once, so a value written into it is read as canonical (REQ-UI-037).
  *
  * @returns {HTMLElement | null} the new row, or null at the limit or without an entry list
  */
@@ -266,6 +268,7 @@ export function addEntryRow() {
     const row = fragment.querySelector('[data-entry-row]');
     if (!(row instanceof HTMLElement)) return null;
     container.appendChild(fragment);
+    krtNumberInput.enhanceWithin(row);
     reindexEntryRows();
     krtEnhanceComboboxes(row);
     applyEntryMode(row);

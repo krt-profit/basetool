@@ -410,6 +410,86 @@ class InventoryOperationsE2eTest {
   }
 
   /**
+   * <em>Einbuchen, draft (REQ-FE-041, REQ-UI-037).</em> A mission allocation of 5,25 SCU comes back
+   * from the draft on the German page as 5,25, never as 525.
+   */
+  @Test
+  void einbuchenDraftRestoresAFractionalAllocationAmount() {
+    runFlow(
+        "inventory-einbuchen-draft-alloc-fraction",
+        page -> {
+          E2eSupport.navigate(page, STACK.baseUrl() + "/inventory/input?source=my&lang=de");
+          page.waitForLoadState();
+          page.locator("#amount").fill("20");
+          page.locator("[data-trigger='inv-input-add-mission']").click();
+          Locator row = page.locator("#missionAllocRows [data-alloc-row]").first();
+          row.locator("[data-alloc-target]").selectOption(new SelectOption().setIndex(1));
+          row.locator("[data-alloc-amount]").fill("5,25");
+
+          restoreDraftAfterReload(page, "missionAllocations[0].amount", "5.25");
+
+          assertNumberField(page, "[name='missionAllocations[0].amount']", "5.25", "5,25");
+        });
+  }
+
+  /**
+   * <em>Einbuchen, draft (REQ-FE-041, REQ-UI-037).</em> The amount 7,5 of a second entry comes back
+   * from the draft on the German page as 7,5, never as 75.
+   */
+  @Test
+  void einbuchenDraftRestoresAFractionalAmountOfASecondEntry() {
+    runFlow(
+        "inventory-einbuchen-draft-entry-fraction",
+        page -> {
+          E2eSupport.navigate(page, STACK.baseUrl() + "/inventory/input?source=my&lang=de");
+          page.waitForLoadState();
+          page.locator("#amount").fill("12");
+          page.getByTestId("inventory-entry-add").click();
+          page.locator("#amount-1").fill("7,5");
+
+          restoreDraftAfterReload(page, "entries[1].amount", "7.5");
+
+          assertThat(page.getByTestId("inventory-entry-row")).hasCount(2);
+          assertNumberField(page, "#amount-1", "7.5", "7,5");
+        });
+  }
+
+  /**
+   * Waits until the booking form's draft holds a field's canonical value, reloads the page and
+   * restores the offered draft.
+   *
+   * @param page the booking page
+   * @param field the field's name in the draft
+   * @param canonical the canonical value the draft must hold for it
+   */
+  private static void restoreDraftAfterReload(Page page, String field, String canonical) {
+    page.waitForFunction(
+        "pair => Object.keys(sessionStorage).some((k) => k.includes('inventory-input-own')"
+            + " && sessionStorage.getItem(k).includes(pair))",
+        "\"" + field + "\":\"" + canonical + "\"");
+    page.onDialog(dialog -> dialog.accept());
+    page.reload();
+    page.waitForLoadState();
+    page.getByTestId("draft-restore").click();
+    assertThat(page.getByTestId("draft-offer")).isHidden();
+  }
+
+  /**
+   * Asserts a number field's canonical value, read in the page's own world where the number input's
+   * {@code value} accessor applies, and the text it shows.
+   *
+   * @param page the page
+   * @param selector the field's selector
+   * @param canonical the canonical value the field must report
+   * @param shown the text the field must show
+   */
+  private static void assertNumberField(
+      Page page, String selector, String canonical, String shown) {
+    assertEquals(canonical, page.evaluate("s => document.querySelector(s).value", selector));
+    assertThat(page.locator(selector)).hasValue(shown);
+  }
+
+  /**
    * <em>Einbuchen, merge opt-in (REQ-INV-026).</em> The „Zusammenführen" row appears for an SCU
    * material only while a row with the same owner, material, place, quality and unit exists, and
    * hiding it unticks the box.

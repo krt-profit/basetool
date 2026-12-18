@@ -22,6 +22,7 @@
 import { formatNumber } from '/js/kernel/krt-number-format.js';
 import { showFrontendErrorToast } from '/js/kernel/toast.js';
 import { krtScuInput } from '/js/kernel/scu-decimal-input.js';
+import { krtNumberInput } from '/js/kernel/krt-number-input.js';
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { renderOwnerPicker } from '/js/kernel/krt-owner-picker.js';
 import { krtPageSections } from '/js/kernel/krt-page-sections.js';
@@ -511,7 +512,8 @@ function reindexAllocRows(dimension) {
 }
 
 /**
- * Appends an empty allocation row to a dimension.
+ * Appends an empty allocation row to a dimension; its amount is enhanced as a number field at once,
+ * so a value written into it is read as canonical (REQ-UI-037).
  *
  * @param {string} dimension `jobOrder` or `mission`
  */
@@ -522,7 +524,10 @@ function addAllocRow(dimension) {
         document.getElementById(cfg.template)
     );
     if (!container || !template) return;
-    container.appendChild(template.content.cloneNode(true));
+    const fragment = /** @type {DocumentFragment} */ (template.content.cloneNode(true));
+    const row = fragment.querySelector('[data-alloc-row]');
+    container.appendChild(fragment);
+    if (row) krtNumberInput.enhanceWithin(row);
     reindexAllocRows(dimension);
     if (dimension === 'jobOrder') {
         filterOrderSelects(activeCatalogId());

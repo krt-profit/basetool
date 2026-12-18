@@ -250,6 +250,8 @@ written.
 - The production dialog lists the material's earmarked entries **lowest qualifying grade first**,
   pre-fills the consumption from them up to the demand of the chosen amount, and shows entries
   below the floor disabled and marked „Unter Mindestqualität". The member may change every figure.
+  A pre-filled fraction is that amount in the page's number format (REQ-UI-037): 0.29 SCU shows as
+  „0,29" on a German page and is booked as 0.29.
 - An entry the quality-bucket allocation currently counts toward a **higher** tier of the order is
   marked „Wird für <Stufe> angerechnet" — a warning, not a block: the member may still use it.
 
@@ -257,10 +259,12 @@ written.
 
 - [x] An entry at quality 649 for a GOOD line is refused; at 650 it is consumed.
 - [x] The dialog disables below-floor entries and pre-fills lowest qualifying grade first.
+- [x] Pre-filled fractions of 0.29 and 0.71 SCU show as „0,29" and „0,71" on a German page and are
+  booked as 0.29 and 0.71.
 
-**Enforced by:** `JobOrderItemProductionServiceTest` · **Code:**
-`JobOrderItemProductionService#bookProduction`, `static/js/joborder/orders-detail.js` (`_prodPrefill`,
-`_prodLoadHigherAttribution`)
+**Enforced by:** `JobOrderItemProductionServiceTest`, `JobOrderProductionE2eTest` · **Code:**
+`JobOrderItemProductionService#bookProduction`, `static/js/joborder/orders-detail-production.js`
+(`_renderProdMaterialEntries`, `_prodPrefill`, `_prodLoadHigherAttribution`)
 
 ## The superseded columns
 
