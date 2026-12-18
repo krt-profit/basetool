@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrection;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
@@ -55,8 +56,9 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * An APPLY follows the applied scmdb set (REQ-P4K-098, REQ-P4K-099): it makes, changes and lifts
  * the scmdb corrections, lets a curator's correction win, skips a disabled address, raises the
- * three scmdb cases on their conditions and settles them, and leaves a correction whose record left
- * the export resting.
+ * three scmdb cases on their conditions and settles them, leaves a correction whose record left the
+ * export resting, reads a manufacturer by the name of the Basetool's row as well, and corrects a
+ * blueprint's label on its produced item.
  */
 @SpringBootTest
 @Transactional
@@ -95,6 +97,34 @@ class ScmdbApplyIntegrationTest {
   /** {@link #RADAR} as a stored correction value. */
   private static final String RADAR_VALUE = "\"Radar\"";
 
+  /** The fixture's Aegis Dynamics record, whose name key {@link #BORROWER} borrows. */
+  private static final UUID AEGS = UUID.fromString("cf4a74bf-eb2c-462a-9b78-f7f2724c31d2");
+
+  /** A record borrowing the name of Aegis Dynamics under a code of its own, as MaxOx does. */
+  private static final UUID BORROWER = UUID.fromString("7e5f2d90-3c4b-4e8f-9a01-2c3d4e5f6a71");
+
+  /** The code and class name of {@link #BORROWER}. */
+  private static final String BORROWER_CODE = "MXOX";
+
+  /** The name of the manufacturer row holding {@link #BORROWER}. */
+  private static final String BORROWER_ROW_NAME = "MaxOx";
+
+  /** An entity entry naming {@link #BORROWER} by its row's name, spelled as scmdb spells it. */
+  private static final String MAX_OX = "{\"manufacturer\":\"maxOx\"}";
+
+  /** The field an entity entry's {@code manufacturer} maps onto. */
+  private static final String MANUFACTURER_GUID = "manufacturerGuid";
+
+  /** The fixture's light-armour blueprint. */
+  private static final UUID ARMS_BLUEPRINT =
+      UUID.fromString("0037f308-adfc-4c4e-994f-cd477e895aab");
+
+  /** The light armour arms {@link #ARMS_BLUEPRINT} produces. */
+  private static final UUID ARMS_ITEM = UUID.fromString("de20695c-eb2f-4b68-be6f-9806cbd205a7");
+
+  /** The English name a label entry gives the item {@link #ARMS_BLUEPRINT} produces. */
+  private static final String LABEL_NAME = "Scmdb Test Arms";
+
   /** The reasons of the scmdb cases. */
   private static final Set<P4kReviewReason> SCMDB_REASONS =
       Set.of(
@@ -109,6 +139,7 @@ class ScmdbApplyIntegrationTest {
   @Autowired private P4kReviewCaseRepository caseRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private GameItemRepository gameItemRepository;
+  @Autowired private ManufacturerRepository manufacturerRepository;
   @Autowired private ScmdbStateRepository stateRepository;
   @Autowired private ScmdbDisableRepository disableRepository;
   @Autowired private JdbcTemplate jdbcTemplate;
@@ -136,6 +167,23 @@ class ScmdbApplyIntegrationTest {
     ObjectNode root = P4kTestCatalogues.tree();
     P4kReducedRecords.copyItem(root, P4kTestCatalogues.COOLER, ITEM, ITEM_CLASS);
     P4kReducedRecords.itemName(root, ITEM, "Scmdb Test Cooler");
+    return root;
+  }
+
+  /**
+   * Builds the fixture catalogue with {@link #ITEM} and {@link #BORROWER}, and stores the
+   * manufacturer row holding {@link #BORROWER} under the name scmdb uses for it.
+   *
+   * @return the tree
+   */
+  private @NotNull ObjectNode withBorrowerRow() {
+    Manufacturer row = new Manufacturer();
+    row.setName(BORROWER_ROW_NAME);
+    row.setAbbreviation(BORROWER_CODE);
+    row.setP4kUuid(BORROWER);
+    manufacturerRepository.saveAndFlush(row);
+    ObjectNode root = withItem();
+    P4kReducedRecords.copyManufacturer(root, AEGS, BORROWER, BORROWER_CODE, BORROWER_CODE);
     return root;
   }
 
@@ -520,6 +568,55 @@ class ScmdbApplyIntegrationTest {
     assertThat(reload(unmapped).getResolution()).isEqualTo(P4kReviewResolution.RESOLVED);
     assertThat(liveScmdb().orElseThrow().getLastAppliedRunId()).isEqualTo(second);
     assertThat(p4kType()).isEqualTo("PowerPlant");
+  }
+
+  @Test
+  void anEntryNamingTheRowOfTheItemsBorrowingManufacturer_makesNothing_andOpensNoCase() {
+    ObjectNode root = withBorrowerRow();
+    P4kReducedRecords.itemManufacturer(root, ITEM, BORROWER);
+    useSet(set(entry(ITEM, MAX_OX)));
+
+    UUID run = apply(root);
+
+    assertThat(scmdbCorrectionsOfItem()).isEmpty();
+    assertThat(scmdbCases(run)).isEmpty();
+  }
+
+  @Test
+  void anEntryNamingTheRowOfABorrowingManufacturer_movesAnItemOfAnotherBrandToThatRecord() {
+    useSet(set(entry(ITEM, MAX_OX)));
+
+    UUID run = apply(withBorrowerRow());
+
+    assertThat(
+            correctionRepository.findLive(
+                P4kKind.ITEM, ITEM, MANUFACTURER_GUID, null, P4kCorrectionSource.SCMDB))
+        .hasValueSatisfying(correction ->
+            assertThat(correction.getCorrectedValue()).isEqualTo("\"" + BORROWER + "\""));
+    assertThat(scmdbCases(run)).isEmpty();
+  }
+
+  @Test
+  void aLabelEntry_correctsTheEnglishNameOfTheBlueprintsProducedItem() {
+    useSet(
+        "{\"blueprintRecords\":{\""
+            + ARMS_BLUEPRINT
+            + "\":{\"kind\":\"label\",\"expected\":{\"name\":\""
+            + LABEL_NAME
+            + "\"},\"note\":\""
+            + NOTE
+            + "\"}}}");
+
+    UUID run = apply(P4kTestCatalogues.tree());
+
+    assertThat(
+            correctionRepository.findLive(
+                P4kKind.ITEM, ARMS_ITEM, "name.en", null, P4kCorrectionSource.SCMDB))
+        .hasValueSatisfying(correction ->
+            assertThat(correction.getCorrectedValue()).isEqualTo("\"" + LABEL_NAME + "\""));
+    assertThat(correctionRepository.findAll())
+        .noneMatch(correction -> ARMS_BLUEPRINT.equals(correction.getRecordGuid()));
+    assertThat(scmdbCases(run)).isEmpty();
   }
 
   @Test

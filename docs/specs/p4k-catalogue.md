@@ -3944,14 +3944,16 @@ at most 2000 characters and replaces the earlier note without a reason history.
 | Section | Entry | Address |
 | --- | --- | --- |
 | `entities` | `attachType` (`cgItemType` alongside it is ignored) | the item's `type` |
-| `entities` | `manufacturer` | the item's `manufacturerGuid`: the one manufacturer whose English name or code is that text, case ignored |
-| `blueprintRecords` | `kind: label`, `name` | the blueprint's `name.en` |
+| `entities` | `manufacturer` | the item's `manufacturerGuid`: the one brand (REQ-P4K-058) that text names, case ignored. A canonical record names its brand by its code and by its own English name, and the Basetool's manufacturer row holding a record's GUID names that record's brand by its name; a borrowed English name, a paint-logo record and a shop record name none. A sibling stands for its brand's primary, and an item already of the named brand keeps its GUID |
+| `blueprintRecords` | `kind: label`, `name` | the English name (`name.en`) of the item the blueprint produces, which names the blueprint (REQ-P4K-027) |
 | `blueprintRecords` | `kind: entity`, `entityClass` | the blueprint's `producedItemGuid` |
 | `blueprintRecords` | `slot`, `propertyKey`, `modifierAtStart` / `modifierAtEnd` | `atStart` / `atEnd` of the one range of the one modifier whose property class is `GPP_<propertyKey>` under the cost line whose slot is `slot`, case ignored, in any tier |
 
 An entry maps whole or not at all. An entry about an exported record that maps onto nothing opens
-a review case `SCMDB_ENTRY_UNMAPPED`; an entry whose record the export does not list rests, like a
-correction (REQ-P4K-094). `blueprintPools` and `contracts` entries are stored and counted only.
+a review case `SCMDB_ENTRY_UNMAPPED`, among them a label of a blueprint that produces no item; an
+entry whose corrected record the export does not list rests, like a correction (REQ-P4K-094), and
+for a label that record is the produced item. `blueprintPools` and `contracts` entries are stored
+and counted only.
 On the same address a curator's correction wins (REQ-P4K-092); when the two values differ, a case
 `SCMDB_CURATOR_DIFFERS` about the curator's correction opens. Both cases settle like the other
 correction cases (REQ-P4K-094). V504 adds the three reasons to `p4k_review_case`.
@@ -3963,10 +3965,15 @@ correction cases (REQ-P4K-094). V504 adds the three reasons to `p4k_review_case`
 - [x] A curator's correction beats scmdb's; a differing pair opens one case about it.
 - [x] An entry that maps onto nothing opens a case; an entry about a record the export does not
   list makes nothing and lifts nothing.
+- [x] A manufacturer named by its Basetool row's name or by a borrower's code maps onto that
+  record; a borrowed English name maps onto the lender's brand only; an item already of the named
+  brand gets no correction.
+- [x] A label corrects the English name of the blueprint's produced item; a label whose produced
+  item the export does not list rests.
 
 **Enforced by:** `ScmdbMapperTest`, `ScmdbModifierSearchTest`, `ScmdbApplyIntegrationTest` ·
-**Code:** `ScmdbCorrections`, `ScmdbMapper`, `ScmdbModifierSearch`, `P4kCorrectionOverlay`,
-`P4kImportService` (V504) · **ADR:**
+**Code:** `ScmdbCorrections`, `ScmdbMapper`, `ScmdbManufacturers`, `ScmdbModifierSearch`,
+`P4kManufacturerFamilies`, `P4kCorrectionOverlay`, `P4kImportService` (V504) · **ADR:**
 [ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
 #3108
 

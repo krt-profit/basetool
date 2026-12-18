@@ -47,7 +47,7 @@ public final class P4kManufacturerRecordPath {
    * @param path the catalogue record path
    * @return whether the path identifies a paint logo or shop
    */
-  static boolean isAuxiliary(@Nullable String path) {
+  public static boolean isAuxiliary(@Nullable String path) {
     if (path == null) {
       return false;
     }

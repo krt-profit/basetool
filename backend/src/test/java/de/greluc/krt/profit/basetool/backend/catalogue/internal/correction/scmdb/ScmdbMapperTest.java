@@ -62,10 +62,25 @@ class ScmdbMapperTest {
   private static final String WIDE_BLUEPRINT = "8d9e0f1a-2b3c-4d4e-8f5a-7b8c9d0e1f2a";
   private static final String MITIGATION = "9e0f1a2b-3c4d-4e5f-9a6b-8c9d0e1f2a3b";
   private static final String HARDNESS = "af1a2b3c-4d5e-4f6a-8b7c-9d0e1f2a3b4c";
+  private static final String LENDER = "b0a1b2c3-d4e5-4f60-8a1b-2c3d4e5f6a7b";
+  private static final String LENDER_SIBLING = "c1b2c3d4-e5f6-4a71-9b2c-3d4e5f6a7b8c";
+  private static final String BORROWER = "d2c3d4e5-f6a7-4b82-8c3d-4e5f6a7b8c9d";
+  private static final String PAINT_LOGO = "e3d4e5f6-a7b8-4c93-9d4e-5f6a7b8c9d0e";
+  private static final String BORROWED_ITEM = "f4e5f6a7-b8c9-4da4-8e5f-6a7b8c9d0e1f";
+  private static final String SIBLING_ITEM = "05f6a7b8-c9d0-4eb5-9f6a-7b8c9d0e1f2a";
+  private static final String ORPHAN_BLUEPRINT = "16a7b8c9-d0e1-4fc6-8a7b-8c9d0e1f2a3b";
+  private static final String ITEMLESS_BLUEPRINT = "27b8c9d0-e1f2-4ad7-9b8c-9d0e1f2a3b4c";
+  private static final String LENDER_KEY = "@manufacturer_NameLNDR";
+  private static final String LENDER_NAME = "Lender Arms";
+  private static final String MANUFACTURER_RECORDS = "libs/foundry/records/scitemmanufacturer/";
   private static final String MODIFIER_PATH =
       "tiers[0].mandatory.options[slot=SEGMENT PANELING].modifiers[propertyGuid="
           + MITIGATION
           + "].ranges[0].";
+
+  /** The Basetool's name of the borrower's row, which the export spells nowhere. */
+  private static final Map<UUID, String> ROW_NAMES =
+      Map.of(UUID.fromString(BORROWER), "Borrower Ox");
 
   private static final P4kItemDto COOLER_ITEM = item(COOLER, "Cooler", SYNTHETIC_DYNAMICS);
 
@@ -91,10 +106,33 @@ class ScmdbMapperTest {
               manufacturer(SYNTHETIC_DYNAMICS, "Synthetic Dynamics", "SYND"),
               manufacturer(OTHER_WORKS, "Other Works", "OTWK"),
               manufacturer(TWIN_FORGE_A, "Twin Forge", "TWFA"),
-              manufacturer(TWIN_FORGE_B, "Twin Forge", "TWFB")),
-          List.of(COOLER_ITEM),
+              manufacturer(TWIN_FORGE_B, "Twin Forge", "TWFB"),
+              manufacturer(
+                  LENDER, "LNDR", "LNDR", LENDER_KEY, LENDER_NAME, MANUFACTURER_RECORDS + "lndr"),
+              manufacturer(
+                  LENDER_SIBLING,
+                  "LNDR_2025",
+                  "LNDR",
+                  LENDER_KEY,
+                  LENDER_NAME,
+                  MANUFACTURER_RECORDS + "lndr_2025"),
+              manufacturer(
+                  BORROWER, "BRWR", "BRWR", LENDER_KEY, LENDER_NAME, MANUFACTURER_RECORDS + "brwr"),
+              manufacturer(
+                  PAINT_LOGO,
+                  "LNDR_Paint",
+                  "LNDP",
+                  LENDER_KEY,
+                  LENDER_NAME,
+                  MANUFACTURER_RECORDS + "paintcolorlogos/lndr_paint")),
+          List.of(
+              COOLER_ITEM,
+              item(BORROWED_ITEM, "WeaponGun", BORROWER),
+              item(SIBLING_ITEM, "WeaponGun", LENDER_SIBLING)),
           List.of(
               PANEL,
+              blueprint(ORPHAN_BLUEPRINT, "Orphan", OTHER_ITEM, null),
+              blueprint(ITEMLESS_BLUEPRINT, "Itemless", "no-guid", null),
               blueprint(
                   CROWDED_BLUEPRINT,
                   "Crowded",
@@ -186,6 +224,57 @@ class ScmdbMapperTest {
 
     assertThat(mapping.targets()).isEmpty();
     assertThat(mapping.unmapped()).hasSize(2);
+  }
+
+  @Test
+  void aRowsName_namesTheRecordItsRowHolds_soAnItemOfThatRecordNeedsNoCorrection() {
+    ScmdbMapping mapping = map(entity(BORROWED_ITEM, "{\"manufacturer\": \"borrower OX\"}"));
+
+    assertThat(mapping.targets()).isEmpty();
+    assertThat(mapping.unmapped()).isEmpty();
+  }
+
+  @Test
+  void aRowsNameOrABorrowersCode_movesAnItemOfAnotherBrandToTheBorrower() {
+    ScmdbMapping mapping =
+        map(
+            entity(COOLER, "{\"manufacturer\": \"Borrower Ox\"}"),
+            entity(COOLER, "{\"manufacturer\": \"brwr\"}"));
+
+    assertThat(mapping.unmapped()).isEmpty();
+    assertThat(mapping.targets())
+        .extracting(ScmdbMapperTest::pathOf, ScmdbMapping.Target::value)
+        .containsExactly(
+            tuple("manufacturerGuid", "\"" + BORROWER + "\""),
+            tuple("manufacturerGuid", "\"" + BORROWER + "\""));
+  }
+
+  @Test
+  void aBorrowedName_namesOnlyItsBrand_andAPaintLogoOrShopRecordNamesNothing() {
+    ScmdbMapping mapping =
+        map(
+            entity(COOLER, "{\"manufacturer\": \"" + LENDER_NAME + "\"}"),
+            entity(COOLER, "{\"manufacturer\": \"LNDP\"}"));
+
+    assertThat(mapping.targets())
+        .extracting(ScmdbMapperTest::pathOf, ScmdbMapping.Target::value)
+        .containsExactly(tuple("manufacturerGuid", "\"" + LENDER + "\""));
+    assertThat(mapping.unmapped())
+        .singleElement()
+        .satisfies(unmapped -> assertThat(unmapped.entry().expected().toString()).contains("LNDP"));
+  }
+
+  @Test
+  void aSiblingsCodeNamesItsBrandsPrimary_andAnItemOfTheSiblingKeepsItsManufacturer() {
+    ScmdbMapping mapping =
+        map(
+            entity(COOLER, "{\"manufacturer\": \"lndr\"}"),
+            entity(SIBLING_ITEM, "{\"manufacturer\": \"" + LENDER_NAME + "\"}"));
+
+    assertThat(mapping.unmapped()).isEmpty();
+    assertThat(mapping.targets())
+        .extracting(ScmdbMapping.Target::recordGuid, ScmdbMapping.Target::value)
+        .containsExactly(tuple(UUID.fromString(COOLER), "\"" + LENDER + "\""));
   }
 
   @Test
@@ -281,7 +370,7 @@ class ScmdbMapperTest {
   }
 
   @Test
-  void aLabelEntry_mapsOntoTheBlueprintsEnglishName() {
+  void aLabelEntry_mapsOntoTheEnglishNameOfTheBlueprintsProducedItem() {
     ScmdbMapping mapping =
         map(blueprintEntry(PANEL_BLUEPRINT, ScmdbMapper.LABEL, "{\"name\": \"Synthetic Marker\"}"));
 
@@ -290,9 +379,52 @@ class ScmdbMapperTest {
         .extracting(
             ScmdbMapping.Target::kind,
             ScmdbMapping.Target::record,
+            ScmdbMapping.Target::recordGuid,
             ScmdbMapperTest::pathOf,
             ScmdbMapping.Target::value)
-        .containsExactly(tuple(P4kKind.BLUEPRINT, PANEL, "name.en", "\"Synthetic Marker\""));
+        .containsExactly(
+            tuple(
+                P4kKind.ITEM,
+                COOLER_ITEM,
+                UUID.fromString(COOLER),
+                "name.en",
+                "\"Synthetic Marker\""));
+  }
+
+  @Test
+  void aLabelEntryNamingTheProducedItemsName_yieldsNoTarget() {
+    ScmdbMapping mapping =
+        map(blueprintEntry(PANEL_BLUEPRINT, ScmdbMapper.LABEL, "{\"name\": \"Synthetic Item\"}"));
+
+    assertThat(mapping.targets()).isEmpty();
+    assertThat(mapping.unmapped()).isEmpty();
+  }
+
+  @Test
+  void aLabelEntryWhoseProducedItemTheExportDoesNotList_rests() {
+    ScmdbMapping mapping =
+        map(
+            blueprintEntry(
+                ORPHAN_BLUEPRINT, ScmdbMapper.LABEL, "{\"name\": \"Synthetic Marker\"}"));
+
+    assertThat(mapping.targets()).isEmpty();
+    assertThat(mapping.unmapped()).isEmpty();
+  }
+
+  @Test
+  void aLabelEntryOfABlueprintWithoutAProducedItem_leavesTheBlueprintsEntryUnmapped() {
+    ScmdbMapping mapping =
+        map(
+            blueprintEntry(
+                ITEMLESS_BLUEPRINT, ScmdbMapper.LABEL, "{\"name\": \"Synthetic Marker\"}"));
+
+    assertThat(mapping.targets()).isEmpty();
+    assertThat(mapping.unmapped())
+        .singleElement()
+        .satisfies(unmapped -> {
+          assertThat(unmapped.kind()).isEqualTo(P4kKind.BLUEPRINT);
+          assertThat(unmapped.record().guid()).isEqualTo(ITEMLESS_BLUEPRINT);
+        });
   }
 
   @Test
@@ -451,7 +583,7 @@ class ScmdbMapperTest {
    * @return the mapping
    */
   private ScmdbMapping map(ScmdbEntry... entries) {
-    return mapper.map(new ScmdbIssues(List.of(entries), Map.of()), CATALOGUE);
+    return mapper.map(new ScmdbIssues(List.of(entries), Map.of()), CATALOGUE, ROW_NAMES);
   }
 
   /**

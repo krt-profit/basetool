@@ -79,7 +79,7 @@ final class ScmdbP4kRecords {
   }
 
   /**
-   * Builds a manufacturer.
+   * Builds a manufacturer whose class name is its code and whose name key no other record shares.
    *
    * @param guid the GUID
    * @param nameEn the English name
@@ -89,12 +89,35 @@ final class ScmdbP4kRecords {
   @NotNull
   static P4kManufacturerDto manufacturer(
       @NotNull String guid, @NotNull String nameEn, @NotNull String code) {
+    return manufacturer(
+        guid, code, code, "@manufacturer_" + code, nameEn, "entities/scitem/manufacturers/" + code);
+  }
+
+  /**
+   * Builds a manufacturer record.
+   *
+   * @param guid the GUID
+   * @param className the class name
+   * @param code the manufacturer code
+   * @param nameKey the localisation key of the name, e.g. {@code @manufacturer_NameLNDR}
+   * @param nameEn the English name
+   * @param recordPath the record path
+   * @return the manufacturer
+   */
+  @NotNull
+  static P4kManufacturerDto manufacturer(
+      @NotNull String guid,
+      @NotNull String className,
+      @NotNull String code,
+      @NotNull String nameKey,
+      @NotNull String nameEn,
+      @NotNull String recordPath) {
     return new P4kManufacturerDto(
         guid,
-        code,
-        "entities/scitem/manufacturers/" + code,
+        className,
+        recordPath,
         P4kValueOrigin.UNENCRYPTED,
-        new P4kLocalisedText("@manufacturer_" + code, nameEn, null, P4kValueOrigin.UNENCRYPTED),
+        new P4kLocalisedText(nameKey, nameEn, null, P4kValueOrigin.UNENCRYPTED),
         null,
         sourced(code));
   }

@@ -43,7 +43,7 @@ import org.jetbrains.annotations.Nullable;
  * named "Aegis Dynamics"); the key's owner is then the brand it borrows from.
  */
 @RequiredArgsConstructor(access = AccessLevel.PRIVATE)
-final class P4kManufacturerFamilies {
+public final class P4kManufacturerFamilies {
 
   /** The lower-cased prefix of the name key of a manufacturer record. */
   private static final String NAME_KEY_PREFIX = "@manufacturer_name";
@@ -67,7 +67,7 @@ final class P4kManufacturerFamilies {
    * @return the families and borrowers among them
    */
   @NotNull
-  static P4kManufacturerFamilies of(@NotNull List<P4kManufacturerDto> canonical) {
+  public static P4kManufacturerFamilies of(@NotNull List<P4kManufacturerDto> canonical) {
     Map<UUID, P4kManufacturerDto> records = new HashMap<>();
     Map<String, P4kManufacturerDto> byClass = new HashMap<>();
     Map<String, List<P4kManufacturerDto>> byKey = new HashMap<>();
@@ -129,7 +129,7 @@ final class P4kManufacturerFamilies {
    * @return the primary's GUID, the GUID itself for a primary, or {@code null} outside a family
    */
   @Nullable
-  UUID primaryOf(@Nullable UUID guid) {
+  public UUID primaryOf(@Nullable UUID guid) {
     return guid == null ? null : primaries.get(guid);
   }
 
@@ -162,7 +162,7 @@ final class P4kManufacturerFamilies {
    * @return the key owner's GUID, or {@code null} when the record borrows no name
    */
   @Nullable
-  UUID lenderOf(@Nullable UUID guid) {
+  public UUID lenderOf(@Nullable UUID guid) {
     return guid == null ? null : lenders.get(guid);
   }
 
@@ -198,7 +198,7 @@ final class P4kManufacturerFamilies {
    * @return the stripped, lower-cased text, empty when absent
    */
   @NotNull
-  static String fold(@Nullable String text) {
+  public static String fold(@Nullable String text) {
     return text == null ? "" : text.strip().toLowerCase(Locale.ROOT);
   }
 }
