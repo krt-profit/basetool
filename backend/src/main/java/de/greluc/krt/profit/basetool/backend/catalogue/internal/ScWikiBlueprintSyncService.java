@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintDismantleRet
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIngredient;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIngredientKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintModifierSegment;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintNameNormalizer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementModifier;
@@ -99,6 +100,9 @@ public class ScWikiBlueprintSyncService {
    * BlueprintOutputNameOverrides}.
    */
   private final BlueprintOutputNameOverrides outputNameOverrides;
+
+  /** Keys the output names a rename compares, so a replaced name stays a name of the product. */
+  private final BlueprintNameNormalizer nameNormalizer;
 
   /**
    * Lazily resolved self proxy, so each per-blueprint write runs in its own {@code REQUIRES_NEW}
@@ -230,11 +234,12 @@ public class ScWikiBlueprintSyncService {
 
   /**
    * Persists one blueprint in its own {@code REQUIRES_NEW} transaction; call it via {@link #self}.
-   * On a blueprint the P4K does not know the Wiki writes everything; on a P4K-known one it writes
-   * only the columns the P4K delivers as {@code null} and reports the differing ones, and a recipe
-   * the P4K wrote is only gap-filled, from a payload that carries requirement groups (REQ-P4K-027);
-   * its summary properties change only then. A recipe the Wiki writes is rebuilt from the detail
-   * when present, otherwise from the flat ingredient list, keeping existing group data.
+   * On a blueprint the P4K does not know the Wiki writes everything, keeping a replaced output name
+   * as a name of the product (REQ-P4K-079); on a P4K-known one it writes only the columns the P4K
+   * delivers as {@code null} and reports the differing ones, and a recipe the P4K wrote is only
+   * gap-filled, from a payload that carries requirement groups (REQ-P4K-027); its summary
+   * properties change only then. A recipe the Wiki writes is rebuilt from the detail when present,
+   * otherwise from the flat ingredient list, keeping existing group data.
    *
    * @param scwikiUuid the Wiki blueprint UUID (the upsert key)
    * @param dto the blueprint payload (detail when available, else the list row)
@@ -252,7 +257,9 @@ public class ScWikiBlueprintSyncService {
       bp.setScwikiKey(dto.key());
     }
     if (!p4kKnown || !StringUtils.hasText(bp.getOutputName())) {
+      String formerName = bp.getOutputName();
       bp.setOutputName(outputNameOverrides.correct(dto.key(), dto.outputName()));
+      bp.keepFormerName(formerName, nameNormalizer);
     }
     bp.setCategoryUuid(dto.categoryUuid());
     gapFiller.fillScalars(bp, dto, runId);

@@ -324,8 +324,8 @@ public class Blueprint extends AbstractEntity<UUID> implements P4kKeyedRow {
   private List<BlueprintSummaryProperty> summaryProperties = new ArrayList<>();
 
   /**
-   * The output names a P4K APPLY replaced; each stays a name of the blueprint's product, so a key
-   * derived from it still resolves (REQ-P4K-079).
+   * The output names a P4K APPLY or the SC Wiki sync replaced; each stays a name of the blueprint's
+   * product, so a key derived from it still resolves (REQ-P4K-079).
    */
   @Getter(AccessLevel.NONE)
   @Setter(AccessLevel.NONE)
@@ -335,7 +335,7 @@ public class Blueprint extends AbstractEntity<UUID> implements P4kKeyedRow {
   private Set<String> formerNames = new HashSet<>();
 
   /**
-   * Returns the output names a P4K APPLY replaced.
+   * Returns the output names a P4K APPLY or the SC Wiki sync replaced.
    *
    * @return an unmodifiable view of the former names
    */
@@ -346,12 +346,23 @@ public class Blueprint extends AbstractEntity<UUID> implements P4kKeyedRow {
   }
 
   /**
-   * Keeps an output name a P4K APPLY replaced as a name of the blueprint's product (REQ-P4K-079).
+   * Keeps an output name a rename replaced as a name of the blueprint's product (REQ-P4K-079),
+   * stripped; a name that keys the same as the current output name or as a kept one adds nothing.
+   * Call it after the new output name is set.
    *
-   * @param name the replaced output name
+   * @param formerName the output name before the rename, or {@code null}
+   * @param normalizer derives the name keys compared
    */
-  public void addFormerName(@NotNull String name) {
-    formerNames.add(name);
+  public void keepFormerName(
+      @Nullable String formerName, @NotNull BlueprintNameNormalizer normalizer) {
+    String key = normalizer.normalize(formerName);
+    if (formerName == null
+        || key.isEmpty()
+        || key.equals(normalizer.normalize(outputName))
+        || formerNames.stream().map(normalizer::normalize).anyMatch(key::equals)) {
+      return;
+    }
+    formerNames.add(formerName.strip());
   }
 
   /**

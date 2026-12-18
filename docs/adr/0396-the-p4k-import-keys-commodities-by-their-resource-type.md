@@ -147,3 +147,21 @@ priced) beside Fireworks (UEX 30, the P4K GUID of the record `PartyFavors`).
 Consequences: on the next UEX sync after the deploy Party Favors merges into Fireworks, which turns
 `BOTH` with the Wiki UUID and takes the 25 terminal prices UEX lists for commodity 54. Every list
 and picker shows one "Fireworks", and stock booked on Party Favors appears there.
+
+## Amendment — names the SC Wiki sync replaced (2026-12-18)
+
+Six `PRODUCT_KEY_UNRESOLVED` cases (the BlackFire, BlueFlame and WhiteHot racing helmets and suits)
+stayed open after the LIVE 4.10.201 APPLY. The SC Wiki sync had renamed their blueprints to
+"Neutrino Racing … BlackFire" and so on before the P4K knew them, so no APPLY replaced the names,
+no change report held the old ones and V437 had nothing to backfill. The owner decided on
+2026-12-18 that the lost names are recovered as former names.
+
+16. **Every rename keeps the replaced name (REQ-P4K-079).** The SC Wiki sync, which still writes
+    the output name of a blueprint the P4K does not know, keeps the name it replaces by the APPLY's
+    rule; `Blueprint#keepFormerName` holds that rule for both writers.
+17. **V518 recovers the names from the held rows.** A name key held by the members' blueprints,
+    the default set or `blueprint_external_alias`, which no active blueprint carries, is kept on
+    the active blueprints producing the one item its rows name, while they make one product. Here
+    the alias is evidence for the item a name meant, like a member's row, and not a mapping the key
+    upgrade follows: rows naming two items or an item of two products keep the case open for an
+    admin.

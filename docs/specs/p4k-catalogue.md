@@ -1983,8 +1983,8 @@ The import stores `producedItemGuid` on every matched `blueprint` row. It is the
 personal blueprints (a product, keyed by the produced item's DataForge GUID, never a Wiki UUID), so
 the key does not depend on a matched `game_item`. A personal-blueprint row that resolves to no GUID
 or to several keeps its name key as a fallback, opens a review case (REQ-P4K-016), and is upgraded
-by a later run that resolves it. A name key still resolves after an APPLY renamed its blueprint,
-since the replaced output name stays a name of the product (REQ-P4K-079). The name resolution, the
+by a later run that resolves it. A name key still resolves after an APPLY or the SC Wiki sync
+renamed its blueprint, since the replaced output name stays a name of the product (REQ-P4K-079). The name resolution, the
 merge of a fallback row into a GUID row and the exchange's `guid` field are the personal-blueprint
 and exchange requirements' (REQ-INV-006, REQ-INV-019, REQ-XCH-012's blueprint reference).
 
@@ -2004,22 +2004,28 @@ closes cases; a preview reports the same `REVIEW` rows, read against the GUIDs a
 **Enforced by:** `PersonalBlueprintKeyBackfillTest`, `P4kBlueprintFormerNameImportTest` · **ADR:**
 [ADR-0343](../adr/0343-a-personal-blueprint-is-keyed-by-its-produced-items-guid.md) · **Issues:** #2893
 
-### REQ-P4K-079 — an output name an APPLY replaces stays a name of the blueprint's product
+### REQ-P4K-079 — an output name a rename replaces stays a name of the blueprint's product
 
-When an APPLY writes a new `output_name` onto a blueprint (REQ-P4K-027), the replaced name stays a
-name of the blueprint's product: `blueprint_former_name` (V437) keeps it, unless it normalises to
-the new name or to a name already kept. Moving the members' fallback keys (REQ-P4K-029,
-`PersonalBlueprintKeyUpgrade`) resolves a name key through the current output names and the kept
-ones alike, so a key derived from the old name moves to the product in the same APPLY, while no
-other product carries that name; a name two products carry stays `PRODUCT_KEY_AMBIGUOUS`. The new
-products a member may pick are still offered by their current names only. A preview keeps nothing.
+When an APPLY writes a new `output_name` onto a blueprint (REQ-P4K-027), or the SC Wiki blueprint
+sync does on a blueprint the P4K does not know, the replaced name stays a name of the blueprint's
+product: `blueprint_former_name` (V437) keeps it, unless it normalises to the new name or to a name
+already kept. Moving the members' fallback keys (REQ-P4K-029, `PersonalBlueprintKeyUpgrade`)
+resolves a name key through the current output names and the kept ones alike, so a key derived
+from the old name moves to the product in the APPLY that renames it, or in the next APPLY after a
+Wiki rename, while no other product carries that name; a name two products carry stays
+`PRODUCT_KEY_AMBIGUOUS`. The new products a member may pick are still offered by their current
+names only. A preview keeps nothing.
 
 V437 derives the names earlier APPLYs replaced from their change reports (`p4k_import_change`,
 `kind = BLUEPRINT`, `change_type = CHANGED`, `field_name = output_name`): each old name that
 belonged to one product (the produced-item GUID, else the current name) is kept on its blueprint.
-On the LIVE 4.10.197 rows this settles the six `PRODUCT_KEY_UNRESOLVED` cases of the racing
-helmets and suits CIG renamed ("BlackFire Racing Helmet" → "Neutrino Racing Helmet BlackFire", and
-the BlueFlame and WhiteHot sets) on the next APPLY.
+V518 recovers the names no change report holds, those the Wiki sync replaced while it kept none: a
+name key the members' blueprints, the default set or the aliases hold, which no active blueprint
+carries as output name or kept name, and whose held rows that name an item all name the same one,
+is kept, as the rows' name, on the active blueprints producing that item while they make one
+product. On LIVE these are the six `PRODUCT_KEY_UNRESOLVED` cases of the racing helmets and suits
+the Wiki renamed before the P4K knew them ("BlackFire Racing Helmet" → "Neutrino Racing Helmet
+BlackFire", and the BlueFlame and WhiteHot sets); the next APPLY closes them as `RESOLVED`.
 
 **Acceptance**
 
@@ -2028,10 +2034,17 @@ the BlueFlame and WhiteHot sets) on the next APPLY.
 - [x] A former name another product carries keeps the member's key and its ambiguous case.
 - [x] A preview keeps no former name.
 - [x] V437 keeps a replaced name of one product and leaves out a name several products carried.
+- [x] The SC Wiki sync keeps the output name it replaces, and not a name that keys the same as the
+  new one.
+- [x] V518 keeps the name of a held key whose rows name one item on the blueprint producing it, and
+  the next APPLY moves the member's key to the product's GUID key; it leaves out a key whose rows
+  name two items, a name an active blueprint carries and an item two products produce.
 
-**Enforced by:** `P4kBlueprintFormerNameImportTest`, `V437BlueprintFormerNameMigrationTest` ·
-**Code:** `P4kBlueprintReconciler`, `Blueprint#getFormerNames`, `BlueprintProductService` ·
-**ADR:** [ADR-0396](../adr/0396-the-p4k-import-keys-commodities-by-their-resource-type.md)
+**Enforced by:** `P4kBlueprintFormerNameImportTest`, `V437BlueprintFormerNameMigrationTest`,
+`V518BlueprintFormerNameRecoveryMigrationTest`, `ScWikiBlueprintSyncServiceTest` · **Code:**
+`P4kBlueprintReconciler`, `ScWikiBlueprintSyncService`, `Blueprint#keepFormerName`,
+`BlueprintProductService` · **ADR:**
+[ADR-0396](../adr/0396-the-p4k-import-keys-commodities-by-their-resource-type.md)
 
 ### REQ-P4K-030 — a crafted item's blueprint stat base values come from the P4K, and the SC Wiki fills gaps
 
