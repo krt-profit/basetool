@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -68,6 +70,7 @@ class P4kChangeReportTest {
   @Autowired private BlueprintRepository blueprintRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private P4kImportRunRepository runRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   private P4kImportRuns runs;
 
@@ -172,16 +175,30 @@ class P4kChangeReportTest {
     List<P4kImportChange> firstReport = P4kImportRuns.report(changeRepository, first.runId());
     List<P4kImportChange> replaced =
         firstReport.stream().filter(c -> isUnmatchedOf(c, complete)).toList();
+    List<Map<String, Object>> firstCounts = unmatchedCounts(first.runId());
 
     P4kImportResultDto second = runs.apply(P4kTestCatalogues.fixtureBytes(), false);
 
     assertThat(replaced).isNotEmpty();
+    assertThat(firstCounts).isNotEmpty();
+    assertThat(unmatchedCounts(first.runId())).isEqualTo(firstCounts);
     assertThat(P4kImportRuns.report(changeRepository, first.runId()))
         .containsExactlyInAnyOrderElementsOf(
             firstReport.stream().filter(c -> !isUnmatchedOf(c, complete)).toList());
     assertThat(P4kImportRuns.report(changeRepository, second.runId()))
         .filteredOn(c -> isUnmatchedOf(c, complete))
         .hasSameSizeAs(replaced);
+  }
+
+  /**
+   * Reads a run's stored unmatched count per kind.
+   *
+   * @param runId the run
+   * @return the kind and unmatched count of each of the run's kinds, ordered by kind
+   */
+  private List<Map<String, Object>> unmatchedCounts(UUID runId) {
+    return jdbc.queryForList(
+        "SELECT kind, unmatched FROM p4k_import_run_kind WHERE run_id = ? ORDER BY kind", runId);
   }
 
   /**
