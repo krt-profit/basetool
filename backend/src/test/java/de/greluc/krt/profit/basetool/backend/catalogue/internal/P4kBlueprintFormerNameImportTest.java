@@ -37,11 +37,15 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import javax.sql.DataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -67,20 +71,22 @@ class P4kBlueprintFormerNameImportTest {
   @Autowired private UserRepository userRepository;
   @Autowired private RoleRepository roleRepository;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private DataSource dataSource;
 
   private P4kImportRuns runs;
   private UUID member;
+  private GameItem item;
 
   @BeforeEach
   void setUp() {
     runs = new P4kImportRuns(service, jobRepository);
     member = member();
-    GameItem item = new GameItem();
+    item = new GameItem();
     item.setName(ITEM_NAME);
     item.setClassName("vgl_armor_light_arms_01_01_20");
     item.setKind(GameItemKind.ARMOR);
     item.setP4kUuid(LIGHT_ITEM);
-    gameItemRepository.saveAndFlush(item);
+    item = gameItemRepository.saveAndFlush(item);
   }
 
   @Test
@@ -114,6 +120,29 @@ class P4kBlueprintFormerNameImportTest {
   }
 
   @Test
+  void aMemberKeyOfANameReplacedWithoutRecord_movesOnceV518RecoversItFromTheItemItsRowNames() {
+    Blueprint renamed = blueprint(LIGHT_BLUEPRINT, ITEM_NAME);
+    renamed.setOutputItem(item);
+    blueprintRepository.saveAndFlush(renamed);
+    owned(FORMER_KEY, item.getId());
+
+    ScriptUtils.executeSqlScript(
+        DataSourceUtils.getConnection(dataSource),
+        new ClassPathResource(
+            "db/migration/V518__recover_blueprint_former_names_from_held_items.sql"));
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT name FROM blueprint_former_name WHERE blueprint_id = ?",
+                String.class,
+                renamed.getId()))
+        .containsExactly(FORMER_NAME);
+    assertThat(memberKeys()).containsExactly(LIGHT_ITEM.toString());
+    assertThat(openCase(P4kReviewReason.PRODUCT_KEY_UNRESOLVED)).isFalse();
+  }
+
+  @Test
   void aPreviewKeepsNoReplacedName() {
     Blueprint renamed = blueprint(LIGHT_BLUEPRINT, FORMER_NAME);
 
@@ -141,13 +170,18 @@ class P4kBlueprintFormerNameImportTest {
   }
 
   private void owned(String productKey) {
+    owned(productKey, null);
+  }
+
+  private void owned(String productKey, UUID outputItemId) {
     jdbc.update(
-        "INSERT INTO personal_blueprint (id, owner_user_id, product_key, product_name)"
-            + " VALUES (?, ?, ?, ?)",
+        "INSERT INTO personal_blueprint (id, owner_user_id, product_key, product_name,"
+            + " output_item_id) VALUES (?, ?, ?, ?, ?)",
         UUID.randomUUID(),
         member,
         productKey,
-        FORMER_NAME);
+        FORMER_NAME,
+        outputItemId);
   }
 
   private List<String> memberKeys() {

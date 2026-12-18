@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.scmd
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.ManufacturerRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRunRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kReviewReason;
@@ -75,6 +76,7 @@ public class ScmdbCorrections {
   private final ScmdbDisableRepository disableRepository;
   private final P4kCorrectionRepository correctionRepository;
   private final P4kImportRunRepository runRepository;
+  private final ManufacturerRepository manufacturerRepository;
   private final ScmdbMapper mapper;
   private final AuditRecorder auditRecorder;
 
@@ -91,7 +93,7 @@ public class ScmdbCorrections {
     if (issues == null) {
       return List.of();
     }
-    ScmdbMapping mapping = mapper.map(issues, raw);
+    ScmdbMapping mapping = mapper.map(issues, raw, manufacturerNames());
     Map<Address, ScmdbDisable> disabled = new HashMap<>();
     for (ScmdbDisable disable : disableRepository.findAll()) {
       disabled.put(Address.of(disable), disable);
@@ -172,6 +174,23 @@ public class ScmdbCorrections {
       log.warn("The stored scmdb set does not decode; the APPLY leaves the scmdb corrections.", e);
       return null;
     }
+  }
+
+  /**
+   * Reads the names of the manufacturer rows that hold a P4K GUID.
+   *
+   * @return the names by GUID
+   */
+  @NotNull
+  private Map<UUID, String> manufacturerNames() {
+    Map<UUID, String> names = new HashMap<>();
+    for (ManufacturerRepository.IdentityRef row : manufacturerRepository.findIdentityRefs()) {
+      UUID guid = row.getP4kUuid();
+      if (guid != null) {
+        names.put(guid, row.getName());
+      }
+    }
+    return names;
   }
 
   /**

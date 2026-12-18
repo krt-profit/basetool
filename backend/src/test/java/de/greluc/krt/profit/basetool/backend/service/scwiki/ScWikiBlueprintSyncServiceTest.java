@@ -66,6 +66,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -124,6 +125,7 @@ class ScWikiBlueprintSyncServiceTest {
             syncReportService,
             new ScWikiBlueprintGapFiller(syncReportService),
             new BlueprintOutputNameOverrides(new BlueprintNameNormalizer()),
+            new BlueprintNameNormalizer(),
             self);
     lenient().when(self.getObject()).thenReturn(service);
   }
@@ -536,6 +538,49 @@ class ScWikiBlueprintSyncServiceTest {
     verify(syncReportService, never())
         .logScwikiEvent(
             any(), eq(SyncEventType.BLUEPRINT_NAME_OVERRIDE_OBSOLETE), any(), any(), any(), any());
+  }
+
+  @Test
+  void aRenameKeepsTheReplacedOutputNameAsANameOfTheProduct() {
+    Blueprint stored = renamedByTheWiki("BlackFire Racing Flight Suit");
+
+    assertEquals("Neutrino Racing Flight Suit BlackFire", stored.getOutputName());
+    assertEquals(Set.of("BlackFire Racing Flight Suit"), stored.getFormerNames());
+  }
+
+  @Test
+  void aNameThatKeysTheSameAsTheNewOneIsNotKept() {
+    Blueprint stored = renamedByTheWiki(" neutrino racing flight suit  BlackFire ");
+
+    assertEquals("Neutrino Racing Flight Suit BlackFire", stored.getOutputName());
+    assertEquals(Set.of(), stored.getFormerNames());
+  }
+
+  /**
+   * Syncs one Wiki blueprint named "Neutrino Racing Flight Suit BlackFire" onto a stored blueprint
+   * the P4K does not know.
+   *
+   * @param storedName the stored blueprint's output name before the sync
+   * @return the stored blueprint after the sync
+   */
+  private Blueprint renamedByTheWiki(String storedName) {
+    ScWikiBlueprintDto dto =
+        blueprintWithKeyAndName(
+            UUID.randomUUID(),
+            "BP_CRAFT_mrai_flightsuit_01_07_12",
+            "Neutrino Racing Flight Suit BlackFire");
+    Blueprint stored = new Blueprint();
+    stored.setScwikiUuid(dto.uuid());
+    stored.setScwikiKey(dto.key());
+    stored.setOutputName(storedName);
+    when(scWikiClient.fetchAllPagesResult(any(), any(), eq("blueprints")))
+        .thenReturn(ScWikiClient.FetchResult.of(List.of(dto)));
+    when(blueprintRepository.findByScwikiUuid(dto.uuid())).thenReturn(Optional.of(stored));
+    when(blueprintRepository.save(any(Blueprint.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    service.syncBlueprints();
+
+    return stored;
   }
 
   @Test

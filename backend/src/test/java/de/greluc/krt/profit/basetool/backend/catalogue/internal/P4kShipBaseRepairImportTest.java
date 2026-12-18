@@ -44,6 +44,8 @@ class P4kShipBaseRepairImportTest {
   private static final String BASE_CLASS = "TEST_Repair_Base";
   private static final String VARIANT_CLASS = "TEST_Repair_Variant";
   private static final int UEX_VEHICLE_ID = 987_778;
+  private static final String WIKI_TEXT_EN = "A Wiki text about the repaired ship.";
+  private static final String WIKI_TEXT_DE = "Ein Wiki-Text zum reparierten Schiff.";
 
   @Autowired private P4kImportService imports;
   @Autowired private P4kImportJobRepository jobs;
@@ -76,6 +78,23 @@ class P4kShipBaseRepairImportTest {
     assertThat(pending.getResolvedBy()).isEqualTo(P4kImportRuns.ADMIN);
     assertThat(P4kImportRuns.report(changes, result.runId()))
         .anyMatch(P4kShipBaseRepairImportTest::repairedGuid);
+  }
+
+  @Test
+  void aConfirmedRepairKeepsTheWikiDescriptionsOfTheShip() {
+    P4kImportRuns runs = new P4kImportRuns(imports, jobs);
+    P4kReviewCase pending = pending(runs);
+    ShipType ship = ships.findByExternalUuid(BASE).orElseThrow();
+    ship.setDescriptionEn(WIKI_TEXT_EN);
+    ship.setDescriptionDe(WIKI_TEXT_DE);
+    ships.saveAndFlush(ship);
+
+    runs.apply(P4kTestCatalogues.bytes(catalogue()), false);
+
+    assertThat(ship.getP4kUuid()).isEqualTo(BASE);
+    assertThat(ship.getDescriptionEn()).isEqualTo(WIKI_TEXT_EN);
+    assertThat(ship.getDescriptionDe()).isEqualTo(WIKI_TEXT_DE);
+    assertThat(pending.getResolution()).isEqualTo(P4kReviewResolution.APPLIED);
   }
 
   @Test

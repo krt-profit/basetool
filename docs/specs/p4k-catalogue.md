@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-13.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-18.
 > **Owner area:** P4K · **Related ADRs:** ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0339,
 > ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373,
 > ADR-0404, ADR-0420, ADR-0446, ADR-0454
@@ -1983,8 +1983,8 @@ The import stores `producedItemGuid` on every matched `blueprint` row. It is the
 personal blueprints (a product, keyed by the produced item's DataForge GUID, never a Wiki UUID), so
 the key does not depend on a matched `game_item`. A personal-blueprint row that resolves to no GUID
 or to several keeps its name key as a fallback, opens a review case (REQ-P4K-016), and is upgraded
-by a later run that resolves it. A name key still resolves after an APPLY renamed its blueprint,
-since the replaced output name stays a name of the product (REQ-P4K-079). The name resolution, the
+by a later run that resolves it. A name key still resolves after an APPLY or the SC Wiki sync
+renamed its blueprint, since the replaced output name stays a name of the product (REQ-P4K-079). The name resolution, the
 merge of a fallback row into a GUID row and the exchange's `guid` field are the personal-blueprint
 and exchange requirements' (REQ-INV-006, REQ-INV-019, REQ-XCH-012's blueprint reference).
 
@@ -2004,22 +2004,28 @@ closes cases; a preview reports the same `REVIEW` rows, read against the GUIDs a
 **Enforced by:** `PersonalBlueprintKeyBackfillTest`, `P4kBlueprintFormerNameImportTest` · **ADR:**
 [ADR-0343](../adr/0343-a-personal-blueprint-is-keyed-by-its-produced-items-guid.md) · **Issues:** #2893
 
-### REQ-P4K-079 — an output name an APPLY replaces stays a name of the blueprint's product
+### REQ-P4K-079 — an output name a rename replaces stays a name of the blueprint's product
 
-When an APPLY writes a new `output_name` onto a blueprint (REQ-P4K-027), the replaced name stays a
-name of the blueprint's product: `blueprint_former_name` (V437) keeps it, unless it normalises to
-the new name or to a name already kept. Moving the members' fallback keys (REQ-P4K-029,
-`PersonalBlueprintKeyUpgrade`) resolves a name key through the current output names and the kept
-ones alike, so a key derived from the old name moves to the product in the same APPLY, while no
-other product carries that name; a name two products carry stays `PRODUCT_KEY_AMBIGUOUS`. The new
-products a member may pick are still offered by their current names only. A preview keeps nothing.
+When an APPLY writes a new `output_name` onto a blueprint (REQ-P4K-027), or the SC Wiki blueprint
+sync does on a blueprint the P4K does not know, the replaced name stays a name of the blueprint's
+product: `blueprint_former_name` (V437) keeps it, unless it normalises to the new name or to a name
+already kept. Moving the members' fallback keys (REQ-P4K-029, `PersonalBlueprintKeyUpgrade`)
+resolves a name key through the current output names and the kept ones alike, so a key derived
+from the old name moves to the product in the APPLY that renames it, or in the next APPLY after a
+Wiki rename, while no other product carries that name; a name two products carry stays
+`PRODUCT_KEY_AMBIGUOUS`. The new products a member may pick are still offered by their current
+names only. A preview keeps nothing.
 
 V437 derives the names earlier APPLYs replaced from their change reports (`p4k_import_change`,
 `kind = BLUEPRINT`, `change_type = CHANGED`, `field_name = output_name`): each old name that
 belonged to one product (the produced-item GUID, else the current name) is kept on its blueprint.
-On the LIVE 4.10.197 rows this settles the six `PRODUCT_KEY_UNRESOLVED` cases of the racing
-helmets and suits CIG renamed ("BlackFire Racing Helmet" → "Neutrino Racing Helmet BlackFire", and
-the BlueFlame and WhiteHot sets) on the next APPLY.
+V518 recovers the names no change report holds, those the Wiki sync replaced while it kept none: a
+name key the members' blueprints, the default set or the aliases hold, which no active blueprint
+carries as output name or kept name, and whose held rows that name an item all name the same one,
+is kept, as the rows' name, on the active blueprints producing that item while they make one
+product. On LIVE these are the six `PRODUCT_KEY_UNRESOLVED` cases of the racing helmets and suits
+the Wiki renamed before the P4K knew them ("BlackFire Racing Helmet" → "Neutrino Racing Helmet
+BlackFire", and the BlueFlame and WhiteHot sets); the next APPLY closes them as `RESOLVED`.
 
 **Acceptance**
 
@@ -2028,10 +2034,17 @@ the BlueFlame and WhiteHot sets) on the next APPLY.
 - [x] A former name another product carries keeps the member's key and its ambiguous case.
 - [x] A preview keeps no former name.
 - [x] V437 keeps a replaced name of one product and leaves out a name several products carried.
+- [x] The SC Wiki sync keeps the output name it replaces, and not a name that keys the same as the
+  new one.
+- [x] V518 keeps the name of a held key whose rows name one item on the blueprint producing it, and
+  the next APPLY moves the member's key to the product's GUID key; it leaves out a key whose rows
+  name two items, a name an active blueprint carries and an item two products produce.
 
-**Enforced by:** `P4kBlueprintFormerNameImportTest`, `V437BlueprintFormerNameMigrationTest` ·
-**Code:** `P4kBlueprintReconciler`, `Blueprint#getFormerNames`, `BlueprintProductService` ·
-**ADR:** [ADR-0396](../adr/0396-the-p4k-import-keys-commodities-by-their-resource-type.md)
+**Enforced by:** `P4kBlueprintFormerNameImportTest`, `V437BlueprintFormerNameMigrationTest`,
+`V518BlueprintFormerNameRecoveryMigrationTest`, `ScWikiBlueprintSyncServiceTest` · **Code:**
+`P4kBlueprintReconciler`, `ScWikiBlueprintSyncService`, `Blueprint#keepFormerName`,
+`BlueprintProductService` · **ADR:**
+[ADR-0396](../adr/0396-the-p4k-import-keys-commodities-by-their-resource-type.md)
 
 ### REQ-P4K-030 — a crafted item's blueprint stat base values come from the P4K, and the SC Wiki fills gaps
 
@@ -2295,16 +2308,20 @@ hid or retired through a case is left to that. The move must pass every check of
 repair: a player base with a known vehicle kind and a class name no other record repeats; GUID,
 class name and name held by no other live ship type; every same-name record a variant of the base
 that no other live ship type holds; resolvable paints; a ship loadout with a port tree; base data
-that replaces every stored fact, with stored descriptions equal to the base's. A departed ship
-type alone is spared two of them, since its own record and its paint links left with its GUID:
+that replaces every stored fact.
 
-- it needs no resolvable paints; a successor paint whose item the Basetool lacks links nothing,
-  as for any other ship (REQ-P4K-041), until an import finds the item;
-- it keeps its descriptions where they differ from the successor's; they describe the same ship,
-  usually come from the SC Wiki, and the P4K only fills a description that is empty.
+A stored description stays where it differs from the target's: it describes the same ship,
+usually comes from the SC Wiki, and the P4K only fills a description that is empty. Only a
+description, English or German, that is the edition's own P4K text where that differs from the
+base's holds the move back, since no later run would replace it; an admin's confirmed repair
+(REQ-P4K-049) is held back the same way. A departed ship type has no edition text and keeps its
+descriptions. It alone needs no resolvable paints, since its own record and its paint links left
+with its GUID: a successor paint whose item the Basetool lacks links nothing, as for any other
+ship (REQ-P4K-041), until an import finds the item.
 
-Its issues are reported as for every other ship. The run writes the base data as for a matched
-ship and reports the move as `CHANGED p4k_uuid`; the sweep then finds the GUID listed.
+A moved ship type's issues are reported as for every other ship. The run writes the base data as
+for a matched ship and reports the move as `CHANGED p4k_uuid`; the sweep then finds the GUID
+listed.
 
 **Acceptance**
 
@@ -2316,10 +2333,14 @@ ship and reports the move as `CHANGED p4k_uuid`; the sweep then finds the GUID l
   take move nothing.
 - [x] A departed ship type follows its successor though a paint of the successor has no item or
   its descriptions differ, and keeps them; an edition still waits while a paint of its base has
-  no item or its description differs from the base's.
+  no item.
+- [x] An edition, and an admin's confirmed repair of one, moves to its base though its English and
+  German descriptions differ from the base's, and keeps them; an edition waits while its English
+  or its German description is its own P4K text that differs from the base's.
 
-**Enforced by:** `P4kShipIdentityMovesTest`, `P4kShipIdentityFollowImportTest` · **Code:**
-`P4kShipIdentityMoves`, `P4kShipBaseRepairs` · **ADR:**
+**Enforced by:** `P4kShipIdentityMovesTest`, `P4kShipIdentityFollowImportTest`,
+`P4kShipBaseRepairImportTest` · **Code:** `P4kShipIdentityMoves`, `P4kShipBaseRepairs`,
+`P4kShipBaseData` · **ADR:**
 [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)
 
 ### REQ-P4K-052 — a seeded NPC ship type nothing references retires itself
@@ -3936,14 +3957,16 @@ at most 2000 characters and replaces the earlier note without a reason history.
 | Section | Entry | Address |
 | --- | --- | --- |
 | `entities` | `attachType` (`cgItemType` alongside it is ignored) | the item's `type` |
-| `entities` | `manufacturer` | the item's `manufacturerGuid`: the one manufacturer whose English name or code is that text, case ignored |
-| `blueprintRecords` | `kind: label`, `name` | the blueprint's `name.en` |
+| `entities` | `manufacturer` | the item's `manufacturerGuid`: the one brand (REQ-P4K-058) that text names, case ignored. A canonical record names its brand by its code and by its own English name, and the Basetool's manufacturer row holding a record's GUID names that record's brand by its name; a borrowed English name, a paint-logo record and a shop record name none. A sibling stands for its brand's primary, and an item already of the named brand keeps its GUID |
+| `blueprintRecords` | `kind: label`, `name` | the English name (`name.en`) of the item the blueprint produces, which names the blueprint (REQ-P4K-027) |
 | `blueprintRecords` | `kind: entity`, `entityClass` | the blueprint's `producedItemGuid` |
 | `blueprintRecords` | `slot`, `propertyKey`, `modifierAtStart` / `modifierAtEnd` | `atStart` / `atEnd` of the one range of the one modifier whose property class is `GPP_<propertyKey>` under the cost line whose slot is `slot`, case ignored, in any tier |
 
 An entry maps whole or not at all. An entry about an exported record that maps onto nothing opens
-a review case `SCMDB_ENTRY_UNMAPPED`; an entry whose record the export does not list rests, like a
-correction (REQ-P4K-094). `blueprintPools` and `contracts` entries are stored and counted only.
+a review case `SCMDB_ENTRY_UNMAPPED`, among them a label of a blueprint that produces no item; an
+entry whose corrected record the export does not list rests, like a correction (REQ-P4K-094), and
+for a label that record is the produced item. `blueprintPools` and `contracts` entries are stored
+and counted only.
 On the same address a curator's correction wins (REQ-P4K-092); when the two values differ, a case
 `SCMDB_CURATOR_DIFFERS` about the curator's correction opens. Both cases settle like the other
 correction cases (REQ-P4K-094). V504 adds the three reasons to `p4k_review_case`.
@@ -3955,10 +3978,15 @@ correction cases (REQ-P4K-094). V504 adds the three reasons to `p4k_review_case`
 - [x] A curator's correction beats scmdb's; a differing pair opens one case about it.
 - [x] An entry that maps onto nothing opens a case; an entry about a record the export does not
   list makes nothing and lifts nothing.
+- [x] A manufacturer named by its Basetool row's name or by a borrower's code maps onto that
+  record; a borrowed English name maps onto the lender's brand only; an item already of the named
+  brand gets no correction.
+- [x] A label corrects the English name of the blueprint's produced item; a label whose produced
+  item the export does not list rests.
 
 **Enforced by:** `ScmdbMapperTest`, `ScmdbModifierSearchTest`, `ScmdbApplyIntegrationTest` ·
-**Code:** `ScmdbCorrections`, `ScmdbMapper`, `ScmdbModifierSearch`, `P4kCorrectionOverlay`,
-`P4kImportService` (V504) · **ADR:**
+**Code:** `ScmdbCorrections`, `ScmdbMapper`, `ScmdbManufacturers`, `ScmdbModifierSearch`,
+`P4kManufacturerFamilies`, `P4kCorrectionOverlay`, `P4kImportService` (V504) · **ADR:**
 [ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
 #3108
 
@@ -4376,7 +4404,8 @@ recorded variants offers each ship type holding one of those variants for inspec
 that no ship type holds still names the editions to check instead of being blocked. A confirmed
 base repair stays open and waits for a compatible complete import that can rebuild the stored
 source data and its dependent catalogue relationships. The administrator can withdraw a pending
-repair and review the case again.
+repair and review the case again. The repair passes the same checks as the catalogue's own move
+(REQ-P4K-051), so an SC Wiki description that differs from the base's does not hold it back.
 UEX place and terminal proposals use the resolved place hierarchy. Confirming a parent link updates
 candidate eligibility for its children and shops. Resource grouping reviews use the live catalogue
 after the P4K sweep.

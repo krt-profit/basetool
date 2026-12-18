@@ -209,7 +209,7 @@ public class P4kBlueprintReconciler {
     writer.lead(
         P4kBlueprintValues.OUTPUT_NAME, formerName, values.outputName(), row::setOutputName);
     if (context.isApply()) {
-      keepFormerName(row, formerName);
+      row.keepFormerName(formerName, nameNormalizer);
     }
     writer.lead(
         P4kBlueprintValues.PRODUCED_ITEM_GUID,
@@ -250,25 +250,6 @@ public class P4kBlueprintReconciler {
     changed |= writeRecipe(row, blueprint, values.recipe(), context);
     changed |= writeReturns(row, blueprint, values.returns(), context);
     return changed;
-  }
-
-  /**
-   * Keeps the output name an APPLY replaced as a name of the blueprint's product, so a member's key
-   * derived from it still resolves (REQ-P4K-079); a name that keys the same as the new one or as a
-   * kept one adds nothing.
-   *
-   * @param row the blueprint, holding its new output name
-   * @param formerName the output name before the APPLY, or {@code null}
-   */
-  private void keepFormerName(@NotNull Blueprint row, @Nullable String formerName) {
-    String key = nameNormalizer.normalize(formerName);
-    if (formerName == null
-        || key.isEmpty()
-        || key.equals(nameNormalizer.normalize(row.getOutputName()))
-        || row.getFormerNames().stream().map(nameNormalizer::normalize).anyMatch(key::equals)) {
-      return;
-    }
-    row.addFormerName(formerName.strip());
   }
 
   /**

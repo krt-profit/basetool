@@ -25,15 +25,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprint
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameplayPropertyDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kRecord;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -48,11 +47,12 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Maps the entries of scmdb's set onto addresses of the parsed export (REQ-P4K-098).
  *
- * <p>An entity entry names the item's attach type ({@code type}) and manufacturer, found by its
- * English name or code; its {@code cgItemType} follows the attach type and maps only with it. A
- * blueprint entry names the blueprint's English name ({@code kind = label}), its produced item
- * ({@code kind = entity}), or the start and end value of the one modifier of a gameplay property in
- * a slot, both matched without case. An entry maps whole or not at all; an entry whose record the
+ * <p>An entity entry names the item's attach type ({@code type}) and manufacturer, the brand {@link
+ * ScmdbManufacturers} finds; its {@code cgItemType} follows the attach type and maps only with it.
+ * A blueprint entry names the English name of the blueprint's produced item ({@code kind = label}),
+ * since a blueprint is named through that item (REQ-P4K-027), the produced item itself ({@code kind
+ * = entity}), or the start and end value of the one modifier of a gameplay property in a slot, both
+ * matched without case. An entry maps whole or not at all; an entry whose corrected record the
  * export does not list, or that names no value, rests. A value the export already carries yields no
  * target.
  */
@@ -63,7 +63,7 @@ public class ScmdbMapper {
   /** The prefix of a gameplay property's class name before scmdb's property key. */
   static final String PROPERTY_PREFIX = "GPP_";
 
-  /** The kind of a blueprint entry that renames the blueprint. */
+  /** The kind of a blueprint entry that renames the blueprint's produced item. */
   static final String LABEL = "label";
 
   /** The kind of a blueprint entry that points the blueprint at another item. */
@@ -79,13 +79,19 @@ public class ScmdbMapper {
    *
    * @param issues the set
    * @param raw the export as the reader parsed it
+   * @param manufacturerNames the names of the Basetool's manufacturer rows by the P4K GUID each row
+   *     holds
    * @return the targets and the unmapped entries
    */
   @NotNull
-  public ScmdbMapping map(@NotNull ScmdbIssues issues, @NotNull P4kCatalogue raw) {
+  public ScmdbMapping map(
+      @NotNull ScmdbIssues issues,
+      @NotNull P4kCatalogue raw,
+      @NotNull Map<UUID, String> manufacturerNames) {
     Map<UUID, P4kRecord> items = byGuid(raw.records(P4kKind.ITEM));
     Map<UUID, P4kRecord> blueprints = byGuid(raw.records(P4kKind.BLUEPRINT));
-    Map<String, Set<String>> manufacturers = manufacturers(raw.manufacturers());
+    ScmdbManufacturers manufacturers =
+        ScmdbManufacturers.of(raw.manufacturers(), manufacturerNames);
     List<ScmdbMapping.Target> targets = new ArrayList<>();
     List<ScmdbMapping.Unmapped> unmapped = new ArrayList<>();
     for (ScmdbEntry entry : issues.entries()) {
@@ -100,12 +106,16 @@ public class ScmdbMapper {
       if (record == null) {
         continue;
       }
-      List<Field> fields =
+      Subject subject =
           entity
-              ? entityFields(expected, manufacturers)
-              : blueprintFields(entry, expected, (P4kBlueprintDto) record, raw);
-      List<ScmdbMapping.Target> mapped =
-          fields == null ? null : resolve(entry, kind, record, guid, fields);
+              ? new Subject(
+                  kind, record, guid, entityFields(expected, (P4kItemDto) record, manufacturers))
+              : blueprintSubject(entry, expected, (P4kBlueprintDto) record, guid, items, raw);
+      if (subject == null) {
+        continue;
+      }
+      List<Field> fields = subject.fields();
+      List<ScmdbMapping.Target> mapped = fields == null ? null : resolve(entry, subject, fields);
       if (mapped == null) {
         unmapped.add(new ScmdbMapping.Unmapped(entry, kind, record));
       } else {
@@ -116,34 +126,30 @@ public class ScmdbMapper {
   }
 
   /**
-   * Resolves an entry's fields against its record.
+   * Resolves an entry's fields against the record they correct.
    *
    * @param entry the entry
-   * @param kind the record's kind
-   * @param record the record
-   * @param guid the record's GUID
-   * @param fields the fields the entry names
+   * @param subject the corrected record
+   * @param fields the fields the entry names there
    * @return the targets whose value differs from the export's, {@code null} when a field reaches no
    *     correctable value or its value does not fit the field
    */
   @Nullable
   private List<ScmdbMapping.Target> resolve(
-      @NotNull ScmdbEntry entry,
-      @NotNull P4kKind kind,
-      @NotNull P4kRecord record,
-      @NotNull UUID guid,
-      @NotNull List<Field> fields) {
+      @NotNull ScmdbEntry entry, @NotNull Subject subject, @NotNull List<Field> fields) {
     List<ScmdbMapping.Target> mapped = new ArrayList<>(fields.size());
     for (Field field : fields) {
       try {
         P4kCorrectionPath path = P4kCorrectionPath.parse(field.path());
-        String current = values.readRaw(kind, record, path, null);
+        String current = values.readRaw(subject.kind(), subject.record(), path, null);
         if (current == null) {
           return null;
         }
-        String value = values.canonicalAt(kind, path, null, field.json());
+        String value = values.canonicalAt(subject.kind(), path, null, field.json());
         if (!value.equals(current)) {
-          mapped.add(new ScmdbMapping.Target(entry, kind, record, guid, path, value));
+          mapped.add(
+              new ScmdbMapping.Target(
+                  entry, subject.kind(), subject.record(), subject.guid(), path, value));
         }
       } catch (IllegalArgumentException _) {
         return null;
@@ -156,12 +162,15 @@ public class ScmdbMapper {
    * Reads the fields of an entity entry.
    *
    * @param expected the values the entry names
-   * @param manufacturers the manufacturer GUIDs by lower-case English name and code
+   * @param item the item the entry is about
+   * @param manufacturers the export's brands
    * @return the fields, {@code null} when the entry names a value the Basetool does not map
    */
   @Nullable
   private static List<Field> entityFields(
-      @NotNull JsonNode expected, @NotNull Map<String, Set<String>> manufacturers) {
+      @NotNull JsonNode expected,
+      @NotNull P4kItemDto item,
+      @NotNull ScmdbManufacturers manufacturers) {
     List<Field> fields = new ArrayList<>();
     for (Map.Entry<String, JsonNode> value : expected.properties()) {
       JsonNode node = value.getValue();
@@ -176,12 +185,13 @@ public class ScmdbMapper {
           }
         }
         case "manufacturer" -> {
-          Set<String> guids =
-              manufacturers.getOrDefault(node.stringValue().toLowerCase(Locale.ROOT), Set.of());
-          if (guids.size() != 1) {
+          UUID manufacturer =
+              manufacturers.guidFor(
+                  node.stringValue(), P4kGuids.parse(item.manufacturerGuid().value()));
+          if (manufacturer == null) {
             return null;
           }
-          fields.add(new Field("manufacturerGuid", json(guids.iterator().next())));
+          fields.add(new Field("manufacturerGuid", json(manufacturer.toString())));
         }
         default -> {
           return null;
@@ -192,7 +202,54 @@ public class ScmdbMapper {
   }
 
   /**
-   * Reads the fields of a blueprint entry.
+   * Finds the record a blueprint entry corrects and the fields it names: a label entry corrects the
+   * produced item, every other entry the blueprint.
+   *
+   * @param entry the entry
+   * @param expected the values the entry names
+   * @param blueprint the blueprint as the export lists it
+   * @param guid the blueprint's GUID
+   * @param items the export's items by GUID
+   * @param raw the export, for the gameplay properties
+   * @return the subject, {@code null} when the export does not list the produced item a label entry
+   *     corrects
+   */
+  @Nullable
+  private static Subject blueprintSubject(
+      @NotNull ScmdbEntry entry,
+      @NotNull JsonNode expected,
+      @NotNull P4kBlueprintDto blueprint,
+      @NotNull UUID guid,
+      @NotNull Map<UUID, P4kRecord> items,
+      @NotNull P4kCatalogue raw) {
+    if (!LABEL.equals(entry.entryKind())) {
+      return new Subject(
+          P4kKind.BLUEPRINT, blueprint, guid, blueprintFields(entry, expected, blueprint, raw));
+    }
+    UUID produced = P4kGuids.parse(blueprint.producedItemGuid().value());
+    if (produced == null) {
+      return new Subject(P4kKind.BLUEPRINT, blueprint, guid, null);
+    }
+    P4kRecord item = items.get(produced);
+    return item == null ? null : new Subject(P4kKind.ITEM, item, produced, label(expected));
+  }
+
+  /**
+   * Reads the produced item's English name a label entry names.
+   *
+   * @param expected the values the entry names
+   * @return the field, {@code null} when the entry names no name or another value
+   */
+  @Nullable
+  private static List<Field> label(@NotNull JsonNode expected) {
+    JsonNode name = expected.path("name");
+    return expected.size() == 1 && name.isString() && !name.stringValue().isBlank()
+        ? List.of(new Field("name.en", json(name.stringValue())))
+        : null;
+  }
+
+  /**
+   * Reads the fields of a blueprint entry that corrects the blueprint itself.
    *
    * @param entry the entry
    * @param expected the values the entry names
@@ -207,12 +264,6 @@ public class ScmdbMapper {
       @NotNull P4kBlueprintDto blueprint,
       @NotNull P4kCatalogue raw) {
     String entryKind = entry.entryKind();
-    if (LABEL.equals(entryKind)) {
-      JsonNode name = expected.path("name");
-      return expected.size() == 1 && name.isString() && !name.stringValue().isBlank()
-          ? List.of(new Field("name.en", json(name.stringValue())))
-          : null;
-    }
     if (ENTITY.equals(entryKind)) {
       return producedItem(expected);
     }
@@ -304,31 +355,6 @@ public class ScmdbMapper {
   }
 
   /**
-   * Indexes the manufacturers by English name and code in lower case.
-   *
-   * @param manufacturers the export's manufacturers
-   * @return the GUIDs by name or code
-   */
-  @NotNull
-  private static Map<String, Set<String>> manufacturers(
-      @NotNull List<P4kManufacturerDto> manufacturers) {
-    Map<String, Set<String>> byName = new HashMap<>();
-    for (P4kManufacturerDto manufacturer : manufacturers) {
-      String guid = manufacturer.guid();
-      if (guid == null) {
-        continue;
-      }
-      String name = manufacturer.name() == null ? null : manufacturer.name().en();
-      for (String key : new String[] {name, manufacturer.code().value()}) {
-        if (key != null && !key.isBlank()) {
-          byName.computeIfAbsent(key.toLowerCase(Locale.ROOT), _ -> new HashSet<>()).add(guid);
-        }
-      }
-    }
-    return byName;
-  }
-
-  /**
    * Indexes records by GUID.
    *
    * @param records the records
@@ -364,4 +390,18 @@ public class ScmdbMapper {
    * @param json the value as JSON
    */
   private record Field(@NotNull String path, @NotNull String json) {}
+
+  /**
+   * The record an entry corrects and the fields it names there.
+   *
+   * @param kind the record's kind
+   * @param record the record
+   * @param guid the record's GUID
+   * @param fields the fields, {@code null} when the entry maps onto nothing
+   */
+  private record Subject(
+      @NotNull P4kKind kind,
+      @NotNull P4kRecord record,
+      @NotNull UUID guid,
+      @Nullable List<Field> fields) {}
 }
