@@ -27,6 +27,7 @@ import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtEnhanceComboboxes } from '/js/kernel/krt-searchable-select.js';
 import { krtFocusNewRow } from '/js/kernel/krt-row-focus.js';
 import { krtRefineryYield } from '/js/refinery/refinery-yield-badge.js';
+import { showGoodScu } from '/js/refinery/refinery-good-scu.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { registerDraftAdapter } from '/js/kernel/krt-drafts.js';
 import { rowCountAdapter } from '/js/kernel/krt-draft-rows.js';
@@ -36,28 +37,6 @@ krtRefineryYield.init(MATERIAL_YIELD_BONUSES, {
     weekAverage: MATERIAL_YIELD_BONUS_WEEK,
     monthAverage: MATERIAL_YIELD_BONUS_MONTH,
 });
-
-/**
- * Derives a material row's SCU amount from its unit quantity.
- *
- * @param {string | number | null} index the row index
- */
-function calcScu(index) {
-    const unitInput = /** @type {HTMLInputElement | null} */ (
-        document.getElementById(`outputQuantity_${index}`)
-    );
-    const scuInput = /** @type {HTMLInputElement | null} */ (
-        document.getElementById(`outputQuantityScu_${index}`)
-    );
-    if (unitInput && scuInput) {
-        const val = parseFloat(unitInput.value);
-        if (!isNaN(val)) {
-            scuInput.value = (val / 100.0).toFixed(3);
-        } else {
-            scuInput.value = '';
-        }
-    }
-}
 
 /**
  * Shows the refined material of a row's selected input material.
@@ -415,7 +394,7 @@ krtEvents.on('change', 'rfc-location-change', (el) => {
     krtRefineryYield.onLocationChange(/** @type {KrtRefineryControl} */ (el));
 });
 krtEvents.on('input', 'rfc-calc-scu', (el) => {
-    calcScu(el.getAttribute('data-index'));
+    showGoodScu(el.getAttribute('data-index'));
 });
 krtEvents.on('click', 'rfc-import-pick', () => {
     const fileInput = document.getElementById('refineryImportFile');
@@ -542,7 +521,7 @@ function _reinitRefineryForm(fromSwap) {
         dMinutes.addEventListener('input', updateEndsAt);
     }
     updateMethodRatings();
-    document.querySelectorAll('.material-entry').forEach((_, index) => calcScu(index));
+    document.querySelectorAll('.material-entry').forEach((_, index) => showGoodScu(index));
     /** @type {NodeListOf<KrtRefineryControl>} */ (
         document.querySelectorAll('[id^="inputMaterialId_"]')
     ).forEach((select) => {

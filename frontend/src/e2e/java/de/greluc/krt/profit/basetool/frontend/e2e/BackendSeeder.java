@@ -75,6 +75,9 @@ public final class BackendSeeder {
   private static final String CLIENT_ID = "basetool-frontend";
   private static final String IRIDIUM_SQUADRON_ID = "00000000-0000-0000-0000-000000000001";
 
+  /** The output units of the goods row a seeded refinery order carries unless a test names them. */
+  private static final int SEEDED_REFINERY_OUTPUT_UNITS = 100;
+
   /** JDBC coordinates of the ephemeral backend Postgres (published on the host loopback). */
   private static final String JDBC_URL = "jdbc:postgresql://localhost:15432/krt_basetool_e2e";
 
@@ -547,6 +550,31 @@ public final class BackendSeeder {
   }
 
   /**
+   * Hides a material from the catalogue's lists and pickers through the admin update ({@code PUT
+   * /api/v1/materials/{id}} with {@code isVisible=false}); throws on a non-2xx status.
+   *
+   * @param username admin username
+   * @param password admin password
+   * @param materialId the material to hide
+   */
+  public void hideMaterial(String username, String password, String materialId) {
+    String path = "/api/v1/materials/" + materialId;
+    try {
+      String token = passwordGrant(username, password);
+      JsonObject material = getJson(path, token);
+      material.addProperty("isVisible", false);
+      int status = put(token, path, material.toString());
+      if (status < 200 || status >= 300) {
+        throw new IllegalStateException("Hiding the material failed: HTTP " + status);
+      }
+    } catch (IllegalStateException e) {
+      throw e;
+    } catch (Exception e) {
+      throw new IllegalStateException("BackendSeeder.hideMaterial failed", e);
+    }
+  }
+
+  /**
    * Get-or-creates a manual RAW refinery input material whose {@code refinedMaterialId} points at a
    * REFINED output material, seeding the output first.
    *
@@ -605,6 +633,37 @@ public final class BackendSeeder {
       String inputMaterialId,
       String owningOrgUnitId,
       String missionId) {
+    return createRefineryOrder(
+        username,
+        password,
+        locationId,
+        inputMaterialId,
+        owningOrgUnitId,
+        missionId,
+        SEEDED_REFINERY_OUTPUT_UNITS);
+  }
+
+  /**
+   * Creates a refinery order like {@link #createRefineryOrder(String, String, String, String,
+   * String, String)}, with the given output units in its single goods row.
+   *
+   * @param username the Keycloak username of the order owner
+   * @param password the Keycloak password of the order owner
+   * @param locationId the id of the refinery-hosting location the order runs at
+   * @param inputMaterialId the id of the manual RAW input material of the single goods row
+   * @param owningOrgUnitId the OrgUnit to stamp the order onto, or {@code null} to auto-stamp
+   * @param missionId the id of a mission to link the order to, or {@code null} for no mission
+   * @param outputUnits the output units of the goods row
+   * @return the created refinery order's id
+   */
+  public String createRefineryOrder(
+      String username,
+      String password,
+      String locationId,
+      String inputMaterialId,
+      String owningOrgUnitId,
+      String missionId,
+      int outputUnits) {
     String missionJson = missionId == null ? "" : ",\"mission\":{\"id\":\"" + missionId + "\"}";
     String owningJson =
         owningOrgUnitId == null ? "" : ",\"owningOrgUnitId\":\"" + owningOrgUnitId + "\"";
@@ -615,7 +674,9 @@ public final class BackendSeeder {
             + missionJson
             + ",\"goods\":[{\"inputMaterial\":{\"id\":\""
             + inputMaterialId
-            + "\"},\"inputQuantity\":100,\"outputQuantity\":100,\"quality\":750}]"
+            + "\"},\"inputQuantity\":100,\"outputQuantity\":"
+            + outputUnits
+            + ",\"quality\":750}]"
             + owningJson
             + "}";
     return seedEntity(username, password, "/api/v1/refinery-orders", body);

@@ -31,6 +31,8 @@ import { krtEnhanceComboboxes } from '/js/kernel/krt-searchable-select.js';
 import { krtFocusNewRow } from '/js/kernel/krt-row-focus.js';
 import { registerDraftAdapter } from '/js/kernel/krt-drafts.js';
 import { krtRefineryYield } from '/js/refinery/refinery-yield-badge.js';
+import { showGoodScu } from '/js/refinery/refinery-good-scu.js';
+import { dropHiddenInputHint, syncHiddenInputHint } from '/js/refinery/refinery-hidden-input.js';
 import {
     matchGoodRows,
     readRefineryEditDraft,
@@ -204,28 +206,6 @@ function _submitRefinery(options) {
         onNetworkError: fail,
         onSuccess: options.onSuccess,
     });
-}
-
-/**
- * Derives the SCU field of a material row from its unit quantity.
- *
- * @param {number | string | null} index the row index, as a number or its `data-index` text
- */
-function calcScu(index) {
-    const unitInput = /** @type {HTMLInputElement | null} */ (
-        document.getElementById(`outputQuantity_${index}`)
-    );
-    const scuInput = /** @type {HTMLInputElement | null} */ (
-        document.getElementById(`outputQuantityScu_${index}`)
-    );
-    if (unitInput && scuInput) {
-        const val = parseInt(unitInput.value, 10);
-        if (!isNaN(val)) {
-            scuInput.value = (val / 100.0).toFixed(3);
-        } else {
-            scuInput.value = '';
-        }
-    }
 }
 
 function closeStoreModal() {
@@ -487,8 +467,9 @@ function initRefineryOrderSection() {
     });
     updateMethodRatings();
     const entries = document.querySelectorAll('.material-entry');
-    entries.forEach((_, index) => {
-        calcScu(index);
+    entries.forEach((entry, index) => {
+        showGoodScu(index);
+        syncHiddenInputHint(entry);
     });
 
     const hiddenStartedAt = document.getElementById('startedAt');
@@ -644,6 +625,7 @@ function addMaterialRow() {
         yieldBadge.id = `yieldBonus_${count}`;
         yieldBadge.remove();
     }
+    dropHiddenInputHint(template);
 
     const labels = template.querySelectorAll('label');
     labels.forEach((label) => {
@@ -988,12 +970,14 @@ krtEvents.on('click', 'rod-remove-material', (el) => {
 });
 krtEvents.on('change', 'rod-update-output', (el) => {
     updateOutputMaterial(/** @type {KrtRefineryControl} */ (el));
+    const row = el.closest('.material-entry');
+    if (row) syncHiddenInputHint(row);
 });
 krtEvents.on('change', 'rod-location-change', (el) => {
     krtRefineryYield.onLocationChange(/** @type {KrtRefineryControl} */ (el));
 });
 krtEvents.on('input', 'rod-calc-scu', (el) => {
-    calcScu(el.getAttribute('data-index'));
+    showGoodScu(el.getAttribute('data-index'));
 });
 krtEvents.on('click', 'rod-open-store', openStoreModal);
 krtEvents.on('click', 'rod-discard', discardRefineryEdits);

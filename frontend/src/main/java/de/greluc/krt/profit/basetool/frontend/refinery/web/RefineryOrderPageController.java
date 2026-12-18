@@ -668,13 +668,13 @@ public class RefineryOrderPageController {
       return "redirect:/refinery-orders";
     }
     model.addAttribute("orderId", id);
-    model.addAttribute("materials", fetchMaterials());
+    RefineryOrderDto storedOrder =
+        model.getAttribute("order") instanceof RefineryOrderDto orderInModel ? orderInModel : null;
+    model.addAttribute(
+        "inputMaterials", RefineryInputMaterials.byId(fetchMaterials(), storedOrder));
     model.addAttribute("methods", fetchMethods());
-    LocationDto preserveLocation =
-        model.getAttribute("order") instanceof RefineryOrderDto orderForPicker
-            ? orderForPicker.location()
-            : null;
-    model.addAttribute("locations", fetchLocations(preserveLocation));
+    model.addAttribute(
+        "locations", fetchLocations(storedOrder != null ? storedOrder.location() : null));
     model.addAttribute("allLocations", fetchAllLocations());
     RefineryOrderForm formInModel = (RefineryOrderForm) model.getAttribute("refineryOrderForm");
     if (!FRAGMENT_STORE.equals(section)) {
@@ -698,11 +698,8 @@ public class RefineryOrderPageController {
     }
     model.addAttribute("roundingMode", fetchRoundingMode());
 
-    UUID currentLocationId = null;
-    Object orderAttr = model.getAttribute("order");
-    if (orderAttr instanceof RefineryOrderDto orderForLookup && orderForLookup.location() != null) {
-      currentLocationId = orderForLookup.location().id();
-    }
+    UUID currentLocationId =
+        storedOrder != null && storedOrder.location() != null ? storedOrder.location().id() : null;
     model.addAttribute("materialYieldBonuses", fetchYieldsForLocation(currentLocationId));
     if (FRAGMENT_ORDER.equals(section)) {
       return "refinery/refinery-orders-details :: refineryOrderSection";

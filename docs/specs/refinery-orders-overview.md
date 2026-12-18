@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-08.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-18.
 > **Owner area:** REFINERY · **Related ADRs:** [ADR-0351](../adr/0351-refinery-orders-are-an-exchange-resource-with-direct-writes.md)
 > (REQ-REFINERY-022, -027…029)
 
@@ -506,14 +506,46 @@ fallback of REQ-FE-006).
 **Status:** implemented for the web, the order API and the exchange feed — #3165, #3167; the
 exchange ops follow with REQ-XCH-052.
 
+### REQ-REFINERY-030 — A goods row of the edit form shows its stored input and its SCU amount
+
+The goods rows of the detail form (`/refinery-orders/{id}`) show what the order holds, on load and
+after every in-place re-render (REQ-FE-001):
+
+- **Stored input material.** Each row renders the good's stored input material as its chosen
+  option, also when the material catalogue does not list it: a hidden material
+  (`isVisible = false`), or one the cached catalogue does not hold yet. The page takes these
+  materials from the order itself, whose copy also carries the current visibility. A hidden one
+  carries the design system's status hint under the picker (`.form-hint--status` with the muted
+  chip „Ausgeblendet" and „Nicht mehr wählbar …"), tied to the picker through `aria-describedby`,
+  for as long as the row holds it. The picker's search offers visible materials only, so a hidden
+  material cannot be picked anew; a save sends the stored one unchanged unless another is picked,
+  and the backend accepts it, as it checks an input only for being refinable (`RAW` or manual raw).
+- **SCU amount.** The read-only SCU field shows the output units divided by 100 in the page's
+  number format (`0,29` for 29 units on a German page) on load, after an in-place save, after a
+  peer's change and, on the create form, after a screenshot import. The script enhances the field
+  before it writes the value, so a field a swap just inserted takes the canonical value (REQ-UI-037).
+
+**Acceptance**
+
+- [x] A good whose stored input material is hidden renders it as the chosen option with the hidden
+  hint; a game-data save keeps it; picking another material drops the hint.
+- [x] A good with 29 output units shows `0,29` SCU on a German page, before and after an in-place
+  save.
+
+**Enforced by:** `RefineryOrderDetailFragmentMvcTest` (hidden and catalogue-missing stored inputs),
+`RefineryInputMaterialsTest`, `RefineryOrderGoodsRowE2eTest` · **Code:** `RefineryInputMaterials`,
+`RefineryOrderPageController.viewOrderDetail`, `refinery-orders-details.html`,
+`refinery-hidden-input.js`, `refinery-good-scu.js`
+
 ## Out of scope
 
 - The order **detail**, **create**, **store**, **cancel** and screenshot-**import** flows — covered
   by [`refinery-screenshot-import.md`](refinery-screenshot-import.md) and the controller's other
   handlers; this spec governs the list view's pagination, the refinery locations, storing exactly
-  once, the goods' input amount, the yield badge and an order's provenance, pickup marker and section
-  counters (REQ-REFINERY-027…029). The store dialog's owner picker follows REQ-ORG-004 in
-  [the tenancy spec](org-unit-tenancy.md). Its personal marker
+  once, the goods' input amount, the yield badge, an order's provenance, pickup marker and section
+  counters (REQ-REFINERY-027…029) and what a goods row of the edit form shows (REQ-REFINERY-030).
+  The store dialog's owner picker follows REQ-ORG-004 in [the tenancy spec](org-unit-tenancy.md).
+  Its personal marker
   (booking refinery output straight into the receiver's private pool) is specified in
   [`inventory-lager.md`](inventory-lager.md) `REQ-INV-035`.
 - User-chosen sort columns. The UI sorts each segment by the fixed order of REQ-REFINERY-019; the

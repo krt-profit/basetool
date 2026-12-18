@@ -136,15 +136,19 @@
                     <span></span>
                 </div>
                 <div id="materials-container" class="rod-goods">
-                    <div th:each="good, stat : *{goods}" class="material-entry rod-good">
+                    <div th:each="good, stat : *{goods}" class="material-entry rod-good" th:with="inputMat=${inputMaterials.get(good.inputMaterialId)}">
                         <input type="hidden" th:id="'goodId_' + ${stat.index}" th:field="*{goods[__${stat.index}__].id}" data-testid="refinery-good-id" />
                         <div class="form-group rod-good__in">
                             <label class="rod-good__label" th:for="'inputMaterialId_' + ${stat.index}"><span class="rod-good__label-text" th:text="#{refineryorder.form.material.input}">Eingangsmaterial</span></label>
                             <select th:id="'inputMaterialId_' + ${stat.index}" th:field="*{goods[__${stat.index}__].inputMaterialId}" required data-trigger="rod-update-output" data-krt-combobox="remote-materials-raw" th:disabled="${!canEdit}">
                                 <option value="" th:text="#{orders.create.select}">-- Bitte wählen --</option>
-                                <option th:each="mat : ${materials}" th:if="${mat.id == good.inputMaterialId}" th:value="${mat.id}" th:text="${mat.displayName(#locale)}" th:attr="data-refined-id=${mat.refinedMaterial != null ? mat.refinedMaterial.id : ''},data-refined-name=${mat.refinedMaterial != null ? mat.refinedMaterial.displayName(#locale) : ''}"></option>
+                                <option th:if="${inputMat != null}" th:value="${inputMat.id}" th:text="${inputMat.displayName(#locale)}" th:attr="data-refined-id=${inputMat.refinedMaterial != null ? inputMat.refinedMaterial.id : ''},data-refined-name=${inputMat.refinedMaterial != null ? inputMat.refinedMaterial.displayName(#locale) : ''},data-hidden-material=${inputMat.isVisible == false ? 'true' : null}"></option>
                             </select>
                         </div>
+                        <p th:if="${inputMat != null and inputMat.isVisible == false}" th:id="'inputMaterialHidden_' + ${stat.index}" class="form-hint form-hint--status rod-good__hint" data-rod-hidden-input data-testid="refinery-input-hidden">
+                            <span class="chip chip--muted" th:text="#{catalogue.hidden}">Ausgeblendet</span>
+                            <span th:text="#{refineryorder.form.material.input.hidden}">Nicht mehr wählbar. Bleibt beim Speichern erhalten, solange kein anderes Material gewählt wird.</span>
+                        </p>
                         <div class="form-group">
                             <label class="rod-good__label" th:for="'quality_' + ${stat.index}"><span class="rod-good__label-text" th:text="#{refineryorder.form.material.quality}">Qualität</span></label>
                             <input type="text" data-number-input th:id="'quality_' + ${stat.index}" th:field="*{goods[__${stat.index}__].quality}" min="0" max="1000" required th:readonly="${!canEdit}">
