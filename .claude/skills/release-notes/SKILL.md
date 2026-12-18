@@ -105,7 +105,12 @@ Zum Fenster gehört ein Versionsabschnitt, dessen Tag **nach dem Startpunkt und
 spätestens am Endpunkt** liegt. Liegen Tag und Grenze auf derselben Historie,
 entscheidet die Git-Abstammung; sonst entscheidet das Commit-Datum des Tags — bei
 einer Datumsgrenze ebenso wie bei Tags, die nach einer Umschreibung von `main` auf
-keiner Linie mit dem Startpunkt mehr liegen (alle Tags bis `v1.24.0`).
+keiner Linie mit dem Startpunkt mehr liegen (alle Tags bis `v1.24.0`). Ein
+Versionsabschnitt **ohne Git-Tag** (vorbereitet, aber nie veröffentlicht, etwa
+`v1.27.7`) zählt zum nächsten getaggten Release darüber und erscheint mit dessen
+Fenster unter einer `NOTE`-Zeile; steht kein getaggtes Release über ihm, ist er wie
+`[Unreleased]` noch unveröffentlicht. Hat irgendein Abschnitt kein Tag, warnt die
+Ausgabe einmal mit `WARNING` — eine Lücke bleibt so nie stumm.
 
 ```bash
 # Normalfall ohne Startpunkt — setzt am lokalen Fortschrittsmarker fort:
