@@ -26,7 +26,7 @@ Die Suite liegt im Source-Set `e2e` des Moduls `frontend` (`frontend/src/e2e/jav
 | [UC-16 — Job-Order-Status ändern](UC-16-job-order-status.md) | `e2e` | `JobOrderStatusE2eTest` |
 | [UC-17 — Item-Auftrag anlegen & Item-Handover](UC-17-item-order-handover.md) | `e2e` | `JobOrderItemHandoverE2eTest` |
 | [UC-19 — Refinery Order einlagern (in das Lager überführen)](UC-19-refinery-order-einlagern.md) | `e2e` | `RefineryOrderStoreE2eTest` |
-| [UC-20 — Refinery Order: Lifecycle & Edge Cases (Bearbeiten, Abbrechen, Filter, Validierung)](UC-20-refinery-order-lifecycle.md) | `e2e` | `RefineryOrderLifecycleE2eTest`, `RefineryOrderLiveSyncE2eTest` |
+| [UC-20 — Refinery Order: Lifecycle & Edge Cases (Bearbeiten, Abbrechen, Filter, Validierung)](UC-20-refinery-order-lifecycle.md) | `e2e` | `RefineryOrderLifecycleE2eTest`, `RefineryOrderLiveSyncE2eTest`, `RefineryOrderGoodsRowE2eTest` |
 | [UC-22 — Einsatz: Finanzeintrag anlegen & Detailseite erneut öffnen](UC-22-mission-finanzeintrag.md) | `e2e` | `MissionFinanceEntryE2eTest` |
 | [UC-23 — Job-Order-Bearbeiter & Notizen](UC-23-job-order-bearbeiter-notizen.md) | `e2e` | `JobOrderAssigneeNotesE2eTest` |
 | [UC-24 — Refinery Order aus Screenshot-Extract importieren](UC-24-refinery-import-extract.md) | `e2e` | `RefineryImportE2eTest` |
