@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-13.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-18.
 > **Owner area:** P4K · **Related ADRs:** ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0339,
 > ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373,
 > ADR-0404, ADR-0420, ADR-0446, ADR-0454
@@ -2295,16 +2295,20 @@ hid or retired through a case is left to that. The move must pass every check of
 repair: a player base with a known vehicle kind and a class name no other record repeats; GUID,
 class name and name held by no other live ship type; every same-name record a variant of the base
 that no other live ship type holds; resolvable paints; a ship loadout with a port tree; base data
-that replaces every stored fact, with stored descriptions equal to the base's. A departed ship
-type alone is spared two of them, since its own record and its paint links left with its GUID:
+that replaces every stored fact.
 
-- it needs no resolvable paints; a successor paint whose item the Basetool lacks links nothing,
-  as for any other ship (REQ-P4K-041), until an import finds the item;
-- it keeps its descriptions where they differ from the successor's; they describe the same ship,
-  usually come from the SC Wiki, and the P4K only fills a description that is empty.
+A stored description stays where it differs from the target's: it describes the same ship,
+usually comes from the SC Wiki, and the P4K only fills a description that is empty. Only a
+description, English or German, that is the edition's own P4K text where that differs from the
+base's holds the move back, since no later run would replace it; an admin's confirmed repair
+(REQ-P4K-049) is held back the same way. A departed ship type has no edition text and keeps its
+descriptions. It alone needs no resolvable paints, since its own record and its paint links left
+with its GUID: a successor paint whose item the Basetool lacks links nothing, as for any other
+ship (REQ-P4K-041), until an import finds the item.
 
-Its issues are reported as for every other ship. The run writes the base data as for a matched
-ship and reports the move as `CHANGED p4k_uuid`; the sweep then finds the GUID listed.
+A moved ship type's issues are reported as for every other ship. The run writes the base data as
+for a matched ship and reports the move as `CHANGED p4k_uuid`; the sweep then finds the GUID
+listed.
 
 **Acceptance**
 
@@ -2316,10 +2320,14 @@ ship and reports the move as `CHANGED p4k_uuid`; the sweep then finds the GUID l
   take move nothing.
 - [x] A departed ship type follows its successor though a paint of the successor has no item or
   its descriptions differ, and keeps them; an edition still waits while a paint of its base has
-  no item or its description differs from the base's.
+  no item.
+- [x] An edition, and an admin's confirmed repair of one, moves to its base though its English and
+  German descriptions differ from the base's, and keeps them; an edition waits while its English
+  or its German description is its own P4K text that differs from the base's.
 
-**Enforced by:** `P4kShipIdentityMovesTest`, `P4kShipIdentityFollowImportTest` · **Code:**
-`P4kShipIdentityMoves`, `P4kShipBaseRepairs` · **ADR:**
+**Enforced by:** `P4kShipIdentityMovesTest`, `P4kShipIdentityFollowImportTest`,
+`P4kShipBaseRepairImportTest` · **Code:** `P4kShipIdentityMoves`, `P4kShipBaseRepairs`,
+`P4kShipBaseData` · **ADR:**
 [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)
 
 ### REQ-P4K-052 — a seeded NPC ship type nothing references retires itself
@@ -4373,7 +4381,8 @@ references. A manufacturer row only UEX created beside the row of its brand that
 needs no case: the UEX sync merges it through the same merge (REQ-DATA-045). Ship variant links preserve the distinct identity of the variant and its base. A confirmed base
 repair stays open and waits for a compatible complete import that can rebuild the stored source
 data and its dependent catalogue relationships. The administrator can withdraw a pending repair
-and review the case again.
+and review the case again. The repair passes the same checks as the catalogue's own move
+(REQ-P4K-051), so an SC Wiki description that differs from the base's does not hold it back.
 UEX place and terminal proposals use the resolved place hierarchy. Confirming a parent link updates
 candidate eligibility for its children and shops. Resource grouping reviews use the live catalogue
 after the P4K sweep.
