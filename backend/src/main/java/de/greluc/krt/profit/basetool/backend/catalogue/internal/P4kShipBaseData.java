@@ -191,26 +191,27 @@ class P4kShipBaseData {
 
   /**
    * Checks that refreshing this row cannot leave a stored fact dependent on the variant source. A
-   * row whose own record left the catalogue keeps its descriptions, which describe the same ship.
+   * stored description that differs from the base's stays, unless it is the variant's own text
+   * (REQ-P4K-051).
    *
    * @param row the currently stamped ship
    * @param base the verified base record
+   * @param variant the record the row holds, or {@code null} when it left the catalogue
    * @param context the current manufacturer mappings
-   * @param departed whether the row's own record left the catalogue (REQ-P4K-051)
    * @return whether the normal writer has sufficient base evidence
    */
   boolean canRefreshBase(
       @NotNull ShipType row,
       @NotNull P4kShipDto base,
-      @NotNull P4kImportContext context,
-      boolean departed) {
+      @Nullable P4kShipDto variant,
+      @NotNull P4kImportContext context) {
     if ((row.getManufacturer() != null
             && context.manufacturer(base.manufacturerGuid().value()) == null)
         || (row.getScu() != null && (!cargoComplete(base) || base.cargoScu().value() == null))
         || (row.getNameDe() != null && P4kFields.germanName(base.name()) == null)
         || (row.getNameKey() != null
             && P4kFields.storedNameKey(P4kLocalisedText.keyOf(base.name())) == null)
-        || (!departed && !canKeepDescriptions(row, base))) {
+        || (variant != null && holdsVariantText(row, base, variant))) {
       return false;
     }
     Integer oldCrew = row.getCrewMax();
@@ -227,26 +228,35 @@ class P4kShipBaseData {
   }
 
   /**
-   * Checks whether the fill-only writer can retain or fill both descriptions during a repair.
+   * Checks whether a stored description is the variant's own text, which the fill-only writer would
+   * keep once the row holds the base.
    *
    * @param row the currently stamped ship
    * @param base the verified base record
-   * @return whether neither retained description can differ from the base
+   * @param variant the record the row holds
+   * @return whether the English or German description is the variant's text and not the base's
    */
-  private static boolean canKeepDescriptions(@NotNull ShipType row, @NotNull P4kShipDto base) {
-    return canKeepText(row.getDescriptionEn(), P4kLocalisedText.enOf(base.description()))
-        && canKeepText(row.getDescriptionDe(), P4kLocalisedText.deOf(base.description()));
+  private static boolean holdsVariantText(
+      @NotNull ShipType row, @NotNull P4kShipDto base, @NotNull P4kShipDto variant) {
+    P4kLocalisedText own = variant.description();
+    P4kLocalisedText next = base.description();
+    return isVariantText(
+            row.getDescriptionEn(), P4kLocalisedText.enOf(own), P4kLocalisedText.enOf(next))
+        || isVariantText(
+            row.getDescriptionDe(), P4kLocalisedText.deOf(own), P4kLocalisedText.deOf(next));
   }
 
   /**
-   * Checks whether the fill-only writer can retain or fill a description during a repair.
+   * Checks whether a stored text is the variant's text where that differs from the base's.
    *
-   * @param current the stored text
-   * @param incoming the base text
-   * @return whether the retained text cannot differ from the base
+   * @param stored the stored text
+   * @param variantText the variant's text
+   * @param baseText the base's text
+   * @return whether the stored text equals the variant's text and not the base's
    */
-  private static boolean canKeepText(@Nullable String current, @Nullable String incoming) {
-    return current == null || current.equals(incoming);
+  private static boolean isVariantText(
+      @Nullable String stored, @Nullable String variantText, @Nullable String baseText) {
+    return stored != null && stored.equals(variantText) && !stored.equals(baseText);
   }
 
   /** Records whether each populated fact has a replacement from the base. */

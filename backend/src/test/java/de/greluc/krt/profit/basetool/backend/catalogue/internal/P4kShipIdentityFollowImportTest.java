@@ -45,6 +45,8 @@ class P4kShipIdentityFollowImportTest {
       UUID.fromString("ab20545b-6dfd-4508-b35c-ff2500b1d0aa");
   private static final String WIKI_TEXT_EN = "A Wiki text about the ship.";
   private static final String WIKI_TEXT_DE = "Ein Wiki-Text zum Schiff.";
+  private static final String EDITION_TEXT_EN = "The edition's own game text.";
+  private static final String EDITION_TEXT_DE = "Der eigene Spieltext der Edition.";
   private static final String BASE_CLASS = "TEST_Follow_Base";
   private static final String NAME = "Follow Test Ship";
 
@@ -121,13 +123,42 @@ class P4kShipIdentityFollowImportTest {
   }
 
   @Test
-  void anEditionWaitsWhileItsDescriptionDiffersFromItsBase() {
+  void anEditionKeepsItsWikiDescriptionsWhenItMovesToItsBase() {
     ShipType edition = ship(NAME, EDITION, "TEST_Follow_Edition");
     edition.setDescriptionEn(WIKI_TEXT_EN);
+    edition.setDescriptionDe(WIKI_TEXT_DE);
     ShipType ship = ships.saveAndFlush(edition);
     P4kImportRuns runs = new P4kImportRuns(imports, jobs);
 
-    runs.apply(P4kTestCatalogues.bytes(catalogue()), false);
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(catalogue()), false).runId();
+
+    assertThat(ship.getP4kUuid()).isEqualTo(BASE);
+    assertThat(ship.getDescriptionEn()).isEqualTo(WIKI_TEXT_EN);
+    assertThat(ship.getDescriptionDe()).isEqualTo(WIKI_TEXT_DE);
+    assertThat(P4kImportRuns.report(changes, runId))
+        .anyMatch(change -> movedTo(change, EDITION, BASE));
+  }
+
+  @Test
+  void anEditionWaitsWhileItsEnglishDescriptionIsTheEditionsOwnText() {
+    ShipType edition = ship(NAME, EDITION, "TEST_Follow_Edition");
+    edition.setDescriptionEn(EDITION_TEXT_EN);
+    ShipType ship = ships.saveAndFlush(edition);
+    P4kImportRuns runs = new P4kImportRuns(imports, jobs);
+
+    runs.apply(P4kTestCatalogues.bytes(withOwnEditionDescription("en", EDITION_TEXT_EN)), false);
+
+    assertThat(ship.getP4kUuid()).isEqualTo(EDITION);
+  }
+
+  @Test
+  void anEditionWaitsWhileItsGermanDescriptionIsTheEditionsOwnText() {
+    ShipType edition = ship(NAME, EDITION, "TEST_Follow_Edition");
+    edition.setDescriptionDe(EDITION_TEXT_DE);
+    ShipType ship = ships.saveAndFlush(edition);
+    P4kImportRuns runs = new P4kImportRuns(imports, jobs);
+
+    runs.apply(P4kTestCatalogues.bytes(withOwnEditionDescription("de", EDITION_TEXT_DE)), false);
 
     assertThat(ship.getP4kUuid()).isEqualTo(EDITION);
   }
@@ -165,6 +196,21 @@ class P4kShipIdentityFollowImportTest {
   /** Builds the fixture with a player base and a same-name player edition of it. */
   private static ObjectNode catalogue() {
     return P4kTestCatalogues.withEdition(BASE, BASE_CLASS, EDITION, "TEST_Follow_Edition", NAME);
+  }
+
+  /**
+   * Builds the fixture with a description text of the edition's own in one language, which the
+   * base's description does not carry.
+   *
+   * @param language {@code en} or {@code de}
+   * @param text the edition's text
+   * @return the tree
+   */
+  private static ObjectNode withOwnEditionDescription(String language, String text) {
+    ObjectNode root = catalogue();
+    P4kReducedRecords.translate(
+        root, P4kReducedRecords.ship(root, EDITION), "description", language, text);
+    return root;
   }
 
   /**
