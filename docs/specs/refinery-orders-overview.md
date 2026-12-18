@@ -522,8 +522,9 @@ after every in-place re-render (REQ-FE-001):
   and the backend accepts it, as it checks an input only for being refinable (`RAW` or manual raw).
 - **SCU amount.** The read-only SCU field shows the output units divided by 100 in the page's
   number format (`0,29` for 29 units on a German page) on load, after an in-place save, after a
-  peer's change and, on the create form, after a screenshot import. The script enhances the field
-  before it writes the value, so a field a swap just inserted takes the canonical value (REQ-UI-037).
+  peer's change and, on the create form, after a screenshot import. A field a swap just inserted is
+  already enhanced when the script writes the value (REQ-UI-037); a row a draft restore just cloned
+  is not, so the script enhances both fields of the row before it reads and writes them.
 
 **Acceptance**
 

@@ -1275,6 +1275,25 @@ val testNumberFormatJs =
     )
   }
 
+val testNumberInputSwapJs =
+  registerNodeScriptTest(
+    "testNumberInputSwapJs",
+    "Regression tests for the number fields of a swapped-in fragment: enhanced before any krt:swapped handler runs.",
+    "scripts/krt-number-input-swap.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-number-input.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-number-format.js"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-exact-whole-input.js"),
+    )
+  }
+
 val testLocalisedNameJs =
   registerNodeScriptTest(
     "testLocalisedNameJs",
@@ -1731,6 +1750,7 @@ tasks.named("check").configure {
     testOrderMoneyRecoveryJs,
     testSearchJs,
     testNumberFormatJs,
+    testNumberInputSwapJs,
     testLocalisedNameJs,
     testRowFocusJs,
     testRefusedShipTypesJs,

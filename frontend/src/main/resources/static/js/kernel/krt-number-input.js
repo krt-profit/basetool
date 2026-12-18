@@ -447,17 +447,30 @@ function onMutations(records) {
     }
 }
 
+/**
+ * Enhances the number fields a fragment swap inserted before any `krt:swapped` handler runs, by
+ * handling the observer's pending records at once, so a handler may set such a field's value
+ * directly (REQ-UI-037). The observer alone would see the fields only in a later microtask and read
+ * a value written before then as display text. It is a capture listener on `window`, which runs
+ * before every listener on `document`, where `krt:swapped` is dispatched.
+ */
+function onSwapped() {
+    onMutations(observer.takeRecords());
+}
+
 document.addEventListener('input', onInput, true);
 document.addEventListener('compositionend', onCompositionEnd, true);
 document.addEventListener('change', onChange, true);
 document.addEventListener('formdata', onFormData, true);
 document.addEventListener('reset', onReset, true);
 enhanceWithin(document);
-new MutationObserver(onMutations).observe(document.documentElement, {
+const observer = new MutationObserver(onMutations);
+observer.observe(document.documentElement, {
     childList: true,
     subtree: true,
     attributes: true,
     attributeFilter: ['value', 'data-number-input', 'step', 'min', 'max'],
 });
+window.addEventListener('krt:swapped', onSwapped, true);
 
 export const krtNumberInput = /** @type {KrtNumberInputApi} */ ({ enhance, enhanceWithin });
