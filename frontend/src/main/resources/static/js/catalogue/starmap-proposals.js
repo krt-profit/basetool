@@ -64,8 +64,9 @@ let proposalsPage = 0;
 let proposalSeams = null;
 
 /**
- * Renders one proposal row: the object, its registration with the objects whose storage it holds,
- * and the actions to create the place or dismiss the proposal (REQ-P4K-086).
+ * Renders one proposal row: the object, marked when the game hides it in the starmap, its
+ * registration with the objects whose storage it holds, and the actions to create the place or
+ * dismiss the proposal (REQ-P4K-086).
  *
  * @param {StarmapProposal} p the proposal
  * @returns {KrtHtml} the row markup
@@ -77,9 +78,14 @@ export function proposalRow(p) {
               .map(objectName)
               .join(', ')}</span>`
         : '';
+    const hidden = p.hiddenInStarmap
+        ? krtHtml`<span class="cell-sub"><span class="chip chip--muted" data-testid="starmap-proposal-hidden">${t(
+              'proposalHiddenInStarmap',
+          )}</span></span>`
+        : '';
     return krtHtml`<tr data-testid="starmap-proposal-row" data-proposal-id="${idOf(p)}"><td><span class="cell-title">${objectName(
         p,
-    )}</span><span class="cell-sub data-value--mono">${p.className || ''}</span></td><td>${
+    )}</span><span class="cell-sub data-value--mono">${p.className || ''}</span>${hidden}</td><td>${
         p.type || ''
     }</td><td>${p.starSystem || ''}</td><td data-testid="starmap-proposal-storage">${storageChips(
         p.storage,

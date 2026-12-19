@@ -73,6 +73,7 @@ public class LocationService {
   private final StarmapObjectRepository starmapObjectRepository;
   private final StarmapVisibility starmapVisibility;
   private final StarmapPlaceRows starmapPlaceRows;
+  private final StarmapStorageProposals storageProposals;
   private final CatalogueAdminLiveSync adminLiveSync;
 
   /**
@@ -186,8 +187,8 @@ public class LocationService {
   }
 
   /**
-   * Creates a storage place on a visible starmap object an admin picked (REQ-P4K-036); cities and
-   * space stations get theirs from the UEX sync. Case-insensitive duplicate name throws {@link
+   * Creates a storage place on a starmap object an admin picked (REQ-P4K-036); cities and space
+   * stations get theirs from the UEX sync. Case-insensitive duplicate name throws {@link
    * DuplicateEntityException} → 409 before the DB unique-constraint would.
    *
    * @param location transient entity naming its starmap object
@@ -214,12 +215,13 @@ public class LocationService {
 
   /**
    * Checks that a new storage place may sit on a starmap object (REQ-P4K-036): the object exists,
-   * is visible (REQ-P4K-038), carries no storage place yet and is not linked by a city or space
-   * station, whose places the UEX sync creates.
+   * is visible (REQ-P4K-038) or carries an open storage-place proposal (REQ-P4K-086), carries no
+   * storage place yet and is not linked by a city or space station, whose places the UEX sync
+   * creates.
    *
    * @param objectId the starmap object the admin picked, or {@code null}
    * @return the object's id
-   * @throws BadRequestException when none is given or the object is not visible
+   * @throws BadRequestException when none is given, or the object is neither visible nor proposed
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when it does not exist
    * @throws DuplicateEntityException when it already carries a storage place
    */
@@ -230,8 +232,11 @@ public class LocationService {
     }
     StarmapObject object =
         Entities.require(starmapObjectRepository.findById(objectId), "Starmap object not found");
-    if (!StarmapVisibility.isVisible(object, starmapVisibility.liveSystems())) {
-      throw new BadRequestException("Only a visible starmap object can carry a storage place.");
+    if (!StarmapVisibility.isVisible(object, starmapVisibility.liveSystems())
+        && !storageProposals.isOpen(object)) {
+      throw new BadRequestException(
+          "Only a visible starmap object or an open storage-place proposal can carry a storage"
+              + " place.");
     }
     if (locationRepository.existsByStarmapObjectId(objectId)
         || starmapPlaceRows.isLinkedByCityOrSpaceStation(objectId)) {
