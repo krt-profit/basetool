@@ -37,6 +37,12 @@ final class P4kReportColumns {
   /** The parent link of a resource group or a starmap object. */
   static final String PARENT_ID = "parent_id";
 
+  /** The P4K GUID a row holds (REQ-P4K-007). */
+  static final String P4K_UUID = "p4k_uuid";
+
+  /** The game UUID the SC Wiki and UEX join a row on (REQ-DATA-041). */
+  static final String EXTERNAL_UUID = "external_uuid";
+
   /** Non-instantiable holder of constants. */
   private P4kReportColumns() {}
 }

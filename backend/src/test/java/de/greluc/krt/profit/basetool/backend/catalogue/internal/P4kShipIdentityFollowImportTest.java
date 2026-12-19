@@ -164,6 +164,67 @@ class P4kShipIdentityFollowImportTest {
   }
 
   @Test
+  void aGameUuidThatWasTheEditionsGuidMovesWithTheShipTypeToItsBase() {
+    ShipType edition = ship(NAME, EDITION, "TEST_Follow_Edition");
+    edition.setExternalUuid(EDITION);
+    ShipType ship = ships.saveAndFlush(edition);
+    P4kImportRuns runs = new P4kImportRuns(imports, jobs);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(catalogue()), false).runId();
+
+    assertThat(ship.getP4kUuid()).isEqualTo(BASE);
+    assertThat(ship.getExternalUuid()).isEqualTo(BASE);
+    assertThat(P4kImportRuns.report(changes, runId))
+        .anyMatch(change -> gameUuidMovedTo(change, EDITION, BASE));
+  }
+
+  @Test
+  void aGameUuidThatWasTheDepartedGuidFollowsTheSuccessor() {
+    ShipType departed = ship(NAME, DEPARTED, "TEST_Follow_Old");
+    departed.setExternalUuid(DEPARTED);
+    ShipType ship = ships.saveAndFlush(departed);
+    P4kImportRuns runs = new P4kImportRuns(imports, jobs);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(catalogue()), false).runId();
+
+    assertThat(ship.getP4kUuid()).isEqualTo(BASE);
+    assertThat(ship.getExternalUuid()).isEqualTo(BASE);
+    assertThat(P4kImportRuns.report(changes, runId))
+        .anyMatch(change -> gameUuidMovedTo(change, DEPARTED, BASE));
+  }
+
+  @Test
+  void aGameUuidOfAnotherVehicleStaysWhenTheShipTypeMovesToItsBase() {
+    UUID wikiVehicle = UUID.fromString("ab20545b-6dfd-4508-b35c-ff2500b1d0bb");
+    ShipType edition = ship(NAME, EDITION, "TEST_Follow_Edition");
+    edition.setExternalUuid(wikiVehicle);
+    ShipType ship = ships.saveAndFlush(edition);
+    P4kImportRuns runs = new P4kImportRuns(imports, jobs);
+
+    UUID runId = runs.apply(P4kTestCatalogues.bytes(catalogue()), false).runId();
+
+    assertThat(ship.getP4kUuid()).isEqualTo(BASE);
+    assertThat(ship.getExternalUuid()).isEqualTo(wikiVehicle);
+    assertThat(P4kImportRuns.report(changes, runId))
+        .noneMatch(change -> P4kReportColumns.EXTERNAL_UUID.equals(change.getFieldName()));
+  }
+
+  @Test
+  void aPreviewReportsTheGameUuidThatWouldMoveAndKeepsIt() {
+    ShipType edition = ship(NAME, EDITION, "TEST_Follow_Edition");
+    edition.setExternalUuid(EDITION);
+    ShipType ship = ships.saveAndFlush(edition);
+    P4kImportRuns runs = new P4kImportRuns(imports, jobs);
+
+    P4kImportService.P4kPreview preview =
+        runs.previewWithReport(P4kTestCatalogues.bytes(catalogue()));
+
+    assertThat(ship.getP4kUuid()).isEqualTo(EDITION);
+    assertThat(ship.getExternalUuid()).isEqualTo(EDITION);
+    assertThat(preview.changes()).anyMatch(change -> gameUuidMovedTo(change, EDITION, BASE));
+  }
+
+  @Test
   void aSuccessorTwoPlayerRecordsShareFollowsNeither() {
     ShipType ship = ships.saveAndFlush(ship(NAME, DEPARTED, "TEST_Follow_Old"));
     ObjectNode ambiguous = catalogue();
@@ -177,9 +238,17 @@ class P4kShipIdentityFollowImportTest {
   }
 
   private static boolean movedTo(P4kImportChange change, UUID from, UUID to) {
+    return changed(change, P4kReportColumns.P4K_UUID, from, to);
+  }
+
+  private static boolean gameUuidMovedTo(P4kImportChange change, UUID from, UUID to) {
+    return changed(change, P4kReportColumns.EXTERNAL_UUID, from, to);
+  }
+
+  private static boolean changed(P4kImportChange change, String column, UUID from, UUID to) {
     return change.getKind() == P4kKind.SHIP
         && change.getChangeType() == P4kChangeType.CHANGED
-        && "p4k_uuid".equals(change.getFieldName())
+        && column.equals(change.getFieldName())
         && from.toString().equals(change.getOldValue())
         && to.toString().equals(change.getNewValue());
   }
