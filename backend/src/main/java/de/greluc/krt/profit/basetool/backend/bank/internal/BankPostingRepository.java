@@ -253,6 +253,19 @@ public interface BankPostingRepository extends JpaRepository<BankPosting, UUID> 
   List<BankAccountBalance> accountBalancesBefore(@Param("before") Instant before);
 
   /**
+   * Sums one transaction's account legs per account.
+   *
+   * @param transactionId the transaction
+   * @return one sum per account the transaction books on
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.bank.internal.BankAccountBalance(p.account.id, SUM(p.amount))
+      FROM BankPosting p WHERE p.transaction.id = :transactionId GROUP BY p.account.id
+      """)
+  List<BankAccountBalance> accountAmountsIn(@Param("transactionId") UUID transactionId);
+
+  /**
    * Returns the account legs of the given transactions with their account labels in one IN-query.
    *
    * @param transactionIds the batch of transaction ids

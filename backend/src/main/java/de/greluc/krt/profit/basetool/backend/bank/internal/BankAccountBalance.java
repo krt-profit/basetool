@@ -20,7 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.bank.internal;
 
 import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import org.jetbrains.annotations.NotNull;
 
 /**
  * JPQL constructor projection pairing a bank account with its compute-on-read balance — the {@code
@@ -30,4 +34,15 @@ import java.util.UUID;
  * @param balance the signed sum of all posting amounts on the account; never {@code null} for a
  *     grouped row (an account without postings simply produces no row)
  */
-public record BankAccountBalance(UUID accountId, BigDecimal balance) {}
+public record BankAccountBalance(UUID accountId, BigDecimal balance) {
+
+  /**
+   * Keys grouped rows by account.
+   *
+   * @param rows one row per account
+   * @return the balance by account id
+   */
+  static @NotNull Map<UUID, BigDecimal> byAccount(@NotNull List<BankAccountBalance> rows) {
+    return rows.stream().collect(Collectors.toMap(BankAccountBalance::accountId, BankAccountBalance::balance));
+  }
+}

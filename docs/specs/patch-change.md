@@ -1089,8 +1089,11 @@ needs one. A request its requester withdrew shows the status alone. The exchange
 
 Every order Bank attempt waiting since before the live time ends as `CANCELLED`, with the patch
 change as its reason (`job_order_linked_money_attempt.cancelled_by_patch_change`), and its
-pending Bank request with it (`BankLinkedPayments#cancelForCurrencyWipe`). The order decides by
-the attempt's submission time and cancels the request itself, so the Bank is not called back.
+pending Bank request with it (`BankLinkedPayments#cancelForCurrencyWipe`). So does **every**
+waiting attempt that pays from an order's Bank account position, whatever its submission time:
+the Bank offsets the account's whole balance of the live time (REQ-PATCH-041), so a later payout
+from the position would have no money left to pay. The order decides by the attempt's submission
+time and source and cancels the request itself, so the Bank is not called back.
 Under [REQ-ORDERS-075](orders-auec-bank.md#req-orders-075---failure-cancellation-and-reversal-preserve-actual-money-facts)
 this creates no booking and releases the attempt's binding; an attempt whose actual payment was
 reported before the decision keeps its money unavailable until a correction or a replacement. A
@@ -1100,11 +1103,12 @@ its binding on that position. The attempt history shows the patch label.
 **Acceptance**
 
 - [x] An attempt waiting since before the live time and its Bank request are cancelled with the
-  patch change as their reason; a later attempt stays waiting.
+  patch change as their reason; a later attempt of a personal holder stays waiting.
 - [x] A waiting payout from an order's account position is cancelled and its position's money is
-  booked as the shortage.
+  booked as the shortage, whether it was submitted before or after the live time.
 
-**Enforced by:** `JobOrderLinkedBankIntegrationTest` · **Code:** `JobOrderCurrencyWipeService`,
+**Enforced by:** `JobOrderLinkedBankIntegrationTest`, `JobOrderAccountPayoutIntegrationTest` ·
+**Code:** `JobOrderCurrencyWipePlanner`, `JobOrderCurrencyWipeService`,
 `JobOrderLinkedMoneyAttempt#cancelForCurrencyWipe`, `AuecBankComposition`, `V424`
 
 ### REQ-PATCH-044 — Holdings that existed at the live time become real shortages
@@ -1114,7 +1118,9 @@ existed at the live time and is still held becomes a **real shortage**
 ([REQ-ORDERS-061](orders-auec.md#req-orders-061--settlement-reuses-movements-and-explicit-purpose-changes),
 -062): the lesser of the balance from the facts that took effect before the live time, at their
 current effective amounts, and the current balance less what stays bound once the attempts of
-REQ-PATCH-043 are cancelled. Money added later and money a later attempt still binds stay. A fact
+REQ-PATCH-043 are cancelled. Money added later stays, and so does money a personal holder's later
+attempt still binds; an account position keeps no binding, because all its waiting attempts are
+cancelled, so it books its whole balance of the live time that it still holds. A fact
 takes effect when it is recorded, except an earlier patch change's shortage, which takes effect at
 that patch change's live time (`job_order_money_operation.effective_at`, V430); a later wipe whose
 live time lies before the earlier trigger therefore never books that money twice.
@@ -1164,6 +1170,13 @@ of REQ-PATCH-043, so every request the Bank shows as cancelled by the patch chan
 holdings booked as shortage and their total (`AUEC_SHORTAGE_TOTAL`, aUEC), the order Bank attempts
 cancelled and the commitments ended. The preview counts exactly what the trigger then does.
 
+The Bank reset total counts the money the reset takes off the accounts, rounded half up to whole
+aUEC: an offset that credits an account (a later wipe whose live time lies inside an earlier wipe's
+span from live time to trigger can find a negative balance there) counts nothing, and the Bank's
+summary event keeps the net `totalZeroed`. An account that an earlier reset spanning the live time
+already stopped at zero is not counted as stopped again, because the later wipe sees the same
+debits once more; the summary event's `clampedAccounts` follows the tile.
+
 The trigger records one summary event in each affected trail: the job orders'
 `JOB_ORDER_MONEY_CURRENCY_WIPED` (subject the patch change with its label; details `orders`,
 `shortages`, `shortageTotal`, `attemptsCancelled`, `commitmentsEnded`, `patchChange`) and the
@@ -1177,6 +1190,9 @@ refresh in place.
 **Acceptance**
 
 - [x] Preview and record carry the same seven counts.
+- [x] A fractional reset total rounds to whole aUEC, a later wipe that credits an account counts no
+  money taken off and goes through, and it does not count again an account an earlier wipe already
+  stopped at zero.
 - [x] A trigger records one `JOB_ORDER_MONEY_CURRENCY_WIPED` and one `WIPE_RESET_EXECUTED` naming
   the patch change.
 - [x] The Bank request count of the preview, the record and the Bank's summary event includes the
@@ -1184,8 +1200,9 @@ refresh in place.
 
 **Enforced by:** `PatchChangeCurrencyWipeIntegrationTest`, `BankCurrencyWipeIntegrationTest`,
 `CurrencyWipeEffectTest`, `JobOrderLinkedBankIntegrationTest`, `AdminAuditLogPageControllerTest`,
-`LiveSyncTopicRegistryParityTest` · **Code:** `PatchCount`, `CurrencyWipeEffect#counts`,
-`JobOrderCurrencyWipeService`, `BankCurrencyWipeService`,
+`LiveSyncTopicRegistryParityTest`, `BankWipeOffsetsTest`, `BankWipeEarlierClampsTest` ·
+**Code:** `PatchCount`, `CurrencyWipeEffect#counts`, `JobOrderCurrencyWipeService`,
+`BankCurrencyWipeService`, `BankWipeOffsets#removed`, `BankWipeEarlierClamps`,
 `BankBookingRequestRepository#countByCancelledByPatchChange`,
 `JobOrderMoneyEffects#currencyWiped`, `LiveSyncTopicClass.BANK_ACCOUNT`
 

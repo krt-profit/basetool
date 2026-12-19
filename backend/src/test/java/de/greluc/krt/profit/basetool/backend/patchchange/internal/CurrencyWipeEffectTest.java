@@ -110,6 +110,18 @@ class CurrencyWipeEffectTest {
   }
 
   @Test
+  void aFractionalResetTotalRoundsToWholeAuec() {
+    when(orders.preview(LIVE_AT))
+        .thenReturn(new JobOrderCurrencyWipe.Effect(0, BigDecimal.ZERO, 0, 0));
+    when(bank.preview(LIVE_AT))
+        .thenReturn(new BankCurrencyWipe.Effect(0, new BigDecimal("1250.5000"), 0));
+
+    PatchCounts counts = effect.preview(WIPING);
+
+    assertThat(counts.asMap()).containsEntry(PatchCount.BANK_RESET_TOTAL, 1251L);
+  }
+
+  @Test
   void aBankRefusalPassesThrough() {
     when(orders.apply(LIVE_AT, RUN.patchChangeId(), "4.4"))
         .thenReturn(new JobOrderCurrencyWipe.Effect(0, BigDecimal.ZERO, 0, 0));
