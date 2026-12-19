@@ -34,6 +34,8 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param scope the scope's shown name
  * @param standingId the {@code reputation_standing.id}
  * @param standing the standing's shown name
+ * @param step the standing's position on the scope's ladder, {@code 1} for the lowest
+ * @param steps how many standings the scope's ladder has
  * @param holders the holders, sorted by name; never empty
  */
 public record ReputationUnitRow(
@@ -43,6 +45,8 @@ public record ReputationUnitRow(
     @NotNull String scope,
     @NotNull UUID standingId,
     @NotNull String standing,
+    int step,
+    int steps,
     @NotNull @Unmodifiable List<ReputationUnitHolderDto> holders) {
 
   /** How many holders the row shows as chips before it folds the rest away. */
@@ -57,6 +61,8 @@ public record ReputationUnitRow(
    * @param scope the scope's shown name
    * @param standingId the {@code reputation_standing.id}
    * @param standing the standing's shown name
+   * @param step the standing's position on the scope's ladder
+   * @param steps how many standings the scope's ladder has
    * @param holders the holders, sorted by name
    */
   public ReputationUnitRow {

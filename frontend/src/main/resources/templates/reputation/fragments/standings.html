@@ -20,51 +20,54 @@
 
 <th:block th:fragment="results">
     <div hidden id="reputation-stats" data-testid="reputation-stats"
-         th:data-list-total="${#lists.size(reputation.rows())}"
+         th:data-list-total="${#lists.size(reputation.groups())}"
          th:data-recorded="${reputation.recorded()}" th:data-open="${reputation.open()}"></div>
 
     <div th:if="${error != null}" class="alert alert-danger" role="alert" data-testid="reputation-load-error"
          th:text="#{${error}}">Dein Ruf konnte nicht geladen werden.</div>
 
-    <div class="table-responsive" th:if="${!#lists.isEmpty(reputation.rows())}">
-        <table class="data-table data-table--stack reputation-table">
-            <thead>
-                <tr>
-                    <th th:text="#{reputation.column.faction}">Fraktion</th>
-                    <th class="reputation-cell-standing" th:text="#{reputation.column.standing}">Rufstufe</th>
-                    <th class="reputation-cell-updated" th:text="#{reputation.column.updated}">Aktualisiert</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr th:each="row : ${reputation.rows()}" data-testid="reputation-row"
-                    th:attr="data-faction-id=${row.factionId()},data-scope-id=${row.scopeId()},data-version=${row.entry() != null ? row.entry().version() : null}">
-                    <td>
-                        <span class="cell-title" th:text="${row.faction()}">Crusader Security</span>
-                        <span class="cell-sub" th:text="${row.scope()}">Security</span>
-                    </td>
-                    <td class="reputation-cell-standing cell-block" th:attr="data-label=#{reputation.column.standing}">
-                        <select class="reputation-standing" data-testid="reputation-standing"
-                                th:attr="aria-label=#{reputation.standing.aria(${row.faction()}, ${row.scope()})}">
-                            <option value="" th:selected="${!row.recorded()}" th:text="#{reputation.standing.none}">Nicht erfasst</option>
-                            <option th:each="standing : ${row.standings()}" th:value="${standing.id()}"
-                                    th:selected="${row.holds(standing)}" th:text="${standing.displayName(#locale)}">Neutral</option>
-                        </select>
-                    </td>
-                    <td class="reputation-cell-updated" th:attr="data-label=#{reputation.column.updated}">
-                        <time th:if="${row.entry() != null}" data-testid="reputation-updated"
+    <div class="group-bands" th:if="${!#lists.isEmpty(reputation.groups())}">
+        <section th:each="group : ${reputation.groups()}" class="group-band" data-testid="reputation-band"
+                 th:with="headingId=|reputation-faction-${group.factionId()}|"
+                 th:attr="aria-labelledby=${headingId},data-faction-id=${group.factionId()}">
+            <div class="group-band__head">
+                <h2 class="group-band__name" th:id="${headingId}" th:text="${group.faction()}">Crusader Security</h2>
+                <span class="chip" data-testid="reputation-progress"
+                      th:classappend="${group.complete()} ? 'chip--success' : 'chip--muted'"
+                      th:title="#{reputation.progress.title(${group.recorded()}, ${group.scopes()})}"
+                      th:text="#{reputation.progress(${group.recorded()}, ${group.scopes()})}">1 / 2 erfasst</span>
+            </div>
+            <div class="group-band__body">
+                <div th:each="row : ${group.rows()}" class="band-block" data-testid="reputation-row"
+                     th:with="pickerId=|reputation-standing-${row.factionId()}-${row.scopeId()}|"
+                     th:attr="data-faction-id=${row.factionId()},data-scope-id=${row.scopeId()},data-version=${row.entry() != null ? row.entry().version() : null}">
+                    <div class="band-block__top">
+                        <label class="band-block__label" th:for="${pickerId}" th:text="${row.scope()}">Security</label>
+                        <time th:if="${row.entry() != null}" class="band-block__meta" data-testid="reputation-updated"
+                              th:with="updatedAt=${@relativeDays.local(row.entry().updatedAt())},stamp=${#temporals.format(updatedAt, 'dd.MM.yyyy HH:mm')}"
                               th:datetime="${row.entry().updatedAt()}"
-                              th:text="${#temporals.format(@relativeDays.local(row.entry().updatedAt()), 'dd.MM.yyyy HH:mm')}">14.12.2026 18:30</time>
-                        <span th:if="${row.entry() == null}" class="text-muted">&ndash;</span>
-                    </td>
-                </tr>
-            </tbody>
-        </table>
+                              th:title="#{reputation.updated.title(${stamp})}"><span
+                                class="visually-hidden" th:text="|#{reputation.updated} |">Aktualisiert am </span><th:block
+                                th:text="${#temporals.format(updatedAt, 'dd.MM.yyyy')}">14.12.2026</th:block></time>
+                    </div>
+                    <select class="reputation-standing select--placeholder" data-testid="reputation-standing" th:id="${pickerId}"
+                            th:attr="aria-label=#{reputation.standing.aria(${row.faction()}, ${row.scope()})}">
+                        <option value="" th:selected="${!row.recorded()}" th:text="#{reputation.standing.none}">Nicht erfasst</option>
+                        <option th:each="standing : ${row.standings()}" th:value="${standing.id()}"
+                                th:selected="${row.holds(standing)}" th:text="${standing.displayName(#locale)}">Neutral</option>
+                    </select>
+                    <th:block th:if="${row.step() > 0}">
+                        <th:block th:replace="~{kernel/fragments/components :: stepMeter(${row.step()}, ${#lists.size(row.standings())})}"></th:block>
+                    </th:block>
+                </div>
+            </div>
+        </section>
     </div>
 
-    <th:block th:if="${#lists.isEmpty(reputation.rows()) and error == null and !reputation.narrowed()}">
+    <th:block th:if="${#lists.isEmpty(reputation.groups()) and error == null and !reputation.narrowed()}">
         <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='reputation.empty', textKey='reputation.empty.text')}"></th:block>
     </th:block>
-    <th:block th:if="${#lists.isEmpty(reputation.rows()) and error == null and reputation.narrowed()}">
+    <th:block th:if="${#lists.isEmpty(reputation.groups()) and error == null and reputation.narrowed()}">
         <th:block th:replace="~{kernel/fragments/components :: emptyState(titleKey='reputation.filter.noResults', textKey='reputation.filter.noResults.text',
             actionHref=${reputationListUrl}, actionKey='reputation.filter.clear')}"></th:block>
     </th:block>

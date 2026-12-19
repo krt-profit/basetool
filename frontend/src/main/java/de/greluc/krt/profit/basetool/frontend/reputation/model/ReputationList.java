@@ -27,33 +27,36 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * A member's reputation list as a page shows it (REQ-REP-006): one row per scope of a faction,
- * narrowed by the search and the recorded-state segment.
+ * A member's reputation list as a page shows it (REQ-REP-006): one group per faction with one row
+ * per scope, narrowed by the search and the recorded-state segment.
  *
- * <p>The segment counts follow the search but not the segment, so each segment tells how many rows
- * choosing it would show.
+ * <p>The segment counts follow the search but not the segment, so each segment tells how many
+ * scopes choosing it would show.
  *
- * @param rows the rows shown, in the backend's faction and scope order
- * @param recorded the rows matching the search that hold a standing
- * @param open the rows matching the search that hold none
+ * @param groups the factions shown, in the backend's faction and scope order; none without a row
+ * @param recorded the scopes matching the search that hold a standing
+ * @param open the scopes matching the search that hold none
  * @param narrowed whether a search or a segment narrows the list
  */
 public record ReputationList(
-    @NotNull @Unmodifiable List<ReputationRow> rows, int recorded, int open, boolean narrowed) {
+    @NotNull @Unmodifiable List<ReputationFactionGroup> groups,
+    int recorded,
+    int open,
+    boolean narrowed) {
 
   /** The list of a member who can rank no faction, or whose standings could not be read. */
   public static final ReputationList EMPTY = new ReputationList(List.of(), 0, 0, false);
 
   /**
-   * Copies the rows.
+   * Copies the groups.
    *
-   * @param rows the rows shown
-   * @param recorded the rows matching the search that hold a standing
-   * @param open the rows matching the search that hold none
+   * @param groups the factions shown
+   * @param recorded the scopes matching the search that hold a standing
+   * @param open the scopes matching the search that hold none
    * @param narrowed whether a search or a segment narrows the list
    */
   public ReputationList {
-    rows = List.copyOf(rows);
+    groups = List.copyOf(groups);
   }
 
   /**
@@ -61,9 +64,9 @@ public record ReputationList(
    *
    * @param response the factions with the member's standings
    * @param search a fragment of a faction's or scope's shown name, case ignored; blank for none
-   * @param state the segment, or {@code null} for every row
+   * @param state the segment, or {@code null} for every scope
    * @param locale the page locale the names are shown in
-   * @return the rows the search and the segment keep, with the segment counts
+   * @return the factions with the scopes the search and the segment keep, with the segment counts
    */
   public static @NotNull ReputationList of(
       @NotNull MemberReputationResponse response,
@@ -71,44 +74,68 @@ public record ReputationList(
       @Nullable ReputationStateFilter state,
       @Nullable Locale locale) {
     String needle = search == null ? "" : search.strip().toLowerCase(Locale.ROOT);
-    List<ReputationRow> shown = new ArrayList<>();
+    List<ReputationFactionGroup> groups = new ArrayList<>();
     int recorded = 0;
     int open = 0;
     for (MemberReputationFactionDto faction : response.factions()) {
-      String factionName = faction.displayName(locale);
-      for (MemberReputationScopeDto scope : faction.scopes()) {
-        String scopeName = scope.displayName(locale);
-        if (!matches(needle, factionName, scopeName)) {
-          continue;
-        }
-        ReputationRow row =
-            new ReputationRow(
-                faction.id(), factionName, scope.id(), scopeName, scope.standings(), scope.entry());
-        if (row.recorded()) {
-          recorded++;
-        } else {
-          open++;
-        }
-        if (state == null || state.keeps(row)) {
-          shown.add(row);
-        }
+      List<ReputationRow> rows = rowsOf(faction, locale);
+      List<ReputationRow> found = rows.stream().filter(row -> matches(needle, row)).toList();
+      int foundRecorded = recordedIn(found);
+      recorded += foundRecorded;
+      open += found.size() - foundRecorded;
+      List<ReputationRow> shown =
+          state == null ? found : found.stream().filter(state::keeps).toList();
+      if (!shown.isEmpty()) {
+        groups.add(
+            new ReputationFactionGroup(
+                faction.id(), shown.getFirst().faction(), shown, recordedIn(rows), rows.size()));
       }
     }
-    return new ReputationList(shown, recorded, open, !needle.isEmpty() || state != null);
+    return new ReputationList(groups, recorded, open, !needle.isEmpty() || state != null);
+  }
+
+  /**
+   * Builds the rows of every scope of one faction.
+   *
+   * @param faction the faction with its scopes and the member's standings
+   * @param locale the page locale the names are shown in
+   * @return one row per scope, in the backend's order
+   */
+  private static @NotNull @Unmodifiable List<ReputationRow> rowsOf(
+      @NotNull MemberReputationFactionDto faction, @Nullable Locale locale) {
+    String factionName = faction.displayName(locale);
+    return faction.scopes().stream()
+        .map(scope ->
+            new ReputationRow(
+                faction.id(),
+                factionName,
+                scope.id(),
+                scope.displayName(locale),
+                scope.standings(),
+                scope.entry()))
+        .toList();
+  }
+
+  /**
+   * Counts the rows that hold a standing.
+   *
+   * @param rows the rows
+   * @return how many of them are recorded
+   */
+  private static int recordedIn(@NotNull List<ReputationRow> rows) {
+    return (int) rows.stream().filter(ReputationRow::recorded).count();
   }
 
   /**
    * Tells whether a row's names contain the search.
    *
    * @param needle the lower-cased search, empty for none
-   * @param faction the faction's shown name
-   * @param scope the scope's shown name
-   * @return {@code true} without a search or when either name contains it
+   * @param row the row
+   * @return {@code true} without a search or when the faction's or the scope's name contains it
    */
-  private static boolean matches(
-      @NotNull String needle, @NotNull String faction, @NotNull String scope) {
+  private static boolean matches(@NotNull String needle, @NotNull ReputationRow row) {
     return needle.isEmpty()
-        || faction.toLowerCase(Locale.ROOT).contains(needle)
-        || scope.toLowerCase(Locale.ROOT).contains(needle);
+        || row.faction().toLowerCase(Locale.ROOT).contains(needle)
+        || row.scope().toLowerCase(Locale.ROOT).contains(needle);
   }
 }

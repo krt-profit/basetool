@@ -76,4 +76,19 @@ public record ReputationRow(
   public boolean holds(@NotNull MemberReputationStandingDto standing) {
     return entry != null && entry.standingId().equals(standing.id());
   }
+
+  /**
+   * Returns the ladder step of the member's standing, for the step meter.
+   *
+   * @return the standing's position on {@link #standings}, {@code 1} for the lowest; {@code 0} when
+   *     the member recorded none or the stored standing is not on the ladder
+   */
+  public int step() {
+    for (int index = 0; index < standings.size(); index++) {
+      if (holds(standings.get(index))) {
+        return index + 1;
+      }
+    }
+    return 0;
+  }
 }

@@ -130,6 +130,11 @@
     ><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></button>
 </span>
 
+<span th:fragment="stepMeter(step, steps)" class="step-meter" role="img" data-testid="step-meter"
+      th:attr="aria-label=#{stepMeter.label(${step}, ${steps})},title=#{stepMeter.label(${step}, ${steps})}"
+    ><span th:each="index : ${#numbers.sequence(1, steps)}" class="step-meter__step"
+           th:classappend="${index <= step} ? 'is-reached'"></span></span>
+
 <p th:fragment="reorderLive" class="visually-hidden" aria-live="polite" data-reorder-live data-testid="reorder-live"
    th:attr="data-reorder-announce=#{reorder.announce('{name}', '{from}', '{to}', '{total}')}"></p>
 

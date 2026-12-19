@@ -10,7 +10,7 @@
 <th:block th:fragment="pageContent">
 <main data-testid="reputation-unit-page">
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.section.personal', titleText=#{reputation.page.title},
-        count=${#lists.size(unitReputation.rows())}, countId='reputation-unit-count', countFor='reputation-unit-results')}"></th:block>
+        count=${#lists.size(unitReputation.groups())}, countId='reputation-unit-count', countFor='reputation-unit-results')}"></th:block>
 
     <nav th:replace="~{reputation/fragments/reputation-tabs :: tabs(unitTab=true)}"></nav>
 

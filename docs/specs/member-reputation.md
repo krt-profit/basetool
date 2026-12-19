@@ -1,5 +1,5 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-14.
-> **Owner area:** REP · **Related ADRs:** [ADR-0455](../adr/0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md), [ADR-0452](../adr/0452-the-p4k-import-keeps-the-reputation-records-and-reads-the-contracts-in-part.md), [ADR-0024](../adr/0024-opt-in-global-blueprint-sharing.md) (Amendment 1)
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-19.
+> **Owner area:** REP · **Related ADRs:** [ADR-0455](../adr/0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md), [ADR-0452](../adr/0452-the-p4k-import-keeps-the-reputation-records-and-reads-the-contracts-in-part.md), [ADR-0024](../adr/0024-opt-in-global-blueprint-sharing.md) (Amendment 1), [ADR-0463](../adr/0463-a-list-of-named-groups-with-their-own-fields-renders-as-group-bands.md)
 > **Status:** The ladders, the member's and the admin's standings, the audit area, the privacy
 > and monitoring companions, the page „Mein Ruf“ with the admin's member tab and the tab
 > „Org-Einheit“ with the Kartell-wide sharing are implemented (REQ-REP-001…008); a patch
@@ -121,16 +121,20 @@ names; the target is the member. The admin viewer offers the tab „Ruf“ with 
 ### REQ-REP-006 — The page „Mein Ruf“ and the admin's member tab „Ruf“
 
 The page „Mein Ruf“ (`/reputation`, in the personal menu „Persönlich“) is the first tab of the
-page „Ruf“, beside „Org-Einheit“ (REQ-REP-007). It lists one row per scope of
-every faction REQ-REP-001 lists, in that order: the faction and the scope by their shown names
-(REQ-P4K-023), a standing picker with the scope's ladder and „Nicht erfasst“, and the time of the
-last update. The admin's member tab „Ruf“ (`/admin/members/{id}/reputation`) shows the same list
+page „Ruf“, beside „Org-Einheit“ (REQ-REP-007). It lists every faction REQ-REP-001 lists, in that
+order, as one group band (ADR-0463): the faction's shown name (REQ-P4K-023) and its progress
+„x / y erfasst“ in the head, and one field per scope beside it. A field carries the scope's shown
+name, the date of the last update (the time stamp in its title), a standing picker with the
+scope's ladder and „Nicht erfasst“, and, for a recorded standing, a step meter „Stufe x von y“ on
+that ladder. The admin's member tab „Ruf“ (`/admin/members/{id}/reputation`) shows the same list
 for the member in the path.
 
 - Picking a standing stores it at once and „Nicht erfasst“ clears it (REQ-REP-002, REQ-REP-003).
-  The write echoes the row's version; a `409` shows a notice and the list is read again.
+  The write echoes the field's version; a `409` shows a notice and the list is read again.
 - A search over the faction and scope names and the segment „Alle · Erfasst · Offen“ narrow the
-  list in place (REQ-FE-001). The segment counts follow the search, not the segment.
+  list in place (REQ-FE-001). The segment counts follow the search, not the segment; a faction's
+  progress counts all its scopes, whatever the search and the segment show. The page head counts
+  the factions shown.
 - **Live update:** after every write the list re-renders in place and the page broadcasts
   `standings` into the member's room `reputation:{userId}` (`LiveSyncTopicClass.REPUTATION_OWN`,
   which the member or an admin may join). The member's other pages and an admin's member tab follow
@@ -140,9 +144,10 @@ for the member in the path.
 
 **Acceptance**
 
-- [x] One row per scope, with the stored standing selected and its update time; the search and the
-  segment narrow the list and its fragment; the empty and error states render
-  (`ReputationPageControllerMvcTest`, `ReputationListTest`).
+- [x] One band per faction with its progress over all its scopes, one field per scope with the
+  stored standing selected, its update time and its step meter; the search and the segment narrow
+  the list and its fragment; the empty and error states render (`ReputationPageControllerMvcTest`,
+  `ReputationListTest`).
 - [x] The relays pass a set and a clear with the version to the caller's or the member's endpoints
   and relay a `409` (`ReputationPageControllerMvcTest`, `AdminMemberReputationControllerMvcTest`).
 - [x] The tab renders under the member's name and tabs and refuses a member
@@ -161,11 +166,13 @@ Org-Einheiten“. A member who shares their standings is listed beyond that reac
 (REQ-REP-008), so a caller without an org unit sees the ladders with the sharers only. A stored
 standing the ladder no longer lists and a holder without an account are left out.
 
-The tab „Org-Einheit“ (`/reputation/unit`, labelled with the chosen unit's shorthand) lists one row
-per standing somebody in reach holds: the faction and the scope, the standing, the count and the
-first four holders as chips. „+ n weitere“ opens a row with the others and „Weniger anzeigen“
-folds it again, as the blueprint overview does (REQ-INV-012). Within a scope the highest standing
-comes first.
+The tab „Org-Einheit“ (`/reputation/unit`, labelled with the chosen unit's shorthand) lists one
+group band per faction with a held standing (ADR-0463), in it one block per scope with a held
+standing, and in that one line per standing somebody in reach holds: the standing, the count, a
+step meter „Stufe x von y“ on the scope's ladder and the first four holders as chips. „+ n weitere“
+opens a line with the others and „Weniger anzeigen“ folds it again, as the blueprint overview does
+(REQ-INV-012). Within a scope the highest standing comes first. The page head counts the factions
+shown.
 
 - The search over the faction, scope, standing and holder names, and the filters „Fraktion“,
   „Bereich“ and „Mindeststufe“ narrow the list in place (REQ-FE-001), shown as filter chips. The
@@ -177,7 +184,7 @@ comes first.
   - an erased account;
   - a member who joins or leaves an org unit (REQ-ORG-033).
 
-  Every open tab reads its own reach again; a row opened with „+ n weitere“ stays open. An edit of
+  Every open tab reads its own reach again; a line opened with „+ n weitere“ stays open. An edit of
   a membership's flags or rank changes nobody's reach and broadcasts nothing.
 - An empty reach shows an empty state, a filter without matches offers its reset, and a failed read
   shows an error in place of the list.
@@ -195,8 +202,9 @@ comes first.
   (`ReputationUnitLiveSyncIntegrationTest`).
 - [x] A committed join or leave of an org unit sends the room one frame. A rolled-back join and an
   edit of a membership's flags send none (`ReputationUnitMembershipLiveSyncIntegrationTest`).
-- [x] The rows, counts, folded holders, the filters with the scope's ladder, the fragment and the
-  empty and error states render (`ReputationUnitPageControllerMvcTest`, `ReputationUnitListTest`).
+- [x] The bands by faction and scope, the lines with counts, step meters and folded holders, the
+  filters with the scope's ladder, the fragment and the empty and error states render
+  (`ReputationUnitPageControllerMvcTest`, `ReputationUnitListTest`).
 - [x] The tab's section keys match `REPUTATION_UNITS` (`LiveSyncSectionMapParityTest`); the empty
   state's reset puts the filters back on „Alle“ (`testListFilterJs`).
 
