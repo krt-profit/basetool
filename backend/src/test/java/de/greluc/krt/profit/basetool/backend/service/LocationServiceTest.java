@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.LocationService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObject;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceRows;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposals;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapVisibility;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
@@ -70,6 +71,7 @@ class LocationServiceTest {
   @Mock private StarmapVisibility starmapVisibility;
 
   @Mock private StarmapPlaceRows starmapPlaceRows;
+  @Mock private StarmapStorageProposals storageProposals;
   @Mock private CatalogueAdminLiveSync adminLiveSync;
 
   private LocationService locationService;
@@ -85,6 +87,7 @@ class LocationServiceTest {
             starmapObjectRepository,
             starmapVisibility,
             starmapPlaceRows,
+            storageProposals,
             adminLiveSync);
   }
 
@@ -113,6 +116,38 @@ class LocationServiceTest {
     assertEquals("Port Olisar", savedLocation.getName());
     verify(locationRepository, times(1)).save(inputLocation);
     verify(adminLiveSync).starmapChanged();
+  }
+
+  @Test
+  void createLocation_OnAHiddenObjectWithAnOpenProposal_ShouldSave() {
+    StarmapObject node = hiddenNode();
+    Location inputLocation = new Location();
+    inputLocation.setName("Onyx Depot");
+    inputLocation.setStarmapObjectId(node.getId());
+
+    when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
+    when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
+    when(storageProposals.isOpen(node)).thenReturn(true);
+    when(locationRepository.save(any(Location.class)))
+        .thenAnswer(invocation -> invocation.getArgument(0));
+
+    assertEquals("Onyx Depot", locationService.createLocation(inputLocation).getName());
+    verify(locationRepository).save(inputLocation);
+  }
+
+  @Test
+  void createLocation_OnAHiddenObjectWithoutAProposal_ShouldBeRefused() {
+    StarmapObject node = hiddenNode();
+    Location inputLocation = new Location();
+    inputLocation.setName("Hidden Depot");
+    inputLocation.setStarmapObjectId(node.getId());
+
+    when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
+    when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
+    when(storageProposals.isOpen(node)).thenReturn(false);
+
+    assertThrows(BadRequestException.class, () -> locationService.createLocation(inputLocation));
+    verify(locationRepository, never()).save(any(Location.class));
   }
 
   @Test
@@ -261,5 +296,21 @@ class LocationServiceTest {
     Location result = locationService.updateLocation(id, dto);
 
     assertTrue(result.getHomeLocation(), "updateLocation must copy the homeLocation flag from DTO");
+  }
+
+  /**
+   * Builds an object the game hides in the starmap of a live system, so it is not visible.
+   *
+   * @return the object
+   */
+  private static StarmapObject hiddenNode() {
+    StarmapObject node = new StarmapObject();
+    node.setId(UUID.randomUUID());
+    node.setHideInStarmap(true);
+    node.setStarSystem("stanton");
+    node.setPositionX(1.0);
+    node.setPositionY(2.0);
+    node.setPositionZ(3.0);
+    return node;
   }
 }

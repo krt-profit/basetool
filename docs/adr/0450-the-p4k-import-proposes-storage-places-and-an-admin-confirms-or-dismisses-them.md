@@ -1,6 +1,7 @@
 # ADR-0450 — The P4K import proposes storage places, and an admin confirms or dismisses them
 
-- **Status:** Accepted — Amendment 1 puts a place whose player storage is gone up for review
+- **Status:** Accepted — Amendment 1 puts a place whose player storage is gone up for review;
+  Amendment 2 proposes storage the game hides in the starmap and drops storage inside storage
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc), by merging the change that brings it
 - **Related:** [ADR-0345](0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) (the
@@ -73,3 +74,30 @@ redirect, or one whose registration is hidden from players or holds impounded go
 
 The queue gains at most one case per object; against the LIVE catalogue of this decision that is
 INS Jericho, whose storage the game hides from players, if a place sits on it.
+
+## Amendment 2 (2026-12-19) — hidden storage is proposed, nested storage is not
+
+Against LIVE 4.10.201 the visibility rule kept 544 registrations that players see out of the
+proposals. 213 of them have a position in a live star system and are only flagged
+`hideInStarmap`: 120 Onyx facilities on the moons of Stanton, 40 placed copies of the QV Extraction
+Station in Nyx, and 53 clinics, hospitals, contested zones and the Vision Center, each inside a
+rest stop, station or city that has player storage of its own and is a storage place already. The
+VerseKit bot books goods at the Onyx facilities, and those posts find no storage place.
+
+1. **Hidden in the starmap is no reason to withhold a proposal.** An object the game hides in the
+   starmap is proposed under the same conditions as a visible one when it has a position in a live
+   star system, is not retired and carries no admin override. An admin's hidden override still
+   withholds it. The row says „in der Sternenkarte versteckt".
+2. **Storage inside storage is never proposed.** An object below another object with a
+   registration of its own, at any depth, is not proposed, visible or hidden; its storage belongs
+   to the enclosing place. The rule reads only the game's data, and against this catalogue it
+   removes none of the visible proposals.
+3. **Confirming keeps the object hidden.** A storage place may sit on a hidden object only while
+   the object carries an open proposal (REQ-P4K-036); confirming sets no visibility override, so
+   the starmap keeps showing what the game shows, and a later patch that places or unhides the
+   object needs no admin step.
+
+Against the catalogue of this decision the list grows by 160 proposals. The 40 QV Extraction
+copies share one game name, so an admin names each one or dismisses it. The alternative, an admin
+override to visible on each object, would have needed 160 audited writes before the first
+confirmation and would outlive the patch that set the flag.

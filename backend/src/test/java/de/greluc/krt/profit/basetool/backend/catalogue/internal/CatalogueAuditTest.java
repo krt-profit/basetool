@@ -296,6 +296,7 @@ class CatalogueAuditTest {
             mock(StarmapObjectRepository.class),
             mock(StarmapVisibility.class),
             mock(StarmapPlaceRows.class),
+            mock(StarmapStorageProposals.class),
             mock(CatalogueAdminLiveSync.class));
     Location location = new Location();
     location.setId(ID);
@@ -326,6 +327,7 @@ class CatalogueAuditTest {
             mock(StarmapObjectRepository.class),
             mock(StarmapVisibility.class),
             mock(StarmapPlaceRows.class),
+            mock(StarmapStorageProposals.class),
             mock(CatalogueAdminLiveSync.class));
     Location location = new Location();
     location.setId(ID);
