@@ -858,7 +858,7 @@ The coverage list holds the **Patchwechsel** area
   ([REQ-PATCH-046](patch-change.md#req-patch-046--preview-audit-and-live-update-of-the-currency-wipe)),
   and the wipe's areas
   ([REQ-PATCH-017](patch-change.md#req-patch-017--one-summary-event-per-affected-area)) these:
-  - **Lager** — `INVENTORY_WIPED_BY_PATCH` (details `rows`, `members`, `jobOrders`, `patchChange`
+  - **Lager** — `INVENTORY_WIPED_BY_PATCH` (details `rows`, `members`, `jobOrders`, `missions`, `patchChange`
     and the rows per wipe group, `WIPE_EXCEPTIONS` for the rows a wiping exception selects);
   - **Hangar** — `HANGAR_SHIPS_WIPED_BY_PATCH` (`ships`, `owners`, `detachedUnits`, `patchChange`);
   - **Bedarf & Spenden** — `DONATIONS_WITHDRAWN_BY_PATCH` (`withdrawn`, `patchChange`);

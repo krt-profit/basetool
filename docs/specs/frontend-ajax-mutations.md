@@ -1429,8 +1429,10 @@ the new set at once and the open hangar pages re-pull.
 A ship leaving its mission units makes the backend a writer into `mission:{id}` too: after the
 commit `MissionUnitShipRelease` publishes `crew` for every mission whose unit lost the ship — a
 deleted ship, an erased account, a type that became a concept ship (REQ-HANGAR-006) — so an open
-crew board drops the ship without a reload. No browser made that change, so no page sends it; the
-room's subscribe authorization stays the frontend's.
+crew board drops the ship without a reload. A patch change's stock wipe publishes inance for every
+mission whose earmarked Lager rows it removed (MissionEarmarkLossRefresh, REQ-PATCH-013), so the
+mission's stock list drops them. No browser made either change, so no page sends it; the room's
+subscribe authorization stays the frontend's.
 
 The two personal rooms carry a member's own pages, `/hangar` and „Meine Blueprints": the page
 names its room from the model (`hangarLiveSyncTopic`, `blueprintsLiveSyncTopic`), sends `changed` on

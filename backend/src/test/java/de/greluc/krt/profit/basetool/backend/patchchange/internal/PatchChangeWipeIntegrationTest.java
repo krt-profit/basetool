@@ -262,6 +262,45 @@ class PatchChangeWipeIntegrationTest {
   }
 
   @Test
+  void aWipedMissionEarmarkIsCountedAndRefreshesItsMission() {
+    UUID goldBefore = materialRow(member, gold, BEFORE, false);
+    UUID mission = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO mission (id, name, version) VALUES (?, ?, 0)", mission, "Op " + mission);
+    missions.add(mission);
+    jdbc.update(
+        "INSERT INTO inventory_item_mission_allocation"
+            + " (id, inventory_item_id, mission_id, amount, version, created_at, updated_at)"
+            + " VALUES (?, ?, ?, 4, 0, now(), now())",
+        UUID.randomUUID(),
+        goldBefore,
+        mission);
+    double missionFrames = frames("mission");
+
+    PatchChangeDto recorded =
+        trigger.trigger(
+            new TriggerPatchChangeRequest(
+                "0.1",
+                PatchKind.REBUILD,
+                LIVE_AT,
+                new PatchChangeOptions(
+                    Set.of(WipeGroup.MATERIALS_REFINED), Set.of(), false, false, false, false),
+                "0.1"));
+
+    assertThat(exists(WipedTable.INVENTORY_ITEM, goldBefore)).isFalse();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT details FROM audit_event WHERE event_type = 'INVENTORY_WIPED_BY_PATCH'"
+                    + " AND subject_id = ?",
+                String.class,
+                recorded.id()))
+        .contains(" missions=1 ");
+    assertThat(frames("mission"))
+        .as("the mission whose earmark went refreshes its stock after the commit")
+        .isGreaterThan(missionFrames);
+  }
+
+  @Test
   void aRebuildWipesItsGroupsAndAWipingExceptionButKeepsTheRest() {
     UUID rationBefore = itemRow(member, ration, BEFORE, false);
     UUID rationAfter = itemRow(member, ration, AFTER, false);

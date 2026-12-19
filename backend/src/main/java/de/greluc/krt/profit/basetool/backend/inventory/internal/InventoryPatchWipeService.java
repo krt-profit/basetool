@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.inventory.api.MissionEarmarkLoss;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeObserver;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeReason;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockPatchWipe;
@@ -49,7 +50,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Wipes the stock a game patch wiped (REQ-PATCH-012): the rows are locked like every stock write's,
  * with the job orders' responsibility check excepted (REQ-PATCH-014, ADR-0382), and deleted by
- * their ids; earmarks cascade, and one summary event goes into the Lager's trail.
+ * their ids; earmarks cascade, one summary event goes into the Lager's trail, and the missions
+ * whose earmarks went refresh the stock they show.
  */
 @Service
 @RequiredArgsConstructor
@@ -63,6 +65,7 @@ public class InventoryPatchWipeService implements StockPatchWipe {
   private final StockChangeObserver stockChangeObserver;
   private final AuditRecorder auditRecorder;
   private final LiveSyncPublisher liveSyncPublisher;
+  private final MissionEarmarkLoss missionEarmarks;
 
   @Override
   @Transactional(readOnly = true)
@@ -105,6 +108,8 @@ public class InventoryPatchWipeService implements StockPatchWipe {
       orderWrites.assertRows(ids);
       Set<UUID> orders =
           new HashSet<>(InventoryOrderWrites.readBatches(ids, rows::findAllocatedOrderIds));
+      Set<UUID> missions =
+          new HashSet<>(InventoryOrderWrites.readBatches(ids, rows::findEarmarkedMissionIds));
       int holders =
           new HashSet<>(InventoryOrderWrites.readBatches(ids, rows::findHolderIds)).size();
       stockChangeObserver.beforeDelete(ids, StockChangeReason.PATCH_WIPE);
@@ -113,6 +118,7 @@ public class InventoryPatchWipeService implements StockPatchWipe {
           AuditDetails.of("rows", removed)
               .with("members", holders)
               .with("jobOrders", orders.size())
+              .with("missions", missions.size())
               .with("patchChange", patchChangeId);
       rowsByShare.forEach((share, shareRows) -> details.with(share.countKey(), shareRows.size()));
       auditRecorder.record(
@@ -125,6 +131,7 @@ public class InventoryPatchWipeService implements StockPatchWipe {
         liveSyncPublisher.publishAfterCommit(
             LiveSyncTopic.global(LiveSyncTopicClass.INVENTORY_ALL), STOCK_SECTIONS);
       }
+      missionEarmarks.earmarksRemoved(missions);
       return new StockWipeResult(removed, holders, orders);
     });
   }

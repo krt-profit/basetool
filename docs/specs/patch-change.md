@@ -371,6 +371,9 @@ clean-up of pool stock; the patch wipe is a separate path for everyone.
 - **Job orders:** the earmarks on a wiped row go with it. For material promises the wipe is a
   genuine stock loss (ADR-0360): credited contribution stays, uncovered demand rises and no ended
   promise revives. The open order pages refresh through the stock write.
+- **Missions:** the mission earmarks on a wiped row go with it. The Lager's summary event counts the
+  missions they pointed at, and each such mission page refreshes the stock it shows after the
+  commit (room `mission:{id}`, section `finance`).
 - **Donation pledges** earmarked on a wiped row are withdrawn as their donor would withdraw them,
   with the usual notice. The earmark decides, not the row the pledge was made from: a merge carries
   a pledge's earmark to the row it keeps (REQ-INV-058), so a pledge goes when that row is wiped and
@@ -386,16 +389,20 @@ clean-up of pool stock; the patch wipe is a separate path for everyone.
 
 - [x] A wiped row's earmark, active offer and pledge go: the earmark and the offer are deleted, the
   pledge is withdrawn with the patch change as its reason; the job order stays.
+- [x] A wiped row's mission earmark is counted in the Lager's summary event, and its mission page
+  refreshes after the commit.
 - [x] A pledge whose earmark a merge carried onto a wiped row is withdrawn; one whose earmark lies
   on a row the live time keeps stays pledged, whatever row it was pledged from.
 - [x] „Meine Spenden" and „Eingehende Spenden" name the patch change beneath a wiped pledge's
   status, and only there.
 
 **Enforced by:** `PatchChangeWipeIntegrationTest`, `SupplyPatchWipeServiceTest`,
-`SupplyMapperTest`, `SupplyWithdrawalReasonRenderTest` · **Code:** `StockWipeEffect`,
+`SupplyMapperTest`, `SupplyWithdrawalReasonRenderTest`, `LiveSyncTopicRegistryParityTest` ·
+**Code:** `StockWipeEffect`,
 `materialexchange.api.MaterialExchangePatchWipe`, `supply.api.SupplyPatchWipe`,
 `inventory.api.StockReads#donationsEarmarkedOn`,
-`supply.api.SupplyPatchLabels`, `joborder.api.JobOrderPatchWipe`, `PatchChangeLabelDirectory`
+`supply.api.SupplyPatchLabels`, `joborder.api.JobOrderPatchWipe`, `PatchChangeLabelDirectory`,
+`inventory.api.MissionEarmarkLoss`, `MissionEarmarkLossRefresh`, `LiveSyncTopicClass.MISSION`
 
 ### REQ-PATCH-014 — The wipe is excepted from the invalid-responsibility gate
 
