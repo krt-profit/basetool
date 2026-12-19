@@ -35,7 +35,7 @@ import org.springframework.data.domain.Pageable;
  * (compressed) payload, under an APPLY job row.
  *
  * <p>The tests apply one fixture Build several times on purpose, so {@link #apply(byte[], boolean)}
- * and {@link #apply(byte[], boolean, boolean)} carry the re-apply override of REQ-P4K-106; a run
+ * and {@link #apply(byte[], boolean, boolean)} carry the re-apply override of REQ-P4K-107; a run
  * without it goes through {@link #apply(byte[], P4kApplyChoices)}.
  *
  * @param service the import service

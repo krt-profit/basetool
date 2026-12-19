@@ -44,7 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Pins that {@link P4kImportJobMapper} maps an unreadable stored result to no result and logs it by
  * class and property path, never with the stored content (REQ-OBS-004), and compares a finished
- * preview's Build with the newest applied run (REQ-P4K-106).
+ * preview's Build with the newest applied run (REQ-P4K-107).
  */
 class P4kImportJobMapperTest {
 

@@ -23,7 +23,7 @@ import java.util.Locale;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Why the P4K import refused a catalogue (REQ-P4K-001, REQ-P4K-002, REQ-P4K-004, REQ-P4K-106); the
+ * Why the P4K import refused a catalogue (REQ-P4K-001, REQ-P4K-002, REQ-P4K-004, REQ-P4K-107); the
  * lower-case name is the {@code reason} tag of {@code basetool_p4k_import_rejected_total}.
  */
 public enum P4kRejectionReason {

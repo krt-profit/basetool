@@ -36,13 +36,13 @@ import org.jetbrains.annotations.Nullable;
  *     created
  * @param overrideMassGuard for an APPLY run, whether the admin overrode the sweep's mass guard
  * @param overrideAppliedBuild for an APPLY run, whether the admin applied the newest applied run's
- *     Build again (REQ-P4K-106)
+ *     Build again (REQ-P4K-107)
  * @param sourceFilename original upload filename, or {@code null}
  * @param fileSizeBytes size of the uploaded catalog in bytes, or {@code null}
  * @param previewJobId for an APPLY run, the preview it was launched from, else {@code null}
  * @param result the per-type result once {@code SUCCEEDED}, else {@code null}
  * @param buildCheck for a {@code SUCCEEDED} preview whose result names its Build, where that Build
- *     stands against the newest applied run (REQ-P4K-106); else {@code null}
+ *     stands against the newest applied run (REQ-P4K-107); else {@code null}
  * @param errorMessage the failure reason once {@code FAILED}, else {@code null}
  * @param createdAt when the run was enqueued
  * @param startedAt when the worker began, or {@code null}
@@ -67,7 +67,7 @@ public record P4kImportJobDto(
 
   /**
    * Where a finished preview's Build stands against the newest applied run, the one with the
-   * highest change number (REQ-P4K-106).
+   * highest change number (REQ-P4K-107).
    *
    * @param standing whether the preview's Build is newer than, the same as or older than that run's
    * @param appliedChangeNumber that run's change number, or {@code null} before the first run

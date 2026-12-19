@@ -38,7 +38,7 @@ import tools.jackson.databind.ObjectMapper;
  * MapStruct mapper on purpose: the job's {@code result_json} column is stored as plain JSON text
  * and must be <em>deserialized</em> back into a {@link P4kImportResultDto}, which MapStruct cannot
  * do, so the {@link ObjectMapper} is wired in by constructor and used in {@link #parseResult}. A
- * finished preview also gets its Build compared with the newest applied run (REQ-P4K-106), read
+ * finished preview also gets its Build compared with the newest applied run (REQ-P4K-107), read
  * once per mapping call.
  */
 @Component
@@ -117,7 +117,7 @@ public class P4kImportJobMapper {
   }
 
   /**
-   * Compares a finished preview's Build with the newest applied run (REQ-P4K-106).
+   * Compares a finished preview's Build with the newest applied run (REQ-P4K-107).
    *
    * @param result the preview's result, or {@code null} when it could not be read
    * @param newest the newest applied run, or {@code null} before the first run

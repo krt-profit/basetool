@@ -437,7 +437,7 @@ pledge facts built from them (REQ-P4K-087) have no origin to keep.
 
 APPLY refuses a catalogue whose `source.build.changeNumber`, compared as a number, is lower than
 that of the last applied run, with reason `older_build` (counted like the gate's refusals).
-Applying the same Build again needs the admin's override (REQ-P4K-106); the import stays idempotent.
+Applying the same Build again needs the admin's override (REQ-P4K-107); the import stays idempotent.
 Only LIVE runs exist, so the
 comparison is always within one Channel, where the contract guarantees the number is monotonic.
 
@@ -459,7 +459,7 @@ when that elapses the job fails with a message and writes nothing. A PREVIEW tak
 **Enforced by:** `P4kImportServiceBuildOrderTest`, `P4kImportJobRunnerTest`,
 `P4kManufacturerFamilyImportTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #2885
 
-### REQ-P4K-106 — the admin page flags an applied or older Build, and the same Build applies again only on an override
+### REQ-P4K-107 — the admin page flags an applied or older Build, and the same Build applies again only on an override
 
 The admin page shows the Build of every job whose result names one, and compares the Build of each
 finished PREVIEW with the newest applied run, the one with the highest change number (of equal ones
@@ -478,7 +478,7 @@ the last applied):
   disabled until it is ticked. For `OLDER` a danger notice says the APPLY is refused (REQ-P4K-004),
   and the confirm button stays disabled.
 - **Block.** An APPLY of the newest applied run's Build runs only with the parameter
-  `overrideAppliedBuild`, stored on the job (`override_applied_build`, V523). Without it the APPLY is
+  `overrideAppliedBuild`, stored on the job (`override_applied_build`, V524). Without it the APPLY is
   refused under the `SyncCoordinator` lock before it writes, the job fails with a message, and
   `basetool_p4k_import_rejected_total` counts reason `same_build`. A PREVIEW of that Build is not
   refused.
@@ -503,7 +503,7 @@ the last applied):
 `CatalogueBackendClientTest`, `AdminP4kImportPagePatternRenderTest`,
 `AdminP4kImportPageControllerMvcTest` · **Code:** `P4kBuildOrder`, `P4kBuildStanding`,
 `P4kApplyChoices`, `P4kImportJobMapper`, `AdminP4kImportController`, `AdminP4kImportPageController`,
-`p4k-import.js`, V523 · **ADR:**
+`p4k-import.js`, V524 · **ADR:**
 [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md)
 Amendment 1
 

@@ -26,7 +26,7 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.model;
  * @param createItemsAndShips whether the run creates playable items and ships that match no row
  * @param overrideMassGuard whether a kind is swept even above the mass guard (REQ-P4K-012)
  * @param overrideAppliedBuild whether the run applies the newest applied run's Build again
- *     (REQ-P4K-106)
+ *     (REQ-P4K-107)
  */
 public record P4kApplyChoices(
     boolean createItemsAndShips, boolean overrideMassGuard, boolean overrideAppliedBuild) {}

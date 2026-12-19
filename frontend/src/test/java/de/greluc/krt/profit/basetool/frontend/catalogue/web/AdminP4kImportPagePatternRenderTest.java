@@ -41,7 +41,7 @@ import org.springframework.web.context.WebApplicationContext;
  * "Stammdaten" eyebrow, the upload and the job list as cards, the stacked job table whose rows the
  * page script fills, the empty-state hook the script toggles, the APPLY dialog with its checkbox,
  * Build line and Build-check notice, and the Build line of the version-2 import (REQ-P4K-005,
- * REQ-P4K-009, REQ-P4K-106).
+ * REQ-P4K-009, REQ-P4K-107).
  */
 @SpringBootTest
 class AdminP4kImportPagePatternRenderTest {

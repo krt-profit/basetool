@@ -45,7 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * An APPLY never rolls the catalogue back to an older Build (REQ-P4K-004), and applies the newest
- * applied run's Build again only on the admin's override, audited (REQ-P4K-106).
+ * applied run's Build again only on the admin's override, audited (REQ-P4K-107).
  */
 @SpringBootTest
 @Transactional

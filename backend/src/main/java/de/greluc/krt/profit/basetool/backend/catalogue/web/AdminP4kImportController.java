@@ -165,7 +165,7 @@ public class AdminP4kImportController {
    *     it than the mass guard allows (REQ-P4K-012); {@code false} (default) skips that kind's
    *     sweep
    * @param overrideAppliedBuild {@code true} to apply the newest applied run's Build again
-   *     (REQ-P4K-106); {@code false} (default) lets the APPLY job fail on that Build
+   *     (REQ-P4K-107); {@code false} (default) lets the APPLY job fail on that Build
    * @param adminUserId the authenticated administrator (for the audit {@code created_by})
    * @param authentication the administrator's authentication, which the background run acts under
    * @return {@code 202 Accepted} with the enqueued apply job

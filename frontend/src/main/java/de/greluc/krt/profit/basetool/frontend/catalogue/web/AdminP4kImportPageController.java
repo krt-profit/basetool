@@ -143,7 +143,7 @@ public class AdminP4kImportPageController {
    * @param createItemsAndShips whether the run creates playable items and ships that match no row
    * @param overrideMassGuard whether a kind is swept even above the mass guard (REQ-P4K-012)
    * @param overrideAppliedBuild whether the run applies the newest applied run's Build again; the
-   *     backend refuses that Build without it (REQ-P4K-106)
+   *     backend refuses that Build without it (REQ-P4K-107)
    * @return {@code 202 Accepted} with the enqueued apply job
    */
   @PostMapping("/jobs/{id}/apply")

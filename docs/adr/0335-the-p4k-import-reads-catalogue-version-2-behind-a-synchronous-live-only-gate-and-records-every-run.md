@@ -101,7 +101,7 @@ the one in force. Decision 7 allowed that silently.
   from a silent re-apply; a box the admin must tick makes the second APPLY a decision of its own,
   like the mass-guard override.
 
-The requirement is REQ-P4K-106; REQ-P4K-004 keeps the refusal of an older Build.
+The requirement is REQ-P4K-107; REQ-P4K-004 keeps the refusal of an older Build.
 
 ## Consequences
 

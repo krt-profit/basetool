@@ -146,7 +146,7 @@ public class P4kImportService {
 
   /**
    * Applies an import in one transaction: refuses an older Build and, without the admin's override,
-   * the newest applied run's Build (REQ-P4K-106), brings the scmdb corrections in line with the
+   * the newest applied run's Build (REQ-P4K-107), brings the scmdb corrections in line with the
    * list in force (REQ-P4K-098) and applies the live corrections (REQ-P4K-092), records the run,
    * reconciles every kind, stamps the matched rows with the run, sweeps the complete kinds, moves
    * the personal blueprints onto the produced-item GUIDs (REQ-P4K-029) and stores the change
@@ -471,7 +471,7 @@ public class P4kImportService {
 
   /**
    * Records the audit event of an APPLY that re-applied the newest applied run's Build on the
-   * admin's override (REQ-P4K-106).
+   * admin's override (REQ-P4K-107).
    *
    * @param run the run
    */

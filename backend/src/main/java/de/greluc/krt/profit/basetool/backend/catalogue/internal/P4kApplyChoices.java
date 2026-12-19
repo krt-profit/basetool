@@ -29,7 +29,7 @@ import org.jetbrains.annotations.NotNull;
  * @param overrideMassGuard whether a kind is swept even when the sweep would stamp more of it than
  *     the mass guard allows (REQ-P4K-012)
  * @param overrideAppliedBuild whether the Build of the newest applied run is applied again
- *     (REQ-P4K-106)
+ *     (REQ-P4K-107)
  */
 public record P4kApplyChoices(
     boolean createItemsAndShips, boolean overrideMassGuard, boolean overrideAppliedBuild) {

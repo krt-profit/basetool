@@ -389,7 +389,7 @@ function renderJobs(jobs) {
 /**
  * The Build cell of a job row: the version and change number its result names and, on a finished
  * preview whose Build is not newer than the newest applied run's, the chip that says so
- * (REQ-P4K-106).
+ * (REQ-P4K-107).
  *
  * @param {P4kJob} job the job
  * @returns {KrtHtml | null} the cell's markup, or null when the job's result names no Build
@@ -891,7 +891,7 @@ function renderApplyBuild(build) {
 
 /**
  * Shows the dialog's notice when the preview's Build is the newest applied run's or older, and
- * offers the re-apply override for the first (REQ-P4K-106).
+ * offers the re-apply override for the first (REQ-P4K-107).
  *
  * @param {P4kBuildCheck | null} check the preview's Build check
  */

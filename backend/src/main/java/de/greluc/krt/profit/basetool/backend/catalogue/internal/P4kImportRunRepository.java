@@ -46,7 +46,7 @@ public interface P4kImportRunRepository extends JpaRepository<P4kImportRun, UUID
 
   /**
    * Returns the run with the highest change number, the one applied last among equals, which a
-   * finished preview's Build is compared with (REQ-P4K-106).
+   * finished preview's Build is compared with (REQ-P4K-107).
    *
    * @return the newest applied run, empty before the first run
    */

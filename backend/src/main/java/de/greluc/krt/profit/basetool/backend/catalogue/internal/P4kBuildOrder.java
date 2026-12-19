@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
 /**
  * Orders a catalogue's Build against the applied runs: a PREVIEW or an APPLY of an older Build is
  * refused (REQ-P4K-004), and an APPLY of the newest applied run's Build only on the admin's
- * override (REQ-P4K-106). Each refusal is logged and counted.
+ * override (REQ-P4K-107). Each refusal is logged and counted.
  */
 @Component
 @RequiredArgsConstructor
@@ -66,7 +66,7 @@ public class P4kBuildOrder {
 
   /**
    * Admits an APPLY: refuses an older Build (REQ-P4K-004) and the newest applied run's Build
-   * without the admin's override (REQ-P4K-106).
+   * without the admin's override (REQ-P4K-107).
    *
    * @param build the catalogue's Build, past the gate's head rules
    * @param overrideAppliedBuild whether the admin ticked "apply this Build again"
@@ -97,7 +97,7 @@ public class P4kBuildOrder {
 
   /**
    * Returns the run a finished preview's Build is compared with: the one with the highest change
-   * number, applied last among equals (REQ-P4K-106).
+   * number, applied last among equals (REQ-P4K-107).
    *
    * @return the newest applied run, empty before the first run
    */

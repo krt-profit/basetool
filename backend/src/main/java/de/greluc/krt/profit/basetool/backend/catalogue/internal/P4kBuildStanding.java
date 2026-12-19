@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Where a catalogue's Build stands against the highest change number an applied run carries
- * (REQ-P4K-004, REQ-P4K-106). Within the LIVE Channel the change number is monotonic, so a lower
+ * (REQ-P4K-004, REQ-P4K-107). Within the LIVE Channel the change number is monotonic, so a lower
  * number is an older Build.
  */
 public enum P4kBuildStanding {
@@ -32,7 +32,7 @@ public enum P4kBuildStanding {
   /** Newer than every applied run, or no run is applied yet. */
   NEWER,
 
-  /** The Build of the newest applied run; an APPLY needs the admin's override (REQ-P4K-106). */
+  /** The Build of the newest applied run; an APPLY needs the admin's override (REQ-P4K-107). */
   ALREADY_APPLIED,
 
   /** Older than the newest applied run; an APPLY is refused (REQ-P4K-004). */

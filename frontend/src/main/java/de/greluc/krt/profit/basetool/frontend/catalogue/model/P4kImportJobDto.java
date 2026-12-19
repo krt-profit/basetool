@@ -36,13 +36,13 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  *     created
  * @param overrideMassGuard for an APPLY run, whether the admin overrode the sweep's mass guard
  * @param overrideAppliedBuild for an APPLY run, whether the admin applied the newest applied run's
- *     Build again (REQ-P4K-106)
+ *     Build again (REQ-P4K-107)
  * @param sourceFilename original upload filename for display, or {@code null}
  * @param fileSizeBytes size of the uploaded catalog in bytes, or {@code null}
  * @param previewJobId for an APPLY run, the preview it was launched from, else {@code null}
  * @param result the per-type reconciliation result once {@code SUCCEEDED}, else {@code null}
  * @param buildCheck for a {@code SUCCEEDED} preview, where its Build stands against the newest
- *     applied run (REQ-P4K-106); else {@code null}
+ *     applied run (REQ-P4K-107); else {@code null}
  * @param errorMessage the failure reason once {@code FAILED}, else {@code null}
  * @param createdAt ISO-8601 instant the run was enqueued
  * @param startedAt ISO-8601 instant the worker began, or {@code null}
@@ -69,7 +69,7 @@ public record P4kImportJobDto(
 
   /**
    * Where a finished preview's Build stands against the newest applied run, the one with the
-   * highest change number (REQ-P4K-106).
+   * highest change number (REQ-P4K-107).
    *
    * @param standing {@code NEWER}, {@code ALREADY_APPLIED} or {@code OLDER}
    * @param appliedChangeNumber that run's change number, or {@code null} before the first run

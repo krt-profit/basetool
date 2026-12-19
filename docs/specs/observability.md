@@ -4854,7 +4854,7 @@ alerts never carry `source="P4K"`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, and every PREVIEW or APPLY the Build order refuses, with `reason` one of
   `channel`, `schema_version`, `build_missing`, `incomplete_export`, `older_build`, `same_build`
-  (an APPLY of the newest applied run's Build without the override, REQ-P4K-106) and `too_large`;
+  (an APPLY of the newest applied run's Build without the override, REQ-P4K-107) and `too_large`;
   every reason's series is registered at zero at start, so the first refusal is an increase.
 - **Alerts.** All `severity: warning`, in `monitoring/prometheus/alerts/business.yml`, each with a
   rule test in `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`: `P4kImportDue` above;

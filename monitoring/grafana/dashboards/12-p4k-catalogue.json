@@ -151,7 +151,7 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
-      "description": "basetool_p4k_import_rejected_total per reason: channel, schema_version, build_missing, incomplete_export, older_build, same_build, too_large. REQ-OBS-022, REQ-P4K-106.",
+      "description": "basetool_p4k_import_rejected_total per reason: channel, schema_version, build_missing, incomplete_export, older_build, same_build, too_large. REQ-OBS-022, REQ-P4K-107.",
       "id": 4,
       "title": "Refused uploads/hour per reason",
       "type": "timeseries",
