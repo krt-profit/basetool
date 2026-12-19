@@ -282,10 +282,16 @@
 
     .home-card-head {
         display: flex;
+        flex-wrap: nowrap;
         align-items: center;
         gap: var(--space-3);
-        padding: var(--space-4);
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
         border-bottom: var(--border-hairline);
+    }
+
+    .home-card-head::after {
+        left: var(--space-4);
     }
 
     .home-info .home-card-head {
@@ -299,6 +305,9 @@
 
     .home-card-title {
         margin: 0;
+    }
+
+    .dash-state .home-card-title {
         font-size: var(--fs-body);
     }
 
