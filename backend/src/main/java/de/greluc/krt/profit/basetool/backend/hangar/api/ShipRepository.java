@@ -210,6 +210,16 @@ public interface ShipRepository
   long countPatchWipeableOwners(@Param("cutoff") Instant cutoff);
 
   /**
+   * Lists the members who own a ship a patch wipe with the given live time removes, without locking
+   * a ship.
+   *
+   * @param cutoff the patch's live time
+   * @return the distinct owner ids
+   */
+  @Query("SELECT DISTINCT s.owner.id FROM Ship s WHERE " + PATCH_WIPEABLE)
+  List<UUID> findPatchWipeableOwnerIds(@Param("cutoff") Instant cutoff);
+
+  /**
    * Locks the ships a patch wipe with the given live time removes, in ascending id order.
    *
    * @param cutoff the patch's live time

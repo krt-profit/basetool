@@ -163,14 +163,20 @@ touched (`patch_change_effect_count`).
 Every effect is a bean of the `patchchange` module that drives one other module through that
 module's api package (ADR-0380); the trigger and the preview run all of them.
 
+Because the trigger and the preview run every effect for every org unit, the web waits up to
+80 seconds for either instead of the ordinary call budget, inside the edge's 90-second proxy read
+timeout; a trigger the backend commits within that time is never reported to the admin as failed.
+
 **Acceptance**
 
 - [x] The record, the effects' writes and the audit events of a trigger commit together.
 - [x] An effect that refuses stops the rest; a wrong confirmation records nothing.
 - [x] The preview counts without writing.
+- [x] A preview and a trigger the backend answers after the ordinary call budget still succeed.
 
-**Enforced by:** `PatchChangeEffectsTest`, `PatchChangeTriggerIntegrationTest` · **Code:**
-`PatchChangeTrigger`, `PatchChangeEffects`, `PatchEffect`
+**Enforced by:** `PatchChangeEffectsTest`, `PatchChangeTriggerIntegrationTest`,
+`PatchChangeBackendClientTest` · **Code:** `PatchChangeTrigger`, `PatchChangeEffects`,
+`PatchEffect`, `PatchChangeBackendClient#EFFECTS_RESPONSE_BUDGET`
 
 ### REQ-PATCH-006 — The refinery effect ends the running orders started before the live time
 
@@ -356,7 +362,9 @@ clean-up of pool stock; the patch wipe is a separate path for everyone.
   genuine stock loss (ADR-0360): credited contribution stays, uncovered demand rises and no ended
   promise revives. The open order pages refresh through the stock write.
 - **Donation pledges** earmarked on a wiped row are withdrawn as their donor would withdraw them,
-  with the usual notice; the donation keeps the patch change as its reason
+  with the usual notice. The earmark decides, not the row the pledge was made from: a merge carries
+  a pledge's earmark to the row it keeps (REQ-INV-058), so a pledge goes when that row is wiped and
+  stays when it is not. The donation keeps the patch change as its reason
   (`supply_donation.withdrawn_by_patch_change`, V423), which only a withdrawn donation holds. The
   donation lists name the patch change by its current label beneath the status
   ([REQ-SUP-010](supply.md#req-sup-010--decline-and-withdraw)).
@@ -368,12 +376,15 @@ clean-up of pool stock; the patch wipe is a separate path for everyone.
 
 - [x] A wiped row's earmark, active offer and pledge go: the earmark and the offer are deleted, the
   pledge is withdrawn with the patch change as its reason; the job order stays.
+- [x] A pledge whose earmark a merge carried onto a wiped row is withdrawn; one whose earmark lies
+  on a row the live time keeps stays pledged, whatever row it was pledged from.
 - [x] „Meine Spenden" and „Eingehende Spenden" name the patch change beneath a wiped pledge's
   status, and only there.
 
-**Enforced by:** `PatchChangeWipeIntegrationTest`, `SupplyMapperTest`,
-`SupplyWithdrawalReasonRenderTest` · **Code:** `StockWipeEffect`,
+**Enforced by:** `PatchChangeWipeIntegrationTest`, `SupplyPatchWipeServiceTest`,
+`SupplyMapperTest`, `SupplyWithdrawalReasonRenderTest` · **Code:** `StockWipeEffect`,
 `materialexchange.api.MaterialExchangePatchWipe`, `supply.api.SupplyPatchWipe`,
+`inventory.api.StockReads#donationsEarmarkedOn`,
 `supply.api.SupplyPatchLabels`, `joborder.api.JobOrderPatchWipe`, `PatchChangeLabelDirectory`
 
 ### REQ-PATCH-014 — The wipe is excepted from the invalid-responsibility gate
@@ -399,15 +410,22 @@ When the in-game ships are selected, the trigger deletes every member's ship who
 counts as before). A pledged ship, a ship of unknown origin and a ship whose origin an import or a
 pledge id locked stay. Each ship goes through the ordinary deletion path (`HangarShipRemoval`), so
 `ShipLeavesMissionsObserver` releases a mission unit that carried it with its notice (cause
-`DELETED`); the exchange ship feed records the removal under the `patch` source.
+`DELETED`); the exchange ship feed records the removal under the `patch` source. Like every write
+that can change a member's loaners (REQ-HANGAR-036), the wipe takes the owners' loaner locks before
+it locks a ship and reconciles their loaners once the ships are gone (trigger `PATCH_CHANGE`): a
+loaner only a wiped ship granted ends with it, one another ship still grants stays. A ship that
+became wipeable after its owner's loaner lock was taken refuses the trigger, which rolls back whole.
 
 **Acceptance**
 
 - [x] Only unlocked in-game ships created before the live time go; their mission units let go of
   them.
+- [x] A loaner only a wiped ship granted ends in the trigger's transaction; one a pledged ship of
+  the member still grants stays.
 
-**Enforced by:** `PatchChangeWipeIntegrationTest`, `HangarServiceTest` · **Code:**
-`ShipWipeEffect`, `hangar.api.ShipPatchWipe`, `HangarPatchWipeService`, `HangarShipRemoval`
+**Enforced by:** `PatchChangeWipeIntegrationTest`, `HangarServiceTest`,
+`HangarPatchWipeServiceTest`, `LoanerReconcileIntegrationTest` · **Code:** `ShipWipeEffect`,
+`hangar.api.ShipPatchWipe`, `HangarPatchWipeService`, `HangarShipRemoval`, `LoanerHoldings`
 
 ### REQ-PATCH-016 — The preview counts each group and exception
 

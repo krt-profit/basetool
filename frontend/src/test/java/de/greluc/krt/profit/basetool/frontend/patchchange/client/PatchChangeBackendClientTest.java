@@ -45,6 +45,7 @@ import de.greluc.krt.profit.basetool.frontend.patchchange.model.PatchKind;
 import de.greluc.krt.profit.basetool.frontend.patchchange.model.RelocationResultDto;
 import de.greluc.krt.profit.basetool.frontend.patchchange.model.TriggerPatchChangeRequest;
 import de.greluc.krt.profit.basetool.frontend.patchchange.model.WipeGroup;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -89,6 +90,12 @@ class PatchChangeBackendClientTest {
           + "\"locationName\":\"Port Tressler\",\"rows\":12,\"pools\":[{\"orgUnitId\":\""
           + ORG_UNIT
           + "\",\"orgUnitName\":\"Staffel Profit\",\"rows\":4}],\"ships\":1}]}";
+
+  /** An ordinary call budget far below what a patch change's effects take. */
+  private static final Duration SHORT_CALL_BUDGET = Duration.ofMillis(200);
+
+  /** How long the stub backend takes for a preview or a trigger: past the ordinary budget. */
+  private static final Duration SLOW_ANSWER = Duration.ofMillis(800);
 
   private static final String RESULT_JSON =
       "{\"location\":" + LORVILLE_JSON + ",\"rows\":12,\"ships\":1}";
@@ -190,6 +197,32 @@ class PatchChangeBackendClientTest {
         "{\"label\":\"4.5\",\"kind\":\"REBUILD\",\"liveAt\":null,\"options\":"
             + OPTIONS_JSON
             + ",\"confirmation\":\"4.5\"}");
+  }
+
+  @Test
+  void aPreviewAndATriggerTheBackendAnswersAfterTheOrdinaryCallBudgetStillSucceed() {
+    try (BackendClientHarness slowBackend = BackendClientHarness.start(SHORT_CALL_BUDGET)) {
+      PatchChangeBackendClient slowClient =
+          new PatchChangeBackendClient(slowBackend.backendApiClient());
+      slowBackend.answerJsonAfter(
+          SLOW_ANSWER,
+          "{\"liveAt\":\"2026-11-14T20:00:00Z\","
+              + "\"counts\":[{\"kind\":\"STOCK_ROWS_WIPED\",\"value\":4200}]}");
+      slowBackend.answerJsonAfter(
+          SLOW_ANSWER, "{\"id\":\"" + ID + "\",\"version\":0,\"label\":\"5.0\"}");
+
+      PatchChangePreviewDto preview =
+          slowClient.preview(new PatchChangePreviewRequest(LIVE_AT, REBUILD));
+      PatchChangeDto triggered =
+          slowClient.trigger(
+              new TriggerPatchChangeRequest("5.0", PatchKind.REBUILD, LIVE_AT, REBUILD, "5.0"));
+
+      assertThat(preview).isNotNull();
+      assertThat(preview.counts())
+          .containsExactly(new PatchCountDto(PatchCount.STOCK_ROWS_WIPED, 4200L));
+      assertThat(triggered).isNotNull();
+      assertThat(triggered.label()).isEqualTo("5.0");
+    }
   }
 
   @Test

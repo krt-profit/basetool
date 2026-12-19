@@ -52,50 +52,51 @@ public interface SupplyDonationRepository
   Optional<SupplyDonation> findByIdForUpdate(@Param("id") UUID id);
 
   /**
-   * Counts the pledges earmarked on the given Lager rows.
+   * Counts the donations among the given ones that are still pledged.
    *
-   * @param inventoryItemIds the rows, a {@code uuid[]} literal ({@link UuidArrayLiteral})
+   * @param donationIds the donations, a {@code uuid[]} literal ({@link UuidArrayLiteral})
    * @return the number of pledged donations
    */
   @Query(
       value =
           "SELECT COUNT(*) FROM supply_donation WHERE status = 'PLEDGED'"
-              + " AND source_inventory_item_id = ANY(CAST(:ids AS UUID[]))",
+              + " AND id = ANY(CAST(:ids AS UUID[]))",
       nativeQuery = true)
-  long countPledgedOnRowArray(@Param("ids") String inventoryItemIds);
+  long countPledgedAmongArray(@Param("ids") String donationIds);
 
   /**
-   * Locks the pledges earmarked on the given Lager rows in ascending id order.
+   * Locks the donations among the given ones that are still pledged, in ascending id order.
    *
-   * @param inventoryItemIds the rows, a {@code uuid[]} literal ({@link UuidArrayLiteral})
+   * @param donationIds the donations, a {@code uuid[]} literal ({@link UuidArrayLiteral})
    * @return the ids of the locked pledges
    */
   @Query(
       value =
           "SELECT id FROM supply_donation WHERE status = 'PLEDGED'"
-              + " AND source_inventory_item_id = ANY(CAST(:ids AS UUID[])) ORDER BY id FOR UPDATE",
+              + " AND id = ANY(CAST(:ids AS UUID[])) ORDER BY id FOR UPDATE",
       nativeQuery = true)
-  List<UUID> lockPledgedOnRowArray(@Param("ids") String inventoryItemIds);
+  List<UUID> lockPledgedAmongArray(@Param("ids") String donationIds);
 
   /**
-   * Counts the pledges earmarked on the given Lager rows, binding the rows as one array parameter.
+   * Counts the donations among the given ones that are still pledged, binding them as one array
+   * parameter.
    *
-   * @param inventoryItemIds the rows
+   * @param donationIds the donations
    * @return the number of pledged donations
    */
-  default long countPledgedOnRows(@NotNull Collection<UUID> inventoryItemIds) {
-    return countPledgedOnRowArray(UuidArrayLiteral.of(inventoryItemIds));
+  default long countPledgedAmong(@NotNull Collection<UUID> donationIds) {
+    return countPledgedAmongArray(UuidArrayLiteral.of(donationIds));
   }
 
   /**
-   * Locks the pledges earmarked on the given Lager rows in ascending id order, binding the rows as
-   * one array parameter.
+   * Locks the donations among the given ones that are still pledged, in ascending id order, binding
+   * them as one array parameter.
    *
-   * @param inventoryItemIds the rows
+   * @param donationIds the donations
    * @return the ids of the locked pledges
    */
-  default List<UUID> lockPledgedOnRows(@NotNull Collection<UUID> inventoryItemIds) {
-    return lockPledgedOnRowArray(UuidArrayLiteral.of(inventoryItemIds));
+  default List<UUID> lockPledgedAmong(@NotNull Collection<UUID> donationIds) {
+    return lockPledgedAmongArray(UuidArrayLiteral.of(donationIds));
   }
 
   /**

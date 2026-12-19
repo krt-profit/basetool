@@ -65,6 +65,9 @@ enum LoanerTrigger {
   /** An administrator's merge of two accounts of one member (REQ-SEC-046). */
   ACCOUNT_MERGE,
 
+  /** A patch change that wiped the member's in-game ships (REQ-PATCH-015). */
+  PATCH_CHANGE,
+
   /** The daily repair run, which reconciles every member as a safety net. */
   REPAIR;
 
@@ -88,10 +91,12 @@ enum LoanerTrigger {
   /**
    * Whether a reconcile of this trigger sends {@code HANGAR_POSSIBLE_FORMER_LOANERS} to a member
    * who newly holds a loaner of a type they own import-locked ships of (REQ-HANGAR-043). The import
-   * lists them in its own result dialog instead (REQ-HANGAR-015), the erasure adds none, and the
-   * daily repair run changes nothing a member sees beyond the repaired loaners.
+   * lists them in its own result dialog instead (REQ-HANGAR-015), the erasure and the patch wipe,
+   * which only remove ships, add none, and the daily repair run changes nothing a member sees
+   * beyond the repaired loaners.
    *
-   * @return {@code false} for {@link #IMPORT}, {@link #ERASURE} and {@link #REPAIR}
+   * @return {@code false} for {@link #IMPORT}, {@link #ERASURE}, {@link #PATCH_CHANGE} and {@link
+   *     #REPAIR}
    */
   boolean hintsFormerLoaners() {
     return switch (this) {
@@ -105,7 +110,7 @@ enum LoanerTrigger {
           SHIP_TYPE_MERGE,
           ACCOUNT_MERGE ->
           true;
-      case IMPORT, ERASURE, REPAIR -> false;
+      case IMPORT, ERASURE, PATCH_CHANGE, REPAIR -> false;
     };
   }
 

@@ -352,8 +352,9 @@ web, naming its client (REQ-AUDIT-005):
   (`HANGAR_HOME_LOCATION_SET`, subject the location) and a reconcile that changed a member's
   loaners (`HANGAR_LOANERS_RECONCILED`, REQ-HANGAR-036: target the member, no subject, details
   `trigger` — `SHIP_WRITE`, `IMPORT`, `EXCHANGE`, `CONCEPT_MARK`, `OVERRIDE`, `REVISION`,
-  `MAPPING`, `PAIR_OVERRIDE`, `SHIP_TYPE_MERGE`, `ACCOUNT_MERGE` or `REPAIR` (the daily repair
-  run) — and `added` / `removed` as ship-type ids and `detachedUnits`; the actor is whoever
+  `MAPPING`, `PAIR_OVERRIDE`, `SHIP_TYPE_MERGE`, `ACCOUNT_MERGE`, `PATCH_CHANGE` (a patch change's
+  wipe of in-game ships) or `REPAIR` (the daily repair run) — and `added` / `removed` as ship-type
+  ids and `detachedUnits`; the actor is whoever
   started the trigger, `system` for an automatically applied revision and for the repair run; a
   merge records the duplicate loaner it drops the same way, against the account whose row it was,
   REQ-HANGAR-041), a loaner type hidden or shown (`HANGAR_LOANER_VISIBILITY_CHANGED`,

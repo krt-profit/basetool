@@ -204,6 +204,19 @@ interface InventoryOrderAllocationQueries extends Repository<InventoryItem, UUID
   List<UUID> findDonationAllocationRowIds(@Param("donationId") UUID donationId);
 
   /**
+   * Reads the donations whose slices lie on the given rows.
+   *
+   * @param rowIds the rows, a PostgreSQL {@code uuid[]} literal
+   * @return the distinct donation ids in ascending order
+   */
+  @Query(
+      value =
+          "SELECT DISTINCT donation_id FROM inventory_item_donation_allocation"
+              + " WHERE inventory_item_id = ANY(CAST(:rowIds AS UUID[])) ORDER BY donation_id",
+      nativeQuery = true)
+  List<UUID> findDonationIdsOnRowArray(@Param("rowIds") String rowIds);
+
+  /**
    * Reads every requested item's current earmarked source facts in one deterministic batch.
    *
    * @param orderId the allocation target
