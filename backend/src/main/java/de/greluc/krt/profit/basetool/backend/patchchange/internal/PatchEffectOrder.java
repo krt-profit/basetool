@@ -1,0 +1,48 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.patchchange.internal;
+
+/**
+ * The order in which the patch-change effects run and lock (REQ-PATCH-065): stock lots and rows
+ * before loaner grants, member loaners and ships, as the backend's lock order puts them, then the
+ * refinery orders, the money, the reputation and the home-location phase.
+ */
+final class PatchEffectOrder {
+
+  /** The stock wipe: material scopes, stock rows, offers, pledges and job-order stock losses. */
+  static final int STOCK = 100;
+
+  /** The ship wipe: loaner grants, member loaners, ships and their mission units. */
+  static final int SHIPS = 200;
+
+  /** The refinery cancellation: the running refinery orders. */
+  static final int REFINERY = 300;
+
+  /** The currency wipe: aUEC orders, Bank requests, purchasing deals, accounts and holders. */
+  static final int CURRENCY = 400;
+
+  /** The reputation reset: the members' standings. */
+  static final int REPUTATION = 500;
+
+  /** The home-location prompt: the phase, which locks nothing. */
+  static final int HOME_LOCATION = 600;
+
+  private PatchEffectOrder() {}
+}

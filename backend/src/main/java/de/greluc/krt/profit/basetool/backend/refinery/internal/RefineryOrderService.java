@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantRepository;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.refinery.api.MissionParticipantRequiredException;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryExchangeRules;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderStatus;
@@ -87,6 +88,7 @@ public class RefineryOrderService {
   private final ApplicationEventPublisher eventPublisher;
 
   private final UserService userService;
+  private final ProfitHierarchyService profitHierarchy;
 
   /**
    * Persists a new refinery order owned by the given user, validating every referenced id and that
@@ -224,7 +226,8 @@ public class RefineryOrderService {
   /**
    * Row-locks a refinery order in the caller's transaction. A web write takes this lock before it
    * reads the order at all, so a writer that committed in the meantime is seen rather than reported
-   * as a stale managed instance (REQ-REFINERY-029).
+   * as a stale managed instance (REQ-REFINERY-029). It takes the Profit hierarchy's shared lock
+   * first, as a store's stock booking needs it (REQ-PATCH-065).
    *
    * @param orderId the order
    * @return the locked, managed order
@@ -233,6 +236,7 @@ public class RefineryOrderService {
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public RefineryOrder lockRefineryOrder(@NotNull UUID orderId) {
+    profitHierarchy.lockForOrderWrite();
     return RefineryOrders.requireLocked(refineryOrderRepository, orderId);
   }
 

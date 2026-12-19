@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -46,6 +47,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.purchasing.api.DealStatus;
@@ -83,6 +85,7 @@ import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.ArgumentMatchers;
 import org.mockito.Captor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.invocation.Invocation;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -126,6 +129,7 @@ class PurchasingDealServiceTest {
   @Mock private PurposeBoundRequests purposeBoundRequests;
   @Mock private AuthHelperService authHelperService;
   @Mock private AuditRecorder auditRecorder;
+  @Mock private ProfitHierarchyService profitHierarchy;
 
   @Mock(answer = Answers.RETURNS_DEEP_STUBS)
   private Root<PurchasingDeal> root;
@@ -161,7 +165,19 @@ class PurchasingDealServiceTest {
             purposeBoundRequests,
             authHelperService,
             auditRecorder,
-            meterRegistry);
+            meterRegistry,
+            profitHierarchy);
+  }
+
+  @Test
+  void lockingADealTakesTheProfitHierarchyBeforeTheDealsRow() {
+    UUID dealId = UUID.randomUUID();
+
+    assertThatThrownBy(() -> service.lock(dealId)).isInstanceOf(NotFoundException.class);
+
+    InOrder order = inOrder(profitHierarchy, dealRepository);
+    order.verify(profitHierarchy).lockForOrderWrite();
+    order.verify(dealRepository).findByIdForUpdate(dealId);
   }
 
   private static NeedRef need(

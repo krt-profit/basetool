@@ -527,3 +527,4 @@ either end.
 | [0458](0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md) | A loadout fit rule judges conservatively and trusts the factory occupant | Accepted |
 | [0459](0459-a-ships-container-sizes-are-derived-from-its-cargo-grids-in-any-orientation.md) | A ship's container sizes are derived from its cargo grids, in any orientation | Accepted |
 | [0460](0460-a-code-scanning-category-names-the-scanned-image-never-its-version.md) | A code-scanning category names the scanned image, never its version | Accepted |
+| [0461](0461-the-patch-change-trigger-holds-the-profit-hierarchy-exclusively.md) | The patch-change trigger holds the Profit hierarchy exclusively | Accepted |

@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -36,6 +37,7 @@ import org.springframework.stereotype.Component;
  * measured.
  */
 @Component
+@Order(PatchEffectOrder.CURRENCY)
 @RequiredArgsConstructor
 class CurrencyWipeEffect implements PatchEffect {
 

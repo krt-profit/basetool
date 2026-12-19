@@ -28,9 +28,12 @@ import java.util.List;
  *
  * @param groups one entry per wipe group, never {@code null} once constructed
  * @param exceptions one entry per exception, never {@code null} once constructed
+ * @param writtenAfterLiveTime the selected stock rows created before the live time and written
+ *     after it, which the wipe still removes (REQ-PATCH-003)
  */
 @DtoMirror
-public record WipePreviewDto(List<GroupCount> groups, List<ExceptionCount> exceptions) {
+public record WipePreviewDto(
+    List<GroupCount> groups, List<ExceptionCount> exceptions, long writtenAfterLiveTime) {
 
   /** Copies the lists, so a missing list reads as none. */
   public WipePreviewDto {

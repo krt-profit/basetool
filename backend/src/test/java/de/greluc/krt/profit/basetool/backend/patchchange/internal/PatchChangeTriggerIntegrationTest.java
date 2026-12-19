@@ -47,6 +47,7 @@ import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -82,6 +83,7 @@ class PatchChangeTriggerIntegrationTest {
   @Autowired private LocationRepository locationRepository;
   @Autowired private PlatformTransactionManager transactionManager;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private List<PatchEffect> effects;
 
   private UUID admin;
   private UUID owner;
@@ -115,6 +117,20 @@ class PatchChangeTriggerIntegrationTest {
     jdbc.update("DELETE FROM app_user WHERE id IN (?, ?)", owner, admin);
     TestPlaces.deleteLocation(jdbc, location);
     TestPlaces.deleteLocation(jdbc, home);
+  }
+
+  @Test
+  void theEffectsRunInTheBackendsLockOrder() {
+    List<Class<?>> order = effects.stream().<Class<?>>map(AopUtils::getTargetClass).toList();
+
+    assertThat(order)
+        .containsExactly(
+            StockWipeEffect.class,
+            ShipWipeEffect.class,
+            RefineryCancellationEffect.class,
+            CurrencyWipeEffect.class,
+            ReputationResetEffect.class,
+            HomeLocationPromptEffect.class);
   }
 
   @Test

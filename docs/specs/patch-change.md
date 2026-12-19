@@ -103,14 +103,24 @@ created or started before it (ADR-0381); what came later is a post-patch fact an
 time is **fixed** once the patch change is triggered, because its effects ran against it; only the
 label stays correctable (REQ-PATCH-008). The preview counts only what the live time selects.
 
+A row counts by its **creation time**, never by its last write: a stock row created before the live
+time and changed after it is still selected and wiped. The form leaves the live time empty until
+the admin enters one, so an untouched form means the trigger moment. While the selected stock rows
+include rows written after the live time, the preview counts them and the form warns beside the
+live time, so a backdated live time never removes post-patch changes unseen.
+
 **Acceptance**
 
 - [x] A live time after now is refused with `error.patch_change.live_at_future`, one not after the
   previous patch change's with `error.patch_change.live_at_not_after_previous`.
 - [x] A label correction leaves the live time unchanged.
+- [x] The preview counts the selected stock rows created before the live time and written after it;
+  the form shows them as a warning and leaves the live time empty when it opens.
 
-**Enforced by:** `PatchChangeRulesTest`, `PatchChangeTriggerIntegrationTest` · **Code:**
-`PatchChangeRules`, `PatchChange`
+**Enforced by:** `PatchChangeRulesTest`, `PatchChangeTriggerIntegrationTest`,
+`PatchChangeWipeIntegrationTest`, `AdminPatchChangeRelayControllerMvcTest` · **Code:**
+`PatchChangeRules`, `PatchChange`, `WipeSurvey`, `StockPatchWipe#countWrittenAfter`,
+`static/js/patchchange/patch-change-form.js`
 
 ### REQ-PATCH-004 — No mixing: a row a relocation still moves never merges
 
@@ -390,9 +400,10 @@ clean-up of pool stock; the patch wipe is a separate path for everyone.
 ### REQ-PATCH-014 — The wipe is excepted from the invalid-responsibility gate
 
 The stock wipe is a game fact, not an order write (ADR-0382): an earmarked job order with invalid
-responsibility (REQ-ORDERS-055) does not refuse it. The wipe still takes every lock an ordinary
-stock write takes, the shared hierarchy lock first, then the material scopes, the lots and the rows,
-and the orders must exist. Every other stock write keeps the ordinary check.
+responsibility (REQ-ORDERS-055) does not refuse it. The wipe runs under the trigger's exclusive
+hierarchy lock (REQ-PATCH-065) and takes the material scopes and the rows an ordinary stock write
+takes; the lots need no lock of their own under that hold. The orders must exist. Every other stock
+write keeps the ordinary check.
 
 **Acceptance**
 
@@ -435,7 +446,8 @@ The preview counts, from what the live time selects:
   wiped earmarks, offers ended and pledges withdrawn (each only while its option wipes);
 - per wipe group, selected or not, the rows (ships for the in-game ships) and the members who hold
   them, shown in the group table;
-- per exception, the rows of its entry, shown on its chip.
+- per exception, the rows of its entry, shown on its chip;
+- the selected stock rows written after the live time, shown as a warning (REQ-PATCH-003).
 
 One survey per transaction and plan serves the tiles and the breakdown, so they agree
 (`WipeSurvey`). There is no list of removed rows for members and no undo; the preview and the typed
@@ -1475,3 +1487,37 @@ order cannot deadlock. A write that does not consult the phase takes no history 
 `HangarRelocationGuardTest` · **Code:** `HomeLocationPhases#openForWrite`,
 `PatchChangeRepository#tryLockHistoryShared`, `RelocationLocks#writeCutoff`,
 `PatchChangeMergeCutoff#cutoffForWrite`, `InventoryRelocationGuard`, `HangarRelocationGuard`
+
+### REQ-PATCH-065 — The trigger holds every order write off
+
+The trigger takes the Profit hierarchy's lock (REQ-ORDERS-055) exclusively right after the
+history's and holds it until it commits or rolls back. Every order write, every order-linked stock
+write and every organisational change takes that lock before its own rows, so none runs beside the
+trigger: it waits until the trigger ends and then runs on the changed state.
+
+Under that hold the stock wipe plans its lots without their advisory locks, because no other
+transaction can hold one; its lock count grows with its material scopes and rows, not with the
+Lager's lots, and the rows it planned stay as they were until it locks them.
+
+Every write that locks a row the trigger also locks takes the hierarchy lock before that row: the
+web and exchange refinery-order writes, the decisions on a supply pledge, a purchasing deal's lock,
+the job-order money notice guard, the account erasure and the account merge. The effects run in one
+fixed order: stock, ships, refinery orders, money, reputation, home-location phase.
+
+**Acceptance**
+
+- [x] The trigger takes the history, then the hierarchy exclusively, before any effect runs.
+- [x] The effects run stock, ships, refinery orders, currency, reputation, home location.
+- [x] A stock write under the exclusive hold takes no lot lock; any other takes one per lot.
+- [x] The refinery-order, exchange refinery-order, supply-pledge, purchasing-deal, money-notice,
+  erasure and merge paths take the hierarchy lock before their row locks.
+
+**Enforced by:** `PatchChangeTriggerLockOrderTest`, `PatchChangeTriggerIntegrationTest`,
+`InventoryStockCommandsTest`, `RefineryOrderServiceLifecycleTest`,
+`RefineryExchangeWritesLockOrderTest`, `SupplyDonationServiceTest`, `PurchasingDealServiceTest`,
+`JobOrderMoneyNoticeGuardTest`, `UserDeletionServiceTest`, `UserAccountMergeLockOrderTest` ·
+**Code:** `PatchChangeTrigger`, `PatchEffectOrder`, `ProfitHierarchyService#lockExclusively`,
+`ProfitHierarchyService#holdsExclusiveLock`, `OrderLinkedStockWriteObserver#holdsStockWritesOff`,
+`InventoryOrderWrites#lockStockLots`, `RefineryOrderService#lockRefineryOrder`,
+`RefineryExchangeWrites#lockOwn`, `SupplyDonationService`, `PurchasingDealService`,
+`JobOrderMoneyNoticeGuard`, `UserDeletionService#prepareErasure`, `UserAccountMergeService#merge`

@@ -32,9 +32,10 @@ import org.jetbrains.annotations.Unmodifiable;
  * of every org unit, stolen ones included, created before the patch's live time. A row without a
  * creation time counts as created before it.
  *
- * <p>The wipe is a game fact, not an order write: it takes every lock an ordinary stock write
- * takes, the shared hierarchy lock first, but an earmarked job order with invalid responsibility
- * does not refuse it (REQ-PATCH-014, ADR-0382).
+ * <p>The wipe is a game fact, not an order write: it runs under the patch change's exclusive
+ * hierarchy lock and takes the material and row locks an ordinary stock write takes, the lot locks
+ * excepted, which that lock makes redundant (REQ-PATCH-065); an earmarked job order with invalid
+ * responsibility does not refuse it (REQ-PATCH-014, ADR-0382).
  */
 public interface StockPatchWipe {
 
@@ -57,8 +58,19 @@ public interface StockPatchWipe {
   long countEarmarkedOrders(@NotNull Collection<UUID> rowIds);
 
   /**
-   * Locks the given rows for a wipe inside the caller's transaction, after the hierarchy, material
-   * and lot locks every stock write takes; the patch wipe is the transaction's one stock plan.
+   * Counts the given rows whose last write lies after the cutoff, without writing: rows created
+   * before a backdated live time that changed since, which the wipe still removes (REQ-PATCH-003).
+   *
+   * @param rowIds the rows
+   * @param cutoff the patch's live time
+   * @return the number of those rows written after it
+   */
+  long countWrittenAfter(@NotNull Collection<UUID> rowIds, @NotNull Instant cutoff);
+
+  /**
+   * Locks the given rows for a wipe inside the caller's transaction, after the hierarchy and
+   * material locks every stock write takes and, unless the caller holds the hierarchy exclusively,
+   * the lot locks; the patch wipe is the transaction's one stock plan.
    *
    * @param rowIds the rows the caller selected from {@link #rowsCreatedBefore}
    * @return the rows that still exist, locked, with their current catalogue facts
