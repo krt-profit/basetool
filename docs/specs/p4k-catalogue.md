@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-18.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-19.
 > **Owner area:** P4K · **Related ADRs:** ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0339,
 > ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373,
 > ADR-0404, ADR-0420, ADR-0446, ADR-0454
@@ -2984,10 +2984,14 @@ storage the row uses.
 The admin starmap page lists the **storage-place proposals**: every visible object (REQ-P4K-038)
 with a registration of its own (REQ-P4K-083) that players see (`visibleToPlayer` not `false`) and
 that holds no impounded goods (`impoundLocation` not `true`), that uses no other object's storage,
+lies inside no object with a registration of its own (its parent, its parent's parent and so on),
 carries no storage place, is linked by no city or space station and was not dismissed. An object
-whose storage a redirect hands to another is never proposed; the object holding the storage is,
-through its own registration, and its proposal names the objects that use it. The list is ordered
-by star system, then by English name, else class name.
+the game hides in the starmap (`hideInStarmap` not `false`) is proposed under the same conditions
+when it has a position in a live star system, is not retired and carries no admin override; its
+proposal says „in der Sternenkarte versteckt", and the object stays hidden when an admin confirms
+it. An object whose storage a redirect hands to another is never proposed; the object holding the
+storage is, through its own registration, and its proposal names the objects that use it. The list
+is ordered by star system, then by English name, else class name.
 
 A proposal creates nothing. An admin confirms it through the storage-place dialog of REQ-P4K-036,
 typing the curated name; the created place settles the proposal. An admin dismisses a proposal for
@@ -3008,8 +3012,12 @@ the open proposals.
 
 - [x] A visible object with a registration of its own is proposed with it; one hidden from
   players, an impound and an object without a registration are not.
-- [x] An object outside the live systems, hidden in the starmap or unplaced is not proposed unless
-  an admin sets it visible; a retired one never is.
+- [x] An object outside the live systems or unplaced is not proposed unless an admin sets it
+  visible; one an admin set hidden is not proposed, and a retired one never is.
+- [x] An object the game hides in the starmap is proposed, marked hidden, when it has a position in
+  a live star system; without one, outside the live systems or with an admin override it is not.
+- [x] An object inside another object with a registration of its own is not proposed, visible or
+  hidden.
 - [x] A redirect's target is proposed and names the objects that use it; the redirected object is
   not.
 - [x] An object with a storage place, a linked city or a linked space station is not proposed.
@@ -3019,11 +3027,12 @@ the open proposals.
 
 **Enforced by:** `StarmapStorageProposalsTest`, `StarmapStorageProposalDismissalTest`,
 `P4kStorageRegistrationImportTest`, `StorageProposalBusinessGaugesTest`,
-`AdminStarmapControllerMvcTest`, `StarmapBackendClientTest`, `catalogue-admin.test.mjs` ·
-**Code:** `StarmapStorageProposals`, `StarmapObjectRepository`, `StorageProposalBusinessGauges`,
-`AdminStarmapController`, `starmap-proposals.js` (V491) · **ADR:**
-[ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md) ·
-**Issues:** #4020
+`AdminStarmapControllerMvcTest`, `StarmapBackendClientTest`, `LocationStarmapNodeTest`,
+`catalogue-admin.test.mjs` · **Code:** `StarmapStorageProposals`, `StarmapObjectRepository`,
+`StarmapVisibility`, `StorageProposalBusinessGauges`, `AdminStarmapController`,
+`starmap-proposals.js` (V491) · **ADR:**
+[ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md)
+amendment 2 · **Issues:** #4020
 
 ### REQ-P4K-088 — a storage place whose player storage the game no longer offers becomes a review case
 
@@ -3260,24 +3269,27 @@ every APPLY leaves alone.
 
 `location` gains a nullable `starmap_object_id` beside `city_id` and `space_station_id`; at least one
 of the three is set. Cities and stations are still created by the UEX sync. Any other starmap node
-becomes a storage place only when an admin creates it on a visible object (REQ-P4K-038), as an audit
-event; the import never creates storage places, it may propose them (REQ-P4K-086) and puts one
-whose player storage is gone up for review (REQ-P4K-088). The refinery
-rule (REQ-REFINERY-020) and the exchange `uex` reference keep running through city and station.
+becomes a storage place only when an admin creates it on a visible object (REQ-P4K-038) or on a
+hidden one with an open proposal (REQ-P4K-086), as an audit event; the import never creates storage
+places, it may propose them (REQ-P4K-086) and puts one whose player storage is gone up for review
+(REQ-P4K-088). The refinery rule (REQ-REFINERY-020) and the exchange `uex` reference keep running
+through city and station.
 
 **Acceptance**
 
 - [x] A `location` with none of the three references is refused by the database.
 - [x] An admin creates a storage place on a visible outpost; a hidden object is refused.
+- [x] An admin creates a storage place on a hidden object with an open proposal; the object stays
+  hidden, and a second place on it is refused.
 - [x] An APPLY creates no `location` row.
 
 `POST /api/v1/locations` creates a storage place only on a starmap object (`starmapObjectId`, `400`
-without one or on an object that is not visible) that carries none yet and that no city or space
-station links to (`409`), audited `CATALOGUE_STORAGE_PLACE_CREATED`; one node carries at most one
-place (`uq_location_starmap_object`). The node is set on create only. The database refuses a row
-with none of the three (`ck_location_place`, V352). Before adding it, V352 gives a location
-without a city or a station the one city or station of exactly its name that has no location yet,
-and stops with the ids of any location it cannot resolve.
+without one or on an object that is neither visible nor carries an open proposal) that carries none
+yet and that no city or space station links to (`409`), audited `CATALOGUE_STORAGE_PLACE_CREATED`;
+one node carries at most one place (`uq_location_starmap_object`). The node is set on create only.
+The database refuses a row with none of the three (`ck_location_place`, V352). Before adding it,
+V352 gives a location without a city or a station the one city or station of exactly its name that
+has no location yet, and stops with the ids of any location it cannot resolve.
 
 **Enforced by:** `LocationStarmapNodeTest`, `LocationServiceTest`, `P4kStarmapImportTest` · **Code:**
 `LocationService` · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),
@@ -3313,9 +3325,10 @@ types the curated name, and no P4K text is copied into `location.name`.
 
 An object is **visible** when its `system` is linked to a UEX star system that is live-available,
 `hideInStarmap` is `false` and `position` is set. Only a visible object appears on the starmap and
-can carry a new storage place. Everything else is imported and hidden, including objects outside any
-linked system. An admin can set an object to visible or hidden explicitly; the override wins over the
-rule, survives re-imports and is an audit event (REQ-P4K-046).
+can carry a new storage place, apart from a hidden object with an open storage-place proposal
+(REQ-P4K-086). Everything else is imported and hidden, including objects outside any linked system.
+An admin can set an object to visible or hidden explicitly; the override wins over the rule,
+survives re-imports and is an audit event (REQ-P4K-046).
 
 **Acceptance**
 

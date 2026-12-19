@@ -43,8 +43,9 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A storage place sits on a city, a space station or a visible starmap node an admin picks, and a
- * linked place carries the P4K names of its object (REQ-P4K-036, REQ-P4K-037).
+ * A storage place sits on a city, a space station, a visible starmap node an admin picks or a
+ * hidden one through its open proposal, and a linked place carries the P4K names of its object
+ * (REQ-P4K-036, REQ-P4K-037, REQ-P4K-086).
  */
 @SpringBootTest
 @Transactional
@@ -116,12 +117,28 @@ class LocationStarmapNodeTest {
   }
 
   @Test
-  void aHiddenObject_orNoObject_isRefused() {
+  void aHiddenObjectWithoutAProposal_orNoObject_isRefused() {
     assertThatThrownBy(() -> locationService.createLocation(onNode(HIDDEN, "Krt Secret Depot")))
         .isInstanceOf(BadRequestException.class);
     Location free = new Location();
     free.setName("Krt Free Depot");
     assertThatThrownBy(() -> locationService.createLocation(free))
+        .isInstanceOf(BadRequestException.class);
+  }
+
+  @Test
+  void aHiddenObjectWithAnOpenProposal_takesAStoragePlace_andStaysHidden() {
+    StarmapObject hidden = objectRepository.findByP4kUuid(HIDDEN).orElseThrow();
+    hidden.setStorageSlots(1);
+    hidden.setStorageVisibleToPlayer(true);
+    objectRepository.saveAndFlush(hidden);
+
+    Location saved = locationService.createLocation(onNode(HIDDEN, "Krt Secret Depot"));
+
+    assertThat(saved.getStarmapObjectId()).isEqualTo(hidden.getId());
+    assertThat(objectRepository.findById(hidden.getId()).orElseThrow().getVisibilityOverride())
+        .isNull();
+    assertThatThrownBy(() -> locationService.createLocation(onNode(HIDDEN, "Krt Secret Depot 2")))
         .isInstanceOf(BadRequestException.class);
   }
 

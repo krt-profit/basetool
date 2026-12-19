@@ -41,11 +41,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The storage places the game's player storage proposes (REQ-P4K-086): a visible starmap object
- * with a registration of its own, shown to players and holding no impounded goods, that uses no
- * other object's storage, carries no storage place, is linked by no city or space station and was
- * not dismissed. An admin confirms a proposal by creating the storage place (REQ-P4K-036) or
- * dismisses it for good; the import never creates one.
+ * The storage places the game's player storage proposes (REQ-P4K-086): a visible starmap object, or
+ * one the game hides in the starmap but places in a live star system, with a registration of its
+ * own, shown to players and holding no impounded goods, that uses no other object's storage, lies
+ * inside no object with a registration of its own, carries no storage place, is linked by no city
+ * or space station and was not dismissed. An admin confirms a proposal by creating the storage
+ * place (REQ-P4K-036) or dismisses it for good; the import never creates one.
  */
 @Service
 @RequiredArgsConstructor
@@ -73,13 +74,20 @@ public class StarmapStorageProposals {
    */
   @NotNull
   public Page<StarmapStorageProposalDto> proposals(@NotNull Pageable pageable) {
-    List<StarmapObject> open = open().stream().sorted(ORDER).toList();
+    Set<String> liveSystems = visibility.liveSystems();
+    List<StarmapObject> open = open(liveSystems).stream().sorted(ORDER).toList();
     int from = (int) Math.min(pageable.getOffset(), open.size());
     int to = Math.min(from + pageable.getPageSize(), open.size());
     List<StarmapObject> slice = open.subList(from, to);
     Map<UUID, List<StarmapObjectRefDto>> sharers = sharers(slice);
     return new PageImpl<>(
-        slice.stream().map(o -> toDto(o, sharers.getOrDefault(o.getId(), List.of()))).toList(),
+        slice.stream()
+            .map(o ->
+                toDto(
+                    o,
+                    !StarmapVisibility.isVisible(o, liveSystems),
+                    sharers.getOrDefault(o.getId(), List.of())))
+            .toList(),
         pageable,
         open.size());
   }
@@ -90,7 +98,19 @@ public class StarmapStorageProposals {
    * @return how many proposals are open
    */
   public long openCount() {
-    return open().size();
+    return open(visibility.liveSystems()).size();
+  }
+
+  /**
+   * Whether an object carries an open proposal, so that a storage place may sit on it even though
+   * the game hides it in the starmap (REQ-P4K-036).
+   *
+   * @param object the object
+   * @return {@code true} when the object is proposed now
+   */
+  public boolean isOpen(@NotNull StarmapObject object) {
+    return objectRepository.isStorageProposalCandidate(object.getId())
+        && qualifies(object, visibility.liveSystems());
   }
 
   /**
@@ -106,9 +126,7 @@ public class StarmapStorageProposals {
   public void dismiss(@NotNull UUID objectId) {
     StarmapObject object =
         Entities.require(objectRepository.findById(objectId), "Starmap object not found");
-    if (!objectRepository.isStorageProposalCandidate(objectId)
-        || !StarmapVisibility.isVisible(object, visibility.liveSystems())
-        || objectRepository.dismissStorageProposal(objectId) == 0) {
+    if (!isOpen(object) || objectRepository.dismissStorageProposal(objectId) == 0) {
       throw new BusinessConflictException("The storage-place proposal is no longer open.");
     }
     auditRecorder.record(
@@ -123,14 +141,30 @@ public class StarmapStorageProposals {
   /**
    * Reads the open proposals' objects.
    *
-   * @return the visible candidates
+   * @param liveSystems the normalised names of the live-available UEX star systems
+   * @return the candidates the placement rule of a proposal admits
    */
   @NotNull
-  private List<StarmapObject> open() {
-    Set<String> liveSystems = visibility.liveSystems();
+  private List<StarmapObject> open(@NotNull Set<String> liveSystems) {
     return objectRepository.findStorageProposalCandidates().stream()
-        .filter(o -> StarmapVisibility.isVisible(o, liveSystems))
+        .filter(o -> qualifies(o, liveSystems))
         .toList();
+  }
+
+  /**
+   * The placement rule of a proposal: the object is visible (REQ-P4K-038), or the game hides it in
+   * the starmap while it is placed in a live star system, unretired and without an admin override.
+   *
+   * @param object the candidate
+   * @param liveSystems the normalised names of the live-available UEX star systems
+   * @return {@code true} when the candidate is proposed
+   */
+  private static boolean qualifies(
+      @NotNull StarmapObject object, @NotNull Set<String> liveSystems) {
+    return StarmapVisibility.isVisible(object, liveSystems)
+        || (!object.isP4kRetired()
+            && object.getVisibilityOverride() == null
+            && StarmapVisibility.isPlaced(object, liveSystems));
   }
 
   /**
@@ -166,12 +200,15 @@ public class StarmapStorageProposals {
    * Maps a proposal.
    *
    * @param o the object
+   * @param hiddenInStarmap whether the object is not visible (REQ-P4K-038)
    * @param sharedBy the objects whose storage it holds
    * @return its DTO
    */
   @NotNull
   private static StarmapStorageProposalDto toDto(
-      @NotNull StarmapObject o, @NotNull List<StarmapObjectRefDto> sharedBy) {
+      @NotNull StarmapObject o,
+      boolean hiddenInStarmap,
+      @NotNull List<StarmapObjectRefDto> sharedBy) {
     return new StarmapStorageProposalDto(
         o.getId(),
         o.getP4kUuid(),
@@ -180,6 +217,7 @@ public class StarmapStorageProposals {
         o.getStarSystem(),
         o.getName(),
         o.getNameDe(),
+        hiddenInStarmap,
         new StarmapStorageDto(
             Objects.requireNonNull(o.getStorageSlots(), "A proposal has a registration."),
             o.getStorageVisibleToPlayer(),

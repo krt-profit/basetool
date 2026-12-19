@@ -35,9 +35,10 @@ import org.springframework.data.repository.query.Param;
 public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UUID> {
 
   /**
-   * The objects a storage place could be proposed on (REQ-P4K-086), visible or not: a registration
+   * The objects a storage place could be proposed on (REQ-P4K-086), placed or not: a registration
    * of their own that players see and that holds no impounded goods, no other object's storage in
-   * use, no storage place, no city or space station linked to them, and no dismissal.
+   * use, no ancestor with a registration of its own, no storage place, no city or space station
+   * linked to them, and no dismissal.
    */
   String STORAGE_PROPOSAL_CANDIDATES =
       """
@@ -46,6 +47,14 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
         AND o.storage_inventory_id IS NULL
         AND o.storage_visible_to_player IS NOT FALSE
         AND o.storage_impound_location IS NOT TRUE
+        AND NOT EXISTS (
+          WITH RECURSIVE ancestor (id, parent_id, storage_slots) AS (
+            SELECT p.id, p.parent_id, p.storage_slots FROM starmap_object p
+            WHERE p.id = o.parent_id
+            UNION
+            SELECT p.id, p.parent_id, p.storage_slots FROM starmap_object p
+            JOIN ancestor a ON p.id = a.parent_id)
+          SELECT 1 FROM ancestor WHERE ancestor.storage_slots IS NOT NULL)
         AND NOT EXISTS (SELECT 1 FROM location l WHERE l.starmap_object_id = o.id)
         AND NOT EXISTS (SELECT 1 FROM city c WHERE c.starmap_object_id = o.id)
         AND NOT EXISTS (SELECT 1 FROM space_station s WHERE s.starmap_object_id = o.id)
@@ -54,16 +63,16 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
       """;
 
   /**
-   * Reads every object a storage place could be proposed on; the caller applies the visibility rule
-   * (REQ-P4K-038).
+   * Reads every object a storage place could be proposed on; the caller applies the placement rule
+   * of a proposal (REQ-P4K-086).
    *
-   * @return the candidates, visible or not
+   * @return the candidates, placed or not
    */
   @Query(value = STORAGE_PROPOSAL_CANDIDATES, nativeQuery = true)
   List<StarmapObject> findStorageProposalCandidates();
 
   /**
-   * Whether a storage place could be proposed on an object, visibility aside.
+   * Whether a storage place could be proposed on an object, placement aside.
    *
    * @param id the object
    * @return {@code true} when the object is one of {@link #findStorageProposalCandidates()}
