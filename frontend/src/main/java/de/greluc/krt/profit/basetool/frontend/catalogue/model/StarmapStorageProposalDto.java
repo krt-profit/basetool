@@ -26,7 +26,7 @@ import java.util.UUID;
 
 /**
  * Frontend mirror of the backend {@code StarmapStorageProposalDto}: a storage place the game's
- * player storage proposes on a visible starmap object (REQ-P4K-086).
+ * player storage proposes on a starmap object (REQ-P4K-086).
  *
  * @param id the object
  * @param guid the object's P4K GUID
@@ -35,6 +35,7 @@ import java.util.UUID;
  * @param starSystem the folder of its star system, or {@code null}
  * @param name the English P4K name, or {@code null}; a game text
  * @param nameDe the German P4K name, or {@code null}; a game text
+ * @param hiddenInStarmap whether the game hides the object in the starmap, so it is not visible
  * @param storage the registration that proposes the place
  * @param sharedBy the objects whose storage this object holds, ordered by name
  */
@@ -48,5 +49,6 @@ public record StarmapStorageProposalDto(
     String starSystem,
     String name,
     String nameDe,
+    boolean hiddenInStarmap,
     StarmapStorageDto storage,
     List<StarmapObjectRefDto> sharedBy) {}
