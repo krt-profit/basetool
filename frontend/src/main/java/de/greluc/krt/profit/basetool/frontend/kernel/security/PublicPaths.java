@@ -82,6 +82,10 @@ public final class PublicPaths {
           PATH_PARSER.parse("/terms"),
           PATH_PARSER.parse("/licenses"));
 
+  /** The browser error beacon of {@code krt-client-error.js} — see {@link #isClientErrorBeacon}. */
+  private static final PathPattern CLIENT_ERROR_BEACON =
+      PATH_PARSER.parse("/internal/client-error");
+
   /** The approval waiting page with its status poll — see {@link #isApprovalWaitingPage}. */
   private static final PathPattern APPROVAL_WAITING_PAGE =
       PATH_PARSER.parse(BackendRoleSyncFilter.PENDING_APPROVAL_PATH + "/**");
@@ -210,14 +214,28 @@ public final class PublicPaths {
 
   /**
    * Checks whether no session gate may redirect the path: assets, public documents, authentication
-   * plumbing and legal pages. Each gate adds its own landing page on top.
+   * plumbing, legal pages and the browser error beacon. Each gate adds its own landing page on top.
    *
    * @param path a context-relative path, as returned by {@link #relativePath}
    * @return {@code true} when no session gate may redirect this path
    */
   static boolean isGateExempt(@NotNull String path) {
     PathContainer parsed = PathContainer.parsePath(path);
-    return isAssetOrPublicDocument(parsed) || isAuthInfrastructure(parsed) || isLegalPage(parsed);
+    return isAssetOrPublicDocument(parsed)
+        || isAuthInfrastructure(parsed)
+        || isLegalPage(parsed)
+        || isClientErrorBeacon(parsed);
+  }
+
+  /**
+   * Checks whether the path is the browser error beacon, so a page a gate holds a member on still
+   * reports its script errors (REQ-OBS-001).
+   *
+   * @param path the parsed context-relative path
+   * @return {@code true} for {@code /internal/client-error}
+   */
+  private static boolean isClientErrorBeacon(@NotNull PathContainer path) {
+    return CLIENT_ERROR_BEACON.matches(path);
   }
 
   /**

@@ -44,10 +44,10 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *
  * <p>UX only; the backend's session gates are the boundary. Runs after {@code
  * BackendRoleSyncFilter}. Assets, public documents, the authentication plumbing, the legal pages,
- * the approval waiting page and the pages of the gates up to the one asked are never held. An
- * anonymous visitor and the {@code test} profile pass. A request for a gate's page or a legal page
- * is marked as {@link GatePageRequest}. A WebSocket handshake asks every gate afresh, never from a
- * cached verdict.
+ * the browser error beacon, the approval waiting page and the pages of the gates up to the one
+ * asked are never held. An anonymous visitor and the {@code test} profile pass. A request for a
+ * gate's page or a legal page is marked as {@link GatePageRequest}. A WebSocket handshake asks
+ * every gate afresh, never from a cached verdict.
  */
 @Slf4j
 @Component

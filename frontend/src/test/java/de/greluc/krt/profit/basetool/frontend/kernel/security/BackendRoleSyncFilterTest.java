@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.frontend.identity.model.RegistrationStatusD
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
+import de.greluc.krt.profit.basetool.frontend.shell.web.ClientErrorReportController;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -248,6 +249,19 @@ class BackendRoleSyncFilterTest {
   void pendingApproval_exemptPath_proceeds() throws Exception {
     when(request.getContextPath()).thenReturn("");
     when(request.getRequestURI()).thenReturn("/logout");
+    when(backendApiClient.get(REGISTRATION_STATUS, RegistrationStatusDto.class))
+        .thenReturn(new RegistrationStatusDto("PENDING"));
+
+    filter.doFilterInternal(request, response, chain);
+
+    verify(chain).doFilter(request, response);
+    verify(response, never()).sendRedirect(anyString());
+  }
+
+  @Test
+  void pendingApproval_clientErrorBeacon_proceeds() throws Exception {
+    when(request.getContextPath()).thenReturn("");
+    when(request.getRequestURI()).thenReturn(ClientErrorReportController.PATH);
     when(backendApiClient.get(REGISTRATION_STATUS, RegistrationStatusDto.class))
         .thenReturn(new RegistrationStatusDto("PENDING"));
 

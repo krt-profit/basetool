@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.frontend.kernel.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.frontend.shell.web.ClientErrorReportController;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -94,6 +95,27 @@ class PublicPathsTest {
     assertThat(PublicPaths.isLegalPage(path)).as(path).isTrue();
     assertThat(PublicPaths.isGateExempt(path)).as(path).isTrue();
     assertThat(PublicPaths.isAssetOrPublicDocument(path)).as(path).isFalse();
+  }
+
+  @Test
+  @DisplayName("the browser error beacon is gate-exempt but is NOT part of the cheap-skip set")
+  void theClientErrorBeaconIsExemptButNotSkippable() {
+    assertThat(PublicPaths.isGateExempt(ClientErrorReportController.PATH)).isTrue();
+    assertThat(PublicPaths.isAssetOrPublicDocument(ClientErrorReportController.PATH)).isFalse();
+  }
+
+  @ParameterizedTest
+  @DisplayName("only the beacon itself is exempt, no path beside or below it")
+  @ValueSource(
+      strings = {
+        "/internal",
+        "/internal/client-errors",
+        "/internal/client-error/missions",
+        "/internal/client-error%2f..%2fmissions",
+        "/internal/client-error/%2e%2e/missions"
+      })
+  void aPathBesideOrBelowTheBeaconIsNotExempt(String path) {
+    assertThat(PublicPaths.isGateExempt(path)).as(path).isFalse();
   }
 
   @Test

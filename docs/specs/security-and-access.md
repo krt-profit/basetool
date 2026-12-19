@@ -4597,9 +4597,16 @@ session gate redirects a member away from it.
 > The exemption therefore lives in **one** place, `frontend/kernel/security/PublicPaths`, which both gates
 > read: `isStaticAsset` (the asset trees, the favicon, `/sm/`, `*.map`), `isPublicDocument`
 > (`/robots.txt`, `/manifest.webmanifest`), `isAuthInfrastructure`
-> (login, logout, OAuth, error, actuator) and `isLegalPage` (`/impressum`, `/privacy`, `/terms` — the
-> pages a gate may never hold a member away from, REQ-SEC-028). **A new public document goes in both
-> this table and `isPublicDocument`.** Pinned by `PublicPathsTest` plus a case in each gate's own test.
+> (login, logout, OAuth, error, actuator), `isLegalPage` (`/impressum`, `/privacy`, `/terms` — the
+> pages a gate may never hold a member away from, REQ-SEC-028) and `isClientErrorBeacon`
+> (`/internal/client-error`, so a page a gate holds a member on still reports its script errors,
+> REQ-OBS-001). **A new public document goes in both this table and `isPublicDocument`.** Pinned by
+> `PublicPathsTest` plus a case in each gate's own test.
+>
+> The beacon is not `permitAll`: it stays authenticated and CSRF-protected, reads nothing and calls
+> no backend, and writes one counter with bounded labels and one `DEBUG` line. Exempting it from both
+> gates lets an unapproved account reach it too; that costs nothing a member could not already do,
+> and the waiting page's own script errors become visible with it.
 >
 > **Both halves match the same way, so both accept the same spellings.** Spring Security matches
 > `permitAll` with a `PathPatternRequestMatcher`, which decides on the percent-**decoded**

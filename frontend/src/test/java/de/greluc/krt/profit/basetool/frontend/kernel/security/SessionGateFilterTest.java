@@ -25,6 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import de.greluc.krt.profit.basetool.frontend.shell.web.ClientErrorReportController;
 import jakarta.servlet.FilterChain;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
@@ -105,6 +106,23 @@ class SessionGateFilterTest {
     for (String path : new String[] {"/pending-approval", "/pending-approval/status", "/terms"}) {
       assertThat(invoke(path, mock(FilterChain.class)).getRedirectedUrl()).as(path).isNull();
     }
+    assertThat(first.asked()).isZero();
+  }
+
+  @Test
+  void aPageAGateHoldsStillReachesTheBrowserErrorBeacon() throws Exception {
+    first.holding(true);
+    MockHttpServletRequest beacon =
+        new MockHttpServletRequest("POST", ClientErrorReportController.PATH);
+    beacon.addHeader("X-Requested-With", "XMLHttpRequest");
+    MockHttpServletResponse response = new MockHttpServletResponse();
+    FilterChain chain = mock(FilterChain.class);
+
+    filter.doFilter(beacon, response, chain);
+
+    assertThat(response.getStatus()).isEqualTo(200);
+    assertThat(response.getRedirectedUrl()).isNull();
+    verify(chain).doFilter(any(), any());
     assertThat(first.asked()).isZero();
   }
 

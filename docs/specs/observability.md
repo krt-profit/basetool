@@ -528,6 +528,10 @@ and `unhandledrejection` and POSTs to **`POST /internal/client-error`**
   count. `userId` comes from the MDC only.
 - Client-side a per-session token bucket (capacity 5, refill 1/60 s, persisted in `sessionStorage`
   so an F5 storm cannot refill it) plus an in-flight guard collapse a same-round-trip error storm.
+- **A page a session gate holds still reports.** `/internal/client-error` is in `PublicPaths`'
+  gate-exempt list, so neither `SessionGateFilter` nor `BackendRoleSyncFilter` refuses or redirects
+  it: the terms page, the home-location page of a patch change and the approval waiting page report
+  their script errors like every other page (REQ-SEC-052 keeps the list).
 
 ### REQ-OBS-002 — Correlation-id propagation
 
