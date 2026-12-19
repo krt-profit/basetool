@@ -23,10 +23,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexVehicleDto;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
@@ -47,10 +49,16 @@ final class UexVehicleListings {
   /** The fetch's identity census. */
   @NotNull private final UexIdentityCensus census;
 
+  /** The ids of the fetched listings by the slug their store URL ends in. */
+  @NotNull private final Map<String, Set<Integer>> byStoreSlug;
+
   private UexVehicleListings(
-      @NotNull Map<Integer, UexVehicleDto> byId, @NotNull UexIdentityCensus census) {
+      @NotNull Map<Integer, UexVehicleDto> byId,
+      @NotNull UexIdentityCensus census,
+      @NotNull Map<String, Set<Integer>> byStoreSlug) {
     this.byId = byId;
     this.census = census;
+    this.byStoreSlug = byStoreSlug;
   }
 
   /**
@@ -64,12 +72,28 @@ final class UexVehicleListings {
   static UexVehicleListings of(
       @NotNull List<UexVehicleDto> vehicles, @NotNull UexIdentityCensus census) {
     Map<Integer, UexVehicleDto> byId = new HashMap<>();
+    Map<String, Set<Integer>> byStoreSlug = new HashMap<>();
     vehicles.forEach(vehicle -> {
       if (vehicle.id() != null) {
         byId.putIfAbsent(vehicle.id(), vehicle);
+        String slug = P4kShipStoreSlugCheck.storeSlug(vehicle.urlStore());
+        if (slug != null) {
+          byStoreSlug.computeIfAbsent(slug, _ -> new HashSet<>()).add(vehicle.id());
+        }
       }
     });
-    return new UexVehicleListings(byId, census);
+    return new UexVehicleListings(byId, census, byStoreSlug);
+  }
+
+  /**
+   * Tells whether several fetched listings have a store URL ending in a slug, which makes the slug
+   * no identity evidence for any of them (REQ-DATA-026).
+   *
+   * @param slug the lower-cased store slug
+   * @return whether more than one listing carries it
+   */
+  boolean sharedStoreSlug(@NotNull String slug) {
+    return byStoreSlug.getOrDefault(slug, Set.of()).size() > 1;
   }
 
   /**

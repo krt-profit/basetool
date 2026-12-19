@@ -1619,7 +1619,10 @@ request and no sync writes it.
 - **The UEX vehicle sync** resolves by `external_uuid`, then `uex_vehicle_id`, then the aliased
   class name when exactly one ship type carries it, then the name and the full name
   (REQ-DATA-041), then the one ship type holding an RSI identity whose slug is the last path
-  segment of the vehicle's store URL (REQ-P4K-087), and only then seeds.
+  segment of the vehicle's store URL (REQ-P4K-087), and only then seeds. A store slug the store URLs
+  of several fetched vehicles end in is no identity evidence, as a shared game UUID is not
+  (REQ-DATA-033): UEX files some concept ships under the store page of another ship
+  (`Starlancer BLD` under `Starlancer-TAC`, `CSV-FM` under `CSV-SM`).
 - **The SC Wiki vehicle sync** resolves by `external_uuid`, then the ship type whose `p4k_uuid` is
   the Wiki vehicle's UUID, then the ship type that holds the UEX vehicle id aliased to its class
   name, then the name or the in-game name when only one Wiki vehicle carries it (ADR-0379,
@@ -1686,6 +1689,8 @@ request and no sync writes it.
 - [x] The V310 merge moves every reference onto the survivor, carries the UEX columns over, bumps
   the versions and deletes the UEX half; a half that is not `UEX_ONLY`, or an ambiguous class name,
   merges nothing.
+- [x] A vehicle whose store slug another fetched vehicle's store URL also ends in finds no ship type
+  by it and seeds a row of its own (`UexVehicleServiceUuidMatchTest`).
 
 **Enforced by:** `UexVehicleServiceUuidMatchTest`, `ScWikiVehicleSyncServiceTest`,
 `P4kImportServiceTest`, `V310MigrationTest` · **Code:** `ShipTypeUexAlias`, the three
@@ -2071,9 +2076,10 @@ twin under the short name. So each name step tries the short name first, then th
   `external_uuid` equals its `p4k_uuid` is written and keeps its UUID, whichever resolution step
   found it; the UEX one is reported as a `P4K_DISAGREEMENT` (REQ-P4K-031). This also holds after
   the Wiki sync moved the row to the new UUID (REQ-DATA-026), and for a listing UEX gave a new id.
-  A game UUID the P4K does not confirm still blocks the write, and so does a confirmed one on a row
-  another listing of the fetch holds, unless a merge into that row left this vehicle's id behind
-  (REQ-DATA-043).
+  A P4K move of the row to its base or successor takes a game UUID that was the GUID it left along,
+  so the row stays confirmed (REQ-P4K-051). A game UUID the P4K does not confirm still blocks the
+  write, and so does a confirmed one on a row another listing of the fetch holds, unless a merge
+  into that row left this vehicle's id behind (REQ-DATA-043).
 
 **Acceptance**
 

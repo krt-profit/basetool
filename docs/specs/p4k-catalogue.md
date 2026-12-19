@@ -2323,6 +2323,14 @@ A moved ship type's issues are reported as for every other ship. The run writes 
 for a matched ship and reports the move as `CHANGED p4k_uuid`; the sweep then finds the GUID
 listed.
 
+A game UUID (`external_uuid`) that was the GUID the ship type leaves moves with it to the target
+and is reported as `CHANGED external_uuid`, unless another ship type holds the target as its game
+UUID. The game UUID stays the one the P4K GUID confirms, so the UEX and SC Wiki syncs keep writing
+the ship type (REQ-DATA-041); left on the edition's GUID, it would be unconfirmed and would differ
+from the base's UUID both sources serve, and each sync would refuse the row as a conflicting
+identity. Any other game UUID stays. Migration V519 moves the game UUID of every ship type a
+recorded `CHANGED p4k_uuid` took from it, under the same condition.
+
 **Acceptance**
 
 - [x] A ship type stamped with an edition moves to its unclaimed base of the same name without a
@@ -2337,10 +2345,14 @@ listed.
 - [x] An edition, and an admin's confirmed repair of one, moves to its base though its English and
   German descriptions differ from the base's, and keeps them; an edition waits while its English
   or its German description is its own P4K text that differs from the base's.
+- [x] A game UUID that was the edition's or the departed GUID moves with the ship type and is
+  reported, a preview reports it without writing it, and a game UUID of another vehicle stays
+  (`P4kShipIdentityFollowImportTest`); V519 moves only the game UUID a recorded move left behind
+  and no other ship type holds as its game UUID (`V519ShipTypeGameUuidMoveMigrationTest`).
 
 **Enforced by:** `P4kShipIdentityMovesTest`, `P4kShipIdentityFollowImportTest`,
-`P4kShipBaseRepairImportTest` · **Code:** `P4kShipIdentityMoves`, `P4kShipBaseRepairs`,
-`P4kShipBaseData` · **ADR:**
+`P4kShipBaseRepairImportTest`, `V519ShipTypeGameUuidMoveMigrationTest` · **Code:**
+`P4kShipIdentityMoves`, `P4kShipBaseRepairs`, `P4kShipBaseData`, `P4kShipReconciler` · **ADR:**
 [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)
 
 ### REQ-P4K-052 — a seeded NPC ship type nothing references retires itself
@@ -2380,7 +2392,11 @@ is neither retired nor retiring. A row without a P4K GUID is a twin of, in this 
    record;
 2. else the single live row holding an RSI identity whose slug is the last path segment of its UEX
    store URL (REQ-P4K-087, merge reason `RSI_SLUG_OF_IDENTITY`); a slug several rows hold names no
-   row;
+   row, and so does a slug the store URL of a row holding another UEX vehicle id ends in: UEX then
+   files two vehicles under one store page (`Starlancer BLD` under `Starlancer-TAC`, `CSV-FM` under
+   `CSV-SM`). Migration V520 restores a ship type this rule merged away while the survivor's own UEX
+   listing carried the same slug, from its merge snapshot, when the merge moved no reference and no
+   other ship type holds its name, UEX vehicle id or game UUID;
 3. else the single row holding a record of the same variant group and in-game name as its own
    record, which its Wiki UUID or its class name names;
 4. else the single row whose name is its Wiki in-game name;
@@ -2435,7 +2451,10 @@ preview reports the merges, writes nothing, and matches without the merged rows 
 - [x] A row whose name is a row's English or German name without its manufacturer word is merged
   into it, whatever source wrote it; one whose name agrees so with two rows stays.
 - [x] A row without a GUID whose UEX store URL ends in the slug of a single live row's RSI identity
-  is merged into that row; a slug two rows hold merges nothing.
+  is merged into that row; a slug two rows hold merges nothing, nor does a slug the store URL of a
+  row holding another UEX vehicle id ends in (`P4kShipTwinsRsiSlugTest`). V520 restores only an
+  unreferenced RSI-slug merge whose survivor's own UEX listing carried the slug, and only while its
+  name is free (`V520RestoreSharedStoreSlugMergesMigrationTest`).
 - [x] A row whose record left is merged into the row of its successor, with its hangar ships and its
   UEX vehicle id; also into the row of a variant of its name, and, as a vanished edition, into the
   row of its ship. A vanished row whose name is no ship's stays.
@@ -2445,8 +2464,9 @@ preview reports the merges, writes nothing, and matches without the merged rows 
 - [x] A second APPLY finds nothing to merge.
 
 **Enforced by:** `P4kShipTwinsImportTest`, `P4kShipTwinRulesImportTest`,
-`P4kShipGoldStandardImportTest`, `P4kShipGoldStandardTest` · **Code:** `P4kShipTwins`,
-`P4kShipGoldStandard`, `ShipTypeMergeService` ·
+`P4kShipTwinsRsiSlugTest`, `P4kShipGoldStandardImportTest`, `P4kShipGoldStandardTest`,
+`V520RestoreSharedStoreSlugMergesMigrationTest` · **Code:** `P4kShipTwins`,
+`P4kShipGoldStandard`, `ShipTypeMergeService`, V520 ·
 **ADR:** [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)
 
 ### REQ-P4K-059 — the brand a ship's name begins with beats a contradicting manufacturer GUID
@@ -2815,7 +2835,8 @@ type (listed or not, its stage); members see only the chip.
 
 **Elsewhere.** The UEX vehicle sync finds the one type holding an identity whose slug is the last
 path segment of a vehicle's store URL (REQ-DATA-026); an APPLY merges a type without a GUID whose
-store URL ends in the slug of another single live type's identity into that type (REQ-P4K-053); the
+store URL ends in the slug of another single live type's identity into that type (REQ-P4K-053);
+neither trusts a slug the store URLs of two UEX vehicles end in; the
 P4K ship matching tries, after the GUID steps and before the class name, the row holding the RSI
 ship id an active binding ties to the record's GUID (REQ-P4K-032); the loaner matrix proposes a type
 by its identities' store names before the name matching (REQ-HANGAR-028); and an Exchange

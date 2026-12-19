@@ -222,7 +222,7 @@ public class UexVehicleService {
       existingOpt = findByUniqueName(dto, census);
     }
     if (existingOpt.isEmpty()) {
-      existingOpt = findByRsiSlug(dto);
+      existingOpt = findByRsiSlug(dto, listings);
     }
     if (existingOpt.isEmpty()
         && (listings.isSecondary(dto, shipTypeRepository::findByNameIgnoreCase)
@@ -351,14 +351,16 @@ public class UexVehicleService {
 
   /**
    * Finds the one ship type holding an RSI identity whose slug is the vehicle's store slug
-   * (REQ-P4K-087).
+   * (REQ-P4K-087), unless another fetched listing's store URL ends in the same slug (REQ-DATA-026).
    *
    * @param dto inbound UEX row
-   * @return the ship type, or empty when no identity or several types carry the slug
+   * @param listings the fetched listings
+   * @return the ship type, or empty when no identity or several types carry the slug, or several
+   *     listings do
    */
-  private Optional<ShipType> findByRsiSlug(UexVehicleDto dto) {
+  private Optional<ShipType> findByRsiSlug(UexVehicleDto dto, UexVehicleListings listings) {
     String slug = P4kShipStoreSlugCheck.storeSlug(dto.urlStore());
-    if (slug == null) {
+    if (slug == null || listings.sharedStoreSlug(slug)) {
       return Optional.empty();
     }
     List<UUID> holders = rsiIdentities.findShipTypeIdsBySlug(slug);

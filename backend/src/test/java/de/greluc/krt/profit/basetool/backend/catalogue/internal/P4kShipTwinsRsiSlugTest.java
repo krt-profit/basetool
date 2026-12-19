@@ -52,6 +52,12 @@ class P4kShipTwinsRsiSlugTest {
 
   private static final int RSI_ID = 4_711;
 
+  /** The UEX listing of a second vehicle UEX files under the same store page. */
+  private static final int BLD_UEX_ID = 243;
+
+  /** The UEX listing of the ship the store page sells. */
+  private static final int TAC_UEX_ID = 241;
+
   private static final Instant STAMPED = Instant.parse("2026-01-01T00:00:00Z");
 
   @Mock private ShipTypeMergeService merges;
@@ -162,6 +168,37 @@ class P4kShipTwinsRsiSlugTest {
     when(rsiIdentities.findAll()).thenReturn(List.of(identity(pledged, RSI_ID, IDENTITY_SLUG)));
 
     assertThat(find(listed, pledged)).isEmpty();
+  }
+
+  @Test
+  void aSlugTheHoldersOwnUexListingCarriesGivesNoTwin() {
+    uexListing.setUexVehicleId(BLD_UEX_ID);
+    pledged.setUexVehicleId(TAC_UEX_ID);
+    pledged.setUrlStore(STORE_URL);
+    when(rsiIdentities.findAll()).thenReturn(List.of(identity(pledged, RSI_ID, IDENTITY_SLUG)));
+
+    assertThat(find(uexListing, pledged)).isEmpty();
+  }
+
+  @Test
+  void aSlugAThirdUexListingCarriesGivesNoTwin() {
+    uexListing.setUexVehicleId(BLD_UEX_ID);
+    ShipType otherListing = row("Idris-P Edition", null);
+    otherListing.setUexVehicleId(TAC_UEX_ID);
+    otherListing.setUrlStore(STORE_URL);
+    when(rsiIdentities.findAll()).thenReturn(List.of(identity(pledged, RSI_ID, IDENTITY_SLUG)));
+
+    assertThat(find(uexListing, pledged, otherListing)).isEmpty();
+  }
+
+  @Test
+  void theListingsOwnUexVehicleIdKeepsTheSlugAsEvidence() {
+    uexListing.setUexVehicleId(BLD_UEX_ID);
+    when(rsiIdentities.findAll()).thenReturn(List.of(identity(pledged, RSI_ID, IDENTITY_SLUG)));
+
+    assertThat(find(uexListing, pledged))
+        .singleElement()
+        .satisfies(twin -> assertThat(twin.survivor()).isSameAs(pledged));
   }
 
   @Test

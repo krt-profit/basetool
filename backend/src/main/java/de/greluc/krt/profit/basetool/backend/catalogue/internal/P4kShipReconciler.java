@@ -130,7 +130,7 @@ public class P4kShipReconciler {
             context.keys(P4kKind.SHIP, P4kRowKey.CLASS_NAME, ShipType::getClassName),
             name);
     context.indexShipRows(rows);
-    repairs.forEach(repair -> repair(repair, context));
+    repairs.forEach(repair -> repair(repair, rows, context));
     if (!repairRows.isEmpty()) {
       aliased.replaceAll((_, matches) -> withoutRows(matches, repairRows));
     }
@@ -146,7 +146,7 @@ public class P4kShipReconciler {
             rows::byP4kUuid,
             rows::byWikiUuid,
             ShipType::getExternalUuid,
-            "external_uuid",
+            P4kReportColumns.EXTERNAL_UUID,
             className -> P4kShipClassAliases.classMatches(rows, aliased, className),
             rows::byName,
             ShipType::isP4kSeeded,
@@ -248,13 +248,17 @@ public class P4kShipReconciler {
   }
 
   /**
-   * Writes the base with the same fact writer used for an ordinary matched ship.
+   * Writes the base with the same fact writer used for an ordinary matched ship and moves the row
+   * to the base's GUID; a game UUID that was the GUID the row leaves moves with it (REQ-P4K-051).
    *
    * @param repair the approved repair
+   * @param rows the stored ship types, without the rows this run moves
    * @param context the run
    */
   private void repair(
-      @NotNull P4kShipBaseRepairs.Repair repair, @NotNull P4kImportContext context) {
+      @NotNull P4kShipBaseRepairs.Repair repair,
+      @NotNull P4kRowIndex<ShipType> rows,
+      @NotNull P4kImportContext context) {
     ShipType row = repair.row();
     P4kShipDto base = repair.base();
     UUID guid = repair.baseGuid();
@@ -266,7 +270,21 @@ public class P4kShipReconciler {
     context.stamp(P4kKind.SHIP, base, row, guid);
     context
         .getReport()
-        .changed(P4kKind.SHIP, base, "p4k_uuid", oldGuid.toString(), guid.toString());
+        .changed(
+            P4kKind.SHIP, base, P4kReportColumns.P4K_UUID, oldGuid.toString(), guid.toString());
+    if (oldGuid.equals(row.getExternalUuid()) && rows.byWikiUuid(guid).isEmpty()) {
+      if (context.isApply()) {
+        row.setExternalUuid(guid);
+      }
+      context
+          .getReport()
+          .changed(
+              P4kKind.SHIP,
+              base,
+              P4kReportColumns.EXTERNAL_UUID,
+              oldGuid.toString(),
+              guid.toString());
+    }
     context.getReport().matched(P4kKind.SHIP, true);
   }
 
