@@ -113589,6 +113589,10 @@
               "$ref" : "#/components/schemas/BlueprintRequirementModifierDto"
             }
           },
+          "requiredGroupCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "requirementGroups" : {
             "type" : "array",
             "items" : {
@@ -114568,14 +114572,75 @@
           "stats" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/Stat"
+              "$ref" : "#/components/schemas/RecipeQualityStat"
             }
           },
           "weaponModes" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/WeaponMode"
+              "$ref" : "#/components/schemas/RecipeQualityWeaponMode"
             }
+          }
+        }
+      },
+      "RecipeQualityStat" : {
+        "type" : "object",
+        "properties" : {
+          "base" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "change" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "propertyKey" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "ADJUSTED", "UNCHANGED", "UNSUPPORTED_RANGE", "UNSUPPORTED_NUMERIC", "UNSUPPORTED_OVERLAP", "SELECTION_REQUIRED", "MISSING_INPUT", "INVALID_TARGET_VALUE" ]
+          },
+          "value" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "RecipeQualityWeaponMode" : {
+        "type" : "object",
+        "properties" : {
+          "alpha" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "damagePerPellet" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "damagePerSecond" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "damageState" : {
+            "type" : "string",
+            "enum" : [ "ADJUSTED", "UNCHANGED", "UNSUPPORTED_RANGE", "UNSUPPORTED_NUMERIC", "UNSUPPORTED_OVERLAP", "SELECTION_REQUIRED", "MISSING_INPUT", "INVALID_TARGET_VALUE" ]
+          },
+          "fireRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "fireRateState" : {
+            "type" : "string",
+            "enum" : [ "ADJUSTED", "UNCHANGED", "UNSUPPORTED_RANGE", "UNSUPPORTED_NUMERIC", "UNSUPPORTED_OVERLAP", "SELECTION_REQUIRED", "MISSING_INPUT", "INVALID_TARGET_VALUE" ]
+          },
+          "modeIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nominalDps" : {
+            "type" : "number",
+            "format" : "double"
           }
         }
       },
@@ -117297,30 +117362,6 @@
         },
         "required" : [ "version" ]
       },
-      "Stat" : {
-        "type" : "object",
-        "properties" : {
-          "base" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "change" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "propertyKey" : {
-            "type" : "string"
-          },
-          "state" : {
-            "type" : "string",
-            "enum" : [ "ADJUSTED", "UNCHANGED", "UNSUPPORTED_RANGE", "UNSUPPORTED_NUMERIC", "UNSUPPORTED_OVERLAP", "SELECTION_REQUIRED", "MISSING_INPUT", "INVALID_TARGET_VALUE" ]
-          },
-          "value" : {
-            "type" : "number",
-            "format" : "double"
-          }
-        }
-      },
       "StockLevelCreateRequest" : {
         "type" : "object",
         "properties" : {
@@ -119094,43 +119135,6 @@
           }
         },
         "required" : [ "version" ]
-      },
-      "WeaponMode" : {
-        "type" : "object",
-        "properties" : {
-          "alpha" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "damagePerPellet" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "damagePerSecond" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "damageState" : {
-            "type" : "string",
-            "enum" : [ "ADJUSTED", "UNCHANGED", "UNSUPPORTED_RANGE", "UNSUPPORTED_NUMERIC", "UNSUPPORTED_OVERLAP", "SELECTION_REQUIRED", "MISSING_INPUT", "INVALID_TARGET_VALUE" ]
-          },
-          "fireRate" : {
-            "type" : "number",
-            "format" : "double"
-          },
-          "fireRateState" : {
-            "type" : "string",
-            "enum" : [ "ADJUSTED", "UNCHANGED", "UNSUPPORTED_RANGE", "UNSUPPORTED_NUMERIC", "UNSUPPORTED_OVERLAP", "SELECTION_REQUIRED", "MISSING_INPUT", "INVALID_TARGET_VALUE" ]
-          },
-          "modeIndex" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "nominalDps" : {
-            "type" : "number",
-            "format" : "double"
-          }
-        }
       },
       "WipeException" : {
         "type" : "object",

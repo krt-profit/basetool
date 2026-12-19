@@ -5,7 +5,7 @@
 - **Deciders:** @greluc. He chose that the Basetool computes values by quality itself, by the
   shared contract, and does not take computed values from p4kx (#4127).
 - **Related:** spec [`personal-inventory-blueprints.md`](../specs/personal-inventory-blueprints.md)
-  (REQ-INV-074, REQ-INV-009) · spec [`p4k-catalogue.md`](../specs/p4k-catalogue.md) (REQ-P4K-027,
+  (REQ-INV-074, REQ-INV-075, REQ-INV-009) · spec [`p4k-catalogue.md`](../specs/p4k-catalogue.md) (REQ-P4K-027,
   REQ-P4K-030) · ADR-0449 · p4kx `docs/catalog-combat-quality.md` (`formulaVersion` 1, p4kx
   ADR-0388)
 
@@ -64,3 +64,17 @@ recipe position the key needs.
   export lists.
 - **Keep the Basetool's own combination.** The two tools would disagree, and members would have no
   way to tell which one is right.
+
+## Amendment 1 — The recipe view asks the backend
+
+The recipe view (REQ-INV-075) shows the combined values by asking the backend for them at its
+branch and qualities, instead of carrying a JavaScript copy of the formula.
+
+- **One implementation.** The formula exists once, in `blueprint.internal.quality`, and the p4kx
+  vectors pin it. A frontend copy would need the same vectors, a second parity harness and every
+  change twice.
+- **Cost.** One small read per slider pause (150 ms of rest), which the view drops when a later
+  request overtook it. The per-group chips keep their local change while the request runs.
+- **Weapon projection.** `NominalProjectile` lives in `catalogue.api`; the fire-mode base values of
+  REQ-P4K-030 and the recipe view's values derive alpha and DPS through it, so the projection rule
+  exists once as well.

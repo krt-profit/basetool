@@ -30,6 +30,7 @@ import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintB
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintRecipeDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintUpdateRequest;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.RecipeQualityRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
@@ -37,6 +38,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.security.CurrentUser;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.SectionFallback;
 import de.greluc.krt.profit.basetool.frontend.kernel.web.StringNormalization;
 import de.greluc.krt.profit.basetool.frontend.personalinventory.model.PersonalInventoryItemDto;
+import jakarta.validation.Valid;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -188,6 +190,25 @@ public class PersonalInventoryBlueprintsPageController {
   }
 
   /**
+   * Relays the recipe view's branch and qualities to the backend, which computes the values with
+   * the p4kx formula (REQ-INV-074). Reads only; a backend error is relayed as its {@code
+   * problem+json}.
+   *
+   * @param id owned-blueprint entry id
+   * @param request the chosen branch and qualities
+   * @return {@code 200} with the values or the rejection, or the relayed backend error
+   */
+  @PostMapping(value = "/{id}/recipe/quality", headers = "X-Requested-With=XMLHttpRequest")
+  @ResponseBody
+  public ResponseEntity<Object> recipeQuality(
+      @PathVariable @NotNull UUID id, @RequestBody @Valid RecipeQualityRequest request) {
+    return relay(
+        log,
+        "compute blueprint recipe quality " + id,
+        () -> ResponseEntity.ok(blueprintClient.recipeQuality(id, request)));
+  }
+
+  /**
    * Proxies the backend craftability endpoint: per owned blueprint, the craftable counts, effective
    * quality and missing materials.
    *
@@ -218,7 +239,7 @@ public class PersonalInventoryBlueprintsPageController {
   @NotNull
   private static PersonalBlueprintRecipeDto emptyRecipe() {
     return new PersonalBlueprintRecipeDto(
-        null, 0, List.of(), List.of(), List.of(), List.of(), List.of(), null, null);
+        null, 0, List.of(), List.of(), List.of(), List.of(), List.of(), null, null, null);
   }
 
   /**

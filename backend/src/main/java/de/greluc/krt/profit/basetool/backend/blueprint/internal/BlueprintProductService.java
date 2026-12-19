@@ -307,7 +307,8 @@ public class BlueprintProductService implements BlueprintProducts {
         baseStats(recipe.getOutputItem()),
         weaponModes(recipe.getOutputItem()),
         miningLaser(recipe.getOutputItem()),
-        recipe.getWikiMetadata());
+        recipe.getWikiMetadata(),
+        recipe.getRequiredGroupCount());
   }
 
   /**

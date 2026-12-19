@@ -118,7 +118,7 @@ final class RecipeQualities {
    * @return one entry per stat
    */
   @NotNull
-  private static List<RecipeQualityResponse.Stat> stats(
+  private static List<RecipeQualityResponse.RecipeQualityStat> stats(
       @NotNull QualityRecipe recipe,
       @NotNull QualityEvaluation.Evaluated evaluated,
       @NotNull List<BlueprintStatBaseDto> baseStats) {
@@ -127,18 +127,20 @@ final class RecipeQualities {
     Set<String> targets = new LinkedHashSet<>();
     recipe.contributions().stream().map(QualityContribution::target).forEach(targets::add);
     targets.addAll(recipe.unresolvedTargets());
-    List<RecipeQualityResponse.Stat> stats = new ArrayList<>(targets.size());
+    List<RecipeQualityResponse.RecipeQualityStat> stats = new ArrayList<>(targets.size());
     for (String target : targets) {
       QualityAdjustment adjustment =
           Objects.requireNonNull(evaluated.adjustments().get(target), target);
       Double base = bases.get(target);
       Double change = change(adjustment);
       if (base == null) {
-        stats.add(new RecipeQualityResponse.Stat(target, stateOf(adjustment), change, null, null));
+        stats.add(
+            new RecipeQualityResponse.RecipeQualityStat(
+                target, stateOf(adjustment), change, null, null));
       } else {
         TargetValue value = evaluated.valueOf(target, base);
         stats.add(
-            new RecipeQualityResponse.Stat(
+            new RecipeQualityResponse.RecipeQualityStat(
                 target,
                 value.state(),
                 value.state() == QualityState.ADJUSTED ? change : null,
@@ -157,7 +159,7 @@ final class RecipeQualities {
    * @return the mode's values
    */
   @NotNull
-  private static RecipeQualityResponse.WeaponMode weaponMode(
+  private static RecipeQualityResponse.RecipeQualityWeaponMode weaponMode(
       @NotNull QualityEvaluation.Evaluated evaluated, @NotNull BlueprintWeaponModeDto mode) {
     Double damageBase =
         mode.damagePerPellet() != null ? mode.damagePerPellet() : mode.damagePerSecond();
@@ -167,7 +169,7 @@ final class RecipeQualities {
     NominalProjectile.Values projection =
         BlueprintWeaponModeDto.projection(
             mode.modeKind(), mode.pellets(), damagePerPellet, fireRate.value());
-    return new RecipeQualityResponse.WeaponMode(
+    return new RecipeQualityResponse.RecipeQualityWeaponMode(
         mode.modeIndex(),
         damage.state(),
         damagePerPellet,

@@ -57,7 +57,7 @@ class RecipeQualitiesTest {
     RecipeQualityResponse response =
         evaluate(recipe, List.of(), List.of(entry(position(0), 1000), entry(position(1), 500)));
 
-    RecipeQualityResponse.Stat health = stat(response, HEALTH);
+    RecipeQualityResponse.RecipeQualityStat health = stat(response, HEALTH);
     assertThat(health.state()).isEqualTo(QualityState.ADJUSTED);
     assertThat(health.change()).isCloseTo(1.3, within(TOLERANCE));
     assertThat(health.value()).isCloseTo(1300.0, within(1e-3));
@@ -67,7 +67,8 @@ class RecipeQualitiesTest {
   void withoutQualities_everyPositionIsEvaluatedAtQ500_notLeftAtTheBaseValue() {
     Blueprint recipe = recipe(null, mandatory(0, HEALTH), mandatory(1, HEALTH));
 
-    RecipeQualityResponse.Stat health = stat(evaluate(recipe, List.of(), List.of()), HEALTH);
+    RecipeQualityResponse.RecipeQualityStat health =
+        stat(evaluate(recipe, List.of(), List.of()), HEALTH);
 
     assertThat(health.value()).isCloseTo(1200.0, within(1e-3));
   }
@@ -83,7 +84,7 @@ class RecipeQualitiesTest {
     RecipeQualityResponse response =
         evaluate(recipe, List.of(), List.of(entry(position(0), 1000), entry(position(1), 0)));
 
-    RecipeQualityResponse.WeaponMode mode = response.weaponModes().getFirst();
+    RecipeQualityResponse.RecipeQualityWeaponMode mode = response.weaponModes().getFirst();
     assertThat(mode.damagePerPellet()).isCloseTo(12.0, within(TOLERANCE));
     assertThat(mode.fireRate()).isCloseTo(600.0, within(TOLERANCE));
     assertThat(mode.alpha()).isCloseTo(24.0, within(TOLERANCE));
@@ -94,7 +95,8 @@ class RecipeQualitiesTest {
   void aChooseOneRecipeWithoutAChoice_needsASelectionForTheOptionsStats() {
     Blueprint recipe = recipe(1, mandatory(0, HEALTH), mandatory(1, HEALTH));
 
-    RecipeQualityResponse.Stat health = stat(evaluate(recipe, List.of(), List.of()), HEALTH);
+    RecipeQualityResponse.RecipeQualityStat health =
+        stat(evaluate(recipe, List.of(), List.of()), HEALTH);
 
     assertThat(health.state()).isEqualTo(QualityState.SELECTION_REQUIRED);
     assertThat(health.value()).isNull();
@@ -165,7 +167,7 @@ class RecipeQualitiesTest {
         new RecipeQualityRequest(chosen, qualities));
   }
 
-  private static RecipeQualityResponse.Stat stat(
+  private static RecipeQualityResponse.RecipeQualityStat stat(
       @NotNull RecipeQualityResponse response, @NotNull String key) {
     return response.stats().stream()
         .filter(stat -> stat.propertyKey().equals(key))

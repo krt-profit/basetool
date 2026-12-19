@@ -39,8 +39,8 @@ import org.jetbrains.annotations.Unmodifiable;
 public record RecipeQualityResponse(
     int formulaVersion,
     @Nullable QualityRejection rejection,
-    @NotNull @Unmodifiable List<Stat> stats,
-    @NotNull @Unmodifiable List<WeaponMode> weaponModes) {
+    @NotNull @Unmodifiable List<RecipeQualityStat> stats,
+    @NotNull @Unmodifiable List<RecipeQualityWeaponMode> weaponModes) {
 
   /**
    * Copies the lists.
@@ -65,7 +65,7 @@ public record RecipeQualityResponse(
    * @param base the crafted item's base value, {@code null} when not stored
    * @param value the value at the qualities, {@code null} without a base value or a change
    */
-  public record Stat(
+  public record RecipeQualityStat(
       @NotNull String propertyKey,
       @NotNull QualityState state,
       @Nullable Double change,
@@ -84,7 +84,7 @@ public record RecipeQualityResponse(
    * @param alpha the damage of one discharge at the qualities, or {@code null}
    * @param nominalDps the theoretical damage per second at the qualities, or {@code null}
    */
-  public record WeaponMode(
+  public record RecipeQualityWeaponMode(
       int modeIndex,
       @NotNull QualityState damageState,
       @Nullable Double damagePerPellet,
