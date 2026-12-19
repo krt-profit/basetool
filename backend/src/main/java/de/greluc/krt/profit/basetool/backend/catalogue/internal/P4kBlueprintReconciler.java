@@ -271,8 +271,8 @@ public class P4kBlueprintReconciler {
       return false;
     }
     P4kBlueprintRecipe stored = P4kBlueprintRecipe.stored(row);
-    if (recipe.matches(stored)) {
-      if (stored != null && context.isApply() && !recipe.positionsMatch(stored)) {
+    if (stored != null && recipe.matches(stored)) {
+      if (context.isApply() && !recipe.positionsMatch(stored)) {
         recipe.writePositionsTo(row);
       }
       return false;
