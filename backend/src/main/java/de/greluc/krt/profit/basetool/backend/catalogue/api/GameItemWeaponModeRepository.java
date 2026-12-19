@@ -63,4 +63,29 @@ public interface GameItemWeaponModeRepository extends JpaRepository<GameItemWeap
          OR m.zeroDamageRange IS NOT NULL
       """)
   long countWeapons();
+
+  /**
+   * Counts the entries that state a projectile's damage and its flight distance.
+   *
+   * @return the number of such {@code game_item_weapon_mode} rows
+   */
+  @Query(
+      """
+      SELECT COUNT(m) FROM GameItemWeaponMode m
+      WHERE m.damagePerPellet IS NOT NULL AND m.flightDistance IS NOT NULL
+      """)
+  long countProjectileModesWithFlightDistance();
+
+  /**
+   * Counts the entries that state a projectile's damage but no flight distance, the catalogue
+   * leaving the projectile's speed or lifetime unread.
+   *
+   * @return the number of such {@code game_item_weapon_mode} rows
+   */
+  @Query(
+      """
+      SELECT COUNT(m) FROM GameItemWeaponMode m
+      WHERE m.damagePerPellet IS NOT NULL AND m.flightDistance IS NULL
+      """)
+  long countProjectileModesWithoutFlightDistance();
 }

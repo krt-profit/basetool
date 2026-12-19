@@ -125,16 +125,18 @@ final class P4kReducedWeaponModes {
    * @param pellets the projectiles per discharge, or {@code null}
    * @param damagePerPellet the damage of one projectile, or {@code null}
    * @param fireRate the discharges per minute, or {@code null}
+   * @param flightDistance the metres a projectile flies, or {@code null}
    * @param beam the values of a beam, or {@code null}
    */
   private record Values(
       @Nullable Integer pellets,
       @Nullable Double damagePerPellet,
       @Nullable Double fireRate,
+      @Nullable Double flightDistance,
       @Nullable P4kItemStats.Beam beam) {
 
     /** The values of a mode the catalogue states none for. */
-    private static final Values NONE = new Values(null, null, null, null);
+    private static final Values NONE = new Values(null, null, null, null, null);
 
     /**
      * The values of a beam alone.
@@ -144,12 +146,13 @@ final class P4kReducedWeaponModes {
      */
     @NotNull
     private static Values beam(@Nullable P4kItemStats.Beam beam) {
-      return new Values(null, null, null, beam);
+      return new Values(null, null, null, null, beam);
     }
 
     /**
      * The values of this shot at full charge: the damage times the multiplier, without a fire rate,
-     * which the charge time decides. A charged beam's values stay unstated.
+     * which the charge time decides; the flight distance stays. A charged beam's values stay
+     * unstated.
      *
      * @param multiplier the damage multiplier at full charge
      * @return the charged values
@@ -160,6 +163,7 @@ final class P4kReducedWeaponModes {
           pellets,
           damagePerPellet == null ? null : positive(damagePerPellet * multiplier),
           null,
+          flightDistance,
           null);
     }
 
@@ -177,6 +181,7 @@ final class P4kReducedWeaponModes {
           pellets == null ? null : pellets * count,
           damagePerPellet,
           fireRate,
+          flightDistance,
           beam == null
               ? null
               : new P4kItemStats.Beam(
@@ -311,7 +316,8 @@ final class P4kReducedWeaponModes {
                 values.damagePerPellet(),
                 values.fireRate(),
                 values.beam(),
-                tool));
+                tool,
+                values.flightDistance()));
       }
     }
     return stated ? List.copyOf(out) : null;
@@ -460,6 +466,7 @@ final class P4kReducedWeaponModes {
         pellets == null || pellets <= 0 ? null : pellets,
         damagePerPellet(values),
         positive(P4kReducedCells.number(values.get("fireRateRpm"))),
+        positive(P4kReducedCells.number(values.get("nominalFlightDistance"))),
         null);
   }
 
