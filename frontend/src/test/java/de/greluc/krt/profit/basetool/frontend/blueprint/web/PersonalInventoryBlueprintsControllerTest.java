@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.frontend.blueprint.web;
 import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatchers.anyTypeRef;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -39,8 +38,6 @@ import de.greluc.krt.profit.basetool.frontend.blueprint.model.BlueprintProductDt
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintBatchCreateRequest;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintBatchResultDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintRecipeDto;
-import de.greluc.krt.profit.basetool.frontend.blueprint.model.RecipeQualityRequest;
-import de.greluc.krt.profit.basetool.frontend.blueprint.model.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.support.ReauthPageMvc;
@@ -52,7 +49,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
 
 /**
@@ -208,24 +204,6 @@ class PersonalInventoryBlueprintsControllerTest {
 
     assertEquals("Arclight Pistol", result.productName());
     assertEquals(2, result.variantCount());
-  }
-
-  @Test
-  void recipeQuality_relaysTheBranchAndQualitiesToTheBackend() {
-    UUID id = UUID.randomUUID();
-    RecipeQualityRequest request = new RecipeQualityRequest(List.of(), List.of());
-    RecipeQualityResponse response = new RecipeQualityResponse(1, null, List.of(), List.of());
-    when(backendApiClient.post(
-            eq("/api/v1/personal-blueprints/{id}/recipe/quality"),
-            eq(request),
-            eq(RecipeQualityResponse.class),
-            eq(id)))
-        .thenReturn(response);
-
-    ResponseEntity<Object> result = controller.recipeQuality(id, request);
-
-    assertEquals(200, result.getStatusCode().value());
-    assertSame(response, result.getBody());
   }
 
   @Test

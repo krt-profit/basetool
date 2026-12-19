@@ -955,7 +955,8 @@ recipe, at the view's branch and slider qualities
   *`BlueprintModuleContractTest`.*
 
 **Enforced by:** `RecipeQualitiesTest`, `BlueprintRecipePositionDtoTest`,
-`BlueprintModuleContractTest`, `PersonalInventoryBlueprintsControllerTest`,
+`BlueprintModuleContractTest`, `PersonalBlueprintRecipeQualityControllerTest`,
 `blueprint-quality-request.test.mjs` · **Code:** `RecipeQualities`, `QualityRecipes`,
-`PersonalBlueprintController#recipeQuality`, `personal-inventory-blueprint-quality.js`,
+`PersonalBlueprintController#recipeQuality`, `PersonalBlueprintRecipeQualityController`,
+`personal-inventory-blueprint-quality.js`,
 `personal-inventory-blueprint-quality-request.js` · **Decision:** ADR-0464 · **Issues:** #4128
