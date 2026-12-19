@@ -167,6 +167,20 @@ class PatchChangeTriggerIntegrationTest {
   }
 
   @Test
+  void theHistoryReadsBackTheCountsTheTriggerRecorded() {
+    persistOrder(RefineryOrderStatus.OPEN, BEFORE);
+
+    PatchChangeDto recorded = trigger.trigger(request("0.1", LIVE_AT));
+
+    assertThat(recorded.counts()).isNotEmpty();
+    assertThat(history.history())
+        .filteredOn(entry -> entry.id().equals(recorded.id()))
+        .singleElement()
+        .satisfies(entry ->
+            assertThat(entry.counts()).containsExactlyInAnyOrderElementsOf(recorded.counts()));
+  }
+
+  @Test
   void aWrongConfirmationRecordsNothing() {
     UUID openBefore = persistOrder(RefineryOrderStatus.OPEN, BEFORE);
     TriggerPatchChangeRequest typo =
