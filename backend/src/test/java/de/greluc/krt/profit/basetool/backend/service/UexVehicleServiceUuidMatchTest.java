@@ -730,6 +730,36 @@ class UexVehicleServiceUuidMatchTest {
     verify(shipTypeRepository, never()).findById(any());
   }
 
+  @Test
+  void aStoreSlugAnotherListingOfTheFeedCarriesFindsNone_andTheVehicleGetsARowOfItsOwn() {
+    String tacStore = "https://robertsspaceindustries.com/pledge/ships/starlancer/Starlancer-TAC";
+    ShipType tac = new ShipType();
+    tac.setId(UUID.randomUUID());
+    tac.setName("MISC Starlancer TAC");
+    tac.setUexVehicleId(241);
+    List<ShipType> rows = inMemory(tac);
+    lenient()
+        .when(rsiIdentities.findShipTypeIdsBySlug("starlancer-tac"))
+        .thenReturn(List.of(tac.getId()));
+    lenient().when(shipTypeRepository.findById(tac.getId())).thenReturn(Optional.of(tac));
+    when(uexClient.getVehicles())
+        .thenReturn(
+            fetched(
+                List.of(
+                    storeListing(241, "Starlancer TAC", tacStore),
+                    storeListing(243, "Starlancer BLD", tacStore))));
+    when(shipTypeRepository.markUexDeletedExcept(any(), any())).thenReturn(0);
+
+    service.syncVehicles();
+
+    assertEquals(2, rows.size());
+    assertEquals(241, tac.getUexVehicleId());
+    ShipType created = rows.getLast();
+    assertEquals("Starlancer BLD", created.getName());
+    assertEquals(243, created.getUexVehicleId());
+    assertEquals(GameItemSourceSystem.UEX_ONLY, created.getSourceSystems());
+  }
+
   /**
    * Builds UEX's listing of the Ironclad Assault, whose store URL ends in a mixed-case slug.
    *

@@ -1619,7 +1619,10 @@ request and no sync writes it.
 - **The UEX vehicle sync** resolves by `external_uuid`, then `uex_vehicle_id`, then the aliased
   class name when exactly one ship type carries it, then the name and the full name
   (REQ-DATA-041), then the one ship type holding an RSI identity whose slug is the last path
-  segment of the vehicle's store URL (REQ-P4K-087), and only then seeds.
+  segment of the vehicle's store URL (REQ-P4K-087), and only then seeds. A store slug the store URLs
+  of several fetched vehicles end in is no identity evidence, as a shared game UUID is not
+  (REQ-DATA-033): UEX files some concept ships under the store page of another ship
+  (`Starlancer BLD` under `Starlancer-TAC`, `CSV-FM` under `CSV-SM`).
 - **The SC Wiki vehicle sync** resolves by `external_uuid`, then the ship type whose `p4k_uuid` is
   the Wiki vehicle's UUID, then the ship type that holds the UEX vehicle id aliased to its class
   name, then the name or the in-game name when only one Wiki vehicle carries it (ADR-0379,
@@ -1686,6 +1689,8 @@ request and no sync writes it.
 - [x] The V310 merge moves every reference onto the survivor, carries the UEX columns over, bumps
   the versions and deletes the UEX half; a half that is not `UEX_ONLY`, or an ambiguous class name,
   merges nothing.
+- [x] A vehicle whose store slug another fetched vehicle's store URL also ends in finds no ship type
+  by it and seeds a row of its own (`UexVehicleServiceUuidMatchTest`).
 
 **Enforced by:** `UexVehicleServiceUuidMatchTest`, `ScWikiVehicleSyncServiceTest`,
 `P4kImportServiceTest`, `V310MigrationTest` · **Code:** `ShipTypeUexAlias`, the three
