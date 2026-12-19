@@ -71,6 +71,30 @@ class CatalogueStatBusinessGaugesTest {
     assertThat(weapons(registry)).isEqualTo(612.0);
   }
 
+  @Test
+  void projectileModes_carryOneSeriesPerFlightDistanceState() {
+    GameItemWeaponModeRepository modes = mock(GameItemWeaponModeRepository.class);
+    when(modes.countProjectileModesWithFlightDistance()).thenReturn(940L);
+    when(modes.countProjectileModesWithoutFlightDistance()).thenReturn(12L);
+    SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    CatalogueStatBusinessGauges gauges =
+        new CatalogueStatBusinessGauges(mock(GameItemStatRepository.class), modes);
+
+    gauges.register(registry);
+    assertThat(projectileModes(registry)).isEqualTo(Map.of("stated", 0.0, "unstated", 0.0));
+
+    gauges.sample();
+    assertThat(projectileModes(registry)).isEqualTo(Map.of("stated", 940.0, "unstated", 12.0));
+  }
+
+  private static Map<String, Double> projectileModes(SimpleMeterRegistry registry) {
+    return registry.find(CatalogueMetricNames.CATALOGUE_WEAPON_PROJECTILE_MODES).gauges().stream()
+        .collect(
+            Collectors.toMap(
+                gauge -> gauge.getId().getTag(CatalogueMetricNames.TAG_FLIGHT_DISTANCE),
+                Gauge::value));
+  }
+
   private static double weapons(SimpleMeterRegistry registry) {
     return registry.get(CatalogueMetricNames.CATALOGUE_WEAPONS_WITH_FIRE_MODES).gauge().value();
   }

@@ -128,6 +128,10 @@ const DICT = {
     laserClusterFactor: 'Cluster factor',
     laserCatastrophicWindowRate: 'Catastrophic charge rate',
     laserInertMaterial: 'Inert material',
+    modeAlpha: 'Alpha',
+    modeNominalDps: 'DPS',
+    modeFlightDistance: 'Flight distance',
+    modeBaseValue: 'Base value without ingredient quality',
 };
 
 const shotgunPrimary = {
@@ -408,5 +412,30 @@ assert.equal(
         .length,
     1,
     'an item without a laser adds no line',
+);
+const projected = renderWeaponModeLines(
+    [{ ...shotgunPrimary, alpha: 46, nominalDps: 295.1666666666667, flightDistance: 600 }],
+    ['damage'],
+    DICT,
+    'en',
+    'rpm',
+);
+projected.show('damage', 1.2, false);
+const projectedLine = projected.element.children[0];
+assert.deepEqual(
+    partsOf(projectedLine).slice(3),
+    ['Alpha 46', 'DPS 295', 'Flight distance 600 m'],
+    'a projectile entry shows its base alpha, damage per second and flight distance',
+);
+assert.equal(
+    projectedLine.children[3].title,
+    'Base value without ingredient quality · Source: P4K',
+    'the projection values are base values',
+);
+const unprojected = renderWeaponModeLines([charged], ['damage'], DICT, 'en', 'rpm');
+assert.equal(
+    unprojected.element.children[0].textContent,
+    'Mode 2 · Charged' + 'no value in the catalogue',
+    'a charged entry without alpha shows no projection values',
 );
 console.log('blueprint-weapon-modes: all assertions passed');

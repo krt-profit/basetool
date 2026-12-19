@@ -63,6 +63,23 @@ public final class CatalogueMetricNames {
       "basetool.catalogue.weapons.with.fire.modes";
 
   /**
+   * Gauge {@code basetool_catalogue_weapon_projectile_modes} — tag {@code flight_distance} ({@link
+   * #FLIGHT_DISTANCE_STATED} or {@link #FLIGHT_DISTANCE_UNSTATED}): the fire-mode entries stating a
+   * projectile's damage, by whether they state its flight distance (REQ-P4K-030, REQ-OBS-023).
+   */
+  public static final String CATALOGUE_WEAPON_PROJECTILE_MODES =
+      "basetool.catalogue.weapon.projectile.modes";
+
+  /** Tag {@code flight_distance} of {@link #CATALOGUE_WEAPON_PROJECTILE_MODES}. */
+  public static final String TAG_FLIGHT_DISTANCE = "flight_distance";
+
+  /** The {@link #TAG_FLIGHT_DISTANCE} value of the entries with a flight distance. */
+  public static final String FLIGHT_DISTANCE_STATED = "stated";
+
+  /** The {@link #TAG_FLIGHT_DISTANCE} value of the entries without a flight distance. */
+  public static final String FLIGHT_DISTANCE_UNSTATED = "unstated";
+
+  /**
    * Untagged gauge {@code basetool_catalogue_items_unobtainable}: the game items an admin hid as
    * not obtainable in the game (REQ-P4K-048).
    */

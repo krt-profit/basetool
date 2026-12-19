@@ -1,0 +1,68 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1h
+
+tests:
+  - name: silent - projectile modes carry their flight distance
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapon_projectile_modes{job="basetool-backend",flight_distance="stated"}'
+        values: "940x4320"
+      - series: 'basetool_catalogue_weapon_projectile_modes{job="basetool-backend",flight_distance="unstated"}'
+        values: "12x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kWeaponFlightDistanceMissing
+        exp_alerts: []
+
+  - name: silent - no projectile mode at all, which P4kWeaponFireModesMissing covers
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapon_projectile_modes{job="basetool-backend",flight_distance="stated"}'
+        values: "0x4320"
+      - series: 'basetool_catalogue_weapon_projectile_modes{job="basetool-backend",flight_distance="unstated"}'
+        values: "0x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kWeaponFlightDistanceMissing
+        exp_alerts: []
+
+  - name: silent - zero for less than two days, as before the first APPLY after a deploy
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapon_projectile_modes{job="basetool-backend",flight_distance="stated"}'
+        values: "0x1440 940x2880"
+      - series: 'basetool_catalogue_weapon_projectile_modes{job="basetool-backend",flight_distance="unstated"}'
+        values: "952x1440 12x2880"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kWeaponFlightDistanceMissing
+        exp_alerts: []
+
+  - name: fires - projectile modes but none with a flight distance for two days
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapon_projectile_modes{job="basetool-backend",flight_distance="stated"}'
+        values: "0x4320"
+      - series: 'basetool_catalogue_weapon_projectile_modes{job="basetool-backend",flight_distance="unstated"}'
+        values: "952x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kWeaponFlightDistanceMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "No projectile fire mode carries its flight distance"
+              description: "For two days fire-mode entries state a projectile's damage but none its flight distance, so the blueprint recipe view shows no range for any projectile weapon (REQ-P4K-030, REQ-OBS-023, ADR-0449). The P4K import reads it from nominalFlightDistance of the reduced catalogue's projections.weaponCombatBases rows of model nominalBullet. Re-apply the current Build, which REQ-P4K-004 allows; if it stays missing, check that the export states nominalFlightDistance and that P4kReducedWeaponModes reads it."
+
+  - name: silent - the series is absent (no scrape)
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_weapons_with_fire_modes{job="basetool-backend"}'
+        values: "259x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kWeaponFlightDistanceMissing
+        exp_alerts: []

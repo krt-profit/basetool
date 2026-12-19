@@ -37,7 +37,9 @@ import org.springframework.stereotype.Component;
  * The gauges {@code basetool_catalogue_items_with_stats{source}}, the game items with a stored
  * blueprint stat base value per {@link GameItemStatSource} (REQ-OBS-023, ADR-0342), and {@code
  * basetool_catalogue_weapons_with_fire_modes}, the game items with a stored fire mode that states a
- * projectile's or a beam's value (ADR-0449).
+ * projectile's or a beam's value (ADR-0449), and {@code
+ * basetool_catalogue_weapon_projectile_modes{flight_distance}}, the fire-mode entries stating a
+ * projectile's damage by whether they state its flight distance.
  */
 @Component
 @RequiredArgsConstructor
@@ -51,6 +53,10 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
       new EnumMap<>(GameItemStatSource.class);
 
   private final AtomicLong weaponsWithFireModes = new AtomicLong();
+
+  private final AtomicLong projectileModesWithFlightDistance = new AtomicLong();
+
+  private final AtomicLong projectileModesWithoutFlightDistance = new AtomicLong();
 
   @Override
   public void register(@NotNull MeterRegistry registry) {
@@ -66,6 +72,27 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
             weaponsWithFireModes,
             AtomicLong::doubleValue)
         .register(registry);
+    registerProjectileModes(
+        registry, CatalogueMetricNames.FLIGHT_DISTANCE_STATED, projectileModesWithFlightDistance);
+    registerProjectileModes(
+        registry,
+        CatalogueMetricNames.FLIGHT_DISTANCE_UNSTATED,
+        projectileModesWithoutFlightDistance);
+  }
+
+  /**
+   * Registers one series of {@code basetool_catalogue_weapon_projectile_modes}.
+   *
+   * @param registry the registry
+   * @param flightDistance the {@code flight_distance} tag value
+   * @param holder the series' value
+   */
+  private static void registerProjectileModes(
+      @NotNull MeterRegistry registry, @NotNull String flightDistance, @NotNull AtomicLong holder) {
+    Gauge.builder(
+            CatalogueMetricNames.CATALOGUE_WEAPON_PROJECTILE_MODES, holder, AtomicLong::doubleValue)
+        .tag(CatalogueMetricNames.TAG_FLIGHT_DISTANCE, flightDistance)
+        .register(registry);
   }
 
   @Override
@@ -73,5 +100,9 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
     itemsWithStats.forEach(
         (source, holder) -> holder.set(gameItemStatRepository.countItemsWithStatsBySource(source)));
     weaponsWithFireModes.set(gameItemWeaponModeRepository.countWeapons());
+    projectileModesWithFlightDistance.set(
+        gameItemWeaponModeRepository.countProjectileModesWithFlightDistance());
+    projectileModesWithoutFlightDistance.set(
+        gameItemWeaponModeRepository.countProjectileModesWithoutFlightDistance());
   }
 }

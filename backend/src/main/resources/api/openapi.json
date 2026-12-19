@@ -98613,6 +98613,10 @@
       "BlueprintWeaponModeDto" : {
         "type" : "object",
         "properties" : {
+          "alpha" : {
+            "type" : "number",
+            "format" : "double"
+          },
           "ammunitionRole" : {
             "type" : "string",
             "enum" : [ "PRIMARY", "SECONDARY" ]
@@ -98634,6 +98638,10 @@
             "format" : "double"
           },
           "fireRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "flightDistance" : {
             "type" : "number",
             "format" : "double"
           },
@@ -98660,6 +98668,10 @@
           "modeKind" : {
             "type" : "string",
             "enum" : [ "SINGLE", "RAPID", "BURST", "CHARGED", "BEAM", "SEQUENCE", "PARALLEL", "CONDITIONAL", "SALVAGE_REPAIR", "HEALING", "GATHERING", "TRACTOR", "OTHER" ]
+          },
+          "nominalDps" : {
+            "type" : "number",
+            "format" : "double"
           },
           "pellets" : {
             "type" : "integer",
