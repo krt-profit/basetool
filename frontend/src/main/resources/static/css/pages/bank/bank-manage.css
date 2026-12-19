@@ -54,7 +54,7 @@
     }
 
     .bank-tiers__name {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
         overflow-wrap: anywhere;
     }

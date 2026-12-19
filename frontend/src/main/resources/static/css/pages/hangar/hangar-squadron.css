@@ -72,7 +72,7 @@
     }
     .hangar-tree__count {
         width: 1%;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
     .hangar-tree__fit-inner {
@@ -102,7 +102,7 @@
     .hangar-tree__owner-name {
         display: block;
         padding-left: calc(var(--touch-target-dense) + var(--space-2) + 0.75rem);
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
     .hangar-tree__owner-chip {
         margin-left: var(--space-2);
@@ -148,7 +148,7 @@
         .hangar-tree__row td.hangar-tree__count {
             order: 1;
             margin-right: 0;
-            color: var(--color-white);
+            color: var(--color-text-strong);
             font-size: 1rem;
         }
         .hangar-tree__row td.hangar-tree__count::after {

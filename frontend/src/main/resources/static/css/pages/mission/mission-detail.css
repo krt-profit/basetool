@@ -23,7 +23,7 @@
     input[type='number'] {
         width: 100%;
         padding: 0.8rem;
-        background-color: var(--control-bg);
+        background-color: var(--surface-inset);
         border: 1px solid var(--control-border);
         color: var(--color-gray-1);
         font-family: var(--font-body);
@@ -473,7 +473,7 @@
         font-family: var(--font-headline);
         font-weight: var(--fw-bold);
         font-size: 1.05rem;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-variant-numeric: tabular-nums;
     }
     .navcard .nd {
@@ -482,7 +482,7 @@
         font-weight: 300;
     }
     .navcard .nd.warn {
-        color: var(--color-warning);
+        color: var(--color-warning-text);
     }
 
     .sec-h {
@@ -502,7 +502,7 @@
         margin: 0;
     }
     .sec-h .warn {
-        color: var(--color-warning);
+        color: var(--color-warning-text);
     }
     .sec-h .legend {
         font-size: 0.72rem;
@@ -563,7 +563,7 @@
     }
     .person-name {
         font-weight: var(--fw-bold);
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-size: 0.8rem;
     }
     .notemark {
@@ -611,7 +611,7 @@
         white-space: nowrap;
     }
     td.num:not(.is-pos, .is-neg) {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
     #finance-results .card + .card {
         margin-top: 0;
@@ -755,7 +755,7 @@
         font-family: var(--font-headline);
         font-weight: var(--fw-bold);
         font-size: 1.4rem;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-variant-numeric: tabular-nums;
     }
     .attendance-count .att-label {
@@ -848,7 +848,7 @@
     .ablauf .step-title {
         font-size: 0.82rem;
         font-weight: var(--fw-bold);
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
     .ablauf .step--done .step-title {
         color: var(--color-gray-2-text);
@@ -917,7 +917,7 @@
     .ziele .ziel-title {
         font-size: 0.82rem;
         font-weight: var(--fw-bold);
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
     .ziele .ziel--non_goal .ziel-title {
         color: var(--color-gray-2-text);
@@ -977,8 +977,8 @@
     .ae-fields input {
         width: 100%;
         box-sizing: border-box;
-        background: var(--control-bg);
-        color: var(--color-white);
+        background: var(--surface-inset);
+        color: var(--color-text-strong);
         border: 1px solid var(--control-border);
         font-family: var(--font-body);
         font-size: 0.78rem;
@@ -993,8 +993,8 @@
     .ae-fields select.ae-kind {
         width: 100%;
         box-sizing: border-box;
-        background: var(--control-bg);
-        color: var(--color-white);
+        background: var(--surface-inset);
+        color: var(--color-text-strong);
         border: 1px solid var(--control-border);
         font-family: var(--font-body);
         font-size: 0.78rem;
@@ -1093,7 +1093,7 @@
         display: inline-flex;
         align-items: center;
         gap: var(--space-2);
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
 

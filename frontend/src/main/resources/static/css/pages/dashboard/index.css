@@ -266,7 +266,7 @@
     }
 
     .dash-catalogue__text .cell-title {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
 
@@ -386,7 +386,7 @@
     }
 
     .home-date__day {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-size: 1.5rem;
         font-weight: var(--fw-bold);
         font-variant-numeric: tabular-nums;
@@ -401,7 +401,7 @@
 
     .home-mission .cell-title,
     .home-notif .cell-title {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
 

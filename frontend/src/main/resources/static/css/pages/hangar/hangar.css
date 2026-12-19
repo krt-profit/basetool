@@ -40,7 +40,7 @@
         color: var(--color-gray-1);
     }
     #import-result-modal .stat-row span:last-child {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: 700;
     }
     #import-result-modal .import-list-title {

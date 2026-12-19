@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-15.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-19.
 > **Owner area:** UI · **Related ADRs:**
 > [0053](../adr/0053-standardize-user-selection-on-searchable-combobox.md) (searchable user pickers, REQ-UI-012) ·
 > [0093](../adr/0093-eliminate-inline-style-attributes-csp-style-src-attr-none.md) (no inline `style=""`, REQ-UI-013) ·
@@ -22,6 +22,8 @@
 > REQ-UI-034, REQ-UI-035 shipped) ·
 > [0371](../adr/0371-the-basetool-follows-the-websites-design-3-0.md) (Design 3.0: REQ-UI-002,
 > REQ-UI-003, REQ-UI-006, REQ-UI-007) ·
+> [0462](../adr/0462-the-basetool-follows-the-live-design-3-0-for-text-status-and-forms.md) (live
+> Design 3.0: REQ-UI-004, REQ-UI-006, REQ-UI-007) ·
 > [0378](../adr/0378-navigation-and-list-surfaces-have-distinct-edges.md) (navigation, list and dialog
 > composition, REQ-UI-007, REQ-UI-013, REQ-UI-028) ·
 > **Visual source of truth:** the design
@@ -127,7 +129,7 @@ inside `var()` (2026-09-22), and an override applies `color-no-hex` to `material
 
 The primary brand colour is **`#E77E23`** (orange, the house orange of das-kartell.org). The
 logo appears **only** in this orange, white, or black. Text on orange is always dark
-(`--color-bg-black`); white on orange reaches only 2.8:1 and is not allowed. Orange marks *action and identity* (CTAs, badges, headings),
+(`--color-bg-black`); white on orange reaches only 2.8:1 and is not allowed. Orange marks *action and identity* (CTAs, badges, the box-title mark, standalone links),
 never plain data values.
 
 This action-hierarchy is **surface-agnostic** — it governs generated documents (the PDF
@@ -192,11 +194,20 @@ the bar (`#14171C`), the manifest `background_color` the canvas (`#0D0F12`).
 ### REQ-UI-004 — Typography
 
 - **One typeface: Lato.** Body / UI default weight Light 300, Bold 700 for emphasis.
-- **Headlines:** Lato too — distinguished by **weight (Bold 700)** + **UPPERCASE only** +
-  letter-spacing `0.05em`, **not** by a separate display face. (History: Ethnocentric →
-  Audiowide → consolidated to **Lato-only** in 2026-06; the Audiowide/Ethnocentric `@font-face`
-  rules and font files were removed. `--font-headline` is kept as a Lato alias so existing
-  `var(--font-headline)` references keep resolving.)
+- **Headings** `h1`–`h6`, page titles and the titles of the dialog (`.krt-modal-head h2`), the
+  confirm dialog (`.krt-confirm-title`) and the notification toast included: Lato **Bold 700** in
+  Grau 1 `--color-gray-1`,
+  sentence case, no letter-spacing, as on das-kartell.org's Design 3.0
+  ([ADR-0462](../adr/0462-the-basetool-follows-the-live-design-3-0-for-text-status-and-forms.md)).
+  Box titles (REQ-UI-007) and buttons stay upper-case. `--font-headline` is a Lato alias, not a
+  separate display face.
+- **Text colours:** body Grau 1; bright text on dark surfaces (data values, active tabs, names)
+  `--color-text-strong` `#ECEEF0` (≥ 13 : 1 on a tile); white only on coloured fills and a hovered
+  control; muted `--color-gray-2-text`.
+- **Links:** a standalone link is orange. A link inside running text (`p`, `dd`, `blockquote`,
+  `figcaption`, `.form-hint`, `.alert`, `.markdown-content`, unclassed `a`) is `--color-link`
+  `#A8AEB7` and underlined, orange on hover (WCAG 1.4.1: orange reaches only 2.0 : 1 against the
+  body text).
 - The brand ships no monospace face; "mono" contexts use Lato with tabular figures.
   **Exception, owner decision 2026-09-27:** the Exchange API docs site's code blocks and Redoc
   code samples use the generic system `monospace`; its inline code stays Lato (REQ-XCH-002).
@@ -240,9 +251,10 @@ Status hues reuse Bereichsfarben values by appearance: danger `#A3000A`, success
 **Accessible text tints.** The canonical danger/info/success hues are dark on the gray
 surfaces and fail WCAG AA as small text. When a semantic
 colour is the **text itself** (inline validation messages, status labels, price up/down),
-use the lightened tints — `--color-danger-text` `#FF7A70`, `--color-info-text` `#8FB2F5`,
-`--color-success-text` `#4CCB5C` (all ≥ 6.0:1 on a box `#1A1E24` and a tile `#20252C`). Keep the canonical hues for fills,
-borders and the brand Bereichsfarben tags. An invalid field additionally takes a red
+use the Design 3.0 label hues — `--color-danger-text` `#EA8C8C`, `--color-info-text` `#7BACE7`,
+`--color-success-text` `#63B981`, `--color-warning-text` `#D6B23C` (≥ 6.3:1 on a box `#1A1E24`
+and a tile `#20252C`, ADR-0462). Keep the canonical hues for fills, borders and the brand
+Bereichsfarben tags; `--color-warning` is a fill only. An invalid field additionally takes a red
 hairline (`.input-error`) beside its `.field-error` message.
 
 The same rule applies to the **muted grayscale**: Grau 2 (`--color-gray-2` `#8F9399`)
@@ -268,7 +280,7 @@ now take the tints. Two `aria-hidden` glyphs kept Grau 2 as decorative exception
 2026-10-03 — the unsorted-column indicator of the material demand table and the blueprint search
 icon; DS-1 (REQ-UI-027) gave them the tint as well, so there is no exception left.
 
-**Enforced by:** `AccessibleTextTintTest` (no stylesheet sets `color` to the danger, info, success or Grau 2
+**Enforced by:** `AccessibleTextTintTest` (no stylesheet sets `color` to the danger, info, success, warning or Grau 2
 hue, and no script writes one into `style.color`; its selector exemption list for decorative
 glyphs is empty) · `AccessibilitySmokeE2eTest` (axe WCAG A/AA on six pages; its report now names every
 failing node with its colours and ratio)
@@ -319,14 +331,20 @@ triangles), thin technical markers framing content
   corner.
 - **Box title.** `.card-head`, a leading `.card-title` and `.section-title` are a title bar:
   0.8125 rem bold upper-case in `--color-title`, a `#2A3038` rule below and a 36 × 2 px orange mark
-  at its left end. Page titles stay orange.
+  at its left end. Page titles are headings (REQ-UI-004).
 - **Controls** have a fill (`--control-bg`) and a visible border (`--control-border`, ≥ 3:1 to
-  their background) — unlike the website's frameless 3.0 controls, which reach only 1.4:1.
+  their background) — unlike the website's frameless 3.0 controls, which reach only 1.65:1.
+  Text fields, selects and textareas sit on the bar fill `--surface-inset`; buttons and toggles keep
+  `--control-bg`. The ghost and secondary buttons hover to `--control-bg-hover` `#454E5A` with
+  white text. Form labels are muted `--color-gray-2-text`; the label of a checkbox or radio stays
+  Grau 1.
 - **Labels.** Department tags stay **filled** in the unchanged department colour
   (`.dept-tag--<slug>`), because several department hues are unreadable as text or as a thin
   border on the dark surfaces. Status labels (`.status-pill`, `.status-badge`) are **tinted**: the
-  status text tint as text, a 38 % frame and a 14 % fill of it (≥ 5.2:1 on a box, ≥ 4.8:1 on a
-  tile). Alerts are 8 px tiles with a 1 px tinted frame and no left bar.
+  status text tint as text, a 38 % frame and a 14 % fill of it (≥ 5.4:1 on a box, ≥ 5.0:1 on a
+  tile); the status chips (`.chip--success|danger|warning|info`) take the same shape. Alerts are
+  notices: an 8 px tile `--surface-card` with the `#2A3038` frame and a 4 px stripe on the left in
+  the status text tint; the maintenance banner is one (ADR-0462).
 - The orange bloom glow is the only "shadow" idiom.
 
 **Enforced by:** `FlushCardCornerTest` (a flush card hands its inner radius to both edges, a

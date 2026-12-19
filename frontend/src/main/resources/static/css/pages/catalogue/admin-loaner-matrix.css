@@ -105,7 +105,7 @@
     }
     /* The kernel styles .cell-title and .cell-sub only inside a .data-table. */
     .loaner-pending__meta .cell-title {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
     .loaner-pending .cell-sub,

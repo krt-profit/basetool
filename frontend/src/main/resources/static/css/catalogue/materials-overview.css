@@ -24,7 +24,7 @@
     }
 
     .mtx-dropdown__toggle strong {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
         font-variant-numeric: tabular-nums;
     }
@@ -75,7 +75,7 @@
 
     .mtx-option:hover {
         background: var(--control-bg);
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .mtx-option input {
@@ -319,7 +319,7 @@
         display: -webkit-box;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 2;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-size: var(--fs-xs);
         line-height: 1.2;
         white-space: normal;
@@ -394,7 +394,7 @@
     }
 
     .matrix-table .price-sell {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-size: var(--fs-sm);
         font-weight: var(--fw-bold);
     }
@@ -434,7 +434,7 @@
         overflow: hidden;
         white-space: normal;
         line-height: 1.25;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-size: var(--fs-sm);
         font-weight: var(--fw-bold);
     }
@@ -462,7 +462,7 @@
     }
 
     .mtx-warn--warning {
-        color: var(--color-warning);
+        color: var(--color-warning-text);
     }
 
     .matrix-table tbody tr {

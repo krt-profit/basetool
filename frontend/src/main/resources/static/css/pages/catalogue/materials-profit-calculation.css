@@ -66,7 +66,7 @@
         background: var(--control-bg);
         border: 1px solid var(--control-border);
         border-radius: var(--radius-control);
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-family: var(--font-body);
         font-size: var(--fs-sm);
         text-align: left;
@@ -122,7 +122,7 @@
 
     .profit-option:hover {
         background: var(--control-bg);
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .profit-option input {
@@ -156,7 +156,7 @@
     }
 
     .profit-row--top .profit-rank {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .profit-route {
@@ -184,7 +184,7 @@
     }
 
     .profit-route__terminal {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .profit-route__place {

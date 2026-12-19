@@ -19,7 +19,7 @@
         font-family: var(--font-headline);
         font-weight: var(--fw-bold);
         font-size: 1.2rem;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         margin-top: 2px;
         font-variant-numeric: tabular-nums;
     }
@@ -56,7 +56,7 @@
 
     .kpi-card .kpi-title {
         font-weight: var(--fw-bold);
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-size: 0.85rem;
 
         overflow-wrap: anywhere;
@@ -222,7 +222,7 @@
     .krt-modal .confirm-input {
         width: 100%;
         box-sizing: border-box;
-        background: var(--control-bg);
+        background: var(--surface-inset);
         color: var(--color-gray-1);
         border: 1px solid var(--control-border);
         padding: 7px 9px;
@@ -324,7 +324,7 @@
         align-items: center;
         gap: 8px;
         font-size: 0.78rem;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         text-transform: none;
         letter-spacing: normal;
     }
@@ -467,7 +467,7 @@
     }
 
     .bank-detail-item .bank-detail-value {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         white-space: pre-wrap;
         overflow-wrap: break-word;
     }
@@ -581,7 +581,7 @@
 
     .ou-row .r-name {
         font-weight: var(--fw-bold);
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-size: 0.9rem;
     }
 
@@ -612,7 +612,7 @@
         font-family: var(--font-headline);
         font-weight: var(--fw-bold);
         font-size: 1.15rem;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-variant-numeric: tabular-nums;
     }
 
@@ -718,7 +718,7 @@
 
     .ou-card-name {
         font-weight: var(--fw-bold);
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-size: 0.95rem;
         text-decoration: none;
 
@@ -747,7 +747,7 @@
         font-family: var(--font-headline);
         font-weight: var(--fw-bold);
         font-size: 1.4rem;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-variant-numeric: tabular-nums;
     }
 
@@ -822,7 +822,7 @@
         margin-top: 6px;
         padding: 8px 10px;
         font-size: 0.72rem;
-        color: var(--color-warning);
+        color: var(--color-warning-text);
         border: 1px solid color-mix(in srgb, var(--color-warning) 45%, transparent);
         border-radius: var(--radius-tile);
         background: color-mix(in srgb, var(--color-warning) 8%, transparent);
@@ -839,7 +839,7 @@
     .bank-owner-approval-warning > p {
         margin: 0 0 8px;
         font-size: 0.78rem;
-        color: var(--color-warning);
+        color: var(--color-warning-text);
     }
 
     .bank-mv-grid {
@@ -872,7 +872,7 @@
         text-transform: uppercase;
         letter-spacing: 0.04em;
         border-left: 4px solid var(--bank-dept, var(--color-primary));
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .bank-dept--profit {

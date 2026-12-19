@@ -18,7 +18,7 @@
     }
     .reputation-count {
         font-weight: var(--fw-bold);
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
     .reputation-more-row td {
         border-left: 2px solid var(--color-primary);

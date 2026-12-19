@@ -125,7 +125,7 @@
     }
 
     .chip-picker__remove:hover {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         background-color: color-mix(in srgb, var(--color-primary) 25%, transparent);
     }
 
