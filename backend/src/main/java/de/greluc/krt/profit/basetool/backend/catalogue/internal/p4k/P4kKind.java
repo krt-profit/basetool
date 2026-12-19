@@ -100,7 +100,13 @@ public enum P4kKind {
    * {@code factions}, how the game's factions behave towards a player, imported into {@code
    * game_faction} (REQ-P4K-090).
    */
-  GAME_FACTION("factions");
+  GAME_FACTION("factions"),
+
+  /**
+   * {@code blueprintPools}, the blueprints a contract reward draws from, imported into {@code
+   * blueprint_pool} (REQ-P4K-106).
+   */
+  BLUEPRINT_POOL("blueprintPools");
 
   /** The top-level field of the catalogue that holds this kind, also its completeness key. */
   @Getter @NotNull private final String catalogueField;

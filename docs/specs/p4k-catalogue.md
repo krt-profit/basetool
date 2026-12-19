@@ -1894,7 +1894,8 @@ LIVE 4.10.197 rows "Construction Salvage" and "Construction Rubble" hand their W
 - **The SC Wiki blueprint sync** writes only fields the P4K delivers as `null` on a row, and keeps
   writing rows the P4K does not know. Where both have a value and they differ, the P4K value stays
   and the difference goes to `external_sync_report`.
-- **Not imported:** `blueprintPools`, `qualityDistributions`, `qualityQuantizations` and `crafters`.
+- **Pools:** `blueprintPools` become the blueprint pools (REQ-P4K-106).
+- **Not imported:** `qualityDistributions`, `qualityQuantizations` and `crafters`.
 
 **Acceptance**
 
@@ -4390,15 +4391,53 @@ damage per second and damage ranges (REQ-P4K-030).
 [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md)
 Amendment 5 · **Issues:** #2822
 
+### REQ-P4K-106 — a blueprint pool is imported with its slots, total weight and reward sources
+
+The reduced catalogue lists the blueprint pools a contract reward draws from in
+`definitions.blueprintPools`, their total weights in `projections.blueprintPoolWeights` and the
+contracts that draw from each pool in `declarations.blueprintRewardSources`. The import reads them
+as the kind `BLUEPRINT_POOL` (completeness key `blueprintPools`, complete while all three datasets
+are listed with the selection `all`), keyed by the pool's GUID, and stores them in
+`blueprint_pool` (`V523`).
+
+- **Slots.** `blueprint_pool_slot` keeps every slot in the catalogue's order: the blueprint's GUID
+  and the slot's weight. A blueprint named twice stays two slots, a slot that names no blueprint
+  stays a slot without one, and a blueprint the Basetool lacks keeps its GUID; the slot carries no
+  foreign key and joins `blueprint.p4k_uuid`. The list index addresses a slot for a correction
+  (REQ-P4K-091).
+- **Total weight.** `total_weight` mirrors the pool's weight row; a pool without one stores none.
+- **Reward sources.** `blueprint_pool_reward_source` keeps each contract that draws from the pool,
+  in the catalogue's order: its generator record's GUID and record path, its contract id, its
+  chance and its title, a game text (REQ-P4K-033) delivered only on the member route.
+- **Origins.** The pool's class name and total weight are attested in `p4k_value_origins`; a slot
+  and a reward source carry the strictest origin of their cells (REQ-P4K-085).
+- **Runs.** A matched pool's slots and reward sources are replaced when the catalogue states
+  them; the pool is stamped and swept like the other kinds (REQ-P4K-011), and opens no review case.
+
+**Acceptance**
+
+- [x] A pool is read with its slots in order, its total weight and its reward sources with their
+  titles and origins; a slot that names no blueprint is read without one.
+- [x] An APPLY stores every slot, a repeated blueprint twice and an empty slot in its place, and
+  the reward sources with their English titles.
+- [x] A second APPLY matches every pool and changes none; a changed total weight is one changed
+  pool in the preview and the APPLY alike.
+- [x] A complete catalogue without a pool stamps its row.
+
+**Enforced by:** `P4kReducedCatalogueReaderTest`, `P4kBlueprintPoolImportTest`,
+`P4kEnumCheckConstraintTest`, `GameTextClassificationTest` · **Code:**
+`P4kReducedBlueprintPools`, `P4kBlueprintPoolDto`, `P4kBlueprintPoolReconciler`, `BlueprintPool`,
+V523 · **Issues:** #3095
+
 ## Out of scope
 
 - **Media** (3D models, icons, textures, UI renders; #2826): the import reads and stores no media
   from the game archive. Fan Kit manufacturer logos (REQ-P4K-022) are not archive media.
 - **PTU preview:** no catalogue of `PTU`, `EPTU`, `TECH-PREVIEW` or `HOTFIX` is read in any form.
 - **Further catalogue kinds without a consumer** (contracts, missions, reputation, loot, mining
-  beyond the mining laser values of REQ-P4K-105, crafters, blueprint pools, quality distributions
-  and quantizations, mineable elements, refining processes, item recovery): ignored by the import. scmdb's pool and contract entries are therefore
-  stored and counted, not applied (REQ-P4K-098).
+  beyond the mining laser values of REQ-P4K-105, crafters, quality distributions and quantizations,
+  mineable elements, refining processes, item recovery): ignored by the import. scmdb's pool and
+  contract entries are therefore stored and counted, not applied (REQ-P4K-098).
 - **scmdb's PTU lists and its attribution on the member route:** only the LIVE list is read
   (REQ-P4K-096); the member route names scmdb as a correction's source once it shows corrections
   (#3100).

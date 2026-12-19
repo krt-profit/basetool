@@ -279,6 +279,8 @@ over the tanks of its default loadout before the ships are reconciled (REQ-P4K-0
 `P4kReducedCargoGrids` derives the container sizes a ship's cargo grids take from the grids it
 mounts and the freight containers `P4kCargoContainers` picks from the space the cargo items occupy
 (`P4kCargoBox`, REQ-P4K-104, ADR-0459).
+`P4kBlueprintPoolReconciler` stores the blueprint pools with their slots, total weight and the
+contracts that draw from them (`BlueprintPool`, REQ-P4K-106).
 `P4kItemTagReconciler` stores the tags of each item's attachment (`GameItemTags`), and the loadout
 ports keep the tags they offer beside those they require (REQ-P4K-102).
 `LoadoutFitRule` judges a catalogue item against a ship's loadout port by type, size and tags, and

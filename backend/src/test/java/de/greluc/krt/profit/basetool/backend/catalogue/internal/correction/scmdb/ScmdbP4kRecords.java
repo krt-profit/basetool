@@ -73,6 +73,7 @@ final class ScmdbP4kRecords {
         List.of(),
         List.of(),
         List.of(),
+        List.of(),
         P4kCraftingReferences.of(properties, List.of(), null),
         P4kReputationCatalogue.EMPTY,
         P4kGameTexts.EMPTY);

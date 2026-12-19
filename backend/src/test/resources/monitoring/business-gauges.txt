@@ -23,6 +23,7 @@ GAUGE|basetool.operation.open.count|{status=ACTIVE}|null
 GAUGE|basetool.operation.open.count|{status=PLANNED}|null
 GAUGE|basetool.operation.open.oldest.age|{}|seconds
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=BLUEPRINT_CATEGORY}|null
+GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=BLUEPRINT_POOL}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=BLUEPRINT}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=COMMODITY}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=FACTION_REPUTATION}|null
@@ -57,6 +58,12 @@ GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_CATEGORY, outcome=matche
 GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_CATEGORY, outcome=reappeared}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_CATEGORY, outcome=unmatched}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_CATEGORY, outcome=vanished}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_POOL, outcome=added}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_POOL, outcome=changed}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_POOL, outcome=matched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_POOL, outcome=reappeared}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_POOL, outcome=unmatched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=BLUEPRINT_POOL, outcome=vanished}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=COMMODITY, outcome=added}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=COMMODITY, outcome=changed}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=COMMODITY, outcome=matched}|null
@@ -145,6 +152,7 @@ GAUGE|basetool.p4k.import.last.run.unknown.classes|{}|null
 GAUGE|basetool.p4k.import.last.run.unknown.grades|{}|null
 GAUGE|basetool.p4k.review.case.open.oldest.age|{}|seconds
 GAUGE|basetool.p4k.review.cases.open|{kind=BLUEPRINT_CATEGORY}|null
+GAUGE|basetool.p4k.review.cases.open|{kind=BLUEPRINT_POOL}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=BLUEPRINT}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=COMMODITY}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=FACTION_REPUTATION}|null

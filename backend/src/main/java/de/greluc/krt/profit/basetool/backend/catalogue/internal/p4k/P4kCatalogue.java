@@ -27,10 +27,10 @@ import org.jetbrains.annotations.Unmodifiable;
 /**
  * The parts of a catalogue the import holds in memory: the head, the five base kinds, the starmap
  * objects, the shops, the curated ship store slugs and pledges, the paints, the resource groups,
- * the resource types, the blueprint categories, the crafting records the blueprints refer to and
- * the reputation records and the texts by key. The loadouts are streamed in a pass of their own
- * ({@link P4kCatalogueFormatReader#readLoadouts}); every other kind of the file is skipped while
- * reading.
+ * the resource types, the blueprint categories, the blueprint pools, the crafting records the
+ * blueprints refer to and the reputation records and the texts by key. The loadouts are streamed in
+ * a pass of their own ({@link P4kCatalogueFormatReader#readLoadouts}); every other kind of the file
+ * is skipped while reading.
  *
  * @param head the head
  * @param manufacturers the manufacturers, empty when the file has none
@@ -47,6 +47,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param resourceGroups the resource groups, empty when the file has none
  * @param resourceTypes the resource types, empty when the file has none
  * @param blueprintCategories the blueprint categories, empty when the file has none
+ * @param blueprintPools the blueprint pools, empty when the file has none
  * @param crafting the gameplay properties, dismantle processes and crafting globals
  * @param reputation the reputation records
  * @param gameTexts the texts by localisation key, for values that name their text by key
@@ -66,6 +67,7 @@ public record P4kCatalogue(
     @NotNull @Unmodifiable List<P4kResourceGroupDto> resourceGroups,
     @NotNull @Unmodifiable List<P4kResourceTypeDto> resourceTypes,
     @NotNull @Unmodifiable List<P4kBlueprintCategoryDto> blueprintCategories,
+    @NotNull @Unmodifiable List<P4kBlueprintPoolDto> blueprintPools,
     @NotNull P4kCraftingReferences crafting,
     @NotNull P4kReputationCatalogue reputation,
     @NotNull P4kGameTexts gameTexts) {
@@ -146,6 +148,7 @@ public record P4kCatalogue(
    * @param resourceGroups the resource groups
    * @param resourceTypes the resource types
    * @param blueprintCategories the blueprint categories
+   * @param blueprintPools the blueprint pools
    * @param crafting the crafting records
    * @param reputation the reputation records
    */
@@ -162,6 +165,7 @@ public record P4kCatalogue(
     resourceGroups = List.copyOf(resourceGroups);
     resourceTypes = List.copyOf(resourceTypes);
     blueprintCategories = List.copyOf(blueprintCategories);
+    blueprintPools = List.copyOf(blueprintPools);
   }
 
   /**
@@ -190,6 +194,7 @@ public record P4kCatalogue(
       case FACTION_REPUTATION -> reputation.factionReputations();
       case REPUTATION_PERK_LIST -> reputation.perkLists();
       case GAME_FACTION -> reputation.gameFactions();
+      case BLUEPRINT_POOL -> blueprintPools;
     };
   }
 
@@ -228,6 +233,7 @@ public record P4kCatalogue(
             blueprintCategories,
             P4kBlueprintCategoryDto.class,
             mapper),
+        mapped(kind, P4kKind.BLUEPRINT_POOL, blueprintPools, P4kBlueprintPoolDto.class, mapper),
         crafting,
         new P4kReputationCatalogue(
             mapped(
