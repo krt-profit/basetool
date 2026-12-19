@@ -136,9 +136,11 @@ exempt-column|blueprint_ingredient.wiki_name_snapshot
 exempt-column|blueprint_requirement_group.group_key
 exempt-column|blueprint_requirement_group.kind
 exempt-column|blueprint_requirement_group.name
+exempt-column|blueprint_requirement_group.recipe_root
 exempt-column|blueprint_requirement_modifier.better_when
 exempt-column|blueprint_requirement_modifier.label
 exempt-column|blueprint_requirement_modifier.property_key
+exempt-column|blueprint_requirement_modifier.recipe_root
 exempt-column|blueprint_requirement_modifier.value_kind
 exempt-column|blueprint_requirement_modifier.value_range_type
 exempt-column|blueprint_summary_property.better_when

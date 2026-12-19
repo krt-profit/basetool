@@ -856,6 +856,99 @@ class ScWikiVehicleSyncServiceTest {
     verify(shipTypeRepository, never()).findByNameIgnoreCase(any());
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void anEditionWhoseAliasedClassLeadsToTheRowOfItsBaseIsCoveredAndTheSweepRuns(
+      boolean editionFirst) {
+    UUID base = UUID.randomUUID();
+    UUID edition = UUID.randomUUID();
+    ShipType stingray = new ShipType();
+    stingray.setName("Kruger S-65 Stingray");
+    stingray.setClassName("KRIG_S65_Stingray");
+    stingray.setExternalUuid(base);
+    stingray.setP4kUuid(base);
+    stingray.setUexVehicleId(274);
+    var baseDto = stingrayDto(base, "KRIG_S65_Stingray");
+    var editionDto = stingrayDto(edition, "KRIG_S65_Stingray_BALLISTIC");
+    when(scWikiClient.fetchAllPagesResult(any(), any(), eq("vehicles"), any(), any(), any()))
+        .thenReturn(
+            ScWikiClient.FetchResult.of(
+                editionFirst ? List.of(editionDto, baseDto) : List.of(baseDto, editionDto)));
+    when(shipTypeRepository.findByExternalUuid(base)).thenReturn(Optional.of(stingray));
+    when(shipTypeRepository.findByExternalUuid(edition)).thenReturn(Optional.empty());
+    when(shipTypeRepository.findByUexAliasOfClassName("KRIG_S65_Stingray_BALLISTIC"))
+        .thenReturn(Optional.of(stingray));
+    when(shipTypeRepository.save(any(ShipType.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    assertEquals(1, service.syncVehicles());
+
+    verify(shipTypeRepository, times(1)).save(stingray);
+    assertEquals(base, stingray.getExternalUuid());
+    assertEquals("KRIG_S65_Stingray", stingray.getClassName());
+    verify(syncReportService)
+        .logScwikiEvent(
+            any(),
+            eq(SyncEventType.SOURCE_IDENTITY_CONFLICT),
+            eq("ship_type"),
+            eq(edition),
+            eq("S-65 Stingray"),
+            eq(
+                "Aliased class name leads to the ship type of its base Wiki vehicle in this"
+                    + " census."));
+    verify(syncReportService, never()).recordIncomplete();
+    verify(shipTypeRepository).markScwikiDeletedExcept(eq(Set.of(base, edition)), any());
+  }
+
+  @Test
+  void anAliasedRowTheCensusLinksToAVehicleOfAnUnrelatedClassStaysAConflict() {
+    UUID holder = UUID.randomUUID();
+    UUID incoming = UUID.randomUUID();
+    ShipType stingray = new ShipType();
+    stingray.setName("Kruger S-65 Stingray");
+    stingray.setClassName("KRIG_S65_Stingray");
+    stingray.setExternalUuid(holder);
+    var holderDto = stingrayDto(holder, "KRIG_S65_Stingray");
+    var incomingDto = stingrayDto(incoming, "KRIG_S65_StingrayMk2");
+    when(scWikiClient.fetchAllPagesResult(any(), any(), eq("vehicles"), any(), any(), any()))
+        .thenReturn(ScWikiClient.FetchResult.of(List.of(holderDto, incomingDto)));
+    when(shipTypeRepository.findByExternalUuid(holder)).thenReturn(Optional.of(stingray));
+    when(shipTypeRepository.findByExternalUuid(incoming)).thenReturn(Optional.empty());
+    when(shipTypeRepository.findByUexAliasOfClassName("KRIG_S65_StingrayMk2"))
+        .thenReturn(Optional.of(stingray));
+    when(shipTypeRepository.save(any(ShipType.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    assertEquals(1, service.syncVehicles());
+
+    assertEquals(holder, stingray.getExternalUuid());
+    verify(syncReportService)
+        .logScwikiEvent(
+            any(),
+            eq(SyncEventType.SOURCE_IDENTITY_CONFLICT),
+            eq("ship_type"),
+            eq(incoming),
+            eq("S-65 Stingray"),
+            eq("Existing vehicle has another game UUID."));
+    verify(syncReportService).recordIncomplete();
+    verify(shipTypeRepository, never()).markScwikiDeletedExcept(any(), any());
+  }
+
+  /**
+   * Builds a Wiki vehicle named {@code S-65 Stingray}, as the Wiki lists the ship and its editions.
+   *
+   * @param uuid the vehicle's UUID
+   * @param className its class name
+   * @return the vehicle
+   */
+  private static ScWikiVehicleDto stingrayDto(UUID uuid, String className) {
+    return ScWikiVehicleDto.builder()
+        .uuid(uuid)
+        .slug(className.toLowerCase(Locale.ROOT).replace('_', '-'))
+        .name("S-65 Stingray")
+        .gameName("Kruger S-65 Stingray")
+        .className(className)
+        .build();
+  }
+
   @Test
   void allAssetCensusRestoresExcludedExistingVehiclesWithoutImportingTheirMetadata() {
     UUID relevant = UUID.randomUUID();
