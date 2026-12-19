@@ -1197,6 +1197,15 @@ line of the production unit `quadlet/systemd/db-backend.container`:
 `work_mem` stays at 8 MB — only **two** temp files have ever been written — and `max_connections`
 stays at 150 against a 100-connection Hikari ceiling.
 
+`max_locks_per_transaction` is **256** instead of the default 64. It sizes the shared lock table
+every transaction draws on, at least `max_locks_per_transaction × (max_connections +
+max_prepared_transactions)` locks, and a stock action holds one transaction-scoped advisory lock per
+stock lot it touches (ADR-0229): "Globales Lager leeren" and the stock wipe of a patch change touch
+every lot of the Lager. At 64 the table held about 9 600 locks, and a Lager of that many lots would
+make the action fail with `out of shared memory`; at 256 it holds 38 400, for 13.7 MiB more shared
+memory.
+`PostgresLockTableFilling` warns when held locks stay above half the table (REQ-OBS-026).
+
 **`pg_stat_statements` is installed** (migration `V240`), so "which statement burns the CPU" is a
 measurement rather than a reconstruction. Until 2026-09-13 it was absent, and the whole analysis
 behind this requirement and `REQ-SEC-056` had to be inferred from `pg_stat_user_tables` scan
@@ -1226,6 +1235,8 @@ hand-over — and warns elsewhere, as designed.
   drift against it.
 - [x] `shared_buffers=512MB` is set on the `command:` and `Exec=` lines, sized from the database in
   the sizing ledger of REQ-OPS-020.
+- [x] `max_locks_per_transaction=256` is set on the `command:` and `Exec=` lines, and the sizing
+  ledger of REQ-OPS-020 records the lock table it gives.
 - [x] A sync that stamps a `game_item` or `blueprint` row and hands it equal Wiki evidence keeps the
   row's stored `wiki_metadata` value.
 

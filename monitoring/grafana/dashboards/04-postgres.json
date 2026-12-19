@@ -562,6 +562,89 @@
           }
         }
       ]
+    },
+    {
+      "id": 13,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 40
+      },
+      "type": "timeseries",
+      "title": "Lock table usage",
+      "description": "Locks held on each server as a share of its shared lock table, max_locks_per_transaction × (max_connections + max_prepared_transactions), beside the 50 % line at which PostgresLockTableFilling fires. A transaction that needs a lock while the table is full fails with \"out of shared memory\" (REQ-DATA-016). A scrape sees a short stock action only by chance.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 0
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "B"
+            },
+            "properties": [
+              {
+                "id": "custom.lineStyle",
+                "value": {
+                  "fill": "dash",
+                  "dash": [
+                    10,
+                    10
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (database) (pg_locks_count{database=~\"$database\"}) / on (database) (pg_settings_max_locks_per_transaction{database=~\"$database\"} * on (database) (pg_settings_max_connections{database=~\"$database\"} + on (database) pg_settings_max_prepared_transactions{database=~\"$database\"}))",
+          "legendFormat": "{{database}} locks held",
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "0.5 + 0 * pg_settings_max_locks_per_transaction{database=~\"$database\", database=\"basetool-backend\"}",
+          "legendFormat": "{{database}} alert at 50 %",
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
     }
   ]
 }
