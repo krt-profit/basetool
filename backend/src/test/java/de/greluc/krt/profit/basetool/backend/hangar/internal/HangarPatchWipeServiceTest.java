@@ -20,9 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.hangar.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -39,17 +41,21 @@ import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /**
- * The hangar side of a patch wipe (REQ-PATCH-015, REQ-PATCH-017, REQ-PATCH-018): the selected ships
- * go through the ordinary removal, the hangar trail gets one summary event, and every owner's
- * hangar room refreshes after the commit.
+ * The hangar side of a patch wipe (REQ-PATCH-015, REQ-PATCH-017, REQ-PATCH-018): the owners' loaner
+ * locks come before the ship locks, the selected ships go through the ordinary removal, the owners'
+ * loaners follow, the hangar trail gets one summary event, and every owner's hangar room refreshes
+ * after the commit.
  */
 @ExtendWith(MockitoExtension.class)
 class HangarPatchWipeServiceTest {
@@ -61,6 +67,8 @@ class HangarPatchWipeServiceTest {
   @Mock private HangarShipRemoval shipRemoval;
   @Mock private AuditRecorder auditRecorder;
   @Mock private LiveSyncPublisher liveSyncPublisher;
+  @Mock private LoanerLocks loanerLocks;
+  @Mock private LoanerHoldings loanerHoldings;
 
   private HangarPatchWipeService service;
 
@@ -68,7 +76,12 @@ class HangarPatchWipeServiceTest {
   void setUp() {
     service =
         new HangarPatchWipeService(
-            shipRepository, shipRemoval, auditRecorder, new HangarOwnLiveSync(liveSyncPublisher));
+            shipRepository,
+            shipRemoval,
+            auditRecorder,
+            new HangarOwnLiveSync(liveSyncPublisher),
+            loanerLocks,
+            loanerHoldings);
   }
 
   @Test
@@ -76,13 +89,18 @@ class HangarPatchWipeServiceTest {
     User owner = new User();
     owner.setId(UUID.randomUUID());
     List<Ship> ships = List.of(ship(owner), ship(owner));
+    when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of(owner.getId()));
     when(shipRepository.lockPatchWipeable(LIVE_AT)).thenReturn(ships);
     when(shipRemoval.remove(ships, ShipLeaveCause.DELETED)).thenReturn(1);
 
     ShipWipeCount wiped = service.wipe(LIVE_AT, PATCH_CHANGE, "4.4");
 
     assertThat(wiped).isEqualTo(new ShipWipeCount(2, 1));
-    verify(shipRemoval).remove(ships, ShipLeaveCause.DELETED);
+    InOrder order = inOrder(loanerLocks, shipRepository, shipRemoval, loanerHoldings);
+    order.verify(loanerLocks).forMembers(Set.of(owner.getId()));
+    order.verify(shipRepository).lockPatchWipeable(LIVE_AT);
+    order.verify(shipRemoval).remove(ships, ShipLeaveCause.DELETED);
+    order.verify(loanerHoldings).reconcile(Set.of(owner.getId()), LoanerTrigger.PATCH_CHANGE);
     verify(auditRecorder)
         .record(
             eq(HangarAuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH),
@@ -100,6 +118,7 @@ class HangarPatchWipeServiceTest {
 
   @Test
   void withoutShipsOnlyTheSummaryIsRecorded() {
+    when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of());
     when(shipRepository.lockPatchWipeable(LIVE_AT)).thenReturn(List.of());
 
     assertThat(service.wipe(LIVE_AT, PATCH_CHANGE, "4.4")).isEqualTo(new ShipWipeCount(0, 0));
@@ -111,7 +130,21 @@ class HangarPatchWipeServiceTest {
             eq("4.4"),
             isNull(),
             argThat(details -> details.toString().contains("ships=0")));
-    verifyNoInteractions(liveSyncPublisher);
+    verifyNoInteractions(liveSyncPublisher, loanerLocks, loanerHoldings);
+  }
+
+  @Test
+  void aShipWhoseOwnersLoanersWereNotLockedRefusesTheWipe() {
+    User owner = new User();
+    owner.setId(UUID.randomUUID());
+    Ship late = ship(owner);
+    when(shipRepository.findPatchWipeableOwnerIds(LIVE_AT)).thenReturn(List.of());
+    when(shipRepository.lockPatchWipeable(LIVE_AT)).thenReturn(List.of(late));
+
+    assertThatThrownBy(() -> service.wipe(LIVE_AT, PATCH_CHANGE, "4.4"))
+        .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+
+    verifyNoInteractions(shipRemoval, loanerHoldings, auditRecorder);
   }
 
   private static Ship ship(User owner) {

@@ -410,15 +410,22 @@ When the in-game ships are selected, the trigger deletes every member's ship who
 counts as before). A pledged ship, a ship of unknown origin and a ship whose origin an import or a
 pledge id locked stay. Each ship goes through the ordinary deletion path (`HangarShipRemoval`), so
 `ShipLeavesMissionsObserver` releases a mission unit that carried it with its notice (cause
-`DELETED`); the exchange ship feed records the removal under the `patch` source.
+`DELETED`); the exchange ship feed records the removal under the `patch` source. Like every write
+that can change a member's loaners (REQ-HANGAR-036), the wipe takes the owners' loaner locks before
+it locks a ship and reconciles their loaners once the ships are gone (trigger `PATCH_CHANGE`): a
+loaner only a wiped ship granted ends with it, one another ship still grants stays. A ship that
+became wipeable after its owner's loaner lock was taken refuses the trigger, which rolls back whole.
 
 **Acceptance**
 
 - [x] Only unlocked in-game ships created before the live time go; their mission units let go of
   them.
+- [x] A loaner only a wiped ship granted ends in the trigger's transaction; one a pledged ship of
+  the member still grants stays.
 
-**Enforced by:** `PatchChangeWipeIntegrationTest`, `HangarServiceTest` · **Code:**
-`ShipWipeEffect`, `hangar.api.ShipPatchWipe`, `HangarPatchWipeService`, `HangarShipRemoval`
+**Enforced by:** `PatchChangeWipeIntegrationTest`, `HangarServiceTest`,
+`HangarPatchWipeServiceTest`, `LoanerReconcileIntegrationTest` · **Code:** `ShipWipeEffect`,
+`hangar.api.ShipPatchWipe`, `HangarPatchWipeService`, `HangarShipRemoval`, `LoanerHoldings`
 
 ### REQ-PATCH-016 — The preview counts each group and exception
 

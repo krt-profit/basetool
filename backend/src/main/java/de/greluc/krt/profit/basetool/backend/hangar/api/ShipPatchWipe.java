@@ -41,8 +41,9 @@ public interface ShipPatchWipe {
 
   /**
    * Deletes the ships through the ordinary deletion path inside the caller's transaction, so a
-   * mission unit that carried one is released with its notice; records one summary event in the
-   * hangar's trail and refreshes the open hangar pages after the commit.
+   * mission unit that carried one is released with its notice, and brings their owners' loaners in
+   * line with the ships they keep (REQ-HANGAR-036); records one summary event in the hangar's trail
+   * and refreshes the open hangar pages after the commit.
    *
    * @param liveAt the patch's live time
    * @param patchChangeId the patch change that wiped the ships
@@ -50,6 +51,10 @@ public interface ShipPatchWipe {
    * @return the ships removed and their owners
    * @throws org.springframework.transaction.IllegalTransactionStateException when no transaction is
    *     active
+   * @throws LoanerGrantsBusyException when a catalogue trigger held the loaner-grants lock past its
+   *     bound
+   * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when a ship became
+   *     wipeable after its owner's loaners were locked; the caller's transaction can only roll back
    */
   @NotNull
   ShipWipeCount wipe(
