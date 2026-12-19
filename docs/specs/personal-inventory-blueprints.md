@@ -758,6 +758,10 @@ change alone.
   value times the factor (plus the summand), the value per discharge that times the projectiles. An
   entry that states none of the block's values keeps its line with „kein Wert im Katalog". A weapon
   without entries, or whose entries state neither value, keeps the single value of `baseStats`.
+  A projectile entry's line also shows its base values as the p4kx weapon projection derives them
+  (`alpha`, `nominalDps`, `flightDistance`; REQ-P4K-030): „Alpha 46", „DPS 295" and „Flugweite
+  600 m", each stated value only, before any ingredient quality, with the tooltip „Basiswert ohne
+  Zutat-Qualität" and the source. A burst, charged, beam or tool entry shows none of them.
 
 *Amended (#2927, #3040;
 [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md)):*
@@ -783,12 +787,15 @@ a base value comes from the P4K catalogue, or from the SC Wiki where the catalog
 - [x] The recipe response carries a crafted mining laser's values, and a laser line with its
   throttle minimum and signed modifiers follows the entries; a laser without values adds none.
   *`BlueprintProductServiceTest`, `blueprint-weapon-modes.test.mjs`.*
+- [x] A projectile entry's line shows its base alpha, damage per second and flight distance in
+  metres; a charged entry without them shows none. *`blueprint-weapon-modes.test.mjs`,
+  `BlueprintWeaponModeDtoTest`.*
 
 **Code:** `BlueprintStatBaseDto`, `BlueprintWeaponModeDto`, `BlueprintMiningLaserDto`,
 `BlueprintProductService#resolveRecipe`,
 `personal-inventory-blueprint-stats.js`, `personal-inventory-blueprint-weapon-modes.js`,
 `personal-inventory-blueprints-recipe.js` `renderQualityBlock` / `appendModifierAffects` /
-`showChipValue` · **Decision:** ADR-0309, ADR-0342, ADR-0449 · **Issues:** #4005
+`showChipValue` · **Decision:** ADR-0309, ADR-0342, ADR-0449 · **Issues:** #4005, #4129
 
 ### REQ-INV-070 — A personal blueprint is keyed by its produced item's GUID
 

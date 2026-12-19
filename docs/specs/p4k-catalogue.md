@@ -2127,6 +2127,15 @@ column (`P4K`, `SCWIKI`):
   `GPP_Weapon_Damage` and `GPP_Weapon_FireRate` stay the single value beside it, the one the SC Wiki
   is compared with; a duplicate merge moves the retired item's entries to a survivor without any
   and archives both lists. The recipe response carries the list as `weaponModes`;
+- a projectile entry also stores its flight distance in metres (`flight_distance`), read from the
+  row's `nominalFlightDistance` (speed times lifetime); absent, unreadable or not positive is
+  unstated, and a charged shot keeps the distance of the shot it charges. Each entry of `weaponModes`
+  carries `flightDistance` and the two values the Basetool derives from its stored inputs by the
+  p4kx weapon projection (`formulaVersion` 1): `alpha`, projectiles per discharge times the damage
+  of one projectile, and `nominalDps`, alpha times the discharges per minute over 60. A burst,
+  charged, beam or tool entry has neither, and a missing input leaves them `null` (ADR-0449
+  Amendment 6). p4kx's own `alpha` and `nominalDps` are not stored; a test checks the derivation
+  against them;
 - the catalogue carries the raw damage multiplier; the `1 − multiplier` mitigation conversion stays
   in the Basetool for both sources;
 - the recipe view shows every value as REQ-INV-069 says, and its tooltip names the source (P4K or SC
@@ -2134,7 +2143,9 @@ column (`P4K`, `SCWIKI`):
 - `basetool_catalogue_items_with_stats` gains a bounded `source` label, and the
   `ScWikiItemStatsMissing` alert fires only for items neither source covers;
   `basetool_catalogue_weapons_with_fire_modes` counts the weapons with a list, and
-  `P4kWeaponFireModesMissing` fires when none has one while P4K values exist.
+  `P4kWeaponFireModesMissing` fires when none has one while P4K values exist;
+  `basetool_catalogue_weapon_projectile_modes{flight_distance}` counts the projectile entries with
+  and without a flight distance, and `P4kWeaponFlightDistanceMissing` fires when none has one.
 
 **Acceptance**
 
@@ -2159,16 +2170,24 @@ column (`P4K`, `SCWIKI`):
 - [x] A salvage or repair, healing, gathering and tractor beam's mode takes its own kind; the first
   three state their repair rates and material efficiency, dose rate and collection rate, a value
   that is not positive states none, and a weapon with tool values only lists its modes.
+- [x] A shotgun entry with 8 projectiles has an alpha of 8 × the damage per projectile and a damage
+  per second of alpha × fire rate / 60; a burst or charged entry has neither.
+- [x] The flight distance is imported per entry in metres; an unreadable or non-positive one is
+  unstated and counted as `unstated` by the gauge.
+- [x] The derived alpha and damage per second equal p4kx's projection for every `nominalBullet`
+  row of the fixture.
 
 **Enforced by:** `P4kItemStatImportTest`, `P4kItemStatExtractorTest`, `BlueprintStatPropertyTest`,
 `GameItemStatWriterTest`, `ScWikiItemStatExtractorTest`, `ItemReconciliationIntegrationTest`,
 `P4kReducedImportTest`, `P4kReducedWeaponModesTest`, `P4kReducedWeaponActionsTest`,
 `P4kReducedLiveCatalogueTest`,
-`GameItemWeaponModeWriterTest`, `P4kWeaponModeImportTest`, `BlueprintProductServiceTest` ·
+`GameItemWeaponModeWriterTest`, `P4kWeaponModeImportTest`, `BlueprintProductServiceTest`,
+`BlueprintWeaponModeDtoTest`, `P4kWeaponProjectionParityTest`, `CatalogueStatBusinessGaugesTest` ·
 **Code:** `GameItemStatSource`, `P4kItemStatExtractor`, `P4kItemStatReconciler`,
 `GameItemStatWriter`, `P4kReducedWeaponModes`, `P4kReducedWeaponActions`,
-`GameItemWeaponModeWriter`, `GameItemWeaponMode`, V356, V490, V507, V508, V515 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
-REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) · **Issues:** #2927, #3040, #4005
+`GameItemWeaponModeWriter`, `GameItemWeaponMode`, `BlueprintWeaponModeDto`, V356, V490, V507, V508, V515,
+V522 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
+REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) · **Issues:** #2927, #3040, #4005, #4129
 
 ## Ships
 

@@ -188,6 +188,38 @@ function appendDamageRanges(line, mode, dict, lang) {
 }
 
 /**
+ * Appends a projectile entry's base alpha, theoretical damage per second and flight distance to
+ * its line, as the p4kx weapon projection derives them before any quality applies („Alpha 46 ·
+ * DPS 295,2 · Flugweite 600 m").
+ *
+ * @param {HTMLElement} line the line
+ * @param {BpWeaponMode} mode the entry
+ * @param {KrtI18nDict} dict the recipe's translations
+ * @param {string} lang a BCP 47 language tag such as `de` or `en`
+ * @returns {boolean} true when the entry states at least one of the values
+ */
+export function appendProjectileValues(line, mode, dict, lang) {
+    const unit = label(dict, 'statUnitMETER');
+    /** @type {[string, number | null | undefined, string | null][]} */
+    const values = [
+        ['modeAlpha', mode.alpha, null],
+        ['modeNominalDps', mode.nominalDps, null],
+        ['modeFlightDistance', mode.flightDistance, unit],
+    ];
+    const title = `${label(dict, 'modeBaseValue')} · ${label(dict, 'statSourceP4K')}`;
+    let stated = false;
+    values.forEach(([key, value, suffix]) => {
+        if (value != null) {
+            const number = formatStatNumber(value, lang);
+            appendChip(line, label(dict, key), title).textContent = suffix
+                ? `${number} ${suffix}`
+                : number;
+            stated = true;
+        }
+    });
+    return stated;
+}
+/**
  * Appends a tool beam's values to its line, which do not change with quality: a salvage or repair
  * beam's repair rates and material efficiency, a healing beam's dose rate, a gathering beam's
  * collection rate.
@@ -307,7 +339,8 @@ function appendChip(line, name, title) {
 
 /**
  * Renders one labelled chip line per fire-mode entry with the values of `stats`, a beam's damage
- * followed by its damage ranges, and a tool beam's values; an entry that states none of them shows
+ * followed by its damage ranges, a projectile's base alpha, damage per second and flight distance,
+ * and a tool beam's values; an entry that states none of them shows
  * that the catalogue names no value (REQ-INV-069). A mining laser's line follows the entries.
  *
  * @param {BpWeaponMode[]} modes the weapon's entries in list order
@@ -361,6 +394,7 @@ export function renderWeaponModeLines(modes, stats, dict, lang, rateUnit, laser)
                 appendDamageRanges(line, mode, dict, lang);
             }
         });
+        stated = appendProjectileValues(line, mode, dict, lang) || stated;
         stated = appendToolValues(line, mode, dict, lang) || stated;
         if (!stated) {
             const none = document.createElement('span');

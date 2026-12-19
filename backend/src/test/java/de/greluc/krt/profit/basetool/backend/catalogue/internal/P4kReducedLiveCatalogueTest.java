@@ -87,6 +87,12 @@ class P4kReducedLiveCatalogueTest {
   /** The energy damage of one projectile of the shotgun's primary fire. */
   private static final double SHOTGUN_PRIMARY_DAMAGE = 5.75;
 
+  /** The metres both of the shotgun's projectiles fly, as the export's projection states them. */
+  private static final double SHOTGUN_FLIGHT_DISTANCE = 600.0;
+
+  /** The metres the laser cannon's projectile flies, as the export's projection states them. */
+  private static final double LASER_CANNON_FLIGHT_DISTANCE = 2003.999948501587;
+
   /** A ship laser cannon with one fire mode, a sequence of one bullet. */
   private static final String LASER_CANNON = "00ab31a0-7de2-44f7-a567-7ff88fdbad49";
 
@@ -214,7 +220,8 @@ class P4kReducedLiveCatalogueTest {
                 SHOTGUN_PRIMARY_DAMAGE,
                 385.0,
                 null,
-                null),
+                null,
+                SHOTGUN_FLIGHT_DISTANCE),
             new FireMode(
                 0,
                 WeaponFireModeKind.CONDITIONAL,
@@ -223,7 +230,8 @@ class P4kReducedLiveCatalogueTest {
                 50.0,
                 200.0,
                 null,
-                null));
+                null,
+                SHOTGUN_FLIGHT_DISTANCE));
   }
 
   @Test
@@ -265,7 +273,8 @@ class P4kReducedLiveCatalogueTest {
                     50.0,
                     350.0,
                     null,
-                    null)))
+                    null,
+                    LASER_CANNON_FLIGHT_DISTANCE)))
         .containsEntry(
             MINING_LASER,
             List.of(
@@ -277,6 +286,7 @@ class P4kReducedLiveCatalogueTest {
                     null,
                     null,
                     new Beam(MINING_BEAM_POWER, null, null),
+                    null,
                     null),
                 new FireMode(
                     1,
@@ -286,6 +296,7 @@ class P4kReducedLiveCatalogueTest {
                     null,
                     null,
                     new Beam(EXTRACTION_BEAM_POWER, null, null),
+                    null,
                     null)));
   }
 

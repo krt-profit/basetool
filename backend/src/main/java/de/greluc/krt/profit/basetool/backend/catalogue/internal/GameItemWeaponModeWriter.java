@@ -118,6 +118,7 @@ public class GameItemWeaponModeWriter {
             && Objects.equals(row.getPellets(), mode.pellets())
             && Objects.equals(row.getDamagePerPellet(), mode.damagePerPellet())
             && Objects.equals(row.getFireRate(), mode.fireRate())
+            && Objects.equals(row.getFlightDistance(), mode.flightDistance())
             && Objects.equals(row.getDamagePerSecond(), beam.damagePerSecond())
             && Objects.equals(row.getFullDamageRange(), beam.fullDamageRange())
             && Objects.equals(row.getZeroDamageRange(), beam.zeroDamageRange())
@@ -137,6 +138,7 @@ public class GameItemWeaponModeWriter {
     row.setPellets(mode.pellets());
     row.setDamagePerPellet(mode.damagePerPellet());
     row.setFireRate(mode.fireRate());
+    row.setFlightDistance(mode.flightDistance());
     row.setDamagePerSecond(beam.damagePerSecond());
     row.setFullDamageRange(beam.fullDamageRange());
     row.setZeroDamageRange(beam.zeroDamageRange());
