@@ -258,14 +258,25 @@ notifications a badge / attention cue is shown. The initial count is rendered se
 client-side poll and after every mutation, always sourced from the server count (so it cannot
 go stale). This is **in-app only** — OS / browser push notifications are out of scope.
 
+**The bell's script loads where the bell renders, and nowhere else.** `notifications.js` is linked
+beside the bell, inside the header's signed-in block, not from the shared head. A bare page (the
+error pages, the approval waiting page, the terms and home-location gates' pages) and a page an
+anonymous visitor sees have no bell and no strings for it; the script there reported every missing
+string as an `i18n_missing` client error and polled `/notifications/unread-count`, which a session
+gate answers with `403`, so each member a gate held left error noise in the log and the
+client-error metrics.
+
 **Acceptance**
 
 - [x] The bell + unread badge render on every authenticated page.
 - [x] The badge reflects the server unread count after mark-read / delete / mark-all /
   clear-read without a full reload.
+- [x] A bare page and an anonymous visitor's page load no `notifications.js`; a signed-in member's
+  full page loads it beside the bell.
 
-**Enforced by:** `MessageBundleConsistencyTest`, frontend lint gate · **Code:**
-`kernel/fragments/sidebar.html`, `static/js/notification/notifications.js`, frontend `kernel/layout/LayoutMiscAdvice`
+**Enforced by:** `MessageBundleConsistencyTest`, `NotificationScriptPlacementMvcTest`, frontend lint
+gate · **Code:** `kernel/fragments/header.html`, `kernel/fragments/sidebar.html`,
+`static/js/notification/notifications.js`, frontend `kernel/layout/LayoutMiscAdvice`
 
 ### REQ-NOTIF-007 — Data-driven recipient rule engine
 
