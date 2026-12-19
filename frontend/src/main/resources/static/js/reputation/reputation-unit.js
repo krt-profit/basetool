@@ -83,7 +83,7 @@ function restoreOpenRows() {
     /** @type {NodeListOf<HTMLButtonElement>} */ (
         results.querySelectorAll('button.chip-more[aria-controls]')
     ).forEach((toggle) => {
-        const row = toggle.closest('tr[data-standing-id]');
+        const row = toggle.closest('[data-standing-id]');
         if (row instanceof HTMLElement && openRows.has(rowKey(row))) setOpen(toggle, true);
     });
 }
@@ -131,7 +131,7 @@ results?.addEventListener('click', (event) => {
     const target = /** @type {Element} */ (event.target);
     const toggle = target.closest ? target.closest('button.chip-more[aria-controls]') : null;
     if (!(toggle instanceof HTMLButtonElement) || !results.contains(toggle)) return;
-    const row = toggle.closest('tr[data-standing-id]');
+    const row = toggle.closest('[data-standing-id]');
     const open = toggle.getAttribute('aria-expanded') !== 'true';
     if (row instanceof HTMLElement) {
         if (open) openRows.add(rowKey(row));

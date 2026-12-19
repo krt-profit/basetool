@@ -166,17 +166,17 @@ function load() {
     ].forEach(([id, element]) => byId.set(id, element));
 
     /**
-     * Renders the list the way the server does: one row with its „+ 2 weitere" toggle and the
-     * hidden row of the other holders.
+     * Renders the list the way the server does: one standing line with its „+ 2 weitere" toggle
+     * and the hidden chip line of the other holders.
      *
-     * @returns {{ toggle: FakeButton, more: FakeElement }} the row's toggle and its hidden row
+     * @returns {{ toggle: FakeButton, more: FakeElement }} the line's toggle and its hidden chips
      */
     function render() {
-        const row = new FakeElement(['tr[data-standing-id]']);
+        const row = new FakeElement(['[data-standing-id]']);
         row.dataset = { factionId: 'crusader', scopeId: 'security', standingId: 'trusted' };
         row.parent = results;
         const toggle = new FakeButton(['button.chip-more[aria-controls]'], {
-            'aria-controls': 'reputation-unit-more-0',
+            'aria-controls': 'reputation-unit-more-crusader-trusted',
             'aria-expanded': 'false',
         });
         toggle.dataset = { more: '+ 2 weitere' };
@@ -184,7 +184,7 @@ function load() {
         toggle.parent = row;
         const more = new FakeElement();
         more.hidden = true;
-        byId.set('reputation-unit-more-0', more);
+        byId.set('reputation-unit-more-crusader-trusted', more);
         results.toggles = [toggle];
         return { toggle, more };
     }

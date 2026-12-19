@@ -29,9 +29,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit test of {@link ReputationUnitList} and {@link ReputationUnitFilter} (REQ-REP-007): one row
- * per standing somebody holds, highest first within a scope; the search over every name; the
- * faction, scope and minimum-standing filters; and the filters' choices.
+ * Unit test of {@link ReputationUnitList} and {@link ReputationUnitFilter} (REQ-REP-007): one group
+ * per faction and per scope, one row per standing somebody holds, highest first within a scope,
+ * with its ladder step; the search over every name; the faction, scope and minimum-standing
+ * filters; and the filters' choices.
  */
 class ReputationUnitListTest {
 
@@ -122,11 +123,24 @@ class ReputationUnitListTest {
     return id == null ? null : id.toString();
   }
 
+  /**
+   * Flattens a list's faction and scope groups into its rows, in the order the page shows them.
+   *
+   * @param list the list
+   * @return every row of every scope of every faction
+   */
+  private static List<ReputationUnitRow> rowsOf(ReputationUnitList list) {
+    return list.groups().stream()
+        .flatMap(group -> group.scopes().stream())
+        .flatMap(scope -> scope.rows().stream())
+        .toList();
+  }
+
   @Test
   void everyHeldStandingIsARow_highestFirstWithinItsScope_inTheBackendsOrder() {
     ReputationUnitList list = ReputationUnitList.of(RESPONSE, ReputationUnitFilter.NONE, null);
 
-    assertThat(list.rows())
+    assertThat(rowsOf(list))
         .extracting(
             ReputationUnitRow::faction, ReputationUnitRow::scope, ReputationUnitRow::standing)
         .containsExactly(
@@ -134,7 +148,7 @@ class ReputationUnitListTest {
             tuple("Crusader Security", "Security", "Neutral"),
             tuple("Eckhart Security", "Bounty Hunting", "Trusted"),
             tuple("Eckhart Security", "Security", "Liked"));
-    ReputationUnitRow trusted = list.rows().getFirst();
+    ReputationUnitRow trusted = rowsOf(list).getFirst();
     assertThat(trusted.standingId()).isEqualTo(TRUSTED.id());
     assertThat(trusted.shownHolders())
         .extracting(ReputationUnitHolderDto::name)
@@ -142,8 +156,35 @@ class ReputationUnitListTest {
     assertThat(trusted.moreHolders())
         .extracting(ReputationUnitHolderDto::name)
         .containsExactly("Eve");
-    assertThat(list.rows().get(1).moreHolders()).isEmpty();
+    assertThat(rowsOf(list).get(1).moreHolders()).isEmpty();
     assertThat(list.narrowed()).isFalse();
+  }
+
+  @Test
+  void theRowsAreGroupedByFactionAndScope_leavingOutScopesWithoutARow() {
+    ReputationUnitList list = ReputationUnitList.of(RESPONSE, ReputationUnitFilter.NONE, null);
+
+    assertThat(list.groups())
+        .extracting(ReputationUnitFactionGroup::factionId, ReputationUnitFactionGroup::faction)
+        .containsExactly(tuple(CRUSADER, "Crusader Security"), tuple(ECKHART, "Eckhart Security"));
+    assertThat(list.groups().getFirst().scopes())
+        .extracting(ReputationUnitScopeGroup::scopeId, ReputationUnitScopeGroup::scope)
+        .containsExactly(tuple(SECURITY, "Security"));
+    assertThat(list.groups().get(1).scopes())
+        .extracting(ReputationUnitScopeGroup::scope)
+        .containsExactly("Bounty Hunting", "Security");
+    assertThat(list("", null, HAULING, null).groups()).isEmpty();
+  }
+
+  @Test
+  void aRowCarriesItsStandingsStepOnTheScopesLadder() {
+    assertThat(rowsOf(ReputationUnitList.of(RESPONSE, ReputationUnitFilter.NONE, null)))
+        .extracting(ReputationUnitRow::standing, ReputationUnitRow::step, ReputationUnitRow::steps)
+        .containsExactly(
+            tuple("Trusted", 3, 3),
+            tuple("Neutral", 1, 3),
+            tuple("Trusted", 2, 2),
+            tuple("Liked", 2, 3));
   }
 
   @Test
@@ -168,49 +209,49 @@ class ReputationUnitListTest {
 
   @Test
   void theSearchMatchesAFactionScopeStandingOrHolderIgnoringCase() {
-    assertThat(list(" zed ", null, null, null).rows())
+    assertThat(rowsOf(list(" zed ", null, null, null)))
         .extracting(ReputationUnitRow::scope, ReputationUnitRow::standing)
         .containsExactly(tuple("Security", "Neutral"), tuple("Bounty Hunting", "Trusted"));
-    assertThat(list("LIKED", null, null, null).rows())
+    assertThat(rowsOf(list("LIKED", null, null, null)))
         .extracting(ReputationUnitRow::faction)
         .containsExactly("Eckhart Security");
-    assertThat(list("bounty", null, null, null).rows()).hasSize(1);
+    assertThat(rowsOf(list("bounty", null, null, null))).hasSize(1);
     ReputationUnitList none = list("Vanduul", null, null, null);
-    assertThat(none.rows()).isEmpty();
+    assertThat(rowsOf(none)).isEmpty();
     assertThat(none.narrowed()).isTrue();
     assertThat(none.factions()).hasSize(2);
   }
 
   @Test
   void theFactionAndTheScopeKeepOnlyTheirRows() {
-    assertThat(list("", ECKHART, null, null).rows())
+    assertThat(rowsOf(list("", ECKHART, null, null)))
         .extracting(ReputationUnitRow::scope)
         .containsExactly("Bounty Hunting", "Security");
-    assertThat(list("", null, SECURITY, null).rows())
+    assertThat(rowsOf(list("", null, SECURITY, null)))
         .extracting(ReputationUnitRow::faction, ReputationUnitRow::standing)
         .containsExactly(
             tuple("Crusader Security", "Trusted"),
             tuple("Crusader Security", "Neutral"),
             tuple("Eckhart Security", "Liked"));
-    assertThat(list("", CRUSADER, BOUNTY, null).rows()).isEmpty();
+    assertThat(rowsOf(list("", CRUSADER, BOUNTY, null))).isEmpty();
   }
 
   @Test
   void theMinimumKeepsTheScopesStandingsFromItUp() {
     ReputationUnitList list = list("", null, SECURITY, LIKED.id());
 
-    assertThat(list.rows())
+    assertThat(rowsOf(list))
         .extracting(ReputationUnitRow::faction, ReputationUnitRow::standing)
         .containsExactly(tuple("Crusader Security", "Trusted"), tuple("Eckhart Security", "Liked"));
     assertThat(list.narrowed()).isTrue();
-    assertThat(list("", null, SECURITY, TRUSTED.id()).rows())
+    assertThat(rowsOf(list("", null, SECURITY, TRUSTED.id())))
         .extracting(ReputationUnitRow::faction)
         .containsExactly("Crusader Security");
   }
 
   @Test
   void aMinimumOffTheScopesLadderKeepsEveryStandingOfTheScope() {
-    assertThat(list("", null, BOUNTY, LIKED.id()).rows())
+    assertThat(rowsOf(list("", null, BOUNTY, LIKED.id())))
         .extracting(ReputationUnitRow::standing)
         .containsExactly("Trusted");
   }

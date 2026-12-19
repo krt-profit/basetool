@@ -11,7 +11,7 @@
 <main data-testid="member-reputation-page">
     <th:block th:replace="~{kernel/fragments/page-head :: pageHead(eyebrowKey='nav.members', eyebrowHref=@{/members/{id}/edit(id=${memberId})},
         titleText=${memberName != null ? #messages.msg('admin.memberReputation.title', memberName) : #messages.msg('admin.memberReputation.title.plain')},
-        count=${#lists.size(reputation.rows())}, countId='reputation-count', countFor='reputation-results')}"></th:block>
+        count=${#lists.size(reputation.groups())}, countId='reputation-count', countFor='reputation-results')}"></th:block>
 
     <th:block th:replace="~{identity/fragments/member-tabs :: tabs(${memberId}, 'reputation')}"></th:block>
 
