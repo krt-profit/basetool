@@ -2323,6 +2323,14 @@ A moved ship type's issues are reported as for every other ship. The run writes 
 for a matched ship and reports the move as `CHANGED p4k_uuid`; the sweep then finds the GUID
 listed.
 
+A game UUID (`external_uuid`) that was the GUID the ship type leaves moves with it to the target
+and is reported as `CHANGED external_uuid`, unless another ship type holds the target as its game
+UUID. The game UUID stays the one the P4K GUID confirms, so the UEX and SC Wiki syncs keep writing
+the ship type (REQ-DATA-041); left on the edition's GUID, it would be unconfirmed and would differ
+from the base's UUID both sources serve, and each sync would refuse the row as a conflicting
+identity. Any other game UUID stays. Migration V519 moves the game UUID of every ship type a
+recorded `CHANGED p4k_uuid` took from it, under the same condition.
+
 **Acceptance**
 
 - [x] A ship type stamped with an edition moves to its unclaimed base of the same name without a
@@ -2337,10 +2345,14 @@ listed.
 - [x] An edition, and an admin's confirmed repair of one, moves to its base though its English and
   German descriptions differ from the base's, and keeps them; an edition waits while its English
   or its German description is its own P4K text that differs from the base's.
+- [x] A game UUID that was the edition's or the departed GUID moves with the ship type and is
+  reported, a preview reports it without writing it, and a game UUID of another vehicle stays
+  (`P4kShipIdentityFollowImportTest`); V519 moves only the game UUID a recorded move left behind
+  and no other ship type holds as its game UUID (`V519ShipTypeGameUuidMoveMigrationTest`).
 
 **Enforced by:** `P4kShipIdentityMovesTest`, `P4kShipIdentityFollowImportTest`,
-`P4kShipBaseRepairImportTest` · **Code:** `P4kShipIdentityMoves`, `P4kShipBaseRepairs`,
-`P4kShipBaseData` · **ADR:**
+`P4kShipBaseRepairImportTest`, `V519ShipTypeGameUuidMoveMigrationTest` · **Code:**
+`P4kShipIdentityMoves`, `P4kShipBaseRepairs`, `P4kShipBaseData`, `P4kShipReconciler` · **ADR:**
 [ADR-0392](../adr/0392-the-p4k-import-resolves-ship-identity-conflicts-itself.md)
 
 ### REQ-P4K-052 — a seeded NPC ship type nothing references retires itself

@@ -2071,9 +2071,10 @@ twin under the short name. So each name step tries the short name first, then th
   `external_uuid` equals its `p4k_uuid` is written and keeps its UUID, whichever resolution step
   found it; the UEX one is reported as a `P4K_DISAGREEMENT` (REQ-P4K-031). This also holds after
   the Wiki sync moved the row to the new UUID (REQ-DATA-026), and for a listing UEX gave a new id.
-  A game UUID the P4K does not confirm still blocks the write, and so does a confirmed one on a row
-  another listing of the fetch holds, unless a merge into that row left this vehicle's id behind
-  (REQ-DATA-043).
+  A P4K move of the row to its base or successor takes a game UUID that was the GUID it left along,
+  so the row stays confirmed (REQ-P4K-051). A game UUID the P4K does not confirm still blocks the
+  write, and so does a confirmed one on a row another listing of the fetch holds, unless a merge
+  into that row left this vehicle's id behind (REQ-DATA-043).
 
 **Acceptance**
 
