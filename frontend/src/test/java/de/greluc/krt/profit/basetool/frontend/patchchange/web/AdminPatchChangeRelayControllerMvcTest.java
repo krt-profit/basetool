@@ -56,6 +56,7 @@ import de.greluc.krt.profit.basetool.frontend.patchchange.model.WipeExceptionMod
 import de.greluc.krt.profit.basetool.frontend.patchchange.model.WipeExceptionTarget;
 import de.greluc.krt.profit.basetool.frontend.patchchange.model.WipeGroup;
 import de.greluc.krt.profit.basetool.frontend.patchchange.model.WipePreviewDto;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -147,7 +148,11 @@ class AdminPatchChangeRelayControllerMvcTest {
   @WithMockUser(roles = "ADMIN")
   void thePreviewIsRelayedWithTheLiveTimeAndTheOptions() throws Exception {
     PatchChangePreviewRequest request = new PatchChangePreviewRequest(LIVE_AT, REBUILD);
-    when(backendApiClient.post(ADMIN + "/preview", request, PatchChangePreviewDto.class))
+    when(backendApiClient.postWithin(
+            eq(ADMIN + "/preview"),
+            eq(request),
+            eq(PatchChangePreviewDto.class),
+            any(Duration.class)))
         .thenReturn(
             new PatchChangePreviewDto(
                 LIVE_AT,
@@ -175,7 +180,11 @@ class AdminPatchChangeRelayControllerMvcTest {
         new PatchChangeOptions(
             Set.of(WipeGroup.CONSUMABLES), Set.of(keep), true, false, true, false);
     PatchChangePreviewRequest request = new PatchChangePreviewRequest(LIVE_AT, withException);
-    when(backendApiClient.post(ADMIN + "/preview", request, PatchChangePreviewDto.class))
+    when(backendApiClient.postWithin(
+            eq(ADMIN + "/preview"),
+            eq(request),
+            eq(PatchChangePreviewDto.class),
+            any(Duration.class)))
         .thenReturn(
             new PatchChangePreviewDto(
                 LIVE_AT,
@@ -216,7 +225,8 @@ class AdminPatchChangeRelayControllerMvcTest {
   @Test
   @WithMockUser(roles = "ADMIN")
   void aRefusedPreviewComesBackWithTheBackendsDetail() throws Exception {
-    when(backendApiClient.post(eq(ADMIN + "/preview"), any(), eq(PatchChangePreviewDto.class)))
+    when(backendApiClient.postWithin(
+            eq(ADMIN + "/preview"), any(), eq(PatchChangePreviewDto.class), any(Duration.class)))
         .thenThrow(refusal(400, "BAD_REQUEST", "Die Live-Zeit liegt in der Zukunft."));
 
     mockMvc
@@ -236,7 +246,8 @@ class AdminPatchChangeRelayControllerMvcTest {
   void theTriggerAnswersCreatedWithTheRecordedPatchChange() throws Exception {
     TriggerPatchChangeRequest request =
         new TriggerPatchChangeRequest("4.5", PatchKind.REBUILD, LIVE_AT, REBUILD, "4.5");
-    when(backendApiClient.post(ADMIN, request, PatchChangeDto.class))
+    when(backendApiClient.postWithin(
+            eq(ADMIN), eq(request), eq(PatchChangeDto.class), any(Duration.class)))
         .thenReturn(
             new PatchChangeDto(
                 ID,
@@ -270,7 +281,8 @@ class AdminPatchChangeRelayControllerMvcTest {
   @Test
   @WithMockUser(roles = "ADMIN")
   void aWrongConfirmationComesBackAsTheBackendsRefusal() throws Exception {
-    when(backendApiClient.post(eq(ADMIN), any(), eq(PatchChangeDto.class)))
+    when(backendApiClient.postWithin(
+            eq(ADMIN), any(), eq(PatchChangeDto.class), any(Duration.class)))
         .thenThrow(
             refusal(
                 400, "BAD_REQUEST", "Die Bestätigung stimmt nicht mit der Bezeichnung überein."));
@@ -416,6 +428,7 @@ class AdminPatchChangeRelayControllerMvcTest {
                         + ",\"confirmation\":\"4.5\"}"))
         .andExpect(status().isForbidden());
 
-    verify(backendApiClient, never()).post(anyString(), any(), eq(PatchChangeDto.class));
+    verify(backendApiClient, never())
+        .postWithin(anyString(), any(), eq(PatchChangeDto.class), any(Duration.class));
   }
 }

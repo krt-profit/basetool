@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.frontend.patchchange.model.PatchChangePrevi
 import de.greluc.krt.profit.basetool.frontend.patchchange.model.PatchChangePreviewRequest;
 import de.greluc.krt.profit.basetool.frontend.patchchange.model.RelocationResultDto;
 import de.greluc.krt.profit.basetool.frontend.patchchange.model.TriggerPatchChangeRequest;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -57,6 +58,13 @@ public class PatchChangeBackendClient {
 
   /** A member's home-location prompt and choice, for an admin. */
   private static final String MEMBER_HOME_LOCATION = ADMIN + "/members/{userId}/home-location";
+
+  /**
+   * How long the preview and the trigger may take: both run every effect for every org unit in one
+   * backend transaction (REQ-PATCH-005), so they get more than the ordinary call budget but stay
+   * inside the edge's 90-second proxy read timeout.
+   */
+  static final Duration EFFECTS_RESPONSE_BUDGET = Duration.ofSeconds(80);
 
   private static final ParameterizedTypeReference<List<PatchChangeDto>> HISTORY =
       new ParameterizedTypeReference<>() {};
@@ -87,25 +95,28 @@ public class PatchChangeBackendClient {
 
   /**
    * Counts what a patch change with the given live time and options would touch now; writes
-   * nothing.
+   * nothing. The backend may take up to {@link #EFFECTS_RESPONSE_BUDGET}.
    *
    * @param request the live time and options
    * @return the counts of every enabled effect, or {@code null} when the backend sent no body
    */
   @Nullable
   public PatchChangePreviewDto preview(@NotNull PatchChangePreviewRequest request) {
-    return backendApiClient.post(ADMIN + "/preview", request, PatchChangePreviewDto.class);
+    return backendApiClient.postWithin(
+        ADMIN + "/preview", request, PatchChangePreviewDto.class, EFFECTS_RESPONSE_BUDGET);
   }
 
   /**
-   * Records a patch change for every org unit and runs its effects, all or nothing.
+   * Records a patch change for every org unit and runs its effects, all or nothing. The backend may
+   * take up to {@link #EFFECTS_RESPONSE_BUDGET}.
    *
    * @param request the label, kind, live time, options and the typed confirmation
    * @return the recorded patch change, or {@code null} when the backend sent no body
    */
   @Nullable
   public PatchChangeDto trigger(@NotNull TriggerPatchChangeRequest request) {
-    return backendApiClient.post(ADMIN, request, PatchChangeDto.class);
+    return backendApiClient.postWithin(
+        ADMIN, request, PatchChangeDto.class, EFFECTS_RESPONSE_BUDGET);
   }
 
   /**

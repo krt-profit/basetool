@@ -163,14 +163,20 @@ touched (`patch_change_effect_count`).
 Every effect is a bean of the `patchchange` module that drives one other module through that
 module's api package (ADR-0380); the trigger and the preview run all of them.
 
+Because the trigger and the preview run every effect for every org unit, the web waits up to
+80 seconds for either instead of the ordinary call budget, inside the edge's 90-second proxy read
+timeout; a trigger the backend commits within that time is never reported to the admin as failed.
+
 **Acceptance**
 
 - [x] The record, the effects' writes and the audit events of a trigger commit together.
 - [x] An effect that refuses stops the rest; a wrong confirmation records nothing.
 - [x] The preview counts without writing.
+- [x] A preview and a trigger the backend answers after the ordinary call budget still succeed.
 
-**Enforced by:** `PatchChangeEffectsTest`, `PatchChangeTriggerIntegrationTest` · **Code:**
-`PatchChangeTrigger`, `PatchChangeEffects`, `PatchEffect`
+**Enforced by:** `PatchChangeEffectsTest`, `PatchChangeTriggerIntegrationTest`,
+`PatchChangeBackendClientTest` · **Code:** `PatchChangeTrigger`, `PatchChangeEffects`,
+`PatchEffect`, `PatchChangeBackendClient#EFFECTS_RESPONSE_BUDGET`
 
 ### REQ-PATCH-006 — The refinery effect ends the running orders started before the live time
 
