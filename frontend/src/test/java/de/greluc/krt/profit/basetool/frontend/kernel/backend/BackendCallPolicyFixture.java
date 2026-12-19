@@ -30,6 +30,9 @@ import java.time.Duration;
 /** Builds an isolated full-operation policy for scripted backend contract tests. */
 public final class BackendCallPolicyFixture {
 
+  /** The thirty-second budget a scripted call and a binary transfer get unless a test sets one. */
+  private static final Duration TEST_BUDGET = Duration.ofSeconds(30);
+
   private BackendCallPolicyFixture() {}
 
   /**
@@ -38,7 +41,7 @@ public final class BackendCallPolicyFixture {
    * @return independent resilience state with no retries and a thirty-second test budget
    */
   public static BackendCallPolicy create() {
-    return create(Duration.ofSeconds(30));
+    return create(TEST_BUDGET);
   }
 
   /**
@@ -48,11 +51,32 @@ public final class BackendCallPolicyFixture {
    * @return isolated resilience state
    */
   public static BackendCallPolicy create(Duration transferBudget) {
+    return create(transferBudget, TEST_BUDGET);
+  }
+
+  /**
+   * Creates a scripted-answer policy whose ordinary call budget, the {@code backendApi} time
+   * limiter, is the given duration.
+   *
+   * @param callBudget how long a call without an explicit response budget may take
+   * @return isolated resilience state with a thirty-second binary-transfer budget
+   */
+  public static BackendCallPolicy withCallBudget(Duration callBudget) {
+    return create(TEST_BUDGET, callBudget);
+  }
+
+  /**
+   * Creates a scripted-answer policy.
+   *
+   * @param transferBudget the total binary-transfer budget
+   * @param callBudget the ordinary call budget
+   * @return isolated resilience state
+   */
+  private static BackendCallPolicy create(Duration transferBudget, Duration callBudget) {
     return new BackendCallPolicy(
         CircuitBreakerRegistry.ofDefaults(),
         RetryRegistry.of(RetryConfig.custom().maxAttempts(1).build()),
-        TimeLimiterRegistry.of(
-            TimeLimiterConfig.custom().timeoutDuration(Duration.ofSeconds(30)).build()),
+        TimeLimiterRegistry.of(TimeLimiterConfig.custom().timeoutDuration(callBudget).build()),
         BulkheadRegistry.ofDefaults(),
         new AppHttpProperties(
             Duration.ofSeconds(3),

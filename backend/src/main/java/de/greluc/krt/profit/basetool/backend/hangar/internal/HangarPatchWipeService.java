@@ -34,6 +34,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +42,10 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Removes the in-game ships a game patch wiped through the ordinary deletion path (REQ-PATCH-015);
  * the hangar's trail gets one summary event instead of one per ship (REQ-PATCH-017).
+ *
+ * <p>Like every write that can change a member's loaners, the wipe takes the loaner locks of the
+ * owners before it locks a ship and brings their loaners in line once the ships are gone
+ * (REQ-HANGAR-036, ADR-0421).
  */
 @Service
 @RequiredArgsConstructor
@@ -50,6 +55,8 @@ public class HangarPatchWipeService implements ShipPatchWipe {
   private final HangarShipRemoval shipRemoval;
   private final AuditRecorder auditRecorder;
   private final HangarOwnLiveSync ownLiveSync;
+  private final LoanerLocks loanerLocks;
+  private final LoanerHoldings loanerHoldings;
 
   @Override
   @Transactional(readOnly = true)
@@ -62,10 +69,23 @@ public class HangarPatchWipeService implements ShipPatchWipe {
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull ShipWipeCount wipe(
       @NotNull Instant liveAt, @NotNull UUID patchChangeId, @NotNull String patchLabel) {
+    Set<UUID> lockedOwners = Set.copyOf(shipRepository.findPatchWipeableOwnerIds(liveAt));
+    if (!lockedOwners.isEmpty()) {
+      loanerLocks.forMembers(lockedOwners);
+    }
     List<Ship> ships = shipRepository.lockPatchWipeable(liveAt);
     Set<UUID> owners = new LinkedHashSet<>();
-    ships.forEach(ship -> owners.add(ship.getOwner().getId()));
+    for (Ship ship : ships) {
+      UUID owner = ship.getOwner().getId();
+      if (!lockedOwners.contains(owner)) {
+        throw new ObjectOptimisticLockingFailureException(Ship.class, ship.getId());
+      }
+      owners.add(owner);
+    }
     int detached = shipRemoval.remove(ships, ShipLeaveCause.DELETED);
+    if (!owners.isEmpty()) {
+      loanerHoldings.reconcile(owners, LoanerTrigger.PATCH_CHANGE);
+    }
     auditRecorder.record(
         HangarAuditEventType.HANGAR_SHIPS_WIPED_BY_PATCH,
         patchChangeId,

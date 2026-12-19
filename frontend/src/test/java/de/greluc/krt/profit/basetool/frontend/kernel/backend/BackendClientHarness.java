@@ -25,6 +25,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -63,6 +64,29 @@ public final class BackendClientHarness implements AutoCloseable {
    */
   @NotNull
   public static BackendClientHarness start() {
+    return start(BackendCallPolicyFixture.create());
+  }
+
+  /**
+   * Starts a stub backend whose client gives a call without an explicit response budget the given
+   * time.
+   *
+   * @param callBudget the ordinary call budget
+   * @return the running harness
+   */
+  @NotNull
+  public static BackendClientHarness start(@NotNull Duration callBudget) {
+    return start(BackendCallPolicyFixture.withCallBudget(callBudget));
+  }
+
+  /**
+   * Starts a stub backend and builds a {@link BackendApiClient} under the given call policy.
+   *
+   * @param callPolicy the resilience state every call runs through
+   * @return the running harness
+   */
+  @NotNull
+  private static BackendClientHarness start(@NotNull BackendCallPolicy callPolicy) {
     MockWebServer server = new MockWebServer();
     try {
       server.start();
@@ -80,12 +104,7 @@ public final class BackendClientHarness implements AutoCloseable {
             .build();
     BackendApiClient client =
         new BackendApiClient(
-            webClient,
-            webClient,
-            new SimpleMeterRegistry(),
-            new NoOpCacheManager(),
-            de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendCallPolicyFixture
-                .create());
+            webClient, webClient, new SimpleMeterRegistry(), new NoOpCacheManager(), callPolicy);
     return new BackendClientHarness(server, client);
   }
 
@@ -109,6 +128,21 @@ public final class BackendClientHarness implements AutoCloseable {
         new MockResponse()
             .setResponseCode(200)
             .setHeader("Content-Type", "application/json")
+            .setBody(json));
+  }
+
+  /**
+   * Queues a {@code 200} JSON answer whose headers the stub backend sends only after a delay.
+   *
+   * @param delay how long the backend takes before it answers
+   * @param json the response body
+   */
+  public void answerJsonAfter(@NotNull Duration delay, @NotNull String json) {
+    server.enqueue(
+        new MockResponse()
+            .setResponseCode(200)
+            .setHeader("Content-Type", "application/json")
+            .setHeadersDelay(delay.toMillis(), TimeUnit.MILLISECONDS)
             .setBody(json));
   }
 

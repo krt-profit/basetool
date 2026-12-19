@@ -4805,13 +4805,14 @@ alerts never carry `source="P4K"`.
   removes (`change="removed"`), once the trigger's transaction commits, so a trigger that rolls back
   counts nothing; `trigger` is a bounded enum (`ship_write`, `import`, `exchange`,
   `concept_mark`, `revision`, `mapping`, `override`, `pair_override`, `erasure`,
-  `ship_type_merge`, `account_merge`, `repair` — a merge counts the duplicates it drops and the
-  reconcile after it, REQ-HANGAR-041; the daily repair run counts as `repair`; a rollback counts as
+  `ship_type_merge`, `account_merge`, `patch_change`, `repair` — a merge counts the duplicates it
+  drops and the reconcile after it, REQ-HANGAR-041; a patch change's wipe of in-game ships counts as
+  `patch_change`, REQ-PATCH-015; the daily repair run counts as `repair`; a rollback counts as
   `revision`), and every series is registered at zero at start. `LoanerMassRemoval` (`warning`)
   fires when catalogue triggers (`concept_mark`, `override`, `pair_override`, `revision`,
   `mapping`, `ship_type_merge`) remove more than 20 loaners within an hour, for 5 minutes; the
-  members' own writes, Exchange writes, account merges and erasures do not count. Panel 21 of the
-  row „Loaner" shows the changes per hour by trigger. **Enforced by:**
+  members' own writes, Exchange writes, account merges, patch changes and erasures do not count.
+  Panel 21 of the row „Loaner" shows the changes per hour by trigger. **Enforced by:**
   `LoanerReconcileIntegrationTest`, `ShipTypeMergeLoanersIntegrationTest`,
   `LoanerAccountMergeIntegrationTest`, `LoanerMetricsTest`,
   `tests/loaner_mass_removal_test.yml`.

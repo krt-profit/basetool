@@ -213,10 +213,7 @@ class PatchChangeWipeIntegrationTest {
     assertThat(exists(WipedTable.JOB_ORDER_EARMARK, earmark)).isFalse();
     assertThat(exists(WipedTable.JOB_ORDER, order)).isTrue();
     assertThat(exists(WipedTable.EXCHANGE_OFFER, offer)).isFalse();
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT status FROM supply_donation WHERE id = ?", String.class, pledge))
-        .isEqualTo("WITHDRAWN");
+    assertThat(donationStatus(pledge)).isEqualTo("WITHDRAWN");
     assertThat(
             jdbc.queryForObject(
                 "SELECT withdrawn_by_patch_change FROM supply_donation WHERE id = ?",
@@ -291,6 +288,29 @@ class PatchChangeWipeIntegrationTest {
     assertThat(exists(WipedTable.INVENTORY_ITEM, rationAfter)).isTrue();
     assertThat(exists(WipedTable.INVENTORY_ITEM, oreBefore)).isTrue();
     assertThat(exists(WipedTable.SHIP, inGameBefore)).isTrue();
+  }
+
+  @Test
+  void aPledgeGoesWithTheRowItsEarmarkLiesOnAndNotWithItsSourceRow() {
+    UUID foldedSource = UUID.randomUUID();
+    UUID carrierBefore = materialRow(member, ore, BEFORE, false);
+    UUID carrierAfter = materialRow(member, ore, AFTER, false);
+    UUID onWipedRow = pledge(foldedSource, carrierBefore);
+    UUID onKeptRow = pledge(foldedSource, carrierAfter);
+    PatchChangeOptions options =
+        new PatchChangeOptions(
+            Set.of(WipeGroup.MATERIALS_RAW), Set.of(), false, false, false, false);
+
+    trigger.trigger(
+        new TriggerPatchChangeRequest("0.1", PatchKind.REBUILD, LIVE_AT, options, "0.1"));
+
+    assertThat(exists(WipedTable.INVENTORY_ITEM, carrierBefore)).isFalse();
+    assertThat(donationStatus(onWipedRow))
+        .as("a merge carried the earmark onto a wiped row, so the pledge goes with it")
+        .isEqualTo("WITHDRAWN");
+    assertThat(donationStatus(onKeptRow))
+        .as("the earmark lies on a row the live time keeps, so the pledge stays")
+        .isEqualTo("PLEDGED");
   }
 
   @Test
@@ -466,6 +486,18 @@ class PatchChangeWipeIntegrationTest {
   }
 
   private @NotNull UUID pledge(@NotNull UUID row) {
+    return pledge(row, row);
+  }
+
+  /**
+   * Pledges ore from one row with its earmark on another, as a merge leaves a pledge whose source
+   * row it folded into the row it kept.
+   *
+   * @param source the row the pledge names as its source
+   * @param carrier the row carrying the pledge's earmark
+   * @return the pledge
+   */
+  private @NotNull UUID pledge(@NotNull UUID source, @NotNull UUID carrier) {
     UUID id = UUID.randomUUID();
     jdbc.update(
         "INSERT INTO supply_donation (id, donor_user_id, receiving_org_unit_id, material_id,"
@@ -475,8 +507,19 @@ class PatchChangeWipeIntegrationTest {
         member,
         unit,
         ore,
-        row);
+        source);
+    jdbc.update(
+        "INSERT INTO inventory_item_donation_allocation (id, inventory_item_id, donation_id,"
+            + " amount, version, created_at, updated_at) VALUES (?, ?, ?, 3, 0, now(), now())",
+        UUID.randomUUID(),
+        carrier,
+        id);
     return id;
+  }
+
+  private @NotNull String donationStatus(@NotNull UUID donation) {
+    return jdbc.queryForObject(
+        "SELECT status FROM supply_donation WHERE id = ?", String.class, donation);
   }
 
   private @NotNull UUID ship(@NotNull String origin, boolean locked, @NotNull Instant createdAt) {

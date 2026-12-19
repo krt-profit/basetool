@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerExchangeRepository
 import de.greluc.krt.profit.basetool.backend.hangar.api.LoanerWriteRefusedException;
 import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
+import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPatchWipe;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRepository;
 import de.greluc.krt.profit.basetool.backend.hangar.api.ShipRequestDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -48,6 +49,7 @@ import de.greluc.krt.profit.basetool.backend.platform.api.PersonalDataExportSect
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.persistence.EntityManager;
+import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -83,6 +85,9 @@ class LoanerReconcileIntegrationTest {
 
   private static final String TAG = "Loaners" + UUID.randomUUID().toString().substring(0, 8);
 
+  /** The live time of the patch wipes here, before every other test's dated ships. */
+  private static final Instant WIPE_LIVE_AT = Instant.parse("2000-01-01T00:00:00Z");
+
   /** Two rows of concept ships and one of a game ship. */
   private static final String[][] FIRST = {
     {"Kraken", "Polaris, Mole"}, {"Hull D, E", "Hull C"}, {"Mustang", "Arrow"}
@@ -95,6 +100,7 @@ class LoanerReconcileIntegrationTest {
   @Autowired private LoanerRowRepository loanerRows;
   @Autowired private LoanerExchangeRepository loanerFeedRows;
   @Autowired private ShipRepository shipRepository;
+  @Autowired private ShipPatchWipe shipPatchWipe;
   @Autowired private LocationRepository locationRepository;
   @Autowired private CityRepository cityRepository;
   @Autowired private MissionRepository missionRepository;
@@ -491,6 +497,28 @@ class LoanerReconcileIntegrationTest {
         .containsExactly(loaner(ada, hullC).getId().toString());
   }
 
+  @Test
+  void aPatchWipeOfTheGrantingInGameShipsEndsTheirLoaners_butAPledgedShipKeepsItsOwn() {
+    User carol = seed.user("carol");
+    Ship carolsHull = seed.ship(carol, hullD);
+    User ada = seed.user("ada");
+    seed.ship(ada, kraken);
+    Ship adasKraken = seed.ship(ada, kraken);
+    applyFirst();
+    assertThat(loanerTypes(carol)).containsExactly(hullC.getId());
+    boughtInGameBeforeTheWipe(carolsHull);
+    boughtInGameBeforeTheWipe(adasKraken);
+
+    shipPatchWipe.wipe(WIPE_LIVE_AT, UUID.randomUUID(), "0.1");
+
+    assertThat(shipRepository.findById(carolsHull.getId())).isEmpty();
+    assertThat(loanerTypes(carol)).as("the wiped Hull D's loaner ends with it").isEmpty();
+    assertThat(reconciled(carol)).last().asString().startsWith("trigger=PATCH_CHANGE");
+    assertThat(loanerTypes(ada))
+        .as("her pledged Kraken still grants the loaners the wiped one granted too")
+        .containsExactlyInAnyOrder(polaris.getId(), mole.getId());
+  }
+
   /** Keeps the first revision and resolves every text of it, the Arrow last, so it applies. */
   private void applyFirst() {
     matrix.apply(
@@ -503,6 +531,21 @@ class LoanerReconcileIntegrationTest {
             "Mole", List.of(mole),
             "Hull C", List.of(hullC),
             "Arrow", List.of(arrow)));
+  }
+
+  /**
+   * Marks a ship as bought in-game, with its origin open, before {@link #WIPE_LIVE_AT}, so a patch
+   * wipe selects it.
+   *
+   * @param ship the ship
+   */
+  private void boughtInGameBeforeTheWipe(@NotNull Ship ship) {
+    entityManager.flush();
+    jdbc.update(
+        "UPDATE ship SET origin = 'IN_GAME', origin_locked = FALSE, created_at = ? WHERE id = ?",
+        Timestamp.from(WIPE_LIVE_AT.minusSeconds(86_400)),
+        ship.getId());
+    entityManager.clear();
   }
 
   private List<UUID> loanerTypes(@NotNull User member) {
