@@ -30,10 +30,13 @@ import org.jetbrains.annotations.Unmodifiable;
  *
  * @param groups one entry per wipe group, in the groups' declaration order
  * @param exceptions one entry per exception, ordered by name
+ * @param writtenAfterLiveTime the selected stock rows created before the live time and written
+ *     after it, which the wipe still removes (REQ-PATCH-003)
  */
 public record WipePreviewDto(
     @NotNull @Unmodifiable List<GroupCount> groups,
-    @NotNull @Unmodifiable List<ExceptionCount> exceptions) {
+    @NotNull @Unmodifiable List<ExceptionCount> exceptions,
+    long writtenAfterLiveTime) {
 
   /**
    * What one wipe group would touch: stock rows not named by an exception, or in-game ships.

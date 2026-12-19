@@ -33,12 +33,6 @@ const BASE = '/admin/settings/patch-change';
 /** How long the live time rests before its preview is fetched, in milliseconds. */
 const LIVE_AT_DEBOUNCE_MS = 400;
 
-/** Milliseconds per minute, for the offset of the viewer's time zone. */
-const MS_PER_MINUTE = 60 * 1000;
-
-/** Length of `YYYY-MM-DDTHH:mm`, the value of a `datetime-local` input to the minute. */
-const LOCAL_MINUTE_LENGTH = 16;
-
 /**
  * The option switches besides the wipe groups, by input name; each kind radio carries its preset
  * of them as the `data-*` attribute of the same name.
@@ -62,6 +56,7 @@ const OPTION_NAMES = [
  * @property {HTMLButtonElement} trigger the danger button
  * @property {HTMLElement} counts the preview's tiles
  * @property {HTMLElement} previewError the preview's error in place of the tiles
+ * @property {HTMLElement} writtenAfter the warning on selected rows written after the live time
  * @property {HTMLElement} currencyAlert the alert shown while the currency wipe is on
  * @property {HTMLElement} previous the hint naming the previous patch change
  */
@@ -88,6 +83,7 @@ function resolveControls() {
     const trigger = document.getElementById('pc-trigger');
     const counts = document.getElementById('pc-preview-counts');
     const previewError = document.getElementById('pc-preview-error');
+    const writtenAfter = document.getElementById('pc-written-after');
     const currencyAlert = document.getElementById('pc-currency-alert');
     const previous = document.getElementById('pc-previous');
     if (
@@ -99,6 +95,7 @@ function resolveControls() {
         !(trigger instanceof HTMLButtonElement) ||
         !counts ||
         !previewError ||
+        !writtenAfter ||
         !currencyAlert ||
         !previous
     ) {
@@ -113,22 +110,10 @@ function resolveControls() {
         trigger,
         counts,
         previewError,
+        writtenAfter,
         currencyAlert,
         previous,
     };
-}
-
-/**
- * The current minute in the viewer's local time, as a `datetime-local` value.
- *
- * @returns {string} `YYYY-MM-DDTHH:mm`
- */
-function localNow() {
-    const now = new Date();
-    now.setSeconds(0, 0);
-    return new Date(now.getTime() - now.getTimezoneOffset() * MS_PER_MINUTE)
-        .toISOString()
-        .slice(0, LOCAL_MINUTE_LENGTH);
 }
 
 /**
@@ -308,6 +293,21 @@ function wireForm(el, sections, i18n) {
         el.previewError.hidden = false;
     }
 
+    /**
+     * Warns while the wipe would remove selected rows that were created before the live time and
+     * written after it (REQ-PATCH-003).
+     *
+     * @param {number | undefined} count those rows
+     */
+    function showWrittenAfter(count) {
+        const rows = count ?? 0;
+        el.writtenAfter.textContent =
+            rows > 0
+                ? format(i18n.writtenAfter, [formatNumber(rows, 0, document.documentElement.lang)])
+                : '';
+        el.writtenAfter.hidden = rows === 0;
+    }
+
     /** Fetches the preview of the current inputs; an answer to an older request is dropped. */
     function runPreview() {
         window.clearTimeout(previewTimer ?? undefined);
@@ -325,10 +325,12 @@ function wireForm(el, sections, i18n) {
                 if (seq === previewSeq) {
                     showCounts(body && body.counts ? body.counts : []);
                     wipe.showPreview(body ? body.wipe : null);
+                    showWrittenAfter(body && body.wipe ? body.wipe.writtenAfterLiveTime : 0);
                 }
             },
             onError(_status, /** @type {ApiProblem | null} */ problem) {
                 if (seq === previewSeq) {
+                    showWrittenAfter(0);
                     showPreviewError(
                         problem && problem.detail ? problem.detail : i18n.previewError,
                     );
@@ -337,6 +339,7 @@ function wireForm(el, sections, i18n) {
             },
             onNetworkError() {
                 if (seq === previewSeq) {
+                    showWrittenAfter(0);
                     showPreviewError(i18n.previewError);
                 }
                 return true;
@@ -360,7 +363,6 @@ function wireForm(el, sections, i18n) {
         return readForm().then((fresh) => {
             el.form.reset();
             wipe.clear();
-            el.liveAt.value = localNow();
             el.label.value = fresh && fresh.suggestedLabel ? fresh.suggestedLabel : '';
             if (fresh) {
                 showPrevious(fresh.previousLabel, fresh.previousLiveAt);
@@ -445,7 +447,6 @@ function wireForm(el, sections, i18n) {
         runPreview();
     });
 
-    el.liveAt.value = localNow();
     showPrevious(el.form.dataset.previousLabel, el.form.dataset.previousLiveAt);
     syncConfirmation();
     syncAlerts();

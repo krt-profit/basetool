@@ -393,6 +393,36 @@ class PatchChangeWipeIntegrationTest {
   }
 
   @Test
+  void thePreviewCountsTheSelectedRowsWrittenAfterTheLiveTime() {
+    UUID changedSince = materialRow(member, gold, BEFORE, false);
+    jdbc.update(
+        "UPDATE inventory_item SET updated_at = ? WHERE id = ?",
+        Timestamp.from(AFTER),
+        changedSince);
+    UUID untouched = materialRow(member, gold, BEFORE, false);
+    jdbc.update(
+        "UPDATE inventory_item SET updated_at = ? WHERE id = ?", Timestamp.from(BEFORE), untouched);
+    materialRow(otherMember, gold, BEFORE, false);
+    UUID createdAfter = materialRow(member, gold, AFTER, false);
+    jdbc.update(
+        "UPDATE inventory_item SET updated_at = ? WHERE id = ?",
+        Timestamp.from(AFTER),
+        createdAfter);
+    UUID unselected = materialRow(member, ore, BEFORE, false);
+    jdbc.update(
+        "UPDATE inventory_item SET updated_at = ? WHERE id = ?", Timestamp.from(AFTER), unselected);
+
+    PatchChangePreviewDto preview =
+        trigger.preview(
+            new PatchChangePreviewRequest(
+                LIVE_AT,
+                new PatchChangeOptions(
+                    Set.of(WipeGroup.MATERIALS_REFINED), Set.of(), false, false, false, false)));
+
+    assertThat(preview.wipe().writtenAfterLiveTime()).isEqualTo(1);
+  }
+
+  @Test
   void anUnknownOrADoubleExceptionIsRefused() {
     WipeException unknown =
         new WipeException(WipeExceptionTarget.GAME_ITEM, UUID.randomUUID(), WipeExceptionMode.KEEP);

@@ -76,6 +76,7 @@ class WipeSurvey {
         any ? stock.countEarmarkedOrders(wiped) : 0,
         any ? market.countEndable(wiped) : 0,
         any ? supply.countWithdrawable(wiped) : 0,
+        any ? stock.countWrittenAfter(wiped, plan.liveAt()) : 0,
         ships.countWipeable(plan.liveAt()));
   }
 
@@ -86,6 +87,7 @@ class WipeSurvey {
    * @param jobOrders the job orders earmarked on the selected rows
    * @param offers the active Materialbörse offers on the selected rows
    * @param donations the pledges earmarked on the selected rows
+   * @param writtenAfterLiveTime the selected rows written after the live time (REQ-PATCH-003)
    * @param ships the in-game ships created before the live time, selected or not
    */
   record Result(
@@ -93,6 +95,7 @@ class WipeSurvey {
       long jobOrders,
       long offers,
       long donations,
+      long writtenAfterLiveTime,
       @NotNull ShipWipeCount ships) {}
 
   /** The surveys of one transaction, by plan. */
