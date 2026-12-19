@@ -40,8 +40,10 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.DiscordRegistrationDecidedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.ResponsibleHolderTracker;
 import de.greluc.krt.profit.basetool.backend.platform.api.ClientDirectory;
+import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserErasureParticipant;
 import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureParticipant;
 import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureParticipant.Erased;
 import de.greluc.krt.profit.basetool.backend.platform.api.UserErasureParticipant.Phase;
@@ -88,6 +90,8 @@ class UserDeletionServiceTest {
   @Mock private ResponsibleHolderTracker responsibleHolderTracker;
 
   @Mock private ApplicationEventPublisher eventPublisher;
+
+  @Mock private ProfitHierarchyService profitHierarchy;
 
   /** The gateway allowlist a test may extend; the properties record reads it by reference. */
   private final List<String> gatewayClientIds = new ArrayList<>();
@@ -151,7 +155,8 @@ class UserDeletionServiceTest {
             keycloakService,
             responsibleHolderTrackerProvider,
             userService,
-            eventPublisher);
+            eventPublisher,
+            profitHierarchy);
   }
 
   /**
@@ -205,6 +210,18 @@ class UserDeletionServiceTest {
             "unlink b -> " + adminId,
             "delete user"),
         calls);
+  }
+
+  @Test
+  void prepareErasureTakesTheProfitHierarchyBeforeAnyParticipantsLock() {
+    PreparedUserErasureParticipant prepared = mock(PreparedUserErasureParticipant.class);
+    participants.add(prepared);
+
+    userDeletionService.prepareErasure(userId);
+
+    InOrder order = inOrder(profitHierarchy, prepared);
+    order.verify(profitHierarchy).lockForOrderWrite();
+    order.verify(prepared).prepareErasure(userId);
   }
 
   @Test

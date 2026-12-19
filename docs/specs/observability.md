@@ -5184,10 +5184,18 @@ new is scraped.
   fires when the application database's `pg_database_size_bytes` exceeds **80 %** of
   `pg_settings_shared_buffers_bytes`; the maintenance and template databases are left out. The
   dashboard plots each database's size beside `shared_buffers` and the 80 % line.
+- **Held locks against the lock table.** `PostgresLockTableFilling` (warning, 5 min) fires when the
+  server's `pg_locks_count`, summed over databases and modes, exceeds **50 %** of
+  `pg_settings_max_locks_per_transaction × (pg_settings_max_connections +
+  pg_settings_max_prepared_transactions)`, the room REQ-DATA-016 sizes. A transaction that needs a
+  lock while the table is full fails with `out of shared memory`. The count includes fast-path
+  relation locks that need no table entry, so it errs high. A stock action is over in seconds and a
+  scrape sees it only by chance; the alert reports a table that stays full, a leaked or long session.
+  The dashboard plots the share beside the 50 % line.
 
-Both alerts read only the exporter's bounded labels (`datname`, `schemaname`, `relname`, REQ-OBS-006)
-and are scoped to the `basetool-backend` target; the Keycloak database is not the application's to
-index or size. Their runbook notes are in `monitoring/incident-response.md`.
+The three alerts read only the exporter's bounded labels (`datname`, `schemaname`, `relname`, `mode`,
+REQ-OBS-006) and are scoped to the `basetool-backend` target; the Keycloak database is not the
+application's to index or size. Their runbook notes are in `monitoring/incident-response.md`.
 
 **Acceptance**
 
@@ -5196,9 +5204,12 @@ index or size. Their runbook notes are in `monitoring/incident-response.md`.
   hour, for a table under 2000 rows and for the Keycloak database.
 - [x] `PostgresDatabaseOutgrowsSharedBuffers` fires above 80 % after an hour and stays silent at the
   production size of 285 MiB against 384 MiB.
-- [x] The PostgreSQL dashboard shows both panels.
+- [x] `PostgresLockTableFilling` fires when held locks stay above half the lock table for five
+  minutes, and stays silent for a two-minute burst and for the Keycloak database.
+- [x] The PostgreSQL dashboard shows all three panels.
 
 **Enforced by:** `monitoring/prometheus/alerts/infrastructure.yml` ·
 `monitoring/prometheus/tests/postgres_growth_early_warning_test.yml` ·
+`monitoring/prometheus/tests/postgres_lock_table_test.yml` ·
 `monitoring/grafana/dashboards/04-postgres.json` · **Related:** REQ-DATA-016, REQ-OBS-006,
 REQ-OBS-014

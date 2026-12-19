@@ -72,6 +72,12 @@ public class JobOrderStockWriteEligibility implements OrderLinkedStockWriteObser
     stabilize(orderIds);
   }
 
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public boolean holdsStockWritesOff() {
+    return profitHierarchy.holdsExclusiveLock();
+  }
+
   /**
    * Takes the shared hierarchy lock and loads the affected orders.
    *

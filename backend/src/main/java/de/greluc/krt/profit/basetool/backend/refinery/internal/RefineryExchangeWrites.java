@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryExchangeEdit;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryExchangeOrder;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryExchangeOrigin;
@@ -72,7 +73,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Writes a member's own refinery orders for the exchange (REQ-XCH-052, REQ-XCH-056) with the web's
  * rules: an offered refinery as the location, raw inputs, the stored status lock, the ready notice
  * re-armed on a moved run, the section counters and the provenance (REQ-REFINERY-020, -022, -023,
- * -027, -029), audited like a web write.
+ * -027, -029), audited like a web write. It takes the Profit hierarchy's shared lock before it
+ * locks a refinery order, as a store's stock booking needs it (REQ-PATCH-065).
  */
 @Service
 @RequiredArgsConstructor
@@ -92,10 +94,12 @@ public class RefineryExchangeWrites implements RefineryExchangeWriter {
   private final AuditRecorder auditRecorder;
   private final ApplicationEventPublisher eventPublisher;
   private final EntityManager entityManager;
+  private final ProfitHierarchyService profitHierarchy;
 
   @Override
   public @NotNull Optional<RefineryExchangeOrder> lockOwn(
       @NotNull UUID owner, @NotNull UUID orderId) {
+    profitHierarchy.lockForOrderWrite();
     return refineryOrderRepository.lockOwnedById(orderId, owner).map(RefineryExchangeReads::toRow);
   }
 
@@ -105,6 +109,7 @@ public class RefineryExchangeWrites implements RefineryExchangeWriter {
     if (orderIds.isEmpty()) {
       return List.of();
     }
+    profitHierarchy.lockForOrderWrite();
     return refineryOrderRepository.lockOwnedByIdsOrderById(owner, orderIds).stream()
         .map(RefineryExchangeReads::toRow)
         .toList();

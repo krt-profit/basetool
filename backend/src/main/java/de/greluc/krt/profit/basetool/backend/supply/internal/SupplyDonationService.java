@@ -45,6 +45,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.kernel.ScuAmounts;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.supply.api.DeclineReason;
@@ -107,6 +108,7 @@ public class SupplyDonationService {
   private final ApplicationEventPublisher eventPublisher;
   private final MeterRegistry meterRegistry;
   private final ObjectProvider<SupplyDonationService> self;
+  private final ProfitHierarchyService profitHierarchy;
 
   /**
    * Pages over the donations a unit received or was pledged, for the unit's managers and the
@@ -540,7 +542,18 @@ public class SupplyDonationService {
     stockCommands.releaseDonationEarmark(donation.getId());
   }
 
+  /**
+   * Locks a pledged donation for a decision on it, after the Profit hierarchy's shared lock: the
+   * decision's stock write needs that lock, and the patch change locks pledges under its exclusive
+   * hold (REQ-PATCH-065).
+   *
+   * @param id the donation
+   * @param version the echoed version
+   * @return the locked donation
+   * @throws SupplyProblemException with {@code SUPPLY_DONATION_NOT_PLEDGED} when it is decided
+   */
   private @NotNull SupplyDonation lockPledged(@NotNull UUID id, long version) {
+    profitHierarchy.lockForOrderWrite();
     SupplyDonation donation =
         Entities.require(donationRepository.findByIdForUpdate(id), "Donation not found");
     OptimisticLock.checkRequired(donation.getVersion(), version, SupplyDonation.class, id);
