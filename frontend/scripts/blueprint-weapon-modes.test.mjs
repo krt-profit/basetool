@@ -433,9 +433,9 @@ assert.equal(
     'the projection values are base values',
 );
 const unprojected = renderWeaponModeLines([charged], ['damage'], DICT, 'en', 'rpm');
-assert.equal(
-    unprojected.element.children[0].textContent,
-    'Mode 2 · Charged' + 'no value in the catalogue',
+assert.deepEqual(
+    partsOf(unprojected.element.children[0]),
+    ['Mode 2 · Charged', 'no value in the catalogue'],
     'a charged entry without alpha shows no projection values',
 );
 console.log('blueprint-weapon-modes: all assertions passed');

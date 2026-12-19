@@ -60,6 +60,10 @@ public class ScWikiVehicleSyncService {
   private static final String BASE_SEEDS_NAME =
       "Name goes to the base Wiki vehicle of this census.";
 
+  /** Sync-report detail of a variant whose aliased class name leads to its base's ship type. */
+  private static final String ALIAS_HELD_BY_BASE =
+      "Aliased class name leads to the ship type of its base Wiki vehicle in this census.";
+
   /** Sync-report detail of a vehicle whose ship type was merged into another. */
   private static final String MERGED_INTO_SHIP =
       "Vehicle belongs to the ship type its row was merged into.";
@@ -205,7 +209,8 @@ public class ScWikiVehicleSyncService {
    * @param dto the Wiki vehicle
    * @param run the census-wide facts of this run
    * @return {@link Disposition#WRITTEN} for a saved row, {@link Disposition#COVERED_BY_SIBLING} for
-   *     a variant whose shared name a ship type of this census holds or its base seeds, {@link
+   *     a variant whose shared name a ship type of this census holds or its base seeds, or whose
+   *     aliased class name leads to the ship type of its base in this census, {@link
    *     Disposition#NAME_HELD_BY_OTHER_VEHICLE} for a name held by a departed vehicle of another
    *     class, {@link Disposition#MERGED_AWAY} for a vehicle no step places whose ship type was
    *     merged into another, {@code null} for a conflict
@@ -267,6 +272,8 @@ public class ScWikiVehicleSyncService {
         reportRelinked(dto, stored, run.runId());
       } else if (matchedBy == MatchKey.NAME && run.isOtherVehicle(ship, dto)) {
         return reportNameHeldByOtherVehicle(dto, run.runId());
+      } else if (matchedBy == MatchKey.UEX_ALIAS && run.isVariantOfCoveredBase(ship, dto)) {
+        return reportSiblingVariant(dto, run.runId(), ALIAS_HELD_BY_BASE);
       } else {
         return reportIdentityConflict(dto, run.runId(), "Existing vehicle has another game UUID.");
       }
@@ -344,13 +351,13 @@ public class ScWikiVehicleSyncService {
 
   /**
    * Reports a Wiki variant left without a row of its own because a ship type linked to another
-   * vehicle of this census holds its shared name, or the base of that name seeds it; the census
-   * still covers it (REQ-DATA-014).
+   * vehicle of this census holds its shared name or its aliased class name, or the base of that
+   * name seeds it; the census still covers it (REQ-DATA-014).
    *
    * @param dto the Wiki variant left unlinked
    * @param runId the sync run the event belongs to
-   * @param reason the fixed, non-user text naming the sibling, {@link #SIBLING_HOLDS_NAME} or
-   *     {@link #BASE_SEEDS_NAME}
+   * @param reason the fixed, non-user text naming the sibling, {@link #SIBLING_HOLDS_NAME}, {@link
+   *     #BASE_SEEDS_NAME} or {@link #ALIAS_HELD_BY_BASE}
    * @return always {@link Disposition#COVERED_BY_SIBLING}
    */
   private Disposition reportSiblingVariant(ScWikiVehicleDto dto, UUID runId, String reason) {
@@ -417,7 +424,10 @@ public class ScWikiVehicleSyncService {
   private enum Disposition {
     /** The vehicle's ship type row was linked or seeded and saved. */
     WRITTEN,
-    /** The vehicle has no row of its own; a sibling of this census holds its shared name. */
+    /**
+     * The vehicle has no row of its own; a sibling of this census holds its shared name or, as its
+     * base, its aliased class name.
+     */
     COVERED_BY_SIBLING,
     /**
      * The vehicle has no row of its own; a ship type of another class, absent from this census,
@@ -546,6 +556,22 @@ public class ScWikiVehicleSyncService {
 
     private boolean inCensus(@Nullable UUID uuid) {
       return uuid != null && census.contains(uuid);
+    }
+
+    /**
+     * Tells whether a Wiki vehicle is a variant of the census vehicle that links a ship type: a
+     * vehicle of this census links the row, and the vehicle's class name extends the row's by an
+     * underscore suffix ({@code KRIG_S65_Stingray_BALLISTIC} for {@code KRIG_S65_Stingray}).
+     *
+     * @param ship the stored ship type the vehicle's aliased class name found
+     * @param dto the Wiki vehicle
+     * @return {@code true} when the row belongs to the vehicle's base in this census
+     */
+    boolean isVariantOfCoveredBase(ShipType ship, ScWikiVehicleDto dto) {
+      String baseClass = ship.getClassName();
+      return covers(ship)
+          && StringUtils.hasText(baseClass)
+          && extendsClass(dto.className(), baseClass);
     }
 
     /**
