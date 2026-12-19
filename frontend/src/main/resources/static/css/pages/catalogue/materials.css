@@ -67,7 +67,7 @@
     .form-group input:where(:not([type='checkbox'], [type='radio'])) {
         width: 100%;
         padding: 0.5rem;
-        background-color: var(--control-bg);
+        background-color: var(--surface-inset);
         border: 1px solid var(--control-border);
         color: var(--color-gray-1);
         font-family: var(--font-body);
@@ -103,7 +103,7 @@
         padding: 0.6rem var(--space-4);
         background: var(--color-bg-dark-gray);
         border: var(--border-hairline);
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font: inherit;
         font-weight: var(--fw-bold);
         letter-spacing: inherit;

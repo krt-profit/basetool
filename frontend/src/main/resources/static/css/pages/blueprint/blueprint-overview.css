@@ -28,7 +28,7 @@
 
     .bpo-count {
         font-weight: var(--fw-bold);
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .details-row {

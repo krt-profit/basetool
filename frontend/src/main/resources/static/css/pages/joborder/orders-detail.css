@@ -144,7 +144,7 @@
         border-top: var(--border-hairline);
     }
     .od-support__name {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
     .od-support__enroll {
         display: flex;
@@ -169,7 +169,7 @@
         border-radius: var(--radius-tile);
     }
     .od-transfer-current__name {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .od-kpi {
@@ -243,7 +243,7 @@
     }
     .od-ledger__name,
     .od-ledger__title {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
     .od-ledger__headline {
@@ -309,7 +309,7 @@
     }
     .od-ledger__value {
         grid-column: 2;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-variant-numeric: tabular-nums;
         text-align: right;
     }
@@ -462,7 +462,7 @@
         background-color: var(--surface-inset);
     }
     .od-table > tbody > tr:not(.inventory-details-row, .od-prod-demand-row) > td:first-child {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
     .od-row--toggle {
@@ -503,7 +503,7 @@
         min-width: 0;
     }
     .od-item-name {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
     .od-item-chips {
@@ -582,7 +582,7 @@
         letter-spacing: 0.06em;
     }
     .od-prod-demand-value {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
     .od-item-stock-inline {
         margin-top: 10px;
@@ -615,7 +615,7 @@
         border-radius: var(--radius-tile);
     }
     .od-assignee__name {
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
     .od-assignee__note {
@@ -846,7 +846,7 @@
             min-height: 2.5rem;
             padding-block: var(--space-1);
             border-top: var(--border-hairline);
-            color: var(--color-white);
+            color: var(--color-text-strong);
             font-size: 0.9rem;
             font-variant-numeric: tabular-nums;
             text-align: right;

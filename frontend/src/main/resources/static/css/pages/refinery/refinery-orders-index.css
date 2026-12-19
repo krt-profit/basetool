@@ -20,7 +20,7 @@
     .refinery-done__text {
         display: block;
         margin-bottom: var(--space-1);
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
         font-size: var(--fs-sm);
         font-variant-numeric: tabular-nums;

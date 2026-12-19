@@ -44,7 +44,7 @@
         width: 8rem;
         min-height: 44px;
         padding: 0.5rem;
-        background-color: var(--control-bg);
+        background-color: var(--surface-inset);
         border: 1px solid var(--control-border);
         color: var(--color-gray-1);
         font-family: var(--font-body);

@@ -93,7 +93,7 @@
 
     .bank-info-list dd {
         margin: 0.15rem 0 0;
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .bank-hint {

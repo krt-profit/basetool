@@ -35,8 +35,8 @@
          th:classappend="${!item.available()} ? 'is-unavailable'"
          th:data-testid="|dashboard-widget-${type.slug()}|"
          th:attr="data-id=${item.key()},data-widget-id=${item.storedId()},data-widget-type=${type.name()},data-widget-slug=${type.slug()},data-column=${widget.column().name()},data-options-version=${widget.optionsVersion()},data-options=${type.optionsAttribute()},data-status-choices=${type.statusesAttribute()},data-unit=${widget.orgUnitId()},data-days=${widget.days()},data-rows=${widget.rows()},data-status=${widget.status()},data-reorder-name=${title},data-available=${item.available()}">
-    <header class="home-card-head dash-widget__head">
-        <h2 class="home-card-title" th:text="${title}">Nächste 7 Tage</h2>
+    <header class="card-head home-card-head dash-widget__head">
+        <h2 class="card-title home-card-title" th:text="${title}">Nächste 7 Tage</h2>
         <span class="chip" data-testid="dashboard-widget-unit" th:if="${item.unitName() != null}"
               th:text="#{dashboard.item.unit(${item.unitName()})}">Einheit: ALPHA</span>
         <span class="grow"></span>

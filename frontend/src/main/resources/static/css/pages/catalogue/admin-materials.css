@@ -12,7 +12,7 @@
     .form-group textarea {
         width: 100%;
         padding: 0.5rem;
-        background-color: var(--control-bg);
+        background-color: var(--surface-inset);
         border: 1px solid var(--control-border);
         color: var(--color-gray-1);
         font-family: var(--font-body);
@@ -20,7 +20,7 @@
     }
     .form-input {
         width: 100%;
-        background: var(--control-bg);
+        background: var(--surface-inset);
         border: 1px solid var(--control-border);
         color: var(--color-gray-1);
         padding: 0.5rem 0.75rem;
@@ -28,7 +28,7 @@
         box-sizing: border-box;
     }
     input.form-input:is([type='text'], [type='number']) {
-        background-color: var(--control-bg);
+        background-color: var(--surface-inset);
         font-size: var(--fs-body);
     }
     .form-input:focus {
@@ -114,7 +114,7 @@
         font-family: var(--font-headline);
         text-transform: uppercase;
         letter-spacing: 0.05em;
-        color: var(--color-warning);
+        color: var(--color-warning-text);
         background-color: transparent;
         border: 1px solid var(--color-warning);
         border-radius: var(--radius-sm);

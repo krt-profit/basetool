@@ -88,7 +88,7 @@
         font-family: var(--font-headline);
         font-weight: var(--fw-bold);
         font-size: var(--fs-body);
-        color: var(--color-white);
+        color: var(--color-text-strong);
         text-transform: uppercase;
         letter-spacing: var(--tracking-display);
     }

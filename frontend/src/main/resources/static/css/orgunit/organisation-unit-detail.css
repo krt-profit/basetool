@@ -27,7 +27,7 @@
         font-size: 1.3rem;
         letter-spacing: 0.04em;
         text-transform: uppercase;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         overflow-wrap: anywhere;
     }
 
@@ -102,7 +102,7 @@
     }
 
     .unit-flag.is-on {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .unit-flag[aria-busy='true'] {
