@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -53,6 +54,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.supply.api.DeclineReason;
 import de.greluc.krt.profit.basetool.backend.supply.api.DonationStatus;
@@ -71,6 +73,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.ObjectProvider;
@@ -107,6 +110,7 @@ class SupplyDonationServiceTest {
   @Mock private AuthHelperService authHelperService;
   @Mock private ApplicationEventPublisher eventPublisher;
   @Mock private ObjectProvider<SupplyDonationService> self;
+  @Mock private ProfitHierarchyService profitHierarchy;
 
   private SupplyDonationService service;
   private Material material;
@@ -137,7 +141,8 @@ class SupplyDonationServiceTest {
             authHelperService,
             eventPublisher,
             new SimpleMeterRegistry(),
-            self);
+            self,
+            profitHierarchy);
     org.mockito.Mockito.lenient().when(self.getObject()).thenReturn(service);
     material = new Material();
     material.setId(UUID.randomUUID());
@@ -593,6 +598,21 @@ class SupplyDonationServiceTest {
         .record(
             eq(SupplyAuditEventType.DONATION_DECLINED), eq(donation.getId()), any(), any(), any());
     verify(eventPublisher).publishEvent(any(NoticeEvent.class));
+  }
+
+  @Test
+  void aDecisionOnAPledgeTakesTheProfitHierarchyBeforeThePledgesRow() {
+    SupplyDonation donation = pledged(4.0);
+    callerIs(DONOR);
+    when(donationRepository.findByIdForUpdate(donation.getId())).thenReturn(Optional.of(donation));
+    when(accessPolicy.canWithdrawPledge(DONOR, DONOR)).thenReturn(false);
+
+    assertThatThrownBy(() -> service.withdraw(donation.getId(), 2L))
+        .isInstanceOf(AccessDeniedException.class);
+
+    InOrder order = inOrder(profitHierarchy, donationRepository);
+    order.verify(profitHierarchy).lockForOrderWrite();
+    order.verify(donationRepository).findByIdForUpdate(donation.getId());
   }
 
   @Test

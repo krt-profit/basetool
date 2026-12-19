@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.joborder.api.events.JobOrderMoneyMo
 import de.greluc.krt.profit.basetool.backend.joborder.api.events.JobOrderMoneyProvisionedEvent;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationCauseGuard;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NotificationEvent;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -32,7 +33,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Rechecks the specific affected holder link before a money notice reaches its account. */
+/**
+ * Rechecks the specific affected holder link before a money notice reaches its account, under the
+ * Profit hierarchy's shared lock taken before the order's (REQ-PATCH-065).
+ */
 @Service
 @RequiredArgsConstructor
 class JobOrderMoneyNoticeGuard implements NotificationCauseGuard {
@@ -41,16 +45,19 @@ class JobOrderMoneyNoticeGuard implements NotificationCauseGuard {
   private final JobOrderMoneyHolderRepository holders;
   private final JobOrderMoneyRecipients recipients;
   private final JobOrderMoneyIdentityLock identityLock;
+  private final ProfitHierarchyService profitHierarchy;
 
   @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public boolean isCurrent(@NotNull NotificationEvent event) {
     if (event instanceof JobOrderMoneyMovedEvent movement) {
+      profitHierarchy.lockForOrderWrite();
       return isCurrentMovement(movement);
     }
     if (!(event instanceof JobOrderMoneyProvisionedEvent provision)) {
       return true;
     }
+    profitHierarchy.lockForOrderWrite();
     if (!provision.groupedWithOrderRevision()) {
       identityLock.lockAccounts(provision.contextRecipientUserId(), provision.actorSub());
     }

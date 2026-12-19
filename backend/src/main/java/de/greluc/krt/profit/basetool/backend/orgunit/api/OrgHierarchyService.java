@@ -108,7 +108,7 @@ public class OrgHierarchyService {
       @Nullable String description,
       @Nullable UUID parentOrgUnitId,
       @Nullable Department department) {
-    profitHierarchy.lockForHierarchyChange();
+    profitHierarchy.lockExclusively();
     if (department == Department.PROFIT && !orgUnitRepository.findActiveProfitRootIds().isEmpty()) {
       throw new DuplicateEntityException("orgUnit.profit.alreadyDesignated");
     }
@@ -172,7 +172,7 @@ public class OrgHierarchyService {
   @CacheEvict(cacheNames = CacheConfig.SQUADRONS_CACHE, allEntries = true)
   public OrgUnit setParent(
       @NotNull UUID orgUnitId, @Nullable UUID parentOrgUnitId, @Nullable Long version) {
-    profitHierarchy.lockForHierarchyChange();
+    profitHierarchy.lockExclusively();
     OrgUnit child = Entities.require(orgUnitRepository.findById(orgUnitId), "Org unit not found");
     OptimisticLock.check(child.getVersion(), version, OrgUnit.class, orgUnitId);
     OrgUnit previousParent = child.getParent();

@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPatchWipe;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.WipeGroup;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -31,6 +32,7 @@ import org.springframework.stereotype.Component;
  * path.
  */
 @Component
+@Order(PatchEffectOrder.SHIPS)
 @RequiredArgsConstructor
 class ShipWipeEffect implements PatchEffect {
 

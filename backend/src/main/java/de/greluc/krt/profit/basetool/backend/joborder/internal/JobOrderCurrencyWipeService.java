@@ -40,7 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Runs a currency wipe over the aUEC orders (REQ-PATCH-043…045): it locks every order the live time
  * selects, cancels their waiting Bank attempts with their Bank requests, books the shortages and
  * ends the commitments the {@link JobOrderCurrencyWipePlanner} plans, and records one summary
- * event. Orders are locked in id order under the shared hierarchy guard, before any Bank request.
+ * event. Orders are locked in id order under the patch change's exclusive hierarchy lock, before
+ * any Bank request (REQ-PATCH-065).
  */
 @Service
 @RequiredArgsConstructor

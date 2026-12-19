@@ -36,8 +36,8 @@ import org.jetbrains.annotations.Unmodifiable;
 public interface RefineryExchangeWriter {
 
   /**
-   * Locks one of the member's orders for the rest of the transaction; an order of another member is
-   * not locked.
+   * Locks one of the member's orders for the rest of the transaction, after the Profit hierarchy's
+   * shared lock (REQ-PATCH-065); an order of another member is not locked.
    *
    * @param owner the member
    * @param orderId the order
@@ -48,7 +48,8 @@ public interface RefineryExchangeWriter {
 
   /**
    * Locks the member's orders among the given ids for the rest of the transaction, in ascending id
-   * order; an order of another member is not locked.
+   * order and after the Profit hierarchy's shared lock (REQ-PATCH-065); an order of another member
+   * is not locked.
    *
    * @param owner the member
    * @param orderIds the orders

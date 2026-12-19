@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -38,6 +39,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * pages reconnect through the gate, and the open Lager and hangar pages refresh their markers.
  */
 @Component
+@Order(PatchEffectOrder.HOME_LOCATION)
 @RequiredArgsConstructor
 class HomeLocationPromptEffect implements PatchEffect {
 

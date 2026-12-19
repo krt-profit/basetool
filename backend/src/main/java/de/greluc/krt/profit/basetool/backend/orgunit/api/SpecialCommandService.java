@@ -152,7 +152,7 @@ public class SpecialCommandService {
    */
   @Transactional
   public void deleteSpecialCommand(@NotNull UUID id) {
-    profitHierarchy.lockForHierarchyChange();
+    profitHierarchy.lockExclusively();
     SpecialCommand sc = getSpecialCommandById(id);
     boolean wasActive = sc.isActive();
     final ProfitHierarchySnapshot previousEligibility = profitHierarchy.snapshot();
@@ -170,7 +170,7 @@ public class SpecialCommandService {
    */
   @Transactional
   public void activateSpecialCommand(@NotNull UUID id) {
-    profitHierarchy.lockForHierarchyChange();
+    profitHierarchy.lockExclusively();
     SpecialCommand sc = getSpecialCommandById(id);
     boolean wasActive = sc.isActive();
     final ProfitHierarchySnapshot previousEligibility = profitHierarchy.snapshot();

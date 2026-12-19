@@ -45,6 +45,15 @@ public interface OrderLinkedStockWriteObserver {
   void beforeGameFactStockLoss(@NotNull Collection<UUID> orderIds);
 
   /**
+   * Tells whether the current transaction holds every order-linked stock write off, by holding the
+   * hierarchy lock exclusively: no other transaction then holds a stock lot, so a lot needs no
+   * advisory lock of its own (REQ-PATCH-065).
+   *
+   * @return whether the exclusive hierarchy lock is held
+   */
+  boolean holdsStockWritesOff();
+
+  /**
    * Locks every affected material capacity scope before stock lots or rows are locked.
    *
    * @param scopes the complete current and requested material scopes

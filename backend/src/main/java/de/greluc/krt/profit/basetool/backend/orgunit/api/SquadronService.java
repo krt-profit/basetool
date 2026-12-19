@@ -153,7 +153,7 @@ public class SquadronService {
   @Transactional
   @CacheEvict(cacheNames = CacheConfig.SQUADRONS_CACHE, allEntries = true)
   public void deleteSquadron(@NotNull UUID id) {
-    profitHierarchy.lockForHierarchyChange();
+    profitHierarchy.lockExclusively();
     if (!squadronRepository.existsById(id)) {
       throw new NotFoundException("Squadron not found");
     }
@@ -174,7 +174,7 @@ public class SquadronService {
   @Transactional
   @CacheEvict(cacheNames = CacheConfig.SQUADRONS_CACHE, allEntries = true)
   public void activateSquadron(@NotNull UUID id) {
-    profitHierarchy.lockForHierarchyChange();
+    profitHierarchy.lockExclusively();
     Squadron squadron = getSquadronById(id);
     boolean wasActive = squadron.isActive();
     final ProfitHierarchySnapshot previousEligibility = profitHierarchy.snapshot();

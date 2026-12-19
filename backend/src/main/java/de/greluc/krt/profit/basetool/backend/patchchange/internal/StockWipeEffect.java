@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -35,11 +36,14 @@ import org.springframework.stereotype.Component;
  * exception is selected, every member's rows created before the live time that the options select
  * go, after their offers ended and their pledges were withdrawn; their earmarks go with them.
  *
- * <p>The rows are selected, locked and selected again on their locked facts, so a row a concurrent
- * write changed is judged as it is now; the offers, pledges and the delete then work on exactly
- * those rows.
+ * <p>The rows are selected, locked through the Lager's order planning and selected again on their
+ * locked facts; the offers, pledges and the delete then work on exactly those rows. Under the
+ * trigger's exclusive hierarchy lock no order-linked stock write changes them meanwhile
+ * (REQ-PATCH-065); a write outside the order planning that commits between the planning read and
+ * the row lock fails the trigger with a conflict, which rolls the patch change back.
  */
 @Component
+@Order(PatchEffectOrder.STOCK)
 @RequiredArgsConstructor
 class StockWipeEffect implements PatchEffect {
 

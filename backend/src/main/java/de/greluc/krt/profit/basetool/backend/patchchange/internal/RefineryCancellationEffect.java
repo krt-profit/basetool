@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.patchchange.internal;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryPatchCancellation;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -29,6 +30,7 @@ import org.springframework.stereotype.Component;
  * started before the live time end as cancelled, with the patch change as their reason.
  */
 @Component
+@Order(PatchEffectOrder.REFINERY)
 @RequiredArgsConstructor
 class RefineryCancellationEffect implements PatchEffect {
 

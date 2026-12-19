@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -61,6 +62,7 @@ import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
 import de.greluc.krt.profit.basetool.backend.notification.api.NotificationEventType;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.ActorRef;
 import de.greluc.krt.profit.basetool.backend.notification.api.events.NoticeEvent;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.refinery.api.MissionParticipantRequiredException;
 import de.greluc.krt.profit.basetool.backend.refinery.api.RefineryOrderStatus;
@@ -79,6 +81,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -110,6 +113,7 @@ class RefineryOrderServiceLifecycleTest {
 
   @Mock private ApplicationEventPublisher eventPublisher;
   @Mock private UserService userService;
+  @Mock private ProfitHierarchyService profitHierarchy;
   @InjectMocks private RefineryOrderService service;
 
   private static final UUID ORDER_ID = UUID.randomUUID();
@@ -1306,5 +1310,16 @@ class RefineryOrderServiceLifecycleTest {
     inputStub.setId(inputMaterialId);
     good.setInputMaterial(inputStub);
     return good;
+  }
+
+  @Test
+  void lockingAnOrderTakesTheProfitHierarchyBeforeTheOrdersRow() {
+    UUID orderId = UUID.randomUUID();
+
+    assertThrows(NotFoundException.class, () -> service.lockRefineryOrder(orderId));
+
+    InOrder order = inOrder(profitHierarchy, refineryOrderRepository);
+    order.verify(profitHierarchy).lockForOrderWrite();
+    order.verify(refineryOrderRepository).lockById(orderId);
   }
 }
