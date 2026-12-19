@@ -74,12 +74,16 @@ class P4kEnumCheckConstraintTest {
           "game_faction",
           "game_faction_friendly_fire",
           "blueprint_pool_slot",
-          "blueprint_pool_reward_source");
+          "blueprint_pool_reward_source",
+          "blueprint_requirement_group",
+          "blueprint_requirement_modifier");
 
   /** Columns that must be found, so a mapping change cannot make the test pass on nothing. */
   private static final Set<String> REQUIRED_COLUMNS =
       Set.of(
           "p4k_import_run_kind.kind",
+          "blueprint_requirement_group.recipe_root",
+          "blueprint_requirement_modifier.recipe_root",
           "p4k_import_change.kind",
           "p4k_import_change.change_type",
           "p4k_review_case.kind",

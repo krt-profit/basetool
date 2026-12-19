@@ -95,6 +95,7 @@ public record P4kBlueprintDto(
    * @param minQuality {@code resource} and {@code item}: the minimum quality
    * @param quantityMultiplier the factor the Basetool applies to the quantity, or {@code null}
    * @param modifiers the stat modifiers of the line
+   * @param position the line's position in its tier, or {@code null} when the catalogue states none
    */
   public record CostLine(
       @Nullable String kind,
@@ -107,7 +108,23 @@ public record P4kBlueprintDto(
       @Nullable Integer quantityUnits,
       @Nullable Integer minQuality,
       @Nullable Double quantityMultiplier,
-      @Nullable List<Modifier> modifiers) {}
+      @Nullable List<Modifier> modifiers,
+      @Nullable Position position) {}
+
+  /**
+   * The position of a cost line in its tier: the tier, the root cost and the option indices from
+   * there down, all zero-based indices of the original source arrays.
+   *
+   * @param tierIndex the original tier index
+   * @param root the root cost's kind as written, {@code mandatory} or an optional cost
+   * @param rootIndex the index of an optional root cost, {@code null} for the mandatory cost
+   * @param options the option indices from the root down
+   */
+  public record Position(
+      @Nullable Integer tierIndex,
+      @Nullable String root,
+      @Nullable Integer rootIndex,
+      @Nullable List<Integer> options) {}
 
   /**
    * One stat modifier of a cost line.

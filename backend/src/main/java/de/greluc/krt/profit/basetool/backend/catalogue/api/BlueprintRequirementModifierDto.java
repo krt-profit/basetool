@@ -45,6 +45,8 @@ import org.jetbrains.annotations.Nullable;
  *     stepped, else {@link #qualityMin}
  * @param effectiveQualityMax highest quality the modifier covers: the largest segment bound when
  *     stepped, else {@link #qualityMax}
+ * @param recipePosition the position of the cost that carries the modifier in the P4K recipe, the
+ *     key its ingredient quality belongs to; {@code null} on a modifier the SC Wiki wrote
  */
 public record BlueprintRequirementModifierDto(
     String propertyKey,
@@ -58,4 +60,5 @@ public record BlueprintRequirementModifierDto(
     @Nullable BlueprintModifierValueKind valueKind,
     List<BlueprintRequirementModifierSegmentDto> segments,
     Double effectiveQualityMin,
-    Double effectiveQualityMax) {}
+    Double effectiveQualityMax,
+    @Nullable BlueprintRecipePositionDto recipePosition) {}

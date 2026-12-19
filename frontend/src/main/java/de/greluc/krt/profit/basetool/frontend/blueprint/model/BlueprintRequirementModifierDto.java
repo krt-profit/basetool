@@ -44,4 +44,5 @@ public record BlueprintRequirementModifierDto(
     @BackendEnumAsString String valueKind,
     List<BlueprintRequirementModifierSegmentDto> segments,
     Double effectiveQualityMin,
-    Double effectiveQualityMax) {}
+    Double effectiveQualityMax,
+    BlueprintRecipePositionDto recipePosition) {}

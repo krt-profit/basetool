@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
@@ -101,6 +102,12 @@ public class BlueprintRequirementGroup extends AbstractEntity<UUID> {
   /** Whether the group is an optional cost of the P4K, which a craft may leave out. */
   @Column(name = "is_optional", nullable = false)
   private boolean optional;
+
+  /**
+   * The position of the slot's cost in the P4K recipe (REQ-P4K-027); {@code null} on a slot the SC
+   * Wiki wrote.
+   */
+  @Embedded @Nullable private BlueprintRecipePosition recipePosition;
 
   /** Ordered stat-modifier lines (the stats this slot contributes). Owned with cascade + orphan. */
   @Getter(AccessLevel.NONE)

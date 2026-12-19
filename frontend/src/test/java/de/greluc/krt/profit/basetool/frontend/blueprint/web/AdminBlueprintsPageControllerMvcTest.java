@@ -131,7 +131,19 @@ class AdminBlueprintsPageControllerMvcTest {
    */
   private static BlueprintRequirementModifierDto modifier(String label) {
     return new BlueprintRequirementModifierDto(
-        null, label, null, null, null, null, 1.1, "linear", "MULTIPLIER", List.of(), null, null);
+        null,
+        label,
+        null,
+        null,
+        null,
+        null,
+        1.1,
+        "linear",
+        "MULTIPLIER",
+        List.of(),
+        null,
+        null,
+        null);
   }
 
   /**
@@ -145,7 +157,7 @@ class AdminBlueprintsPageControllerMvcTest {
   void list_recipeWideModifiers_renderInARowForTheWholeRecipe() throws Exception {
     BlueprintRequirementGroupDto slot =
         new BlueprintRequirementGroupDto(
-            "Casing", "CASING", 1, List.of(modifier("Slot stat")), List.of());
+            "Casing", "CASING", 1, List.of(modifier("Slot stat")), List.of(), null);
     when(backendApiClient.get(anyString(), anyTypeRef(), any(Object[].class)))
         .thenReturn(page(1, List.of(slot), List.of(modifier("Recipe stat"))));
 
@@ -175,7 +187,7 @@ class AdminBlueprintsPageControllerMvcTest {
   void list_withoutRecipeWideModifiers_rendersNoRecipeWideRow() throws Exception {
     BlueprintRequirementGroupDto slot =
         new BlueprintRequirementGroupDto(
-            "Casing", "CASING", 1, List.of(modifier("Slot stat")), List.of());
+            "Casing", "CASING", 1, List.of(modifier("Slot stat")), List.of(), null);
     when(backendApiClient.get(anyString(), anyTypeRef(), any(Object[].class)))
         .thenReturn(page(1, List.of(slot), List.of()));
 

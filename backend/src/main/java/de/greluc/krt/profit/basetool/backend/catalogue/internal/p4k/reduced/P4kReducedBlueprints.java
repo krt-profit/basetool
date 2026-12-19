@@ -342,7 +342,28 @@ final class P4kReducedBlueprints {
         P4kReducedCells.integer(meaning.get("quantityUnits")),
         P4kReducedCells.integer(meaning.get("minQuality")),
         P4kReducedCells.number(context.get("quantityMultiplier")),
-        modifiers);
+        modifiers,
+        position(position));
+  }
+
+  /**
+   * Reads a cost position, {@code {tierIndex, root: {type, index?}, options: [...]}}.
+   *
+   * @param position the position
+   * @return the position
+   */
+  @NotNull
+  private static P4kBlueprintDto.Position position(@NotNull JsonNode position) {
+    JsonNode root = P4kReducedCells.field(position, "root");
+    List<Integer> options = new ArrayList<>();
+    for (JsonNode option : P4kReducedCells.list(position.get(OPTIONS))) {
+      options.add(P4kReducedCells.integer(option));
+    }
+    return new P4kBlueprintDto.Position(
+        P4kReducedCells.integer(position.get("tierIndex")),
+        P4kReducedCells.text(root.get("type")),
+        P4kReducedCells.integer(root.get("index")),
+        options);
   }
 
   /**
