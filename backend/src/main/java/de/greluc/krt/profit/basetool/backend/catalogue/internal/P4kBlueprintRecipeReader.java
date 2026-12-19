@@ -19,8 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintCostRoot;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIngredientKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintModifierValueKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -70,6 +72,9 @@ final class P4kBlueprintRecipeReader {
 
   /** The {@code field_name} of an unknown modifier-range kind in the change report. */
   static final String RANGE_KIND_FIELD = "modifier.range.kind";
+
+  /** The {@code field_name} of an unknown cost-position root in the change report. */
+  static final String POSITION_ROOT_FIELD = "costLine.position.root";
 
   /** The prefix of a gameplay property's class name the stat key leaves out. */
   private static final String PROPERTY_PREFIX = "GPP_";
@@ -263,7 +268,8 @@ final class P4kBlueprintRecipeReader {
             optional,
             select ? line.count() : Integer.valueOf(1),
             modifierHolders.stream().flatMap(h -> modifiersOf(h).stream()).toList(),
-            leaves.stream().map(this::line).filter(Objects::nonNull).toList()));
+            leaves.stream().map(this::line).filter(Objects::nonNull).toList(),
+            position(line)));
   }
 
   /**
@@ -388,23 +394,64 @@ final class P4kBlueprintRecipeReader {
    */
   @NotNull
   private List<P4kBlueprintRecipe.Modifier> modifiersOf(@NotNull CostLine line) {
+    BlueprintRecipePosition position = position(line);
     List<P4kBlueprintRecipe.Modifier> modifiers = new ArrayList<>();
     for (P4kBlueprintDto.Modifier modifier : Objects.requireNonNull(line.modifiers())) {
       if (modifier != null) {
-        modifiers.add(modifier(modifier));
+        modifiers.add(modifier(modifier, position));
       }
     }
     return modifiers;
   }
 
   /**
+   * Reads the position of a cost line; an unknown root is reported, and a position the catalogue
+   * states incompletely reads as none.
+   *
+   * @param line the cost line
+   * @return the position, or {@code null}
+   */
+  @Nullable
+  private BlueprintRecipePosition position(@NotNull CostLine line) {
+    P4kBlueprintDto.Position position = line.position();
+    if (position == null
+        || position.tierIndex() == null
+        || position.root() == null
+        || position.options() == null
+        || position.options().contains(null)) {
+      return null;
+    }
+    BlueprintCostRoot root =
+        switch (position.root()) {
+          case "mandatory" -> BlueprintCostRoot.MANDATORY;
+          case "optional" -> BlueprintCostRoot.OPTIONAL;
+          default -> {
+            context
+                .getReport()
+                .unknownValue(P4kKind.BLUEPRINT, blueprint, POSITION_ROOT_FIELD, position.root());
+            yield null;
+          }
+        };
+    if (root == null || (root == BlueprintCostRoot.OPTIONAL) != (position.rootIndex() != null)) {
+      return null;
+    }
+    return new BlueprintRecipePosition(
+        position.tierIndex(),
+        root,
+        root == BlueprintCostRoot.OPTIONAL ? position.rootIndex() : null,
+        position.options());
+  }
+
+  /**
    * Builds one modifier: a single range is its band, several are its segments.
    *
    * @param modifier the catalogue modifier
+   * @param position the position of the cost that carries it, or {@code null}
    * @return the modifier
    */
   @NotNull
-  private P4kBlueprintRecipe.Modifier modifier(@NotNull P4kBlueprintDto.Modifier modifier) {
+  private P4kBlueprintRecipe.Modifier modifier(
+      @NotNull P4kBlueprintDto.Modifier modifier, @Nullable BlueprintRecipePosition position) {
     UUID propertyGuid = P4kGuids.parse(modifier.propertyGuid());
     P4kGameplayPropertyDto property =
         propertyGuid == null ? null : crafting.gameplayProperties().get(propertyGuid);
@@ -431,7 +478,8 @@ final class P4kBlueprintRecipeReader {
         last == null ? null : quality(last.endQuality()),
         first == null ? null : first.atStart(),
         last == null ? null : last.atEnd(),
-        segments);
+        segments,
+        position);
   }
 
   /**

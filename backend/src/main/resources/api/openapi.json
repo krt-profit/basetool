@@ -98424,6 +98424,21 @@
           }
         }
       },
+      "BlueprintRecipePositionDto" : {
+        "type" : "object",
+        "properties" : {
+          "slotPath" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BlueprintSlotStepDto"
+            }
+          },
+          "tierIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "BlueprintReferenceDto" : {
         "type" : "object",
         "properties" : {
@@ -98459,6 +98474,9 @@
           },
           "name" : {
             "type" : "string"
+          },
+          "recipePosition" : {
+            "$ref" : "#/components/schemas/BlueprintRecipePositionDto"
           },
           "requiredCount" : {
             "type" : "integer",
@@ -98540,6 +98558,9 @@
             "type" : "number",
             "format" : "double"
           },
+          "recipePosition" : {
+            "$ref" : "#/components/schemas/BlueprintRecipePositionDto"
+          },
           "segments" : {
             "type" : "array",
             "items" : {
@@ -98573,6 +98594,19 @@
           "qualityMin" : {
             "type" : "number",
             "format" : "double"
+          }
+        }
+      },
+      "BlueprintSlotStepDto" : {
+        "type" : "object",
+        "properties" : {
+          "index" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "mandatory", "optional", "option" ]
           }
         }
       },

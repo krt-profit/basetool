@@ -253,7 +253,8 @@ public class P4kBlueprintReconciler {
   }
 
   /**
-   * Replaces a stored recipe that differs from the P4K's, reporting it.
+   * Replaces a stored recipe that differs from the P4K's, reporting it; an APPLY gives a matching
+   * recipe whose positions differ the P4K's positions in place, unreported.
    *
    * @param row the blueprint
    * @param blueprint the record
@@ -271,6 +272,9 @@ public class P4kBlueprintReconciler {
     }
     P4kBlueprintRecipe stored = P4kBlueprintRecipe.stored(row);
     if (recipe.matches(stored)) {
+      if (stored != null && context.isApply() && !recipe.positionsMatch(stored)) {
+        recipe.writePositionsTo(row);
+      }
       return false;
     }
     context
