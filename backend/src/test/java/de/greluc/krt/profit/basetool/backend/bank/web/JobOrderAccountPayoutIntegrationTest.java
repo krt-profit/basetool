@@ -255,6 +255,41 @@ class JobOrderAccountPayoutIntegrationTest {
   }
 
   @Test
+  void aCurrencyWipeCancelsAPayoutWaitingSinceAfterTheLiveTimeAndBooksTheWholePosition()
+      throws Exception {
+    UUID order = fundedOrder();
+    entityManager.flush();
+    Timestamp before = Timestamp.from(WIPE_BEFORE);
+    jdbc.update(
+        "UPDATE job_order_linked_money_attempt SET submitted_at = ? WHERE order_id = ?",
+        before,
+        order);
+    jdbc.update(
+        "UPDATE job_order_money_operation SET recorded_at = ? WHERE order_id = ?", before, order);
+    entityManager.clear();
+    String recipient = designate(order, Map.of("userId", world.user(Actor.MANAGEMENT)));
+    Map<String, Object> terms = payout(order, recipient);
+    move(order, terms).andExpect(status().isOk()).andExpect(jsonPath("$.state").value("WAITING"));
+    entityManager.flush();
+    entityManager.clear();
+
+    JobOrderCurrencyWipe.Effect effect = currencyWipe.apply(WIPE_LIVE_AT, UUID.randomUUID(), "0.1");
+
+    assertThat(effect.attemptsCancelled())
+        .as("a waiting attempt on an account position goes whatever its submission time")
+        .isOne();
+    entityManager.flush();
+    entityManager.clear();
+    outcome(order, operation(terms))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.state").value("CANCELLED"));
+    money(order)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.shortages").value(FUNDED))
+        .andExpect(jsonPath("$.accountHoldings[0].availableAmount").value("0"));
+  }
+
+  @Test
   void aReversedPayoutKeepsTheDeliveryAndAsksForClarification() throws Exception {
     UUID order = fundedOrder();
     String recipient = designate(order, Map.of("userId", world.user(Actor.MANAGEMENT)));

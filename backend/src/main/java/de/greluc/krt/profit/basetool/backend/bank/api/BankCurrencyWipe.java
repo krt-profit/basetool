@@ -66,9 +66,11 @@ public interface BankCurrencyWipe {
    *
    * @param unlinkedRequestsCancelled the pending requests submitted before the live time that no
    *     order attempt owns; the requests of the order attempts are the orders' count
-   * @param resetTotal the sum offset from the accounts, in whole aUEC
+   * @param resetTotal the money the reset takes off the accounts: the sum of the positive offsets;
+   *     an offset that credits an account counts nothing
    * @param accountsClamped the accounts whose offset stopped at zero because more was booked out of
-   *     them than into them since the live time
+   *     them than into them since the live time, less those an earlier reset spanning the live time
+   *     already stopped at zero
    */
   record Effect(
       long unlinkedRequestsCancelled, @NotNull BigDecimal resetTotal, long accountsClamped) {}

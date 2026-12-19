@@ -254,6 +254,50 @@ class BankCurrencyWipeIntegrationTest {
   }
 
   @Test
+  void aLaterWipeDoesNotCountAgainTheStopAtZeroOfAnEarlierWipe() {
+    backdate(deposit(account, holder, "1000"));
+    ledger.bookWithdrawal(
+        new BankWithdrawalRequest(account.getId(), holder.getId(), new BigDecimal("400"), null));
+    BankCurrencyWipe.Effect first = transactions.execute(_ -> wipe.apply(LIVE_AT, patchChange));
+
+    BankCurrencyWipe.Effect preview = transactions.execute(_ -> wipe.preview(LATER_LIVE_AT));
+    BankCurrencyWipe.Effect applied =
+        transactions.execute(_ -> wipe.apply(LATER_LIVE_AT, laterPatchChange));
+
+    assertThat(Objects.requireNonNull(first).accountsClamped()).isEqualTo(1);
+    assertThat(Objects.requireNonNull(preview).accountsClamped())
+        .as("the earlier wipe already counted the stop at zero for the same withdrawal")
+        .isZero();
+    assertThat(Objects.requireNonNull(applied).accountsClamped()).isZero();
+    assertThat(applied.resetTotal()).isEqualByComparingTo("0");
+    assertThat(postingRepository.accountBalance(account.getId())).isEqualByComparingTo("0");
+  }
+
+  @Test
+  void aLaterWipeThatCreditsAnAccountCountsNoMoneyTakenOff() {
+    backdate(deposit(account, holder, "1000"));
+    backdate(
+        ledger
+            .bookWithdrawal(
+                new BankWithdrawalRequest(
+                    account.getId(), holder.getId(), new BigDecimal("900"), null))
+            .id(),
+        BETWEEN);
+    deposit(account, holder, "900");
+    transactions.execute(_ -> wipe.apply(LIVE_AT, patchChange));
+
+    BankCurrencyWipe.Effect preview = transactions.execute(_ -> wipe.preview(LATER_LIVE_AT));
+    BankCurrencyWipe.Effect applied =
+        transactions.execute(_ -> wipe.apply(LATER_LIVE_AT, laterPatchChange));
+
+    assertThat(Objects.requireNonNull(preview).resetTotal()).isEqualByComparingTo("0");
+    assertThat(Objects.requireNonNull(applied).resetTotal()).isEqualByComparingTo("0");
+    assertThat(postingRepository.accountBalance(account.getId()))
+        .as("the account holds exactly what was booked after the later live time")
+        .isEqualByComparingTo("900");
+  }
+
+  @Test
   void aZeroFeeHolderTransferThatRacesTheWipeLeavesItsSourceAtZero() throws Exception {
     backdate(deposit(account, holder, "1000"));
     String feeRate = feeRate();

@@ -62,6 +62,7 @@ class BankCurrencyWipeService implements BankCurrencyWipe {
   private final BankTransactionRepository bankTransactions;
   private final BankPostingRepository postings;
   private final BankHolderPostingRepository holderPostings;
+  private final BankWipeEarlierClamps earlierClamps;
   private final BankWipeResetBooking resetBooking;
   private final BankCurrencyWipeRequests requests;
   private final BankAuditService auditService;
@@ -75,7 +76,7 @@ class BankCurrencyWipeService implements BankCurrencyWipe {
             ? BankWipeOffsets.NONE
             : accountOffsets(liveAt);
     return new Effect(
-        requests.countUnlinkedBefore(liveAt), accountOffsets.total(), accountOffsets.clamped());
+        requests.countUnlinkedBefore(liveAt), accountOffsets.removed(), accountOffsets.clamped());
   }
 
   @Override
@@ -104,7 +105,7 @@ class BankCurrencyWipeService implements BankCurrencyWipe {
     if (booked.transactionId() != null) {
       announce(locked, accountOffsets.offsets());
     }
-    return new Effect(cancelled, booked.total(), accountOffsets.clamped());
+    return new Effect(cancelled, accountOffsets.removed(), accountOffsets.clamped());
   }
 
   /**
@@ -114,10 +115,13 @@ class BankCurrencyWipeService implements BankCurrencyWipe {
    * @return the offsets by account id
    */
   private @NotNull BankWipeOffsets accountOffsets(@NotNull Instant liveAt) {
-    Map<UUID, BigDecimal> atLiveTime = balances(postings.accountBalancesBefore(liveAt));
+    Map<UUID, BigDecimal> atLiveTime =
+        BankAccountBalance.byAccount(postings.accountBalancesBefore(liveAt));
     Map<UUID, BigDecimal> current =
-        atLiveTime.isEmpty() ? Map.of() : balances(postings.accountBalances(atLiveTime.keySet()));
-    return BankWipeOffsets.of(atLiveTime, current);
+        atLiveTime.isEmpty()
+            ? Map.of()
+            : BankAccountBalance.byAccount(postings.accountBalances(atLiveTime.keySet()));
+    return BankWipeOffsets.of(atLiveTime, current, earlierClamps.accounts(liveAt));
   }
 
   /**
@@ -133,18 +137,6 @@ class BankCurrencyWipeService implements BankCurrencyWipe {
             ? Map.of()
             : amounts(holderPostings.holderAmountsOf(atLiveTime.keySet()));
     return BankWipeOffsets.of(atLiveTime, current);
-  }
-
-  /**
-   * Keys account balances by account.
-   *
-   * @param balances the grouped balances
-   * @return the balance by account id
-   */
-  private static @NotNull Map<UUID, BigDecimal> balances(
-      @NotNull List<BankAccountBalance> balances) {
-    return balances.stream()
-        .collect(Collectors.toMap(BankAccountBalance::accountId, BankAccountBalance::balance));
   }
 
   /**

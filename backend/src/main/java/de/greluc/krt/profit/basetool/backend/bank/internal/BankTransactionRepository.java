@@ -124,6 +124,21 @@ public interface BankTransactionRepository extends JpaRepository<BankTransaction
   boolean existsWipeResetTakingEffectSince(@Param("since") Instant since);
 
   /**
+   * Lists the wipe resets that took effect before the given instant and were booked after it: the
+   * resets of earlier patch changes whose span from live time to trigger contains it.
+   *
+   * @param instant a later patch change's live time
+   * @return the resets, oldest booking first
+   */
+  @Query(
+      """
+      SELECT t FROM BankTransaction t WHERE t.type =
+      de.greluc.krt.profit.basetool.backend.bank.internal.BankTransactionType.WIPE_RESET
+      AND t.effectiveAt < :instant AND t.createdAt > :instant ORDER BY t.createdAt, t.id
+      """)
+  List<BankTransaction> findWipeResetsSpanning(@Param("instant") Instant instant);
+
+  /**
    * Replaces this member's counterparty handle snapshot with the erasure sentinel for a granted
    * Art. 17 request (REQ-SEC-062). Amounts, dates and accounts stay untouched.
    *

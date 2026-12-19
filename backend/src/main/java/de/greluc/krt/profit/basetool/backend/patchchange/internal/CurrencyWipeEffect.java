@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.patchchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.bank.api.BankCurrencyWipe;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderCurrencyWipe;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.core.annotation.Order;
@@ -70,7 +72,7 @@ class CurrencyWipeEffect implements PatchEffect {
    */
   private static @NotNull PatchCounts counts(
       @NotNull JobOrderCurrencyWipe.Effect orders, @NotNull BankCurrencyWipe.Effect bank) {
-    return PatchCounts.of(PatchCount.BANK_RESET_TOTAL, bank.resetTotal().longValueExact())
+    return PatchCounts.of(PatchCount.BANK_RESET_TOTAL, wholeAuec(bank.resetTotal()))
         .plus(PatchCounts.of(PatchCount.BANK_ACCOUNTS_CLAMPED, bank.accountsClamped()))
         .plus(
             PatchCounts.of(
@@ -81,5 +83,16 @@ class CurrencyWipeEffect implements PatchEffect {
             PatchCounts.of(PatchCount.AUEC_SHORTAGE_TOTAL, orders.shortageTotal().longValueExact()))
         .plus(PatchCounts.of(PatchCount.AUEC_BANK_ATTEMPTS_CANCELED, orders.attemptsCancelled()))
         .plus(PatchCounts.of(PatchCount.AUEC_COMMITMENTS_ENDED, orders.commitmentsEnded()));
+  }
+
+  /**
+   * Rounds an amount to whole aUEC: Bank postings keep four decimal places, and a posting booked
+   * before amounts were whole may carry a fraction.
+   *
+   * @param amount the amount
+   * @return the amount rounded half up
+   */
+  private static long wholeAuec(@NotNull BigDecimal amount) {
+    return amount.setScale(0, RoundingMode.HALF_UP).longValueExact();
   }
 }

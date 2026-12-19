@@ -36,14 +36,16 @@ import org.springframework.stereotype.Component;
 
 /**
  * Decides what a currency wipe does to one aUEC order (REQ-PATCH-043…045), the same for its preview
- * and its run: the Bank attempts waiting since before the live time, the real shortage per holding
- * and the unit commitments opened before the live time.
+ * and its run: the Bank attempts waiting since before the live time and every waiting attempt that
+ * binds money of an account position, the real shortage per holding and the unit commitments opened
+ * before the live time.
  *
  * <p>A holding's shortage is the part of its booked amount that existed at the live time and is
  * still held: the lesser of its balance from the facts that took effect before the live time and
  * its current balance less what still stays bound once the attempts are cancelled. An earlier
- * wipe's shortage takes effect at that wipe's live time. Money added later and money a later
- * attempt still binds stay.
+ * wipe's shortage takes effect at that wipe's live time. Money added later stays, and so does money
+ * a personal holder's later attempt still binds; an account position keeps no such binding, because
+ * the Bank offsets the account's whole balance of the live time.
  */
 @Component
 @RequiredArgsConstructor
@@ -66,7 +68,7 @@ class JobOrderCurrencyWipePlanner {
         now.linkedAttempts().values().stream()
             .filter(attempt ->
                 attempt.getState() == JobOrderLinkedMoneyState.WAITING
-                    && attempt.getSubmittedAt().isBefore(liveAt))
+                    && (attempt.getSubmittedAt().isBefore(liveAt) || bindsAccountPosition(attempt)))
             .sorted(Comparator.comparing(JobOrderLinkedMoneyAttempt::getId))
             .toList();
     Set<UUID> released =
@@ -103,6 +105,20 @@ class JobOrderCurrencyWipePlanner {
             .filter(commitment -> commitment.getOpenedAt().isBefore(liveAt))
             .toList();
     return new Plan(now, cancelled, List.copyOf(shortages), ending);
+  }
+
+  /**
+   * Tells whether an attempt keeps money of an order's account position bound until its decision.
+   * The Bank offsets the position's whole balance of the live time, so such a binding cannot stay,
+   * whenever the attempt was submitted; a deposit into the position binds nothing there.
+   *
+   * @param attempt a waiting attempt
+   * @return whether it binds a positive amount on an account position
+   */
+  private static boolean bindsAccountPosition(JobOrderLinkedMoneyAttempt attempt) {
+    return attempt.getAccountHoldingId() != null
+        && attempt.bindingActive()
+        && attempt.getSourceBinding().signum() > 0;
   }
 
   /**

@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -76,6 +77,26 @@ class BankWipeOffsetsTest {
 
     assertThat(offsets.offsets()).containsExactlyEntriesOf(Map.of(CLAMPED, BigDecimal.ZERO));
     assertThat(offsets.clamped()).isEqualTo(1);
+  }
+
+  @Test
+  void onlyThePositiveOffsetsCountAsMoneyTakenOff() {
+    BankWipeOffsets offsets =
+        BankWipeOffsets.of(
+            Map.of(OWED, amount("-300"), CLAMPED, amount("40")),
+            Map.of(OWED, amount("-100"), CLAMPED, amount("40")));
+
+    assertThat(offsets.total()).isEqualByComparingTo("-260");
+    assertThat(offsets.removed()).isEqualByComparingTo("40");
+  }
+
+  @Test
+  void aStopAtZeroAnEarlierResetAlreadyCountedIsNotCountedAgain() {
+    BankWipeOffsets offsets =
+        BankWipeOffsets.of(Map.of(CLAMPED, amount("40")), Map.of(), Set.of(CLAMPED));
+
+    assertThat(offsets.offsets()).containsExactlyEntriesOf(Map.of(CLAMPED, BigDecimal.ZERO));
+    assertThat(offsets.clamped()).isZero();
   }
 
   private static BigDecimal amount(String value) {

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.bank.internal;
 import java.math.BigDecimal;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
@@ -57,6 +58,22 @@ record BankWipeOffsets(@NotNull @Unmodifiable Map<UUID, BigDecimal> offsets, int
    */
   static @NotNull BankWipeOffsets of(
       @NotNull Map<UUID, BigDecimal> atLiveTime, @NotNull Map<UUID, BigDecimal> current) {
+    return of(atLiveTime, current, Set.of());
+  }
+
+  /**
+   * Derives the offsets, leaving out of the clamp count the ids an earlier reset already stopped at
+   * zero for the same later debits.
+   *
+   * @param atLiveTime the balance as of the live time by id
+   * @param current the current balance by id; an id without one counts as zero
+   * @param clampedBefore the ids whose stop at zero an earlier reset already counted
+   * @return the offsets
+   */
+  static @NotNull BankWipeOffsets of(
+      @NotNull Map<UUID, BigDecimal> atLiveTime,
+      @NotNull Map<UUID, BigDecimal> current,
+      @NotNull Set<UUID> clampedBefore) {
     Map<UUID, BigDecimal> offsets = new HashMap<>();
     int clamped = 0;
     for (Map.Entry<UUID, BigDecimal> balance : atLiveTime.entrySet()) {
@@ -65,7 +82,9 @@ record BankWipeOffsets(@NotNull @Unmodifiable Map<UUID, BigDecimal> offsets, int
         BigDecimal available = current.getOrDefault(balance.getKey(), BigDecimal.ZERO);
         if (available.compareTo(offset) < 0) {
           offset = available.max(BigDecimal.ZERO);
-          clamped++;
+          if (!clampedBefore.contains(balance.getKey())) {
+            clamped++;
+          }
         }
       }
       offsets.put(balance.getKey(), offset);
@@ -81,5 +100,18 @@ record BankWipeOffsets(@NotNull @Unmodifiable Map<UUID, BigDecimal> offsets, int
   @NotNull
   BigDecimal total() {
     return offsets.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+  }
+
+  /**
+   * Sums the positive offsets: the money the reset takes off; an offset that credits a negative
+   * balance of the live time counts nothing.
+   *
+   * @return the money taken off, in aUEC
+   */
+  @NotNull
+  BigDecimal removed() {
+    return offsets.values().stream()
+        .filter(offset -> offset.signum() > 0)
+        .reduce(BigDecimal.ZERO, BigDecimal::add);
   }
 }
