@@ -52,6 +52,38 @@ class BlueprintRecipePositionDtoTest {
   }
 
   @Test
+  void aSlotPath_readsBackAsTheStoredPosition() {
+    BlueprintRecipePosition mandatory =
+        new BlueprintRecipePosition(0, BlueprintCostRoot.MANDATORY, null, List.of(2, 0));
+    BlueprintRecipePosition optional =
+        new BlueprintRecipePosition(1, BlueprintCostRoot.OPTIONAL, 3, List.of(1));
+
+    assertThat(BlueprintRecipePositionDto.of(mandatory).toPosition()).isEqualTo(mandatory);
+    assertThat(BlueprintRecipePositionDto.of(optional).toPosition()).isEqualTo(optional);
+  }
+
+  @Test
+  void aMalformedSlotPath_readsAsNoPosition() {
+    BlueprintSlotStepDto option = new BlueprintSlotStepDto(BlueprintSlotStepType.OPTION, 0);
+
+    assertThat(new BlueprintRecipePositionDto(0, List.of()).toPosition()).isNull();
+    assertThat(new BlueprintRecipePositionDto(0, List.of(option)).toPosition()).isNull();
+    assertThat(
+            new BlueprintRecipePositionDto(
+                    0, List.of(new BlueprintSlotStepDto(BlueprintSlotStepType.OPTIONAL, null)))
+                .toPosition())
+        .isNull();
+    assertThat(
+            new BlueprintRecipePositionDto(
+                    0,
+                    List.of(
+                        new BlueprintSlotStepDto(BlueprintSlotStepType.MANDATORY, null),
+                        new BlueprintSlotStepDto(BlueprintSlotStepType.OPTION, null)))
+                .toPosition())
+        .isNull();
+  }
+
+  @Test
   void theMapper_carriesTheGroupsAndModifiersPositionsAndLeavesAWikiSlotWithout() {
     Blueprint blueprint = new Blueprint();
     BlueprintRequirementGroup p4kSlot = new BlueprintRequirementGroup();

@@ -49,6 +49,8 @@ import org.jetbrains.annotations.Nullable;
  * @param miningLaser the crafted mining laser's values (REQ-P4K-105), or {@code null} when none is
  *     stored
  * @param wikiMetadata source unlock conditions and complete tier evidence
+ * @param requiredGroupCount how many of the mandatory option groups one craft fills, {@code null}
+ *     when it fills all of them (REQ-INV-074)
  */
 public record PersonalBlueprintRecipeResponse(
     String productName,
@@ -59,4 +61,5 @@ public record PersonalBlueprintRecipeResponse(
     List<BlueprintStatBaseDto> baseStats,
     List<BlueprintWeaponModeDto> weaponModes,
     @Nullable BlueprintMiningLaserDto miningLaser,
-    @Nullable BlueprintCatalogueMetadata wikiMetadata) {}
+    @Nullable BlueprintCatalogueMetadata wikiMetadata,
+    @Nullable Integer requiredGroupCount) {}

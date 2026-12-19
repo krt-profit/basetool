@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import java.io.ByteArrayInputStream;
@@ -71,16 +72,18 @@ class P4kWeaponProjectionParityTest {
             .read(new ByteArrayInputStream(fixture()), Long.MAX_VALUE)
             .items()) {
       for (FireMode mode : P4kItemStatExtractor.fireModes(item.stats())) {
-        Double alpha =
-            BlueprintWeaponModeDto.alpha(mode.kind(), mode.pellets(), mode.damagePerPellet());
-        if (alpha == null) {
+        NominalProjectile.Values projection =
+            BlueprintWeaponModeDto.projection(
+                mode.kind(), mode.pellets(), mode.damagePerPellet(), mode.fireRate());
+        Double alpha = projection == null ? null : NominalProjectile.total(projection.alpha());
+        if (projection == null || alpha == null) {
           continue;
         }
         ProjectionRow row = rowOf(rows, item.guid(), mode);
         assertThat(alpha)
             .as("%s mode %d alpha", item.guid(), mode.modeIndex())
             .isCloseTo(row.alpha(), within(row.alpha() * RELATIVE_TOLERANCE));
-        assertThat(BlueprintWeaponModeDto.nominalDps(alpha, mode.fireRate()))
+        assertThat(NominalProjectile.total(projection.nominalDps()))
             .as("%s mode %d DPS", item.guid(), mode.modeIndex())
             .isCloseTo(row.nominalDps(), within(row.nominalDps() * RELATIVE_TOLERANCE));
         matched.add(row);

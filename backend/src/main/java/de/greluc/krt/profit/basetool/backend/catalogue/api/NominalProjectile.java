@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.blueprint.internal.quality;
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import java.util.Collections;
 import java.util.Map;
@@ -103,6 +103,18 @@ public final class NominalProjectile {
       @Nullable Double lifetime) {
     Metric<Channels> alpha = alpha(damagePerProjectile, projectiles, launcherMultiplier);
     return new Values(alpha, nominalDps(alpha, rpm), flightDistance(speed, lifetime));
+  }
+
+  /**
+   * Returns a per-channel value's total.
+   *
+   * @param metric the value with its outcome
+   * @return the sum of its channels, or {@code null} unless it is complete
+   */
+  @Nullable
+  public static Double total(@NotNull Metric<Channels> metric) {
+    Channels channels = metric.value();
+    return channels == null ? null : channels.total();
   }
 
   /**

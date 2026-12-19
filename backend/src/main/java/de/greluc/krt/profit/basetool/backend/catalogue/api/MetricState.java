@@ -17,7 +17,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-package de.greluc.krt.profit.basetool.backend.blueprint.internal.quality;
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 /** The outcome of a derived weapon value (p4kx formula version 1, "Weapon projection"). */
 public enum MetricState {

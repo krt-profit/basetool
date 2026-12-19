@@ -74,7 +74,8 @@ band); the mock's `1 + (max−1)·q/1000` formula is explicitly NOT used. Slider
 view-only (no persistence). Blueprints without requirement groups fall back to the flat
 ingredient list with a dash. The note renders below the recipe only when present. The recipe
 response carries each group's and modifier's `recipePosition` (REQ-P4K-027), the key its
-ingredient quality belongs to; a group the SC Wiki wrote has none.
+ingredient quality belongs to; a group the SC Wiki wrote has none. The values combined over every
+position at the sliders' qualities show in their own block (REQ-INV-075).
 
 ### REQ-INV-010 — No regression of functions
 
@@ -909,5 +910,53 @@ it and VerseKit show the same numbers.
   modifier names keeps its base beside an adjusted one. *`QualityFormulaTest`.*
 
 **Enforced by:** `QualityFormulaParityTest`, `QualityFormulaTest` · **Code:** `QualityFormula`,
-`QualityCurve`, `CurveSegment`, `NominalProjectile` (`blueprint.internal.quality`) ·
-**Decision:** ADR-0464 · **Issues:** #4127
+`QualityCurve`, `CurveSegment` (`blueprint.internal.quality`), `NominalProjectile`
+(`catalogue.api`, also the base alpha and DPS of REQ-P4K-030) · **Decision:** ADR-0464 ·
+**Issues:** #4127
+
+### REQ-INV-075 — The recipe view shows the values combined over every recipe position
+
+The recipe view (REQ-INV-009) shows, above the requirement groups, a block **„Werte bei den
+gewählten Qualitäten"** whose values the backend computes by REQ-INV-074 from the representative
+recipe, at the view's branch and slider qualities
+(`POST /api/v1/personal-blueprints/{id}/recipe/quality`, proxied at
+`/personal-inventory/blueprints/{id}/recipe/quality`; it only reads and records no audit event).
+
+- **One formula.** The view asks the backend; it carries no copy of the formula, so the numbers
+  equal the p4kx vectors the backend is pinned by
+  ([ADR-0464](../adr/0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md),
+  Amendment 1).
+- **Qualities.** A group's slider sets the quality of every recipe position of its modifiers; the
+  recipe-wide block's slider that of the recipe-wide modifiers. A position without a slider takes
+  500.
+- **Branch.** A choose-n recipe (`requiredGroupCount`, now in the recipe response) shows „Wähle n
+  von m Optionen" and a toggle on each option group; once n are chosen, the others are disabled.
+  An optional group has a toggle that includes it. Until the choice is made, the stats an unchosen
+  option could change show „erst Optionen wählen" (`selectionRequired`). A position outside the
+  branch sends no quality.
+- **Stats.** Each stat the branch changes shows its base and combined value, or the combined
+  change without a stored base, or its outcome text (REQ-INV-074) when no value is available.
+- **Fire modes.** Each projectile mode shows its alpha and nominal DPS computed from the damage and
+  fire rate at the qualities (REQ-P4K-030).
+- **Live update.** A slider or toggle recomputes in place after 150 ms of rest; a response a later
+  request overtook is dropped (REQ-FE-001). The per-group chips keep showing that group's own
+  change.
+
+**Acceptance**
+
+- [x] Two positions on one stat give one combined value; with no quality sent every position is
+  evaluated at 500, not left at the base value. *`RecipeQualitiesTest`.*
+- [x] A fire mode's alpha and DPS follow the damage and fire-rate qualities. *`RecipeQualitiesTest`.*
+- [x] A choose-n recipe without a choice yields `selectionRequired`; a chosen option counts alone;
+  a quality of an unchosen option or a malformed slot path is `unknownSlot`.
+  *`RecipeQualitiesTest`.*
+- [x] The view sends a quality only for the positions of its branch. *`blueprint-quality-request.test.mjs`.*
+- [x] Only the owner reaches the endpoint, which records no audit event.
+  *`BlueprintModuleContractTest`.*
+
+**Enforced by:** `RecipeQualitiesTest`, `BlueprintRecipePositionDtoTest`,
+`BlueprintModuleContractTest`, `PersonalBlueprintRecipeQualityControllerTest`,
+`blueprint-quality-request.test.mjs` · **Code:** `RecipeQualities`, `QualityRecipes`,
+`PersonalBlueprintController#recipeQuality`, `PersonalBlueprintRecipeQualityController`,
+`personal-inventory-blueprint-quality.js`,
+`personal-inventory-blueprint-quality-request.js` · **Decision:** ADR-0464 · **Issues:** #4128

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 import java.util.ArrayList;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -64,5 +65,38 @@ public record BlueprintRecipePositionDto(
         .optionPath()
         .forEach(index -> path.add(new BlueprintSlotStepDto(BlueprintSlotStepType.OPTION, index)));
     return new BlueprintRecipePositionDto(position.tierIndex(), path);
+  }
+
+  /**
+   * Reads the slot path back as a stored position.
+   *
+   * @return the position; {@code null} when the path does not start with one {@code mandatory} step
+   *     without an index or one {@code optional} step with one, or a later step is no {@code
+   *     option} step with an index
+   */
+  @Nullable
+  public BlueprintRecipePosition toPosition() {
+    if (slotPath.isEmpty()) {
+      return null;
+    }
+    BlueprintSlotStepDto first = slotPath.getFirst();
+    BlueprintCostRoot root =
+        switch (first.type()) {
+          case MANDATORY -> first.index() == null ? BlueprintCostRoot.MANDATORY : null;
+          case OPTIONAL -> first.index() != null ? BlueprintCostRoot.OPTIONAL : null;
+          case OPTION -> null;
+        };
+    if (root == null) {
+      return null;
+    }
+    List<Integer> options = new ArrayList<>(slotPath.size() - 1);
+    for (BlueprintSlotStepDto step : slotPath.subList(1, slotPath.size())) {
+      Integer index = step.index();
+      if (step.type() != BlueprintSlotStepType.OPTION || index == null) {
+        return null;
+      }
+      options.add(index);
+    }
+    return new BlueprintRecipePosition(tierIndex, root, first.index(), options);
   }
 }

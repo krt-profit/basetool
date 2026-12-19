@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.util.HashMap;
+import java.util.Map;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -74,8 +76,11 @@ public record BlueprintWeaponModeDto(
     @Nullable Double alpha,
     @Nullable Double nominalDps) {
 
-  /** The seconds of one minute, which turn discharges per minute into discharges per second. */
-  private static final double SECONDS_PER_MINUTE = 60;
+  /** The one damage channel of a stored entry, whose damage per projectile is a single total. */
+  private static final String DAMAGE_CHANNEL = "total";
+
+  /** The launcher multiplier of a stored entry, whose damage per projectile already carries it. */
+  private static final double STORED_LAUNCHER_MULTIPLIER = 1.0d;
 
   /**
    * Maps a stored entry to its DTO, deriving the alpha and the theoretical damage per second.
@@ -85,7 +90,9 @@ public record BlueprintWeaponModeDto(
    */
   @NotNull
   public static BlueprintWeaponModeDto of(@NotNull GameItemWeaponMode mode) {
-    Double alpha = alpha(mode.getModeKind(), mode.getPellets(), mode.getDamagePerPellet());
+    NominalProjectile.Values projection =
+        projection(
+            mode.getModeKind(), mode.getPellets(), mode.getDamagePerPellet(), mode.getFireRate());
     return new BlueprintWeaponModeDto(
         mode.getModeIndex(),
         mode.getModeKind(),
@@ -102,46 +109,38 @@ public record BlueprintWeaponModeDto(
         mode.getHealingDoseRate(),
         mode.getCollectionRate(),
         mode.getFlightDistance(),
-        alpha,
-        nominalDps(alpha, mode.getFireRate()));
+        projection == null ? null : NominalProjectile.total(projection.alpha()),
+        projection == null ? null : NominalProjectile.total(projection.nominalDps()));
   }
 
   /**
-   * Derives the theoretical damage per second as the p4kx weapon projection does ({@code
-   * formulaVersion} 1): the alpha times the discharges per second.
-   *
-   * @param alpha the damage of one discharge, or {@code null}
-   * @param fireRate the discharges per minute, or {@code null}
-   * @return the damage per second, or {@code null} where an input is
-   */
-  @Nullable
-  public static Double nominalDps(@Nullable Double alpha, @Nullable Double fireRate) {
-    return alpha == null || fireRate == null ? null : alpha * fireRate / SECONDS_PER_MINUTE;
-  }
-
-  /**
-   * Derives the damage of one discharge as the p4kx weapon projection does ({@code formulaVersion}
-   * 1): the damage of one projectile, the launcher multiplier applied, times the projectiles per
-   * discharge.
+   * Derives a mode's alpha and theoretical damage per second as the p4kx weapon projection does
+   * ({@code formulaVersion} 1), through {@link NominalProjectile}.
    *
    * @param kind the mode's kind
    * @param pellets the projectiles per discharge, or {@code null}
-   * @param damagePerPellet the damage of one projectile, or {@code null}
-   * @return the alpha; {@code null} for a burst, charged, beam or tool mode, which the projection
-   *     does not give as a nominal bullet, and for an unstated input
+   * @param damagePerPellet the damage of one projectile, launcher multiplier applied, or {@code
+   *     null}
+   * @param fireRate the discharges per minute, or {@code null}
+   * @return the values; {@code null} for a burst, charged, beam or tool mode, which the projection
+   *     does not give as a nominal bullet
    */
   @Nullable
-  public static Double alpha(
+  public static NominalProjectile.Values projection(
       @NotNull WeaponFireModeKind kind,
       @Nullable Integer pellets,
-      @Nullable Double damagePerPellet) {
+      @Nullable Double damagePerPellet,
+      @Nullable Double fireRate) {
     boolean modelled =
         switch (kind) {
           case SINGLE, RAPID, SEQUENCE, PARALLEL, CONDITIONAL, OTHER -> true;
           case BURST, CHARGED, BEAM, SALVAGE_REPAIR, HEALING, GATHERING, TRACTOR -> false;
         };
-    return !modelled || pellets == null || damagePerPellet == null
-        ? null
-        : pellets * damagePerPellet;
+    if (!modelled) {
+      return null;
+    }
+    Map<String, Double> damage = new HashMap<>();
+    damage.put(DAMAGE_CHANNEL, damagePerPellet);
+    return NominalProjectile.of(damage, pellets, STORED_LAUNCHER_MULTIPLIER, fireRate, null, null);
   }
 }
