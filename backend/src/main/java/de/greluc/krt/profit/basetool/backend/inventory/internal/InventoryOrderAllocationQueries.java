@@ -326,6 +326,17 @@ interface InventoryOrderAllocationQueries extends Repository<InventoryItem, UUID
   List<UUID> findAllocatedOrderIds(@Param("rowIds") Collection<UUID> rowIds);
 
   /**
+   * Resolves the missions whose earmarks lie on the given rows.
+   *
+   * @param rowIds the affected entries
+   * @return distinct mission ids
+   */
+  @Query(
+      "SELECT DISTINCT a.missionId FROM InventoryMissionAllocation a WHERE a.inventoryItem.id IN"
+          + " :rowIds")
+  List<UUID> findEarmarkedMissionIds(@Param("rowIds") Collection<UUID> rowIds);
+
+  /**
    * Resolves the cross-quality capacity scopes of the affected stock entries in one query.
    *
    * @param rowIds the entries about to change
