@@ -37,18 +37,24 @@ import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryAllocat
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemNoteUpdateRequest;
 import de.greluc.krt.profit.basetool.backend.inventory.internal.InventoryItemService;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LivesyncMetricNames;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.HomeLocationChoiceRefusedException;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.HomeLocationChoiceRefusedException.Reason;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.MemberRelocationState;
+import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchKind;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.RelocationPendingException;
 import de.greluc.krt.profit.basetool.backend.platform.api.SubjectAuthentication;
 import de.greluc.krt.profit.basetool.backend.support.ShipColumn;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -108,6 +114,8 @@ class HomeLocationRelocationIntegrationTest {
   @Autowired private PatchChangeRepository patchChanges;
   @Autowired private MemberHomeLocationService preferences;
   @Autowired private PlatformTransactionManager transactionManager;
+  @Autowired private PatchChangeBusinessGauges gauges;
+  @Autowired private MeterRegistry meterRegistry;
 
   private final List<UUID> locations = new ArrayList<>();
   private final List<UUID> missions = new ArrayList<>();
@@ -459,6 +467,49 @@ class HomeLocationRelocationIntegrationTest {
   }
 
   @Test
+  void theGaugeCountsThePendingMembersOfTheOpenPhaseAndZeroWithoutOne() {
+    MeterRegistry registry = new SimpleMeterRegistry();
+    gauges.register(registry);
+    gauges.sample();
+    assertThat(pendingGauge(registry)).isZero();
+    PatchChangeDto recorded = trigger("0.1", LIVE_AT);
+
+    gauges.sample();
+    long pending = phases.countPending();
+
+    assertThat(pending).isPositive();
+    assertThat(pendingGauge(registry)).isEqualTo(pending);
+    phaseEnd.end(recorded.id());
+    gauges.sample();
+    assertThat(pendingGauge(registry)).isZero();
+  }
+
+  @Test
+  void aRelocationAndAPhaseEndAnnounceTheirRoomsAfterTheCommit() {
+    row(port, false, null, BEFORE);
+    ship(port, BEFORE);
+    PatchChangeDto recorded = trigger("0.1", LIVE_AT);
+    double lager = frames("inventory_all");
+    double board = frames("materialboard");
+    double ownHangar = frames("hangar_own");
+    double patchChangeRoom = frames("patch_change");
+
+    authenticate(member, false);
+    relocations.relocate(member, recorded.id(), home, RelocationChooser.SELF);
+
+    assertThat(frames("inventory_all")).isGreaterThan(lager);
+    assertThat(frames("materialboard")).isGreaterThan(board);
+    assertThat(frames("hangar_own")).isGreaterThan(ownHangar);
+    assertThat(frames("patch_change")).isGreaterThan(patchChangeRoom);
+    double afterRelocation = frames("patch_change");
+    authenticate(admin, true);
+    phaseEnd.end(recorded.id());
+    assertThat(frames("patch_change"))
+        .as("a phase end announces the patch-change room")
+        .isGreaterThan(afterRelocation);
+  }
+
+  @Test
   void anAdminEndsThePhaseEarlyAndTheLockEndsWithIt() {
     UUID locked = row(port, true, null, BEFORE);
     PatchChangeDto recorded = trigger("0.1", LIVE_AT);
@@ -556,6 +607,32 @@ class HomeLocationRelocationIntegrationTest {
         hangar
             .getMyShipsFiltered(member, null, null, null, null, null, PageRequest.of(0, 50))
             .getContent());
+  }
+
+  /**
+   * Reads the pending-relocations gauge as last sampled.
+   *
+   * @param registry the registry the gauge was registered in
+   * @return the gauge's value
+   */
+  private static double pendingGauge(@NotNull MeterRegistry registry) {
+    return Objects.requireNonNull(registry.find(PatchChangeMetricNames.RELOCATIONS_PENDING).gauge())
+        .value();
+  }
+
+  /**
+   * Reads how many live-sync frames the backend published for one room class.
+   *
+   * @param topicClass the room class's metric label
+   * @return the count so far
+   */
+  private double frames(@NotNull String topicClass) {
+    Counter counter =
+        meterRegistry
+            .find(LivesyncMetricNames.LIVESYNC_PUBLISH_ACCEPTED)
+            .tag(LivesyncMetricNames.TAG_TOPIC_CLASS, topicClass)
+            .counter();
+    return counter == null ? 0 : counter.count();
   }
 
   /**
