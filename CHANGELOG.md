@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [v1.30.4](https://github.com/krt-profit/basetool/releases/tag/v1.30.4) - 2026-12-19
+
+### Changed
+
+- **Ruf.** „Mein Ruf“ zeigt jede Fraktion als eigene Kachel mit ihren Bereichen nebeneinander und
+  dem Fortschritt „x / y erfasst“; eine erfasste Stufe zeigt ihren Platz auf der Leiter. Die
+  Org-Einheit gruppiert die gehaltenen Stufen ebenso nach Fraktion und Bereich.
+
+### Fixed
+
+- **Schiffskatalog.** Zieht der P4K-Import einen Schiffstyp von einer Edition auf sein Basisschiff
+  um, wandert die Spiel-UUID mit. Der UEX- und der SC-Wiki-Abgleich überspringen solche Schiffe
+  nicht mehr als widersprüchliche Quelldaten; eine Migration repariert die bereits umgezogenen.
+
+- **Schiffskatalog.** Konzeptschiffe, die UEX unter der Shop-Seite eines anderen Schiffs führt
+  (Starlancer BLD, CSV-FM), werden nicht mehr mit diesem Schiff zusammengelegt. Eine Migration holt
+  die beiden bereits zusammengelegten Schiffstypen zurück.
+
 ## [v1.30.3](https://github.com/krt-profit/basetool/releases/tag/v1.30.3) - 2026-12-19
 
 ### Changed
