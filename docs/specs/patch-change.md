@@ -176,6 +176,9 @@ module's api package (ADR-0380); the trigger and the preview run all of them.
 Because the trigger and the preview run every effect for every org unit, the web waits up to
 80 seconds for either instead of the ordinary call budget, inside the edge's 90-second proxy read
 timeout; a trigger the backend commits within that time is never reported to the admin as failed.
+The trigger bounds each of its lock waits to 20 seconds (a transaction-local `lock_timeout`): behind
+a stalled transaction it rolls back and answers `409 PESSIMISTIC_LOCK`, so it records nothing
+instead of committing after the web stopped waiting.
 
 **Acceptance**
 
@@ -183,10 +186,14 @@ timeout; a trigger the backend commits within that time is never reported to the
 - [x] An effect that refuses stops the rest; a wrong confirmation records nothing.
 - [x] The preview counts without writing.
 - [x] A preview and a trigger the backend answers after the ordinary call budget still succeed.
+- [x] The trigger bounds its lock waits before it takes its first lock; a wait past the bound ends
+  as a pessimistic-lock conflict.
 
 **Enforced by:** `PatchChangeEffectsTest`, `PatchChangeTriggerIntegrationTest`,
-`PatchChangeBackendClientTest` · **Code:** `PatchChangeTrigger`, `PatchChangeEffects`,
-`PatchEffect`, `PatchChangeBackendClient#EFFECTS_RESPONSE_BUDGET`
+`PatchChangeBackendClientTest`, `PatchChangeTriggerLockOrderTest`,
+`HomeLocationRelocationIntegrationTest` · **Code:** `PatchChangeTrigger`, `PatchChangeEffects`,
+`PatchEffect`, `PatchChangeBackendClient#EFFECTS_RESPONSE_BUDGET`,
+`PatchChangeTrigger#LOCK_WAIT_BOUND`, `PatchChangeRepository#boundLockWaits`
 
 ### REQ-PATCH-006 — The refinery effect ends the running orders started before the live time
 

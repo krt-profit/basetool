@@ -38,8 +38,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * Pins the trigger's lock order: the history, then the Profit hierarchy exclusively, then the
- * effects (REQ-PATCH-065).
+ * Pins the trigger's lock order: the bound on its lock waits (REQ-PATCH-005), the history, then the
+ * Profit hierarchy exclusively, then the effects (REQ-PATCH-065).
  */
 @ExtendWith(MockitoExtension.class)
 class PatchChangeTriggerLockOrderTest {
@@ -58,7 +58,7 @@ class PatchChangeTriggerLockOrderTest {
   @InjectMocks private PatchChangeTrigger trigger;
 
   @Test
-  void theTriggerHoldsTheProfitHierarchyExclusivelyAfterTheHistoryAndBeforeAnyEffect() {
+  void theTriggerBoundsItsLockWaitsThenHoldsTheHistoryAndTheHierarchyBeforeAnyEffect() {
     when(effects.apply(any())).thenThrow(new IllegalStateException("effects reached"));
 
     assertThatThrownBy(() ->
@@ -72,6 +72,7 @@ class PatchChangeTriggerLockOrderTest {
         .hasMessage("effects reached");
 
     InOrder order = inOrder(repository, profitHierarchy, effects);
+    order.verify(repository).boundLockWaits("20000ms");
     order.verify(repository).lockHistory();
     order.verify(profitHierarchy).lockExclusively();
     order.verify(effects).apply(any());
