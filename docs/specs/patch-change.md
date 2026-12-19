@@ -1104,8 +1104,9 @@ change as its reason (`job_order_linked_money_attempt.cancelled_by_patch_change`
 pending Bank request with it (`BankLinkedPayments#cancelForCurrencyWipe`). So does **every**
 waiting attempt that pays from an order's Bank account position, whatever its submission time:
 the Bank offsets the account's whole balance of the live time (REQ-PATCH-041), so a later payout
-from the position would have no money left to pay. The order decides by the attempt's submission
-time and source and cancels the request itself, so the Bank is not called back.
+from the position would have no money left to pay. A deposit into a position binds none of its money
+and stays waiting like any later attempt. The order decides by the attempt's submission time and
+its binding on a position and cancels the request itself, so the Bank is not called back.
 Under [REQ-ORDERS-075](orders-auec-bank.md#req-orders-075---failure-cancellation-and-reversal-preserve-actual-money-facts)
 this creates no booking and releases the attempt's binding; an attempt whose actual payment was
 reported before the decision keeps its money unavailable until a correction or a replacement. A
@@ -1115,7 +1116,8 @@ its binding on that position. The attempt history shows the patch label.
 **Acceptance**
 
 - [x] An attempt waiting since before the live time and its Bank request are cancelled with the
-  patch change as their reason; a later attempt of a personal holder stays waiting.
+  patch change as their reason; a later attempt of a personal holder and a later deposit into an
+  account position stay waiting.
 - [x] A waiting payout from an order's account position is cancelled and its position's money is
   booked as the shortage, whether it was submitted before or after the live time.
 
@@ -1131,8 +1133,8 @@ existed at the live time and is still held becomes a **real shortage**
 -062): the lesser of the balance from the facts that took effect before the live time, at their
 current effective amounts, and the current balance less what stays bound once the attempts of
 REQ-PATCH-043 are cancelled. Money added later stays, and so does money a personal holder's later
-attempt still binds; an account position keeps no binding, because all its waiting attempts are
-cancelled, so it books its whole balance of the live time that it still holds. A fact
+attempt still binds; an account position keeps no binding, because every waiting attempt binding it
+is cancelled, so it books its whole balance of the live time that it still holds. A fact
 takes effect when it is recorded, except an earlier patch change's shortage, which takes effect at
 that patch change's live time (`job_order_money_operation.effective_at`, V430); a later wipe whose
 live time lies before the earlier trigger therefore never books that money twice.

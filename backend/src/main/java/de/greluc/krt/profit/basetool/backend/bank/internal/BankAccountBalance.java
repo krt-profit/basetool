@@ -43,6 +43,7 @@ public record BankAccountBalance(UUID accountId, BigDecimal balance) {
    * @return the balance by account id
    */
   static @NotNull Map<UUID, BigDecimal> byAccount(@NotNull List<BankAccountBalance> rows) {
-    return rows.stream().collect(Collectors.toMap(BankAccountBalance::accountId, BankAccountBalance::balance));
+    return rows.stream()
+        .collect(Collectors.toMap(BankAccountBalance::accountId, BankAccountBalance::balance));
   }
 }

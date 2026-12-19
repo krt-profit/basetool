@@ -37,10 +37,10 @@ import org.springframework.stereotype.Component;
  * sees again (REQ-PATCH-041).
  *
  * <p>An earlier reset takes effect at its live time but books at its trigger. A later live time
- * between the two sees the money that reset could not take off, because it was spent after its
- * live time, as still held; since the account ended at zero, that later wipe stops at zero again
- * for the same debits. An earlier reset stopped an account at zero when its leg there took off less
- * than the account's positive balance before that reset's live time.
+ * between the two sees the money that reset could not take off, because it was spent after its live
+ * time, as still held; since the account ended at zero, that later wipe stops at zero again for the
+ * same debits. An earlier reset stopped an account at zero when its leg there took off less than
+ * the account's positive balance before that reset's live time.
  */
 @Component
 @RequiredArgsConstructor

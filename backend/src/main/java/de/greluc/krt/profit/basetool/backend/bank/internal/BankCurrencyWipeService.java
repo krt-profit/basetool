@@ -115,9 +115,12 @@ class BankCurrencyWipeService implements BankCurrencyWipe {
    * @return the offsets by account id
    */
   private @NotNull BankWipeOffsets accountOffsets(@NotNull Instant liveAt) {
-    Map<UUID, BigDecimal> atLiveTime = BankAccountBalance.byAccount(postings.accountBalancesBefore(liveAt));
+    Map<UUID, BigDecimal> atLiveTime =
+        BankAccountBalance.byAccount(postings.accountBalancesBefore(liveAt));
     Map<UUID, BigDecimal> current =
-        atLiveTime.isEmpty() ? Map.of() : BankAccountBalance.byAccount(postings.accountBalances(atLiveTime.keySet()));
+        atLiveTime.isEmpty()
+            ? Map.of()
+            : BankAccountBalance.byAccount(postings.accountBalances(atLiveTime.keySet()));
     return BankWipeOffsets.of(atLiveTime, current, earlierClamps.accounts(liveAt));
   }
 
