@@ -58,6 +58,16 @@ public interface StockPatchWipe {
   long countEarmarkedOrders(@NotNull Collection<UUID> rowIds);
 
   /**
+   * Counts the given rows whose last write lies after the cutoff, without writing: rows created
+   * before a backdated live time that changed since, which the wipe still removes (REQ-PATCH-003).
+   *
+   * @param rowIds the rows
+   * @param cutoff the patch's live time
+   * @return the number of those rows written after it
+   */
+  long countWrittenAfter(@NotNull Collection<UUID> rowIds, @NotNull Instant cutoff);
+
+  /**
    * Locks the given rows for a wipe inside the caller's transaction, after the hierarchy and
    * material locks every stock write takes and, unless the caller holds the hierarchy exclusively,
    * the lot locks; the patch wipe is the transaction's one stock plan.

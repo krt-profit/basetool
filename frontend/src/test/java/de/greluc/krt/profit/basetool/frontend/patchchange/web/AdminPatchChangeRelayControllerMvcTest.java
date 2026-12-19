@@ -199,7 +199,8 @@ class AdminPatchChangeRelayControllerMvcTest {
                                 WipeExceptionMode.KEEP,
                                 "Quantanium"),
                             4L,
-                            2L)))));
+                            2L)),
+                    5L)));
 
     mockMvc
         .perform(
@@ -219,7 +220,8 @@ class AdminPatchChangeRelayControllerMvcTest {
         .andExpect(jsonPath("$.wipe.groups[0].group").value("CONSUMABLES"))
         .andExpect(jsonPath("$.wipe.groups[0].rows").value(12))
         .andExpect(jsonPath("$.wipe.exceptions[0].exception.name").value("Quantanium"))
-        .andExpect(jsonPath("$.wipe.exceptions[0].rows").value(4));
+        .andExpect(jsonPath("$.wipe.exceptions[0].rows").value(4))
+        .andExpect(jsonPath("$.wipe.writtenAfterLiveTime").value(5));
   }
 
   @Test

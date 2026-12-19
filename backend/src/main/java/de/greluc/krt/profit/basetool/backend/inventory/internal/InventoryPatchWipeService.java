@@ -78,6 +78,13 @@ public class InventoryPatchWipeService implements StockPatchWipe {
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public long countWrittenAfter(@NotNull Collection<UUID> rowIds, @NotNull Instant cutoff) {
+    return InventoryOrderWrites.readBatches(rowIds, ids -> rows.findIdsWrittenAfter(ids, cutoff))
+        .size();
+  }
+
+  @Override
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull @Unmodifiable List<StockWipeRow> lockForWipe(@NotNull Collection<UUID> rowIds) {
     return orderWrites.duringGameFactLoss(() -> {

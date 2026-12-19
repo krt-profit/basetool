@@ -103,14 +103,24 @@ created or started before it (ADR-0381); what came later is a post-patch fact an
 time is **fixed** once the patch change is triggered, because its effects ran against it; only the
 label stays correctable (REQ-PATCH-008). The preview counts only what the live time selects.
 
+A row counts by its **creation time**, never by its last write: a stock row created before the live
+time and changed after it is still selected and wiped. The form leaves the live time empty until
+the admin enters one, so an untouched form means the trigger moment. While the selected stock rows
+include rows written after the live time, the preview counts them and the form warns beside the
+live time, so a backdated live time never removes post-patch changes unseen.
+
 **Acceptance**
 
 - [x] A live time after now is refused with `error.patch_change.live_at_future`, one not after the
   previous patch change's with `error.patch_change.live_at_not_after_previous`.
 - [x] A label correction leaves the live time unchanged.
+- [x] The preview counts the selected stock rows created before the live time and written after it;
+  the form shows them as a warning and leaves the live time empty when it opens.
 
-**Enforced by:** `PatchChangeRulesTest`, `PatchChangeTriggerIntegrationTest` · **Code:**
-`PatchChangeRules`, `PatchChange`
+**Enforced by:** `PatchChangeRulesTest`, `PatchChangeTriggerIntegrationTest`,
+`PatchChangeWipeIntegrationTest`, `AdminPatchChangeRelayControllerMvcTest` · **Code:**
+`PatchChangeRules`, `PatchChange`, `WipeSurvey`, `StockPatchWipe#countWrittenAfter`,
+`static/js/patchchange/patch-change-form.js`
 
 ### REQ-PATCH-004 — No mixing: a row a relocation still moves never merges
 
@@ -436,7 +446,8 @@ The preview counts, from what the live time selects:
   wiped earmarks, offers ended and pledges withdrawn (each only while its option wipes);
 - per wipe group, selected or not, the rows (ships for the in-game ships) and the members who hold
   them, shown in the group table;
-- per exception, the rows of its entry, shown on its chip.
+- per exception, the rows of its entry, shown on its chip;
+- the selected stock rows written after the live time, shown as a warning (REQ-PATCH-003).
 
 One survey per transaction and plan serves the tiles and the breakdown, so they agree
 (`WipeSurvey`). There is no list of removed rows for members and no undo; the preview and the typed
