@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-10-03.
-> **Owner area:** INV/UI · **Related ADRs:** [ADR-0017](../adr/0017-default-blueprints-admin-curated-materialized.md), [ADR-0024](../adr/0024-opt-in-global-blueprint-sharing.md), [ADR-0035](../adr/0035-blueprint-craftability-from-own-stock.md), [ADR-0046](../adr/0046-blueprint-craftability-bridges-piece-item-ingredients.md), [ADR-0343](../adr/0343-a-personal-blueprint-is-keyed-by-its-produced-items-guid.md); planned: [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md)
+> **Owner area:** INV/UI · **Related ADRs:** [ADR-0017](../adr/0017-default-blueprints-admin-curated-materialized.md), [ADR-0024](../adr/0024-opt-in-global-blueprint-sharing.md), [ADR-0035](../adr/0035-blueprint-craftability-from-own-stock.md), [ADR-0046](../adr/0046-blueprint-craftability-bridges-piece-item-ingredients.md), [ADR-0343](../adr/0343-a-personal-blueprint-is-keyed-by-its-produced-items-guid.md), [ADR-0464](../adr/0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md); planned: [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md)
 
 # Personal inventory — "Meine Blueprints" master-detail (V3)
 
@@ -839,3 +839,68 @@ its `game_item_redirect` leave it untouched.
 **Enforced by:** `PersonalBlueprintKeyBackfillTest`, `BlueprintImportServiceTest`,
 `ProductKeysTest` · **Code:** `ProductKeys`, `PersonalBlueprintKeyUpgrade`,
 `BlueprintProductService#productsByNameKey` · **Issues:** #2893
+
+### REQ-INV-074 — Values by crafting quality follow p4kx formula version 1
+
+The Basetool computes a crafted item's values at the chosen ingredient qualities itself, by the
+p4kx formula contract `docs/catalog-combat-quality.md`, `formulaVersion` 1
+([ADR-0464](../adr/0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md)), so that
+it and VerseKit show the same numbers.
+
+- **Input.** One tier of a blueprint with its branch chosen:
+  - its active recipe positions (REQ-P4K-027);
+  - the modifiers of those positions, in depth-first cost order and authored modifier order, each
+    bound to the value it changes;
+  - the values an unchosen branch could change;
+  - the chosen qualities per position.
+- **Quality.** A quality is an integer from 0 through 1000. An active position without one takes
+  500, which is evaluated like any other quality, not as the factory value.
+  - A quality that is no such integer is `invalidQuality`.
+  - Two qualities for one position are `duplicateSlot`.
+  - A quality for a position that is not active is `unknownSlot`.
+  - Each of these yields no crafted values at all.
+- **Range.**
+  - The first segment with both quality bounds whose upper bound is at least the quality is used.
+    Once reached, the last readable segment is used.
+  - A step takes its start value, else its end value.
+  - A linear segment interpolates with `t` clamped to 0…1, and `t` is 0 for a segment of zero
+    width.
+  - Without segments, the band is interpolated linearly, even for a step.
+  - A chosen segment missing a value, or a list with no readable segment, is `unsupportedRange`.
+  - A fractional endpoint written by the catalogue is narrowed to binary32 again; an integral one
+    stays exact.
+- **Combination.** Per value, in order:
+  - Factors start at 1, and each adds `v − 1`; the base is multiplied once.
+  - Summands are each rounded to the nearest integer, ties to even, then summed exactly and added
+    once. A sum with no exact binary64 value is `unsupportedNumeric`.
+  - Factors and summands on one value, or different properties on one value, are
+    `unsupportedOverlap`.
+  - A value an unchosen branch could change is `selectionRequired`.
+  - A value no modifier names keeps its base (`unchanged`).
+  - An unstated base is `missingInput`.
+  - A result that is not finite is `invalidTargetValue`.
+- **Weapon values.** Per damage channel:
+  - alpha is `(d × n) × m`;
+  - the damage per second is `(alpha × r) / 60`;
+  - the flight distance is speed times lifetime;
+  - each is computed from the adjusted inputs, with its own outcome: an unstated input is
+    `missingInput`, an input outside its domain is `invalidInput`, a result that is not finite is
+    `invalidTargetValue`;
+  - a fire-rate error leaves alpha and the flight distance available.
+- **Arithmetic.** Plain binary64, without fused multiply-add or display rounding.
+
+**Acceptance**
+
+- [x] Every part of every case of the p4kx vectors `catalog-combat-quality-v1.json` (vendored from
+  p4kx `v0.5.2`) yields its expected factory and crafted values. The loadout sums of a ship are
+  not compared. *`QualityFormulaParityTest`.*
+- [x] Two factors of 1.10 on one value give 1.20; two summands of 0.5 give 0, of 1.5 give 4, and of
+  −1.5 give −4. *`QualityFormulaTest`.*
+- [x] An active position without a quality is evaluated at 500; a recipe without modifiers leaves
+  the base value. *`QualityFormulaTest`.*
+- [x] Each rejection and each unavailable outcome is returned for its case, and a value no
+  modifier names keeps its base beside an adjusted one. *`QualityFormulaTest`.*
+
+**Enforced by:** `QualityFormulaParityTest`, `QualityFormulaTest` · **Code:** `QualityFormula`,
+`QualityCurve`, `CurveSegment`, `NominalProjectile` (`blueprint.internal.quality`) ·
+**Decision:** ADR-0464 · **Issues:** #4127
