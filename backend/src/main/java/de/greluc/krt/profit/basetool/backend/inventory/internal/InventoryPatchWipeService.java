@@ -22,10 +22,10 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.InventoryAuditEventType;
+import de.greluc.krt.profit.basetool.backend.inventory.api.MissionEarmarkLoss;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeObserver;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockChangeReason;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockPatchWipe;
-import de.greluc.krt.profit.basetool.backend.inventory.api.MissionEarmarkLoss;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockWipeResult;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockWipeRow;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockWipeShare;
@@ -50,8 +50,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Wipes the stock a game patch wiped (REQ-PATCH-012): the rows are locked like every stock write's,
  * with the job orders' responsibility check excepted (REQ-PATCH-014, ADR-0382), and deleted by
- * their ids; earmarks cascade, one summary event goes into the Lager's trail, and the missions whose
- * earmarks went refresh the stock they show.
+ * their ids; earmarks cascade, one summary event goes into the Lager's trail, and the missions
+ * whose earmarks went refresh the stock they show.
  */
 @Service
 @RequiredArgsConstructor

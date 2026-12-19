@@ -24,8 +24,8 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Tells the missions that Lager rows earmarked to them are gone, so each mission page refreshes
- * the stock it shows (REQ-PATCH-012); implemented by the mission module.
+ * Tells the missions that Lager rows earmarked to them are gone, so each mission page refreshes the
+ * stock it shows (REQ-PATCH-012); implemented by the mission module.
  */
 public interface MissionEarmarkLoss {
 

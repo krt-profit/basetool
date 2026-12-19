@@ -117,8 +117,9 @@ class LiveSyncTopicRegistryParityTest {
             "a room the backend never publishes into is a room this registry should not name; the"
                 + " backend also publishes committed catalogue reference changes (ADR-0274), bank"
                 + " requests written through the exchange (REQ-XCH-030), the accounts a"
-                + " currency wipe booked on (REQ-PATCH-046) and the crew board of a mission whose"
-                + " unit a ship left (REQ-HANGAR-006)")
+                + " currency wipe booked on (REQ-PATCH-046), the crew board of a mission whose"
+                + " unit a ship left (REQ-HANGAR-006) and the finance section of a mission whose"
+                + " earmarked stock a patch change wiped (REQ-PATCH-013)")
         .contains(
             key("order", true),
             key("bank", false),
