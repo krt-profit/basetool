@@ -1,0 +1,209 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.blueprint.internal;
+
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityAdjustment;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityContribution;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityEntry;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityEvaluation;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityFormula;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityRecipe;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityRecipes;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityState;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.TargetValue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintCostRoot;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePositionDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatBaseDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintWeaponModeDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Computes the recipe view's values at a member's branch and qualities (REQ-INV-074): every stat
+ * through {@link QualityFormula}, and per fire mode the damage and fire rate before the alpha and
+ * the nominal damage per second are derived from them.
+ */
+final class RecipeQualities {
+
+  /** The property key of the modifier that scales a fire mode's damage. */
+  static final String WEAPON_DAMAGE_KEY = "weapon_damage";
+
+  /** The property key of the modifier that scales a fire mode's fire rate. */
+  static final String WEAPON_FIRE_RATE_KEY = "weapon_firerate";
+
+  /**
+   * The position a malformed slot path reads as; no recipe has it, so the formula rejects it as
+   * {@code unknownSlot} in entry order.
+   */
+  private static final BlueprintRecipePosition MALFORMED_POSITION =
+      new BlueprintRecipePosition(-1, BlueprintCostRoot.MANDATORY, null, List.of());
+
+  private RecipeQualities() {}
+
+  /**
+   * Computes the values.
+   *
+   * @param recipe the stored recipe; its groups and modifiers are read
+   * @param baseStats the crafted item's stored base values
+   * @param modes the crafted weapon's fire modes
+   * @param request the member's branch and qualities
+   * @return the values, or the rejection of the qualities
+   */
+  @NotNull
+  static RecipeQualityResponse of(
+      @NotNull Blueprint recipe,
+      @NotNull List<BlueprintStatBaseDto> baseStats,
+      @NotNull List<BlueprintWeaponModeDto> modes,
+      @NotNull RecipeQualityRequest request) {
+    Set<BlueprintRecipePosition> chosen =
+        request.chosenGroups().stream()
+            .map(BlueprintRecipePositionDto::toPosition)
+            .filter(Objects::nonNull)
+            .collect(Collectors.toSet());
+    QualityRecipe qualityRecipe = QualityRecipes.of(recipe, chosen);
+    List<QualityEntry> entries = new ArrayList<>(request.qualities().size());
+    for (RecipeQualityRequest.RecipeQualityEntry entry : request.qualities()) {
+      BlueprintRecipePosition position = entry.position().toPosition();
+      entries.add(
+          new QualityEntry(position == null ? MALFORMED_POSITION : position, entry.quality()));
+    }
+    return switch (QualityFormula.evaluate(qualityRecipe, entries)) {
+      case QualityEvaluation.Rejected rejected ->
+          new RecipeQualityResponse(
+              QualityFormula.FORMULA_VERSION, rejected.rejection(), List.of(), List.of());
+      case QualityEvaluation.Evaluated evaluated ->
+          new RecipeQualityResponse(
+              QualityFormula.FORMULA_VERSION,
+              null,
+              stats(qualityRecipe, evaluated, baseStats),
+              modes.stream().map(mode -> weaponMode(evaluated, mode)).toList());
+    };
+  }
+
+  /**
+   * Lists every stat the recipe's branch affects or an unchosen branch could affect, in recipe
+   * order.
+   *
+   * @param recipe the evaluable recipe
+   * @param evaluated the formula's result
+   * @param baseStats the stored base values
+   * @return one entry per stat
+   */
+  @NotNull
+  private static List<RecipeQualityResponse.Stat> stats(
+      @NotNull QualityRecipe recipe,
+      @NotNull QualityEvaluation.Evaluated evaluated,
+      @NotNull List<BlueprintStatBaseDto> baseStats) {
+    Map<String, Double> bases = new HashMap<>();
+    baseStats.forEach(stat -> bases.put(stat.propertyKey(), stat.baseValue()));
+    Set<String> targets = new LinkedHashSet<>();
+    recipe.contributions().stream().map(QualityContribution::target).forEach(targets::add);
+    targets.addAll(recipe.unresolvedTargets());
+    List<RecipeQualityResponse.Stat> stats = new ArrayList<>(targets.size());
+    for (String target : targets) {
+      QualityAdjustment adjustment =
+          Objects.requireNonNull(evaluated.adjustments().get(target), target);
+      Double base = bases.get(target);
+      Double change = change(adjustment);
+      if (base == null) {
+        stats.add(new RecipeQualityResponse.Stat(target, stateOf(adjustment), change, null, null));
+      } else {
+        TargetValue value = evaluated.valueOf(target, base);
+        stats.add(
+            new RecipeQualityResponse.Stat(
+                target,
+                value.state(),
+                value.state() == QualityState.ADJUSTED ? change : null,
+                base,
+                value.value()));
+      }
+    }
+    return stats;
+  }
+
+  /**
+   * Computes one fire mode's inputs and nominal values at the qualities.
+   *
+   * @param evaluated the formula's result
+   * @param mode the stored fire mode
+   * @return the mode's values
+   */
+  @NotNull
+  private static RecipeQualityResponse.WeaponMode weaponMode(
+      @NotNull QualityEvaluation.Evaluated evaluated, @NotNull BlueprintWeaponModeDto mode) {
+    Double damageBase =
+        mode.damagePerPellet() != null ? mode.damagePerPellet() : mode.damagePerSecond();
+    TargetValue damage = evaluated.valueOf(WEAPON_DAMAGE_KEY, damageBase);
+    TargetValue fireRate = evaluated.valueOf(WEAPON_FIRE_RATE_KEY, mode.fireRate());
+    Double damagePerPellet = mode.damagePerPellet() == null ? null : damage.value();
+    NominalProjectile.Values projection =
+        BlueprintWeaponModeDto.projection(
+            mode.modeKind(), mode.pellets(), damagePerPellet, fireRate.value());
+    return new RecipeQualityResponse.WeaponMode(
+        mode.modeIndex(),
+        damage.state(),
+        damagePerPellet,
+        mode.damagePerPellet() == null ? damage.value() : null,
+        fireRate.state(),
+        fireRate.value(),
+        projection == null ? null : NominalProjectile.total(projection.alpha()),
+        projection == null ? null : NominalProjectile.total(projection.nominalDps()));
+  }
+
+  /**
+   * Returns an adjustment's own outcome, for a stat without a stored base value.
+   *
+   * @param adjustment the adjustment
+   * @return {@code ADJUSTED} for a factor or summand, the reason otherwise
+   */
+  @NotNull
+  private static QualityState stateOf(@NotNull QualityAdjustment adjustment) {
+    return switch (adjustment) {
+      case QualityAdjustment.Factor _, QualityAdjustment.Summand _ -> QualityState.ADJUSTED;
+      case QualityAdjustment.Unavailable unavailable -> unavailable.state();
+    };
+  }
+
+  /**
+   * Returns an adjustment's combined change.
+   *
+   * @param adjustment the adjustment
+   * @return the factor or summand, {@code null} when unavailable
+   */
+  @Nullable
+  private static Double change(@NotNull QualityAdjustment adjustment) {
+    return switch (adjustment) {
+      case QualityAdjustment.Factor factor -> factor.factor();
+      case QualityAdjustment.Summand summand -> summand.sum();
+      case QualityAdjustment.Unavailable _ -> null;
+    };
+  }
+}

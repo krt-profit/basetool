@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintCrea
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ResolvedProduct;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.quality.QualityFormula;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
@@ -310,6 +311,27 @@ public class PersonalBlueprintService {
                 List.of(),
                 null,
                 null));
+  }
+
+  /**
+   * Computes the values of one of the caller's owned blueprints at a branch and qualities via
+   * {@link BlueprintProductService#resolveRecipeQuality} (REQ-INV-074); no values when the product
+   * is no longer listed.
+   *
+   * @param ownerUserId {@code app_user.id} of the caller
+   * @param id owned-blueprint entry id
+   * @param request the branch and qualities
+   * @return the values (never {@code null}; no stats or modes when the product is unresolved)
+   * @throws NotFoundException when the entry is missing or owned by someone else
+   */
+  @NotNull
+  public RecipeQualityResponse recipeQualityForOwn(
+      @NotNull UUID ownerUserId, @NotNull UUID id, @NotNull RecipeQualityRequest request) {
+    PersonalBlueprint entity = loadOwn(ownerUserId, id);
+    return blueprintProductService
+        .resolveRecipeQuality(entity.getProductKey(), request)
+        .orElseGet(() ->
+            new RecipeQualityResponse(QualityFormula.FORMULA_VERSION, null, List.of(), List.of()));
   }
 
   /**

@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintCostRoot;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintModifierValueKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MetricState;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.NominalProjectile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;

@@ -72078,6 +72078,132 @@
         "x-domain" : "blueprint"
       }
     },
+    "/api/v1/personal-blueprints/{id}/recipe/quality" : {
+      "post" : {
+        "operationId" : "recipeQuality",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RecipeQualityRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RecipeQualityResponse"
+                }
+              }
+            },
+            "description" : "Values or the rejection of the qualities."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Compute an owned blueprint's values at chosen crafting qualities (formula v1).",
+        "tags" : [ "blueprint" ],
+        "x-domain" : "blueprint"
+      }
+    },
     "/api/v1/personal-inventory" : {
       "get" : {
         "operationId" : "list_4",
@@ -114393,6 +114519,66 @@
         },
         "required" : [ "locationId", "receivedAmount", "version" ]
       },
+      "RecipeQualityEntry" : {
+        "type" : "object",
+        "properties" : {
+          "position" : {
+            "$ref" : "#/components/schemas/BlueprintRecipePositionDto"
+          },
+          "quality" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        },
+        "required" : [ "position" ]
+      },
+      "RecipeQualityRequest" : {
+        "type" : "object",
+        "properties" : {
+          "chosenGroups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BlueprintRecipePositionDto"
+            },
+            "maxItems" : 64,
+            "minItems" : 0
+          },
+          "qualities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RecipeQualityEntry"
+            },
+            "maxItems" : 64,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "chosenGroups", "qualities" ]
+      },
+      "RecipeQualityResponse" : {
+        "type" : "object",
+        "properties" : {
+          "formulaVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "rejection" : {
+            "type" : "string",
+            "enum" : [ "INVALID_QUALITY", "DUPLICATE_SLOT", "UNKNOWN_SLOT" ]
+          },
+          "stats" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Stat"
+            }
+          },
+          "weaponModes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/WeaponMode"
+            }
+          }
+        }
+      },
       "RecordDeliveryRequest" : {
         "type" : "object",
         "properties" : {
@@ -117111,6 +117297,30 @@
         },
         "required" : [ "version" ]
       },
+      "Stat" : {
+        "type" : "object",
+        "properties" : {
+          "base" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "change" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "propertyKey" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "ADJUSTED", "UNCHANGED", "UNSUPPORTED_RANGE", "UNSUPPORTED_NUMERIC", "UNSUPPORTED_OVERLAP", "SELECTION_REQUIRED", "MISSING_INPUT", "INVALID_TARGET_VALUE" ]
+          },
+          "value" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
       "StockLevelCreateRequest" : {
         "type" : "object",
         "properties" : {
@@ -118884,6 +119094,43 @@
           }
         },
         "required" : [ "version" ]
+      },
+      "WeaponMode" : {
+        "type" : "object",
+        "properties" : {
+          "alpha" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "damagePerPellet" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "damagePerSecond" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "damageState" : {
+            "type" : "string",
+            "enum" : [ "ADJUSTED", "UNCHANGED", "UNSUPPORTED_RANGE", "UNSUPPORTED_NUMERIC", "UNSUPPORTED_OVERLAP", "SELECTION_REQUIRED", "MISSING_INPUT", "INVALID_TARGET_VALUE" ]
+          },
+          "fireRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "fireRateState" : {
+            "type" : "string",
+            "enum" : [ "ADJUSTED", "UNCHANGED", "UNSUPPORTED_RANGE", "UNSUPPORTED_NUMERIC", "UNSUPPORTED_OVERLAP", "SELECTION_REQUIRED", "MISSING_INPUT", "INVALID_TARGET_VALUE" ]
+          },
+          "modeIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "nominalDps" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
       },
       "WipeException" : {
         "type" : "object",
