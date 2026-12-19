@@ -96,6 +96,16 @@ public interface StockReads {
   List<UUID> donationEarmarkedRowIds(@NotNull UUID donationId);
 
   /**
+   * Reads the donations whose earmarks lie on the given rows now, wherever each was pledged from: a
+   * merge carries a donation's slice to the row it keeps.
+   *
+   * @param rowIds the rows; an empty selection returns no donations
+   * @return immutable distinct donation ids in ascending order
+   */
+  @NotNull
+  List<UUID> donationsEarmarkedOn(@NotNull Collection<UUID> rowIds);
+
+  /**
    * Reads immutable physical snapshots of all declared holder lots without stock locks.
    *
    * @param holder the holder of every lot

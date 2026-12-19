@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockRow;
 import de.greluc.krt.profit.basetool.backend.inventory.api.StockViewerAccess;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.kernel.UuidArrayLiteral;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -125,6 +126,13 @@ public class InventoryStockReads
   @Override
   public @NotNull List<UUID> donationEarmarkedRowIds(@NotNull UUID donationId) {
     return List.copyOf(inventoryRepository.findDonationAllocationRowIds(donationId));
+  }
+
+  @Override
+  public @NotNull List<UUID> donationsEarmarkedOn(@NotNull Collection<UUID> rowIds) {
+    return rowIds.isEmpty()
+        ? List.of()
+        : List.copyOf(inventoryRepository.findDonationIdsOnRowArray(UuidArrayLiteral.of(rowIds)));
   }
 
   @Override

@@ -30,6 +30,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
+import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -65,6 +66,7 @@ class SupplyPatchWipeServiceTest {
   private static final UUID PATCH_CHANGE = UUID.randomUUID();
 
   @Mock private SupplyDonationRepository donationRepository;
+  @Mock private StockReads stockReads;
   @Mock private AuditRecorder auditRecorder;
   @Mock private AuthHelperService authHelperService;
   @Mock private ApplicationEventPublisher eventPublisher;
@@ -79,6 +81,7 @@ class SupplyPatchWipeServiceTest {
     service =
         new SupplyPatchWipeService(
             donationRepository,
+            stockReads,
             auditRecorder,
             authHelperService,
             eventPublisher,
@@ -139,11 +142,12 @@ class SupplyPatchWipeServiceTest {
   @Test
   void withoutPledgesOnlyTheSummaryIsRecorded() {
     UUID row = UUID.randomUUID();
-    when(donationRepository.lockPledgedOnRows(List.of(row))).thenReturn(List.of());
-    when(donationRepository.findAllById(List.of())).thenReturn(List.of());
+    when(stockReads.donationsEarmarkedOn(List.of(row))).thenReturn(List.of());
     when(authHelperService.currentUserId()).thenReturn(Optional.empty());
 
     assertThat(service.withdraw(List.of(row), PATCH_CHANGE, "4.4")).isZero();
+    assertThat(service.countWithdrawable(List.of(row))).isZero();
+    verifyNoInteractions(donationRepository);
 
     verify(auditRecorder)
         .record(
@@ -157,9 +161,9 @@ class SupplyPatchWipeServiceTest {
   }
 
   /**
-   * Stubs one pledge on a row, received by a unit, as the locking read finds it.
+   * Stubs one pledge whose earmark lies on a row, received by a unit, as the locking read finds it.
    *
-   * @param row the pledged stock row
+   * @param row the stock row carrying the pledge's earmark
    * @param unit the receiving org unit
    * @return the pledge
    */
@@ -168,7 +172,9 @@ class SupplyPatchWipeServiceTest {
     pledge.setId(UUID.randomUUID());
     pledge.setReceivingOrgUnitId(unit);
     pledge.setStatus(DonationStatus.PLEDGED);
-    when(donationRepository.lockPledgedOnRows(List.of(row))).thenReturn(List.of(pledge.getId()));
+    when(stockReads.donationsEarmarkedOn(List.of(row))).thenReturn(List.of(pledge.getId()));
+    when(donationRepository.lockPledgedAmong(List.of(pledge.getId())))
+        .thenReturn(List.of(pledge.getId()));
     when(donationRepository.findAllById(List.of(pledge.getId()))).thenReturn(List.of(pledge));
     when(authHelperService.currentUserId()).thenReturn(Optional.empty());
     return pledge;

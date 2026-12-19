@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.supply.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.SupplyAuditEventType;
+import de.greluc.krt.profit.basetool.backend.inventory.api.StockReads;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
@@ -59,6 +60,7 @@ public class SupplyPatchWipeService implements SupplyPatchWipe {
   private static final List<String> NEED_SECTIONS = List.of("needs", "mine", "stats");
 
   private final SupplyDonationRepository donationRepository;
+  private final StockReads stockReads;
   private final AuditRecorder auditRecorder;
   private final AuthHelperService authHelperService;
   private final ApplicationEventPublisher eventPublisher;
@@ -68,7 +70,8 @@ public class SupplyPatchWipeService implements SupplyPatchWipe {
   @Override
   @Transactional(readOnly = true)
   public long countWithdrawable(@NotNull Collection<UUID> inventoryItemIds) {
-    return donationRepository.countPledgedOnRows(inventoryItemIds);
+    List<UUID> earmarked = stockReads.donationsEarmarkedOn(inventoryItemIds);
+    return earmarked.isEmpty() ? 0 : donationRepository.countPledgedAmong(earmarked);
   }
 
   @Override
@@ -77,8 +80,11 @@ public class SupplyPatchWipeService implements SupplyPatchWipe {
       @NotNull Collection<UUID> inventoryItemIds,
       @NotNull UUID patchChangeId,
       @NotNull String patchLabel) {
+    List<UUID> earmarked = stockReads.donationsEarmarkedOn(inventoryItemIds);
     List<SupplyDonation> pledges =
-        donationRepository.findAllById(donationRepository.lockPledgedOnRows(inventoryItemIds));
+        earmarked.isEmpty()
+            ? List.of()
+            : donationRepository.findAllById(donationRepository.lockPledgedAmong(earmarked));
     UUID actor = authHelperService.currentUserId().orElse(null);
     Set<UUID> units = new LinkedHashSet<>();
     for (SupplyDonation pledge : pledges) {
