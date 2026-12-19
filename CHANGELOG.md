@@ -2,6 +2,64 @@
 
 ## [Unreleased]
 
+## [v1.30.3](https://github.com/krt-profit/basetool/releases/tag/v1.30.3) - 2026-12-19
+
+### Changed
+
+- **Datenbank.** `db-backend` hat eine viermal so große Sperrtabelle (`max_locks_per_transaction`
+  256 statt 64), damit „Globales Lager leeren“ auch bei einem sehr großen Lager nicht mit „out of
+  shared memory“ abbricht. Der neue Alarm
+  `PostgresLockTableFilling` warnt, wenn die Tabelle dauerhaft über die Hälfte gefüllt ist; das
+  PostgreSQL-Dashboard zeigt die Auslastung.
+
+- **Patchwechsel: Warnung bei rückdatierter Live-Zeit.** Die Vorschau zählt Lager-Posten, die vor
+  der Live-Zeit angelegt und danach noch geändert wurden, und warnt neben dem Feld, denn der Wipe
+  entfernt sie trotzdem. Das Feld startet leer; leer gilt der Zeitpunkt des Auslösens.
+
+- **Aussehen.** Das Basetool folgt dem Design 3.0 der Website: Überschriften sind grau statt
+  orange und nicht mehr in Großbuchstaben, Hinweise haben einen farbigen Streifen links,
+  Statusfarben und Eingabefelder entsprechen der Website, und Links im Fließtext sind grau und
+  unterstrichen. Die Anmeldeseite sieht genauso aus.
+
+### Fixed
+
+- **Patchwechsel und Leihschiffe.** Löscht ein Patchwechsel im Spiel gekaufte Schiffe, enden deren
+  Leihschiffe jetzt sofort mit ihnen. Bisher blieben sie bis zur nächtlichen Reparatur im Hangar
+  und in Einsatz-Einheiten stehen und lösten danach den Alarm `LoanerDriftRepaired` aus.
+
+- **Patchwechsel und Spendenzusagen.** Der Lager-Wipe zieht jetzt jede Zusage zurück, deren
+  Reservierung auf einer gelöschten Zeile liegt, auch wenn eine Zusammenführung sie dorthin
+  verschoben hat. Solche Zusagen blieben bisher offen und hätten beim Empfang Bestand ohne Gegenstück
+  gebucht.
+
+- **Patchwechsel auslösen.** Auslösen und Vorschau warten jetzt bis zu 80 Sekunden auf das Backend
+  statt fünf. Ein großer Patchwechsel wird so nicht mehr als fehlgeschlagen gemeldet, obwohl er
+  durchgelaufen ist, und die Vorschau zeigt auch bei viel Bestand ihre Zahlen.
+
+- **Seiten ohne Glocke.** Fehlerseiten, Freigabe-Warteseite, Nutzungsbedingungen, Home-Location
+  beim Patchwechsel und Seiten für abgemeldete Besucher laden das Benachrichtigungs-Skript nicht
+  mehr und fragen nicht mehr vergeblich nach ungelesenen Benachrichtigungen. Echte Skriptfehler auf
+  diesen gesperrten Seiten erreichen jetzt das Fehler-Monitoring.
+
+- **Patchwechsel und gleichzeitige Auftragsänderungen.** Ein Patchwechsel hält jetzt alle
+  Auftrags- und Lagerbuchungen an, bis er fertig ist; sie laufen danach weiter. Ein Lager-Wipe
+  scheitert so nicht mehr an der Größe des Lagers, und Raffinerie-, Spenden-, Ankauf-, Lösch- und
+  Zusammenführungsaktionen können mit ihm keine Verklemmung mehr auslösen.
+
+- **Patchwechsel: Missionen mit zugewiesenem Lager.** Entfernt ein Lager-Wipe Posten, die einer
+  Mission zugewiesen waren, aktualisiert sich die Missionsseite jetzt sofort, und das Audit-Ereignis
+  des Lagers zählt die betroffenen Missionen.
+
+- **Patchwechsel mit Währungs-Wipe.** Eine wartende Auszahlung aus der Bank-Kontoposition eines
+  Auftrags wird jetzt immer storniert, auch wenn sie nach der Live-Zeit eingereicht wurde; Auftrag
+  und Bank behalten so denselben Betrag. Ein späterer Wipe bricht nicht mehr an einer
+  Gutschrift oder an alten Beträgen mit Nachkommastellen ab und zählt ein schon gestopptes Konto
+  nicht doppelt.
+
+- **Patchwechsel.** Hängt eine andere Transaktion, bricht das Auslösen nach 20 Sekunden Warten auf
+  eine Sperre ab und meldet einen Konflikt, statt nach dem Zeitlimit der Seite unbemerkt doch noch
+  zu buchen.
+
 ## [v1.30.2](https://github.com/krt-profit/basetool/releases/tag/v1.30.2) - 2026-12-18
 
 ### Fixed
