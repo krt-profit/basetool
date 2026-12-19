@@ -72,7 +72,9 @@ implementation, kept verbatim (`computeModifierValue`: ordered segments — inte
 `linear`, held constant for stepped forms — else linear interpolation across the effective
 band); the mock's `1 + (max−1)·q/1000` formula is explicitly NOT used. Slider state is
 view-only (no persistence). Blueprints without requirement groups fall back to the flat
-ingredient list with a dash. The note renders below the recipe only when present.
+ingredient list with a dash. The note renders below the recipe only when present. The recipe
+response carries each group's and modifier's `recipePosition` (REQ-P4K-027), the key its
+ingredient quality belongs to; a group the SC Wiki wrote has none.
 
 ### REQ-INV-010 — No regression of functions
 

@@ -29,4 +29,5 @@ public record BlueprintRequirementGroupDto(
     String groupKey,
     Integer requiredCount,
     List<BlueprintRequirementModifierDto> modifiers,
-    List<BlueprintRequirementIngredientDto> ingredients) {}
+    List<BlueprintRequirementIngredientDto> ingredients,
+    BlueprintRecipePositionDto recipePosition) {}
