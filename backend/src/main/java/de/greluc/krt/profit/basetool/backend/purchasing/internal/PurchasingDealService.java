@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.kernel.ScuAmounts;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionRepository;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.purchasing.api.DealStatus;
@@ -103,6 +104,7 @@ public class PurchasingDealService {
   private final AuthHelperService authHelperService;
   private final AuditRecorder auditRecorder;
   private final MeterRegistry meterRegistry;
+  private final ProfitHierarchyService profitHierarchy;
 
   /**
    * Pages over the deals the caller may read.
@@ -320,13 +322,16 @@ public class PurchasingDealService {
   }
 
   /**
-   * Loads a deal under its row lock.
+   * Loads a deal under its row lock, taking the Profit hierarchy's shared lock first: a delivery's
+   * stock booking needs it, and the patch change locks deals under its exclusive hold
+   * (REQ-PATCH-065).
    *
    * @param id the deal
    * @return the locked deal
    */
   @NotNull
   PurchasingDeal lock(@NotNull UUID id) {
+    profitHierarchy.lockForOrderWrite();
     return Entities.require(dealRepository.findByIdForUpdate(id), "Deal not found");
   }
 

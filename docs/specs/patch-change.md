@@ -400,9 +400,10 @@ clean-up of pool stock; the patch wipe is a separate path for everyone.
 ### REQ-PATCH-014 — The wipe is excepted from the invalid-responsibility gate
 
 The stock wipe is a game fact, not an order write (ADR-0382): an earmarked job order with invalid
-responsibility (REQ-ORDERS-055) does not refuse it. The wipe still takes every lock an ordinary
-stock write takes, the shared hierarchy lock first, then the material scopes, the lots and the rows,
-and the orders must exist. Every other stock write keeps the ordinary check.
+responsibility (REQ-ORDERS-055) does not refuse it. The wipe runs under the trigger's exclusive
+hierarchy lock (REQ-PATCH-065) and takes the material scopes and the rows an ordinary stock write
+takes; the lots need no lock of their own under that hold. The orders must exist. Every other stock
+write keeps the ordinary check.
 
 **Acceptance**
 
@@ -1469,3 +1470,37 @@ order cannot deadlock. A write that does not consult the phase takes no history 
 `HangarRelocationGuardTest` · **Code:** `HomeLocationPhases#openForWrite`,
 `PatchChangeRepository#tryLockHistoryShared`, `RelocationLocks#writeCutoff`,
 `PatchChangeMergeCutoff#cutoffForWrite`, `InventoryRelocationGuard`, `HangarRelocationGuard`
+
+### REQ-PATCH-065 — The trigger holds every order write off
+
+The trigger takes the Profit hierarchy's lock (REQ-ORDERS-055) exclusively right after the
+history's and holds it until it commits or rolls back. Every order write, every order-linked stock
+write and every organisational change takes that lock before its own rows, so none runs beside the
+trigger: it waits until the trigger ends and then runs on the changed state.
+
+Under that hold the stock wipe plans its lots without their advisory locks, because no other
+transaction can hold one; its lock count grows with its material scopes and rows, not with the
+Lager's lots, and the rows it planned stay as they were until it locks them.
+
+Every write that locks a row the trigger also locks takes the hierarchy lock before that row: the
+web and exchange refinery-order writes, the decisions on a supply pledge, a purchasing deal's lock,
+the job-order money notice guard, the account erasure and the account merge. The effects run in one
+fixed order: stock, ships, refinery orders, money, reputation, home-location phase.
+
+**Acceptance**
+
+- [x] The trigger takes the history, then the hierarchy exclusively, before any effect runs.
+- [x] The effects run stock, ships, refinery orders, currency, reputation, home location.
+- [x] A stock write under the exclusive hold takes no lot lock; any other takes one per lot.
+- [x] The refinery-order, exchange refinery-order, supply-pledge, purchasing-deal, money-notice,
+  erasure and merge paths take the hierarchy lock before their row locks.
+
+**Enforced by:** `PatchChangeTriggerLockOrderTest`, `PatchChangeTriggerIntegrationTest`,
+`InventoryStockCommandsTest`, `RefineryOrderServiceLifecycleTest`,
+`RefineryExchangeWritesLockOrderTest`, `SupplyDonationServiceTest`, `PurchasingDealServiceTest`,
+`JobOrderMoneyNoticeGuardTest`, `UserDeletionServiceTest`, `UserAccountMergeLockOrderTest` ·
+**Code:** `PatchChangeTrigger`, `PatchEffectOrder`, `ProfitHierarchyService#lockExclusively`,
+`ProfitHierarchyService#holdsExclusiveLock`, `OrderLinkedStockWriteObserver#holdsStockWritesOff`,
+`InventoryOrderWrites#lockStockLots`, `RefineryOrderService#lockRefineryOrder`,
+`RefineryExchangeWrites#lockOwn`, `SupplyDonationService`, `PurchasingDealService`,
+`JobOrderMoneyNoticeGuard`, `UserDeletionService#prepareErasure`, `UserAccountMergeService#merge`

@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Runs every {@link PatchEffect} bean and merges what they report (REQ-PATCH-005). The effects run
- * in bean order; none sees another's counts.
+ * in the order {@link PatchEffectOrder} fixes; none sees another's counts.
  */
 @Component
 @RequiredArgsConstructor

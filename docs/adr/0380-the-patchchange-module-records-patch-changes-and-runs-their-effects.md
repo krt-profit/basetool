@@ -1,6 +1,8 @@
 # ADR-0380 — The `patchchange` module records patch changes and runs their effects
 
-- **Status:** Accepted
+- **Status:** Accepted — the effects' run order and the trigger's hierarchy lock are **amended by
+  [ADR-0461](0461-the-patch-change-trigger-holds-the-profit-hierarchy-exclusively.md)** (a fixed
+  effect order under an exclusive Profit hierarchy lock)
 - **Date:** 2026-11-13
 - **Deciders:** @greluc
 - **Related:** [patch-change spec](../specs/patch-change.md) (REQ-PATCH-001…009) ·

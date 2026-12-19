@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.platform.api.OwnedRows;
 import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserReassignmentParticipant;
 import de.greluc.krt.profit.basetool.backend.platform.api.UserReassignmentParticipant;
@@ -63,6 +64,7 @@ public class UserAccountMergeService {
   private final AuditRecorder auditRecorder;
   private final EntityManager entityManager;
   private final List<UserReassignmentParticipant> participants;
+  private final ProfitHierarchyService profitHierarchy;
 
   /**
    * Returns the participants in the order they run, by position.
@@ -123,7 +125,8 @@ public class UserAccountMergeService {
    *
    * <p>The emptied source row is left in place; removing it is the separate user-deletion flow.
    * Every {@link PreparedUserReassignmentParticipant} takes its locks before the two account rows
-   * are locked, in the order its module's writers take them.
+   * are locked, in the order its module's writers take them, and after the Profit hierarchy's
+   * shared lock, so a patch change's exclusive hold is waited for at the start (REQ-PATCH-065).
    *
    * @param sourceUserId the account to empty, which the member can no longer reach
    * @param targetUserId the account to keep, which the member logs into now
@@ -139,6 +142,7 @@ public class UserAccountMergeService {
     if (sourceUserId.equals(targetUserId)) {
       throw new BusinessConflictException("An account cannot be merged into itself");
     }
+    profitHierarchy.lockForOrderWrite();
     List<UserReassignmentParticipant> ordered = inRunOrder();
     for (UserReassignmentParticipant participant : ordered) {
       if (participant instanceof PreparedUserReassignmentParticipant prepared) {

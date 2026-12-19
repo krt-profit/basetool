@@ -530,6 +530,27 @@ groups:
           summary: "PostgreSQL database above 80% of shared_buffers ({{ $labels.datname }})"
           description: "{{ $labels.datname }} on disk is {{ $value | humanizePercentage }} of shared_buffers — the fully-cached sizing of REQ-DATA-016 is running out. Find the growing tables, then decide between pruning data and raising shared_buffers together with the db-backend memory limit."
 
+      - alert: PostgresLockTableFilling
+        expr: >-
+          sum by (job, instance, database) (pg_locks_count{database="basetool-backend"})
+            / on (job, instance, database)
+              (
+                pg_settings_max_locks_per_transaction{database="basetool-backend"}
+                  * on (job, instance, database)
+                    (
+                      pg_settings_max_connections{database="basetool-backend"}
+                        + on (job, instance, database)
+                          pg_settings_max_prepared_transactions{database="basetool-backend"}
+                    )
+              )
+          > 0.5
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "PostgreSQL lock table above 50% ({{ $labels.database }})"
+          description: "Transactions on {{ $labels.database }} have held {{ $value | humanizePercentage }} of the shared lock table (max_locks_per_transaction × the connection slots, REQ-DATA-016) for 5 minutes. A transaction that needs one more lock while the table is full fails with \"out of shared memory\"; large stock actions such as \"Globales Lager leeren\" take one advisory lock per stock lot. Find the holder with `SELECT pid, count(*) FROM pg_locks GROUP BY pid ORDER BY 2 DESC`, then read that pid in pg_stat_activity."
+
       - alert: EdgeForceSslRedirectBroken
         expr: >-
           probe_success{job="blackbox-force-ssl"} == 0
