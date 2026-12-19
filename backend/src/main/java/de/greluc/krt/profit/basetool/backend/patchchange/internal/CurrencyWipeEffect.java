@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.bank.api.BankCurrencyWipe;
 import de.greluc.krt.profit.basetool.backend.joborder.api.JobOrderCurrencyWipe;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -34,6 +35,7 @@ import org.springframework.stereotype.Component;
  * measured.
  */
 @Component
+@Order(PatchEffectOrder.CURRENCY)
 @RequiredArgsConstructor
 class CurrencyWipeEffect implements PatchEffect {
 

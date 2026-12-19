@@ -65,8 +65,7 @@ class InventoryStockCommandsTest {
   void wireOrderWriteFixture() {
     commands =
         new InventoryStockCommands(
-            new InventoryOrderWrites(
-                inventoryRepository, org.mockito.Mockito.mock(OrderLinkedStockWriteObserver.class)),
+            new InventoryOrderWrites(inventoryRepository, orderWriteObserver),
             inventoryRepository,
             userRepository,
             checkoutService,
@@ -86,6 +85,7 @@ class InventoryStockCommandsTest {
   @Mock private AuditRecorder auditRecorder;
   @Mock private BookInPolicy bookInPolicy;
   @Mock private StockChangeObserver stockChangeObserver;
+  @Mock private OrderLinkedStockWriteObserver orderWriteObserver;
 
   private InventoryStockCommands commands;
 
@@ -127,6 +127,27 @@ class InventoryStockCommandsTest {
     order.verify(inventoryRepository).lockExchangeLot(-2114118908776333092L);
     order.verify(inventoryRepository).lockExchangeLot(5187390203041980872L);
     verify(inventoryRepository, times(2)).lockExchangeLot(anyLong());
+  }
+
+  @Test
+  void aTransactionThatHoldsEveryStockWriteOffPlansItsLotsWithoutTheirLocks() {
+    when(orderWriteObserver.holdsStockWritesOff()).thenReturn(true);
+    Material material = new Material();
+    material.setId(UUID.fromString("00000000-0000-0000-0000-000000000002"));
+    Location location = new Location();
+    location.setId(UUID.fromString("00000000-0000-0000-0000-000000000003"));
+    StockBookInScope scope =
+        new StockBookInScope(
+            MEMBER,
+            new StockLot(material, null, location, 600, false),
+            List.of(),
+            true,
+            null,
+            false);
+
+    commands.prepareWrites(List.of(), List.of(scope), List.of());
+
+    verify(inventoryRepository, never()).lockExchangeLot(anyLong());
   }
 
   @Test

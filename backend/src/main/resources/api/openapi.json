@@ -118903,6 +118903,10 @@
             "items" : {
               "$ref" : "#/components/schemas/PatchWipeGroupCount"
             }
+          },
+          "writtenAfterLiveTime" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },

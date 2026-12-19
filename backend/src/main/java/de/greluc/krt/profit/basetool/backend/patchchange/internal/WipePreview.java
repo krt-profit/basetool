@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Breaks a wipe preview down per group and per exception (REQ-PATCH-016), from the same survey the
- * effects count from.
+ * effects count from, with the selected rows written after the live time (REQ-PATCH-003).
  */
 @Component
 @RequiredArgsConstructor
@@ -74,6 +74,6 @@ class WipePreview {
                 Comparator.comparing(
                     count -> Objects.requireNonNullElse(count.exception().name(), "")))
             .toList();
-    return new WipePreviewDto(groups, exceptions);
+    return new WipePreviewDto(groups, exceptions, result.writtenAfterLiveTime());
   }
 }

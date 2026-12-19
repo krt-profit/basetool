@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.PatchChangeAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeWrites;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
 import java.time.Instant;
@@ -39,7 +40,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Previews and triggers a patch change (REQ-PATCH-005): the record and every enabled effect commit
  * in one transaction or not at all, and the exchange feed attributes every row the trigger writes
- * to the patch change (REQ-PATCH-007).
+ * to the patch change (REQ-PATCH-007). The transaction holds the history and then the Profit
+ * hierarchy exclusively, so no order write and no order-linked stock write runs beside it
+ * (REQ-PATCH-065).
  */
 @Service
 @RequiredArgsConstructor
@@ -55,6 +58,7 @@ public class PatchChangeTrigger {
   private final AuditRecorder auditRecorder;
   private final AuthHelperService authHelper;
   private final PlatformTransactionManager transactionManager;
+  private final ProfitHierarchyService profitHierarchy;
 
   /**
    * Counts what a patch change would touch now, only from what its live time selects.
@@ -113,6 +117,7 @@ public class PatchChangeTrigger {
   private @NotNull PatchChangeDto triggerWithinTransaction(
       @NotNull UUID id, @NotNull PatchLabel label, @NotNull TriggerPatchChangeRequest request) {
     repository.lockHistory();
+    profitHierarchy.lockExclusively();
     PatchChange previous = repository.findFirstByOrderByLiveAtDesc().orElse(null);
     Instant now = Instant.now();
     Instant liveAt = PatchChangeRules.requireLiveAt(request.liveAt(), now, previous);

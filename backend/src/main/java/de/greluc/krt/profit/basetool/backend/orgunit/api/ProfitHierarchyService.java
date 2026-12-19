@@ -121,7 +121,9 @@ public class ProfitHierarchyService {
   /**
    * Keeps eligibility stable until the caller's order transaction commits.
    *
-   * <p>Order writes share the lock; hierarchy changes take its exclusive counterpart first.
+   * <p>Order writes share the lock; hierarchy changes and patch changes take its exclusive
+   * counterpart first. A write that locks a row a patch change also locks takes this lock before
+   * that row (REQ-PATCH-065).
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void lockForOrderWrite() {
@@ -133,9 +135,12 @@ public class ProfitHierarchyService {
         new EligibilityCoordination(false, false, null));
   }
 
-  /** Keeps all affected eligibility stable while an organisational change is applied. */
+  /**
+   * Keeps all eligibility stable and holds every order write off until the caller's transaction
+   * ends, for an organisational change or a patch change.
+   */
   @Transactional(propagation = Propagation.MANDATORY)
-  public void lockForHierarchyChange() {
+  public void lockExclusively() {
     EligibilityCoordination current = coordination();
     if (current != null && current.exclusive) {
       return;
@@ -159,6 +164,18 @@ public class ProfitHierarchyService {
   public boolean holdsInitialExclusiveLock() {
     EligibilityCoordination current = coordination();
     return current != null && current.initiallyExclusive;
+  }
+
+  /**
+   * Reports whether this transaction holds the hierarchy lock exclusively, so that no order write
+   * and no order-linked stock write runs beside it.
+   *
+   * @return whether the exclusive lock is held
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public boolean holdsExclusiveLock() {
+    EligibilityCoordination current = coordination();
+    return current != null && current.exclusive;
   }
 
   private static @Nullable EligibilityCoordination coordination() {

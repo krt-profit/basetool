@@ -1,0 +1,58 @@
+rule_files:
+  - ../alerts/infrastructure.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - held locks at 60 % of the lock table for five minutes, the Keycloak database ignored
+    interval: 1m
+    input_series:
+      - series: 'pg_locks_count{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend",mode="exclusivelock"}'
+        values: "22740x15"
+      - series: 'pg_locks_count{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend",mode="accesssharelock"}'
+        values: "300x15"
+      - series: 'pg_settings_max_locks_per_transaction{database="basetool-backend",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "256x15"
+      - series: 'pg_settings_max_connections{database="basetool-backend",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "150x15"
+      - series: 'pg_settings_max_prepared_transactions{database="basetool-backend",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "0x15"
+      - series: 'pg_locks_count{database="keycloak",datname="keycloak",instance="postgres-exporter-keycloak:9187",job="postgres-keycloak",mode="exclusivelock"}'
+        values: "7000x15"
+      - series: 'pg_settings_max_locks_per_transaction{database="keycloak",instance="postgres-exporter-keycloak:9187",job="postgres-keycloak"}'
+        values: "64x15"
+      - series: 'pg_settings_max_connections{database="keycloak",instance="postgres-exporter-keycloak:9187",job="postgres-keycloak"}'
+        values: "120x15"
+      - series: 'pg_settings_max_prepared_transactions{database="keycloak",instance="postgres-exporter-keycloak:9187",job="postgres-keycloak"}'
+        values: "0x15"
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: PostgresLockTableFilling
+      - eval_time: 6m
+        alertname: PostgresLockTableFilling
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              database: basetool-backend
+              instance: postgres-exporter-backend:9187
+              job: postgres-backend
+            exp_annotations:
+              summary: "PostgreSQL lock table above 50% (basetool-backend)"
+              description: "Transactions on basetool-backend have held 60% of the shared lock table (max_locks_per_transaction × the connection slots, REQ-DATA-016) for 5 minutes. A transaction that needs one more lock while the table is full fails with \"out of shared memory\"; large stock actions such as \"Globales Lager leeren\" take one advisory lock per stock lot. Find the holder with `SELECT pid, count(*) FROM pg_locks GROUP BY pid ORDER BY 2 DESC`, then read that pid in pg_stat_activity."
+
+  - name: silent - a two-minute burst above half the table, then the usual few hundred locks
+    interval: 1m
+    input_series:
+      - series: 'pg_locks_count{database="basetool-backend",datname="basetool",instance="postgres-exporter-backend:9187",job="postgres-backend",mode="exclusivelock"}'
+        values: "30000 30000 200x13"
+      - series: 'pg_settings_max_locks_per_transaction{database="basetool-backend",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "256x15"
+      - series: 'pg_settings_max_connections{database="basetool-backend",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "150x15"
+      - series: 'pg_settings_max_prepared_transactions{database="basetool-backend",instance="postgres-exporter-backend:9187",job="postgres-backend"}'
+        values: "0x15"
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: PostgresLockTableFilling
+      - eval_time: 10m
+        alertname: PostgresLockTableFilling

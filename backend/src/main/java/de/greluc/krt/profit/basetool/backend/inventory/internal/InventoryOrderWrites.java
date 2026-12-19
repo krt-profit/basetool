@@ -558,7 +558,9 @@ public class InventoryOrderWrites {
   }
 
   /**
-   * Takes all physical lot locks after material planning and forbids later unplanned lots.
+   * Takes all physical lot locks after material planning and forbids later unplanned lots. While
+   * the transaction holds every stock write off (REQ-PATCH-065), it plans the lots without their
+   * advisory locks: no other transaction can hold one.
    *
    * @param lotKeys every physical lot key of the completed plan
    */
@@ -570,8 +572,9 @@ public class InventoryOrderWrites {
     }
     assertMaterialScopes(List.of());
     plan.stockPhase = true;
+    boolean lockEach = !observer.holdsStockWritesOff();
     for (long key : new TreeSet<>(lotKeys)) {
-      if (plan.lots.add(key)) {
+      if (plan.lots.add(key) && lockEach) {
         rows.lockExchangeLot(key);
       }
     }

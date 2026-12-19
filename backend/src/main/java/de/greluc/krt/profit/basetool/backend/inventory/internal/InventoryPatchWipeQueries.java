@@ -71,4 +71,15 @@ interface InventoryPatchWipeQueries extends Repository<InventoryItem, UUID> {
    */
   @Query("SELECT DISTINCT i.user.id FROM InventoryItem i WHERE i.id IN :ids")
   List<UUID> findHolderIds(@Param("ids") Collection<UUID> ids);
+
+  /**
+   * Lists the given rows whose last write lies after the cutoff.
+   *
+   * @param ids the rows, at most one query's worth
+   * @param cutoff the patch's live time
+   * @return the rows written after it
+   */
+  @Query("SELECT i.id FROM InventoryItem i WHERE i.id IN :ids AND i.updatedAt > :cutoff")
+  List<UUID> findIdsWrittenAfter(
+      @Param("ids") Collection<UUID> ids, @Param("cutoff") Instant cutoff);
 }
