@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeWrites;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
@@ -47,6 +48,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @RequiredArgsConstructor
 public class PatchChangeTrigger {
+
+  /**
+   * How long each lock the trigger takes may wait. A trigger behind a stalled transaction is
+   * refused with {@code PESSIMISTIC_LOCK} and records nothing while the web still waits for it
+   * (REQ-PATCH-005), instead of committing after the admin was shown a failure.
+   */
+  static final Duration LOCK_WAIT_BOUND = Duration.ofSeconds(20);
+
+  /** {@link #LOCK_WAIT_BOUND} as a {@code lock_timeout} setting. */
+  private static final String LOCK_WAIT_SETTING = LOCK_WAIT_BOUND.toMillis() + "ms";
 
   private final PatchChangeRepository repository;
   private final PatchChangeEffects effects;
@@ -106,8 +117,8 @@ public class PatchChangeTrigger {
   }
 
   /**
-   * Checks the order rules under the history lock, then records the patch change and runs its
-   * effects.
+   * Bounds the transaction's lock waits, checks the order rules under the history lock, then
+   * records the patch change and runs its effects.
    *
    * @param id the id assigned before the transaction began
    * @param label the validated label
@@ -116,6 +127,7 @@ public class PatchChangeTrigger {
    */
   private @NotNull PatchChangeDto triggerWithinTransaction(
       @NotNull UUID id, @NotNull PatchLabel label, @NotNull TriggerPatchChangeRequest request) {
+    repository.boundLockWaits(LOCK_WAIT_SETTING);
     repository.lockHistory();
     profitHierarchy.lockExclusively();
     PatchChange previous = repository.findFirstByOrderByLiveAtDesc().orElse(null);

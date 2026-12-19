@@ -60,6 +60,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -104,6 +105,7 @@ class HomeLocationRelocationIntegrationTest {
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private RelocationLocks locks;
+  @Autowired private PatchChangeRepository patchChanges;
   @Autowired private MemberHomeLocationService preferences;
   @Autowired private PlatformTransactionManager transactionManager;
 
@@ -420,6 +422,21 @@ class HomeLocationRelocationIntegrationTest {
     assertThatThrownBy(() -> note(locked, logistician, true))
         .isInstanceOf(RelocationPendingException.class);
     note(later, logistician, true);
+  }
+
+  @Test
+  void aBoundedLockWaitBehindAHeldHistoryEndsAsAPessimisticLockConflict()
+      throws InterruptedException {
+    TransactionTemplate waiting = new TransactionTemplate(transactionManager);
+
+    try (HeldHistory _ = HeldHistory.hold(transactionManager, jdbc)) {
+      assertThatThrownBy(() ->
+              waiting.executeWithoutResult(_ -> {
+                patchChanges.boundLockWaits("200ms");
+                patchChanges.lockHistory();
+              }))
+          .isInstanceOf(PessimisticLockingFailureException.class);
+    }
   }
 
   @Test

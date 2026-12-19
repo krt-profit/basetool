@@ -53,6 +53,17 @@ public interface PatchChangeRepository extends JpaRepository<PatchChange, UUID> 
   int lockHistory();
 
   /**
+   * Bounds every lock wait for the rest of the transaction ({@code set_config} with {@code
+   * is_local}); a wait past the bound fails its statement with SQLSTATE {@code 55P03}, which
+   * arrives as a {@code PessimisticLockingFailureException}.
+   *
+   * @param timeout the bound as a {@code lock_timeout} setting, such as {@code 20000ms}
+   * @return the setting as PostgreSQL stored it
+   */
+  @Query(value = "SELECT set_config('lock_timeout', :timeout, true)", nativeQuery = true)
+  String boundLockWaits(@Param("timeout") String timeout);
+
+  /**
    * Takes the history's lock in shared mode, so relocations run side by side but never beside a
    * trigger or a phase end, which take it exclusively (REQ-PATCH-026).
    *
