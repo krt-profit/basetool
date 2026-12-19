@@ -363,6 +363,7 @@ const PROPOSAL = {
     nameDe: 'Rastplatz',
     type: 'Outpost',
     starSystem: 'stanton',
+    hiddenInStarmap: false,
     storage: { slots: 1, visibleToPlayer: true, lawful: true, impoundLocation: false },
     sharedBy: [
         { id: 'o-8', className: 'apron', name: 'Apron', nameDe: 'Vorfeld' },
@@ -380,8 +381,19 @@ await test('a proposal row names its object, its registration, the objects shari
     assert.match(row, /data-proposal-create>storageCreate</);
     assert.match(row, /btn-quiet-danger btn-xs" data-proposal-dismiss>proposalDismiss</);
 
+    assert.doesNotMatch(row, /proposalHiddenInStarmap/, 'a visible object carries no hidden chip');
+
     const alone = rendered(page.fn('proposalRow')({ ...PROPOSAL, sharedBy: [] }));
     assert.doesNotMatch(alone, /proposalSharedBy/, 'a proposal nobody shares names no sharer');
+});
+
+await test('a proposal on an object the game hides in the starmap says so', async () => {
+    const { page } = proposalPage();
+    const row = rendered(page.fn('proposalRow')({ ...PROPOSAL, hiddenInStarmap: true }));
+    assert.match(
+        row,
+        /chip chip--muted" data-testid="starmap-proposal-hidden">proposalHiddenInStarmap</,
+    );
 });
 
 await test('the proposal list renders its page and shows the empty state only without proposals', async () => {

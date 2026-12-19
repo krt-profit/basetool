@@ -72,10 +72,19 @@ public class StarmapVisibility {
         case HIDDEN -> false;
       };
     }
+    return Boolean.FALSE.equals(object.getHideInStarmap()) && isPlaced(object, liveSystems);
+  }
+
+  /**
+   * Whether the object has a position in a live star system, whatever its {@code hideInStarmap}
+   * flag, retirement or override say.
+   *
+   * @param object the object
+   * @param liveSystems the normalised names of the live-available UEX star systems
+   * @return {@code true} when the object is placed in a live star system
+   */
+  public static boolean isPlaced(@NotNull StarmapObject object, @NotNull Set<String> liveSystems) {
     String system = StarmapNames.normalise(object.getStarSystem());
-    return Boolean.FALSE.equals(object.getHideInStarmap())
-        && object.hasPosition()
-        && system != null
-        && liveSystems.contains(system);
+    return object.hasPosition() && system != null && liveSystems.contains(system);
   }
 }
