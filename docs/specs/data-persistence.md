@@ -1632,7 +1632,7 @@ request and no sync writes it.
   never seeds a second row of that name, which `ship_type.name`'s unique key would refuse. When the
   holding row's game UUID or P4K GUID belongs to a vehicle of the same census, the variant counts
   as covered and leaves the census complete, so the REQ-DATA-014 sweep still runs; a holder without
-  a game UUID or with one the census lacks keeps the run incomplete, with two exceptions:
+  a game UUID or with one the census lacks keeps the run incomplete, with these exceptions:
   - **A game UUID change follows the P4K GUID.** A ship type found through its `p4k_uuid` whose
     `external_uuid` the census no longer carries moves to the Wiki vehicle's UUID, reported as
     `VEHICLE_RELINKED`. A game UUID the census still carries is never moved; that stays a conflict.
@@ -1653,6 +1653,12 @@ request and no sync writes it.
     whose game UUID a ship type merged away held (REQ-DATA-042), such as a vanished edition the Wiki
     still lists, seeds no row: it is reported as `SOURCE_IDENTITY_CONFLICT` and keeps the census
     complete.
+  - **An edition whose aliased class name leads to its base's row belongs to that base.** A Wiki
+    vehicle that finds a ship type with another game UUID only through the UEX alias of its class
+    name (`KRIG_S65_Stingray_BALLISTIC`), where a vehicle of the same census links that row and the
+    vehicle's class name extends the row's by an underscore suffix (`KRIG_S65_Stingray`), seeds
+    nothing: it is reported as `SOURCE_IDENTITY_CONFLICT` and keeps the census complete. Any other
+    alias hit on a row with another game UUID stays a blocking conflict.
 - **The P4K import** resolves by `external_uuid`, then the class name, and when no row carries the
   class name, the ship type that holds the aliased UEX vehicle id, then the name.
 - A row matched through the alias keeps its own `name`; each source writes only its own columns, as
@@ -1686,6 +1692,9 @@ request and no sync writes it.
 - [x] A Wiki vehicle whose ship type was merged away seeds no row and keeps the census complete; an
   edition merged into a survivor without a Wiki identity leaves its Wiki UUID behind unless that
   UUID is the survivor's P4K GUID (`ScWikiVehicleSyncServiceTest`, `ShipTypeMergeServiceTest`).
+- [x] An edition whose aliased class name finds the row its base of the same census links counts as
+  covered in either census order and the sweep runs; an alias hit on a covered row of an unrelated
+  class still blocks it (`ScWikiVehicleSyncServiceTest`).
 - [x] The V310 merge moves every reference onto the survivor, carries the UEX columns over, bumps
   the versions and deletes the UEX half; a half that is not `UEX_ONLY`, or an ambiguous class name,
   merges nothing.
