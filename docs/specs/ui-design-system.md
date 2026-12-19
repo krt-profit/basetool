@@ -26,6 +26,8 @@
 > Design 3.0: REQ-UI-004, REQ-UI-006, REQ-UI-007) ·
 > [0378](../adr/0378-navigation-and-list-surfaces-have-distinct-edges.md) (navigation, list and dialog
 > composition, REQ-UI-007, REQ-UI-013, REQ-UI-028) ·
+> [0463](../adr/0463-a-list-of-named-groups-with-their-own-fields-renders-as-group-bands.md) (group
+> bands, REQ-UI-027) ·
 > **Visual source of truth:** the design
 > skill [`.claude/skills/das-kartell-design/README.md`](../../.claude/skills/das-kartell-design/README.md)
 > (+ [`colors_and_type.css`](../../.claude/skills/das-kartell-design/colors_and_type.css)),
@@ -2241,7 +2243,11 @@ krt-profit/design-system#6), and every work page follows one of three patterns.
    its end, never beside the title, which wraps only between words. A table whose rows carry
    different numbers of icon actions takes `.data-table--wrap-actions`: on the tablet class
    (769–1024 px) the actions wrap at two 44 px targets per line, so one row with three does not
-   widen every row's action column past the box.
+   widen every row's action column past the box. **A list of named groups, each with a small set of
+   its own fields or values, is not a table** but `.card.card--flush > .group-bands`: one
+   `.group-band` tile per group with the name and an optional progress chip in its head and its
+   fields (`.band-block`) or value lines (`.band-line`) side by side in its body; a value on a
+   fixed ladder carries a `.step-meter` (ADR-0463).
 7. **Filters** sit in a `.toolbar` (DS-5): the search always visible, a `.krt-segmented` control for two
    to four exclusive options (DS-6, REQ-UI-028), further filters behind „Filter" with a square `.filter-count`, active
    filters as `.filter-chips` with „Alle zurücksetzen". Filters apply live through `krtFetch`, never

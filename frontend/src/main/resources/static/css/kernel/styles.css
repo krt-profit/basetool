@@ -1125,6 +1125,22 @@
         background-color: var(--color-primary);
     }
 
+    .step-meter {
+        display: flex;
+        gap: 2px;
+        width: 100%;
+        height: 3px;
+    }
+
+    .step-meter__step {
+        flex: 1 1 0;
+        background-color: var(--color-gray-3);
+    }
+
+    .step-meter__step.is-reached {
+        background-color: var(--color-primary);
+    }
+
     .tree-amount {
         color: var(--color-text-strong);
         font-variant-numeric: tabular-nums;
@@ -1994,6 +2010,16 @@
     input::placeholder {
         color: var(--color-gray-2-text);
         font-style: italic;
+    }
+
+    select.select--placeholder:has(> option[value='']:checked) {
+        color: var(--color-gray-2-text);
+        font-style: italic;
+    }
+
+    select.select--placeholder option {
+        color: var(--color-gray-1);
+        font-style: normal;
     }
 
     input[type='checkbox'],
@@ -8091,6 +8117,127 @@
     @media (width <= 768px) {
         .list-panel > form > .toolbar,
         .list-panel > .toolbar {
+            padding: var(--space-3);
+        }
+    }
+
+    .group-bands {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+        padding: var(--space-4);
+    }
+    .group-band {
+        display: grid;
+        grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+        gap: var(--space-3) var(--space-6);
+        padding: var(--space-3) var(--space-4);
+        background-color: var(--surface-card);
+        border: var(--border-hairline);
+        border-radius: var(--radius-tile);
+    }
+    .group-band__head {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--space-2);
+        min-width: 0;
+    }
+    .group-band__name {
+        margin: 0;
+        min-width: 0;
+        color: var(--color-text-strong);
+        font-size: var(--fs-body);
+        line-height: 1.3;
+    }
+    .group-band__head > .chip {
+        flex: none;
+        font-variant-numeric: tabular-nums;
+    }
+    .group-band__body {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(var(--band-min, 15rem), 100%), 1fr));
+        gap: var(--space-4);
+        min-width: 0;
+    }
+    .band-block {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+    }
+    .band-block__top,
+    .band-line__top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0 var(--space-2);
+    }
+    .band-block__label {
+        min-width: 0;
+        margin: 0;
+        color: var(--color-gray-2-text);
+        font-family: var(--font-body);
+        font-size: var(--fs-sm);
+        font-weight: var(--fw-bold);
+    }
+    .band-block__meta {
+        color: var(--color-gray-2-text);
+        font-size: var(--fs-xs);
+        font-variant-numeric: tabular-nums;
+    }
+    .band-block select {
+        width: 100%;
+    }
+    .band-lines {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+    .band-line {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: var(--space-2) 0;
+    }
+    .band-line:first-child {
+        padding-top: 0;
+    }
+    .band-line:last-child {
+        padding-bottom: 0;
+    }
+    .band-line + .band-line {
+        border-top: var(--border-hairline);
+    }
+    .band-line__value {
+        min-width: 0;
+        color: var(--color-text-strong);
+        font-weight: var(--fw-bold);
+    }
+    .band-line .chip-line + .chip-line {
+        margin-top: 0;
+    }
+    .band-line .chip-line[hidden] {
+        display: none;
+    }
+    @media (width <= 1024px) {
+        .group-band {
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .group-band__head {
+            flex-flow: row wrap;
+            align-items: center;
+            justify-content: space-between;
+        }
+    }
+    @media (width <= 768px) {
+        .group-bands {
+            padding: var(--space-3);
+        }
+        .group-band {
             padding: var(--space-3);
         }
     }

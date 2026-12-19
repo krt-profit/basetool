@@ -153,6 +153,7 @@ class AdminMemberReputationControllerMvcTest {
         .containsPattern("class=\"tab active\"[^>]*data-testid=\"member-tab-link-reputation\"")
         .contains("data-live-sync-topic=\"reputation:" + MEMBER + "\"")
         .contains("data-list-url=\"" + PAGE + "\"")
+        .contains("data-testid=\"reputation-band\"")
         .contains("data-scope-id=\"" + REPUTATION + "\"")
         .contains(">Applicant<")
         .doesNotContain("??");

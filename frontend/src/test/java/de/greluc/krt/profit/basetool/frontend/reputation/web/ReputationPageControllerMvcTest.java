@@ -60,10 +60,11 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * MVC test of „Mein Ruf" (REQ-REP-006): {@link ReputationPageController} renders one row per scope
- * with its standing picker and update time, filters by search and segment, swaps the list in place,
- * joins the member's live-sync room and renders a failed read as an error; {@link
- * ReputationRelayController} relays a set and a clear for the caller and the backend's refusals.
+ * MVC test of „Mein Ruf" (REQ-REP-006): {@link ReputationPageController} renders one band per
+ * faction with its progress and one field per scope with its standing picker, update time and step
+ * meter, filters by search and segment, swaps the list in place, joins the member's live-sync room
+ * and renders a failed read as an error; {@link ReputationRelayController} relays a set and a clear
+ * for the caller and the backend's refusals.
  */
 @SpringBootTest
 class ReputationPageControllerMvcTest {
@@ -135,7 +136,7 @@ class ReputationPageControllerMvcTest {
   }
 
   @Test
-  void everyScopeIsARowWithItsPickerTimeAndTheMembersRoom() throws Exception {
+  void everyFactionIsABandOfItsScopesWithPickerTimeMeterAndProgress() throws Exception {
     when(backendApiClient.get(OWN, MemberReputationResponse.class)).thenReturn(RESPONSE);
 
     String html = renderPage();
@@ -146,6 +147,22 @@ class ReputationPageControllerMvcTest {
         .contains("data-live-sync-topic=\"reputation:" + MEMBER + "\"")
         .contains("data-list-url=\"/reputation\"")
         .contains("data-list-count-for=\"reputation-results\"")
+        .containsOnlyOnce("data-testid=\"reputation-band\"")
+        .contains(
+            "<h2 class=\"group-band__name\" id=\"reputation-faction-"
+                + CRUSADER
+                + "\">Crusader Security</h2>")
+        .containsPattern("title=\"1 von 2 Bereichen erfasst\">1 / 2 erfasst<")
+        .contains(
+            "<label class=\"band-block__label\" for=\"reputation-standing-"
+                + CRUSADER
+                + "-"
+                + SECURITY
+                + "\">Security</label>")
+        .contains("title=\"Aktualisiert am 14.12.2026 18:30\"")
+        .containsOnlyOnce("class=\"step-meter\"")
+        .contains("aria-label=\"Stufe 2 von 2\"")
+        .contains("class=\"reputation-standing select--placeholder\"")
         .containsPattern(
             "data-faction-id=\""
                 + CRUSADER

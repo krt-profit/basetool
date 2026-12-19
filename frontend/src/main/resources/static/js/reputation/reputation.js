@@ -65,17 +65,17 @@ const sections = krtPageSections.create({
 });
 
 /**
- * Finds the row of one scope of one faction in the current list.
+ * Finds the field of one scope of one faction in the current list.
  *
  * @param {string} factionId the faction's id
  * @param {string} scopeId the scope's id
- * @returns {HTMLElement | null} the row, or null when the list does not show it
+ * @returns {HTMLElement | null} the field, or null when the list does not show it
  */
 function rowOf(factionId, scopeId) {
     if (!results) return null;
     return /** @type {HTMLElement | null} */ (
         results.querySelector(
-            `tr[data-faction-id="${CSS.escape(factionId)}"][data-scope-id="${CSS.escape(scopeId)}"]`,
+            `[data-faction-id="${CSS.escape(factionId)}"][data-scope-id="${CSS.escape(scopeId)}"]`,
         )
     );
 }
@@ -101,7 +101,7 @@ function syncStateCounts() {
  * @param {HTMLSelectElement} picker the row's standing picker
  */
 async function save(picker) {
-    const row = picker.closest('tr[data-scope-id]');
+    const row = picker.closest('[data-scope-id]');
     if (!(row instanceof HTMLElement) || !results) return;
     const factionId = row.dataset.factionId || '';
     const scopeId = row.dataset.scopeId || '';

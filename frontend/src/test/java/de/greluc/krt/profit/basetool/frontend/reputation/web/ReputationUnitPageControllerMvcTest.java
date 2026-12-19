@@ -51,10 +51,10 @@ import org.springframework.web.context.WebApplicationContext;
 
 /**
  * MVC test of the reputation page's tab „Org-Einheit" (REQ-REP-007): {@link
- * ReputationUnitPageController} renders one row per held standing with its count and holders, folds
- * the holders past the fourth behind „+ n weitere", offers the filters with each scope's ladder,
- * swaps the narrowed list in place, joins the global unit room and renders a failed read as an
- * error.
+ * ReputationUnitPageController} renders one band per faction, in it one block per scope with one
+ * line per held standing, its count, step meter and holders, folds the holders past the fourth
+ * behind „+ n weitere", offers the filters with each scope's ladder, swaps the narrowed list in
+ * place, joins the global unit room and renders a failed read as an error.
  */
 @SpringBootTest
 class ReputationUnitPageControllerMvcTest {
@@ -138,7 +138,8 @@ class ReputationUnitPageControllerMvcTest {
   }
 
   @Test
-  void everyHeldStandingIsARowWithItsCountHoldersAndTheUnitRoom() throws Exception {
+  void everyHeldStandingIsALineOfItsFactionAndScopeWithCountMeterHoldersAndTheUnitRoom()
+      throws Exception {
     when(backendApiClient.get(UNITS, ReputationUnitOverviewResponse.class)).thenReturn(RESPONSE);
 
     String html = renderPage();
@@ -151,7 +152,20 @@ class ReputationUnitPageControllerMvcTest {
         .contains("data-live-sync-topic=\"reputation-units\"")
         .contains("data-list-url=\"/reputation/unit\"")
         .contains("data-list-count-for=\"reputation-unit-results\"")
-        .contains("data-list-total=\"2\"")
+        .contains("data-list-total=\"1\"")
+        .containsOnlyOnce("data-testid=\"reputation-unit-band\"")
+        .containsOnlyOnce("data-testid=\"reputation-unit-block\"")
+        .contains(">Crusader Security</h2>")
+        .contains(
+            "<span class=\"band-block__label\" id=\"reputation-unit-scope-"
+                + CRUSADER
+                + "-"
+                + SECURITY
+                + "\">Security</span>")
+        .contains("title=\"6 Mitglieder\"")
+        .contains("<span class=\"visually-hidden\">Mitglieder: </span>6</span>")
+        .contains("aria-label=\"Stufe 2 von 2\"")
+        .contains("aria-label=\"Stufe 1 von 2\"")
         .containsPattern(
             "data-faction-id=\""
                 + CRUSADER
@@ -164,7 +178,14 @@ class ReputationUnitPageControllerMvcTest {
         .contains("<span class=\"chip\">Dee</span>")
         .contains("+ 2 weitere")
         .contains("<span class=\"chip\">Fay</span>")
-        .containsPattern("reputation-more-row\" hidden[^>]*id=\"reputation-unit-more-0\"")
+        .containsPattern(
+            "aria-controls=\"reputation-unit-more-" + CRUSADER + "-" + TRUSTED.id() + "\"")
+        .containsPattern(
+            "class=\"chip-line\" hidden\\s+id=\"reputation-unit-more-"
+                + CRUSADER
+                + "-"
+                + TRUSTED.id()
+                + "\"")
         .contains("data-standing-id=\"" + NEUTRAL.id() + "\"")
         .containsPattern("<template data-ladder-for=\"" + SECURITY + "\"\\s*>")
         .contains("/js/reputation/reputation-unit.js")
@@ -296,7 +317,7 @@ class ReputationUnitPageControllerMvcTest {
         .contains("Noch keine Rufstufen")
         .contains(">Crusader Security</option>")
         .doesNotContain("data-testid=\"empty-state-action\"")
-        .doesNotContain("data-testid=\"reputation-unit-table\"");
+        .doesNotContain("data-testid=\"reputation-unit-bands\"");
   }
 
   @Test

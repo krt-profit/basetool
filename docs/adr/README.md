@@ -529,3 +529,4 @@ either end.
 | [0460](0460-a-code-scanning-category-names-the-scanned-image-never-its-version.md) | A code-scanning category names the scanned image, never its version | Accepted |
 | [0461](0461-the-patch-change-trigger-holds-the-profit-hierarchy-exclusively.md) | The patch-change trigger holds the Profit hierarchy exclusively | Accepted |
 | [0462](0462-the-basetool-follows-the-live-design-3-0-for-text-status-and-forms.md) | The Basetool follows the live Design 3.0 for text, status and forms | Accepted |
+| [0463](0463-a-list-of-named-groups-with-their-own-fields-renders-as-group-bands.md) | A list of named groups with their own fields renders as group bands | Accepted |
