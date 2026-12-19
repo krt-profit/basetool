@@ -511,15 +511,18 @@ class P4kShipTwins {
       @NotNull ShipTypeMergeReason reason) {}
 
   /**
-   * The unretired ship types holding an RSI identity, by the identity's store slug (REQ-P4K-087).
+   * The unretired ship types holding an RSI identity, by the identity's store slug (REQ-P4K-087),
+   * and the UEX listings whose store URL ends in each slug.
    *
    * @param bySlug the single holder and its identity per lower-cased slug; a slug several types
    *     hold is left out
+   * @param uexListings the UEX vehicle ids of the stored rows by the slug of their store URL
    */
-  private record RsiSlugs(@NotNull Map<String, RsiHolder> bySlug) {
+  private record RsiSlugs(
+      @NotNull Map<String, RsiHolder> bySlug, @NotNull Map<String, Set<Integer>> uexListings) {
 
     /**
-     * Indexes the stored identities.
+     * Indexes the stored identities and the store slugs of the stored UEX listings.
      *
      * @param stored the stored ship types
      * @param retiring the ship types this run retires
@@ -532,9 +535,14 @@ class P4kShipTwins {
         @NotNull Set<UUID> retiring,
         @NotNull List<ShipTypeRsiIdentity> identities) {
       Map<UUID, ShipType> live = new HashMap<>();
+      Map<String, Set<Integer>> uexListings = new HashMap<>();
       for (ShipType row : stored) {
         if (!row.isP4kRetired() && !retiring.contains(row.getId())) {
           live.put(row.getId(), row);
+        }
+        String slug = P4kShipStoreSlugCheck.storeSlug(row.getUrlStore());
+        if (slug != null && row.getUexVehicleId() != null) {
+          uexListings.computeIfAbsent(slug, _ -> new HashSet<>()).add(row.getUexVehicleId());
         }
       }
       Map<String, RsiHolder> bySlug = new HashMap<>();
@@ -551,20 +559,26 @@ class P4kShipTwins {
           shared.add(slug);
         }
       }
-      return new RsiSlugs(bySlug);
+      return new RsiSlugs(bySlug, uexListings);
     }
 
     /**
-     * Finds the row a ship type without a P4K GUID copies by the slug of its UEX store URL.
+     * Finds the row a ship type without a P4K GUID copies by the slug of its UEX store URL. A slug
+     * the store URL of another UEX listing also ends in is no evidence: UEX then files two vehicles
+     * under one store page.
      *
      * @param row the ship type
-     * @return the twin, or {@code null} when no other single row holds an identity of that slug
+     * @return the twin, or {@code null} when no other single row holds an identity of that slug or
+     *     another UEX listing carries it
      */
     @Nullable
     Twin twinOf(@NotNull ShipType row) {
       String slug = P4kShipStoreSlugCheck.storeSlug(row.getUrlStore());
-      RsiHolder holder = slug == null ? null : bySlug.get(slug);
-      if (holder == null || holder.row().equals(row)) {
+      if (slug == null) {
+        return null;
+      }
+      RsiHolder holder = bySlug.get(slug);
+      if (holder == null || holder.row().equals(row) || listedByAnother(slug, row)) {
         return null;
       }
       ShipTypeRsiIdentity identity = holder.identity();
@@ -574,6 +588,19 @@ class P4kShipTwins {
           new P4kShipStorePledge(
               identity.getRsiId(), identity.getSlug(), identity.getStoreName(), null, null),
           ShipTypeMergeReason.RSI_SLUG_OF_IDENTITY);
+    }
+
+    /**
+     * Tells whether a stored UEX listing other than a ship type's own has a store URL ending in a
+     * slug.
+     *
+     * @param slug the slug
+     * @param row the ship type
+     * @return whether a row holding another UEX vehicle id carries the slug
+     */
+    private boolean listedByAnother(@NotNull String slug, @NotNull ShipType row) {
+      return uexListings.getOrDefault(slug, Set.of()).stream()
+          .anyMatch(listing -> !listing.equals(row.getUexVehicleId()));
     }
   }
 
