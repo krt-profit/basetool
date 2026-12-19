@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.backend.livesync.api.LivesyncMetricNames;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.HomeLocationChoiceRefusedException;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.HomeLocationChoiceRefusedException.Reason;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.MemberRelocationState;
+import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchChangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.PatchKind;
 import de.greluc.krt.profit.basetool.backend.patchchange.api.RelocationPendingException;
 import de.greluc.krt.profit.basetool.backend.platform.api.SubjectAuthentication;
@@ -48,6 +49,7 @@ import de.greluc.krt.profit.basetool.backend.support.ShipColumn;
 import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -449,18 +451,20 @@ class HomeLocationRelocationIntegrationTest {
 
   @Test
   void theGaugeCountsThePendingMembersOfTheOpenPhaseAndZeroWithoutOne() {
+    MeterRegistry registry = new SimpleMeterRegistry();
+    gauges.register(registry);
     gauges.sample();
-    assertThat(pendingGauge()).isZero();
+    assertThat(pendingGauge(registry)).isZero();
     PatchChangeDto recorded = trigger("0.1", LIVE_AT);
 
     gauges.sample();
     long pending = phases.countPending();
 
     assertThat(pending).isPositive();
-    assertThat(pendingGauge()).isEqualTo(pending);
+    assertThat(pendingGauge(registry)).isEqualTo(pending);
     phaseEnd.end(recorded.id());
     gauges.sample();
-    assertThat(pendingGauge()).isZero();
+    assertThat(pendingGauge(registry)).isZero();
   }
 
   @Test
@@ -589,20 +593,13 @@ class HomeLocationRelocationIntegrationTest {
   }
 
   /**
-   * Triggers a rebuild, whose preset asks for a home location.
-   *
-   * @param label the label
-   * @param liveAt the live time
-   * @return the recorded patch change
-   */
-  /**
    * Reads the pending-relocations gauge as last sampled.
    *
+   * @param registry the registry the gauge was registered in
    * @return the gauge's value
    */
-  private double pendingGauge() {
-    return Objects.requireNonNull(
-            meterRegistry.find(PatchChangeMetricNames.RELOCATIONS_PENDING).gauge())
+  private static double pendingGauge(@NotNull MeterRegistry registry) {
+    return Objects.requireNonNull(registry.find(PatchChangeMetricNames.RELOCATIONS_PENDING).gauge())
         .value();
   }
 
@@ -621,6 +618,13 @@ class HomeLocationRelocationIntegrationTest {
     return counter == null ? 0 : counter.count();
   }
 
+  /**
+   * Triggers a rebuild, whose preset asks for a home location.
+   *
+   * @param label the label
+   * @param liveAt the live time
+   * @return the recorded patch change
+   */
   private @NotNull PatchChangeDto trigger(@NotNull String label, @NotNull Instant liveAt) {
     authenticate(admin, true);
     return trigger.trigger(

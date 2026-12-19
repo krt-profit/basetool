@@ -103,16 +103,20 @@ class AdminPatchChangePreviewE2eTest {
         Locator firstGroupRows = page.locator("[data-pc-group] [data-pc-group-rows]").first();
         assertPreviewShown(page, tiles, firstGroupRows);
 
-        Locator otherKind = page.locator("[data-testid='pc-kind'] input[name='kind']:not(:checked)");
+        String otherValue =
+            page.locator("[data-testid='pc-kind'] input[name='kind']:not(:checked)")
+                .first()
+                .getAttribute("value");
+        Locator otherKind =
+            page.locator("[data-testid='pc-kind'] input[name='kind'][value='" + otherValue + "']");
         page.waitForResponse(
             response ->
                 response.url().endsWith("/admin/settings/patch-change/preview")
                     && "POST".equals(response.request().method()),
-            () -> otherKind.first().check());
+            () -> E2eSupport.chooseSegment(otherKind));
 
         assertPreviewShown(page, tiles, firstGroupRows);
-        assertThat(page.locator("[data-testid='pc-kind'] input[name='kind']:checked"))
-            .hasCount(1);
+        assertThat(page.locator("[data-testid='pc-kind'] input[name='kind']:checked")).hasCount(1);
         assertThat(page.locator("#pc-trigger")).isDisabled();
         assertEquals(
             Boolean.TRUE,

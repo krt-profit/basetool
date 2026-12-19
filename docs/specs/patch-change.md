@@ -456,9 +456,12 @@ label are the safeguard.
 **Acceptance**
 
 - [x] The preview counts every group and every exception without writing.
+- [x] The admin form shows the first preview on load and refreshes it in place when the kind
+  changes.
 
 **Enforced by:** `PatchChangeWipeIntegrationTest`, `AdminPatchChangePageControllerMvcTest`,
-`AdminPatchChangeRelayControllerMvcTest` · **Code:** `WipeSurvey`, `WipePreview`,
+`AdminPatchChangeRelayControllerMvcTest`, `AdminPatchChangePreviewE2eTest` · **Code:**
+`WipeSurvey`, `WipePreview`,
 `WipePreviewDto`, `static/js/patchchange/patch-change-wipe.js`
 
 ### REQ-PATCH-017 — One summary event per affected area
