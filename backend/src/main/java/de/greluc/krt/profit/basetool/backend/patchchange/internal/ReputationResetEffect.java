@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.reputation.api.ReputationPatchReset
 import de.greluc.krt.profit.basetool.backend.reputation.api.ReputationResetCount;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 /**
@@ -30,6 +31,7 @@ import org.springframework.stereotype.Component;
  * standing stored before the live time is cleared.
  */
 @Component
+@Order(PatchEffectOrder.REPUTATION)
 @RequiredArgsConstructor
 class ReputationResetEffect implements PatchEffect {
 

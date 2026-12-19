@@ -76,7 +76,7 @@ class ProfitHierarchyIntegrationTest {
 
   @Test
   void requiresNewCannotBorrowTheSuspendedTransactionsExclusiveLock() {
-    profitHierarchy.lockForHierarchyChange();
+    profitHierarchy.lockExclusively();
     TransactionTemplate inner = new TransactionTemplate(transactionManager);
     inner.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 

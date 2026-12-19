@@ -388,18 +388,22 @@ See [the aUEC order contract](../specs/orders-auec.md) for settlement and correc
 2. Typing the label enables the trigger. The backend checks the typed label, assigns the patch
    change's id and opens one transaction inside `PatchChangeWrites.runFor`, so the exchange's change
    source writes `patch|<id>` into the transaction variable the feed triggers read.
-3. Under the history's advisory lock it checks the label against the previous one and the live time
-   against the previous live time and now, records the patch change and runs every effect bean in
-   order. The refinery effect locks the running orders started before the live time in id order and
-   cancels them with the patch change as their reason. The stock wipe reads the rows created before
-   the live time, classifies them by wipe group and exception, locks the selected rows through the
-   Lager's order planning (hierarchy, material scopes, lots, rows; the responsibility check excepted,
+3. Under the history's advisory lock and the Profit hierarchy's exclusive lock, which holds every
+   order write off until the trigger ends
+   ([ADR-0461](../adr/0461-the-patch-change-trigger-holds-the-profit-hierarchy-exclusively.md)), it
+   checks the label against the previous one and the live time against the previous live time and
+   now, records the patch change and runs every effect bean in a fixed order: stock, ships, refinery
+   orders, currency, reputation, home location. The stock wipe reads the rows created before the
+   live time, classifies them by wipe group and exception, locks the selected rows through the
+   Lager's order planning (material scopes and rows, the lots needing no lock under the exclusive
+   hold; the responsibility check excepted,
    [ADR-0382](../adr/0382-patch-effects-are-excepted-from-the-invalid-responsibility-gate.md)),
    classifies them again on their locked facts, ends the offers and withdraws the pledges on them and
    deletes them by id. The ship wipe locks the unlocked in-game ships created before the live time
-   and deletes them through the hangar's ordinary deletion path. With the currency wipe on, the
-   job orders lock every aUEC order with money from before the live time in id order under the
-   hierarchy guard, cancel the waiting Bank attempts with their Bank requests, book the holdings
+   and deletes them through the hangar's ordinary deletion path. The refinery effect locks the
+   running orders started before the live time in id order and cancels them with the patch change
+   as their reason. With the currency wipe on, the job orders lock every aUEC order with money from
+   before the live time in id order under the hierarchy guard, cancel the waiting Bank attempts with their Bank requests, book the holdings
    of the live time as real shortages and end the earlier commitments; then the Bank cancels the
    remaining earlier requests, locks every account and books one reset of the balances as of the
    live time, each offset stopping at zero rather than overdrawing an account, and none at all

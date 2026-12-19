@@ -51,7 +51,7 @@ public class JobOrderEligibilityStartup implements ApplicationRunner {
   @Override
   @Transactional
   public void run(ApplicationArguments arguments) {
-    profitHierarchy.lockForHierarchyChange();
+    profitHierarchy.lockExclusively();
     UUID afterOrderId = null;
     List<UUID> batch;
     do {

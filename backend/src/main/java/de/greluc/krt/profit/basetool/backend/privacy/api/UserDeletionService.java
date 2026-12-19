@@ -37,6 +37,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserService;
 import de.greluc.krt.profit.basetool.backend.identity.api.events.DiscordRegistrationDecidedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
+import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyService;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.ResponsibleHolderTracker;
 import de.greluc.krt.profit.basetool.backend.platform.api.ClientDirectory;
 import de.greluc.krt.profit.basetool.backend.platform.api.PreparedUserErasureParticipant;
@@ -145,6 +146,8 @@ public class UserDeletionService implements AccountErasure {
    * removes (REQ-NOTIF-012).
    */
   private final ApplicationEventPublisher eventPublisher;
+
+  private final ProfitHierarchyService profitHierarchy;
 
   /**
    * Hard-deletes a user no longer present in Keycloak, keeping only the shared and historical
@@ -324,12 +327,15 @@ public class UserDeletionService implements AccountErasure {
   }
 
   /**
-   * Coordinates participant locks before a caller marks the account absent in this transaction.
+   * Coordinates participant locks before a caller marks the account absent in this transaction. It
+   * takes the Profit hierarchy's shared lock before any participant's, so a patch change's
+   * exclusive hold, which locks the same rows, is waited for at the start (REQ-PATCH-065).
    *
    * @param userId the account being deleted
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public void prepareErasure(@NotNull UUID userId) {
+    profitHierarchy.lockForOrderWrite();
     for (UserErasureParticipant participant : inRunOrder()) {
       if (participant instanceof PreparedUserErasureParticipant prepared) {
         prepared.prepareErasure(userId);
