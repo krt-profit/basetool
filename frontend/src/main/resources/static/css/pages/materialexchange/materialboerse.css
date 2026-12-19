@@ -123,7 +123,7 @@
         min-width: 0;
         font-weight: var(--fw-bold);
         font-size: 0.85rem;
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
     .mb-mrow-name {
         overflow: hidden;
@@ -154,7 +154,7 @@
     .mb-mrow-amount {
         min-width: 4.5rem;
         text-align: right;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
         font-size: 0.8rem;
         font-variant-numeric: tabular-nums;
@@ -194,7 +194,7 @@
         color: var(--color-gray-2-text);
     }
     .mb-dp-owner-name {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .mb-kpis {
@@ -222,7 +222,7 @@
         font-weight: var(--fw-bold);
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
     .mb-int-names {
         display: flex;

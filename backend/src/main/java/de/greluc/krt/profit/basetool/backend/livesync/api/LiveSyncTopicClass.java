@@ -101,7 +101,8 @@ public enum LiveSyncTopicClass {
 
   /**
    * A mission's detail page, keyed by the mission's id; the backend pokes {@code crew} when a ship
-   * left one of its units (REQ-HANGAR-006).
+   * left one of its units (REQ-HANGAR-006) and {@code finance} when a patch change wiped stock
+   * earmarked to it (REQ-PATCH-013).
    */
   MISSION("mission", true, "mission"),
 
@@ -231,7 +232,7 @@ public enum LiveSyncTopicClass {
       case BLUEPRINTS_OWN -> BLUEPRINTS_OWN_SECTIONS;
       case REPUTATION_OWN, REPUTATION_UNITS -> Set.of("standings");
       case MISSION_TEMPLATES -> Set.of("list");
-      case MISSION -> Set.of("crew");
+      case MISSION -> Set.of("crew", "finance");
       case MATERIALBOARD -> MATERIALBOARD_SECTIONS;
       case REFINERY -> Set.of("queue");
       case REFINERY_ORDER -> Set.of("order", "store", "deleted");

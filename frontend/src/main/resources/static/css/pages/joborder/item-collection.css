@@ -6,7 +6,7 @@
         min-width: 140px;
         min-height: 44px;
         padding: 0.4rem 0.5rem;
-        background-color: var(--control-bg);
+        background-color: var(--surface-inset);
         border: 1px solid var(--control-border);
         color: var(--color-gray-1);
     }
@@ -67,7 +67,7 @@
         padding: 0.6rem var(--space-4);
         background: var(--color-surface-input);
         border-bottom: var(--border-hairline);
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-size: var(--fs-sm);
         letter-spacing: normal;
         text-transform: none;

@@ -47,7 +47,7 @@
     }
 
     .bank-holder-calc .stack-legend strong:not(.bank-amount--neg, .bank-amount--pos) {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .bank-holder-note {

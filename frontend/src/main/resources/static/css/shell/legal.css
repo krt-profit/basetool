@@ -114,7 +114,7 @@
     }
 
     .legal-doc details.oss-group > summary {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .legal-doc details.oss-group > summary:hover {

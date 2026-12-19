@@ -19,7 +19,7 @@
 
     .bank-req-amount {
         display: block;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         font-weight: var(--fw-bold);
     }
 

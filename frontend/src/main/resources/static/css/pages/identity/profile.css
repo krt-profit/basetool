@@ -39,7 +39,7 @@
     }
     .profile-nav a[aria-current='true'] {
         border-left-color: var(--color-primary);
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
     .profile-sections {
         display: flex;

@@ -1,6 +1,7 @@
 # ADR-0371 — The Basetool follows the website's Design 3.0
 
-- **Status:** Accepted
+- **Status:** Accepted; decisions 3 (alerts) and 4 (status-label tints) amended by
+  [ADR-0462](0462-the-basetool-follows-the-live-design-3-0-for-text-status-and-forms.md)
 - **Date:** 2026-11-11
 - **Deciders:** @greluc (design decisions); the Organisationsleitung signed off Design 3.0
 - **Related:** spec [`ui-design-system.md`](../specs/ui-design-system.md) (REQ-UI-002, REQ-UI-003,

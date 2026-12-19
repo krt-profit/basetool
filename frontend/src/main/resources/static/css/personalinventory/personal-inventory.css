@@ -19,7 +19,7 @@
 
     .krt-pi-userform select {
         min-height: 44px;
-        background-color: var(--control-bg);
+        background-color: var(--surface-inset);
         border: 1px solid var(--control-border);
         color: var(--color-gray-1);
         padding: 0.4rem 2rem 0.4rem 0.6rem;
@@ -87,7 +87,7 @@
     #krt-bp-add-modal .form-group input {
         width: 100%;
         min-height: 44px;
-        background-color: var(--control-bg);
+        background-color: var(--surface-inset);
         border: 1px solid var(--control-border);
         color: var(--color-gray-1);
         font-family: Lato, sans-serif;
@@ -101,7 +101,7 @@
     #krt-pi-modal .form-group select {
         width: 100%;
         min-height: 44px;
-        background-color: var(--control-bg);
+        background-color: var(--surface-inset);
         border: 1px solid var(--control-border);
         color: var(--color-gray-1);
         font-family: Lato, sans-serif;
@@ -376,7 +376,7 @@
     #krt-bp-edit-modal .form-group textarea {
         width: 100%;
         min-height: 44px;
-        background-color: var(--control-bg);
+        background-color: var(--surface-inset);
         border: 1px solid var(--control-border);
         color: var(--color-gray-1);
         font-family: Lato, sans-serif;
@@ -687,7 +687,7 @@
     .krt-bp-detail-name {
         margin: 0;
         font-size: 1.35rem;
-        color: var(--color-white);
+        color: var(--color-text-strong);
         overflow-wrap: anywhere;
     }
 
@@ -705,7 +705,7 @@
         font-weight: var(--fw-bold);
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .krt-bp-detail-section[hidden] {
@@ -737,7 +737,7 @@
         font-size: 1.75rem;
         font-weight: var(--fw-bold);
         font-variant-numeric: tabular-nums;
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .krt-bp-kpi__body {

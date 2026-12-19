@@ -35,7 +35,7 @@
     }
 
     .md-terminals td.md-price-buy {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .md-terminals .md-price-avg {
@@ -57,7 +57,7 @@
     }
 
     .md-terminals td.md-uex-age--stale .cell-title {
-        color: var(--color-warning);
+        color: var(--color-warning-text);
     }
 
     .md-terminals td.md-uex-age .krt-icon {

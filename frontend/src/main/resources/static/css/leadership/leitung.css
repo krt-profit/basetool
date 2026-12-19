@@ -66,13 +66,13 @@
     }
 
     .leitung-tree__row:hover {
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .leitung-tree__row.is-active {
         border-left-color: var(--color-primary);
         background: var(--color-surface-input);
-        color: var(--color-white);
+        color: var(--color-text-strong);
     }
 
     .leitung-tree__name {
