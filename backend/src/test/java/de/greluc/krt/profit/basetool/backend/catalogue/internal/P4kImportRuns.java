@@ -34,6 +34,10 @@ import org.springframework.data.domain.Pageable;
  * Runs P4K APPLYs and previews in the integration tests the way the job runner does: from a stored
  * (compressed) payload, under an APPLY job row.
  *
+ * <p>The tests apply one fixture Build several times on purpose, so {@link #apply(byte[], boolean)}
+ * and {@link #apply(byte[], boolean, boolean)} carry the re-apply override of REQ-P4K-106; a run
+ * without it goes through {@link #apply(byte[], P4kApplyChoices)}.
+ *
  * @param service the import service
  * @param jobRepository the job repository, for the APPLY job each run references
  */
@@ -44,7 +48,7 @@ record P4kImportRuns(
   static final UUID ADMIN = UUID.fromString("00000000-0000-0000-0000-00000000a4d1");
 
   /**
-   * Applies a catalogue.
+   * Applies a catalogue, also when the newest applied run carries its Build.
    *
    * @param plain the plain catalogue JSON
    * @param createItemsAndShips the run's checkbox
@@ -56,7 +60,8 @@ record P4kImportRuns(
   }
 
   /**
-   * Applies a catalogue with the mass-guard choice.
+   * Applies a catalogue with the mass-guard choice, also when the newest applied run carries its
+   * Build.
    *
    * @param plain the plain catalogue JSON
    * @param createItemsAndShips the run's checkbox
@@ -66,6 +71,18 @@ record P4kImportRuns(
   @NotNull
   P4kImportResultDto apply(
       byte @NotNull [] plain, boolean createItemsAndShips, boolean overrideMassGuard) {
+    return apply(plain, new P4kApplyChoices(createItemsAndShips, overrideMassGuard, true));
+  }
+
+  /**
+   * Applies a catalogue with the admin's choices.
+   *
+   * @param plain the plain catalogue JSON
+   * @param choices the boxes the admin ticked
+   * @return the result
+   */
+  @NotNull
+  P4kImportResultDto apply(byte @NotNull [] plain, @NotNull P4kApplyChoices choices) {
     P4kImportJob job = new P4kImportJob();
     job.setKind(P4kImportJobKind.APPLY);
     job.setStatus(P4kImportJobStatus.RUNNING);
@@ -73,8 +90,7 @@ record P4kImportRuns(
     jobRepository.save(job);
     return service.applyImport(
         P4kCompression.toStoredPayload(plain),
-        new P4kImportService.P4kApplyRequest(
-            job.getId(), ADMIN, createItemsAndShips, overrideMassGuard));
+        new P4kImportService.P4kApplyRequest(job.getId(), ADMIN, choices));
   }
 
   /**

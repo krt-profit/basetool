@@ -23,8 +23,8 @@ import java.util.Locale;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Why the P4K import refused a catalogue (REQ-P4K-001, REQ-P4K-002, REQ-P4K-004); the lower-case
- * name is the {@code reason} tag of {@code basetool_p4k_import_rejected_total}.
+ * Why the P4K import refused a catalogue (REQ-P4K-001, REQ-P4K-002, REQ-P4K-004, REQ-P4K-106); the
+ * lower-case name is the {@code reason} tag of {@code basetool_p4k_import_rejected_total}.
  */
 public enum P4kRejectionReason {
 
@@ -49,8 +49,11 @@ public enum P4kRejectionReason {
   /** The upload or its decompressed content passes its size limit. */
   TOO_LARGE,
 
-  /** An APPLY of a Build older than that of the last applied run. */
-  OLDER_BUILD;
+  /** A PREVIEW or an APPLY of a Build older than that of the last applied run. */
+  OLDER_BUILD,
+
+  /** An APPLY of the last applied run's Build without the admin's override. */
+  SAME_BUILD;
 
   /**
    * Returns the metric tag value.

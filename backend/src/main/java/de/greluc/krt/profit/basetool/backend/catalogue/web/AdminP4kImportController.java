@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.web;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kApplyChoices;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportJobDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportJobMapper;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportJobRunner;
@@ -163,6 +164,8 @@ public class AdminP4kImportController {
    * @param overrideMassGuard {@code true} to sweep a kind even when the sweep would stamp more of
    *     it than the mass guard allows (REQ-P4K-012); {@code false} (default) skips that kind's
    *     sweep
+   * @param overrideAppliedBuild {@code true} to apply the newest applied run's Build again
+   *     (REQ-P4K-106); {@code false} (default) lets the APPLY job fail on that Build
    * @param adminUserId the authenticated administrator (for the audit {@code created_by})
    * @param authentication the administrator's authentication, which the background run acts under
    * @return {@code 202 Accepted} with the enqueued apply job
@@ -183,10 +186,15 @@ public class AdminP4kImportController {
       @RequestParam(value = "createItemsAndShips", defaultValue = "false")
           boolean createItemsAndShips,
       @RequestParam(value = "overrideMassGuard", defaultValue = "false") boolean overrideMassGuard,
+      @RequestParam(value = "overrideAppliedBuild", defaultValue = "false")
+          boolean overrideAppliedBuild,
       @CurrentUserId @NotNull UUID adminUserId,
       @NotNull Authentication authentication) {
     P4kImportJob job =
-        jobService.createApplyJob(id, createItemsAndShips, overrideMassGuard, adminUserId);
+        jobService.createApplyJob(
+            id,
+            new P4kApplyChoices(createItemsAndShips, overrideMassGuard, overrideAppliedBuild),
+            adminUserId);
     jobRunner.run(job.getId(), P4kImportJobKind.APPLY, authentication);
     return ResponseEntity.status(HttpStatus.ACCEPTED).body(jobMapper.toDto(job));
   }

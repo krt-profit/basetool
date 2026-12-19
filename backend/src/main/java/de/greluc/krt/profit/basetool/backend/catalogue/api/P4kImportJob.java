@@ -79,6 +79,12 @@ public class P4kImportJob extends AbstractEntity<UUID> {
   @Column(name = "override_mass_guard", nullable = false)
   private boolean overrideMassGuard;
 
+  /**
+   * For an APPLY run: whether the Build of the newest applied run is applied again (REQ-P4K-106).
+   */
+  @Column(name = "override_applied_build", nullable = false)
+  private boolean overrideAppliedBuild;
+
   /** Original upload filename, for display in the job list (forensic; may be {@code null}). */
   @Column(name = "source_filename", length = 255)
   @Nullable

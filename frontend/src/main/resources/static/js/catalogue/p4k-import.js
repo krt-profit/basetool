@@ -2,13 +2,17 @@ import { showFrontendErrorToast, showFrontendSuccessToast } from '/js/kernel/toa
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
+import { krtModal } from '/js/kernel/krt-modal.js';
 import { openReport, refreshAfterApply } from '/js/catalogue/p4k-report.js';
 import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
 
 /** @typedef {ApiDto<'P4kImportJobDto'>} P4kJob */
 /** @typedef {ApiDto<'P4kImportResultDto'>} P4kResult */
 /** @typedef {ApiDto<'Build'>} P4kBuild */
+/** @typedef {ApiDto<'BuildCheck'>} P4kBuildCheck */
 /** @typedef {ApiDto<'Sweep'>} P4kSweep */
+
+const APPLY_MODAL = 'krt-p4k-apply-modal';
 
 /** @type {HTMLInputElement | null} */
 let fileInput = null;
@@ -23,8 +27,6 @@ let jobsEmptyEl = null;
 /** @type {HTMLElement | null} */
 let resultsEl = null;
 /** @type {HTMLElement | null} */
-let applyPanelEl = null;
-/** @type {HTMLElement | null} */
 let applyFilenameEl = null;
 /** @type {HTMLInputElement | null} */
 let createNewEl = null;
@@ -34,6 +36,10 @@ let wouldCreateEl = null;
 let applyConfirmBtn = null;
 /** @type {HTMLInputElement | null} */
 let markAnywayEl = null;
+/** @type {HTMLInputElement | null} */
+let reapplyEl = null;
+/** @type {P4kBuildCheck | null} */
+let applyCheck = null;
 
 /** @type {P4kJob[]} */
 let lastJobs = [];
@@ -88,6 +94,16 @@ function readJson(resp) {
 }
 
 /**
+ * Reads the jobs proxy through the shared read path and its gate-aware reader.
+ *
+ * @param {string} url the job list's or one job's proxy URL
+ * @returns {Promise<any>} the parsed body, or null when the answer is not job data
+ */
+function readJobs(url) {
+    return krtFetch.get(url, { accept: 'application/json' }).then(readJson);
+}
+
+/**
  * Records that a gate is navigating the page away and disarms the poll, so the departing page
  * cannot keep re-requesting the resource that just refused it.
  *
@@ -132,12 +148,13 @@ function init() {
     jobsBody = $('krt-p4k-jobs');
     jobsEmptyEl = $('krt-p4k-jobs-empty');
     resultsEl = $('krt-p4k-results');
-    applyPanelEl = $('krt-p4k-apply-panel');
     applyFilenameEl = $('krt-p4k-apply-filename');
     createNewEl = /** @type {HTMLInputElement | null} */ ($('krt-p4k-create-new'));
     wouldCreateEl = $('krt-p4k-would-create');
     applyConfirmBtn = /** @type {HTMLButtonElement | null} */ ($('krt-p4k-apply-confirm'));
     markAnywayEl = /** @type {HTMLInputElement | null} */ ($('krt-p4k-mark-anyway'));
+    reapplyEl = /** @type {HTMLInputElement | null} */ ($('krt-p4k-reapply'));
+    if (reapplyEl) reapplyEl.addEventListener('change', syncApplyConfirm);
 
     const pickBtn = $('krt-p4k-pick');
     const detailsCloseBtn = $('krt-p4k-details-close');
@@ -243,9 +260,7 @@ function upload() {
 }
 
 function loadJobs() {
-    krtFetch
-        .get(jobsUrl(), { accept: 'application/json' })
-        .then(readJson)
+    readJobs(jobsUrl())
         .then((jobs) => {
             if (!Array.isArray(jobs)) {
                 stopPolling();
@@ -328,6 +343,7 @@ function renderJobs(jobs) {
     if (jobsEmptyEl) jobsEmptyEl.hidden = jobs.length > 0;
     const tableWrap = jobsBody.closest('[data-p4k-jobs-table]');
     if (tableWrap instanceof HTMLElement) tableWrap.hidden = jobs.length === 0;
+    const buildHeader = krtI18nText(i18n().colBuild, 'krtP4kImportI18n.colBuild');
     const kindHeader = krtI18nText(i18n().colKind, 'krtP4kImportI18n.colKind');
     const summaryHeader = krtI18nText(i18n().colSummary, 'krtP4kImportI18n.colSummary');
     /** @type {KrtHtml[]} */
@@ -337,6 +353,8 @@ function renderJobs(jobs) {
             krtHtml`<tr data-testid="p4k-job-row"><td><span class="cell-title">${
                 job.sourceFilename || ''
             }</span><span class="cell-sub">${formatTimestamp(job.createdAt)}</span></td><td data-label="${
+                buildHeader
+            }">${buildCell(job)}</td><td data-label="${
                 kindHeader
             }">${kindLabel(job)}</td><td class="cell-status"><span class="chip ${statusChip(
                 job,
@@ -366,6 +384,65 @@ function renderJobs(jobs) {
         html.push(krtHtml`</td></tr>`);
     });
     krtHtml.set(jobsBody, html);
+}
+
+/**
+ * The Build cell of a job row: the version and change number its result names and, on a finished
+ * preview whose Build is not newer than the newest applied run's, the chip that says so
+ * (REQ-P4K-106).
+ *
+ * @param {P4kJob} job the job
+ * @returns {KrtHtml | null} the cell's markup, or null when the job's result names no Build
+ */
+function buildCell(job) {
+    const build = job.result ? job.result.build : null;
+    if (!build) return null;
+    const flagged = flaggedStanding(job.buildCheck);
+    const chip = flagged
+        ? krtHtml`<span class="chip ${
+              flagged === 'OLDER' ? 'chip--danger' : 'chip--warning'
+          }" data-testid="p4k-build-check">${standingLabel(flagged)}</span>`
+        : null;
+    return krtHtml`<span class="cell-title data-value--mono">${
+        build.version || ''
+    }</span><span class="cell-sub">${changeText(build.changeNumber)}</span>${chip}`;
+}
+
+/**
+ * The standing of a Build check that needs the admin's attention.
+ *
+ * @param {P4kBuildCheck | null | undefined} check the job's Build check
+ * @returns {'ALREADY_APPLIED' | 'OLDER' | null} the standing, or null for a newer Build or none
+ */
+function flaggedStanding(check) {
+    if (!check) return null;
+    if (check.standing === 'ALREADY_APPLIED' || check.standing === 'OLDER') return check.standing;
+    return null;
+}
+
+/**
+ * Localised chip label of a flagged standing.
+ *
+ * @param {'ALREADY_APPLIED' | 'OLDER'} standing the standing
+ * @returns {string} the label
+ */
+function standingLabel(standing) {
+    const key = `buildCheck.${standing}`;
+    return krtI18nText(i18n()[key], `krtP4kImportI18n.${key}`);
+}
+
+/**
+ * The short "Change N" text of a change number.
+ *
+ * @param {string | number | null | undefined} changeNumber the change number
+ * @returns {string} the text, empty when there is no change number
+ */
+function changeText(changeNumber) {
+    if (changeNumber == null || changeNumber === '') return '';
+    return krtI18nText(i18n().changeShort, 'krtP4kImportI18n.changeShort').replace(
+        '{0}',
+        String(changeNumber),
+    );
 }
 
 /**
@@ -763,39 +840,120 @@ function renderMassGuard(result) {
 }
 
 /**
- * Opens the apply confirmation panel for a preview job.
+ * Opens the apply dialog for a preview job, with the job read afresh so its Build check reflects
+ * the runs applied since the list was last read; the listed job stands in when the read fails.
  *
  * @param {string} id the job id
  */
 function openApply(id) {
-    const job = findJob(id);
-    if (!job) return;
-    applyTargetId = id;
+    const listed = findJob(id);
+    if (!listed) return;
+    readJobs(`${jobsUrl()}/${encodeURIComponent(id)}`)
+        .then((fresh) => {
+            if (gated) return;
+            showApply(fresh && typeof fresh === 'object' ? fresh : listed);
+        })
+        .catch(() => showApply(listed));
+}
+
+/**
+ * Fills the apply dialog from a preview job and opens it.
+ *
+ * @param {P4kJob} job the preview job
+ */
+function showApply(job) {
+    applyTargetId = job.id || null;
     if (applyFilenameEl) applyFilenameEl.textContent = job.sourceFilename || '';
     if (createNewEl) createNewEl.checked = false;
     if (markAnywayEl) markAnywayEl.checked = false;
+    if (reapplyEl) reapplyEl.checked = false;
     renderMassGuard(job.result);
     if (wouldCreateEl) wouldCreateEl.textContent = String(wouldCreate(job.result));
-    if (applyPanelEl) {
-        applyPanelEl.hidden = false;
-        applyPanelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    renderApplyBuild(job.result ? job.result.build : null);
+    renderBuildNotice(job.buildCheck || null);
+    krtModal.open(APPLY_MODAL);
+}
+
+/**
+ * Fills the dialog's Build line, hiding it when the preview names no Build.
+ *
+ * @param {P4kBuild | null | undefined} build the preview's Build
+ */
+function renderApplyBuild(build) {
+    const line = $('krt-p4k-apply-build');
+    if (!line) return;
+    line.hidden = !build;
+    const version = $('krt-p4k-apply-build-version');
+    const change = $('krt-p4k-apply-build-change');
+    if (version) version.textContent = build ? build.version || '' : '';
+    if (change) change.textContent = build ? build.changeNumber || '' : '';
+}
+
+/**
+ * Shows the dialog's notice when the preview's Build is the newest applied run's or older, and
+ * offers the re-apply override for the first (REQ-P4K-106).
+ *
+ * @param {P4kBuildCheck | null} check the preview's Build check
+ */
+function renderBuildNotice(check) {
+    applyCheck = check;
+    const notice = $('krt-p4k-build-notice');
+    const flagged = flaggedStanding(check);
+    if (notice) {
+        notice.hidden = !flagged;
+        notice.classList.toggle('alert-danger', flagged === 'OLDER');
+        notice.classList.toggle('alert-warning', flagged !== 'OLDER');
     }
+    const title = $('krt-p4k-build-notice-title');
+    const text = $('krt-p4k-build-notice-text');
+    if (notice && check && flagged) {
+        const same = flagged === 'ALREADY_APPLIED';
+        if (title) {
+            title.textContent = (same ? notice.dataset.sameTitle : notice.dataset.olderTitle) || '';
+        }
+        if (text) {
+            text.textContent = ((same ? notice.dataset.sameText : notice.dataset.olderText) || '')
+                .replace('{0}', check.appliedVersion || '')
+                .replace(
+                    '{1}',
+                    check.appliedChangeNumber == null ? '' : String(check.appliedChangeNumber),
+                )
+                .replace('{2}', formatTimestamp(check.appliedAt));
+        }
+    }
+    const reapplyWrap = $('krt-p4k-reapply-wrap');
+    if (reapplyWrap) reapplyWrap.hidden = flagged !== 'ALREADY_APPLIED';
+    syncApplyConfirm();
+}
+
+/**
+ * Enables the dialog's confirm button unless the backend would refuse the APPLY: an older Build
+ * always, the newest applied run's Build without the ticked override.
+ */
+function syncApplyConfirm() {
+    if (!applyConfirmBtn) return;
+    const flagged = flaggedStanding(applyCheck);
+    const overridden = !!(reapplyEl && reapplyEl.checked);
+    applyConfirmBtn.disabled =
+        flagged === 'OLDER' || (flagged === 'ALREADY_APPLIED' && !overridden);
 }
 
 function cancelApply() {
     applyTargetId = null;
-    if (applyPanelEl) applyPanelEl.hidden = true;
+    krtModal.close(APPLY_MODAL);
 }
 
 function confirmApply() {
     if (!applyTargetId) return;
     const createNew = !!(createNewEl && createNewEl.checked);
     const markAnyway = !!(markAnywayEl && markAnywayEl.checked);
-    const url = `${jobsUrl()}/${encodeURIComponent(
-        applyTargetId,
-    )}/apply?createItemsAndShips=${createNew ? 'true' : 'false'}&overrideMassGuard=${
-        markAnyway ? 'true' : 'false'
-    }`;
+    const reapply = !!(reapplyEl && reapplyEl.checked);
+    const params = new URLSearchParams({
+        createItemsAndShips: String(createNew),
+        overrideMassGuard: String(markAnyway),
+        overrideAppliedBuild: String(reapply),
+    });
+    const url = `${jobsUrl()}/${encodeURIComponent(applyTargetId)}/apply?${params.toString()}`;
 
     let reported = false;
     krtFetch
@@ -822,7 +980,7 @@ function confirmApply() {
                 return;
             }
             toastOk(krtI18nText(i18n().toastApplyStarted, 'krtP4kImportI18n.toastApplyStarted'));
-            if (applyPanelEl) applyPanelEl.hidden = true;
+            krtModal.close(APPLY_MODAL);
             applyTargetId = null;
             loadJobs();
         });

@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepositor
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kApplyChoices;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportJobRunner;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kReviewCase;
@@ -172,7 +173,8 @@ class AdminP4kCorrectionControllerMvcTest {
     jobRepository.save(job);
     importService.applyImport(
         P4kCompression.toStoredPayload(P4kTestCatalogues.fixtureBytes()),
-        new P4kImportService.P4kApplyRequest(job.getId(), job.getCreatedBy(), false, false));
+        new P4kImportService.P4kApplyRequest(
+            job.getId(), job.getCreatedBy(), new P4kApplyChoices(false, false, false)));
     entityManager.flush();
   }
 

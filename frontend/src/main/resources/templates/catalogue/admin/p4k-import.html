@@ -45,6 +45,7 @@
                     <thead>
                     <tr>
                             <th th:text="#{admin.p4kImport.jobs.col.file}">Datei</th>
+                            <th th:text="#{admin.p4kImport.jobs.col.build}">Build</th>
                             <th th:text="#{admin.p4kImport.jobs.col.kind}">Typ</th>
                             <th class="cell-status" th:text="#{admin.p4kImport.jobs.col.status}">Status</th>
                             <th th:text="#{admin.p4kImport.jobs.col.summary}">Zusammenfassung</th>
@@ -61,40 +62,60 @@
         </div>
     </section>
 
-    <section id="krt-p4k-apply-panel" class="card card--accent p4k-panel" hidden aria-labelledby="krt-p4k-apply-title">
-        <div class="card-head">
-            <h2 id="krt-p4k-apply-title" class="card-title" th:text="#{admin.p4kImport.apply.panel.title}">Import anwenden</h2>
-        </div>
-        <p>
-            <span class="text-muted" th:text="#{admin.p4kImport.jobs.col.file}">Datei</span>:
-            <span id="krt-p4k-apply-filename" class="data-value"></span>
-        </p>
-        <div class="form-group">
-            <label>
-                <input type="checkbox" id="krt-p4k-create-new">
-                <span th:text="#{admin.p4kImport.createNew.label}">Neue Items und Schiffe anlegen</span>
-            </label>
-            <p class="form-hint">
-                <span th:text="#{admin.p4kImport.createNew.wouldCreate}">Laut Vorschau neu anzulegen</span>:
-                <span id="krt-p4k-would-create" class="data-value">0</span>
-            </p>
-            <p class="form-hint" th:text="#{admin.p4kImport.createNew.hint}">Angelegt werden nur spielbare Datensätze.</p>
-        </div>
-        <div id="krt-p4k-mass-guard-wrap" class="form-group" hidden>
-            <p id="krt-p4k-mass-guard-hint" class="form-hint" th:data-template="#{admin.p4kImport.massGuard.hint('{0}')}"></p>
-            <ul id="krt-p4k-mass-guard"></ul>
-            <label>
-                <input type="checkbox" id="krt-p4k-mark-anyway">
-                <span th:text="#{admin.p4kImport.massGuard.label}">Markierung trotzdem anwenden</span>
-            </label>
-        </div>
-        <div class="cluster">
-            <button type="button" id="krt-p4k-apply-confirm" class="btn btn--cta"
-                    th:text="#{admin.p4kImport.apply.panel.confirm}">Jetzt anwenden</button>
-            <button type="button" id="krt-p4k-apply-cancel" class="btn btn-ghost"
-                    th:text="#{admin.p4kImport.apply.panel.cancel}">Abbrechen</button>
-        </div>
-    </section>
+    <th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='krt-p4k-apply-modal', titleKey='admin.p4kImport.apply.panel.title', titleId='krt-p4k-apply-title', variant='krt-modal--wide', body=~{::krt-p4k-apply-body})}">
+        <th:block th:ref="krt-p4k-apply-body">
+            <div class="krt-modal-body stack gap-3">
+                <p class="m-0">
+                    <span class="text-muted" th:text="#{admin.p4kImport.jobs.col.file}">Datei</span>:
+                    <span id="krt-p4k-apply-filename" class="data-value"></span>
+                </p>
+                <p id="krt-p4k-apply-build" class="m-0" data-testid="p4k-apply-build" hidden>
+                    <span class="text-muted" th:text="#{admin.p4kImport.build.version}">Version</span>:
+                    <span id="krt-p4k-apply-build-version" class="data-value data-value--mono"></span>
+                    &nbsp;·&nbsp;
+                    <span class="text-muted" th:text="#{admin.p4kImport.build.changeNumber}">Change-Nummer</span>:
+                    <span id="krt-p4k-apply-build-change" class="data-value data-value--mono"></span>
+                </p>
+                <div id="krt-p4k-build-notice" class="alert alert-warning p4k-build-notice" role="alert" data-testid="p4k-build-notice" hidden
+                     th:data-same-title="#{admin.p4kImport.buildCheck.same.title}"
+                     th:data-same-text="#{admin.p4kImport.buildCheck.same.text('{0}', '{1}', '{2}')}"
+                     th:data-older-title="#{admin.p4kImport.buildCheck.older.title}"
+                     th:data-older-text="#{admin.p4kImport.buildCheck.older.text('{0}', '{1}', '{2}')}">
+                    <strong id="krt-p4k-build-notice-title"></strong>
+                    <span id="krt-p4k-build-notice-text"></span>
+                    <label id="krt-p4k-reapply-wrap" class="p4k-reapply" hidden>
+                        <input type="checkbox" id="krt-p4k-reapply">
+                        <span th:text="#{admin.p4kImport.buildCheck.override.label}">Gleichen Build trotzdem erneut anwenden</span>
+                    </label>
+                </div>
+                <div class="form-group">
+                    <label>
+                        <input type="checkbox" id="krt-p4k-create-new">
+                        <span th:text="#{admin.p4kImport.createNew.label}">Neue Items und Schiffe anlegen</span>
+                    </label>
+                    <p class="form-hint">
+                        <span th:text="#{admin.p4kImport.createNew.wouldCreate}">Laut Vorschau neu anzulegen</span>:
+                        <span id="krt-p4k-would-create" class="data-value">0</span>
+                    </p>
+                    <p class="form-hint" th:text="#{admin.p4kImport.createNew.hint}">Angelegt werden nur spielbare Datensätze.</p>
+                </div>
+                <div id="krt-p4k-mass-guard-wrap" class="form-group" hidden>
+                    <p id="krt-p4k-mass-guard-hint" class="form-hint" th:data-template="#{admin.p4kImport.massGuard.hint('{0}')}"></p>
+                    <ul id="krt-p4k-mass-guard"></ul>
+                    <label>
+                        <input type="checkbox" id="krt-p4k-mark-anyway">
+                        <span th:text="#{admin.p4kImport.massGuard.label}">Markierung trotzdem anwenden</span>
+                    </label>
+                </div>
+            </div>
+            <div class="krt-modal-foot">
+                <button type="button" id="krt-p4k-apply-cancel" class="btn btn-ghost"
+                        th:text="#{admin.p4kImport.apply.panel.cancel}">Abbrechen</button>
+                <button type="button" id="krt-p4k-apply-confirm" class="btn btn--cta"
+                        th:text="#{admin.p4kImport.apply.panel.confirm}">Jetzt anwenden</button>
+            </div>
+        </th:block>
+    </th:block>
 
     <section id="krt-p4k-results" class="card p4k-panel" hidden aria-labelledby="krt-p4k-results-title">
         <div class="card-head">
@@ -428,6 +449,10 @@
         summaryRunning:   /*[[#{admin.p4kImport.summary.running}]]*/ 'Processing...',
         colCreated:       /*[[#{admin.p4kImport.col.created}]]*/ 'Created',
         colKind:          /*[[#{admin.p4kImport.jobs.col.kind}]]*/ 'Type',
+        colBuild:         /*[[#{admin.p4kImport.jobs.col.build}]]*/ 'Build',
+        changeShort:      /*[[#{admin.p4kImport.build.changeShort}]]*/ 'Change {0}',
+        'buildCheck.ALREADY_APPLIED': /*[[#{admin.p4kImport.buildCheck.chip.ALREADY_APPLIED}]]*/ 'Already applied',
+        'buildCheck.OLDER': /*[[#{admin.p4kImport.buildCheck.chip.OLDER}]]*/ 'Older than applied',
         colSummary:       /*[[#{admin.p4kImport.jobs.col.summary}]]*/ 'Summary',
         actionView:       /*[[#{admin.p4kImport.action.view}]]*/ 'Details',
         actionApply:      /*[[#{admin.p4kImport.action.apply}]]*/ 'Apply',

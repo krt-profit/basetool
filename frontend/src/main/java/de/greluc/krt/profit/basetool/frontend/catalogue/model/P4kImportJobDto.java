@@ -35,10 +35,14 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  * @param createItemsAndShips for an APPLY run, whether unmatched playable items and ships are
  *     created
  * @param overrideMassGuard for an APPLY run, whether the admin overrode the sweep's mass guard
+ * @param overrideAppliedBuild for an APPLY run, whether the admin applied the newest applied run's
+ *     Build again (REQ-P4K-106)
  * @param sourceFilename original upload filename for display, or {@code null}
  * @param fileSizeBytes size of the uploaded catalog in bytes, or {@code null}
  * @param previewJobId for an APPLY run, the preview it was launched from, else {@code null}
  * @param result the per-type reconciliation result once {@code SUCCEEDED}, else {@code null}
+ * @param buildCheck for a {@code SUCCEEDED} preview, where its Build stands against the newest
+ *     applied run (REQ-P4K-106); else {@code null}
  * @param errorMessage the failure reason once {@code FAILED}, else {@code null}
  * @param createdAt ISO-8601 instant the run was enqueued
  * @param startedAt ISO-8601 instant the worker began, or {@code null}
@@ -52,11 +56,30 @@ public record P4kImportJobDto(
     @BackendEnumAsString String status,
     boolean createItemsAndShips,
     boolean overrideMassGuard,
+    boolean overrideAppliedBuild,
     String sourceFilename,
     Long fileSizeBytes,
     String previewJobId,
     P4kImportResultDto result,
+    BuildCheck buildCheck,
     String errorMessage,
     String createdAt,
     String startedAt,
-    String finishedAt) {}
+    String finishedAt) {
+
+  /**
+   * Where a finished preview's Build stands against the newest applied run, the one with the
+   * highest change number (REQ-P4K-106).
+   *
+   * @param standing {@code NEWER}, {@code ALREADY_APPLIED} or {@code OLDER}
+   * @param appliedChangeNumber that run's change number, or {@code null} before the first run
+   * @param appliedVersion that run's Build version, or {@code null} before the first run
+   * @param appliedAt ISO-8601 instant that run was applied, or {@code null} before the first run
+   */
+  @JsonIgnoreProperties(ignoreUnknown = true)
+  public record BuildCheck(
+      @BackendEnumAsString String standing,
+      Long appliedChangeNumber,
+      String appliedVersion,
+      String appliedAt) {}
+}
