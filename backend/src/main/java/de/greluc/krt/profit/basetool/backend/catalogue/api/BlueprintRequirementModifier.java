@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -90,6 +91,12 @@ public class BlueprintRequirementModifier extends AbstractEntity<UUID> {
   /** Position within the owner's modifier list (drives {@code @OrderBy}). */
   @Column(name = "order_index", nullable = false)
   private Integer orderIndex;
+
+  /**
+   * The position of the cost that carries the modifier in the P4K recipe, the key its ingredient
+   * quality belongs to (REQ-P4K-027); {@code null} on a modifier the SC Wiki wrote.
+   */
+  @Embedded @Nullable private BlueprintRecipePosition recipePosition;
 
   /** Internal stat key the modifier affects, e.g. {@code "weapon_damage"}. */
   @Column(name = "property_key")

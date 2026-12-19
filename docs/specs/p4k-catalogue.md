@@ -1904,6 +1904,8 @@ LIVE 4.10.197 rows "Construction Salvage" and "Construction Rubble" hand their W
   rewritten, the admin recipe view shows them for the whole recipe, and they set no slot's floor.
 - [x] A Wiki craft time that differs from the P4K value leaves the P4K value and is reported; on a
   P4K-unknown blueprint the Wiki writes it.
+- [x] Every P4K slot and modifier stores the position of its cost; a matching recipe without
+  positions gets them in place, neither reported nor rewritten; a Wiki-only slot keeps none.
 
 The first tier is the recipe: LIVE holds one tier per blueprint, and `craftTimeSeconds` and the
 dismantle's `tierIndex` name it; a further tier is not stored. The mandatory cost's root selection
@@ -1936,6 +1938,19 @@ Wiki's fill and do not count. A rewrite keeps, where the P4K delivers `null`, wh
 on the stored rows: slot names, stat labels, keys and directions, the lines' names, Wiki identities
 and links.
 
+**Recipe positions.** Each P4K group and modifier keeps the position of its cost in the tier, the
+key a crafting quality belongs to in the p4kx formula contract (`docs/catalog-combat-quality.md`
+there, `formulaVersion` 1): `recipe_tier_index`, `recipe_root` (`MANDATORY`, or `OPTIONAL` with
+`recipe_root_index`) and `recipe_option_path`, the zero-based option indices from the root cost
+down, all as the catalogue's cost `position` states them. A group carries its own cost's position,
+a modifier the position of the cost that holds it (an option or a nested selection), a recipe-wide
+modifier the mandatory cost's. A position the catalogue states incompletely is stored as none, and
+an unknown root is reported as an unknown value (`costLine.position.root`). A row the SC Wiki wrote
+has no position. Positions do not count for "equal": an APPLY gives a matching recipe whose
+positions differ the P4K's in place, neither reported nor rewritten. The blueprint DTOs expose them
+as `recipePosition`, `{tierIndex, slotPath}` in the contract's wire shape: a `mandatory` or
+`optional` (with `index`) first step, then one `option` step per index.
+
 The P4K's own value of each led scalar is kept beside it (`p4k_craft_time_seconds`,
 `p4k_default_available`, `p4k_dismantle_time_seconds`, `p4k_dismantle_efficiency`), and
 `p4k_recipe` marks a recipe the P4K wrote. The SC Wiki blueprint sync writes a led column only where
@@ -1952,7 +1967,8 @@ lists before a retired one, then by P4K GUID. The categories are `blueprint_cate
 `class_name`, `name`, `name_de` and the P4K stamps), linked as `blueprint.category_id`; every listed
 category is created. The SC Wiki's `category_uuid` stays as the Wiki serves it.
 
-**Enforced by:** `P4kBlueprintImportTest`, `ScWikiBlueprintSyncServiceTest`,
+**Enforced by:** `P4kBlueprintImportTest`, `P4kBlueprintRecipePositionImportTest`,
+`BlueprintRecipePositionDtoTest`, `ScWikiBlueprintSyncServiceTest`,
 `BlueprintCraftabilityServiceTest`, `JobOrderItemServiceTest`, `BlueprintMapperTest`,
 `AdminBlueprintsPageControllerMvcTest` · **Code:**
 `P4kBlueprintReconciler`, `P4kBlueprintRecipeReader`, `P4kBlueprintRecipe`, `P4kRecipeWikiFills`,

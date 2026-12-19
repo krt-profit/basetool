@@ -371,7 +371,8 @@ class BlueprintProductServiceTest {
     recipe.setWikiMetadata(metadata);
     when(blueprintRepository.findById(id1)).thenReturn(Optional.of(recipe));
     List<BlueprintRequirementGroupDto> groups =
-        List.of(new BlueprintRequirementGroupDto("Emitter", "EMITTER", 1, List.of(), List.of()));
+        List.of(
+            new BlueprintRequirementGroupDto("Emitter", "EMITTER", 1, List.of(), List.of(), null));
     List<BlueprintRequirementIngredientDto> ingredients =
         List.of(
             new BlueprintRequirementIngredientDto(

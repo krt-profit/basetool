@@ -135,6 +135,17 @@ public interface BlueprintMapper {
   }
 
   /**
+   * Maps a stored recipe position to its slot-path DTO.
+   *
+   * @param position the stored position, or {@code null}
+   * @return the DTO, or {@code null} without a position
+   */
+  @Nullable
+  default BlueprintRecipePositionDto toPositionDto(@Nullable BlueprintRecipePosition position) {
+    return position == null ? null : BlueprintRecipePositionDto.of(position);
+  }
+
+  /**
    * Maps one modifier curve segment to its DTO (field names match, so the mapping is implicit).
    *
    * @param segment the segment entity
