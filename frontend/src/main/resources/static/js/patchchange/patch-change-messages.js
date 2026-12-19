@@ -47,6 +47,8 @@ import { krtI18nText } from '/js/kernel/krt-i18n.js';
  * @property {string} exceptionLimit the hint at the most exceptions, `{0}` the limit
  * @property {string} exceptionKeep the mode label of a keeping exception
  * @property {string} exceptionWipe the mode label of a wiping exception
+ * @property {string} writtenAfter the warning on selected rows written after the live time, {0}
+ *     their count
  */
 
 /**
@@ -82,6 +84,7 @@ export function readMessages() {
         exceptionLimit: krtI18nText(data.exceptionLimit, 'data-exception-limit'),
         exceptionKeep: krtI18nText(data.exceptionKeep, 'data-exception-keep'),
         exceptionWipe: krtI18nText(data.exceptionWipe, 'data-exception-wipe'),
+        writtenAfter: krtI18nText(data.writtenAfter, 'data-written-after'),
     };
 }
 
