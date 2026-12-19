@@ -48,10 +48,11 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The storage-place proposals (REQ-P4K-086): only a visible object with a registration of its own
- * that players see and that holds no impounded goods is proposed, never a redirect source nor an
- * object that carries a place or is linked by a city or a space station; a redirect target names
- * the objects whose storage it holds, and a dismissal is final and audited.
+ * The storage-place proposals (REQ-P4K-086): only a visible object, or one the game hides in the
+ * starmap of a live system, with a registration of its own that players see and that holds no
+ * impounded goods is proposed, never a redirect source, an object inside another with a
+ * registration, nor an object that carries a place or is linked by a city or a space station; a
+ * redirect target names the objects whose storage it holds, and a dismissal is final and audited.
  */
 @SpringBootTest
 @Transactional
@@ -129,10 +130,8 @@ class StarmapStorageProposalsTest {
   }
 
   @Test
-  void anInvisibleObject_isNotProposed_unlessAnAdminSetsItVisible() {
+  void anUnplacedOrHiddenByAnAdminObject_isNotProposed_unlessAnAdminSetsItVisible() {
     StarmapObject deadSystem = registered("Krt Prop Dead System", DEAD);
-    StarmapObject hiddenInStarmap = registered("Krt Prop Hidden", LIVE);
-    hiddenInStarmap.setHideInStarmap(true);
     StarmapObject unplaced = registered("Krt Prop Unplaced", LIVE);
     unplaced.setPositionX(null);
     unplaced.setPositionY(null);
@@ -142,22 +141,75 @@ class StarmapStorageProposalsTest {
     StarmapObject retired = registered("Krt Prop Retired", LIVE);
     retired.setVisibilityOverride(StarmapVisibilityOverride.VISIBLE);
     retired.setP4kDeletedAt(Instant.now());
-    objectRepository.saveAllAndFlush(List.of(hiddenInStarmap, unplaced, overridden, retired));
+    objectRepository.saveAllAndFlush(List.of(unplaced, overridden, retired));
     StarmapObject control = registered("Krt Prop Control", LIVE);
 
     assertThat(proposedIds())
         .contains(control.getId())
-        .doesNotContain(
-            deadSystem.getId(),
-            hiddenInStarmap.getId(),
-            unplaced.getId(),
-            overridden.getId(),
-            retired.getId());
+        .doesNotContain(deadSystem.getId(), unplaced.getId(), overridden.getId(), retired.getId());
 
     deadSystem.setVisibilityOverride(StarmapVisibilityOverride.VISIBLE);
     objectRepository.saveAndFlush(deadSystem);
 
     assertThat(proposedIds()).contains(deadSystem.getId());
+  }
+
+  @Test
+  void anObjectTheGameHidesInTheStarmap_isProposedWhenPlacedInALiveSystem_flaggedHidden() {
+    StarmapObject hidden = registered("Krt Prop Hidden", LIVE);
+    hidden.setHideInStarmap(true);
+    StarmapObject unstatedFlag = registered("Krt Prop Hidden Unstated", LIVE);
+    unstatedFlag.setHideInStarmap(null);
+    StarmapObject hiddenUnplaced = registered("Krt Prop Hidden Unplaced", LIVE);
+    hiddenUnplaced.setHideInStarmap(true);
+    hiddenUnplaced.setPositionX(null);
+    hiddenUnplaced.setPositionY(null);
+    hiddenUnplaced.setPositionZ(null);
+    StarmapObject hiddenDead = registered("Krt Prop Hidden Dead", DEAD);
+    hiddenDead.setHideInStarmap(true);
+    StarmapObject hiddenByAdmin = registered("Krt Prop Hidden By Admin", LIVE);
+    hiddenByAdmin.setHideInStarmap(true);
+    hiddenByAdmin.setVisibilityOverride(StarmapVisibilityOverride.HIDDEN);
+    StarmapObject hiddenRetired = registered("Krt Prop Hidden Retired", LIVE);
+    hiddenRetired.setHideInStarmap(true);
+    hiddenRetired.setP4kDeletedAt(Instant.now());
+    objectRepository.saveAllAndFlush(
+        List.of(hidden, unstatedFlag, hiddenUnplaced, hiddenDead, hiddenByAdmin, hiddenRetired));
+    StarmapObject control = registered("Krt Prop Control", LIVE);
+
+    assertThat(proposalOf(hidden).hiddenInStarmap()).isTrue();
+    assertThat(proposalOf(unstatedFlag).hiddenInStarmap()).isTrue();
+    assertThat(proposalOf(control).hiddenInStarmap()).isFalse();
+    assertThat(proposedIds())
+        .doesNotContain(
+            hiddenUnplaced.getId(),
+            hiddenDead.getId(),
+            hiddenByAdmin.getId(),
+            hiddenRetired.getId());
+    assertThat(proposals.isOpen(hidden)).isTrue();
+    assertThat(proposals.isOpen(hiddenByAdmin)).isFalse();
+  }
+
+  @Test
+  void anObjectInsideAnotherWithARegistration_isNotProposed_visibleOrHidden() {
+    StarmapObject station = registered("Krt Prop Rest Stop", LIVE);
+    StarmapObject wing = stored("Krt Prop Wing", LIVE, null);
+    wing.setParentId(station.getId());
+    StarmapObject clinic = registered("Krt Prop Clinic", LIVE);
+    clinic.setParentId(wing.getId());
+    clinic.setHideInStarmap(true);
+    StarmapObject shop = registered("Krt Prop Shop", LIVE);
+    shop.setParentId(station.getId());
+    StarmapObject moon = stored("Krt Prop Moon", LIVE, null);
+    StarmapObject facility = registered("Krt Prop Facility", LIVE);
+    facility.setParentId(moon.getId());
+    facility.setHideInStarmap(true);
+    objectRepository.saveAllAndFlush(List.of(wing, clinic, shop, facility));
+
+    assertThat(proposedIds())
+        .contains(station.getId(), facility.getId())
+        .doesNotContain(clinic.getId(), shop.getId());
+    assertThat(proposals.isOpen(clinic)).isFalse();
   }
 
   @Test

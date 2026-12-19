@@ -361,6 +361,7 @@ class AdminStarmapControllerMvcTest {
             "Stanton",
             "Rest Stop",
             "Rastplatz",
+            true,
             new StarmapStorageDto(2, true, true, false),
             List.of(new StarmapObjectRefDto(ROW, "Apron_Daymar", "Apron", null)));
     when(backendApiClient.get(
@@ -371,6 +372,7 @@ class AdminStarmapControllerMvcTest {
         .perform(get("/admin/starmap/storage-proposals").param("page", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].className").value("RestStop_Daymar"))
+        .andExpect(jsonPath("$.content[0].hiddenInStarmap").value(true))
         .andExpect(jsonPath("$.content[0].storage.slots").value(2))
         .andExpect(jsonPath("$.content[0].sharedBy[0].name").value("Apron"));
   }

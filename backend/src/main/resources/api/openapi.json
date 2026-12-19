@@ -117041,6 +117041,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "hiddenInStarmap" : {
+            "type" : "boolean"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"
