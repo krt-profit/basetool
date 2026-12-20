@@ -54,6 +54,8 @@ import org.jetbrains.annotations.Nullable;
  *     does not state both the carried and the required tags
  * @param miningLaser the values of the item's mining laser component (REQ-P4K-105), or {@code null}
  *     when the catalogue lists no mining laser of the item
+ * @param facts the item facts of its shield generator, quantum drive or suit armour (REQ-P4K-111),
+ *     or {@code null} when the catalogue states none
  */
 public record P4kItemDto(
     @Nullable String guid,
@@ -74,5 +76,6 @@ public record P4kItemDto(
     @Nullable P4kDefaultMounts defaultMounts,
     @Nullable P4kSourced<Double> fuelCapacityScu,
     @Nullable P4kItemTags tags,
-    @Nullable P4kMiningLaser miningLaser)
+    @Nullable P4kMiningLaser miningLaser,
+    @Nullable P4kItemFacts facts)
     implements P4kRecord {}

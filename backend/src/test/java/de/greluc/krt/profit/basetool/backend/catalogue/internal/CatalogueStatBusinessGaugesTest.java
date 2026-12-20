@@ -36,7 +36,8 @@ import org.junit.jupiter.api.Test;
 /**
  * {@code basetool_catalogue_items_with_stats} carries {@code source} with exactly {@code P4K} and
  * {@code SCWIKI}, and {@code basetool_catalogue_weapons_with_fire_modes} counts the weapons with
- * stored fire modes (REQ-OBS-023).
+ * stored fire modes, and {@code basetool_catalogue_items_with_facts} the items with stored item
+ * facts (REQ-OBS-023).
  */
 class CatalogueStatBusinessGaugesTest {
 
@@ -47,7 +48,10 @@ class CatalogueStatBusinessGaugesTest {
     when(repository.countItemsWithStatsBySource(GameItemStatSource.SCWIKI)).thenReturn(80L);
     SimpleMeterRegistry registry = new SimpleMeterRegistry();
     CatalogueStatBusinessGauges gauges =
-        new CatalogueStatBusinessGauges(repository, mock(GameItemWeaponModeRepository.class));
+        new CatalogueStatBusinessGauges(
+            repository,
+            mock(GameItemWeaponModeRepository.class),
+            mock(GameItemFactValueRepository.class));
 
     gauges.register(registry);
     assertThat(values(registry)).isEqualTo(Map.of("P4K", 0.0, "SCWIKI", 0.0));
@@ -62,7 +66,8 @@ class CatalogueStatBusinessGaugesTest {
     when(modes.countWeapons()).thenReturn(612L);
     SimpleMeterRegistry registry = new SimpleMeterRegistry();
     CatalogueStatBusinessGauges gauges =
-        new CatalogueStatBusinessGauges(mock(GameItemStatRepository.class), modes);
+        new CatalogueStatBusinessGauges(
+            mock(GameItemStatRepository.class), modes, mock(GameItemFactValueRepository.class));
 
     gauges.register(registry);
     assertThat(weapons(registry)).isZero();
@@ -78,13 +83,34 @@ class CatalogueStatBusinessGaugesTest {
     when(modes.countProjectileModesWithoutFlightDistance()).thenReturn(12L);
     SimpleMeterRegistry registry = new SimpleMeterRegistry();
     CatalogueStatBusinessGauges gauges =
-        new CatalogueStatBusinessGauges(mock(GameItemStatRepository.class), modes);
+        new CatalogueStatBusinessGauges(
+            mock(GameItemStatRepository.class), modes, mock(GameItemFactValueRepository.class));
 
     gauges.register(registry);
     assertThat(projectileModes(registry)).isEqualTo(Map.of("stated", 0.0, "unstated", 0.0));
 
     gauges.sample();
     assertThat(projectileModes(registry)).isEqualTo(Map.of("stated", 940.0, "unstated", 12.0));
+  }
+
+  @Test
+  void itemsWithFacts_isZeroBeforeAndTheCountAfterASample() {
+    GameItemFactValueRepository facts = mock(GameItemFactValueRepository.class);
+    when(facts.countItemsWithFacts()).thenReturn(321L);
+    SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    CatalogueStatBusinessGauges gauges =
+        new CatalogueStatBusinessGauges(
+            mock(GameItemStatRepository.class), mock(GameItemWeaponModeRepository.class), facts);
+
+    gauges.register(registry);
+    assertThat(itemsWithFacts(registry)).isZero();
+
+    gauges.sample();
+    assertThat(itemsWithFacts(registry)).isEqualTo(321.0);
+  }
+
+  private static double itemsWithFacts(SimpleMeterRegistry registry) {
+    return registry.get(CatalogueMetricNames.CATALOGUE_ITEMS_WITH_FACTS).gauge().value();
   }
 
   private static Map<String, Double> projectileModes(SimpleMeterRegistry registry) {

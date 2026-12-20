@@ -49,4 +49,16 @@ interface CatalogueItemFactsRepository extends Repository<GameItem, UUID> {
           + "s.gameItem.id, s.property, s.baseValue, s.source, s.p4kValueOrigin)"
           + " FROM GameItemStat s")
   List<StoredItemStat> findAllStats();
+
+  /**
+   * Reads every stored item fact without loading an entity (REQ-P4K-111).
+   *
+   * @return every fact row, in no particular order
+   */
+  @NotNull
+  @Query(
+      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.internal.StoredItemFact("
+          + "f.gameItem.id, f.fact, f.factValue, f.p4kValueOrigin)"
+          + " FROM GameItemFactValue f")
+  List<StoredItemFact> findAllFacts();
 }
