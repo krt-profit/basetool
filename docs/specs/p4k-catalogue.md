@@ -1502,8 +1502,10 @@ the licence with its link, and whether the text was changed.
   different name.
 - [x] A material UEX does not know becomes RAW when it has `refinedSubtypeGuid` and its target
   REFINED; a material UEX knows keeps the UEX type.
-- [x] An APPLY keeps a refined material an admin overrides and reports the P4K link it does not
-  write; once the admin hands the field back, the next APPLY writes the P4K link again.
+- [x] A curator's correction of a record's `refinedSubtypeGuid` links the material it joins on every
+  APPLY.
+- [x] The admin edit refuses to change the refined material or the resource group of a material
+  with a `p4k_uuid`, and changes both on a material without one.
 
 `P4kCommodityReconciler` writes the led values through `P4kRowWriter.lead` (a `CHANGED` row each);
 `subtypeGuid` is `material.p4k_subtype_uuid`, and the join is `P4kCommodityJoin`. The two review
@@ -1522,26 +1524,30 @@ it keeps its value, and a created row starts as `NO_REFINE`. A UEX name or SC Wi
 differs on a row with a `p4k_uuid` is reported as `P4K_DISAGREEMENT`. The P4K also leads
 `material.name_de` (REQ-P4K-023).
 
-**Admin override.** An admin who changes the refined material of a material with a `p4k_uuid` on
-`/admin/materials` (`MaterialService.updateMaterial`) sets `material.refined_material_manual` (V357,
-`MaterialP4kOverride.REFINED_MATERIAL`, audited `CATALOGUE_MATERIAL_P4K_OVERRIDE_SET` with `field`
-and `valueId`); the resource group of REQ-P4K-025 sets `resource_group_manual` the same way. A
-material without a `p4k_uuid` gets no override from an edit. While a field is overridden, an APPLY
-writes neither the refined-from link nor the material an admin assigned to its resource
-(`P4kResourceAssignments`) onto it, and records a P4K value that differs from the stored one in
-`external_sync_report` as `P4K_DISAGREEMENT` (aggregate `commodity`,
-`column=refined_material_id|category_id;stored=…;source=…`); a preview writes and records nothing.
-The page shows each overridden field with a "von Hand" chip and a button "An den Import
-zurückgeben", which calls `DELETE /api/v1/materials/{id}/p4k-overrides/{field}?version=`
-(`CATALOGUE_MATERIAL_P4K_OVERRIDE_RELEASED`) through `krtFetch` and hides the chip in place. The
-release only clears the flag and keeps the stored value: the Basetool keeps no P4K value per row,
-so the next APPLY writes it. Both writes check the material's `@Version`.
+**Corrections, not overrides.** The refined material and the resource group (REQ-P4K-025) of a
+material with a `p4k_uuid` follow its commodity record on every APPLY. A curator changes them with
+a P4K correction of the record's `refinedSubtypeGuid` or `typeGuid` (kind `COMMODITY`, REQ-P4K-091),
+which the overlay applies before the reconciler, so a corrected `refinedSubtypeGuid` reaches the
+material its `subtypeGuid` joins or the material an admin assigned to it (`P4kResourceAssignments`).
+`MaterialService.updateMaterial` refuses with `400`, before any write, an edit that changes either
+field of such a material; `/admin/materials` shows both read-only, each with a link "Korrigieren"
+that opens a new correction of that field on the corrections page (REQ-P4K-108). A material without
+a `p4k_uuid` keeps both editable. The material carries its record's GUID as `p4kRecordGuid`.
+V525 turned each manual override the earlier `resource_group_manual` / `refined_material_manual`
+flags held into a curator's correction with the reason "Aus einer manuellen Übersteuerung
+übernommen." / "Migrated from a manual override.", authored by the override's latest audit actor,
+else the resolver of the material's "no resource group" case; an override whose material or value
+has no P4K identity, or that has no author, only lost its flag. It then dropped the flags; the
+audit events `CATALOGUE_MATERIAL_P4K_OVERRIDE_SET` and `CATALOGUE_MATERIAL_P4K_OVERRIDE_RELEASED`
+are no longer written and stay readable in the audit log.
 
 **Enforced by:** `P4kCommodityPrecedenceTest`, `P4kCommodityRulesImportTest`,
-`UexCommodityServiceTest`, `P4kMaterialOverrideTest`, `MaterialP4kOverrideServiceTest`,
+`UexCommodityServiceTest`, `P4kMaterialCorrectionTest`, `MaterialP4kLedFieldsServiceTest`,
 `AdminMaterialsPageControllerMvcTest`
-· **Code:** `P4kCommodityReconciler`, `P4kCommodityJoin`, `MaterialP4kOverride` · **ADR:**
-[ADR-0339](../adr/0339-the-p4k-catalogue-leads-commodities-and-its-resource-groups-become-the-commodity-categories.md) · **Issues:** #2891
+· **Code:** `P4kCommodityReconciler`, `P4kCommodityJoin`, `MaterialService` · **ADR:**
+[ADR-0339](../adr/0339-the-p4k-catalogue-leads-commodities-and-its-resource-groups-become-the-commodity-categories.md),
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #2891,
+#3094
 
 ### REQ-P4K-025 — the resource groups are the commodity categories
 
@@ -1549,8 +1555,8 @@ The `resourceGroups` kind becomes the commodity categories: P4K GUID as identity
 `name_de` from the P4K (the `className` when the name is a placeholder and `en` is `null`),
 `parentGuid` as the parent with a cycle guard (a group never becomes its own ancestor). The
 admin-maintained categories are not mapped onto groups: each P4K-matched material takes its group
-from its catalogue record on APPLY (`typeGuid`, REQ-P4K-024), unless an admin overrides it (the
-admin override of REQ-P4K-024). A material no record matches takes the group of the
+from its catalogue record on APPLY (`typeGuid`, REQ-P4K-024), as a curator's correction of that
+record states it where one is live. A material no record matches takes the group of the
 `ResourceType` it stands for (REQ-P4K-073). A material the game files know that has no group after
 an APPLY (its record names no group, or its type no single group) opens a review case "no resource
 group", which an admin resolves by assigning an existing group; one the game files lack opens none
@@ -1571,9 +1577,9 @@ category-to-group mapping holds.)
 - [x] No admin endpoint creates or renames a category.
 - [x] Of two groups sharing a name, the one of the higher GUID shows its class name in parentheses,
   in English and German, whatever the catalogue's order.
-- [x] An APPLY keeps a group an admin overrides, reports the P4K group, and opens no "no resource
-  group" case while the overriding group is a resource group; the case's `ASSIGN` sets the same
-  override.
+- [x] A curator's correction of a record's `typeGuid` holds the material's group on every APPLY
+  and opens no "no resource group" case; the case's `ASSIGN` makes such a correction for a material
+  with a `p4k_uuid`.
 
 The groups are the rows of `material_category` (V348: `p4k_uuid`, `class_name`, `name_de`,
 `parent_id` and the P4K stamps; the name is not unique). Groups of one catalogue sharing an English
@@ -1599,15 +1605,18 @@ GUID a name-based UUID of the material's name); a later run closes it as `RESOLV
 material has a group or the game files no longer know it.
 It is resolved only as `ASSIGN` with a live resource group from
 `GET /api/v1/catalog/admin/import/p4k/resource-groups` (`CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED`),
-which sets `resource_group_manual`, so a later record naming a group does not replace the admin's;
-keep and hide do not apply. An overridden material is left out of the run's grouped set, so its
-stored group decides whether it opens a case. An admin category is a `material_category` row without `p4k_uuid`; the
+which sets the group and, for a material with a `p4k_uuid`, makes a curator's correction of its
+record's `typeGuid` (reasons "Ressourcengruppe im P4K-Review zugewiesen." / "Resource group assigned
+in the P4K review.", refused while a curator's correction of that address is live), so every later
+APPLY keeps the group; a material without one keeps the assigned resource group, which the type
+grouping of REQ-P4K-073 never replaces. Keep and hide do not apply. An admin category is a
+`material_category` row without `p4k_uuid`; the
 APPLY deletes the unreferenced ones (it is no P4K row, so REQ-P4K-013's stamp does not apply) and
 records the number as `adminCategoriesRetired` on `CATALOGUE_P4K_APPLIED`.
 
 **Enforced by:** `P4kResourceGroupImportTest`, `P4kMaterialGroupReviewTest`,
 `P4kCommodityRulesImportTest`, `P4kResourceGroupNamesTest`, `MaterialCategoryControllerTest`,
-`P4kMaterialOverrideTest` · **Code:** `P4kResourceGroupReconciler`, `P4kResourceGroupNames`,
+`P4kMaterialCorrectionTest` · **Code:** `P4kResourceGroupReconciler`, `P4kResourceGroupNames`,
 `P4kMaterialGroupReview`, `P4kMaterialTypeGroups`
 · **ADR:**
 [ADR-0339](../adr/0339-the-p4k-catalogue-leads-commodities-and-its-resource-groups-become-the-commodity-categories.md) · **Issues:** #2891, #2825
@@ -1701,16 +1710,15 @@ The import reads the catalogue's `resourceTypes` when it lists them (`P4kResourc
 class name, name and the `groupGuids` that list the type; every type of LIVE 4.10.200 has exactly
 one); a catalogue without the kind is read as before, and a type a commodity names is then known
 by that record's `typeGuid`. A live material no commodity record of the run reconciles, whose
-group is none or an admin category and that no admin override holds, takes the group of the type
-it stands for:
+group is none or an admin category, takes the group of the type it stands for:
 
 - **G1:** the type of its SC Wiki UUID, else of its stored `p4k_subtype_uuid`;
 - **G2:** else the only type whose English name, reduced to `[a-z0-9]`, equals the material's
   reduced name ("Ship Ammunition – Size 1" → `ShipAmmoSize1` → `Bulk_Supplies`).
 
 The group reconciler creates the groups those types name (REQ-P4K-025). The write is reported
-`CHANGED category_id` on the material; a preview writes nothing. An admin's override
-(`resource_group_manual`) keeps its group. A **placeholder group** is a resource group whose
+`CHANGED category_id` on the material; a preview writes nothing. A material whose group is a
+resource group keeps it. A **placeholder group** is a resource group whose
 English name is the placeholder (`name.en` absent) and that no commodity record of the catalogue
 names as its `typeGuid` (LIVE 4.10.200: `HeatPlaceholder`, `CleanAir`, `LifeSupportPlaceholder`,
 `PowerPlaceholder`; the named-by-commodities `UnrefinedOres`, `Raw_Minerals` and `Halogen` are
@@ -1722,7 +1730,7 @@ material whose type only a placeholder group lists, such as the Wiki row "Molina
 
 - [x] A Wiki-only material takes the group of the type its Wiki UUID names, created by the run.
 - [x] A UEX material takes the group of the only type of its reduced name.
-- [x] A group an admin overrides stays.
+- [x] A material whose group is a resource group keeps it when its type names another.
 - [x] A material whose type only a placeholder group lists takes no group, the placeholder group is
   not created, and no case opens.
 - [x] The reader reads the resource types with their groups, and none from a file without them.

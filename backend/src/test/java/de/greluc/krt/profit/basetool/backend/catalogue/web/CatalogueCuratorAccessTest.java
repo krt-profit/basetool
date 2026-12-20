@@ -78,9 +78,7 @@ class CatalogueCuratorAccessTest {
   }
 
   static Stream<String> curatorDeletes() {
-    return Stream.of(
-        "/api/v1/materials/" + ABSENT + "/p4k-overrides/RESOURCE_GROUP?version=0",
-        "/api/v1/locations/" + ABSENT);
+    return Stream.of("/api/v1/locations/" + ABSENT);
   }
 
   static Stream<String> adminOnlyReads() {

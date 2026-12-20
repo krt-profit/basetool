@@ -27,6 +27,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import java.util.List;
@@ -65,6 +67,7 @@ class P4kMaterialGroupReviewTest {
   @Autowired private MaterialRepository materialRepository;
   @Autowired private P4kReviewCaseRepository reviewCaseRepository;
   @Autowired private P4kReviewService reviewService;
+  @Autowired private P4kCorrectionRepository correctionRepository;
 
   private P4kImportRuns runs;
 
@@ -165,7 +168,16 @@ class P4kMaterialGroupReviewTest {
 
     assertThat(resolved.status()).isEqualTo(P4kReviewStatus.REVIEWED);
     assertThat(unknown.getCategory()).isEqualTo(mineral);
-    assertThat(unknown.isResourceGroupManual()).isTrue();
+    assertThat(correctionRepository.findAll())
+        .singleElement()
+        .satisfies(correction -> {
+          assertThat(correction.getKind()).isEqualTo(P4kKind.COMMODITY);
+          assertThat(correction.getRecordGuid()).isEqualTo(unknown.getP4kUuid());
+          assertThat(correction.getFieldPath()).isEqualTo("typeGuid");
+          assertThat(correction.getCorrectedValue()).isEqualTo('"' + MINERAL.toString() + '"');
+          assertThat(correction.getSource()).isEqualTo(P4kCorrectionSource.CURATOR);
+          assertThat(correction.getCreatedBy()).isEqualTo(ADMIN);
+        });
     assertThat(groupCase(unknown).getResolution()).isEqualTo(P4kReviewResolution.ASSIGN);
   }
 

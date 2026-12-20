@@ -49,6 +49,7 @@ public interface MaterialMapper {
           "java(entity.getSourceSystems() =="
               + " de.greluc.krt.profit.basetool.backend.catalogue.api."
               + "MaterialSourceSystem.MANUAL)")
+  @Mapping(target = "p4kRecordGuid", source = "p4kUuid")
   @Mapping(target = "miningData", ignore = true)
   MaterialDto toDto(Material entity);
 

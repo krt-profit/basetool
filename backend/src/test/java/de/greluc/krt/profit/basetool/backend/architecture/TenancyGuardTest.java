@@ -479,8 +479,6 @@ class TenancyGuardTest {
   private static final Map<HandlerKey, String> NOT_TENANT_WRITES =
       Map.of(
           new HandlerKey(MaterialController.class, "updateMaterial"),
-          "writes the global material row; only the admin-gated delete cascades into units",
-          new HandlerKey(MaterialController.class, "releaseP4kOverride"),
           "writes the global material row; only the admin-gated delete cascades into units");
 
   /** The controllers the replaced simple-name whitelist covered; the marker rule must keep them. */

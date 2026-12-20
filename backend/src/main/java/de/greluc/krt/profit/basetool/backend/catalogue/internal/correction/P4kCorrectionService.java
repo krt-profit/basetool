@@ -66,6 +66,15 @@ public class P4kCorrectionService {
   /** The refusal of a curator's write to a correction the scmdb sync keeps. */
   private static final String SCMDB_FOLLOWS_SCMDB = "An scmdb correction follows the scmdb data.";
 
+  /** The export path of a commodity's resource group. */
+  private static final String RESOURCE_GROUP_PATH = "typeGuid";
+
+  /** The German reason of a resource group assigned in a review case. */
+  private static final String GROUP_CASE_REASON_DE = "Ressourcengruppe im P4K-Review zugewiesen.";
+
+  /** The English reason of a resource group assigned in a review case. */
+  private static final String GROUP_CASE_REASON_EN = "Resource group assigned in the P4K review.";
+
   private final P4kCorrectionRepository repository;
   private final P4kCorrectionValues values;
   private final P4kImportRunRepository runRepository;
@@ -335,6 +344,34 @@ public class P4kCorrectionService {
     if (correction.isLive()) {
       liftLive(correction, curatorId);
     }
+  }
+
+  /**
+   * Corrects a commodity record's resource group to the group an admin assigned in a {@code
+   * NO_RESOURCE_GROUP} case, inside the caller's transaction (REQ-P4K-025); the caller holds the
+   * {@link SyncCoordinator} lock.
+   *
+   * @param recordGuid the GUID of the material's commodity record
+   * @param groupGuid the P4K GUID of the assigned resource group
+   * @param curatorId the resolving admin
+   * @return the new correction
+   * @throws BusinessConflictException when a curator's correction of the record's group is live
+   */
+  @Transactional(propagation = Propagation.MANDATORY)
+  @NotNull
+  public P4kCorrectionDto correctResourceGroupFromCase(
+      @NotNull UUID recordGuid, @NotNull UUID groupGuid, @NotNull UUID curatorId) {
+    return createWithinLock(
+        new P4kCorrectionCreateRequest(
+            P4kKind.COMMODITY,
+            recordGuid,
+            RESOURCE_GROUP_PATH,
+            null,
+            '"' + groupGuid.toString() + '"',
+            GROUP_CASE_REASON_DE,
+            GROUP_CASE_REASON_EN,
+            null),
+        curatorId);
   }
 
   /**

@@ -20,15 +20,21 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrection;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
-import java.util.List;
+import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,24 +43,27 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * A P4K APPLY keeps a material's resource group and refined material an admin overrides, reports
- * the P4K value it does not write, and leads the field again once the admin hands it back
- * (REQ-P4K-024, REQ-P4K-025).
+ * A material's resource group and refined material follow the P4K, which a curator's correction of
+ * the commodity record changes on every APPLY; the admin edit no longer changes them on a P4K-known
+ * material (REQ-P4K-024, REQ-P4K-025).
  */
 @SpringBootTest
 @Transactional
-class P4kMaterialOverrideTest {
+class P4kMaterialCorrectionTest {
 
   private static final UUID BORASE = UUID.fromString("001c7bc6-2bb6-4f66-a8ef-a1c63e80ffc5");
   private static final UUID MINERAL = UUID.fromString("8e17c99b-1bf6-49cb-838e-e7eb72a9088f");
   private static final UUID METAL = UUID.fromString("8e17c99b-1bf6-49cb-838e-e7eb72a90890");
+
+  /** The curator every correction of these tests is made by. */
+  private static final UUID CURATOR = UUID.fromString("00000000-0000-0000-0000-00000000c0de");
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private MaterialCategoryRepository categoryRepository;
   @Autowired private MaterialRepository materialRepository;
   @Autowired private P4kReviewCaseRepository reviewCaseRepository;
-  @Autowired private ExternalSyncReportRepository syncReportRepository;
+  @Autowired private P4kCorrectionRepository correctionRepository;
   @Autowired private MaterialService materialService;
 
   private P4kImportRuns runs;
@@ -73,7 +82,7 @@ class P4kMaterialOverrideTest {
     return P4kTestCatalogues.bytes(root);
   }
 
-  private Material material(String name, UUID p4kUuid) {
+  private Material material(String name, @Nullable UUID p4kUuid) {
     Material material = new Material();
     material.setName(name);
     material.setType(MaterialType.RAW);
@@ -81,16 +90,48 @@ class P4kMaterialOverrideTest {
     return materialRepository.saveAndFlush(material);
   }
 
-  private List<String> disagreements(UUID runId) {
-    return syncReportRepository.findAll().stream()
-        .filter(r -> runId.equals(r.getRunId()))
-        .filter(r -> r.getEventType() == SyncEventType.P4K_DISAGREEMENT)
-        .map(ExternalSyncReport::getDetail)
-        .toList();
+  /**
+   * Stores a curator's live correction of Borase's commodity record.
+   *
+   * @param path the field path
+   * @param guid the corrected GUID
+   */
+  private void correctBorase(@NotNull String path, @NotNull UUID guid) {
+    P4kCorrection correction = new P4kCorrection();
+    correction.setKind(P4kKind.COMMODITY);
+    correction.setRecordGuid(BORASE);
+    correction.setFieldPath(path);
+    correction.setSource(P4kCorrectionSource.CURATOR);
+    correction.setCorrectedValue('"' + guid.toString() + '"');
+    correction.setCreatedBy(CURATOR);
+    correction.setReasonDe("Die Gruppe ist falsch.");
+    correction.setReasonEn("The group is wrong.");
+    correctionRepository.saveAndFlush(correction);
   }
 
-  /** Sets Borase's group to Metal through the admin edit. */
-  private void overrideGroup(Material borase) {
+  @Test
+  void aCorrectedGroup_holdsOnEveryApply() {
+    Material borase = material("Borase", BORASE);
+    runs.apply(withGroups(), false);
+    assertThat(borase.getCategory().getP4kUuid()).isEqualTo(MINERAL);
+
+    correctBorase("typeGuid", METAL);
+    runs.apply(withGroups(), false);
+    runs.apply(withGroups(), false);
+
+    assertThat(borase.getCategory().getP4kUuid()).isEqualTo(METAL);
+    assertThat(
+            reviewCaseRepository.findByKindAndGuidAndReason(
+                P4kKind.COMMODITY,
+                P4kMaterialGroupReview.caseGuid(borase.getName()),
+                P4kReviewReason.NO_RESOURCE_GROUP))
+        .isEmpty();
+  }
+
+  @Test
+  void theAdminEdit_refusesToChangeTheGroupOfAP4kKnownMaterial() {
+    Material borase = material("Borase", BORASE);
+    runs.apply(withGroups(), false);
     materialRepository.flush();
     MaterialCategory metal = categoryRepository.findByP4kUuid(METAL).orElseThrow();
     Material edit = new Material();
@@ -101,63 +142,21 @@ class P4kMaterialOverrideTest {
     edit.setIsJobOrder(borase.getIsJobOrder());
     edit.setCategory(metal);
     edit.setVersion(borase.getVersion());
-    materialService.updateMaterial(borase.getId(), edit);
-    materialRepository.flush();
-  }
 
-  @Test
-  void anOverriddenGroup_survivesTheApply_andTheRunReportsTheP4kGroup() {
-    Material borase = material("Borase", BORASE);
-    runs.apply(withGroups(), false);
+    assertThatThrownBy(() -> materialService.updateMaterial(borase.getId(), edit))
+        .isInstanceOf(BadRequestException.class);
     assertThat(borase.getCategory().getP4kUuid()).isEqualTo(MINERAL);
-
-    overrideGroup(borase);
-    UUID runId = runs.apply(withGroups(), false).runId();
-
-    assertThat(borase.isResourceGroupManual()).isTrue();
-    assertThat(borase.getCategory().getP4kUuid()).isEqualTo(METAL);
-    assertThat(disagreements(runId))
-        .containsExactly("column=category_id;stored=Metal;source=Mineral");
-    assertThat(
-            reviewCaseRepository.findByKindAndGuidAndReason(
-                P4kKind.COMMODITY,
-                P4kMaterialGroupReview.caseGuid(borase.getName()),
-                P4kReviewReason.NO_RESOURCE_GROUP))
-        .isEmpty();
   }
 
   @Test
-  void aReleasedGroup_followsTheP4kAgainOnTheNextApply() {
-    Material borase = material("Borase", BORASE);
-    runs.apply(withGroups(), false);
-    overrideGroup(borase);
-
-    materialService.releaseP4kOverride(
-        borase.getId(), MaterialP4kOverride.RESOURCE_GROUP, borase.getVersion());
-    UUID runId = runs.apply(withGroups(), false).runId();
-
-    assertThat(borase.isResourceGroupManual()).isFalse();
-    assertThat(borase.getCategory().getP4kUuid()).isEqualTo(MINERAL);
-    assertThat(disagreements(runId)).isEmpty();
-  }
-
-  @Test
-  void anOverriddenRefinedMaterial_survivesTheApply_andTheRunReportsTheP4kLink() {
-    ObjectNode root = P4kTestCatalogues.tree();
-    P4kReducedRecords.commodityPresentation(root, BORASE)
-        .put("refinedSubtypeGuid", P4kTestCatalogues.ASLARITE.toString());
+  void aCorrectedRefinedSubtype_linksTheMaterialItJoins() {
     Material borase = material("Borase", null);
     Material aslarite = material("Aslarite", null);
-    Material chosen = material("Chosen By Hand", null);
-    borase.setRefinedMaterial(chosen);
-    borase.setRefinedMaterialManual(true);
-    materialRepository.flush();
 
-    UUID runId = runs.apply(P4kTestCatalogues.bytes(root), false).runId();
+    correctBorase("refinedSubtypeGuid", P4kTestCatalogues.ASLARITE);
+    runs.apply(P4kTestCatalogues.bytes(P4kTestCatalogues.tree()), false);
 
-    assertThat(borase.getRefinedMaterial()).isEqualTo(chosen);
+    assertThat(borase.getRefinedMaterial()).isEqualTo(aslarite);
     assertThat(aslarite.getType()).isEqualTo(MaterialType.REFINED);
-    assertThat(disagreements(runId))
-        .contains("column=refined_material_id;stored=Chosen By Hand;source=Aslarite");
   }
 }
