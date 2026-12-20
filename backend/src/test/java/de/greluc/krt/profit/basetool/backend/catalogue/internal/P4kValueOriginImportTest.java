@@ -145,8 +145,7 @@ class P4kValueOriginImportTest {
                     P4kTestCatalogues.SHIELD.toString())
                 .get("maxHealth"))
         .put(MARKER, true);
-    P4kTestCatalogues.build(root)
-        .put("changeNumber", String.valueOf(Long.parseLong(P4kTestCatalogues.CHANGE_NUMBER) + 1));
+    P4kTestCatalogues.build(root).put("changeNumber", P4kTestCatalogues.NEXT_CHANGE_NUMBER);
 
     runs.apply(P4kTestCatalogues.bytes(root), false);
 
