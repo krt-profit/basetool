@@ -60,6 +60,8 @@ class P4kReconcilers {
   private final P4kShopReconciler shopReconciler;
   private final P4kShopLinker shopLinker;
   private final P4kReputationReconciler reputationReconciler;
+  private final P4kContractReconciler contractReconciler;
+  private final P4kContractScenarioReconciler contractScenarioReconciler;
 
   /**
    * Reconciles every kind of a catalogue: the base kinds with the items' default mounts
@@ -70,7 +72,7 @@ class P4kReconcilers {
    * links when the catalogue lists starmap objects (REQ-P4K-034, REQ-P4K-035), then the storage
    * places against the registrations when it states them completely (REQ-P4K-088), the shops with
    * their item lists and terminal links when it lists shops (REQ-P4K-042…044), and the reputation
-   * records (REQ-P4K-089, REQ-P4K-090).
+   * records (REQ-P4K-089, REQ-P4K-090), then the contracts and contract scenarios (REQ-P4K-109).
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts, which it does not hold in memory
@@ -125,6 +127,8 @@ class P4kReconcilers {
     }
     reputationReconciler.reconcile(
         catalogue.reputation(), catalogue.head().isComplete(P4kCatalogue.EARNED_SCOPES), context);
+    contractReconciler.reconcile(catalogue.contracts().contracts(), context);
+    contractScenarioReconciler.reconcile(catalogue.contracts().scenarios(), context);
     return new Outcome(ingredientsResolved, commodities, shipRepairs.size());
   }
 

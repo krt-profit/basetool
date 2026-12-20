@@ -352,6 +352,15 @@ exempt-table|faction_reputation_earned_scope
 exempt-table|faction_reputation_enemy
 exempt-table|faction_reputation_perk_list
 exempt-table|flyway_schema_history
+exempt-table|game_contract
+exempt-table|game_contract_blueprint_reward
+exempt-table|game_contract_fixed_reward
+exempt-table|game_contract_offer_place
+exempt-table|game_contract_pickup_place
+exempt-table|game_contract_reputation_gain
+exempt-table|game_contract_scenario
+exempt-table|game_contract_scenario_tier
+exempt-table|game_contract_standing_requirement
 exempt-table|game_faction
 exempt-table|game_faction_ally
 exempt-table|game_faction_enemy

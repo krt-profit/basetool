@@ -22,9 +22,12 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
@@ -46,6 +49,9 @@ final class P4kReducedParts {
   /** Every dataset a read holds in memory. */
   private static final Set<String> HELD = held();
 
+  /** The datasets read in part, with the union of the fields every part keeps of a row. */
+  private static final Map<String, Set<String>> KEPT_FIELDS = keptFieldsByPath();
+
   private final P4kReducedTexts texts = new P4kReducedTexts();
   private final P4kReducedItems items = new P4kReducedItems();
   private final P4kReducedItemStats stats = new P4kReducedItemStats();
@@ -63,6 +69,8 @@ final class P4kReducedParts {
   private final P4kReducedPerkLists perkLists = new P4kReducedPerkLists();
   private final P4kReducedGameFactions gameFactions = new P4kReducedGameFactions();
   private final P4kReducedBlueprintPools blueprintPools = new P4kReducedBlueprintPools();
+  private final P4kReducedContracts contracts = new P4kReducedContracts();
+  private final P4kReducedContractScenarios scenarios = new P4kReducedContractScenarios();
 
   /**
    * Whether a read holds the rows of a dataset.
@@ -83,7 +91,7 @@ final class P4kReducedParts {
    */
   @Nullable
   static Set<String> keptFields(@NotNull String path) {
-    return P4kReducedReputation.KEPT_FIELDS.get(path);
+    return KEPT_FIELDS.get(path);
   }
 
   /**
@@ -139,8 +147,9 @@ final class P4kReducedParts {
       listings.accept(path, row);
     } else if (P4kReducedPledges.PATHS.contains(path)) {
       pledges.accept(path, row);
-    } else if (P4kReducedReputation.PATHS.contains(path)
-        || P4kReducedReputation.KEPT_FIELDS.containsKey(path)) {
+    } else if (P4kReducedContracts.KEPT_FIELDS.containsKey(path)) {
+      acceptContractRow(path, row);
+    } else if (P4kReducedReputation.PATHS.contains(path)) {
       reputation.accept(path, row);
     } else if (P4kReducedPerkLists.PERK_LISTS.equals(path)) {
       perkLists.accept(row);
@@ -148,6 +157,8 @@ final class P4kReducedParts {
       gameFactions.accept(row);
     } else if (P4kReducedBlueprintPools.PATHS.contains(path)) {
       blueprintPools.accept(path, row);
+    } else if (P4kReducedContractScenarios.PATHS.contains(path)) {
+      scenarios.accept(path, row);
     } else {
       throw new IllegalArgumentException("Not a read dataset: " + path);
     }
@@ -184,7 +195,22 @@ final class P4kReducedParts {
         blueprintPools.build(texts),
         blueprints.references(texts),
         reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)),
+        new P4kContractCatalogue(contracts.build(texts), scenarios.build()),
         texts.byKey());
+  }
+
+  /**
+   * Hands a row of a contract dataset to the contracts and, for a contract row, to the reputation,
+   * which reads the scopes a released contract grants from it.
+   *
+   * @param path the dataset path, a key of {@link P4kReducedContracts#KEPT_FIELDS}
+   * @param row the row's kept fields
+   */
+  private void acceptContractRow(@NotNull String path, @NotNull JsonNode row) {
+    contracts.accept(path, row);
+    if (P4kReducedReputation.KEPT_FIELDS.containsKey(path)) {
+      reputation.accept(path, row);
+    }
   }
 
   /**
@@ -211,6 +237,24 @@ final class P4kReducedParts {
     held.add(P4kReducedPerkLists.PERK_LISTS);
     held.add(P4kReducedGameFactions.FACTIONS);
     held.addAll(P4kReducedBlueprintPools.PATHS);
+    held.addAll(P4kReducedContractScenarios.PATHS);
     return Set.copyOf(held);
+  }
+
+  /**
+   * Merges the fields the parts keep of the datasets they read in part.
+   *
+   * @return the kept fields by dataset path
+   */
+  @NotNull
+  private static Map<String, Set<String>> keptFieldsByPath() {
+    Map<String, Set<String>> kept = new HashMap<>();
+    for (Map<String, Set<String>> part :
+        List.of(P4kReducedReputation.KEPT_FIELDS, P4kReducedContracts.KEPT_FIELDS)) {
+      part.forEach(
+          (path, fields) -> kept.computeIfAbsent(path, _ -> new HashSet<>()).addAll(fields));
+    }
+    kept.replaceAll((_, fields) -> Set.copyOf(fields));
+    return Map.copyOf(kept);
   }
 }

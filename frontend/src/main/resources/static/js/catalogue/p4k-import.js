@@ -504,6 +504,8 @@ function createdTotal(result) {
         result.reputationPerkLists,
         result.gameFactions,
         result.blueprintPools,
+        result.contracts,
+        result.contractScenarios,
     ];
     let sum = 0;
     blocks.forEach((c) => {
@@ -734,6 +736,14 @@ function renderResult(result) {
         [
             krtI18nText(i18n().rowBlueprintPools, 'krtP4kImportI18n.rowBlueprintPools'),
             result.blueprintPools || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowContracts, 'krtP4kImportI18n.rowContracts'),
+            result.contracts || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowContractScenarios, 'krtP4kImportI18n.rowContractScenarios'),
+            result.contractScenarios || undefined,
         ],
     ];
     const body = $('krt-p4k-rows');
