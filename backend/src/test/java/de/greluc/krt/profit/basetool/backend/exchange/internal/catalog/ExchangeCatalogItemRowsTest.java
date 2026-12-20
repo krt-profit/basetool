@@ -40,7 +40,9 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogRetiredDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogRow;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -509,17 +511,19 @@ class ExchangeCatalogItemRowsTest {
   }
 
   private List<ExchangeCatalogItemDto> memberRows() {
-    return new ExchangeCatalogItemRows(reader)
-        .rows(ExchangeCatalogVariant.MEMBER).stream()
-            .map(ExchangeCatalogItemDto.class::cast)
-            .toList();
+    return rowsOf(ExchangeCatalogVariant.MEMBER, ExchangeCatalogItemDto.class);
   }
 
   private List<ExchangeCatalogItemPublicDto> publicRows() {
-    return new ExchangeCatalogItemRows(reader)
-        .rows(ExchangeCatalogVariant.PUBLIC).stream()
-            .map(ExchangeCatalogItemPublicDto.class::cast)
-            .toList();
+    return rowsOf(ExchangeCatalogVariant.PUBLIC, ExchangeCatalogItemPublicDto.class);
+  }
+
+  private <T> List<T> rowsOf(ExchangeCatalogVariant variant, Class<T> type) {
+    List<T> rows = new ArrayList<>();
+    for (ExchangeCatalogRow row : new ExchangeCatalogItemRows(reader).rows(variant)) {
+      rows.add(type.cast(row));
+    }
+    return rows;
   }
 
   private static ExchangeCatalogRetiredDto retiredOf(
