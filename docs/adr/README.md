@@ -530,3 +530,4 @@ either end.
 | [0461](0461-the-patch-change-trigger-holds-the-profit-hierarchy-exclusively.md) | The patch-change trigger holds the Profit hierarchy exclusively | Accepted |
 | [0462](0462-the-basetool-follows-the-live-design-3-0-for-text-status-and-forms.md) | The Basetool follows the live Design 3.0 for text, status and forms | Accepted |
 | [0463](0463-a-list-of-named-groups-with-their-own-fields-renders-as-group-bands.md) | A list of named groups with their own fields renders as group bands | Accepted |
+| [0464](0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md) | Values by crafting quality follow the p4kx formula contract | Accepted |

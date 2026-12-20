@@ -1904,6 +1904,8 @@ LIVE 4.10.197 rows "Construction Salvage" and "Construction Rubble" hand their W
   rewritten, the admin recipe view shows them for the whole recipe, and they set no slot's floor.
 - [x] A Wiki craft time that differs from the P4K value leaves the P4K value and is reported; on a
   P4K-unknown blueprint the Wiki writes it.
+- [x] Every P4K slot and modifier stores the position of its cost; a matching recipe without
+  positions gets them in place, neither reported nor rewritten; a Wiki-only slot keeps none.
 
 The first tier is the recipe: LIVE holds one tier per blueprint, and `craftTimeSeconds` and the
 dismantle's `tierIndex` name it; a further tier is not stored. The mandatory cost's root selection
@@ -1936,6 +1938,19 @@ Wiki's fill and do not count. A rewrite keeps, where the P4K delivers `null`, wh
 on the stored rows: slot names, stat labels, keys and directions, the lines' names, Wiki identities
 and links.
 
+**Recipe positions.** Each P4K group and modifier keeps the position of its cost in the tier, the
+key a crafting quality belongs to in the p4kx formula contract (`docs/catalog-combat-quality.md`
+there, `formulaVersion` 1): `recipe_tier_index`, `recipe_root` (`MANDATORY`, or `OPTIONAL` with
+`recipe_root_index`) and `recipe_option_path`, the zero-based option indices from the root cost
+down, all as the catalogue's cost `position` states them. A group carries its own cost's position,
+a modifier the position of the cost that holds it (an option or a nested selection), a recipe-wide
+modifier the mandatory cost's. A position the catalogue states incompletely is stored as none, and
+an unknown root is reported as an unknown value (`costLine.position.root`). A row the SC Wiki wrote
+has no position. Positions do not count for "equal": an APPLY gives a matching recipe whose
+positions differ the P4K's in place, neither reported nor rewritten. The blueprint DTOs expose them
+as `recipePosition`, `{tierIndex, slotPath}` in the contract's wire shape: a `mandatory` or
+`optional` (with `index`) first step, then one `option` step per index.
+
 The P4K's own value of each led scalar is kept beside it (`p4k_craft_time_seconds`,
 `p4k_default_available`, `p4k_dismantle_time_seconds`, `p4k_dismantle_efficiency`), and
 `p4k_recipe` marks a recipe the P4K wrote. The SC Wiki blueprint sync writes a led column only where
@@ -1952,7 +1967,8 @@ lists before a retired one, then by P4K GUID. The categories are `blueprint_cate
 `class_name`, `name`, `name_de` and the P4K stamps), linked as `blueprint.category_id`; every listed
 category is created. The SC Wiki's `category_uuid` stays as the Wiki serves it.
 
-**Enforced by:** `P4kBlueprintImportTest`, `ScWikiBlueprintSyncServiceTest`,
+**Enforced by:** `P4kBlueprintImportTest`, `P4kBlueprintRecipePositionImportTest`,
+`BlueprintRecipePositionDtoTest`, `ScWikiBlueprintSyncServiceTest`,
 `BlueprintCraftabilityServiceTest`, `JobOrderItemServiceTest`, `BlueprintMapperTest`,
 `AdminBlueprintsPageControllerMvcTest` · **Code:**
 `P4kBlueprintReconciler`, `P4kBlueprintRecipeReader`, `P4kBlueprintRecipe`, `P4kRecipeWikiFills`,
@@ -2111,6 +2127,15 @@ column (`P4K`, `SCWIKI`):
   `GPP_Weapon_Damage` and `GPP_Weapon_FireRate` stay the single value beside it, the one the SC Wiki
   is compared with; a duplicate merge moves the retired item's entries to a survivor without any
   and archives both lists. The recipe response carries the list as `weaponModes`;
+- a projectile entry also stores its flight distance in metres (`flight_distance`), read from the
+  row's `nominalFlightDistance` (speed times lifetime); absent, unreadable or not positive is
+  unstated, and a charged shot keeps the distance of the shot it charges. Each entry of `weaponModes`
+  carries `flightDistance` and the two values the Basetool derives from its stored inputs by the
+  p4kx weapon projection (`formulaVersion` 1): `alpha`, projectiles per discharge times the damage
+  of one projectile, and `nominalDps`, alpha times the discharges per minute over 60. A burst,
+  charged, beam or tool entry has neither, and a missing input leaves them `null` (ADR-0449
+  Amendment 6). p4kx's own `alpha` and `nominalDps` are not stored; a test checks the derivation
+  against them;
 - the catalogue carries the raw damage multiplier; the `1 − multiplier` mitigation conversion stays
   in the Basetool for both sources;
 - the recipe view shows every value as REQ-INV-069 says, and its tooltip names the source (P4K or SC
@@ -2118,7 +2143,9 @@ column (`P4K`, `SCWIKI`):
 - `basetool_catalogue_items_with_stats` gains a bounded `source` label, and the
   `ScWikiItemStatsMissing` alert fires only for items neither source covers;
   `basetool_catalogue_weapons_with_fire_modes` counts the weapons with a list, and
-  `P4kWeaponFireModesMissing` fires when none has one while P4K values exist.
+  `P4kWeaponFireModesMissing` fires when none has one while P4K values exist;
+  `basetool_catalogue_weapon_projectile_modes{flight_distance}` counts the projectile entries with
+  and without a flight distance, and `P4kWeaponFlightDistanceMissing` fires when none has one.
 
 **Acceptance**
 
@@ -2143,16 +2170,24 @@ column (`P4K`, `SCWIKI`):
 - [x] A salvage or repair, healing, gathering and tractor beam's mode takes its own kind; the first
   three state their repair rates and material efficiency, dose rate and collection rate, a value
   that is not positive states none, and a weapon with tool values only lists its modes.
+- [x] A shotgun entry with 8 projectiles has an alpha of 8 × the damage per projectile and a damage
+  per second of alpha × fire rate / 60; a burst or charged entry has neither.
+- [x] The flight distance is imported per entry in metres; an unreadable or non-positive one is
+  unstated and counted as `unstated` by the gauge.
+- [x] The derived alpha and damage per second equal p4kx's projection for every `nominalBullet`
+  row of the fixture.
 
 **Enforced by:** `P4kItemStatImportTest`, `P4kItemStatExtractorTest`, `BlueprintStatPropertyTest`,
 `GameItemStatWriterTest`, `ScWikiItemStatExtractorTest`, `ItemReconciliationIntegrationTest`,
 `P4kReducedImportTest`, `P4kReducedWeaponModesTest`, `P4kReducedWeaponActionsTest`,
 `P4kReducedLiveCatalogueTest`,
-`GameItemWeaponModeWriterTest`, `P4kWeaponModeImportTest`, `BlueprintProductServiceTest` ·
+`GameItemWeaponModeWriterTest`, `P4kWeaponModeImportTest`, `BlueprintProductServiceTest`,
+`BlueprintWeaponModeDtoTest`, `P4kWeaponProjectionParityTest`, `CatalogueStatBusinessGaugesTest` ·
 **Code:** `GameItemStatSource`, `P4kItemStatExtractor`, `P4kItemStatReconciler`,
 `GameItemStatWriter`, `P4kReducedWeaponModes`, `P4kReducedWeaponActions`,
-`GameItemWeaponModeWriter`, `GameItemWeaponMode`, V356, V490, V507, V508, V515 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
-REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) · **Issues:** #2927, #3040, #4005
+`GameItemWeaponModeWriter`, `GameItemWeaponMode`, `BlueprintWeaponModeDto`, V356, V490, V507, V508, V515,
+V522 · **ADR:** [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) (supersedes [ADR-0309](../adr/0309-blueprint-stat-base-values-come-from-the-sc-wiki-item-payload.md)'s source decision; replaces
+REQ-DATA-027), [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) · **Issues:** #2927, #3040, #4005, #4129
 
 ## Ships
 

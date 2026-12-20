@@ -91,7 +91,7 @@ class P4kRecordPathsTest {
    */
   private static P4kBlueprintDto.CostLine line(String slot, int count) {
     return new P4kBlueprintDto.CostLine(
-        "item", count, slot, null, null, null, null, null, null, null, null);
+        "item", count, slot, null, null, null, null, null, null, null, null, null);
   }
 
   @Test

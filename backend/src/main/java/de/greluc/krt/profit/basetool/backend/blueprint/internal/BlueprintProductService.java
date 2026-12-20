@@ -217,6 +217,49 @@ public class BlueprintProductService implements BlueprintProducts {
    */
   @NotNull
   public Optional<PersonalBlueprintRecipeResponse> resolveRecipe(@Nullable String productKey) {
+    return representative(productKey)
+        .map(found -> recipeResponse(found.recipe(), found.outputName(), found.variantCount()));
+  }
+
+  /**
+   * Computes the values of a product's representative recipe at a member's branch and qualities
+   * (REQ-INV-074). Must run inside this service's read transaction.
+   *
+   * @param productKey product key (see {@link ProductKeys})
+   * @param request the member's branch and qualities
+   * @return the values, or empty if the key is blank or unknown
+   */
+  @NotNull
+  public Optional<RecipeQualityResponse> resolveRecipeQuality(
+      @Nullable String productKey, @NotNull RecipeQualityRequest request) {
+    return representative(productKey)
+        .map(found ->
+            RecipeQualities.of(
+                found.recipe(),
+                baseStats(found.recipe().getOutputItem()),
+                weaponModes(found.recipe().getOutputItem()),
+                request));
+  }
+
+  /**
+   * The representative recipe of a product with its name and variant count.
+   *
+   * @param recipe the recipe
+   * @param outputName the product's display name
+   * @param variantCount the recipes of the representative's liveness
+   */
+  private record Representative(
+      @NotNull Blueprint recipe, @NotNull String outputName, int variantCount) {}
+
+  /**
+   * Finds a product's representative recipe: the first recipe of the group in {@code
+   * findActiveIdNameRows} order, a live one whenever the group has one (REQ-P4K-013).
+   *
+   * @param productKey product key
+   * @return the representative, or empty if the key is blank or unknown
+   */
+  @NotNull
+  private Optional<Representative> representative(@Nullable String productKey) {
     if (productKey == null || productKey.isBlank()) {
       return Optional.empty();
     }
@@ -237,21 +280,35 @@ public class BlueprintProductService implements BlueprintProducts {
     if (representative == null) {
       return Optional.empty();
     }
-    Blueprint recipe = blueprintRepository.findById(representative.id()).orElse(null);
-    if (recipe == null) {
-      return Optional.empty();
-    }
-    return Optional.of(
-        new PersonalBlueprintRecipeResponse(
-            Objects.requireNonNull(representative.outputName()),
-            variantCount,
-            blueprintMapper.toGroupDtos(recipe.getRequirementGroups()),
-            blueprintMapper.toModifierDtos(recipe.getRecipeModifiers()),
-            blueprintMapper.toIngredientDtos(recipe.getIngredients()),
-            baseStats(recipe.getOutputItem()),
-            weaponModes(recipe.getOutputItem()),
-            miningLaser(recipe.getOutputItem()),
-            recipe.getWikiMetadata()));
+    String outputName = Objects.requireNonNull(representative.outputName());
+    int count = variantCount;
+    return blueprintRepository
+        .findById(representative.id())
+        .map(recipe -> new Representative(recipe, outputName, count));
+  }
+
+  /**
+   * Builds the recipe view of a representative recipe.
+   *
+   * @param recipe the recipe
+   * @param outputName the product's display name
+   * @param variantCount the variant count
+   * @return the recipe view
+   */
+  @NotNull
+  private PersonalBlueprintRecipeResponse recipeResponse(
+      @NotNull Blueprint recipe, @NotNull String outputName, int variantCount) {
+    return new PersonalBlueprintRecipeResponse(
+        outputName,
+        variantCount,
+        blueprintMapper.toGroupDtos(recipe.getRequirementGroups()),
+        blueprintMapper.toModifierDtos(recipe.getRecipeModifiers()),
+        blueprintMapper.toIngredientDtos(recipe.getIngredients()),
+        baseStats(recipe.getOutputItem()),
+        weaponModes(recipe.getOutputItem()),
+        miningLaser(recipe.getOutputItem()),
+        recipe.getWikiMetadata(),
+        recipe.getRequiredGroupCount());
   }
 
   /**

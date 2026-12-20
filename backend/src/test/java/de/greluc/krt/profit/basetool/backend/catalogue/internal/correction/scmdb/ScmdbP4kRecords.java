@@ -211,7 +211,7 @@ final class ScmdbP4kRecords {
   static P4kBlueprintDto.CostLine select(
       @Nullable String slot, P4kBlueprintDto.CostLine... options) {
     return new P4kBlueprintDto.CostLine(
-        "select", 1, slot, List.of(options), null, null, null, null, null, null, null);
+        "select", 1, slot, List.of(options), null, null, null, null, null, null, null, null);
   }
 
   /**
@@ -225,7 +225,7 @@ final class ScmdbP4kRecords {
   static P4kBlueprintDto.CostLine line(
       @Nullable String slot, P4kBlueprintDto.Modifier... modifiers) {
     return new P4kBlueprintDto.CostLine(
-        "resource", null, slot, null, null, null, 0.5, null, 0, null, List.of(modifiers));
+        "resource", null, slot, null, null, null, 0.5, null, 0, null, List.of(modifiers), null);
   }
 
   /**

@@ -371,7 +371,8 @@ class BlueprintProductServiceTest {
     recipe.setWikiMetadata(metadata);
     when(blueprintRepository.findById(id1)).thenReturn(Optional.of(recipe));
     List<BlueprintRequirementGroupDto> groups =
-        List.of(new BlueprintRequirementGroupDto("Emitter", "EMITTER", 1, List.of(), List.of()));
+        List.of(
+            new BlueprintRequirementGroupDto("Emitter", "EMITTER", 1, List.of(), List.of(), null));
     List<BlueprintRequirementIngredientDto> ingredients =
         List.of(
             new BlueprintRequirementIngredientDto(
@@ -470,7 +471,10 @@ class BlueprintProductServiceTest {
                 null,
                 null,
                 null,
-                null),
+                null,
+                null,
+                46.0,
+                46.0 * 385.0 / 60),
             new BlueprintWeaponModeDto(
                 1,
                 WeaponFireModeKind.CHARGED,
@@ -478,6 +482,9 @@ class BlueprintProductServiceTest {
                 null,
                 null,
                 385.0,
+                null,
+                null,
+                null,
                 null,
                 null,
                 null,
@@ -496,6 +503,9 @@ class BlueprintProductServiceTest {
                 1750.0,
                 60.0,
                 180.0,
+                null,
+                null,
+                null,
                 null,
                 null,
                 null,

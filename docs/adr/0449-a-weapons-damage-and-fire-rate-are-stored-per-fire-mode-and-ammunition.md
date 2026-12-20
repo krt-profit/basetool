@@ -3,7 +3,8 @@
 - **Status:** Accepted — Amendment 1 reads burst values and a charged mode at full charge;
   Amendment 2 reads a beam's damage per second; Amendment 3 reads a beam's damage ranges;
   Amendment 4 gives a tool beam's mode a kind and values of its own; Amendment 5 shows a mining
-  laser's own values in the fire-mode list
+  laser's own values in the fire-mode list; Amendment 6 adds a projectile's flight distance, alpha
+  and damage per second
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc) — asked for the values per fire mode and ammunition
   (#4005); chose one entry per mode even where the catalogue states no value, the single value as
@@ -13,7 +14,8 @@
   ranges at once, in their own change (Amendment 3); chose kinds of their own for tool beams, with
   their repair rates, material efficiency, dose and collection rate in the recipe's fire-mode list
   (Amendment 4, #2822); chose to ask p4kx for a mining laser's throttle and modifiers and to show
-  them there too (Amendment 5, #2822, p4kx#1224)
+  them there too (Amendment 5, #2822, p4kx#1224); chose to derive the alpha and the damage per
+  second from the stored inputs and to import only the flight distance (Amendment 6, #4129)
 - **Related:** REQ-P4K-030 · REQ-P4K-085 · REQ-P4K-105
   ([`p4k-catalogue.md`](../specs/p4k-catalogue.md)) · REQ-OBS-023 · REQ-INV-069 · ADR-0342 ·
   ADR-0446 · ADR-0448
@@ -215,3 +217,33 @@ filter (REQ-P4K-105).
    them.
 4. **One component.** An item with several mining laser components takes the one with the lowest
    ordinal.
+
+## Amendment 6 (2026-12-19) — a projectile's flight distance, alpha and damage per second
+
+p4kx states per `nominalBullet` row of `projections.weaponCombatBases` the damage of one discharge
+(`alpha`), its theoretical damage per second (`nominalDps`) and the distance a projectile flies
+(`nominalFlightDistance`, speed times lifetime), by the formula of its combat-quality contract
+(`formulaVersion` 1): `alpha = d × n × m`, `nominalDps = alpha × r / 60`.
+
+1. **The Basetool derives alpha and DPS itself.** The stored entry holds every input: the damage of
+   one projectile with the launcher multiplier applied, the projectiles per discharge and the
+   discharges per minute. `BlueprintWeaponModeDto` derives `alpha` as projectiles times damage and
+   `nominalDps` as alpha times the fire rate over 60, so a factory value and a value at a crafting
+   quality (#4128) come from one calculation. p4kx's own `alpha` and `nominalDps` are not stored;
+   `P4kWeaponProjectionParityTest` checks the derivation against them for every `nominalBullet`
+   row of the fixture.
+2. **Which entries have one.** An entry of a single, rapid, sequence, parallel, conditional or
+   other mode has an alpha when it states its projectiles and their damage, and a damage per second
+   when it also states its fire rate. A conditional mode lists one entry per ammunition, each a
+   `nominalBullet` row of its own, so each has the alpha p4kx states. A burst (its rate is the rate
+   within the burst) and a charged mode (no fire rate, the damage at full charge) have neither;
+   a beam keeps its own damage per second and ranges.
+3. **The flight distance is imported.** It needs the ammunition's speed and lifetime, which the
+   Basetool does not store, so `game_item_weapon_mode.flight_distance` (V522, metres) takes
+   `nominalFlightDistance` under the rules of the other values: absent, unreadable or not positive
+   is `NULL`. A charged shot keeps the distance of the shot it charges.
+4. **Shown as base values.** The recipe's fire-mode list shows alpha, DPS and flight distance per
+   entry as base values before any ingredient quality.
+5. **Reported in monitoring.** `basetool_catalogue_weapon_projectile_modes{flight_distance}` counts
+   the projectile entries with and without a flight distance; `P4kWeaponFlightDistanceMissing`
+   fires when none has one for 48h (REQ-OBS-023).

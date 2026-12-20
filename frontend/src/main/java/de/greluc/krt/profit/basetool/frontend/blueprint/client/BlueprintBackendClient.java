@@ -35,6 +35,8 @@ import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintB
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintRecipeDto;
 import de.greluc.krt.profit.basetool.frontend.blueprint.model.PersonalBlueprintUpdateRequest;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.RecipeQualityRequest;
+import de.greluc.krt.profit.basetool.frontend.blueprint.model.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
@@ -133,6 +135,23 @@ public class BlueprintBackendClient {
   public PersonalBlueprintRecipeDto recipe(@NotNull UUID id) {
     return backendApiClient.get(
         "/api/v1/personal-blueprints/{id}/recipe", PersonalBlueprintRecipeDto.class, id);
+  }
+
+  /**
+   * Computes an owned blueprint's values at a branch and crafting qualities.
+   *
+   * @param id the owned-blueprint entry
+   * @param request the branch and qualities
+   * @return the values or the rejection, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public RecipeQualityResponse recipeQuality(
+      @NotNull UUID id, @NotNull RecipeQualityRequest request) {
+    return backendApiClient.post(
+        "/api/v1/personal-blueprints/{id}/recipe/quality",
+        request,
+        RecipeQualityResponse.class,
+        id);
   }
 
   /**

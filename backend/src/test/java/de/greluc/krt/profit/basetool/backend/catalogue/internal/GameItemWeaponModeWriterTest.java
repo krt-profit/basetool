@@ -62,6 +62,7 @@ class GameItemWeaponModeWriterTest {
           5.75,
           385.0,
           null,
+          null,
           null);
 
   private static final FireMode SLUG =
@@ -73,14 +74,23 @@ class GameItemWeaponModeWriterTest {
           50.0,
           200.0,
           null,
+          null,
           null);
 
   private static final FireMode CHARGED =
-      new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null, null);
+      new FireMode(1, WeaponFireModeKind.CHARGED, null, null, null, null, null, null, null);
 
   private static final FireMode BEAM =
       new FireMode(
-          0, WeaponFireModeKind.BEAM, null, null, null, null, new Beam(1750.0, 60.0, 180.0), null);
+          0,
+          WeaponFireModeKind.BEAM,
+          null,
+          null,
+          null,
+          null,
+          new Beam(1750.0, 60.0, 180.0),
+          null,
+          null);
 
   private static final FireMode REPAIR =
       new FireMode(
@@ -91,7 +101,8 @@ class GameItemWeaponModeWriterTest {
           null,
           null,
           null,
-          new P4kItemStats.Tool(10.0, 12.0, 0.8, null, null));
+          new P4kItemStats.Tool(10.0, 12.0, 0.8, null, null),
+          null);
 
   @Mock private GameItemWeaponModeRepository repository;
 
@@ -157,7 +168,8 @@ class GameItemWeaponModeWriterTest {
             null,
             null,
             null,
-            new P4kItemStats.Tool(null, null, null, 8.0, null));
+            new P4kItemStats.Tool(null, null, null, 8.0, null),
+            null);
     assertThat(writer.write(item, List.of(REPAIR), ORIGIN, List.of(row), false)).isFalse();
     assertThat(writer.write(item, List.of(healing), ORIGIN, List.of(row), false)).isTrue();
     assertThat(row)
@@ -199,6 +211,7 @@ class GameItemWeaponModeWriterTest {
             null,
             null,
             new Beam(2000.0, 60.0, 180.0),
+            null,
             null);
 
     assertThat(writer.write(item, List.of(BEAM), ORIGIN, List.of(beam), false)).isFalse();
@@ -219,6 +232,7 @@ class GameItemWeaponModeWriterTest {
             null,
             null,
             new Beam(1750.0, 60.0, 200.0),
+            null,
             null);
 
     assertThat(writer.write(item, List.of(farther), ORIGIN, List.of(beam), false)).isTrue();
@@ -232,7 +246,7 @@ class GameItemWeaponModeWriterTest {
   void anEntryThatNoLongerFiresABeam_dropsTheBeamValues() {
     GameItemWeaponMode beam = stored(0, BEAM);
     FireMode unstated =
-        new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, null, null);
+        new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, null, null, null);
 
     assertThat(writer.write(item, List.of(unstated), ORIGIN, List.of(beam), false)).isTrue();
     assertThat(beam)
@@ -304,6 +318,7 @@ class GameItemWeaponModeWriterTest {
             8,
             5.75,
             400.0,
+            null,
             null,
             null);
 

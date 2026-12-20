@@ -842,6 +842,66 @@
         "type": "prometheus",
         "uid": "prometheus"
       },
+      "description": "Fire-mode entries stating a projectile's damage, split by whether the P4K import could read the weapon projection's nominalFlightDistance (speed times lifetime). A growing 'unstated' count means the export leaves the ammunition's speed or lifetime unread. REQ-P4K-030, REQ-OBS-023, ADR-0449.",
+      "id": 36,
+      "title": "Projectile fire modes by flight distance",
+      "type": "stat",
+      "gridPos": {
+        "h": 6,
+        "w": 24,
+        "x": 0,
+        "y": 49
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "blue",
+                "value": 1
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (flight_distance) (basetool_catalogue_weapon_projectile_modes{job=\"basetool-backend\"})",
+          "legendFormat": "{{flight_distance}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "description": "Starmap objects, visible or only hidden in the starmap by the game, whose player storage the game registers outside another storage and that carry no storage place, no city or station link and no dismissal; an admin confirms or dismisses each on /admin/starmap. REQ-P4K-086, REQ-OBS-022.",
       "id": 28,
       "title": "Open storage-place proposals",
@@ -954,7 +1014,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 49
+        "y": 55
       },
       "id": 31,
       "panels": [],
@@ -974,7 +1034,7 @@
         "h": 6,
         "w": 6,
         "x": 0,
-        "y": 50
+        "y": 56
       },
       "fieldConfig": {
         "defaults": {
@@ -1034,7 +1094,7 @@
         "h": 6,
         "w": 6,
         "x": 6,
-        "y": 50
+        "y": 56
       },
       "fieldConfig": {
         "defaults": {
@@ -1090,7 +1150,7 @@
         "h": 6,
         "w": 6,
         "x": 12,
-        "y": 50
+        "y": 56
       },
       "fieldConfig": {
         "defaults": {
@@ -1146,7 +1206,7 @@
         "h": 6,
         "w": 6,
         "x": 18,
-        "y": 50
+        "y": 56
       },
       "fieldConfig": {
         "defaults": {
@@ -1195,7 +1255,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 56
+        "y": 62
       },
       "id": 16,
       "panels": [],
@@ -1215,7 +1275,7 @@
         "h": 6,
         "w": 6,
         "x": 0,
-        "y": 57
+        "y": 63
       },
       "fieldConfig": {
         "defaults": {
@@ -1270,7 +1330,7 @@
         "h": 6,
         "w": 6,
         "x": 6,
-        "y": 57
+        "y": 63
       },
       "fieldConfig": {
         "defaults": {
@@ -1326,7 +1386,7 @@
         "h": 6,
         "w": 6,
         "x": 12,
-        "y": 57
+        "y": 63
       },
       "fieldConfig": {
         "defaults": {
@@ -1390,7 +1450,7 @@
         "h": 6,
         "w": 6,
         "x": 18,
-        "y": 57
+        "y": 63
       },
       "fieldConfig": {
         "defaults": {
@@ -1449,7 +1509,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 63
+        "y": 69
       },
       "fieldConfig": {
         "defaults": {
@@ -1498,7 +1558,7 @@
         "h": 6,
         "w": 6,
         "x": 0,
-        "y": 71
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -1558,7 +1618,7 @@
         "h": 6,
         "w": 6,
         "x": 6,
-        "y": 71
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -1621,7 +1681,7 @@
         "h": 6,
         "w": 6,
         "x": 12,
-        "y": 71
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -1668,7 +1728,7 @@
         "h": 6,
         "w": 6,
         "x": 18,
-        "y": 71
+        "y": 77
       },
       "fieldConfig": {
         "defaults": {
@@ -1714,7 +1774,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 77
+        "y": 83
       },
       "fieldConfig": {
         "defaults": {

@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.blueprint.api.ParsedEntry;
@@ -133,9 +134,25 @@ class BlueprintModuleContractTest {
     UUID id = add();
 
     for (MockHttpServletRequestBuilder request :
-        List.of(update(id, "fremd"), delete(OWN + "/" + id), get(OWN + "/" + id + "/recipe"))) {
+        List.of(
+            update(id, "fremd"),
+            delete(OWN + "/" + id),
+            get(OWN + "/" + id + "/recipe"),
+            recipeQuality(id))) {
       mockMvc.perform(request.with(as(other))).andExpect(status().isNotFound());
     }
+    assertThat(events(id)).containsExactly("BLUEPRINT_ADDED");
+  }
+
+  @Test
+  void theOwnerComputesTheRecipeValuesAtQualitiesWithoutAnAuditEvent() throws Exception {
+    UUID id = add();
+
+    mockMvc
+        .perform(recipeQuality(id).with(as(owner)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.formulaVersion").value(1))
+        .andExpect(jsonPath("$.rejection").doesNotExist());
     assertThat(events(id)).containsExactly("BLUEPRINT_ADDED");
   }
 
@@ -343,6 +360,12 @@ class BlueprintModuleContractTest {
     return put(OWN + "/" + id)
         .contentType(MediaType.APPLICATION_JSON)
         .content("{\"note\":\"%s\",\"version\":%d}".formatted(note, version));
+  }
+
+  private MockHttpServletRequestBuilder recipeQuality(UUID id) {
+    return post(OWN + "/" + id + "/recipe/quality")
+        .contentType(MediaType.APPLICATION_JSON)
+        .content("{\"chosenGroups\":[],\"qualities\":[]}");
   }
 
   private List<String> events(UUID id) {

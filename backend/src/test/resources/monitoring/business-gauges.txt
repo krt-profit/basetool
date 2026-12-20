@@ -5,6 +5,8 @@ GAUGE|basetool.catalogue.concept.overrides.contradicted|{}|null
 GAUGE|basetool.catalogue.items.unobtainable|{}|null
 GAUGE|basetool.catalogue.items.with.stats|{source=P4K}|null
 GAUGE|basetool.catalogue.items.with.stats|{source=SCWIKI}|null
+GAUGE|basetool.catalogue.weapon.projectile.modes|{flight_distance=stated}|null
+GAUGE|basetool.catalogue.weapon.projectile.modes|{flight_distance=unstated}|null
 GAUGE|basetool.catalogue.weapons.with.fire.modes|{}|null
 GAUGE|basetool.deletion.request.pending.count|{}|null
 GAUGE|basetool.deletion.request.pending.oldest.age|{}|seconds

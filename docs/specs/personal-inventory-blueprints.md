@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-10-03.
-> **Owner area:** INV/UI · **Related ADRs:** [ADR-0017](../adr/0017-default-blueprints-admin-curated-materialized.md), [ADR-0024](../adr/0024-opt-in-global-blueprint-sharing.md), [ADR-0035](../adr/0035-blueprint-craftability-from-own-stock.md), [ADR-0046](../adr/0046-blueprint-craftability-bridges-piece-item-ingredients.md), [ADR-0343](../adr/0343-a-personal-blueprint-is-keyed-by-its-produced-items-guid.md); planned: [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md)
+> **Owner area:** INV/UI · **Related ADRs:** [ADR-0017](../adr/0017-default-blueprints-admin-curated-materialized.md), [ADR-0024](../adr/0024-opt-in-global-blueprint-sharing.md), [ADR-0035](../adr/0035-blueprint-craftability-from-own-stock.md), [ADR-0046](../adr/0046-blueprint-craftability-bridges-piece-item-ingredients.md), [ADR-0343](../adr/0343-a-personal-blueprint-is-keyed-by-its-produced-items-guid.md), [ADR-0464](../adr/0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md); planned: [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md)
 
 # Personal inventory — "Meine Blueprints" master-detail (V3)
 
@@ -72,7 +72,10 @@ implementation, kept verbatim (`computeModifierValue`: ordered segments — inte
 `linear`, held constant for stepped forms — else linear interpolation across the effective
 band); the mock's `1 + (max−1)·q/1000` formula is explicitly NOT used. Slider state is
 view-only (no persistence). Blueprints without requirement groups fall back to the flat
-ingredient list with a dash. The note renders below the recipe only when present.
+ingredient list with a dash. The note renders below the recipe only when present. The recipe
+response carries each group's and modifier's `recipePosition` (REQ-P4K-027), the key its
+ingredient quality belongs to; a group the SC Wiki wrote has none. The values combined over every
+position at the sliders' qualities show in their own block (REQ-INV-075).
 
 ### REQ-INV-010 — No regression of functions
 
@@ -756,6 +759,10 @@ change alone.
   value times the factor (plus the summand), the value per discharge that times the projectiles. An
   entry that states none of the block's values keeps its line with „kein Wert im Katalog". A weapon
   without entries, or whose entries state neither value, keeps the single value of `baseStats`.
+  A projectile entry's line also shows its base values as the p4kx weapon projection derives them
+  (`alpha`, `nominalDps`, `flightDistance`; REQ-P4K-030): „Alpha 46", „DPS 295" and „Flugweite
+  600 m", each stated value only, before any ingredient quality, with the tooltip „Basiswert ohne
+  Zutat-Qualität" and the source. A burst, charged, beam or tool entry shows none of them.
 
 *Amended (#2927, #3040;
 [ADR-0342](../adr/0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md)):*
@@ -781,12 +788,15 @@ a base value comes from the P4K catalogue, or from the SC Wiki where the catalog
 - [x] The recipe response carries a crafted mining laser's values, and a laser line with its
   throttle minimum and signed modifiers follows the entries; a laser without values adds none.
   *`BlueprintProductServiceTest`, `blueprint-weapon-modes.test.mjs`.*
+- [x] A projectile entry's line shows its base alpha, damage per second and flight distance in
+  metres; a charged entry without them shows none. *`blueprint-weapon-modes.test.mjs`,
+  `BlueprintWeaponModeDtoTest`.*
 
 **Code:** `BlueprintStatBaseDto`, `BlueprintWeaponModeDto`, `BlueprintMiningLaserDto`,
 `BlueprintProductService#resolveRecipe`,
 `personal-inventory-blueprint-stats.js`, `personal-inventory-blueprint-weapon-modes.js`,
 `personal-inventory-blueprints-recipe.js` `renderQualityBlock` / `appendModifierAffects` /
-`showChipValue` · **Decision:** ADR-0309, ADR-0342, ADR-0449 · **Issues:** #4005
+`showChipValue` · **Decision:** ADR-0309, ADR-0342, ADR-0449 · **Issues:** #4005, #4129
 
 ### REQ-INV-070 — A personal blueprint is keyed by its produced item's GUID
 
@@ -837,3 +847,116 @@ its `game_item_redirect` leave it untouched.
 **Enforced by:** `PersonalBlueprintKeyBackfillTest`, `BlueprintImportServiceTest`,
 `ProductKeysTest` · **Code:** `ProductKeys`, `PersonalBlueprintKeyUpgrade`,
 `BlueprintProductService#productsByNameKey` · **Issues:** #2893
+
+### REQ-INV-074 — Values by crafting quality follow p4kx formula version 1
+
+The Basetool computes a crafted item's values at the chosen ingredient qualities itself, by the
+p4kx formula contract `docs/catalog-combat-quality.md`, `formulaVersion` 1
+([ADR-0464](../adr/0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md)), so that
+it and VerseKit show the same numbers.
+
+- **Input.** One tier of a blueprint with its branch chosen:
+  - its active recipe positions (REQ-P4K-027);
+  - the modifiers of those positions, in depth-first cost order and authored modifier order, each
+    bound to the value it changes;
+  - the values an unchosen branch could change;
+  - the chosen qualities per position.
+- **Quality.** A quality is an integer from 0 through 1000. An active position without one takes
+  500, which is evaluated like any other quality, not as the factory value.
+  - A quality that is no such integer is `invalidQuality`.
+  - Two qualities for one position are `duplicateSlot`.
+  - A quality for a position that is not active is `unknownSlot`.
+  - Each of these yields no crafted values at all.
+- **Range.**
+  - The first segment with both quality bounds whose upper bound is at least the quality is used.
+    Once reached, the last readable segment is used.
+  - A step takes its start value, else its end value.
+  - A linear segment interpolates with `t` clamped to 0…1, and `t` is 0 for a segment of zero
+    width.
+  - Without segments, the band is interpolated linearly, even for a step.
+  - A chosen segment missing a value, or a list with no readable segment, is `unsupportedRange`.
+  - A fractional endpoint written by the catalogue is narrowed to binary32 again; an integral one
+    stays exact.
+- **Combination.** Per value, in order:
+  - Factors start at 1, and each adds `v − 1`; the base is multiplied once.
+  - Summands are each rounded to the nearest integer, ties to even, then summed exactly and added
+    once. A sum with no exact binary64 value is `unsupportedNumeric`.
+  - Factors and summands on one value, or different properties on one value, are
+    `unsupportedOverlap`.
+  - A value an unchosen branch could change is `selectionRequired`.
+  - A value no modifier names keeps its base (`unchanged`).
+  - An unstated base is `missingInput`.
+  - A result that is not finite is `invalidTargetValue`.
+- **Weapon values.** Per damage channel:
+  - alpha is `(d × n) × m`;
+  - the damage per second is `(alpha × r) / 60`;
+  - the flight distance is speed times lifetime;
+  - each is computed from the adjusted inputs, with its own outcome: an unstated input is
+    `missingInput`, an input outside its domain is `invalidInput`, a result that is not finite is
+    `invalidTargetValue`;
+  - a fire-rate error leaves alpha and the flight distance available.
+- **Arithmetic.** Plain binary64, without fused multiply-add or display rounding.
+
+**Acceptance**
+
+- [x] Every part of every case of the p4kx vectors `catalog-combat-quality-v1.json` (vendored from
+  p4kx `v0.5.2`) yields its expected factory and crafted values. The loadout sums of a ship are
+  not compared. *`QualityFormulaParityTest`.*
+- [x] Two factors of 1.10 on one value give 1.20; two summands of 0.5 give 0, of 1.5 give 4, and of
+  −1.5 give −4. *`QualityFormulaTest`.*
+- [x] An active position without a quality is evaluated at 500; a recipe without modifiers leaves
+  the base value. *`QualityFormulaTest`.*
+- [x] Each rejection and each unavailable outcome is returned for its case, and a value no
+  modifier names keeps its base beside an adjusted one. *`QualityFormulaTest`.*
+
+**Enforced by:** `QualityFormulaParityTest`, `QualityFormulaTest` · **Code:** `QualityFormula`,
+`QualityCurve`, `CurveSegment` (`blueprint.internal.quality`), `NominalProjectile`
+(`catalogue.api`, also the base alpha and DPS of REQ-P4K-030) · **Decision:** ADR-0464 ·
+**Issues:** #4127
+
+### REQ-INV-075 — The recipe view shows the values combined over every recipe position
+
+The recipe view (REQ-INV-009) shows, above the requirement groups, a block **„Werte bei den
+gewählten Qualitäten"** whose values the backend computes by REQ-INV-074 from the representative
+recipe, at the view's branch and slider qualities
+(`POST /api/v1/personal-blueprints/{id}/recipe/quality`, proxied at
+`/personal-inventory/blueprints/{id}/recipe/quality`; it only reads and records no audit event).
+
+- **One formula.** The view asks the backend; it carries no copy of the formula, so the numbers
+  equal the p4kx vectors the backend is pinned by
+  ([ADR-0464](../adr/0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md),
+  Amendment 1).
+- **Qualities.** A group's slider sets the quality of every recipe position of its modifiers; the
+  recipe-wide block's slider that of the recipe-wide modifiers. A position without a slider takes
+  500.
+- **Branch.** A choose-n recipe (`requiredGroupCount`, now in the recipe response) shows „Wähle n
+  von m Optionen" and a toggle on each option group; once n are chosen, the others are disabled.
+  An optional group has a toggle that includes it. Until the choice is made, the stats an unchosen
+  option could change show „erst Optionen wählen" (`selectionRequired`). A position outside the
+  branch sends no quality.
+- **Stats.** Each stat the branch changes shows its base and combined value, or the combined
+  change without a stored base, or its outcome text (REQ-INV-074) when no value is available.
+- **Fire modes.** Each projectile mode shows its alpha and nominal DPS computed from the damage and
+  fire rate at the qualities (REQ-P4K-030).
+- **Live update.** A slider or toggle recomputes in place after 150 ms of rest; a response a later
+  request overtook is dropped (REQ-FE-001). The per-group chips keep showing that group's own
+  change.
+
+**Acceptance**
+
+- [x] Two positions on one stat give one combined value; with no quality sent every position is
+  evaluated at 500, not left at the base value. *`RecipeQualitiesTest`.*
+- [x] A fire mode's alpha and DPS follow the damage and fire-rate qualities. *`RecipeQualitiesTest`.*
+- [x] A choose-n recipe without a choice yields `selectionRequired`; a chosen option counts alone;
+  a quality of an unchosen option or a malformed slot path is `unknownSlot`.
+  *`RecipeQualitiesTest`.*
+- [x] The view sends a quality only for the positions of its branch. *`blueprint-quality-request.test.mjs`.*
+- [x] Only the owner reaches the endpoint, which records no audit event.
+  *`BlueprintModuleContractTest`.*
+
+**Enforced by:** `RecipeQualitiesTest`, `BlueprintRecipePositionDtoTest`,
+`BlueprintModuleContractTest`, `PersonalBlueprintRecipeQualityControllerTest`,
+`blueprint-quality-request.test.mjs` · **Code:** `RecipeQualities`, `QualityRecipes`,
+`PersonalBlueprintController#recipeQuality`, `PersonalBlueprintRecipeQualityController`,
+`personal-inventory-blueprint-quality.js`,
+`personal-inventory-blueprint-quality-request.js` · **Decision:** ADR-0464 · **Issues:** #4128

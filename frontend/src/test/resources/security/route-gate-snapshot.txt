@@ -691,6 +691,7 @@
 /personal-inventory/blueprints/{id}/delete POST -> PersonalInventoryBlueprintsPageController#delete gate=class:isAuthenticated() layout=yes
 /personal-inventory/blueprints/{id}/delete POST headers=[X-Requested-With=XMLHttpRequest] -> PersonalInventoryBlueprintsPageController#deleteAjax gate=class:isAuthenticated() layout=yes
 /personal-inventory/blueprints/{id}/recipe GET -> PersonalInventoryBlueprintsPageController#recipe gate=class:isAuthenticated() layout=yes
+/personal-inventory/blueprints/{id}/recipe/quality POST headers=[X-Requested-With=XMLHttpRequest] -> PersonalBlueprintRecipeQualityController#recipeQuality gate=class:isAuthenticated() layout=no
 /personal-inventory/blueprints/{id}/update-note POST -> PersonalInventoryBlueprintsPageController#updateNote gate=class:isAuthenticated() layout=yes
 /personal-inventory/blueprints/{id}/update-note POST headers=[X-Requested-With=XMLHttpRequest] -> PersonalInventoryBlueprintsPageController#updateNoteAjax gate=class:isAuthenticated() layout=yes
 /personal-inventory/location-search GET -> PersonalInventoryLocationSearchController#locationSearch gate=class:isAuthenticated() layout=no

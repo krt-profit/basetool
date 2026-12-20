@@ -101,6 +101,8 @@ public record P4kItemStats(
    *     beam or one that states no value
    * @param tool the values of the tool beam the mode fires, or {@code null} for a mode that fires
    *     none or one that states no value
+   * @param flightDistance the metres a projectile flies before it expires, its speed times its
+   *     lifetime, or {@code null} when unstated
    */
   public record FireMode(
       int modeIndex,
@@ -110,7 +112,8 @@ public record P4kItemStats(
       @Nullable Double damagePerPellet,
       @Nullable Double fireRate,
       @Nullable Beam beam,
-      @Nullable Tool tool) {}
+      @Nullable Tool tool,
+      @Nullable Double flightDistance) {}
 
   /**
    * The values of one tool beam: a salvage or repair beam's two repair rates and its material

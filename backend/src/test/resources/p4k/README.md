@@ -23,6 +23,20 @@ holds a game text when its value is an id of that table (`text:…`).
 Readers: `P4kReducedFixtureSchemaTest` validates both reduced fixtures against it;
 `GameTextClassificationTest` reads its game-text annotations (REQ-P4K-033).
 
+## `catalog-combat-quality-v1.json`: the conformance vectors of formula version 1
+
+| | |
+| --- | --- |
+| Repository | [p4kx-org/p4kx](https://github.com/p4kx-org/p4kx) |
+| Source | `docs/examples/catalog-combat-quality-v1.json`, the vectors of `docs/catalog-combat-quality.md` (`formulaVersion` 1, p4kx ADR-0388) |
+| Tag | `v0.5.2` (tag object `be99bdf631a9840da68cb99ee0ba89ab389781be`); unchanged through `v0.5.4` |
+| Size | 44,591 bytes |
+| SHA-256 | `cfb12890a59fca4e6773a9d93962cf9df46dbd780646be08e4c7eeb7a8697e4a` |
+| Licence | `MIT OR Apache-2.0`, as above |
+
+Reader: `QualityFormulaParityTest` runs every case's parts against `QualityFormula` and
+`NominalProjectile` (REQ-INV-074).
+
 ## Fixtures
 
 | File | What it is |

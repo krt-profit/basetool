@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import java.util.List;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Boundary DTO for one named build slot of a blueprint, bundling the ingredient(s) that fill the
@@ -32,10 +33,13 @@ import java.util.List;
  * @param requiredCount number of children that must be fulfilled within the slot
  * @param modifiers the stat contributions of this slot
  * @param ingredients the ingredient(s) that fill this slot
+ * @param recipePosition the position of the slot's cost in the P4K recipe; {@code null} on a slot
+ *     the SC Wiki wrote
  */
 public record BlueprintRequirementGroupDto(
     String name,
     String groupKey,
     Integer requiredCount,
     List<BlueprintRequirementModifierDto> modifiers,
-    List<BlueprintRequirementIngredientDto> ingredients) {}
+    List<BlueprintRequirementIngredientDto> ingredients,
+    @Nullable BlueprintRecipePositionDto recipePosition) {}

@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIngredient;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIngredientKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintModifierSegment;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintModifierValueKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRecipePosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRequirementModifier;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
@@ -77,13 +78,15 @@ record P4kBlueprintRecipe(
    * @param requiredCount how many of its lines a craft fills
    * @param modifiers the stat modifiers of the slot
    * @param lines the cost lines of the slot
+   * @param position the position of the slot's cost, or {@code null} when the catalogue states none
    */
   record Group(
       @Nullable String key,
       boolean optional,
       @Nullable Integer requiredCount,
       @NotNull @Unmodifiable List<Modifier> modifiers,
-      @NotNull @Unmodifiable List<Line> lines) {
+      @NotNull @Unmodifiable List<Line> lines,
+      @Nullable BlueprintRecipePosition position) {
 
     /**
      * Copies the lists.
@@ -93,6 +96,7 @@ record P4kBlueprintRecipe(
      * @param requiredCount how many lines a craft fills
      * @param modifiers the modifiers
      * @param lines the cost lines
+     * @param position the position of the slot's cost
      */
     Group {
       modifiers = List.copyOf(modifiers);
@@ -100,7 +104,7 @@ record P4kBlueprintRecipe(
     }
 
     /**
-     * Whether a stored group holds this group's P4K values.
+     * Whether a stored group holds this group's P4K values; the positions are compared apart.
      *
      * @param stored the stored group
      * @return {@code true} when the key, the counts, the modifiers and the lines match
@@ -111,6 +115,17 @@ record P4kBlueprintRecipe(
           && Objects.equals(requiredCount, stored.requiredCount)
           && pairwise(modifiers, stored.modifiers, Modifier::matches)
           && pairwise(lines, stored.lines, Line::matches);
+    }
+
+    /**
+     * Whether a stored group carries this group's positions and its modifiers' positions.
+     *
+     * @param stored the stored group, holding the same modifiers
+     * @return {@code true} when every position is equal
+     */
+    boolean positionsMatch(@NotNull Group stored) {
+      return Objects.equals(position, stored.position)
+          && pairwise(modifiers, stored.modifiers, Modifier::positionMatches);
     }
   }
 
@@ -126,6 +141,8 @@ record P4kBlueprintRecipe(
    * @param atMin the value at {@code qualityMin}
    * @param atMax the value at {@code qualityMax}
    * @param segments the ranges of a modifier with more than one, else empty
+   * @param position the position of the cost that carries the modifier, or {@code null} when the
+   *     catalogue states none
    */
   record Modifier(
       @Nullable UUID propertyGuid,
@@ -136,7 +153,8 @@ record P4kBlueprintRecipe(
       @Nullable Double qualityMax,
       @Nullable Double atMin,
       @Nullable Double atMax,
-      @NotNull @Unmodifiable List<Segment> segments) {
+      @NotNull @Unmodifiable List<Segment> segments,
+      @Nullable BlueprintRecipePosition position) {
 
     /**
      * Copies the segments.
@@ -150,14 +168,25 @@ record P4kBlueprintRecipe(
      * @param atMin the value at the lowest quality
      * @param atMax the value at the highest quality
      * @param segments the ranges
+     * @param position the position of the carrying cost
      */
     Modifier {
       segments = List.copyOf(segments);
     }
 
     /**
-     * Whether a stored modifier holds this modifier's P4K values; a stat key or label the P4K
-     * leaves {@code null} is the SC Wiki's to fill.
+     * Whether a stored modifier carries this modifier's position.
+     *
+     * @param stored the stored modifier
+     * @return {@code true} when the positions are equal
+     */
+    boolean positionMatches(@NotNull Modifier stored) {
+      return Objects.equals(position, stored.position);
+    }
+
+    /**
+     * Whether a stored modifier holds this modifier's P4K values, its position compared apart; a
+     * stat key or label the P4K leaves {@code null} is the SC Wiki's to fill.
      *
      * @param stored the stored modifier
      * @return {@code true} when every value the P4K delivers matches
@@ -271,6 +300,40 @@ record P4kBlueprintRecipe(
   }
 
   /**
+   * Whether a stored recipe that {@linkplain #matches matches} this one also carries its positions.
+   *
+   * @param stored the stored recipe, matching this one
+   * @return {@code true} when every group's and modifier's position is equal
+   */
+  boolean positionsMatch(@NotNull P4kBlueprintRecipe stored) {
+    return pairwise(recipeModifiers, stored.recipeModifiers, Modifier::positionMatches)
+        && pairwise(groups, stored.groups, Group::positionsMatch);
+  }
+
+  /**
+   * Writes this recipe's positions onto the rows of a blueprint whose stored recipe {@linkplain
+   * #matches matches} it, in the stored order, and changes nothing else.
+   *
+   * @param blueprint the blueprint
+   */
+  void writePositionsTo(@NotNull Blueprint blueprint) {
+    List<BlueprintRequirementModifier> storedRecipeModifiers = blueprint.getRecipeModifiers();
+    for (int i = 0; i < recipeModifiers.size(); i++) {
+      storedRecipeModifiers.get(i).setRecipePosition(recipeModifiers.get(i).position());
+    }
+    List<BlueprintRequirementGroup> storedGroups = blueprint.getRequirementGroups();
+    for (int g = 0; g < groups.size(); g++) {
+      Group group = groups.get(g);
+      BlueprintRequirementGroup row = storedGroups.get(g);
+      row.setRecipePosition(group.position());
+      List<BlueprintRequirementModifier> storedModifiers = row.getModifiers();
+      for (int m = 0; m < group.modifiers().size(); m++) {
+        storedModifiers.get(m).setRecipePosition(group.modifiers().get(m).position());
+      }
+    }
+  }
+
+  /**
    * Whether a stored value holds the P4K's: equal, or any value where the P4K delivers none.
    *
    * @param p4kValue the P4K's value, or {@code null}
@@ -360,7 +423,12 @@ record P4kBlueprintRecipe(
           group.getModifiers().stream().map(P4kBlueprintRecipe::storedModifier).toList();
       groups.add(
           new Group(
-              group.getGroupKey(), group.isOptional(), group.getRequiredCount(), modifiers, lines));
+              group.getGroupKey(),
+              group.isOptional(),
+              group.getRequiredCount(),
+              modifiers,
+              lines,
+              group.getRecipePosition()));
     }
     return new P4kBlueprintRecipe(
         blueprint.getRequiredGroupCount(),
@@ -392,7 +460,8 @@ record P4kBlueprintRecipe(
                     s.getQualityMax(),
                     s.getModifierAtStart(),
                     s.getModifierAtEnd()))
-            .toList());
+            .toList(),
+        modifier.getRecipePosition());
   }
 
   /**
@@ -443,6 +512,7 @@ record P4kBlueprintRecipe(
       row.setKind(GROUP_KIND);
       row.setRequiredCount(group.requiredCount());
       row.setOptional(group.optional());
+      row.setRecipePosition(group.position());
       fills.fillGroup(row);
       blueprint.addRequirementGroup(row);
       int modifierOrder = 0;
@@ -481,6 +551,7 @@ record P4kBlueprintRecipe(
   private static BlueprintRequirementModifier modifierRow(@NotNull Modifier modifier, int order) {
     BlueprintRequirementModifier row = new BlueprintRequirementModifier();
     row.setOrderIndex(order);
+    row.setRecipePosition(modifier.position());
     row.setPropertyGuid(modifier.propertyGuid());
     row.setPropertyKey(modifier.propertyKey());
     row.setLabel(modifier.label());
