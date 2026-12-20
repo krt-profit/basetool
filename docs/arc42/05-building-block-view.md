@@ -283,6 +283,9 @@ mounts and the freight containers `P4kCargoContainers` picks from the space the 
 contracts that draw from them (`BlueprintPool`, REQ-P4K-106).
 `P4kItemTagReconciler` stores the tags of each item's attachment (`GameItemTags`), and the loadout
 ports keep the tags they offer beside those they require (REQ-P4K-102).
+These three keep one row per item and share `P4kItemRowReconciler`, which owns the unknown-value
+report, the completeness guard, the comparison, the writes and the sweep of unlisted items; each
+supplies its table, how it reads an item's value (`P4kItemReading`) and how a row holds it.
 `LoadoutFitRule` judges a catalogue item against a ship's loadout port by type, size and tags, and
 `ShipLoadoutService` serves a ship type's ports by path and the items each port takes, for the
 hangar loadouts (REQ-P4K-103, ADR-0458).
