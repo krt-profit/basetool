@@ -55,6 +55,9 @@ public final class P4kTestCatalogues {
   /** The fixture's change number. */
   public static final String CHANGE_NUMBER = "13220821";
 
+  /** A change number one past the fixture's, for a second apply of an edited catalogue. */
+  public static final String NEXT_CHANGE_NUMBER = "13220822";
+
   /**
    * The reduced fixture's classpath location: a trimmed reduced LIVE export of p4kx 0.5.2 that
    * validates against {@code p4k/basetool-catalog-reduced.schema.json}.
