@@ -19,10 +19,21 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 /** Spring Data repository for the P4K factions (REQ-P4K-090). */
 @Repository
-public interface GameFactionRepository extends JpaRepository<GameFaction, UUID> {}
+public interface GameFactionRepository extends JpaRepository<GameFaction, UUID> {
+
+  /**
+   * Reads the factions some faction reputations rate (REQ-P4K-110).
+   *
+   * @param factionReputationIds the faction reputations
+   * @return their factions, in no fixed order
+   */
+  List<GameFaction> findByFactionReputationIdIn(Collection<UUID> factionReputationIds);
+}

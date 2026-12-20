@@ -28,9 +28,9 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Tells the open admin starmap, shops, items, P4K import, P4K corrections and loaner matrix pages
- * that what they list changed (REQ-FE-010, REQ-FE-015): after the commit, one frame to the global
- * {@link LiveSyncTopicClass#CATALOGUE_ADMIN} room naming the page's section, never for a
+ * Tells the open admin starmap, shops, factions, items, P4K import, P4K corrections and loaner
+ * matrix pages that what they list changed (REQ-FE-010, REQ-FE-015): after the commit, one frame to
+ * the global {@link LiveSyncTopicClass#CATALOGUE_ADMIN} room naming the page's section, never for a
  * rolled-back write.
  */
 @Component
@@ -45,6 +45,12 @@ public class CatalogueAdminLiveSync {
 
   /** Section of the admin shops page: the shops and their terminal links. */
   public static final String SHOPS = "shops";
+
+  /**
+   * Section of the admin factions page: the faction reputations and their UEX faction links
+   * (REQ-P4K-110).
+   */
+  public static final String FACTIONS = "factions";
 
   /** Section of the admin items page: the game items and their obtainability (REQ-P4K-048). */
   public static final String ITEMS = "items";
@@ -107,6 +113,11 @@ public class CatalogueAdminLiveSync {
     announce(List.of(SHOPS, REVIEW));
   }
 
+  /** Announces that a faction reputation's UEX faction link and review proposals changed. */
+  public void factionsChanged() {
+    announce(List.of(FACTIONS, REVIEW));
+  }
+
   /**
    * Announces that the admin item list changed: an admin hid a game item as not obtainable or
    * offered it again, a P4K review hid an item, or an APPLY added, changed, retired or brought back
@@ -138,12 +149,12 @@ public class CatalogueAdminLiveSync {
   }
 
   /**
-   * Announces that an APPLY ran: it may have changed the starmap tree, its links and the shop
-   * links, it adds a run, it opens and closes review cases, it follows scmdb's list and it records
-   * the raw value each correction met.
+   * Announces that an APPLY ran: it may have changed the starmap tree, its links, the shop links
+   * and the faction links, it adds a run, it opens and closes review cases, it follows scmdb's list
+   * and it records the raw value each correction met.
    */
   public void applied() {
-    announce(List.of(STARMAP, SHOPS, RUNS, REVIEW, SCMDB, CORRECTIONS));
+    announce(List.of(STARMAP, SHOPS, FACTIONS, RUNS, REVIEW, SCMDB, CORRECTIONS));
   }
 
   /**

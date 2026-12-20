@@ -94,12 +94,20 @@ class CatalogueAdminLiveSyncTest {
   }
 
   @Test
-  void anApply_announcesTheStarmapShopsRunsReviewScmdbAndCorrectionsSectionsInOneFrame() {
+  void aFactionLinkChange_announcesTheFactionsAndReviewSectionsAfterCommit() {
+    liveSync.factionsChanged();
+
+    verify(publisher).publishAfterCommit(ROOM, List.of("factions", "review"));
+  }
+
+  @Test
+  void anApply_announcesTheStarmapShopsFactionsRunsReviewScmdbAndCorrectionsSectionsInOneFrame() {
     liveSync.applied();
 
     verify(publisher)
         .publishAfterCommit(
-            ROOM, List.of("starmap", "shops", "runs", "review", "scmdb", "corrections"));
+            ROOM,
+            List.of("starmap", "shops", "factions", "runs", "review", "scmdb", "corrections"));
     verifyNoMoreInteractions(publisher);
   }
 
@@ -133,6 +141,7 @@ class CatalogueAdminLiveSyncTest {
         .containsExactlyInAnyOrder(
             CatalogueAdminLiveSync.STARMAP,
             CatalogueAdminLiveSync.SHOPS,
+            CatalogueAdminLiveSync.FACTIONS,
             CatalogueAdminLiveSync.ITEMS,
             CatalogueAdminLiveSync.RUNS,
             CatalogueAdminLiveSync.REVIEW,
