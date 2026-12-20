@@ -5,6 +5,8 @@ with any exchange scope the registry grants, `exchange.connect` included, and ne
 Which loaners a ship type grants is no catalogue route: the
 [loaner matrix](loaners.md#the-loaner-matrix--get-exchangev1loaner-matrix) needs
 `exchange.hangar.read`.
+The catalogue itself, as versioned snapshots per domain, is in
+[catalogue domains](catalog-domains.md).
 
 ## Resolve references — `POST /exchange/v1/catalog/resolve`
 

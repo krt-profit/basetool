@@ -1,0 +1,18 @@
+{
+  "domain": "manufacturers",
+  "variant": "MEMBER",
+  "version": 7,
+  "generatedAt": "2026-12-20T09:15:00Z",
+  "rowCount": 0,
+  "pageCount": 1,
+  "pages": [
+    "/exchange/v1/catalog/manufacturers/v/7/1"
+  ],
+  "build": null,
+  "patch": null,
+  "importRun": null,
+  "completeness": [],
+  "lastCorrectionChangeAt": null,
+  "attribution": [],
+  "redirects": []
+}

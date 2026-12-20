@@ -954,9 +954,9 @@ state="$(mktemp -d)"
 make_stub "$state" empty
 output="$(run_provisioner "$state" --apply)"
 assert_eq "$(cat "${state}/rc")" "0" "the apply succeeds and verifies clean"
-EXCHANGE="['exchange.bank.queue', 'exchange.bank.read', 'exchange.bank.request', 'exchange.blueprints.read', 'exchange.blueprints.write', 'exchange.connect', 'exchange.demand.details', 'exchange.demand.read', 'exchange.drafts.blueprints', 'exchange.drafts.refinery', 'exchange.hangar.read', 'exchange.hangar.write', 'exchange.joborders.read', 'exchange.joborders.write', 'exchange.orgstock.details', 'exchange.orgstock.read', 'exchange.orgstock.write', 'exchange.orgunits.read', 'exchange.patch.read', 'exchange.patch.write', 'exchange.refinery.read', 'exchange.refinery.store', 'exchange.refinery.write', 'exchange.stock.read', 'exchange.stock.write']"
+EXCHANGE="['exchange.bank.queue', 'exchange.bank.read', 'exchange.bank.request', 'exchange.blueprints.read', 'exchange.blueprints.write', 'exchange.catalog.manufacturers.read', 'exchange.connect', 'exchange.demand.details', 'exchange.demand.read', 'exchange.drafts.blueprints', 'exchange.drafts.refinery', 'exchange.hangar.read', 'exchange.hangar.write', 'exchange.joborders.read', 'exchange.joborders.write', 'exchange.orgstock.details', 'exchange.orgstock.read', 'exchange.orgstock.write', 'exchange.orgunits.read', 'exchange.patch.read', 'exchange.patch.write', 'exchange.refinery.read', 'exchange.refinery.store', 'exchange.refinery.write', 'exchange.stock.read', 'exchange.stock.write']"
 assert_eq "$(query "$state" "sorted(s['name'] for s in d['scopes'] if s['name'].startswith('exchange.'))")" \
-  "$EXCHANGE" "all twenty-five exchange scopes exist"
+  "$EXCHANGE" "all twenty-six exchange scopes exist"
 assert_eq "$(query "$state" "sorted({s['attributes']['include.in.token.scope'] for s in d['scopes'] if s['name'].startswith('exchange.')})")" \
   "['true']" "each puts its name in the scope claim"
 assert_eq "$(query "$state" "sorted({m['config']['included.custom.audience'] for s in d['scopes'] if s['name'].startswith('exchange.') for m in d['scope_mappers'].get(s['id'], [])})")" \
@@ -976,7 +976,7 @@ assert_eq "$(query "$state" "scope_names('optional', 'versekit')")" \
   "$(printf '%s' "$EXCHANGE" | sed "s/\]$/, 'offline_access']/")" "every exchange scope and offline_access are optional"
 assert_eq "$(query "$state" "mappers('versekit')")" "[]" "no protocol mapper on the client"
 assert_eq "$(query "$state" "sorted(set(scope_names('optional', 'basetool-sc-extractor')) & set(${EXCHANGE}))")" \
-  "['exchange.blueprints.read', 'exchange.blueprints.write', 'exchange.connect', 'exchange.drafts.blueprints', 'exchange.drafts.refinery']" \
+  "['exchange.blueprints.read', 'exchange.blueprints.write', 'exchange.catalog.manufacturers.read', 'exchange.connect', 'exchange.drafts.blueprints', 'exchange.drafts.refinery']" \
   "the extractor gets its exchange scopes as optional"
 assert_eq "$(query "$state" "[client('basetool-sc-extractor')['attributes'][k] for k in ('client.offline.session.idle.timeout', 'client.offline.session.max.lifespan')]")" \
   "['2592000', '7776000']" "the extractor's offline session is 30/90 days, as the template's"
@@ -985,7 +985,7 @@ assert_eq "$(query "$state" "[client('basetool-sc-extractor')['attributes'].get(
 assert_eq "$(query "$state" "'offline_access' in scope_names('optional', 'basetool-sc-extractor')")" \
   "True" "the extractor may request offline_access"
 assert_eq "$(query "$state" "scope_names('optional', 'basetool-sc-extractor')")" \
-  "['exchange.blueprints.read', 'exchange.blueprints.write', 'exchange.connect', 'exchange.drafts.blueprints', 'exchange.drafts.refinery', 'offline_access']" \
+  "['exchange.blueprints.read', 'exchange.blueprints.write', 'exchange.catalog.manufacturers.read', 'exchange.connect', 'exchange.drafts.blueprints', 'exchange.drafts.refinery', 'offline_access']" \
   "the extractor may request nothing but its exchange scopes and offline_access"
 assert_eq "$(query "$state" "[d['realm'].get(k) for k in ('oauth2DeviceCodeLifespan', 'oauth2DevicePollingInterval', 'loginTheme')]")" \
   "[600, 5, 'krt-theme']" "the device code lifespan, polling interval and login theme are pinned"

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-row.schema.json",
+  "title": "Catalogue row",
+  "description": "The parts every row of a catalogue domain carries, in the member and in the public variant.",
+  "$defs": {
+    "member": {
+      "type": "object",
+      "properties": {
+        "bt": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "guid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "retired": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string",
+              "enum": [
+                "P4K_DELETED",
+                "P4K_HIDDEN",
+                "UEX_DELETED",
+                "SC_WIKI_DELETED",
+                "UNKNOWN"
+              ]
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "reason",
+            "at"
+          ]
+        },
+        "visibleInBasetool": {
+          "type": "boolean"
+        },
+        "sources": {
+          "type": "array",
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "P4K",
+              "SC_WIKI",
+              "UNKNOWN"
+            ]
+          }
+        }
+      },
+      "required": [
+        "bt",
+        "guid",
+        "retired",
+        "visibleInBasetool",
+        "sources"
+      ]
+    },
+    "public": {
+      "type": "object",
+      "properties": {
+        "bt": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "guid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "retired": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "reason": {
+              "type": "string",
+              "enum": [
+                "P4K_DELETED",
+                "UNKNOWN"
+              ]
+            },
+            "at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "reason",
+            "at"
+          ]
+        }
+      },
+      "required": [
+        "bt",
+        "guid",
+        "retired"
+      ]
+    }
+  }
+}

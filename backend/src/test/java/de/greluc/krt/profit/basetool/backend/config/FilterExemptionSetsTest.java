@@ -67,6 +67,8 @@ class FilterExemptionSetsTest {
           "/api/v1/exchange/bank/requests",
           "/api/v1/exchange/bank/requests/{id}/cancel",
           "/api/v1/exchange/bank/requests/{id}/correction",
+          "/api/v1/exchange/catalog/domains/manufacturers",
+          "/api/v1/exchange/catalog/domains/manufacturers/v/{version}/{page}",
           "/api/v1/exchange/catalog/locations",
           "/api/v1/exchange/catalog/resolve",
           "/api/v1/exchange/job-orders",
@@ -124,13 +126,14 @@ class FilterExemptionSetsTest {
   }
 
   @Test
-  @DisplayName("every exempt path is a literal or an {id} segment that names a real mapping")
+  @DisplayName("every exempt path is literal or whole-segment variables and names a real mapping")
   void everyExemptPathIsALiteralRealMapping() {
     List<String> all =
         Stream.of(PENDING_EXEMPT, TERMS_EXEMPT, ACTING_PATHS).flatMap(List::stream).toList();
 
     assertThat(all)
-        .noneMatch(path -> path.contains("*") || path.replace("/{id}/", "/").contains("{"));
+        .noneMatch(
+            path -> path.contains("*") || path.replaceAll("/\\{[a-z]+}(?=/|$)", "/").contains("{"));
     assertThat(PathControlInventory.unmappedPaths(all, PathControlInventory.dispatcher(context)))
         .isEmpty();
   }

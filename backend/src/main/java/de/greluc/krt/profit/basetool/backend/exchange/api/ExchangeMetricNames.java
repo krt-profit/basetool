@@ -31,6 +31,34 @@ public final class ExchangeMetricNames {
   /** Tag key for an exchange resource. */
   public static final String TAG_RESOURCE = "resource";
 
+  /** Tag key for a catalogue domain's slug (REQ-CATX-012). */
+  public static final String TAG_DOMAIN = "domain";
+
+  /** Tag key for a catalogue variant, {@code member} or {@code public} (REQ-CATX-012). */
+  public static final String TAG_VARIANT = "variant";
+
+  /**
+   * Counter {@code basetool_exchange_catalog_snapshot_builds_total} — tags {@code domain} and
+   * {@code outcome} ({@code new_version}, {@code unchanged}, {@code failed}); one per domain and
+   * build tick that ran (REQ-CATX-012).
+   */
+  public static final String EXCHANGE_CATALOG_SNAPSHOT_BUILDS =
+      "basetool.exchange.catalog.snapshot.builds";
+
+  /**
+   * Gauge {@code basetool_exchange_catalog_snapshot_version} — tags {@code domain} and {@code
+   * variant}; the current snapshot version, 0 before the first build (REQ-CATX-012).
+   */
+  public static final String EXCHANGE_CATALOG_SNAPSHOT_VERSION =
+      "basetool.exchange.catalog.snapshot.version";
+
+  /**
+   * Gauge {@code basetool_exchange_catalog_page_bytes_max} — tag {@code domain}; the body size in
+   * bytes of the largest page of the domain's current versions (REQ-CATX-012).
+   */
+  public static final String EXCHANGE_CATALOG_PAGE_BYTES_MAX =
+      "basetool.exchange.catalog.page.bytes.max";
+
   /**
    * Counter {@code basetool_on_behalf_of_refused_total} — tag {@code reason} ({@link
    * #ON_BEHALF_OF_NOT_A_GATEWAY}, {@link #ON_BEHALF_OF_ENDPOINT_NOT_BOUND}, {@link

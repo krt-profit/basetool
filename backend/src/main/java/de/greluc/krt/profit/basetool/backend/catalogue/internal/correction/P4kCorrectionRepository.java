@@ -45,6 +45,15 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
   List<P4kCorrection> findByLiftedAtIsNullOrderByCreatedAtAscIdAsc();
 
   /**
+   * Returns when any correction was last written: created, changed or lifted, each of which stamps
+   * the row's update time (REQ-CATX-004).
+   *
+   * @return the latest update time, empty without any correction
+   */
+  @Query("SELECT MAX(c.updatedAt) FROM P4kCorrection c")
+  Optional<Instant> findLastChangeAt();
+
+  /**
    * Pages the live corrections that match every given filter, newest first (REQ-P4K-093).
    *
    * @param source the source, or {@code null} for both

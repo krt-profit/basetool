@@ -1,0 +1,156 @@
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-20.
+> **Owner area:** CATX · **Related ADRs:** ADR-0344, ADR-0448, ADR-0465, ADR-0466
+
+# Catalogue exchange
+
+## Context & goal
+
+Approved exchange clients read the Basetool's game catalogue: the P4K values the Basetool holds,
+corrected by its curators and by scmdb, with the SC Wiki values and display names for members. The
+catalogue is cut into **catalogue domains**, each fetched and granted as a unit, delivered as
+versioned snapshots. Access and variants are decided in ADR-0465, delivery in ADR-0466; the
+exchange gateway's general rules are in [`external-exchange.md`](external-exchange.md) (REQ-XCH-*).
+The developer reference is
+[`docs/exchange/resources/catalog-domains.md`](../exchange/resources/catalog-domains.md).
+
+The decisions come from epic #2900, the wayfinder map #3072 and its tickets (#3073, #3074, #3078,
+#3080, #3081, #3084–#3089, #3106).
+
+## Requirements
+
+### REQ-CATX-001 — each catalogue domain is granted by its own read scope
+
+The member route `GET /exchange/v1/catalog/<domain>` and its pages need the scope
+`exchange.catalog.<domain>.read`, granted per client in the registry (default deny). The gateway's
+route table and the backend's `@exchangeGate` both check it; a client without it gets
+`403 SCOPE_MISSING`, with no hint which other domains it holds. Every catalogue scope shows one
+consent line, `xchConsentCatalogRead` (REQ-XCH-005). The domains served:
+
+| Domain | Scope | Rows |
+| --- | --- | --- |
+| `manufacturers` | `exchange.catalog.manufacturers.read` | one per manufacturer |
+
+No client is granted a catalogue scope before the limits of #3099 are in force.
+
+### REQ-CATX-002 — each domain has a member and a public variant
+
+Each domain is built in two variants (ADR-0465). The member route serves `member`; `public` is
+built for the public route of #3109 and not served yet.
+
+- **`public`** takes a value only when the P4K import attested its origin `UNENCRYPTED` for the
+  value the column holds now (REQ-P4K-085). A value without an attestation — a UEX or SC Wiki value,
+  or one another writer replaced — is never public. A row is public only if it holds at least one
+  public value and neither an administrator nor the P4K review hid it. Public rows carry no
+  `visibleInBasetool` and no `sources`.
+- **`member`** adds the values of origin `ENCRYPTED`, the SC Wiki values and the display names (the
+  English `name`, never `name_de`).
+- **Never**, in either variant: UEX-only columns, bookkeeping (sync stamps, run ids, `version`,
+  timestamps of the row itself), raw admin columns, evidence JSONs, game texts other than display
+  names, media.
+
+Both variants carry the corrected values; there is no raw-only variant.
+
+### REQ-CATX-003 — every row carries the shared row parts
+
+- `bt` — the Basetool id, always present; `guid` — the P4K GUID, or `null` for a row the P4K does
+  not know.
+- `retired` — `{reason, at}` or `null`. The leading source decides: the P4K for a row it knows
+  (`P4K_HIDDEN` from the review, `P4K_DELETED` from the orphan sweep), else the SC Wiki
+  (`SC_WIKI_DELETED`), else UEX (`UEX_DELETED`). A retired row is delivered in full. In `public`
+  only `P4K_DELETED` appears, since hidden rows are left out.
+- `visibleInBasetool` (member) — whether the Basetool shows the row: not hidden by an
+  administrator and not retired.
+- `sources` (member) — `P4K` and `SC_WIKI` where the row carries that source's identity, else
+  `UNKNOWN`; UEX is never named.
+- A reference to another domain's row is `<target>Bt` beside `<target>Guid`.
+
+### REQ-CATX-004 — the entry point names the current version
+
+`GET /exchange/v1/catalog/<domain>` answers the current version of the domain's `member` variant
+(`catalog-entry.schema.json`):
+
+- `version` — also the strong `ETag`;
+- `generatedAt`, `rowCount`, `pageCount` and `pages` — the page URLs in order;
+- `build` — version and change number;
+- `patch` — version and origin;
+- `importRun` — id, export and apply time of the latest applied P4K import;
+- `completeness` — per catalogue kind;
+- `lastCorrectionChangeAt`;
+- `attribution` (REQ-CATX-009) and `redirects` (REQ-CATX-008).
+
+The answer is `Cache-Control: private, max-age=300`; `If-None-Match` with the current ETag answers
+`304` without a body. Before the first snapshot of a domain exists the route answers
+`503 CATALOG_NOT_READY` with `Retry-After: 900`.
+
+### REQ-CATX-005 — pages are immutable and bounded
+
+`GET /exchange/v1/catalog/<domain>/v/<version>/<n>` answers page `n` (from 1) of a version
+(`catalog-page.schema.json`): rows ordered by `bt`, packed until the next row would push the page
+body past 1 MiB, at most 1000 rows. A page takes no query parameter and holds no cursor and no
+`hasMore`. It is `Cache-Control: private, max-age=604800, immutable`. A version above the current
+one, or a page number beyond `pageCount`, answers `404`. A single row over 1 MiB fails the build.
+
+### REQ-CATX-006 — a version rises only when the delivered content changes
+
+A builder runs every 15 minutes, only while no import or sync holds the catalogue's sync lock, and
+builds each domain in one read-only transaction for both variants. A variant gets the next version
+only when the SHA-256 over its page bodies and redirects differs from its current version's; the
+previous version is then marked superseded. Freshness metadata alone never raises a version. A
+finished import or sync, a correction and a review decision therefore reach clients within 15
+minutes.
+
+### REQ-CATX-007 — a superseded version expires after seven days
+
+A superseded version stays readable for 7 days, then its pages answer
+`410 CATALOG_VERSION_EXPIRED`, telling the client to fetch the entry point again. A nightly job
+deletes the expired versions with their pages.
+
+### REQ-CATX-008 — merges are published as redirects
+
+When two rows of a domain are merged, the retired id stays as an alias of the surviving row in the
+kind's redirect table (`game_item_redirect`, `manufacturer_redirect`, `ship_type_redirect`,
+`material_redirect`); a later merge of the survivor repoints its aliases. The entry point lists the
+domain's redirects as `{fromBt, toBt}`, each naming the final survivor, so a client's stored
+references keep working.
+
+### REQ-CATX-009 — every entry point carries its attribution
+
+`attribution` lists one entry per source: `{source, credit, url, license}`.
+
+- **P4K** — credit "Star Citizen®, Cloud Imperium Games"; the CIG fan-content terms as URL and
+  licence.
+- **SC Wiki** (member only) — credit to the Star Citizen Wiki contributors, `api.star-citizen.wiki`,
+  licence `CC-BY-NC-SA-4.0`.
+
+### REQ-CATX-010 — the catalogue schemas join the guards of ADR-0344
+
+- The builder and its DTOs live in the backend `exchange` module (`exchange.internal.catalog`) and
+  read the catalogue only through its `api`, so the getter rule of REQ-XCH-050 applies unchanged.
+- Every leaf of a `catalog-*` schema and of `attribution.schema.json` is listed in the field
+  ratchet with its class and its `ORIGIN`: `UNENCRYPTED`, `ENCRYPTED`, `PER_VALUE` (decided per
+  value by REQ-CATX-002) or `BASETOOL` (made by the Basetool itself).
+- The classes `DISPLAY_NAME` and `CURATOR_TEXT` are member-only.
+- A contract test proves each `$defs/public` row schema a strict subset of its `$defs/member` row
+  schema, without a member-only class and without origin `ENCRYPTED`.
+- Enums are `UPPER_SNAKE_CASE` and know `UNKNOWN`; timestamps are RFC 3339 UTC; GUIDs are lower
+  case.
+
+### REQ-CATX-011 — the manufacturers domain
+
+A manufacturer row carries, besides REQ-CATX-003:
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `code` | the code, e.g. `AEGS` | public when attested `UNENCRYPTED`, else member |
+| `name` | the English display name | member |
+| `itemManufacturer`, `vehicleManufacturer` | the SC Wiki's flags | member |
+
+### REQ-CATX-012 — the snapshot builder is measured
+
+- `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counts the builds by outcome
+  (`new_version`, `unchanged`, `failed`).
+- `basetool_exchange_catalog_snapshot_version{domain,variant}` holds the current version.
+- `basetool_exchange_catalog_page_bytes_max{domain}` holds the largest page of the current member
+  version.
+- The build and the retention job are scheduled jobs (`ScheduledJob`, `TaskMetrics`) and join the
+  `ScheduledJobStale` alert. The limits, access log, alerts and dashboard are #3099's.

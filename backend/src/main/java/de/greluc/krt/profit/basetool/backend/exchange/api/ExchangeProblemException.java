@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -113,6 +114,15 @@ public final class ExchangeProblemException extends DomainProblem {
   /** The needed capability was not relayed or is not granted to the client. */
   public static final String SCOPE_MISSING = "SCOPE_MISSING";
 
+  /** A catalogue snapshot version that expired or was purged (REQ-CATX-007). */
+  public static final String CATALOG_VERSION_EXPIRED = "CATALOG_VERSION_EXPIRED";
+
+  /** A catalogue domain whose first snapshot is not built yet (REQ-CATX-004). */
+  public static final String CATALOG_NOT_READY = "CATALOG_NOT_READY";
+
+  /** The seconds a client waits before asking again for a domain that is not ready. */
+  static final long CATALOG_RETRY_AFTER_SECONDS = 900;
+
   /** The registry mirror or the revocations cannot be read, so the request fails closed. */
   public static final String REGISTRY_UNAVAILABLE = "REGISTRY_UNAVAILABLE";
 
@@ -124,6 +134,7 @@ public final class ExchangeProblemException extends DomainProblem {
 
   private final HttpStatus status;
   private final String code;
+  private final Map<String, String> headers;
 
   /**
    * Creates the refusal.
@@ -134,9 +145,26 @@ public final class ExchangeProblemException extends DomainProblem {
    */
   public ExchangeProblemException(
       @NotNull HttpStatus status, @NotNull String code, @NotNull String message) {
+    this(status, code, message, Map.of());
+  }
+
+  /**
+   * Creates the refusal with headers the answer carries.
+   *
+   * @param status the HTTP status
+   * @param code the exchange error code
+   * @param message the log message, never shown to the client
+   * @param headers the response headers
+   */
+  private ExchangeProblemException(
+      @NotNull HttpStatus status,
+      @NotNull String code,
+      @NotNull String message,
+      @NotNull Map<String, String> headers) {
     super(message);
     this.status = status;
     this.code = code;
+    this.headers = Map.copyOf(headers);
   }
 
   /**
@@ -155,6 +183,7 @@ public final class ExchangeProblemException extends DomainProblem {
     super(message, cause);
     this.status = status;
     this.code = code;
+    this.headers = Map.of();
   }
 
   /**
@@ -402,6 +431,30 @@ public final class ExchangeProblemException extends DomainProblem {
         "The change set removes more than the mass-change guard allows.");
   }
 
+  /**
+   * The refusal of a catalogue snapshot version that expired or was purged.
+   *
+   * @return the {@code 410 CATALOG_VERSION_EXPIRED} refusal
+   */
+  public static @NotNull ExchangeProblemException catalogVersionExpired() {
+    return new ExchangeProblemException(
+        HttpStatus.GONE, CATALOG_VERSION_EXPIRED, "The catalogue snapshot version expired.");
+  }
+
+  /**
+   * The refusal of a catalogue domain whose first snapshot is not built yet, asking the client to
+   * retry after fifteen minutes.
+   *
+   * @return the {@code 503 CATALOG_NOT_READY} refusal with {@code Retry-After}
+   */
+  public static @NotNull ExchangeProblemException catalogNotReady() {
+    return new ExchangeProblemException(
+        HttpStatus.SERVICE_UNAVAILABLE,
+        CATALOG_NOT_READY,
+        "The catalogue domain has no snapshot yet.",
+        Map.of(HttpHeaders.RETRY_AFTER, Long.toString(CATALOG_RETRY_AFTER_SECONDS)));
+  }
+
   @Override
   public HttpStatus status() {
     return status;
@@ -428,6 +481,13 @@ public final class ExchangeProblemException extends DomainProblem {
   @Override
   public boolean routineAnswer() {
     return ROUTINE_CODES.contains(code);
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Map<String, String> responseHeaders() {
+    return headers;
   }
 
   @NotNull

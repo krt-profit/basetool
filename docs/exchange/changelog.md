@@ -3,6 +3,16 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive
 ([versioning](versioning.md)).
 
+## 2026-12-20
+
+- **New: catalogue domains as snapshots.** `GET /exchange/v1/catalog/<domain>` names the current
+  version of a catalogue domain with its pages, freshness, attribution and redirects; its pages
+  `…/v/<version>/<n>` are immutable. The first domain is `manufacturers`, behind the scope
+  `exchange.catalog.manufacturers.read` ([catalogue domains](resources/catalog-domains.md)).
+  Additive: new routes, new schemas `catalog-entry`, `catalog-page`, `catalog-row`,
+  `catalog-manufacturers` and `attribution`, and the codes `CATALOG_VERSION_EXPIRED` and
+  `CATALOG_NOT_READY`.
+
 ## 2026-12-13
 
 - **New: a ship type resolves by RSI's store name.** An `item-ref` takes the optional field

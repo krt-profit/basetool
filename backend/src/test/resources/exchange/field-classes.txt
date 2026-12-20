@@ -1,5 +1,9 @@
 account-check-request.schema.json#/properties/handle IDENTIFIER
 account-check-response.schema.json#/properties/result FACT_VALUE
+attribution.schema.json#/properties/credit SHORT_NAME BASETOOL
+attribution.schema.json#/properties/license FACT_VALUE BASETOOL
+attribution.schema.json#/properties/source FACT_VALUE BASETOOL
+attribution.schema.json#/properties/url IDENTIFIER BASETOOL
 bank-account.schema.json#/properties/accountId IDENTIFIER
 bank-account.schema.json#/properties/accountNo IDENTIFIER
 bank-account.schema.json#/properties/approvalExempt FACT_VALUE
@@ -106,6 +110,43 @@ blueprint.schema.json#/properties/extensions CLIENT_DATA
 blueprint.schema.json#/properties/isDefault FACT_VALUE
 blueprint.schema.json#/properties/key IDENTIFIER
 blueprint.schema.json#/properties/note MEMBER_FREE_TEXT
+catalog-entry.schema.json#/properties/build/properties/changeNumber IDENTIFIER UNENCRYPTED
+catalog-entry.schema.json#/properties/build/properties/version IDENTIFIER UNENCRYPTED
+catalog-entry.schema.json#/properties/completeness/items/properties/completeness FACT_VALUE BASETOOL
+catalog-entry.schema.json#/properties/completeness/items/properties/kind FACT_VALUE BASETOOL
+catalog-entry.schema.json#/properties/domain IDENTIFIER BASETOOL
+catalog-entry.schema.json#/properties/generatedAt FACT_VALUE BASETOOL
+catalog-entry.schema.json#/properties/importRun/properties/appliedAt FACT_VALUE BASETOOL
+catalog-entry.schema.json#/properties/importRun/properties/exportedAt FACT_VALUE BASETOOL
+catalog-entry.schema.json#/properties/importRun/properties/id IDENTIFIER BASETOOL
+catalog-entry.schema.json#/properties/lastCorrectionChangeAt FACT_VALUE BASETOOL
+catalog-entry.schema.json#/properties/pageCount FACT_VALUE BASETOOL
+catalog-entry.schema.json#/properties/patch/properties/origin FACT_VALUE BASETOOL
+catalog-entry.schema.json#/properties/patch/properties/version IDENTIFIER BASETOOL
+catalog-entry.schema.json#/properties/redirects/items/properties/fromBt IDENTIFIER BASETOOL
+catalog-entry.schema.json#/properties/redirects/items/properties/toBt IDENTIFIER BASETOOL
+catalog-entry.schema.json#/properties/rowCount FACT_VALUE BASETOOL
+catalog-entry.schema.json#/properties/variant FACT_VALUE BASETOOL
+catalog-entry.schema.json#/properties/version IDENTIFIER BASETOOL
+catalog-manufacturers.schema.json#/$defs/member/allOf/1/properties/code SHORT_NAME PER_VALUE
+catalog-manufacturers.schema.json#/$defs/member/allOf/1/properties/itemManufacturer FACT_VALUE PER_VALUE
+catalog-manufacturers.schema.json#/$defs/member/allOf/1/properties/name DISPLAY_NAME PER_VALUE
+catalog-manufacturers.schema.json#/$defs/member/allOf/1/properties/vehicleManufacturer FACT_VALUE PER_VALUE
+catalog-manufacturers.schema.json#/$defs/public/allOf/1/properties/code SHORT_NAME UNENCRYPTED
+catalog-page.schema.json#/properties/domain IDENTIFIER BASETOOL
+catalog-page.schema.json#/properties/page FACT_VALUE BASETOOL
+catalog-page.schema.json#/properties/pageCount FACT_VALUE BASETOOL
+catalog-page.schema.json#/properties/variant FACT_VALUE BASETOOL
+catalog-page.schema.json#/properties/version IDENTIFIER BASETOOL
+catalog-row.schema.json#/$defs/member/properties/bt IDENTIFIER BASETOOL
+catalog-row.schema.json#/$defs/member/properties/guid IDENTIFIER UNENCRYPTED
+catalog-row.schema.json#/$defs/member/properties/retired/properties/at FACT_VALUE BASETOOL
+catalog-row.schema.json#/$defs/member/properties/retired/properties/reason FACT_VALUE BASETOOL
+catalog-row.schema.json#/$defs/member/properties/visibleInBasetool FACT_VALUE BASETOOL
+catalog-row.schema.json#/$defs/public/properties/bt IDENTIFIER BASETOOL
+catalog-row.schema.json#/$defs/public/properties/guid IDENTIFIER UNENCRYPTED
+catalog-row.schema.json#/$defs/public/properties/retired/properties/at FACT_VALUE BASETOOL
+catalog-row.schema.json#/$defs/public/properties/retired/properties/reason FACT_VALUE BASETOOL
 change-result.schema.json#/$defs/warnings/items/properties/code IDENTIFIER
 change-result.schema.json#/$defs/warnings/items/properties/pointer IDENTIFIER
 change-result.schema.json#/properties/applied FACT_VALUE

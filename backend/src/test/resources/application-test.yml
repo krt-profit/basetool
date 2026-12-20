@@ -95,6 +95,8 @@ app:
       close-when-off: false
     job-order-fingerprint:
       enabled: false
+    catalog-snapshot:
+      enabled: false
     job-order-window:
       enabled: false
 

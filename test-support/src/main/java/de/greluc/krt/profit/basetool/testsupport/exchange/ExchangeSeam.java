@@ -66,7 +66,7 @@ public final class ExchangeSeam {
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 42 relay operations on 39 backend paths, each with the gateway route that relays it, the
+   * The 44 relay operations on 41 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
@@ -112,6 +112,22 @@ public final class ExchangeSeam {
               false,
               null,
               "location-list.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/manufacturers",
+              "/catalog/domains/manufacturers",
+              "exchange.catalog.manufacturers.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/manufacturers/v/{version}/{page}",
+              "/catalog/domains/manufacturers/v/{version}/{page}",
+              "exchange.catalog.manufacturers.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/manufacturersPage"),
           new RelayOperation(
               "GET",
               "/loaner-matrix",
@@ -442,7 +458,7 @@ public final class ExchangeSeam {
           INSTALLATION_HEADER,
           CONNECTED_AT_HEADER);
 
-  /** The twenty-five capability scopes. */
+  /** The twenty-six capability scopes. */
   public static final @Unmodifiable Set<String> CAPABILITY_SCOPES =
       Set.of(
           CONNECT,
@@ -469,7 +485,8 @@ public final class ExchangeSeam {
           "exchange.patch.read",
           "exchange.patch.write",
           "exchange.joborders.read",
-          "exchange.joborders.write");
+          "exchange.joborders.write",
+          "exchange.catalog.manufacturers.read");
 
   /**
    * The capability scopes that gate no route of their own and add to the answer of another route's
@@ -526,7 +543,9 @@ public final class ExchangeSeam {
           "JOB_ORDER_RESPONSIBILITY_INVALID",
           "JOB_ORDER_CLOSED",
           "JOB_ORDER_MONEY_STARTED",
-          "JOB_ORDER_TARGET_TOO_LOW");
+          "JOB_ORDER_TARGET_TOO_LOW",
+          "CATALOG_VERSION_EXPIRED",
+          "CATALOG_NOT_READY");
 
   /** The backend-wide codes the gateway translates into a code of the exchange registry. */
   public static final @Unmodifiable Map<String, String> TRANSLATED_CODES =

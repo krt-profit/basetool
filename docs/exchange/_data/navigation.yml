@@ -30,6 +30,8 @@
       path: resources/connect.md
     - title: Catalogue
       path: resources/catalog.md
+    - title: Catalogue domains
+      path: resources/catalog-domains.md
     - title: Blueprints
       path: resources/blueprints.md
     - title: Stock

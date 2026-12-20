@@ -45,6 +45,7 @@ where one exists. Architecture decisions have a separate [ADR register](../adr/R
 | [Desktop import handoff and gateway](desktop-ingest.md) | INGEST | Current · REQ-INGEST-007 has an open divergence |
 | [Original ingest client setup](../archive/INGEST_KEYCLOAK_SETUP.md) | INGEST | Archived · [current provisioning](../keycloak/README.md#provision-a-realm) |
 | [Exchange API for approved clients](external-exchange.md) | XCH | Current |
+| [Catalogue exchange: domains, variants and snapshots](catalogue-exchange.md) | CATX | Current |
 | [Kartellbank through the Exchange](bank-exchange.md) | BXCH | Current · [#3112](https://github.com/krt-profit/basetool/issues/3112) |
 | [Job orders through the Exchange](orders-exchange.md) | OXCH | Implemented · [#3607](https://github.com/krt-profit/basetool/issues/3607) |
 

@@ -79,6 +79,7 @@ class ManufacturerUexTwinSyncIntegrationTest {
     }
     for (UUID id : manufacturerIds) {
       jdbc.update("DELETE FROM audit_event WHERE subject_id = ?", id);
+      jdbc.update("DELETE FROM manufacturer_redirect WHERE id = ? OR canonical_id = ?", id, id);
     }
     for (Integer company : companyIds) {
       jdbc.update("DELETE FROM manufacturer_uex_company WHERE uex_company_id = ?", company);
@@ -144,6 +145,12 @@ class ManufacturerUexTwinSyncIntegrationTest {
                 + " rule=WIKI_NAME uexCompanyId="
                 + company
                 + " items=1 shipTypes=1");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT canonical_id FROM manufacturer_redirect WHERE id = ?",
+                UUID.class,
+                twin.getId()))
+        .isEqualTo(survivor.getId());
 
     sync.syncManufacturers();
 

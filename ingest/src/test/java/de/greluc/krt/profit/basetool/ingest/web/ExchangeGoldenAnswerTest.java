@@ -80,6 +80,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.boot.web.servlet.ServletContextInitializer;
 import org.springframework.boot.web.servlet.ServletContextInitializerBeans;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -155,6 +156,15 @@ class ExchangeGoldenAnswerTest {
   /** A path segment holding an id, which the seam writes as {@code {id}}. */
   private static final Pattern ID_SEGMENT =
       Pattern.compile("/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?=/|$)");
+
+  /** A catalogue snapshot page's version and page segments, which the seam writes as templates. */
+  private static final Pattern SNAPSHOT_PAGE = Pattern.compile("/v/[0-9]+/[0-9]+$");
+
+  /** The seam's template of a catalogue snapshot page's version and page segments. */
+  private static final String SNAPSHOT_PAGE_TEMPLATE = "/v/{version}/{page}";
+
+  /** The manufacturers catalogue entry the backend stub answers, at version 7. */
+  private static final String CATALOG_ENTRY = "catalog-entry/valid/manufacturers-member.json";
 
   @Autowired private WebApplicationContext context;
   @Autowired private MeterRegistry meterRegistry;
@@ -445,6 +455,32 @@ class ExchangeGoldenAnswerTest {
   }
 
   @Test
+  void theCatalogueSnapshotsConditionalReadAndRefusalsAnswerAsRecorded() throws Exception {
+    List<String> mismatched = new ArrayList<>();
+    if (!matches(
+        "route-get-catalog-manufacturers-not-modified",
+        record(getIfNoneMatch("/catalog/manufacturers", "\"7\"")))) {
+      mismatched.add("route-get-catalog-manufacturers-not-modified");
+    }
+    OVERRIDES.put(
+        "GET /api/v1/exchange/catalog/domains/manufacturers/v/{version}/{page}",
+        json(410, "{\"code\":\"CATALOG_VERSION_EXPIRED\"}"));
+    OVERRIDES.put(
+        "GET /api/v1/exchange/catalog/domains/manufacturers",
+        json(403, "{\"code\":\"SCOPE_MISSING\"}"));
+    Map<String, Call> refusals = new LinkedHashMap<>();
+    refusals.put(
+        "refused-catalog-manufacturers-page-version-expired", get("/catalog/manufacturers/v/3/1"));
+    refusals.put("refused-catalog-manufacturers-scope-missing", get("/catalog/manufacturers"));
+    for (Map.Entry<String, Call> entry : refusals.entrySet()) {
+      if (!matches(entry.getKey(), record(entry.getValue()))) {
+        mismatched.add(entry.getKey());
+      }
+    }
+    assertThat(mismatched).as("goldens that differ; see " + OBSERVED).isEmpty();
+  }
+
+  @Test
   void aChangedAnswerIsCaught() throws Exception {
     String observed = record(get("/me/stock"));
     String golden = golden("route-get-stock");
@@ -476,6 +512,8 @@ class ExchangeGoldenAnswerTest {
             "/catalog/resolve",
             "{\"kind\":\"BLUEPRINT\",\"hint\":1,\"refs\":[{\"name\":\"Arrowhead\",\"colour\":\"red\"}]}"));
     routes.put("route-get-catalog-locations", get("/catalog/locations"));
+    routes.put("route-get-catalog-manufacturers", get("/catalog/manufacturers"));
+    routes.put("route-get-catalog-manufacturers-page", get("/catalog/manufacturers/v/7/1"));
     routes.put("route-get-loaner-matrix", get("/loaner-matrix"));
     routes.put("route-get-blueprints", get("/me/blueprints?cursor=c-17&limit=50"));
     routes.put(
@@ -560,7 +598,8 @@ class ExchangeGoldenAnswerTest {
         new Call(
             HttpMethod.POST,
             "/bank/requests/33333333-4444-4555-8666-777777777777/correction",
-            fixture("bank-request-write--correction/valid/new-amount.json")));
+            fixture("bank-request-write--correction/valid/new-amount.json"),
+            Map.of()));
     routes.put(
         "route-post-bank-request-cancel",
         post(
@@ -610,6 +649,9 @@ class ExchangeGoldenAnswerTest {
         case "POST /api/v1/exchange/catalog/resolve" ->
             fixture("resolve-response/valid/mixed.json");
         case "GET /api/v1/exchange/catalog/locations" -> fixture("location-list/valid/two.json");
+        case "GET /api/v1/exchange/catalog/domains/manufacturers" -> fixture(CATALOG_ENTRY);
+        case "GET /api/v1/exchange/catalog/domains/manufacturers/v/{version}/{page}" ->
+            fixture("catalog-page--manufacturersPage/valid/first-page.json");
         case "GET /api/v1/exchange/loaner-matrix" ->
             fixture("loaner-matrix/valid/granted-and-possible.json");
         case "GET /api/v1/exchange/me/blueprints" -> fixture("page--blueprintPage/valid/feed.json");
@@ -698,11 +740,23 @@ class ExchangeGoldenAnswerTest {
     }
     String path = ExchangeSeam.GATEWAY_PREFIX + call.path();
     MockHttpServletResponse response =
-        ExchangeTestSupport.call(mockMvc, key, TOKEN, call.method(), path, call.body(), USER_AGENT)
+        ExchangeTestSupport.call(
+                mockMvc,
+                key,
+                TOKEN,
+                call.method(),
+                path,
+                call.body(),
+                USER_AGENT,
+                ExchangeTestSupport.defaultIdempotencyKey(call.method()),
+                request -> call.headers().forEach((name, value) -> request.header(name, value)))
             .andReturn()
             .getResponse();
     StringBuilder out = new StringBuilder();
     out.append("=== request\n").append(call.method().name()).append(' ').append(path).append('\n');
+    new TreeMap<>(call.headers())
+        .forEach((name, value) ->
+            out.append(name.toLowerCase(Locale.ROOT)).append(": ").append(value).append('\n'));
     if (call.body() != null) {
       out.append(call.body().strip()).append('\n');
     }
@@ -841,7 +895,8 @@ class ExchangeGoldenAnswerTest {
   }
 
   /**
-   * Returns a recorded request's path without its query, an id segment as the seam's {@code {id}}.
+   * Returns a recorded request's path without its query, an id segment as the seam's {@code {id}}
+   * and a snapshot page's version and page as {@value #SNAPSHOT_PAGE_TEMPLATE}.
    *
    * @param request the request the stub received
    * @return the path template
@@ -849,7 +904,9 @@ class ExchangeGoldenAnswerTest {
   private static @NotNull String pathOf(@NotNull RecordedRequest request) {
     String path = request.getPath() == null ? "" : request.getPath();
     int query = path.indexOf('?');
-    return ID_SEGMENT.matcher(query < 0 ? path : path.substring(0, query)).replaceAll("/{id}");
+    String withIds =
+        ID_SEGMENT.matcher(query < 0 ? path : path.substring(0, query)).replaceAll("/{id}");
+    return SNAPSHOT_PAGE.matcher(withIds).replaceAll(SNAPSHOT_PAGE_TEMPLATE);
   }
 
   /**
@@ -905,7 +962,18 @@ class ExchangeGoldenAnswerTest {
    * @return the call
    */
   private static @NotNull Call get(@NotNull String path) {
-    return new Call(HttpMethod.GET, path, null);
+    return new Call(HttpMethod.GET, path, null, Map.of());
+  }
+
+  /**
+   * A conditional read below the gateway prefix.
+   *
+   * @param path the path below {@code /exchange/v1}
+   * @param ifNoneMatch the {@code If-None-Match} the client sends
+   * @return the call
+   */
+  private static @NotNull Call getIfNoneMatch(@NotNull String path, @NotNull String ifNoneMatch) {
+    return new Call(HttpMethod.GET, path, null, Map.of(HttpHeaders.IF_NONE_MATCH, ifNoneMatch));
   }
 
   /**
@@ -916,7 +984,7 @@ class ExchangeGoldenAnswerTest {
    * @return the call
    */
   private static @NotNull Call post(@NotNull String path, @NotNull String body) {
-    return new Call(HttpMethod.POST, path, body);
+    return new Call(HttpMethod.POST, path, body, Map.of());
   }
 
   /**
@@ -925,6 +993,11 @@ class ExchangeGoldenAnswerTest {
    * @param method the method
    * @param path the path and query below {@code /exchange/v1}
    * @param body the JSON body, or {@code null}
+   * @param headers further request headers by name, recorded in name order
    */
-  private record Call(@NotNull HttpMethod method, @NotNull String path, @Nullable String body) {}
+  private record Call(
+      @NotNull HttpMethod method,
+      @NotNull String path,
+      @Nullable String body,
+      @NotNull Map<String, String> headers) {}
 }

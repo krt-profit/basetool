@@ -157,6 +157,8 @@ exempt-column|exchange_bulk_undo_run.resource
 exempt-column|exchange_bulk_undo_run.status
 exempt-column|exchange_bulk_undo_skip.reason
 exempt-column|exchange_bulk_undo_skip.resource
+exempt-column|exchange_catalog_version.domain
+exempt-column|exchange_catalog_version.variant
 exempt-column|exchange_change.entity_key
 exempt-column|exchange_change.resource
 exempt-column|exchange_change.source_channel

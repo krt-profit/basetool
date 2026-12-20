@@ -72,7 +72,8 @@ class ExchangeRelayResponses {
   /**
    * Relays a read that takes no parameters and checks the answer.
    *
-   * @param path the route below {@code /exchange/v1}, the same below the backend's relay prefix
+   * @param path the relayed path below the backend's relay prefix, for most routes the same as the
+   *     route below {@code /exchange/v1}
    * @param responseSchema the answer's schema
    * @param request the admitted request
    * @param acceptLanguage the caller's language

@@ -1,0 +1,27 @@
+=== request
+GET /exchange/v1/catalog/manufacturers/v/7/1
+=== relayed
+GET /api/v1/exchange/catalog/domains/manufacturers/v/7/1
+accept: application/json, application/problem+json
+accept-encoding: gzip, deflate
+authorization: Bearer gateway-service-token
+x-correlation-id: <correlation-id>
+x-exchange-capabilities: exchange.bank.queue,exchange.bank.read,exchange.bank.request,exchange.blueprints.read,exchange.blueprints.write,exchange.catalog.manufacturers.read,exchange.connect,exchange.demand.details,exchange.demand.read,exchange.drafts.blueprints,exchange.drafts.refinery,exchange.hangar.read,exchange.hangar.write,exchange.joborders.read,exchange.joborders.write,exchange.orgstock.details,exchange.orgstock.read,exchange.orgstock.write,exchange.orgunits.read,exchange.patch.read,exchange.patch.write,exchange.refinery.read,exchange.refinery.store,exchange.refinery.write,exchange.stock.read,exchange.stock.write
+x-exchange-client: versekit
+x-exchange-connected-at: <connected-at>
+x-exchange-installation: <thumbprint>
+x-ingest-on-behalf-of: 6f1c2e7a-3b4d-4c5e-8f60-718293a4b5c6
+=== response
+200
+cache-control: private, max-age=604800, immutable
+content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+content-type: application/json
+dpop-nonce: <dpop-nonce>
+ratelimit: limit=1000, remaining=<remaining>, reset=<reset>
+ratelimit-policy: 1000;w=60
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+x-content-type-options: nosniff
+x-correlation-id: <correlation-id>
+x-frame-options: DENY
+x-xss-protection: 0
+{"domain":"manufacturers","variant":"MEMBER","version":7,"page":1,"pageCount":1,"rows":[{"bt":"1e2d3c4b-5a69-4788-9a0b-c1d2e3f4a5b6","guid":"4c7b2a19-8e3d-4f6a-b5c1-2d3e4f5a6b7c","retired":null,"visibleInBasetool":true,"sources":["P4K","SC_WIKI"],"code":"AEGS","name":"Aegis Dynamics","itemManufacturer":false,"vehicleManufacturer":true},{"bt":"5d6e7f80-9a1b-4c2d-8e3f-4a5b6c7d8e9f","guid":null,"retired":{"reason":"SC_WIKI_DELETED","at":"2026-11-30T08:00:00Z"},"visibleInBasetool":false,"sources":["SC_WIKI"],"code":"OLDM","name":"Old Manufacturer","itemManufacturer":true,"vehicleManufacturer":null}]}

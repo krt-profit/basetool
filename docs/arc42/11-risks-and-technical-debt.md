@@ -411,6 +411,15 @@ since the go-live of 2026-09-28, so these risks hold now.
   as the stock rule does. A batch that retypes every ship or clears their names and locations is
   not held back; the journal records it and the member's undo restores it. Accepted by the owner
   on 2026-09-27 rather than extending the rule (security review 2 of #2092, L2; REQ-XCH-021).
+- **The member catalogue carries UEX gap-fill values in mixed columns** (owner decision in #3089,
+  ADR-0465). Where the P4K leads a column and UEX or the SC Wiki fill its gaps, the member variant
+  delivers the column as stored; no provenance is tracked to null a UEX value there. The public
+  variant is not affected: it takes only values the P4K attested `UNENCRYPTED`.
+- **An approved client could pass the catalogue on.** The integration terms forbid it; the control
+  is the registry (suspend, revoke), not prevention (ADR-0465).
+- **The catalogue publishes structured facts of the game.** The CIG terms address publishing game
+  data; the owner accepted that risk with the public variant (#3106, ADR-0465). Descriptions,
+  other game texts and media never leave.
 
 ## 11.7b Officer reach was a flat role — resolved by the hard cut (ADR-0300)
 

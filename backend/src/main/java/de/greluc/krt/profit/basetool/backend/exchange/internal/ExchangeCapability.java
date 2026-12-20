@@ -117,7 +117,10 @@ public enum ExchangeCapability {
    * Making the member's home-location choice, granted only with {@link #PATCH_READ}
    * (REQ-PATCH-052).
    */
-  PATCH_WRITE("exchange.patch.write");
+  PATCH_WRITE("exchange.patch.write"),
+
+  /** Reading the catalogue domain {@code manufacturers} (REQ-CATX-001, REQ-CATX-011). */
+  CATALOG_MANUFACTURERS_READ("exchange.catalog.manufacturers.read");
 
   /** The OAuth scope that carries this capability. */
   @Getter(onMethod_ = @__(@JsonValue))

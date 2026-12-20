@@ -1,0 +1,25 @@
+{
+  "domain": "manufacturers",
+  "variant": "MEMBER",
+  "version": 0,
+  "generatedAt": "2026-12-20T09:15:00Z",
+  "rowCount": 0,
+  "pageCount": 1,
+  "pages": [
+    "/exchange/v1/catalog/manufacturers/v/0/1"
+  ],
+  "build": null,
+  "patch": null,
+  "importRun": null,
+  "completeness": [],
+  "lastCorrectionChangeAt": null,
+  "attribution": [
+    {
+      "source": "P4K",
+      "credit": "Star Citizen®, Cloud Imperium Games",
+      "url": "https://support.robertsspaceindustries.com/hc/en-us/articles/360006895793-Star-Citizen-Fankit-and-Fandom-FAQ",
+      "license": "https://support.robertsspaceindustries.com/hc/en-us/articles/360006895793-Star-Citizen-Fankit-and-Fandom-FAQ"
+    }
+  ],
+  "redirects": []
+}

@@ -107,6 +107,7 @@ body:
         - label: exchange.patch.write
         - label: exchange.joborders.read
         - label: exchange.joborders.write
+        - label: exchange.catalog.manufacturers.read
 
   - type: textarea
     id: purpose

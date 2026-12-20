@@ -16,8 +16,12 @@
             <p class="krt-info-text">${msg("krtOauthGrantIntro")}</p>
             <ul class="krt-ul krt-consent-list">
                 <#if oauth.clientScopesRequested??>
+                    <#assign krtShownConsents = []>
                     <#list oauth.clientScopesRequested as clientScope>
-                        <li>${advancedMsg(clientScope.consentScreenText)}<#if clientScope.parameterizedScopeParameter??>: <b>${clientScope.parameterizedScopeParameter}</b></#if></li>
+                        <#if clientScope.parameterizedScopeParameter?? || !krtShownConsents?seq_contains(clientScope.consentScreenText)>
+                            <#assign krtShownConsents = krtShownConsents + [clientScope.consentScreenText]>
+                            <li>${advancedMsg(clientScope.consentScreenText)}<#if clientScope.parameterizedScopeParameter??>: <b>${clientScope.parameterizedScopeParameter}</b></#if></li>
+                        </#if>
                     </#list>
                 </#if>
             </ul>

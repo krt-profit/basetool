@@ -101341,7 +101341,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write" ]
+              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write", "exchange.catalog.manufacturers.read" ]
             },
             "minItems" : 1,
             "uniqueItems" : true
@@ -101389,7 +101389,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write" ]
+              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write", "exchange.catalog.manufacturers.read" ]
             }
           },
           "clientId" : {
@@ -101452,7 +101452,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write" ]
+              "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write", "exchange.catalog.manufacturers.read" ]
             },
             "minItems" : 1,
             "uniqueItems" : true

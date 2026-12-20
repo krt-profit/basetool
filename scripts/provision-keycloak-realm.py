@@ -179,6 +179,7 @@ EXCHANGE_SCOPES: list[tuple[str, str]] = [
     ("exchange.patch.write", "xchConsentPatchWrite"),
     ("exchange.joborders.read", "xchConsentJobOrdersRead"),
     ("exchange.joborders.write", "xchConsentJobOrdersWrite"),
+    ("exchange.catalog.manufacturers.read", "xchConsentCatalogRead"),
 ]
 EXCHANGE_SCOPE_NAMES = [name for name, _ in EXCHANGE_SCOPES]
 

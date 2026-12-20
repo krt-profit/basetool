@@ -50,10 +50,12 @@ class ManufacturerReviewMerge {
   private final ManufacturerUexCompanyRepository uexCompanies;
   private final ManufacturerScwikiIdentityRepository wikiIdentities;
   private final P4kReviewCaseRepository reviewCases;
+  private final ManufacturerRedirectRepository redirects;
   private final EntityManager entityManager;
 
   /**
-   * Reassigns both rows' item, ship and source references, then removes the duplicate.
+   * Reassigns both rows' item, ship and source references, keeps the duplicate's id as an alias of
+   * the survivor, then removes the duplicate.
    *
    * @param survivor the row with the canonical P4K identity
    * @param retired the source duplicate with no canonical P4K identity
@@ -93,6 +95,7 @@ class ManufacturerReviewMerge {
               retiredWiki, survivor, retired.getName(), retired.getScwikiCode(), syncedAt));
     }
     entityManager.lock(survivor, LockModeType.OPTIMISTIC_FORCE_INCREMENT);
+    redirects.alias(retiredId, survivorId);
     manufacturers.delete(retired);
     return new MovedReferences(items, shipTypes);
   }

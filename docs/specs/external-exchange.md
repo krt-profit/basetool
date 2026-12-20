@@ -65,6 +65,7 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `POST /exchange/v1/me/account-check` | `exchange.connect` | RSI-handle check (REQ-XCH-031) |
 | `POST /exchange/v1/catalog/resolve` | any exchange scope | resolve item references (REQ-XCH-012) |
 | `GET /exchange/v1/catalog/locations` | any exchange scope | the Lager's non-hidden locations (REQ-XCH-018) |
+| `GET /exchange/v1/catalog/<domain>` · `…/v/<version>/<n>` | `exchange.catalog.<domain>.read` | a catalogue domain's snapshot entry point and pages (REQ-CATX-001…012, [catalogue-exchange.md](catalogue-exchange.md)) |
 | `GET /exchange/v1/loaner-matrix` | `exchange.hangar.read` | the loaner pairs the Basetool grants and the possible loaners (REQ-XCH-059) |
 | `GET /exchange/v1/me/blueprints` · `POST …/changes` | `exchange.blueprints.read` / `.write` | REQ-XCH-015 |
 | `GET /exchange/v1/me/stock` · `POST …/changes` | `exchange.stock.read` / `.write` | REQ-XCH-016 |
@@ -406,7 +407,8 @@ withholds it from the others and from the realm's default client scopes, so the 
 opens offline sessions to the exchange clients alone (owner decision 2026-09-28).
 Consent is shown in German, per capability; the three bank scopes carry the consent lines of
 REQ-BXCH-001 and the job-order scopes those of REQ-OXCH-001, each with a chip label on the admin
-page. The consent and device
+page. Every catalogue domain scope (`exchange.catalog.<domain>.read`) shares one consent line,
+`xchConsentCatalogRead`, shown once however many of them a client requests (REQ-CATX-001). The consent and device
 pages use the Basetool theme; the device page warns to enter only codes created on one's own PC.
 A `verification_uri_complete` link skips the device page, so for a device login the consent page
 carries the same warning and shows the user code for the member to compare with the one on their PC,
@@ -3813,6 +3815,13 @@ The Wiki/UEX catalogue evidence follows the same rule: `game_item_redirect.retir
 `game_item.wiki_metadata` are on no exchange or relay surface, and a material's `miningData` travels
 only on the backend relay of a refinery draft preview, which the ingest stages for the member and
 never returns to the client.
+
+The catalogue snapshots (REQ-CATX-010) are under all three guards. Their row DTOs live in
+`exchange.internal.catalog` and read the catalogue through its `api` only. Every leaf of a
+`catalog-*` schema carries its `ORIGIN` beside its class, and two member-only green classes join:
+`DISPLAY_NAME` (a game display name, English only) and `CURATOR_TEXT` (text a curator wrote for
+publication). A `public` row schema holds neither, and no leaf of origin `ENCRYPTED`
+(ADR-0344 amendment 1).
 
 **Monitoring.** `basetool_ingest_exchange_relay_total` gains the outcome `answer_contract_broken`
 for an answer refused by guard 3 or by its response schema; a usable answer counts once, as `ok` or

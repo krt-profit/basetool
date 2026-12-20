@@ -19,10 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectPair;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -110,4 +112,15 @@ public interface GameItemRedirectRepository extends JpaRepository<GameItemRedire
       "SELECT r.uexItemId AS uexId, r.canonicalItem.id AS id FROM GameItemRedirect r"
           + " WHERE r.uexItemId IS NOT NULL")
   List<UexKeyRef> findMergedUexItemRefs();
+
+  /**
+   * Returns every alias with the game item it resolves to.
+   *
+   * @return the pairs ordered by the retired id
+   */
+  @NotNull
+  @Query(
+      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectPair("
+          + "r.id, r.canonicalItem.id) FROM GameItemRedirect r ORDER BY r.id")
+  List<CatalogueRedirectPair> findPairs();
 }

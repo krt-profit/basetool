@@ -25,6 +25,7 @@ import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangeFieldRatchet.FieldClass;
+import de.greluc.krt.profit.basetool.backend.exchange.ExchangeFieldRatchet.Origin;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeAccountCheckDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeAccountCheckRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankAccountPageDto;
@@ -40,6 +41,10 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankR
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintDraftDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogEntryDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChoiceRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChosenDto;
@@ -81,6 +86,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -110,6 +116,10 @@ class ExchangeFieldRatchetTest {
 
   /** The listed class of every published leaf property. */
   private static final String CLASSES = "/exchange/field-classes.txt";
+
+  /** The classes no public catalogue leaf carries. */
+  private static final Set<FieldClass> MEMBER_ONLY =
+      EnumSet.of(FieldClass.DISPLAY_NAME, FieldClass.CURATOR_TEXT);
 
   /**
    * Every DTO the backend reads from or writes to the exchange, with each published schema it
@@ -188,7 +198,15 @@ class ExchangeFieldRatchetTest {
           Map.entry(ExchangeStoreChoiceReceiversDto.class, "store-choice-receivers.schema.json"),
           Map.entry(ExchangeStoreChoiceJobOrdersDto.class, "store-choice-job-orders.schema.json"),
           Map.entry(ExchangeBlueprintDraftDto.class, "blueprint-draft.schema.json"),
-          Map.entry(ExchangeRefineryDraftRequest.class, "refinery-draft.schema.json"));
+          Map.entry(ExchangeRefineryDraftRequest.class, "refinery-draft.schema.json"),
+          Map.entry(ExchangeCatalogEntryDto.class, "catalog-entry.schema.json"),
+          Map.entry(ExchangeCatalogPageDto.class, "catalog-page.schema.json"),
+          Map.entry(
+              ExchangeCatalogManufacturerDto.class,
+              "catalog-manufacturers.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogManufacturerPublicDto.class,
+              "catalog-manufacturers.schema.json#/$defs/public"));
 
   /** Records of the exchange DTO packages that never reach a client, each with the reason. */
   private static final Map<Class<?>, String> UNPUBLISHED =
@@ -215,6 +233,58 @@ class ExchangeFieldRatchetTest {
     assertThat(ExchangeFieldRatchet.refused(classes()))
         .as("game texts and game media never reach a third party")
         .isEmpty();
+  }
+
+  @Test
+  void exactlyTheCatalogueLeavesNameTheirOrigin() throws IOException {
+    Map<String, Origin> origins = origins();
+    Set<String> catalogue =
+        publishedLeaves().stream()
+            .filter(ExchangeFieldRatchetTest::catalogueLeaf)
+            .collect(Collectors.toCollection(TreeSet::new));
+    assertThat(difference(catalogue, origins.keySet()))
+        .as("catalogue leaves without an origin in " + CLASSES)
+        .isEmpty();
+    assertThat(difference(origins.keySet(), catalogue))
+        .as("origins listed for leaves outside the catalogue")
+        .isEmpty();
+  }
+
+  @Test
+  void everyPublicCatalogueVariantIsAStrictSubsetOfItsMemberVariant() throws IOException {
+    Map<String, JsonNode> documents = published();
+    List<String> variants =
+        documents.entrySet().stream()
+            .filter(entry -> entry.getKey().startsWith("catalog-"))
+            .filter(entry -> entry.getValue().at("/$defs/public").isObject())
+            .map(Map.Entry::getKey)
+            .toList();
+    assertThat(variants).contains("catalog-row.schema.json", "catalog-manufacturers.schema.json");
+    for (String file : variants) {
+      Set<String> member = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/member");
+      Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/public");
+      assertThat(member).as(file).containsAll(pub);
+      assertThat(member)
+          .as(file + " member variant adds properties")
+          .hasSizeGreaterThan(pub.size());
+    }
+  }
+
+  @Test
+  void noPublicCatalogueLeafIsMemberOnlyOrEncrypted() throws IOException {
+    Map<String, FieldClass> classes = classes();
+    Map<String, Origin> origins = origins();
+    Set<String> publicLeaves =
+        classes.keySet().stream()
+            .filter(ExchangeFieldRatchetTest::catalogueLeaf)
+            .filter(leaf -> leaf.contains("#/$defs/public/"))
+            .collect(Collectors.toCollection(TreeSet::new));
+    assertThat(publicLeaves).isNotEmpty();
+    assertThat(publicLeaves)
+        .allSatisfy(leaf -> {
+          assertThat(MEMBER_ONLY).as(leaf).doesNotContain(classes.get(leaf));
+          assertThat(origins.get(leaf)).as(leaf).isNotEqualTo(Origin.ENCRYPTED);
+        });
   }
 
   @Test
@@ -374,18 +444,56 @@ class ExchangeFieldRatchetTest {
    */
   private static @NotNull Map<String, FieldClass> classes() throws IOException {
     Map<String, FieldClass> classes = new TreeMap<>();
-    try (InputStream in = ExchangeFieldRatchetTest.class.getResourceAsStream(CLASSES)) {
-      assertThat(in).as(CLASSES).isNotNull();
-      for (String line : new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n")) {
-        if (!line.isBlank()) {
-          String[] parts = line.trim().split(" ");
-          assertThat(classes.put(parts[0], FieldClass.valueOf(parts[1])))
-              .as("listed once: " + parts[0])
-              .isNull();
-        }
-      }
+    for (String[] parts : listed()) {
+      assertThat(classes.put(parts[0], FieldClass.valueOf(parts[1])))
+          .as("listed once: " + parts[0])
+          .isNull();
     }
     return classes;
+  }
+
+  /**
+   * Reads the listed origins, the optional third token of a line.
+   *
+   * @return the origin of every property listed with one
+   * @throws IOException if the list cannot be read
+   */
+  private static @NotNull Map<String, Origin> origins() throws IOException {
+    Map<String, Origin> origins = new TreeMap<>();
+    for (String[] parts : listed()) {
+      assertThat(parts.length).as(parts[0]).isBetween(2, 3);
+      if (parts.length == 3) {
+        origins.put(parts[0], Origin.valueOf(parts[2]));
+      }
+    }
+    return origins;
+  }
+
+  /**
+   * Reads the non-blank lines of the class list, split into their tokens.
+   *
+   * @return the tokens of every line
+   * @throws IOException if the list cannot be read
+   */
+  private static @NotNull List<String[]> listed() throws IOException {
+    try (InputStream in = ExchangeFieldRatchetTest.class.getResourceAsStream(CLASSES)) {
+      assertThat(in).as(CLASSES).isNotNull();
+      return new String(in.readAllBytes(), StandardCharsets.UTF_8)
+          .lines()
+          .filter(line -> !line.isBlank())
+          .map(line -> line.trim().split(" "))
+          .toList();
+    }
+  }
+
+  /**
+   * Tells whether a leaf belongs to a catalogue document, which lists an origin for it.
+   *
+   * @param leaf the leaf's name
+   * @return {@code true} for a leaf of a {@code catalog-*} or the attribution schema
+   */
+  private static boolean catalogueLeaf(@NotNull String leaf) {
+    return leaf.startsWith("catalog-") || leaf.startsWith("attribution.schema.json#");
   }
 
   /**

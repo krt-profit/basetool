@@ -106,6 +106,8 @@ public class ActingMemberFilter extends OncePerRequestFilter {
           "/api/v1/exchange/bank/requests",
           "/api/v1/exchange/bank/requests/{id}/correction",
           "/api/v1/exchange/bank/requests/{id}/cancel",
+          "/api/v1/exchange/catalog/domains/manufacturers",
+          "/api/v1/exchange/catalog/domains/manufacturers/v/{version}/{page}",
           "/api/v1/exchange/catalog/locations",
           "/api/v1/exchange/catalog/resolve",
           "/api/v1/exchange/job-orders",

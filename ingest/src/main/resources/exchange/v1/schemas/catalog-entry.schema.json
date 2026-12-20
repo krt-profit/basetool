@@ -1,0 +1,203 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json",
+  "title": "Catalogue entry point",
+  "description": "The current snapshot version of one catalogue domain: its pages, freshness, attribution and redirects. The version is also the ETag.",
+  "type": "object",
+  "properties": {
+    "domain": {
+      "type": "string",
+      "pattern": "^[a-z]{1,32}$"
+    },
+    "variant": {
+      "type": "string",
+      "enum": [
+        "MEMBER",
+        "PUBLIC",
+        "UNKNOWN"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 999999999999999999
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "rowCount": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pageCount": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10000,
+      "items": {
+        "type": "string",
+        "maxLength": 200,
+        "pattern": "^/exchange/v1/catalog/[a-z]{1,32}/v/[1-9][0-9]{0,17}/[1-9][0-9]{0,5}$"
+      }
+    },
+    "build": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 100
+        },
+        "changeNumber": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "version",
+        "changeNumber"
+      ]
+    },
+    "patch": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "version": {
+          "type": "string",
+          "maxLength": 50
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "PUBLIC_PATCH",
+            "BRANCH_LOWER_BOUND",
+            "UNKNOWN"
+          ]
+        }
+      },
+      "required": [
+        "version",
+        "origin"
+      ]
+    },
+    "importRun": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "exportedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "appliedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "exportedAt",
+        "appliedAt"
+      ]
+    },
+    "completeness": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+          },
+          "completeness": {
+            "type": "string",
+            "enum": [
+              "COMPLETE",
+              "PARTIAL",
+              "UNKNOWN"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "completeness"
+        ]
+      }
+    },
+    "lastCorrectionChangeAt": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "attribution": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "$ref": "attribution.schema.json"
+      }
+    },
+    "redirects": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "type": "object",
+        "properties": {
+          "fromBt": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toBt": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "fromBt",
+          "toBt"
+        ]
+      }
+    }
+  },
+  "required": [
+    "domain",
+    "variant",
+    "version",
+    "generatedAt",
+    "rowCount",
+    "pageCount",
+    "pages",
+    "build",
+    "patch",
+    "importRun",
+    "completeness",
+    "lastCorrectionChangeAt",
+    "attribution",
+    "redirects"
+  ]
+}
