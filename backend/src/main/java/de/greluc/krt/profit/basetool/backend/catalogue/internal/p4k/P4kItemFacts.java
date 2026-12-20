@@ -27,7 +27,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * The item facts of one catalogue item (REQ-P4K-110), each with the origin of the rows it is read
+ * The item facts of one catalogue item (REQ-P4K-111), each with the origin of the rows it is read
  * from (REQ-P4K-085).
  *
  * @param values the finite values by fact, in the fact's {@link GameItemFact#getUnit() unit}

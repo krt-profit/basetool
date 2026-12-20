@@ -39,7 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The item facts of shields, quantum drives and suit armours read from the rows their stat blocks
- * come from, each with the origin of those rows (REQ-P4K-110, REQ-P4K-085).
+ * come from, each with the origin of those rows (REQ-P4K-111, REQ-P4K-085).
  */
 class P4kReducedItemFactsTest {
 

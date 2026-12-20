@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
-/** The unit an item fact's value is expressed in (REQ-P4K-110). */
+/** The unit an item fact's value is expressed in (REQ-P4K-111). */
 public enum GameItemFactUnit {
   /** A plain number without a unit, e.g. a damage threshold or a thermal energy draw. */
   NONE,

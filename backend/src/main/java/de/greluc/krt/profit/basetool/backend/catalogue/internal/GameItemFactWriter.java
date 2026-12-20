@@ -35,7 +35,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Stores the P4K catalogue's item facts of a game item in {@code game_item_fact} (REQ-P4K-110). */
+/** Stores the P4K catalogue's item facts of a game item in {@code game_item_fact} (REQ-P4K-111). */
 @Component
 @RequiredArgsConstructor
 public class GameItemFactWriter {

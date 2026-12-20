@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
-/** The item facts share the exchange's {@code stats} with the blueprint stats (REQ-P4K-110). */
+/** The item facts share the exchange's {@code stats} with the blueprint stats (REQ-P4K-111). */
 class GameItemFactTest {
 
   /** The pattern the exchange schema requires of a stat's {@code property}. */

@@ -25,7 +25,7 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * One stored {@code game_item_fact} row, read without loading an entity (REQ-P4K-110).
+ * One stored {@code game_item_fact} row, read without loading an entity (REQ-P4K-111).
  *
  * @param gameItemId the item the value belongs to
  * @param fact the fact

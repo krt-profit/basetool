@@ -1,4 +1,4 @@
--- REQ-P4K-110: the item facts of shield generators, quantum drives and suit armours, from the
+-- REQ-P4K-111: the item facts of shield generators, quantum drives and suit armours, from the
 -- reduced catalogue; written by the P4K import only. A fact without a finite value has no row.
 CREATE TABLE game_item_fact (
     id               UUID PRIMARY KEY,

@@ -55,7 +55,7 @@ tests:
               severity: warning
             exp_annotations:
               summary: "No game item carries an item fact"
-              description: "For two days game items carry P4K stat base values but none has a row in game_item_fact, so the exchange catalogue's items carry no shield, quantum drive or suit armour values (REQ-P4K-110, REQ-OBS-023). The P4K import writes the facts from the reduced catalogue's configurations.shieldGenerators, configurations.quantumDrives and definitions.damageResistanceMacros. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that those rows still carry their fields and that P4kReducedItemFacts reads them."
+              description: "For two days game items carry P4K stat base values but none has a row in game_item_fact, so the exchange catalogue's items carry no shield, quantum drive or suit armour values (REQ-P4K-111, REQ-OBS-023). The P4K import writes the facts from the reduced catalogue's configurations.shieldGenerators, configurations.quantumDrives and definitions.damageResistanceMacros. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that those rows still carry their fields and that P4kReducedItemFacts reads them."
 
   - name: silent - the series is absent (no scrape)
     interval: 1m

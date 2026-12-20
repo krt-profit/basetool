@@ -26,7 +26,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
-/** Spring Data repository for {@link GameItemFactValue}, the stored item facts (REQ-P4K-110). */
+/** Spring Data repository for {@link GameItemFactValue}, the stored item facts (REQ-P4K-111). */
 @Repository
 public interface GameItemFactValueRepository extends JpaRepository<GameItemFactValue, UUID> {
 

@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
-/** The item component an item fact describes (REQ-P4K-110). */
+/** The item component an item fact describes (REQ-P4K-111). */
 public enum GameItemFactGroup {
   /** A shield generator, from {@code configurations.shieldGenerators}. */
   SHIELD,

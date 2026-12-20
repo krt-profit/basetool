@@ -34,7 +34,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Reads the item facts of shield generators, quantum drives and the damage resistance macros suit
- * armours link (REQ-P4K-110). Of several rows for one owner or macro, the first counts. A shield's
+ * armours link (REQ-P4K-111). Of several rows for one owner or macro, the first counts. A shield's
  * resistance and absorption lists hold one range per damage type in the order physical, energy,
  * distortion, thermal, biochemical, stun; a list of another length gives no values and leaves its
  * facts unstated. A jump range at or above {@value #UNLIMITED_RANGE} is the game's mark of a drive

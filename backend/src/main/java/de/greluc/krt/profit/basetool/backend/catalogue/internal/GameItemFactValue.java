@@ -41,7 +41,7 @@ import lombok.Setter;
 import lombok.ToString;
 
 /**
- * One item fact of a game item, written by the P4K import only (REQ-P4K-110); a fact without a
+ * One item fact of a game item, written by the P4K import only (REQ-P4K-111); a fact without a
  * finite value in the catalogue has no row.
  */
 @Entity

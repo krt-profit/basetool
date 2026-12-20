@@ -47,7 +47,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 /**
  * {@link GameItemFactWriter}: the catalogue's item facts replace the stored ones, each with its own
  * origin, and a fact a complete catalogue no longer carries is removed unless it is unstated
- * (REQ-P4K-110, REQ-P4K-085).
+ * (REQ-P4K-111, REQ-P4K-085).
  */
 @ExtendWith(MockitoExtension.class)
 class GameItemFactWriterTest {

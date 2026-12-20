@@ -24,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A value of an item component the P4K catalogue states beside the blueprint stats (REQ-P4K-110).
+ * A value of an item component the P4K catalogue states beside the blueprint stats (REQ-P4K-111).
  * The names are disjoint from {@link BlueprintStatProperty}'s, so both share the item's {@code
  * stats} of the exchange catalogue; the damage types of a shield's or an armour's values are
  * physical, energy, distortion, thermal, biochemical and stun.
