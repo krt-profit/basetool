@@ -62,6 +62,7 @@ final class P4kReducedParts {
   private final P4kReducedReputation reputation = new P4kReducedReputation();
   private final P4kReducedPerkLists perkLists = new P4kReducedPerkLists();
   private final P4kReducedGameFactions gameFactions = new P4kReducedGameFactions();
+  private final P4kReducedBlueprintPools blueprintPools = new P4kReducedBlueprintPools();
 
   /**
    * Whether a read holds the rows of a dataset.
@@ -145,6 +146,8 @@ final class P4kReducedParts {
       perkLists.accept(row);
     } else if (P4kReducedGameFactions.FACTIONS.equals(path)) {
       gameFactions.accept(row);
+    } else if (P4kReducedBlueprintPools.PATHS.contains(path)) {
+      blueprintPools.accept(path, row);
     } else {
       throw new IllegalArgumentException("Not a read dataset: " + path);
     }
@@ -178,6 +181,7 @@ final class P4kReducedParts {
         resources.groups(texts),
         resources.types(texts),
         blueprints.categories(texts),
+        blueprintPools.build(texts),
         blueprints.references(texts),
         reputation.build(texts, perkLists.build(texts), gameFactions.build(texts)),
         texts.byKey());
@@ -206,6 +210,7 @@ final class P4kReducedParts {
     held.addAll(P4kReducedReputation.PATHS);
     held.add(P4kReducedPerkLists.PERK_LISTS);
     held.add(P4kReducedGameFactions.FACTIONS);
+    held.addAll(P4kReducedBlueprintPools.PATHS);
     return Set.copyOf(held);
   }
 }

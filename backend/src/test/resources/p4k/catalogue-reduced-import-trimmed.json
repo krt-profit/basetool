@@ -307,6 +307,174 @@
     {
      "id": {
       "state": "present",
+      "value": "text:33:@Intersec_3Way_Title_VeryHard_001",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Intersec_3Way_Title_VeryHard_001",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Neutralize Vanduul and Shattered Blade Threat",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Neutralize Vanduul and Shattered Blade Threat",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:40:@Hockrow_FacilityDelve_P2M3_Repeat_title",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Hockrow_FacilityDelve_P2M3_Repeat_title",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Jorrit Dossier: Updated Seismic Data",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Jorrit Dossier: Updated Seismic Data",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:45:@vaughn_assassination_FPS_UGF_legal_title_001",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@vaughn_assassination_FPS_UGF_legal_title_001",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "They Will Be Missed",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "They Will Be Missed",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:47:@vaughn_assassination_FPS_UGF_illegal_title_001",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@vaughn_assassination_FPS_UGF_illegal_title_001",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "All Things Come To An End",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "All Things Come To An End",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
       "value": "text:10:@LOC_EMPTY",
       "containsEncryptedSource": false
      },
@@ -17525,7 +17693,304 @@
   "declarations": {
    "blueprintRewardSources": {
     "availability": "available",
-    "rows": []
+    "rows": [
+     {
+      "guid": {
+       "state": "present",
+       "value": "eae5ec36-856b-48ef-8e70-faff1940a12a",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/contracts/contractgenerator/mercenary_guild/hockrowagency/hockrowagency_facilitydelve",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 72217,
+       "containsEncryptedSource": false
+      },
+      "sourceOrdinal": {
+       "state": "present",
+       "value": "3874",
+       "containsEncryptedSource": false
+      },
+      "contractId": {
+       "state": "present",
+       "value": "89376110-728c-40f1-b489-8ef4ff95e4f9",
+       "containsEncryptedSource": false
+      },
+      "contractStatus": "resolved",
+      "contract": {
+       "recordIndex": 72217,
+       "handlerIndex": "2746",
+       "contractIndex": "3601",
+       "subContractIndex": null
+      },
+      "title": {
+       "state": "present",
+       "value": "text:40:@Hockrow_FacilityDelve_P2M3_Repeat_title",
+       "containsEncryptedSource": false
+      },
+      "chance": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "pool": {
+       "state": "present",
+       "value": {
+        "guid": {
+         "state": "present",
+         "value": "a79a915d-5186-4f87-8140-69bca9fc335e",
+         "containsEncryptedSource": false
+        },
+        "targetRecordIndex": {
+         "state": "present",
+         "value": 32146,
+         "containsEncryptedSource": false
+        },
+        "recordPath": {
+         "state": "present",
+         "value": "libs/foundry/records/crafting/blueprintrewards/blueprintmissionpools/bp_missionreward_asd2c",
+         "containsEncryptedSource": false
+        },
+        "targetType": {
+         "state": "present",
+         "value": "BlueprintPoolRecord",
+         "containsEncryptedSource": false
+        },
+        "status": "present"
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "4fe175e2-d47a-4d26-9b44-634511a2fe29",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/contracts/contractgenerator/thecouncil_guild/vaughn/vaughn_generator",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 8642,
+       "containsEncryptedSource": false
+      },
+      "sourceOrdinal": {
+       "state": "present",
+       "value": "2286",
+       "containsEncryptedSource": false
+      },
+      "contractId": {
+       "state": "present",
+       "value": "49e03834-2e9c-bebb-87cd-3840679d4a96",
+       "containsEncryptedSource": false
+      },
+      "contractStatus": "resolved",
+      "contract": {
+       "recordIndex": 8642,
+       "handlerIndex": "1832",
+       "contractIndex": "1879",
+       "subContractIndex": null
+      },
+      "title": {
+       "state": "present",
+       "value": "text:45:@vaughn_assassination_FPS_UGF_legal_title_001",
+       "containsEncryptedSource": false
+      },
+      "chance": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "pool": {
+       "state": "present",
+       "value": {
+        "guid": {
+         "state": "present",
+         "value": "6876ee7a-114b-4414-9af1-bfdcdd303204",
+         "containsEncryptedSource": false
+        },
+        "targetRecordIndex": {
+         "state": "present",
+         "value": 5097,
+         "containsEncryptedSource": false
+        },
+        "recordPath": {
+         "state": "present",
+         "value": "libs/foundry/records/crafting/blueprintrewards/blueprintmissionpools/bp_missionreward_vaughngenerator_eliminateboss",
+         "containsEncryptedSource": false
+        },
+        "targetType": {
+         "state": "present",
+         "value": "BlueprintPoolRecord",
+         "containsEncryptedSource": false
+        },
+        "status": "present"
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "4fe175e2-d47a-4d26-9b44-634511a2fe29",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/contracts/contractgenerator/thecouncil_guild/vaughn/vaughn_generator",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 8642,
+       "containsEncryptedSource": false
+      },
+      "sourceOrdinal": {
+       "state": "present",
+       "value": "2710",
+       "containsEncryptedSource": false
+      },
+      "contractId": {
+       "state": "present",
+       "value": "46590930-4039-d4e2-5f80-8059137a3bb8",
+       "containsEncryptedSource": false
+      },
+      "contractStatus": "resolved",
+      "contract": {
+       "recordIndex": 8642,
+       "handlerIndex": "1832",
+       "contractIndex": "2297",
+       "subContractIndex": null
+      },
+      "title": {
+       "state": "present",
+       "value": "text:47:@vaughn_assassination_FPS_UGF_illegal_title_001",
+       "containsEncryptedSource": false
+      },
+      "chance": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "pool": {
+       "state": "present",
+       "value": {
+        "guid": {
+         "state": "present",
+         "value": "6876ee7a-114b-4414-9af1-bfdcdd303204",
+         "containsEncryptedSource": false
+        },
+        "targetRecordIndex": {
+         "state": "present",
+         "value": 5097,
+         "containsEncryptedSource": false
+        },
+        "recordPath": {
+         "state": "present",
+         "value": "libs/foundry/records/crafting/blueprintrewards/blueprintmissionpools/bp_missionreward_vaughngenerator_eliminateboss",
+         "containsEncryptedSource": false
+        },
+        "targetType": {
+         "state": "present",
+         "value": "BlueprintPoolRecord",
+         "containsEncryptedSource": false
+        },
+        "status": "present"
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "2bc2c476-6e0b-4cf5-af45-c1bd97046e03",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/contracts/contractgenerator/mercenary_guild/intersecdefensesolutions/intersec_shipwaveattack",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 73434,
+       "containsEncryptedSource": false
+      },
+      "sourceOrdinal": {
+       "state": "present",
+       "value": "2696",
+       "containsEncryptedSource": false
+      },
+      "contractId": {
+       "state": "present",
+       "value": "79741482-555e-4e17-b6cf-c08268cd89d7",
+       "containsEncryptedSource": false
+      },
+      "contractStatus": "resolved",
+      "contract": {
+       "recordIndex": 73434,
+       "handlerIndex": "2305",
+       "contractIndex": "2531",
+       "subContractIndex": null
+      },
+      "title": {
+       "state": "present",
+       "value": "text:33:@Intersec_3Way_Title_VeryHard_001",
+       "containsEncryptedSource": false
+      },
+      "chance": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "pool": {
+       "state": "present",
+       "value": {
+        "guid": {
+         "state": "present",
+         "value": "00495d07-54cb-4d92-a987-a4da725e75b9",
+         "containsEncryptedSource": false
+        },
+        "targetRecordIndex": {
+         "state": "present",
+         "value": 33930,
+         "containsEncryptedSource": false
+        },
+        "recordPath": {
+         "state": "present",
+         "value": "libs/foundry/records/crafting/blueprintrewards/vanduulincursion/bp_reward_qrt_utility_heavy_legs_01_04_01",
+         "containsEncryptedSource": false
+        },
+        "targetType": {
+         "state": "present",
+         "value": "BlueprintPoolRecord",
+         "containsEncryptedSource": false
+        },
+        "status": "present"
+       },
+       "containsEncryptedSource": false
+      }
+     }
+    ]
    },
    "resourceGroupMembers": {
     "availability": "available",
@@ -17683,7 +18148,1218 @@
    },
    "blueprintPools": {
     "availability": "available",
-    "rows": []
+    "rows": [
+     {
+      "guid": {
+       "state": "present",
+       "value": "a79a915d-5186-4f87-8140-69bca9fc335e",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 32146,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "BP_MISSIONREWARD_ASD2C",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/crafting/blueprintrewards/blueprintmissionpools/bp_missionreward_asd2c",
+       "containsEncryptedSource": false
+      },
+      "blueprintRewards": {
+       "state": "present",
+       "value": [
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "55f51eb4-b71e-4048-8dcf-039bc5034be5",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 99045,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/weapons/sniper/bp_craft_volt_sniper_energy_01_tint03",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "2017fa82-1eab-412d-b9cf-7bf8d0e14ed5",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103771,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/stealth/light/bp_craft_kap_combat_light_helmet_01_01_15",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "73206738-149b-490d-b012-26f2e8c14e7b",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103096,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/stealth/light/bp_craft_kap_combat_light_arms_01_01_15",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "f4ad03d5-e6c8-4d44-9c9a-3a5650d5fc42",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103786,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/stealth/light/bp_craft_kap_combat_light_core_01_01_15",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "018bf78d-bc6c-4194-a204-a1230e1aab89",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103761,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/stealth/light/bp_craft_kap_combat_light_legs_01_01_15",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "82d57708-0949-44b6-9362-ac73617c9e0f",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103099,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/stealth/light/bp_craft_kap_combat_light_arms_01_01_10",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "abc676cc-7608-4a59-8f02-15686b13d813",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103787,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/stealth/light/bp_craft_kap_combat_light_core_01_01_10",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "e1b7cbc7-9a68-4d4a-bcdb-e4d03863637b",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103759,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/stealth/light/bp_craft_kap_combat_light_legs_01_01_10",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "aceefa85-206b-4bc5-a7cd-3202b2474e6c",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103775,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/stealth/light/bp_craft_kap_combat_light_helmet_01_01_10",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "aa836492-91d5-4123-a5cd-6eb7268d09e0",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103740,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/engineer/heavy/bp_craft_omc_utility_heavy_arms_01_01_04",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "9d6aafae-5ada-40ae-9fc5-9b42bc79d234",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103610,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/engineer/heavy/bp_craft_omc_utility_heavy_core_01_01_04",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "23e786cf-de89-41f2-903d-9d0ac80c5b8d",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103554,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/engineer/heavy/bp_craft_omc_utility_heavy_legs_01_01_04",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "407ccdd7-d6f4-4b87-9d9d-8397095aa541",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103559,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/engineer/heavy/bp_craft_omc_utility_heavy_helmet_01_01_04",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "null",
+           "value": null,
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "7ba122fe-2879-47f5-a424-c5f9a21c516a",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 95633,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/ammo/electron/bp_craft_volt_sniper_energy_01_mag",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "cabc040d-fd20-4bc6-a882-ed1c590c5fe8",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103806,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/environment/heavy/bp_craft_clda_env_heavy_backpack_01_02_04",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       ],
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "6876ee7a-114b-4414-9af1-bfdcdd303204",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 5097,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "BP_MISSIONREWARD_VaughnGenerator_EliminateBoss",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/crafting/blueprintrewards/blueprintmissionpools/bp_missionreward_vaughngenerator_eliminateboss",
+       "containsEncryptedSource": false
+      },
+      "blueprintRewards": {
+       "state": "present",
+       "value": [
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "35e047ab-51a5-4d25-bd6c-6d6b99c93ff6",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 87316,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/weapons/lmg/bp_craft_none_lmg_ballistic_01",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "d202447d-5611-4cf7-96ed-4553d969c8c8",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 87295,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/weapons/pistol/bp_craft_none_pistol_ballistic_01",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "ac19ee92-4541-49a7-a18c-c8bbe166f3db",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 95074,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/combat/heavy/bp_craft_outlaw_legacy_armor_heavy_arms_01_01_01",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "18ddec17-c4ac-4a97-8945-c832d9acaa08",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 95089,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/combat/heavy/bp_craft_outlaw_legacy_armor_heavy_legs_01_01_01",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "4149a505-b7c9-4a47-abb2-5b6d06aea7cd",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 95054,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/combat/heavy/bp_craft_outlaw_legacy_armor_heavy_core_01_01_01",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "414f8b11-e4a3-427b-a763-274013eb8717",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 95164,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/combat/heavy/bp_craft_outlaw_legacy_armor_heavy_helmet_01_01_01",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "d55d8b7a-398b-43d9-9391-805a5d0b1d5a",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 95061,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/combat/light/bp_craft_gys_jacket_01_01_01",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "4885f099-b226-4a44-8cb6-03c3c176749c",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 95083,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/combat/light/bp_craft_gys_pants_01_01_01",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "4885f099-b226-4a44-8cb6-03c3c176749c",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 95083,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/combat/light/bp_craft_gys_pants_01_01_01",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "8ae32b3f-2b5d-4ade-a067-214b8196a553",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 95646,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/ammo/ballistic/bp_craft_none_lmg_ballistic_01_mag",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "97ad7b96-cacf-42bd-b4ff-6c2da37e549e",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 95618,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/ammo/shotgun/bp_craft_none_pistol_ballistic_01_mag",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       ],
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "guid": {
+       "state": "present",
+       "value": "00495d07-54cb-4d92-a987-a4da725e75b9",
+       "containsEncryptedSource": false
+      },
+      "recordIndex": {
+       "state": "present",
+       "value": 33930,
+       "containsEncryptedSource": false
+      },
+      "className": {
+       "state": "present",
+       "value": "BP_REWARD_qrt_utility_heavy_legs_01_04_01",
+       "containsEncryptedSource": false
+      },
+      "recordPath": {
+       "state": "present",
+       "value": "libs/foundry/records/crafting/blueprintrewards/vanduulincursion/bp_reward_qrt_utility_heavy_legs_01_04_01",
+       "containsEncryptedSource": false
+      },
+      "blueprintRewards": {
+       "state": "present",
+       "value": [
+        {
+         "state": "present",
+         "value": {
+          "blueprintRecord": {
+           "state": "present",
+           "value": {
+            "guid": {
+             "state": "present",
+             "value": "61666d7d-06ca-48d2-8dbd-9e245cc129a3",
+             "containsEncryptedSource": false
+            },
+            "targetRecordIndex": {
+             "state": "present",
+             "value": 103530,
+             "containsEncryptedSource": false
+            },
+            "recordPath": {
+             "state": "present",
+             "value": "libs/foundry/records/crafting/blueprints/crafting/fpsgear/armour/engineer/heavy/bp_craft_qrt_utility_heavy_legs_01_04_01",
+             "containsEncryptedSource": false
+            },
+            "targetType": {
+             "state": "present",
+             "value": "CraftingBlueprintRecord",
+             "containsEncryptedSource": false
+            },
+            "status": "present"
+           },
+           "containsEncryptedSource": false
+          },
+          "weight": {
+           "state": "present",
+           "value": {
+            "type": "f32",
+            "finite": 1.0
+           },
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       ],
+       "containsEncryptedSource": false
+      }
+     }
+    ]
    },
    "blueprints": {
     "availability": "available",
@@ -31938,7 +33614,74 @@
   "projections": {
    "blueprintPoolWeights": {
     "availability": "available",
-    "rows": []
+    "rows": [
+     {
+      "pool": {
+       "recordIndex": {
+        "state": "present",
+        "value": 33930,
+        "containsEncryptedSource": false
+       },
+       "guid": {
+        "state": "present",
+        "value": "00495d07-54cb-4d92-a987-a4da725e75b9",
+        "containsEncryptedSource": false
+       }
+      },
+      "totalWeight": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "pool": {
+       "recordIndex": {
+        "state": "present",
+        "value": 5097,
+        "containsEncryptedSource": false
+       },
+       "guid": {
+        "state": "present",
+        "value": "6876ee7a-114b-4414-9af1-bfdcdd303204",
+        "containsEncryptedSource": false
+       }
+      },
+      "totalWeight": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 11.0
+       },
+       "containsEncryptedSource": false
+      }
+     },
+     {
+      "pool": {
+       "recordIndex": {
+        "state": "present",
+        "value": 32146,
+        "containsEncryptedSource": false
+       },
+       "guid": {
+        "state": "present",
+        "value": "a79a915d-5186-4f87-8140-69bca9fc335e",
+        "containsEncryptedSource": false
+       }
+      },
+      "totalWeight": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 16.0
+       },
+       "containsEncryptedSource": false
+      }
+     }
+    ]
    },
    "blueprintPresentation": {
     "availability": "available",

@@ -26,6 +26,9 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.sun.management.ThreadMXBean;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolSlot;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintRewardSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
@@ -452,6 +455,38 @@ class P4kReducedCatalogueReaderTest {
     assertThat(P4kLocalisedText.enOf(helmet.name())).isEqualTo("Expo-hall Day 01");
     assertThat(P4kLocalisedText.enOf(helmet.description())).isNull();
     assertThat(helmet.rewardItemGuid()).isEqualTo("6e0b78ef-3bab-49d1-abb0-aa8f092918de");
+  }
+
+  @Test
+  void theBlueprintPools_areReadWithTheirSlotsWeightsAndRewardSources() {
+    List<P4kBlueprintPoolDto> pools = read(P4kTestCatalogues.reducedTree()).blueprintPools();
+
+    assertThat(pools)
+        .extracting(
+            P4kBlueprintPoolDto::className,
+            pool -> Objects.requireNonNull(pool.slots()).size(),
+            pool -> pool.totalWeight().value(),
+            pool -> pool.rewardSources().size())
+        .containsExactly(
+            tuple("BP_MISSIONREWARD_ASD2C", 16, 16.0, 1),
+            tuple("BP_MISSIONREWARD_VaughnGenerator_EliminateBoss", 11, 11.0, 2),
+            tuple("BP_REWARD_qrt_utility_heavy_legs_01_04_01", 1, 1.0, 1));
+    P4kBlueprintPoolDto asd = pools.getFirst();
+    assertThat(asd.identityOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(asd.totalWeight().origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    P4kBlueprintPoolSlot empty = Objects.requireNonNull(asd.slots()).get(13);
+    assertThat(empty.blueprintGuid().value()).isNull();
+    assertThat(empty.weight().value()).isEqualTo(1.0);
+    assertThat(empty.origin())
+        .as("an empty slot keeps the origin of the cell that states it")
+        .isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    P4kBlueprintRewardSource source = asd.rewardSources().getFirst();
+    assertThat(source.generatorGuid().value()).isEqualTo("eae5ec36-856b-48ef-8e70-faff1940a12a");
+    assertThat(source.contractId().value()).isEqualTo("89376110-728c-40f1-b489-8ef4ff95e4f9");
+    assertThat(source.chance().value()).isEqualTo(1.0);
+    assertThat(P4kLocalisedText.enOf(source.title()))
+        .isEqualTo("Jorrit Dossier: Updated Seismic Data");
+    assertThat(source.origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
   }
 
   @Test

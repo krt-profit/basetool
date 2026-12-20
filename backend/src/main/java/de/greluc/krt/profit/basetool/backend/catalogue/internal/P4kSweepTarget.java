@@ -114,7 +114,10 @@ enum P4kSweepTarget {
       P4kKind.REPUTATION_PERK_LIST, "ReputationPerkList", "e.className", "e.className", "1 = 0"),
 
   /** {@code game_faction}: no other source lists a faction's behaviour. */
-  GAME_FACTION(P4kKind.GAME_FACTION, "GameFaction", "e.className", "e.className", "1 = 0");
+  GAME_FACTION(P4kKind.GAME_FACTION, "GameFaction", "e.className", "e.className", "1 = 0"),
+
+  /** {@code blueprint_pool}: no other source lists a blueprint pool. */
+  BLUEPRINT_POOL(P4kKind.BLUEPRINT_POOL, "BlueprintPool", "e.className", "e.className", "1 = 0");
 
   /** The kind. */
   @NotNull private final P4kKind kind;
@@ -155,6 +158,7 @@ enum P4kSweepTarget {
       case FACTION_REPUTATION -> FACTION_REPUTATION;
       case REPUTATION_PERK_LIST -> REPUTATION_PERK_LIST;
       case GAME_FACTION -> GAME_FACTION;
+      case BLUEPRINT_POOL -> BLUEPRINT_POOL;
     };
   }
 

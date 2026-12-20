@@ -437,14 +437,15 @@ pledge facts built from them (REQ-P4K-087) have no origin to keep.
 
 APPLY refuses a catalogue whose `source.build.changeNumber`, compared as a number, is lower than
 that of the last applied run, with reason `older_build` (counted like the gate's refusals).
-Re-applying the same Build is allowed; the import is idempotent. Only LIVE runs exist, so the
+Applying the same Build again needs the admin's override (REQ-P4K-107); the import stays idempotent.
+Only LIVE runs exist, so the
 comparison is always within one Channel, where the contract guarantees the number is monotonic.
 
 **Acceptance**
 
 - [x] After a run of change `12913470`, an APPLY of change `12900000` is refused and writes nothing,
   and its PREVIEW is refused too.
-- [x] Re-applying change `12913470` succeeds and changes no row a second time.
+- [x] Re-applying change `12913470` on the override succeeds and changes no row a second time.
 - [x] `"9"` is lower than `"10"` (numeric, not text, comparison).
 
 The refusal fails the APPLY job with a message; a PREVIEW of such a catalogue is refused, failed
@@ -457,6 +458,54 @@ when that elapses the job fails with a message and writes nothing. A PREVIEW tak
 
 **Enforced by:** `P4kImportServiceBuildOrderTest`, `P4kImportJobRunnerTest`,
 `P4kManufacturerFamilyImportTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #2885
+
+### REQ-P4K-107 — the admin page flags an applied or older Build, and the same Build applies again only on an override
+
+The admin page shows the Build of every job whose result names one, and compares the Build of each
+finished PREVIEW with the newest applied run, the one with the highest change number (of equal ones
+the last applied):
+
+- **Standing.** The job carries `buildCheck` for a `SUCCEEDED` PREVIEW: `standing` `NEWER`,
+  `ALREADY_APPLIED` (the same change number) or `OLDER`, with that run's change number, Build version
+  and apply time. It is computed on every read of the job, so the list the page reads once an APPLY
+  has finished shows the standing against that run.
+- **Job list.** A column shows each job's Build version and change number; a preview row of the
+  newest run's Build carries the chip "Bereits angewendet", one of an older Build "Älter als
+  angewendet".
+- **Apply dialog.** "Anwenden" opens a dialog (REQ-UI-013) with the preview read afresh, naming the
+  file and its Build. For `ALREADY_APPLIED` a warning names the applied run's version, change number
+  and time and offers the box "Gleichen Build trotzdem erneut anwenden"; the confirm button stays
+  disabled until it is ticked. For `OLDER` a danger notice says the APPLY is refused (REQ-P4K-004),
+  and the confirm button stays disabled.
+- **Block.** An APPLY of the newest applied run's Build runs only with the parameter
+  `overrideAppliedBuild`, stored on the job (`override_applied_build`, V524). Without it the APPLY is
+  refused under the `SyncCoordinator` lock before it writes, the job fails with a message, and
+  `basetool_p4k_import_rejected_total` counts reason `same_build`. A PREVIEW of that Build is not
+  refused.
+- **Audit.** An APPLY that applied the newest run's Build again on the override records
+  `CATALOGUE_P4K_BUILD_REAPPLIED` (subject the new run, label its Build version, details `branch` and
+  `change`, REQ-AUDIT-001); the override on a newer Build records nothing.
+
+**Acceptance**
+
+- [x] After a run of the fixture's change, an APPLY of the same change without the override is
+  refused, writes no run and counts `same_build`; on the override it runs, changes no value a second
+  time and records one audit event; a newer Build on the override records none.
+- [x] A PREVIEW of the newest run's change is not refused.
+- [x] A finished preview of the newest run's change is `ALREADY_APPLIED` and names that run's change
+  number, version and apply time; one below is `OLDER`, one above or before the first run `NEWER`;
+  a list reads the newest run once, and an APPLY or an unfinished job carries no check.
+- [x] The jobs proxy relays the check; the page renders the dialog with the Build line, both notice
+  texts and the override box; the APPLY passes `overrideAppliedBuild` to the backend.
+
+**Enforced by:** `P4kImportServiceBuildOrderTest`, `P4kImportJobMapperTest`,
+`P4kImportJobServiceTest`, `P4kRejectionsTest`, `AdminP4kImportPageControllerTest`,
+`CatalogueBackendClientTest`, `AdminP4kImportPagePatternRenderTest`,
+`AdminP4kImportPageControllerMvcTest` · **Code:** `P4kBuildOrder`, `P4kBuildStanding`,
+`P4kApplyChoices`, `P4kImportJobMapper`, `AdminP4kImportController`, `AdminP4kImportPageController`,
+`p4k-import.js`, V524 · **ADR:**
+[ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md)
+Amendment 1
 
 ### REQ-P4K-005 — every successful APPLY is recorded as a run, and every matched row names it
 
@@ -1894,7 +1943,8 @@ LIVE 4.10.197 rows "Construction Salvage" and "Construction Rubble" hand their W
 - **The SC Wiki blueprint sync** writes only fields the P4K delivers as `null` on a row, and keeps
   writing rows the P4K does not know. Where both have a value and they differ, the P4K value stays
   and the difference goes to `external_sync_report`.
-- **Not imported:** `blueprintPools`, `qualityDistributions`, `qualityQuantizations` and `crafters`.
+- **Pools:** `blueprintPools` become the blueprint pools (REQ-P4K-106).
+- **Not imported:** `qualityDistributions`, `qualityQuantizations` and `crafters`.
 
 **Acceptance**
 
@@ -4458,15 +4508,53 @@ damage per second and damage ranges (REQ-P4K-030).
 [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md)
 Amendment 5 · **Issues:** #2822
 
+### REQ-P4K-106 — a blueprint pool is imported with its slots, total weight and reward sources
+
+The reduced catalogue lists the blueprint pools a contract reward draws from in
+`definitions.blueprintPools`, their total weights in `projections.blueprintPoolWeights` and the
+contracts that draw from each pool in `declarations.blueprintRewardSources`. The import reads them
+as the kind `BLUEPRINT_POOL` (completeness key `blueprintPools`, complete while all three datasets
+are listed with the selection `all`), keyed by the pool's GUID, and stores them in
+`blueprint_pool` (`V523`).
+
+- **Slots.** `blueprint_pool_slot` keeps every slot in the catalogue's order: the blueprint's GUID
+  and the slot's weight. A blueprint named twice stays two slots, a slot that names no blueprint
+  stays a slot without one, and a blueprint the Basetool lacks keeps its GUID; the slot carries no
+  foreign key and joins `blueprint.p4k_uuid`. The list index addresses a slot for a correction
+  (REQ-P4K-091).
+- **Total weight.** `total_weight` mirrors the pool's weight row; a pool without one stores none.
+- **Reward sources.** `blueprint_pool_reward_source` keeps each contract that draws from the pool,
+  in the catalogue's order: its generator record's GUID and record path, its contract id, its
+  chance and its title, a game text (REQ-P4K-033) delivered only on the member route.
+- **Origins.** The pool's class name and total weight are attested in `p4k_value_origins`; a slot
+  and a reward source carry the strictest origin of their cells (REQ-P4K-085).
+- **Runs.** A matched pool's slots and reward sources are replaced when the catalogue states
+  them; the pool is stamped and swept like the other kinds (REQ-P4K-011), and opens no review case.
+
+**Acceptance**
+
+- [x] A pool is read with its slots in order, its total weight and its reward sources with their
+  titles and origins; a slot that names no blueprint is read without one.
+- [x] An APPLY stores every slot, a repeated blueprint twice and an empty slot in its place, and
+  the reward sources with their English titles.
+- [x] A second APPLY matches every pool and changes none; a changed total weight is one changed
+  pool in the preview and the APPLY alike.
+- [x] A complete catalogue without a pool stamps its row.
+
+**Enforced by:** `P4kReducedCatalogueReaderTest`, `P4kBlueprintPoolImportTest`,
+`P4kEnumCheckConstraintTest`, `GameTextClassificationTest` · **Code:**
+`P4kReducedBlueprintPools`, `P4kBlueprintPoolDto`, `P4kBlueprintPoolReconciler`, `BlueprintPool`,
+V523 · **Issues:** #3095
+
 ## Out of scope
 
 - **Media** (3D models, icons, textures, UI renders; #2826): the import reads and stores no media
   from the game archive. Fan Kit manufacturer logos (REQ-P4K-022) are not archive media.
 - **PTU preview:** no catalogue of `PTU`, `EPTU`, `TECH-PREVIEW` or `HOTFIX` is read in any form.
 - **Further catalogue kinds without a consumer** (contracts, missions, reputation, loot, mining
-  beyond the mining laser values of REQ-P4K-105, crafters, blueprint pools, quality distributions
-  and quantizations, mineable elements, refining processes, item recovery): ignored by the import. scmdb's pool and contract entries are therefore
-  stored and counted, not applied (REQ-P4K-098).
+  beyond the mining laser values of REQ-P4K-105, crafters, quality distributions and quantizations,
+  mineable elements, refining processes, item recovery): ignored by the import. scmdb's pool and
+  contract entries are therefore stored and counted, not applied (REQ-P4K-098).
 - **scmdb's PTU lists and its attribution on the member route:** only the LIVE list is read
   (REQ-P4K-096); the member route names scmdb as a correction's source once it shows corrections
   (#3100).

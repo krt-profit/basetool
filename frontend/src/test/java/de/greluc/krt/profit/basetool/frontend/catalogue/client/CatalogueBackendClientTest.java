@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.LocationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialCreateAjaxRequest;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialExternalAliasWriteRequest;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kApplyChoices;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.QualityTierWriteDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.TerminalDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
@@ -294,7 +295,7 @@ class CatalogueBackendClientTest {
         "catalog.json");
     assertThat(client.p4kImportJobs()).isEmpty();
     client.p4kImportJob(ID);
-    client.applyP4kImportJob(ID, true, false);
+    client.applyP4kImportJob(ID, new P4kApplyChoices(true, false, true));
 
     RecordedRequest upload = backend.expect("POST", "/api/v1/catalog/admin/import/p4k/jobs");
     assertThat(upload.getHeader("Content-Type")).startsWith("multipart/form-data");
@@ -306,7 +307,7 @@ class CatalogueBackendClientTest {
         "POST",
         "/api/v1/catalog/admin/import/p4k/jobs/"
             + ID
-            + "/apply?createItemsAndShips=true&overrideMassGuard=false");
+            + "/apply?createItemsAndShips=true&overrideMassGuard=false&overrideAppliedBuild=true");
   }
 
   @Test

@@ -20,6 +20,9 @@ blueprint_external_alias blueprint
 blueprint_former_name catalogue
 blueprint_ingredient catalogue
 blueprint_modifier_segment catalogue
+blueprint_pool catalogue
+blueprint_pool_reward_source catalogue
+blueprint_pool_slot catalogue
 blueprint_requirement_group catalogue
 blueprint_requirement_modifier catalogue
 blueprint_summary_property catalogue

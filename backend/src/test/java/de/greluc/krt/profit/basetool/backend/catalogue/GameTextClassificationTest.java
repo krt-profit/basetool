@@ -133,7 +133,10 @@ class GameTextClassificationTest {
               List.of("ReputationPerk.name", "ReputationPerk.nameDe")),
           Map.entry(
               "definitions.reputationPerks:perks[].perk.displayDescription",
-              List.of("ReputationPerk.description", "ReputationPerk.descriptionDe")));
+              List.of("ReputationPerk.description", "ReputationPerk.descriptionDe")),
+          Map.entry(
+              "declarations.blueprintRewardSources:title",
+              List.of("BlueprintPoolRewardSource.title", "BlueprintPoolRewardSource.titleDe")));
 
   /** The record fields holding a game text that the Basetool does not store. */
   private static final Set<String> NOT_IMPORTED =

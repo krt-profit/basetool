@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResponses.withBackendStatus;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kApplyChoices;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kImportJobDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CacheDomain;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CatalogueCacheEviction;
@@ -141,6 +142,8 @@ public class AdminP4kImportPageController {
    * @param id the preview job to apply
    * @param createItemsAndShips whether the run creates playable items and ships that match no row
    * @param overrideMassGuard whether a kind is swept even above the mass guard (REQ-P4K-012)
+   * @param overrideAppliedBuild whether the run applies the newest applied run's Build again; the
+   *     backend refuses that Build without it (REQ-P4K-107)
    * @return {@code 202 Accepted} with the enqueued apply job
    */
   @PostMapping("/jobs/{id}/apply")
@@ -150,11 +153,12 @@ public class AdminP4kImportPageController {
       @PathVariable("id") @NotNull UUID id,
       @RequestParam(value = "createItemsAndShips", defaultValue = "false")
           boolean createItemsAndShips,
-      @RequestParam(value = "overrideMassGuard", defaultValue = "false")
-          boolean overrideMassGuard) {
-    P4kImportJobDto job =
-        withBackendStatus(
-            () -> catalogueClient.applyP4kImportJob(id, createItemsAndShips, overrideMassGuard));
+      @RequestParam(value = "overrideMassGuard", defaultValue = "false") boolean overrideMassGuard,
+      @RequestParam(value = "overrideAppliedBuild", defaultValue = "false")
+          boolean overrideAppliedBuild) {
+    P4kApplyChoices choices =
+        new P4kApplyChoices(createItemsAndShips, overrideMassGuard, overrideAppliedBuild);
+    P4kImportJobDto job = withBackendStatus(() -> catalogueClient.applyP4kImportJob(id, choices));
     cacheEviction.evict(
         CacheDomain.MATERIAL,
         CacheDomain.MANUFACTURER,

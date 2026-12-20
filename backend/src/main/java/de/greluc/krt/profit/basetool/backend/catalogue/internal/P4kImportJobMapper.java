@@ -20,6 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJob;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobStatus;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kChangeNumber;
 import de.greluc.krt.profit.basetool.logging.ParseFailures;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +37,9 @@ import tools.jackson.databind.ObjectMapper;
  * Converts {@link P4kImportJob} entities to {@link P4kImportJobDto}. Hand-written rather than a
  * MapStruct mapper on purpose: the job's {@code result_json} column is stored as plain JSON text
  * and must be <em>deserialized</em> back into a {@link P4kImportResultDto}, which MapStruct cannot
- * do, so the {@link ObjectMapper} is wired in by constructor and used in {@link #parseResult}.
+ * do, so the {@link ObjectMapper} is wired in by constructor and used in {@link #parseResult}. A
+ * finished preview also gets its Build compared with the newest applied run (REQ-P4K-107), read
+ * once per mapping call.
  */
 @Component
 @RequiredArgsConstructor
@@ -42,6 +47,7 @@ import tools.jackson.databind.ObjectMapper;
 public class P4kImportJobMapper {
 
   private final ObjectMapper objectMapper;
+  private final P4kBuildOrder buildOrder;
 
   /**
    * Maps one job entity to its boundary DTO, deserializing the stored result when the run has
@@ -52,16 +58,47 @@ public class P4kImportJobMapper {
    */
   @NotNull
   public P4kImportJobDto toDto(@NotNull P4kImportJob job) {
+    return toDtos(List.of(job)).getFirst();
+  }
+
+  /**
+   * Maps a list of job entities to DTOs, preserving order. The newest applied run is read once, and
+   * only when a finished preview is among the jobs.
+   *
+   * @param jobs the job entities
+   * @return the DTO views
+   */
+  @NotNull
+  public List<P4kImportJobDto> toDtos(@NotNull List<P4kImportJob> jobs) {
+    P4kImportRun newest =
+        jobs.stream().anyMatch(P4kImportJobMapper::isFinishedPreview)
+            ? buildOrder.newestAppliedRun().orElse(null)
+            : null;
+    return jobs.stream().map(job -> mapAgainst(job, newest)).toList();
+  }
+
+  /**
+   * Maps one job entity against an already read newest applied run.
+   *
+   * @param job the job entity
+   * @param newest the newest applied run, or {@code null} when none exists or the job needs none
+   * @return the DTO view
+   */
+  @NotNull
+  private P4kImportJobDto mapAgainst(@NotNull P4kImportJob job, @Nullable P4kImportRun newest) {
+    P4kImportResultDto result = parseResult(job.getResultJson());
     return new P4kImportJobDto(
         job.getId(),
         job.getKind(),
         job.getStatus(),
         job.isCreateItemsAndShips(),
         job.isOverrideMassGuard(),
+        job.isOverrideAppliedBuild(),
         job.getSourceFilename(),
         job.getFileSizeBytes(),
         job.getPreviewJobId(),
-        parseResult(job.getResultJson()),
+        result,
+        isFinishedPreview(job) ? buildCheck(result, newest) : null,
         job.getErrorMessage(),
         job.getCreatedAt(),
         job.getStartedAt(),
@@ -69,14 +106,40 @@ public class P4kImportJobMapper {
   }
 
   /**
-   * Maps a list of job entities to DTOs, preserving order.
+   * Tells whether a job is a preview that finished, the only job an admin applies.
    *
-   * @param jobs the job entities
-   * @return the DTO views
+   * @param job the job entity
+   * @return {@code true} for a {@code SUCCEEDED} preview
    */
-  @NotNull
-  public List<P4kImportJobDto> toDtos(@NotNull List<P4kImportJob> jobs) {
-    return jobs.stream().map(this::toDto).toList();
+  private static boolean isFinishedPreview(@NotNull P4kImportJob job) {
+    return job.getKind() == P4kImportJobKind.PREVIEW
+        && job.getStatus() == P4kImportJobStatus.SUCCEEDED;
+  }
+
+  /**
+   * Compares a finished preview's Build with the newest applied run (REQ-P4K-107).
+   *
+   * @param result the preview's result, or {@code null} when it could not be read
+   * @param newest the newest applied run, or {@code null} before the first run
+   * @return the comparison, or {@code null} when the result names no Build with a readable change
+   *     number
+   */
+  @Nullable
+  private static P4kImportJobDto.BuildCheck buildCheck(
+      @Nullable P4kImportResultDto result, @Nullable P4kImportRun newest) {
+    P4kImportResultDto.Build build = result == null ? null : result.build();
+    Long changeNumber = build == null ? null : P4kChangeNumber.parse(build.changeNumber());
+    if (changeNumber == null) {
+      return null;
+    }
+    if (newest == null) {
+      return new P4kImportJobDto.BuildCheck(P4kBuildStanding.NEWER, null, null, null);
+    }
+    return new P4kImportJobDto.BuildCheck(
+        P4kBuildStanding.of(changeNumber, newest.getChangeNumber()),
+        newest.getChangeNumber(),
+        newest.getBuildVersion(),
+        newest.getAppliedAt());
   }
 
   /**

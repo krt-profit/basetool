@@ -4749,7 +4749,7 @@ alerts never carry `source="P4K"`.
   are `kind="BLUEPRINT_CATEGORY"` (REQ-P4K-027). The reputation records are
   `kind="REPUTATION_STANDING"`, `"REPUTATION_SCOPE"`, `"REPUTATION_CONTEXT"`,
   `"FACTION_REPUTATION"` (REQ-P4K-089), `"REPUTATION_PERK_LIST"` and `"GAME_FACTION"`
-  (REQ-P4K-090); none of them opens a review case, so their
+  (REQ-P4K-090); the blueprint pools are `kind="BLUEPRINT_POOL"` (REQ-P4K-106). None of them opens a review case, so their
   `basetool_p4k_review_cases_open` reads 0. The pledge dataset is `kind="SHIP_PLEDGE"`
   (REQ-P4K-087): its rows count the dataset's entries, `basetool_p4k_review_cases_open` its open
   review cases (`PLEDGE_AMBIGUOUS`, `PLEDGE_NOT_CREATABLE`, `PLEDGE_PLAYABLE_SHIP`,
@@ -4859,9 +4859,10 @@ alerts never carry `source="P4K"`.
   trigger holding the lock that long; panels 23 and 26 show the refusals and the p95 and maximum
   wait. **Enforced by:** `LoanerLocksIntegrationTest`, `tests/loaner_writes_refused_test.yml`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
-  synchronous gate refuses, with `reason` one of `channel`, `schema_version`, `build_missing`,
-  `incomplete_export`, `older_build` and `too_large`; every reason's series is registered at zero at
-  start, so the first refusal is an increase.
+  synchronous gate refuses, and every PREVIEW or APPLY the Build order refuses, with `reason` one of
+  `channel`, `schema_version`, `build_missing`, `incomplete_export`, `older_build`, `same_build`
+  (an APPLY of the newest applied run's Build without the override, REQ-P4K-107) and `too_large`;
+  every reason's series is registered at zero at start, so the first refusal is an increase.
 - **Alerts.** All `severity: warning`, in `monitoring/prometheus/alerts/business.yml`, each with a
   rule test in `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`: `P4kImportDue` above;
   `P4kImportUnknownValues`, unknown grade or class values in the last run greater than 0;

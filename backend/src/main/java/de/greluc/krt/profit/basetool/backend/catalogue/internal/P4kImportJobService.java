@@ -118,8 +118,7 @@ public class P4kImportJobService {
    * P4kImportJobPayloadRepository#copyPayload}). The returned job is committed on return.
    *
    * @param previewJobId the SUCCEEDED preview job to apply
-   * @param createItemsAndShips whether unmatched playable items and ships are created
-   * @param overrideMassGuard whether a kind is swept even above the mass guard (REQ-P4K-012)
+   * @param choices the boxes the administrator ticked
    * @param createdBy JWT {@code sub} of the enqueuing administrator
    * @return the persisted apply job
    * @throws NotFoundException if no job has the given id
@@ -129,10 +128,7 @@ public class P4kImportJobService {
   @Transactional
   @NotNull
   public P4kImportJob createApplyJob(
-      @NotNull UUID previewJobId,
-      boolean createItemsAndShips,
-      boolean overrideMassGuard,
-      @NotNull UUID createdBy) {
+      @NotNull UUID previewJobId, @NotNull P4kApplyChoices choices, @NotNull UUID createdBy) {
     P4kImportJob preview =
         Entities.require(
             jobRepository.findById(previewJobId),
@@ -147,8 +143,7 @@ public class P4kImportJobService {
     P4kImportJob job = new P4kImportJob();
     job.setKind(P4kImportJobKind.APPLY);
     job.setStatus(P4kImportJobStatus.PENDING);
-    job.setCreateItemsAndShips(createItemsAndShips);
-    job.setOverrideMassGuard(overrideMassGuard);
+    choices.applyTo(job);
     job.setSourceFilename(preview.getSourceFilename());
     job.setFileSizeBytes(preview.getFileSizeBytes());
     job.setPreviewJobId(previewJobId);
