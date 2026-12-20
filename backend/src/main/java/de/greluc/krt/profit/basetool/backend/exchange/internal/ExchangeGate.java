@@ -200,6 +200,20 @@ public class ExchangeGate {
   }
 
   /**
+   * Allows the gateway's relay of the anonymous public catalogue once the caller holds the gateway
+   * role (REQ-CATX-016): no member, client or capability is involved, only the global switch.
+   *
+   * @return {@code true} while the global switch is on
+   * @throws ExchangeProblemException {@code 503 EXCHANGE_DISABLED} while it is off or the settings
+   *     row is missing
+   */
+  @Transactional(readOnly = true)
+  public boolean allowsPublicCatalog() {
+    refuseBySwitch(settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElse(null));
+    return true;
+  }
+
+  /**
    * Tells whether a request this gate already admitted also holds a further capability, relayed and
    * granted, without refusing it otherwise.
    *

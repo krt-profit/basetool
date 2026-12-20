@@ -76,6 +76,18 @@ class SecurityFilterChainOrderTest {
           "ExceptionTranslationFilter",
           "AuthorizationFilter");
 
+  /**
+   * The public catalogue's chain: no credential, no CSRF, no CORS, no request cache, its switch
+   * right before authorization.
+   */
+  static final String PUBLIC_CATALOG_CHAIN =
+      "Or [PathPattern [/catalog/**]] -> DisableEncodeUrlFilter,"
+          + " WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter,"
+          + " ContentSecurityPolicyNonceGeneratingFilter, HeaderWriterFilter, LogoutFilter,"
+          + " SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter,"
+          + " SessionManagementFilter, ExceptionTranslationFilter, PublicCatalogSwitchFilter,"
+          + " AuthorizationFilter";
+
   /** The chains in the order the proxy consults them, each with its filters, outermost first. */
   private static final List<String> EXPECTED =
       List.of(
@@ -84,6 +96,7 @@ class SecurityFilterChainOrderTest {
               + " HeaderWriterFilter, CsrfFilter, LogoutFilter,"
               + " SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter,"
               + " SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter",
+          PUBLIC_CATALOG_CHAIN,
           "any request -> " + String.join(", ", MAIN_CHAIN));
 
   @Autowired private FilterChainProxy filterChainProxy;
@@ -102,7 +115,7 @@ class SecurityFilterChainOrderTest {
     swapped.set(swapped.indexOf("ExchangeGateFilter"), "ExchangeLimitFilter");
     swapped.set(swapped.lastIndexOf("ExchangeLimitFilter"), "ExchangeGateFilter");
     List<String> expected =
-        List.of(EXPECTED.get(0), "any request -> " + String.join(", ", swapped));
+        List.of(EXPECTED.get(0), EXPECTED.get(1), "any request -> " + String.join(", ", swapped));
     assertThatThrownBy(
             () -> assertThat(describe(filterChainProxy.getFilterChains())).isEqualTo(expected))
         .isInstanceOf(AssertionError.class);

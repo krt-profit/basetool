@@ -164,7 +164,8 @@ class ExchangeGoldenAnswerTest {
   private static final String SNAPSHOT_PAGE_TEMPLATE = "/v/{version}/{page}";
 
   /** The manufacturers catalogue entry the backend stub answers, at version 7. */
-  private static final String CATALOG_ENTRY = "catalog-entry/valid/manufacturers-member.json";
+  private static final String CATALOG_ENTRY =
+      "catalog-entry--member/valid/manufacturers-member.json";
 
   @Autowired private WebApplicationContext context;
   @Autowired private MeterRegistry meterRegistry;
@@ -655,7 +656,7 @@ class ExchangeGoldenAnswerTest {
         case "GET /api/v1/exchange/catalog/domains/manufacturers/v/{version}/{page}" ->
             fixture("catalog-page--manufacturersPage/valid/first-page.json");
         case "GET /api/v1/exchange/catalog/domains/items" ->
-            fixture("catalog-entry/valid/items-member.json");
+            fixture("catalog-entry--member/valid/items-member.json");
         case "GET /api/v1/exchange/catalog/domains/items/v/{version}/{page}" ->
             fixture("catalog-page--itemsPage/valid/first-page.json");
         case "GET /api/v1/exchange/loaner-matrix" ->
