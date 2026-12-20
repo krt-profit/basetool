@@ -148,9 +148,16 @@ A manufacturer row carries, besides REQ-CATX-003:
 ### REQ-CATX-012 — the snapshot builder is measured
 
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counts the builds by outcome
-  (`new_version`, `unchanged`, `failed`).
+  (`new_version`, `unchanged`, `failed`), registered at zero for every domain and outcome.
 - `basetool_exchange_catalog_snapshot_version{domain,variant}` holds the current version.
 - `basetool_exchange_catalog_page_bytes_max{domain}` holds the largest page of the current member
   version.
+- `basetool_exchange_catalog_snapshot_checked_timestamp_seconds{domain}` holds the start of the
+  domain's last build tick that did not fail.
+- `basetool_exchange_catalog_source_changed_timestamp_seconds` holds the later of the latest applied
+  P4K import and the last P4K correction change, read on every build tick.
+- `ExchangeCatalogSnapshotBuildFailing`, `ExchangeCatalogSnapshotStale` and
+  `ExchangeCatalogPageNearRelayCap` alert on them, and the row „Catalogue" of the Exchange
+  dashboard shows them.
 - The build and the retention job are scheduled jobs (`ScheduledJob`, `TaskMetrics`) and join the
-  `ScheduledJobStale` alert. The limits, access log, alerts and dashboard are #3099's.
+  `ScheduledJobStale` alert. The limits and the access log are #3099's.

@@ -2525,6 +2525,14 @@ tombstones and journal reports task metrics.
   and per client `ExchangeClientBudgetHigh`).
 - [x] A blackbox probe checks `GET /exchange/v1` for exactly `401` (`blackbox-http-401`, module
   `http_401`; `BlackboxProbeFailed` covers it).
+- [x] The same probe checks the member catalogue route `GET /exchange/v1/catalog/manufacturers` for
+  exactly `401`, so a catalogue page never answers without a token.
+- [x] The catalogue snapshots alert on a domain whose build fails at least twice in an hour
+  (`ExchangeCatalogSnapshotBuildFailing`), on a domain not rebuilt for over an hour after the
+  catalogue changed (`ExchangeCatalogSnapshotStale`) and on a page above 75 % of the gateway's
+  2 MiB relay cap (`ExchangeCatalogPageNearRelayCap`), and the Exchange dashboard shows them in the
+  row „Catalogue" (REQ-CATX-012). *`ExchangeCatalogSnapshotSchedulerTest`,
+  `exchange_catalog_snapshot_alerts_test.yml`.*
 - [x] Per-client write metrics with the WP 3.3 journal, and the tombstone and journal purge task
   metrics. *The writes, undo, confirmation, removal and installation counters carry `client_id`;
   `ExchangeRemoveSpike`, `ExchangeGuardStorm`, `ExchangeHeldBatchResent`, `ExchangeInstallationSurge`
