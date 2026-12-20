@@ -140,6 +140,29 @@ public class ExchangeRelay {
   static final String HANGAR_LOANERS_BUSY = "HANGAR_LOANERS_BUSY";
 
   /**
+   * The backend's refusal of a catalogue page whose snapshot version is past its retention; the
+   * client reads the entry point again (REQ-CATX-007).
+   */
+  static final String CATALOG_VERSION_EXPIRED = "CATALOG_VERSION_EXPIRED";
+
+  /** The backend's refusal of a catalogue domain whose first snapshot is not built yet. */
+  static final String CATALOG_NOT_READY = "CATALOG_NOT_READY";
+
+  /** The seconds a client waits after {@link #CATALOG_NOT_READY}, one snapshot build cycle. */
+  static final String CATALOG_NOT_READY_RETRY_AFTER_SECONDS = "900";
+
+  /**
+   * Contract codes outside the gate that arrive with one fixed status, each with that status; a
+   * contract code not listed here passes only below {@code 500}.
+   */
+  static final Map<String, Integer> FIXED_STATUSES =
+      Map.of(
+          CATALOG_VERSION_EXPIRED,
+          HttpStatus.GONE.value(),
+          CATALOG_NOT_READY,
+          HttpStatus.SERVICE_UNAVAILABLE.value());
+
+  /**
    * The ceiling on a backend answer the relay reads; the relay client's own cap, {@code
    * app.ingest.max-payload-bytes} (2 MiB by default), refuses a larger answer first, so this bound
    * applies only when that cap is configured above it.
@@ -281,6 +304,12 @@ public class ExchangeRelay {
                   "JOB_ORDER_MONEY_STARTED",
                   "Money was accepted for the order already, so it is cancelled only in the"
                       + " Basetool; nothing was written."),
+              Map.entry(
+                  CATALOG_VERSION_EXPIRED,
+                  "The catalogue version expired; fetch the entry point again."),
+              Map.entry(
+                  CATALOG_NOT_READY,
+                  "The catalogue domain has no snapshot yet; retry after Retry-After."),
               Map.entry(
                   "JOB_ORDER_TARGET_TOO_LOW",
                   "The new target does not lie above the order's net handover; read netHandedOver"
@@ -568,9 +597,9 @@ public class ExchangeRelay {
       String exchangeCode =
           backendCode == null ? null : TRANSLATED.getOrDefault(backendCode, backendCode);
       String detail = exchangeCode == null ? null : DETAILS.get(exchangeCode);
-      Integer gateStatus = exchangeCode == null ? null : GATE_STATUSES.get(exchangeCode);
+      Integer fixedStatus = exchangeCode == null ? null : fixedStatus(exchangeCode);
       boolean statusFits =
-          gateStatus == null ? raw.status() < 500 : gateStatus.intValue() == raw.status();
+          fixedStatus == null ? raw.status() < 500 : fixedStatus.intValue() == raw.status();
       if (detail != null && statusFits) {
         count(OUTCOME_REFUSED, client);
         return Result.refused(raw.status(), exchangeCode, detail);
@@ -623,8 +652,9 @@ public class ExchangeRelay {
 
   /**
    * Returns the fixed {@code Retry-After} of a code: for a relayed refusal the same the gateway's
-   * gate sends with that code, for {@code RELAY_BUSY} {@value #BUSY_RETRY_AFTER_SECONDS} and for
-   * the code of every {@link AreaSwitch} {@value ExchangeGateFilter#AREA_RETRY_AFTER_SECONDS}.
+   * gate sends with that code, for {@code RELAY_BUSY} {@value #BUSY_RETRY_AFTER_SECONDS}, for
+   * {@code CATALOG_NOT_READY} {@value #CATALOG_NOT_READY_RETRY_AFTER_SECONDS} and for the code of
+   * every {@link AreaSwitch} {@value ExchangeGateFilter#AREA_RETRY_AFTER_SECONDS}.
    *
    * @param code a problem code, or {@code null}
    * @return the seconds, or {@code null} when the code carries no fixed wait
@@ -633,6 +663,9 @@ public class ExchangeRelay {
     if (ExchangeRefusals.RELAY_BUSY.equals(code)) {
       return BUSY_RETRY_AFTER_SECONDS;
     }
+    if (CATALOG_NOT_READY.equals(code)) {
+      return CATALOG_NOT_READY_RETRY_AFTER_SECONDS;
+    }
     if (code != null && AREA_SWITCH_CODES.contains(code)) {
       return ExchangeGateFilter.AREA_RETRY_AFTER_SECONDS;
     }
@@ -640,6 +673,18 @@ public class ExchangeRelay {
             || ExchangeRefusals.REGISTRY_UNAVAILABLE.equals(code)
         ? ExchangeGateFilter.RETRY_AFTER_SECONDS
         : null;
+  }
+
+  /**
+   * Returns the only status a relayed code may arrive with: a gate code's from {@link
+   * #GATE_STATUSES}, a contract code's from {@link #FIXED_STATUSES}.
+   *
+   * @param code the exchange code
+   * @return the status, or {@code null} when the code passes with any status below {@code 500}
+   */
+  private static @Nullable Integer fixedStatus(@NotNull String code) {
+    Integer gateStatus = GATE_STATUSES.get(code);
+    return gateStatus != null ? gateStatus : FIXED_STATUSES.get(code);
   }
 
   /**

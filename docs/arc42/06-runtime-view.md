@@ -549,3 +549,26 @@ Authority: [REQ-HANGAR-034…037, REQ-HANGAR-041](../specs/hangar-loaners.md),
 [REQ-HANGAR-043](../specs/hangar-notifications.md),
 [REQ-XCH-058…060](../specs/external-exchange.md),
 [ADR-0421](../adr/0421-loaners-are-system-managed-ship-rows.md).
+
+## 6.20 A client reads a catalogue domain
+
+1. **The build.** Every 15 minutes `ExchangeCatalogSnapshotScheduler` asks the catalogue for its
+   sync lock without waiting; while an import or sync holds it, the tick is skipped. Holding it, the
+   builder reads each catalogue domain in one read-only transaction through `catalogue.api` and
+   packs the `member` and `public` rows, ordered by `bt`, into pages of at most 1 MiB or 1000 rows.
+   A variant whose SHA-256 over pages and redirects differs from its current version's gets the
+   next version; the previous one is marked superseded (REQ-CATX-006, ADR-0466).
+2. **The entry point.** The client sends `GET /exchange/v1/catalog/<domain>` with
+   `If-None-Match`. The gateway checks the token, the route's scope and the registry grant, relays
+   to the backend, checks the answer against `catalog-entry` and answers `304` when the version is
+   unchanged, else `200` with the version as ETag and `private, max-age=300` (REQ-CATX-004).
+3. **The pages.** After a version change the client fetches the pages the entry point names; each
+   is immutable and checked against `catalog-page` (REQ-CATX-005). A page of a version superseded
+   more than 7 days ago answers `410 CATALOG_VERSION_EXPIRED`; the client fetches the entry point
+   again (REQ-CATX-007).
+4. **The cleanup.** Every night `ExchangeCatalogRetentionTask` deletes the expired versions with
+   their pages.
+
+Authority: [REQ-CATX-001…012](../specs/catalogue-exchange.md),
+[ADR-0465](../adr/0465-the-catalogue-reaches-clients-in-a-member-and-a-public-variant.md),
+[ADR-0466](../adr/0466-catalogue-domains-are-delivered-as-versioned-snapshots.md).

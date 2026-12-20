@@ -1,0 +1,83 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 10m
+
+tests:
+  - name: fires - the catalogue snapshot build that has never succeeded
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_build"}'
+        values: "1x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "exchange_catalog_snapshot_build"
+            exp_annotations:
+              summary: "Scheduled job stale >26h (exchange_catalog_snapshot_build)"
+              description: "The exchange_catalog_snapshot_build job last succeeded more than 26 hours ago — it may have stopped being scheduled."
+
+  - name: fires - the catalogue snapshot build stopped succeeding
+    interval: 1m
+    input_series:
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_catalog_snapshot_build"}'
+        values: "60x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "exchange_catalog_snapshot_build"
+            exp_annotations:
+              summary: "Scheduled job stale >26h (exchange_catalog_snapshot_build)"
+              description: "The exchange_catalog_snapshot_build job last succeeded more than 26 hours ago — it may have stopped being scheduled."
+
+  - name: silent - the catalogue snapshot build succeeds every fifteen minutes
+    interval: 15m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x130"
+      - series: 'basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_build"}'
+        values: "1x130"
+      - series: 'basetool_scheduled_job_last_success_timestamp_seconds{task="exchange_catalog_snapshot_build"}'
+        values: "0+900x130"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts: []
+
+  - name: fires - the catalogue snapshot purge that has never succeeded
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_retention"}'
+        values: "1x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts:
+          - exp_labels:
+              severity: "warning"
+              task: "exchange_catalog_snapshot_retention"
+            exp_annotations:
+              summary: "Scheduled job stale >26h (exchange_catalog_snapshot_retention)"
+              description: "The exchange_catalog_snapshot_retention job last succeeded more than 26 hours ago — it may have stopped being scheduled."
+
+  - name: silent - a switched-off catalogue snapshot purge is not a stale one
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="basetool-backend"}'
+        values: "0x1900"
+      - series: 'basetool_scheduled_job_enabled{task="exchange_catalog_snapshot_retention"}'
+        values: "0x1900"
+    alert_rule_test:
+      - eval_time: 30h
+        alertname: ScheduledJobStale
+        exp_alerts: []

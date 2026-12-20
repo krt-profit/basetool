@@ -1,0 +1,24 @@
+{
+  "domain": "manufacturers",
+  "variant": "PUBLIC",
+  "version": 3,
+  "page": 1,
+  "pageCount": 1,
+  "rows": [
+    {
+      "bt": "1e2d3c4b-5a69-4788-9a0b-c1d2e3f4a5b6",
+      "guid": "4c7b2a19-8e3d-4f6a-b5c1-2d3e4f5a6b7c",
+      "retired": null,
+      "code": "AEGS"
+    },
+    {
+      "bt": "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+      "guid": "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
+      "retired": {
+        "reason": "P4K_DELETED",
+        "at": "2026-10-02T12:00:00Z"
+      },
+      "code": "GONE"
+    }
+  ]
+}

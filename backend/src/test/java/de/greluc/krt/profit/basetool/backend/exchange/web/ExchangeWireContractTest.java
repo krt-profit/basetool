@@ -37,6 +37,11 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientSta
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.KnownExchangeClients;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogDomain;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogManufacturerRows;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogSnapshotBuilder;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogVariant;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogVersionRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeAccountCheckDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankAccountPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankBalanceSeriesDto;
@@ -44,6 +49,9 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankB
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankQueueDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankRequestPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogEntryDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChosenDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeInstallationDto;
@@ -201,6 +209,11 @@ class ExchangeWireContractTest {
    */
   private static final String HOME_LOCATION_CHOICE = "/me/patch-change/home-location";
 
+  /** The path variables of a catalogue page route, filled with the built version's first page. */
+  private static final String CATALOG_VERSION = "{version}";
+
+  private static final String CATALOG_PAGE = "{page}";
+
   /** The backend's answer type of every published answer schema it produces. */
   private static final Map<String, Class<?>> ANSWER_TYPES =
       Map.ofEntries(
@@ -233,7 +246,10 @@ class ExchangeWireContractTest {
           Map.entry("patch-change", ExchangePatchChangeDto.class),
           Map.entry("patch-change--homeLocationChosen", ExchangeHomeLocationChosenDto.class),
           Map.entry("store-choice-receivers", ExchangeStoreChoiceReceiversDto.class),
-          Map.entry("store-choice-job-orders", ExchangeStoreChoiceJobOrdersDto.class));
+          Map.entry("store-choice-job-orders", ExchangeStoreChoiceJobOrdersDto.class),
+          Map.entry("catalog-entry", ExchangeCatalogEntryDto.class),
+          Map.entry("catalog-manufacturers--member", ExchangeCatalogManufacturerDto.class),
+          Map.entry("catalog-manufacturers--public", ExchangeCatalogManufacturerPublicDto.class));
 
   @Autowired private WebApplicationContext context;
   @Autowired private JsonMapper mapper;
@@ -245,6 +261,9 @@ class ExchangeWireContractTest {
   @Autowired private BlueprintNameNormalizer normalizer;
   @Autowired private KnownExchangeClients knownClients;
   @Autowired private JdbcTemplate jdbc;
+  @Autowired private ExchangeCatalogSnapshotBuilder catalogBuilder;
+  @Autowired private ExchangeCatalogManufacturerRows manufacturerRows;
+  @Autowired private ExchangeCatalogVersionRepository catalogVersions;
 
   private MockMvc mockMvc;
   private UUID member;
@@ -291,6 +310,7 @@ class ExchangeWireContractTest {
   @AfterEach
   void tearDown() {
     jdbc.update("DELETE FROM exchange_client WHERE client_id = ?", client);
+    jdbc.update("DELETE FROM exchange_catalog_version WHERE domain = 'MANUFACTURERS'");
     jdbc.update("DELETE FROM personal_blueprint WHERE owner_user_id = ?", member);
     jdbc.update("DELETE FROM material_exchange_offer WHERE owner_id = ?", member);
     jdbc.update("DELETE FROM inventory_item WHERE user_id = ?", member);
@@ -367,6 +387,13 @@ class ExchangeWireContractTest {
   @Test
   void everyReadAnswerMatchesItsSchemaOnSeededData() throws Exception {
     seed();
+    catalogBuilder.build(manufacturerRows);
+    long catalogVersion =
+        catalogVersions
+            .findByDomainAndVariantAndSupersededAtIsNull(
+                ExchangeCatalogDomain.MANUFACTURERS, ExchangeCatalogVariant.MEMBER)
+            .orElseThrow()
+            .getVersion();
     Map<String, Integer> items = new TreeMap<>();
     for (ExchangeSeam.RelayOperation operation : ExchangeSeam.OPERATIONS) {
       if (!"GET".equals(operation.method())
@@ -374,7 +401,12 @@ class ExchangeWireContractTest {
           || JOB_ORDER_READS.contains(operation.relayPath())) {
         continue;
       }
-      String path = ExchangeSeam.RELAY_PREFIX + operation.relayPath();
+      String path =
+          ExchangeSeam.RELAY_PREFIX
+              + operation
+                  .relayPath()
+                  .replace(CATALOG_VERSION, Long.toString(catalogVersion))
+                  .replace(CATALOG_PAGE, "1");
       if (!operation.paged()) {
         String answer =
             read(

@@ -63,9 +63,10 @@ final class ExchangeFieldRatchet {
   private ExchangeFieldRatchet() {}
 
   /**
-   * The class of a published field. Identifiers, short names, fact values, member free text and
-   * client data are green and may reach a third party; game texts (yellow) and game media (red)
-   * never do (ADR-0344).
+   * The class of a published field. Identifiers, short names, fact values, member free text, client
+   * data, display names and curator texts are green and may reach a third party; game texts
+   * (yellow) and game media (red) never do (ADR-0344). Display names and curator texts are
+   * member-only: no public catalogue leaf carries them.
    */
   enum FieldClass {
     /** An id, key, reference, cursor, version or code. */
@@ -78,6 +79,10 @@ final class ExchangeFieldRatchet {
     MEMBER_FREE_TEXT(true),
     /** Data a client sent, such as extensions or the metadata of a draft. */
     CLIENT_DATA(true),
+    /** The English display name of a game entity. */
+    DISPLAY_NAME(true),
+    /** Text a curator wrote for publication. */
+    CURATOR_TEXT(true),
     /** A text of the game: a description, a display type, lore. */
     GAME_TEXT(false),
     /** Media of the game archive. */
@@ -92,10 +97,74 @@ final class ExchangeFieldRatchet {
     /**
      * Whether a field of this class may reach a third party.
      *
-     * @return {@code true} for the five green classes
+     * @return {@code true} for the seven green classes
      */
     boolean green() {
       return green;
+    }
+  }
+
+  /**
+   * Where the value of a catalogue field comes from (REQ-CATX-003); an {@link #ENCRYPTED} value
+   * never reaches the public variant.
+   */
+  enum Origin {
+    /** The unencrypted part of the game archive. */
+    UNENCRYPTED,
+    /** The encrypted part of the game archive. */
+    ENCRYPTED,
+    /** Decided per stored value by its attested origin. */
+    PER_VALUE,
+    /** A value the Basetool makes itself: ids, versions, flags, timestamps, attribution. */
+    BASETOOL
+  }
+
+  /**
+   * Lists the property paths a schema declares through every branch and reference, nested paths
+   * joined by a dot, the items of an array marked {@code []}.
+   *
+   * @param documents the documents by file name
+   * @param schemaRef the schema's file name with a fragment
+   * @return the paths, sorted
+   * @throws IllegalArgumentException if the schema cannot be found
+   */
+  static @NotNull Set<String> propertyTree(
+      @NotNull Map<String, JsonNode> documents, @NotNull String schemaRef) {
+    Located schema = resolve(documents, file(schemaRef), schemaRef);
+    if (schema == null) {
+      throw new IllegalArgumentException("No published schema is named " + schemaRef);
+    }
+    Set<String> out = new TreeSet<>();
+    tree(documents, schema, "", out);
+    return out;
+  }
+
+  /**
+   * Collects the property paths below one schema node.
+   *
+   * @param documents the documents
+   * @param located the node
+   * @param prefix the path of the node, empty or ending in a dot
+   * @param out the collected paths
+   */
+  private static void tree(
+      @NotNull Map<String, JsonNode> documents,
+      @NotNull Located located,
+      @NotNull String prefix,
+      @NotNull Set<String> out) {
+    for (Located branch : expand(documents, located, new HashSet<>())) {
+      JsonNode properties = branch.node().get("properties");
+      if (properties != null && properties.isObject()) {
+        for (Map.Entry<String, JsonNode> property : properties.properties()) {
+          String path = prefix + property.getKey();
+          out.add(path);
+          tree(documents, new Located(branch.document(), property.getValue()), path + ".", out);
+        }
+      }
+      JsonNode items = branch.node().get("items");
+      if (items != null && items.isObject()) {
+        tree(documents, new Located(branch.document(), items), prefix + "[].", out);
+      }
     }
   }
 

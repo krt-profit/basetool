@@ -19,7 +19,10 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectPair;
+import java.util.List;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -140,4 +143,15 @@ public interface ShipTypeRedirectRepository extends JpaRepository<ShipTypeRedire
       @Param("survivorId") UUID survivorId,
       @Param("taken") int taken,
       @Param("released") @Nullable Integer released);
+
+  /**
+   * Returns every alias with the ship type it resolves to.
+   *
+   * @return the pairs ordered by the retired id
+   */
+  @NotNull
+  @Query(
+      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectPair("
+          + "r.id, r.canonicalShipType.id) FROM ShipTypeRedirect r ORDER BY r.id")
+  List<CatalogueRedirectPair> findPairs();
 }

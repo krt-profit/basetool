@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/attribution.schema.json",
+  "title": "Attribution",
+  "description": "The credit and terms of one source whose values a catalogue snapshot carries.",
+  "type": "object",
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": [
+        "P4K",
+        "SC_WIKI",
+        "UNKNOWN"
+      ]
+    },
+    "credit": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 500
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500
+    }
+  },
+  "required": [
+    "source",
+    "credit",
+    "url",
+    "license"
+  ]
+}

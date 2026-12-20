@@ -49,6 +49,8 @@ public class ExchangeMentionSource implements PersonMentionSource {
         "exchange_bulk_undo_run.status",
         "exchange_bulk_undo_skip.reason",
         "exchange_bulk_undo_skip.resource",
+        "exchange_catalog_version.domain",
+        "exchange_catalog_version.variant",
         "exchange_change.entity_key",
         "exchange_change.resource",
         "exchange_change.source_channel",

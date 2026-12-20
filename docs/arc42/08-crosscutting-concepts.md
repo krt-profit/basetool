@@ -694,6 +694,13 @@ Three rules hold for every exchange route, and each new resource or capability i
   property a green class and walks every exchange DTO along its schema, and the gateway answers a
   backend answer with an undeclared property `502` and counts it `answer_contract_broken`
   (REQ-XCH-050, REQ-P4K-033, ADR-0344). A new outbound integration joins the first two.
+- **The catalogue leaves in two variants, decided per value.** A catalogue domain is built as a
+  `member` and a `public` variant (ADR-0465). `public` takes a value only when the P4K import
+  attested it `UNENCRYPTED` for the value the column holds now (REQ-P4K-085), so a UEX or SC Wiki
+  value, or one another writer replaced, never goes public; `member` adds encrypted-origin values,
+  SC Wiki values and English display names. The ratchet carries each catalogue leaf's `ORIGIN`
+  (ADR-0344 amendment 1); the snapshots are versioned and immutable (ADR-0466,
+  [`catalogue-exchange.md`](../specs/catalogue-exchange.md)).
 
 - **Job orders read through their own read set.** The acting member reads the job orders of the
   active units they directly belong to and their own assignee entries, decided from the database on

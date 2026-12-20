@@ -531,3 +531,5 @@ either end.
 | [0462](0462-the-basetool-follows-the-live-design-3-0-for-text-status-and-forms.md) | The Basetool follows the live Design 3.0 for text, status and forms | Accepted |
 | [0463](0463-a-list-of-named-groups-with-their-own-fields-renders-as-group-bands.md) | A list of named groups with their own fields renders as group bands | Accepted |
 | [0464](0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md) | Values by crafting quality follow the p4kx formula contract | Accepted |
+| [0465](0465-the-catalogue-reaches-clients-in-a-member-and-a-public-variant.md) | The catalogue reaches exchange clients in a member and a public variant | Accepted |
+| [0466](0466-catalogue-domains-are-delivered-as-versioned-snapshots.md) | Catalogue domains are delivered as versioned snapshots | Accepted |

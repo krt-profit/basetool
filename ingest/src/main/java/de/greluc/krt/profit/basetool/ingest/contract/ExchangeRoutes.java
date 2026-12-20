@@ -69,6 +69,12 @@ public final class ExchangeRoutes {
   /** The member's refinery-order feed below {@link #GATEWAY}. */
   public static final String MEMBER_REFINERY_ORDERS = MEMBER + "refinery-orders";
 
+  /** The manufacturers catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-011). */
+  public static final String CATALOG_MANUFACTURERS = "/catalog/manufacturers";
+
+  /** One snapshot page below a catalogue domain's entry point (REQ-CATX-005). */
+  public static final String CATALOG_PAGE = "/v/{version}/{page}";
+
   /** The change-set path below each of the member's feeds. */
   public static final String CHANGES = "/changes";
 
@@ -96,6 +102,14 @@ public final class ExchangeRoutes {
           route(HttpMethod.POST, "/exchange/v1/me/account-check", CONNECT),
           route(HttpMethod.POST, "/exchange/v1/catalog/resolve", ANY),
           route(HttpMethod.GET, "/exchange/v1/catalog/locations", ANY),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_MANUFACTURERS,
+              "exchange.catalog.manufacturers.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_MANUFACTURERS + CATALOG_PAGE,
+              "exchange.catalog.manufacturers.read"),
           route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),
           write(

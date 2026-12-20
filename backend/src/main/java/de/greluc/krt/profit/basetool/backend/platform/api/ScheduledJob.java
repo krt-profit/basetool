@@ -112,6 +112,18 @@ public enum ScheduledJob {
    * retention ({@code ExchangeConnectionRetentionTask}, REQ-XCH-035).
    */
   EXCHANGE_CONNECTION_RETENTION("exchange_connection_retention"),
+  /**
+   * The catalogue snapshot build every fifteen minutes while no catalogue sync holds the lock
+   * ({@code ExchangeCatalogSnapshotScheduler}, REQ-CATX-006); its items are the domains that got a
+   * new version.
+   */
+  EXCHANGE_CATALOG_SNAPSHOT_BUILD("exchange_catalog_snapshot_build"),
+
+  /**
+   * The nightly purge of the catalogue snapshot versions superseded more than seven days ago
+   * ({@code ExchangeCatalogRetentionTask}, REQ-CATX-007).
+   */
+  EXCHANGE_CATALOG_SNAPSHOT_RETENTION("exchange_catalog_snapshot_retention"),
 
   /**
    * The daily removal of names and free texts past the three-year retention ({@code

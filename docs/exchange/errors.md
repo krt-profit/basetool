@@ -58,6 +58,8 @@ codes, whichever side refuses it.
 | `IDEMPOTENCY_KEY_REUSED` | 422 | gateway | The key was used with a different request: another route or another body. | Use a fresh key. |
 | `IDEMPOTENCY_IN_PROGRESS` | 409 | gateway | The same key is still being processed. | Retry the same request after a short wait. |
 | `CURSOR_EXPIRED` | 410 | backend, gateway | The cursor is older than the tombstones, or not one the server issued. | Reconcile a full snapshot against the last baseline — not add-only. |
+| `CATALOG_VERSION_EXPIRED` | 410 | backend, gateway | The catalogue snapshot version expired 7 days after the next one appeared. | Fetch the entry point again and read its current version. |
+| `CATALOG_NOT_READY` | 503 | backend, gateway | No snapshot of the catalogue domain exists yet. | Wait for `Retry-After`, then fetch the entry point again. |
 | `VERSION_CONFLICT` | 409 | backend | A ship's, org-stock entry's or bank request's `version`, a job order's section version (`lifecycleVersion`, `targetVersion`, `commentVersion`), or a lot's `expectedQuantity`, no longer matches. A job-order write retried after the one-hour idempotency cache answers this too. | Pull, merge, retry. |
 | `BANK_OPEN_REQUEST_CAP` | 409 | backend | The member already holds 20 pending bank requests, from any channel; nothing was raised. | Wait for the bank's decisions or let the member cancel one; do not retry on a timer. |
 | `BANK_JUSTIFICATION_REQUIRED` | 409 | backend | A bank withdrawal or transfer from this account needs a justification. | Ask the member for one and resend with a new key. |

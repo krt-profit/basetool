@@ -1697,7 +1697,8 @@ reports.
   `ScheduledJobStale` (`notification_retention` / `default_blueprint_provisioning` /
   `rejected_registration_retention` / `audit_retention` / `exchange_change_retention` /
   `exchange_connection_retention` / `name_retention` / `erasure_register` /
-  `job_order_exchange_window` / `loaner_reconcile`, > 26 h),
+  `job_order_exchange_window` / `loaner_reconcile` / `exchange_catalog_snapshot_build` /
+  `exchange_catalog_snapshot_retention`, > 26 h),
   `BankLedgerIntegritySweepStale` (`bank_ledger_integrity`, > 6 h, **critical** — while stale the
   violations gauge freezes and `BankLedgerIntegrityViolation` cannot fire),
   `JobOrderIntegritySweepStale` (`job_order_integrity`, > 6 h — same frozen-gauge trap for
@@ -2344,6 +2345,15 @@ reports.
   the backend served, by registered client; shown per hour on the „Exchange" dashboard beside the
   DPoP replay refusals. A steep rise is a client polling too often or re-reading the snapshot
   instead of following the feed (REQ-XCH-042).
+- `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counter — catalogue snapshot
+  builds per domain (`new_version`, `unchanged`, `failed`), counted by `ExchangeCatalogMetrics`
+  each time `exchange_catalog_snapshot_build` runs (every 15 minutes, REQ-CATX-006). The job's
+  staleness is covered by `ScheduledJobStale`.
+- `basetool_exchange_catalog_snapshot_version{domain,variant}` gauge — the current snapshot version
+  of each catalogue domain and variant (`member`, `public`); `0` until the first build
+  (REQ-CATX-005).
+- `basetool_exchange_catalog_page_bytes_max{domain}` gauge — the body size of the largest current
+  page of a catalogue domain over both variants, against the 1 MiB page cap (REQ-CATX-005).
 - `basetool_exchange_hangar_reads_total{client_id,route}` counter — hangar pages the backend served
   through the exchange, by registered client and route (`ships`: the snapshot and the feed of the
   member's own ships; `loaners`: those of the member's loaners, REQ-XCH-058; `loaner_matrix`: the

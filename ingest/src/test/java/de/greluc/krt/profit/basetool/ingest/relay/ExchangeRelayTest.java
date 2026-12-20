@@ -265,6 +265,29 @@ class ExchangeRelayTest {
   }
 
   @Test
+  void theCatalogueSnapshotRefusalsPassWithTheirStatusAndOnlyTheUnbuiltOneWaits() {
+    ExchangeRelay.Result expired =
+        interpret(410, "{\"code\":\"CATALOG_VERSION_EXPIRED\",\"detail\":\"Backend words.\"}");
+    ExchangeRelay.Result notReady = interpret(503, "{\"code\":\"CATALOG_NOT_READY\"}");
+
+    assertThat(expired.status()).isEqualTo(410);
+    assertThat(expired.code()).isEqualTo("CATALOG_VERSION_EXPIRED");
+    assertThat(expired.detail()).isNotBlank().doesNotContain("Backend words.");
+    assertThat(notReady.status()).isEqualTo(503);
+    assertThat(notReady.code()).isEqualTo("CATALOG_NOT_READY");
+    assertThat(ExchangeRelay.retryAfterSeconds("CATALOG_NOT_READY")).isEqualTo("900");
+    assertThat(ExchangeRelay.retryAfterSeconds("CATALOG_VERSION_EXPIRED")).isNull();
+  }
+
+  @Test
+  void theUnbuiltCatalogueArrivingWithAnotherFiveHundredIsARelayFailure() {
+    assertThat(interpret(500, "{\"code\":\"CATALOG_NOT_READY\"}").code())
+        .isEqualTo("BACKEND_RELAY_FAILED");
+    assertThat(interpret(502, "{\"code\":\"CATALOG_VERSION_EXPIRED\"}").code())
+        .isEqualTo("BACKEND_RELAY_FAILED");
+  }
+
+  @Test
   void theUnavailableGateCodesCarryTheGatewayGatesRetryAfter() {
     assertThat(ExchangeRelay.retryAfterSeconds("EXCHANGE_DISABLED")).isEqualTo("30");
     assertThat(ExchangeRelay.retryAfterSeconds("REGISTRY_UNAVAILABLE")).isEqualTo("30");
@@ -319,7 +342,9 @@ class ExchangeRelayTest {
           .doesNotContain("Secret", "5f1d2c3b", "SELECT", "de.greluc");
     }
     for (String code : ExchangeRelay.PASSED_THROUGH) {
-      int status = ExchangeRelay.GATE_STATUSES.getOrDefault(code, 409);
+      int status =
+          ExchangeRelay.GATE_STATUSES.getOrDefault(
+              code, ExchangeRelay.FIXED_STATUSES.getOrDefault(code, 409));
       assertThat(
               interpret(status, "{\"code\":\"" + code + "\",\"detail\":\"" + leaky + "\"}")
                   .detail())

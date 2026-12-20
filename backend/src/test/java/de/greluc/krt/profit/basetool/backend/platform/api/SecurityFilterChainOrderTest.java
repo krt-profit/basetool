@@ -50,6 +50,12 @@ class SecurityFilterChainOrderTest {
   @Autowired private ApplicationContext applicationContext;
   @Autowired private List<SessionGate> sessionGates;
 
+  /**
+   * The prefix of the catalogue snapshot routes, which serve pages the snapshot build rendered once
+   * and stored (REQ-CATX-005); a request reads a stored body and renders nothing.
+   */
+  private static final String STORED_CATALOGUE_PAGES = "/api/v1/exchange/catalog/domains/";
+
   @Test
   @DisplayName("the consent gate runs before the home-location gate")
   void theSessionGatesRunConsentFirst() {
@@ -104,9 +110,9 @@ class SecurityFilterChainOrderTest {
   }
 
   /**
-   * Every API handler returning a raw {@code byte[]} body must fall under the per-subject export
-   * budget (REQ-SEC-033), judged independently of the filter's own path list; path variables are
-   * replaced by a placeholder before matching.
+   * Every API handler returning a raw {@code byte[]} body, the stored catalogue pages aside, must
+   * fall under the per-subject export budget (REQ-SEC-033), judged independently of the filter's
+   * own path list; path variables are replaced by a placeholder before matching.
    */
   @Test
   @DisplayName("every document-rendering endpoint spends from the export budget")
@@ -123,6 +129,7 @@ class SecurityFilterChainOrderTest {
           }
           info.getPathPatternsCondition().getPatternValues().stream()
               .filter(pattern -> pattern.startsWith("/api/"))
+              .filter(pattern -> !pattern.startsWith(STORED_CATALOGUE_PAGES))
               .forEach(documentPaths::add);
         });
 

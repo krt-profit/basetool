@@ -1,0 +1,152 @@
+# Catalogue domains
+
+The Basetool's game catalogue, cut into **catalogue domains**: one slice of the catalogue you fetch
+and are granted as a unit, with its own version. Each domain is a snapshot: an entry point that
+names the current version, and immutable pages that hold the rows. There is no change feed and no
+cursor.
+
+| Domain | Scope | Rows |
+| --- | --- | --- |
+| `manufacturers` | `exchange.catalog.manufacturers.read` | one per manufacturer |
+
+A route needs its domain's scope; without it the answer is `403 SCOPE_MISSING`. The
+[catalogue routes](catalog.md) `resolve` and `locations` are separate.
+
+The Basetool is an unofficial fan project, not affiliated with Cloud Imperium Games. The catalogue
+holds structured facts of the game and display names, never descriptions or media.
+
+## The entry point — `GET /exchange/v1/catalog/<domain>`
+
+The answer is a [`catalog-entry`](../schemas/):
+
+```json
+{
+  "domain": "manufacturers",
+  "variant": "MEMBER",
+  "version": 12,
+  "generatedAt": "2026-12-20T09:15:02Z",
+  "rowCount": 1412,
+  "pageCount": 2,
+  "pages": [
+    "/exchange/v1/catalog/manufacturers/v/12/1",
+    "/exchange/v1/catalog/manufacturers/v/12/2"
+  ],
+  "build": {"version": "4.4.0-live.13220821", "changeNumber": 13220821},
+  "patch": {"version": "4.4.0", "origin": "PUBLIC_PATCH"},
+  "importRun": {
+    "id": "0e3c58b0-4a77-4f42-9d55-3a7c2b0f6a10",
+    "exportedAt": "2026-12-19T21:40:00Z",
+    "appliedAt": "2026-12-19T22:05:13Z"
+  },
+  "completeness": [{"kind": "MANUFACTURER", "completeness": "COMPLETE"}],
+  "lastCorrectionChangeAt": "2026-12-20T08:51:44Z",
+  "attribution": [
+    {
+      "source": "P4K",
+      "credit": "Star Citizen®, Cloud Imperium Games",
+      "url": "https://support.robertsspaceindustries.com/hc/en-us/articles/360006895793-Star-Citizen-Fankit-and-Fandom-FAQ",
+      "license": "https://support.robertsspaceindustries.com/hc/en-us/articles/360006895793-Star-Citizen-Fankit-and-Fandom-FAQ"
+    }
+  ],
+  "redirects": [
+    {
+      "fromBt": "5d0c8d4e-2b1a-4c3e-9f2a-7c1d2e3f4a5b",
+      "toBt": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d"
+    }
+  ]
+}
+```
+
+- `version` is also the `ETag`. Send it back as `If-None-Match`: while it is current the answer is
+  `304` without a body, which costs nothing.
+- The entry point is `Cache-Control: private, max-age=300`. Asking more often than every five
+  minutes gains nothing.
+- `completeness` names each catalogue kind behind the domain. `PARTIAL` means the last import read
+  only part of that kind; its rows stay as the Basetool holds them.
+- `redirects` lists rows an administrator merged into another. Replace a stored `fromBt` by its
+  `toBt`; chains are already resolved.
+- `attribution` lists the sources the values come from, with their credit and terms. Show the
+  credit wherever you show the data.
+- Before the first snapshot of a domain exists, the answer is `503 CATALOG_NOT_READY` with
+  `Retry-After`.
+
+## Pages — `GET /exchange/v1/catalog/<domain>/v/<version>/<n>`
+
+The answer is a [`catalog-page`](../schemas/): the rows of one page, ordered by `bt`.
+
+```json
+{
+  "domain": "manufacturers",
+  "variant": "MEMBER",
+  "version": 12,
+  "page": 1,
+  "pageCount": 2,
+  "rows": [
+    {
+      "bt": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      "guid": "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2918",
+      "retired": null,
+      "visibleInBasetool": true,
+      "sources": ["P4K", "SC_WIKI"],
+      "code": "AEGS",
+      "name": "Aegis Dynamics",
+      "itemManufacturer": false,
+      "vehicleManufacturer": true
+    }
+  ]
+}
+```
+
+- A page holds at most 1000 rows and at most 1 MiB. It takes no query parameter and has no cursor;
+  the entry point names every page.
+- Pages never change: `Cache-Control: private, max-age=604800, immutable`.
+- A version stays readable for 7 days after the next one appears. After that its pages answer
+  `410 CATALOG_VERSION_EXPIRED`: fetch the entry point again and read the new version.
+- A version above the current one, or a page beyond `pageCount`, is `404`.
+
+## Rows
+
+Every row carries:
+
+| Field | Meaning |
+| --- | --- |
+| `bt` | the Basetool id, always present; the key to store |
+| `guid` | the game-file GUID, or `null` for a row the game files do not hold |
+| `retired` | `null`, or `{reason, at}` for a row its leading source retired; still delivered in full |
+| `visibleInBasetool` | whether the Basetool shows the row |
+| `sources` | `P4K`, `SC_WIKI`, or `UNKNOWN` |
+
+`retired.reason` is `P4K_DELETED` (gone from the game files), `P4K_HIDDEN` (hidden after review),
+`SC_WIKI_DELETED`, `UEX_DELETED` or `UNKNOWN`. A reference to another domain's row is a pair
+`<target>Bt` and `<target>Guid`.
+
+Values are the corrected values the Basetool holds. Treat an unknown enum value as `UNKNOWN` and
+ignore fields you do not know: new fields and values arrive within `v1`.
+
+### `manufacturers`
+
+| Field | Meaning |
+| --- | --- |
+| `code` | the manufacturer's code, e.g. `AEGS` |
+| `name` | the English display name |
+| `itemManufacturer` | whether the manufacturer makes items, or `null` when unknown |
+| `vehicleManufacturer` | whether the manufacturer makes vehicles, or `null` when unknown |
+
+## Recommended client behaviour
+
+- Keep the last complete snapshot of each domain, and replace it only once every page of a new
+  version arrived.
+- Poll the entry point with `If-None-Match` at most every five minutes.
+- On `410`, fetch the entry point again. On `429` or `503`, wait for `Retry-After`.
+- Fall back to reading the game files yourself only while you hold no snapshot.
+
+## Errors
+
+| Status | `code` | When |
+| --- | --- | --- |
+| `403` | `SCOPE_MISSING` | the token lacks the domain's scope |
+| `404` | `NOT_FOUND` | an unknown version or page |
+| `410` | `CATALOG_VERSION_EXPIRED` | the version expired |
+| `503` | `CATALOG_NOT_READY` | no snapshot of the domain exists yet |
+
+The gateway's general errors are in [Errors](../errors.md).

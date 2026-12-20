@@ -31,6 +31,8 @@ default_blueprint blueprint
 deletion_request identity
 erased_account identity
 exchange_bulk_undo_run exchange
+exchange_catalog_page exchange
+exchange_catalog_version exchange
 exchange_bulk_undo_skip exchange
 exchange_change exchange
 exchange_client exchange
@@ -122,6 +124,7 @@ location catalogue
 manufacturer catalogue
 manufacturer_p4k_alias catalogue
 manufacturer_scwiki_identity catalogue
+manufacturer_redirect catalogue
 manufacturer_uex_company catalogue
 material catalogue
 material_category catalogue

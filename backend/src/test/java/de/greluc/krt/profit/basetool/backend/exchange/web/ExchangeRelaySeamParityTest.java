@@ -176,7 +176,7 @@ class ExchangeRelaySeamParityTest {
     Map<String, String> expected = new TreeMap<>();
     ExchangeSeam.OPERATIONS.forEach(
         operation -> expected.put(operation.relayed(), operation.capability()));
-    assertThat(expected).as("the seam lists 42 relay operations").hasSize(42);
+    assertThat(expected).as("the seam lists 44 relay operations").hasSize(44);
     return expected;
   }
 
@@ -219,7 +219,7 @@ class ExchangeRelaySeamParityTest {
         }
       }
     }
-    assertThat(owners).as("the exchange controllers").hasSize(20);
+    assertThat(owners).as("the exchange controllers").hasSize(21);
     assertThat(served).isEqualTo(expected);
   }
 
@@ -263,16 +263,17 @@ class ExchangeRelaySeamParityTest {
 
   /**
    * Asserts that {@code ActingMemberFilter} admits an acting member on exactly the given paths,
-   * each listed once, never a wildcard; a variable is only ever the whole {@code {id}} segment.
+   * each listed once, never a wildcard; a variable is only ever a whole segment.
    *
    * @param expected the backend paths
    */
   private static void assertActingMemberPaths(@NotNull Set<String> expected) {
     List<?> patterns = (List<?>) staticField(ActingMemberFilter.class, "EXCHANGE_PATHS");
     List<String> listed = patterns.stream().map(p -> ((PathPattern) p).getPatternString()).toList();
-    assertThat(listed).as("39 paths").hasSize(39).doesNotHaveDuplicates();
+    assertThat(listed).as("41 paths").hasSize(41).doesNotHaveDuplicates();
     assertThat(listed)
-        .allSatisfy(path -> assertThat(path.replace("/{id}/", "/")).doesNotContain("*", "{"));
+        .allSatisfy(path ->
+            assertThat(path.replaceAll("/\\{[a-z]+}(?=/|$)", "/")).doesNotContain("*", "{"));
     assertThat(new TreeSet<>(listed)).isEqualTo(new TreeSet<>(expected));
   }
 
@@ -302,7 +303,7 @@ class ExchangeRelaySeamParityTest {
         Arrays.stream(ExchangeCapability.values())
             .map(ExchangeCapability::getScope)
             .collect(Collectors.toCollection(TreeSet::new));
-    assertThat(scopes).hasSize(25).isEqualTo(new TreeSet<>(expected));
+    assertThat(scopes).hasSize(26).isEqualTo(new TreeSet<>(expected));
   }
 
   /**
@@ -348,6 +349,8 @@ class ExchangeRelaySeamParityTest {
             (String) staticField(PendingApprovalAccessFilter.class, "CODE_NO_ROLE"),
             (String) staticField(ActingMemberFilter.class, "CODE_ACTING_MEMBER_REFUSED"),
             ExchangeProblemException.cursorExpired().code(),
+            ExchangeProblemException.catalogVersionExpired().code(),
+            ExchangeProblemException.catalogNotReady().code(),
             ExchangeProblemException.massChangeConfirmationRequired().code(),
             ExchangeProblemException.jobOrderOpenOrderCap(new IllegalStateException("x")).code(),
             ExchangeProblemException.jobOrderDailyCreateCap(new IllegalStateException("x")).code());

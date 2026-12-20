@@ -74,5 +74,6 @@ Access is limited to the approved capabilities; Basetool data stays on the membe
 no telemetry and no transfer to third parties; tokens are handled as the security requirements
 state; incidents are reported to the Basetool's security contact; the Basetool may suspend the
 client at any time.
+These terms cover catalogue data and its corrections like every other Basetool data.
 
 [approved]: https://github.com/krt-profit/basetool/blob/main/docs/legal/approved-clients.md

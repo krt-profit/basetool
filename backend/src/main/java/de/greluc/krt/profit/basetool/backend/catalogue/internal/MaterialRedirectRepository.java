@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectPair;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.UexKeyRef;
 import java.util.List;
 import java.util.UUID;
@@ -117,4 +118,15 @@ public interface MaterialRedirectRepository extends JpaRepository<MaterialRedire
       "SELECT r.uexCommodityId AS uexId, r.canonicalMaterial.id AS id FROM MaterialRedirect r"
           + " WHERE r.uexCommodityId IS NOT NULL")
   List<UexKeyRef> findMergedUexCommodityRefs();
+
+  /**
+   * Returns every alias with the material it resolves to.
+   *
+   * @return the pairs ordered by the retired id
+   */
+  @NotNull
+  @Query(
+      "SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectPair("
+          + "r.id, r.canonicalMaterial.id) FROM MaterialRedirect r ORDER BY r.id")
+  List<CatalogueRedirectPair> findPairs();
 }

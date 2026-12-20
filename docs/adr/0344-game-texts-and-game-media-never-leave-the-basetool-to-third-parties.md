@@ -61,3 +61,19 @@ unchanged.
 - **Classification by source** (a column is yellow because a given writer fills it): mixed columns
   such as `Manufacturer.description` and `Material.description` cannot be classified per column
   that way. Rejected.
+
+## Amendment 1 (2026-12-20) — the origin of a value decides only member versus public
+
+The catalogue reaches exchange clients in a `member` and a `public` variant
+([ADR-0465](0465-the-catalogue-reaches-clients-in-a-member-and-a-public-variant.md)).
+
+- The classification by content stays, and so does the getter rule.
+- The field ratchet gains an `ORIGIN` axis for the catalogue schemas: every leaf names whether its
+  values come from unencrypted entries (`UNENCRYPTED`), from encrypted ones (`ENCRYPTED`), from
+  either, decided per value (`PER_VALUE`), or from the Basetool itself (`BASETOOL`).
+- The origin decides only whether a value may be public. It never turns a game text into a green
+  value.
+- Two green classes join, both member-only:
+  - `DISPLAY_NAME`: a game display name, English only (#3106);
+  - `CURATOR_TEXT`: text a curator wrote for publication, such as a correction reason (#3100).
+- A `public` schema holds no leaf of origin `ENCRYPTED` and none of these two classes.
