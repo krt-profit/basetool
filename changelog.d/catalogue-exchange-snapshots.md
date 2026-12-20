@@ -9,3 +9,7 @@
   Regeneration, Resistenzen und Absorption je Schadensart von Schilden, Sprungweite, Spool- und
   Kalibrierwerte von Quantenantrieben sowie Schwellen und Obergrenzen je Schadensart von
   Rüstungen; der Spielkatalog liefert sie in den Werten der Gegenstände mit.
+- **P4K-Import: Verbrauch, Leistungsbereiche und Fahrzeugpanzerung.** Der Import speichert jetzt
+  den Strom-, Kühlmittel-, Treibstoff- und Quantentreibstoffverbrauch von Komponenten samt ihren
+  Leistungsbereichen sowie Signaturen, Schadensmultiplikatoren, Durchschlagsschutz und Ablenkung
+  von Fahrzeugpanzerungen; der Spielkatalog liefert sie in den Werten der Gegenstände mit.

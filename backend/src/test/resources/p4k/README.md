@@ -44,6 +44,7 @@ Reader: `QualityFormulaParityTest` runs every case's parts against `QualityFormu
 | `catalogue-reduced-live-trimmed.json` | A trimmed reduced LIVE export of p4kx 0.5.2, Build change 13220821. |
 | `catalogue-reduced-live-stats.json` | The stat values and unstated stats each item of `catalogue-reduced-live-trimmed.json` yields, by item GUID; the import's stat rules (REQ-P4K-030) are pinned against it. |
 | `catalogue-reduced-import-trimmed.json` | The same reduced export trimmed to the records the import tests vary and every row they are built from; the fixture the import tests share (`P4kTestCatalogues`). |
+| `vehicle-armor-row.json` | One `configurations.vehicleArmor` row in the shape p4kx writes (damage of the kind `info`, a non-finite infrared signal, a health curve), the trimmed LIVE export holding none; `P4kReducedItemFactsTest` reads it (REQ-P4K-111). |
 | `blueprint-choose-2-of-3-live-reduced.json` | The rows of one LIVE blueprint with a choose-2-of-3 cost from the same reduced export (record, presentation and tiers), by dataset path. |
 
 `catalogue-reduced-live-stats.json` changes only with a deliberate change of the stat rules: its

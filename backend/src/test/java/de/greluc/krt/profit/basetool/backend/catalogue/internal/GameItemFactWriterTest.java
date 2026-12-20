@@ -30,8 +30,10 @@ import static org.mockito.Mockito.verify;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -46,14 +48,20 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 /**
  * {@link GameItemFactWriter}: the catalogue's item facts replace the stored ones, each with its own
- * origin, and a fact a complete catalogue no longer carries is removed unless it is unstated
- * (REQ-P4K-110, REQ-P4K-085).
+ * origin, and a fact the catalogue no longer carries is removed when its group is complete, unless
+ * it is unstated (REQ-P4K-111, REQ-P4K-085).
  */
 @ExtendWith(MockitoExtension.class)
 class GameItemFactWriterTest {
 
   /** The origin the catalogue states for the facts the tests write. */
   private static final P4kValueOrigin ORIGIN = P4kValueOrigin.UNENCRYPTED;
+
+  /** Every group complete, so each missing fact is removed. */
+  private static final Set<GameItemFactGroup> ALL = EnumSet.allOf(GameItemFactGroup.class);
+
+  /** No group complete, so every missing fact stays. */
+  private static final Set<GameItemFactGroup> NONE = Set.of();
 
   @Mock private GameItemFactValueRepository repository;
 
@@ -87,7 +95,7 @@ class GameItemFactWriterTest {
   void aNewFact_isInsertedWithItsOrigin() {
     assertTrue(
         writer.write(
-            item, facts(Map.of(GameItemFact.SHIELD_MAX_REGEN, 0.0), Set.of()), List.of(), true));
+            item, facts(Map.of(GameItemFact.SHIELD_MAX_REGEN, 0.0), Set.of()), List.of(), ALL));
 
     ArgumentCaptor<GameItemFactValue> saved = ArgumentCaptor.forClass(GameItemFactValue.class);
     verify(repository).save(saved.capture());
@@ -106,7 +114,7 @@ class GameItemFactWriterTest {
             item,
             facts(Map.of(GameItemFact.SHIELD_MAX_REGEN, 50.0), Set.of()),
             List.of(regen),
-            true));
+            ALL));
 
     assertEquals(50.0, regen.getFactValue());
     verify(repository, never()).save(any());
@@ -121,7 +129,7 @@ class GameItemFactWriterTest {
             item,
             facts(Map.of(GameItemFact.SHIELD_MAX_REGEN, 50.0), Set.of()),
             List.of(regen),
-            true));
+            ALL));
 
     assertEquals(ORIGIN, regen.getP4kValueOrigin());
   }
@@ -130,7 +138,7 @@ class GameItemFactWriterTest {
   void aFactACompleteCatalogueNoLongerCarries_isRemoved() {
     GameItemFactValue range = stored(GameItemFact.QUANTUM_JUMP_RANGE, 1e9, ORIGIN);
 
-    assertTrue(writer.write(item, null, List.of(range), true));
+    assertTrue(writer.write(item, null, List.of(range), ALL));
 
     verify(repository).delete(range);
   }
@@ -139,9 +147,22 @@ class GameItemFactWriterTest {
   void aFactAPartialCatalogueDoesNotCarry_stays() {
     GameItemFactValue range = stored(GameItemFact.QUANTUM_JUMP_RANGE, 1e9, ORIGIN);
 
-    assertFalse(writer.write(item, null, List.of(range), false));
+    assertFalse(writer.write(item, null, List.of(range), NONE));
 
     verify(repository, never()).delete(any());
+  }
+
+  @Test
+  void aMissingFactOfAGroupNotComplete_stays_whileOneOfACompleteGroupIsRemoved() {
+    GameItemFactValue armour = stored(GameItemFact.VEHICLE_ARMOR_DAMAGE_TOTAL, 8.0, ORIGIN);
+    GameItemFactValue power = stored(GameItemFact.POWER_CONSUMPTION_SEGMENTS, 2.0, ORIGIN);
+
+    assertTrue(
+        writer.write(
+            item, null, List.of(armour, power), EnumSet.of(GameItemFactGroup.RESOURCE_FLOWS)));
+
+    verify(repository).delete(power);
+    verify(repository, never()).delete(armour);
   }
 
   @Test
@@ -153,7 +174,7 @@ class GameItemFactWriterTest {
             item,
             facts(Map.of(), Set.of(GameItemFact.SHIELD_RESISTANCE_ENERGY_MIN)),
             List.of(resistance),
-            true));
+            ALL));
 
     verify(repository, never()).delete(any());
     assertEquals(0.1, resistance.getFactValue());
@@ -168,7 +189,7 @@ class GameItemFactWriterTest {
             Map.of(GameItemFact.SHIELD_MAX_REGEN, ORIGIN),
             Set.of()),
         List.of(),
-        true);
+        ALL);
 
     ArgumentCaptor<GameItemFactValue> saved = ArgumentCaptor.forClass(GameItemFactValue.class);
     verify(repository, times(2)).save(saved.capture());

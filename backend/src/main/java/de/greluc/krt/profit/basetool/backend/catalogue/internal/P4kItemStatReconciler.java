@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
@@ -28,11 +29,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRep
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -91,6 +94,7 @@ public class P4kItemStatReconciler {
       return;
     }
     boolean removeMissing = catalogue.head().isComplete(P4kKind.ITEM);
+    Set<GameItemFactGroup> completeFacts = completeFactGroups(catalogue.head(), removeMissing);
     Map<UUID, P4kKeyedRow> rows = context.stampedRows(P4kKind.ITEM);
     List<UUID> ids = itemIds(rows);
     Map<UUID, List<GameItemStat>> stored =
@@ -117,9 +121,30 @@ public class P4kItemStatReconciler {
       writeFireModes(row, stats, origin, storedOf(storedModes, row), removeMissing);
       List<GameItemFactValue> currentFacts = storedOf(storedFacts, row);
       if (item.facts() != null || !currentFacts.isEmpty()) {
-        factWriter.write(row, item.facts(), currentFacts, removeMissing);
+        factWriter.write(row, item.facts(), currentFacts, completeFacts);
       }
     }
+  }
+
+  /**
+   * Names the fact groups whose missing values are facts: every group when the items are complete,
+   * the vehicle armour only when its own dataset is complete as well.
+   *
+   * @param head the catalogue's head
+   * @param itemsComplete whether the catalogue's items are complete
+   * @return the complete groups
+   */
+  @NotNull
+  static Set<GameItemFactGroup> completeFactGroups(
+      @NotNull P4kCatalogueHead head, boolean itemsComplete) {
+    Set<GameItemFactGroup> complete = EnumSet.noneOf(GameItemFactGroup.class);
+    if (itemsComplete) {
+      complete.addAll(EnumSet.allOf(GameItemFactGroup.class));
+      if (!head.isComplete(P4kCatalogue.VEHICLE_ARMOR)) {
+        complete.remove(GameItemFactGroup.VEHICLE_ARMOR);
+      }
+    }
+    return complete;
   }
 
   /**

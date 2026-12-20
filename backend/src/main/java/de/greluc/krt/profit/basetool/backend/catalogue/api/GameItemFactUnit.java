@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
-/** The unit an item fact's value is expressed in (REQ-P4K-110). */
+/** The unit an item fact's value is expressed in (REQ-P4K-111). */
 public enum GameItemFactUnit {
   /** A plain number without a unit, e.g. a damage threshold or a thermal energy draw. */
   NONE,
@@ -40,5 +40,15 @@ public enum GameItemFactUnit {
   /** Degrees of angle. */
   DEGREE,
   /** Health points per second. */
-  HEALTH_PER_SECOND
+  HEALTH_PER_SECOND,
+  /** A factor a quantity is multiplied by, e.g. an armour's signal or damage multiplier. */
+  MULTIPLIER,
+  /** Power segments, the whole units of power a component draws or a power range starts at. */
+  POWER_SEGMENT,
+  /** Standard resource units per second. */
+  SRU_PER_SECOND,
+  /** Hundredths of a standard resource unit per second. */
+  CENTI_SRU_PER_SECOND,
+  /** Millionths of a standard resource unit per second. */
+  MICRO_SRU_PER_SECOND
 }

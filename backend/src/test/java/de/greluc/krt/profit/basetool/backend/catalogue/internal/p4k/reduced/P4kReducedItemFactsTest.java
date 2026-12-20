@@ -26,9 +26,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.assertj.core.data.Offset;
@@ -38,8 +41,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The item facts of shields, quantum drives and suit armours read from the rows their stat blocks
- * come from, each with the origin of those rows (REQ-P4K-110, REQ-P4K-085).
+ * The item facts of shields, quantum drives, suit armours, resource flows and vehicle armours read
+ * from their rows, each with the origin of those rows (REQ-P4K-111, REQ-P4K-085).
  */
 class P4kReducedItemFactsTest {
 
@@ -350,6 +353,267 @@ class P4kReducedItemFactsTest {
 
     assertThat(built).isNotNull();
     assertThat(built.shield().maxHealth()).isEqualTo(1000.0);
+  }
+
+  /**
+   * A resource consumption delta.
+   *
+   * @param kind {@code consumption} or {@code conversion}
+   * @param minimumFraction the delta's minimum consumption fraction
+   * @param resource the consumed resource, e.g. {@code Power}
+   * @param unit the amount union, e.g. from {@link #segments}
+   * @return the delta as JSON
+   */
+  @NotNull
+  private static String consumes(
+      @NotNull String kind,
+      double minimumFraction,
+      @NotNull String resource,
+      @NotNull String unit) {
+    return "{'kind':'"
+        + kind
+        + "','minimumConsumptionFraction':"
+        + minimumFraction
+        + ",'consumption':{'resource':'"
+        + resource
+        + "','resourceAmountPerSecond':"
+        + unit
+        + "}"
+        + ("conversion".equals(kind)
+            ? ",'generation':{'resource':'Shield','resourceAmountPerSecond':" + sru(232320) + "}"
+            : "")
+        + "}";
+  }
+
+  @NotNull
+  private static String segments(int units) {
+    return "{'kind':'powerSegmentResourceUnit','units':{'type':'int32','value':" + units + "}}";
+  }
+
+  @NotNull
+  private static String sru(double units) {
+    return "{'kind':'standardResourceUnit','standardResourceUnits':{'type':'f32','finite':"
+        + units
+        + "}}";
+  }
+
+  @NotNull
+  private static String centi(int units) {
+    return "{'kind':'centiResourceUnit','centiResourceUnits':{'type':'int32','value':"
+        + units
+        + "}}";
+  }
+
+  @NotNull
+  private static String micro(int units) {
+    return "{'kind':'microResourceUnit','microResourceUnits':{'type':'int32','value':"
+        + units
+        + "}}";
+  }
+
+  /**
+   * A resource state with power ranges whose starts and modifiers grow from {@code base}.
+   *
+   * @param name the state's name
+   * @param base the start of the low range
+   * @param deltas the state's deltas
+   * @return the state as JSON
+   */
+  @NotNull
+  private static String state(@NotNull String name, int base, @NotNull String... deltas) {
+    return "{'name':'"
+        + name
+        + "','deltas':["
+        + String.join(",", deltas)
+        + "],'powerRanges':{'low':{'start':"
+        + base
+        + ",'modifier':0.7,'registerRange':true},'medium':{'start':"
+        + (base + 3)
+        + ",'modifier':0.85,'registerRange':true},'high':{'start':"
+        + (base + 5)
+        + ",'modifier':1.0,'registerRange':true}}}";
+  }
+
+  private void flows(@NotNull String prefix, @NotNull String... states) {
+    stats.accept(
+        P4kReducedItemStats.Paths.RESOURCE_COMPONENTS,
+        json(
+            "{"
+                + prefix
+                + "'ownerGuid':'"
+                + OWNER
+                + "','states':["
+                + String.join(",", states)
+                + "]}"));
+  }
+
+  @Test
+  void theOnlineState_givesEachConsumptionInItsUnit_thePowerFraction_andThePowerRanges() {
+    flows(
+        "",
+        state(
+            "Online",
+            1,
+            consumes("conversion", 0.5, "Power", segments(6)),
+            consumes("consumption", 0.0, "Coolant", sru(2.5)),
+            consumes("consumption", 1.0, "Fuel", centi(3))));
+
+    P4kItemFacts facts = facts();
+
+    assertThat(facts.values())
+        .containsEntry(GameItemFact.POWER_CONSUMPTION_SEGMENTS, 6.0)
+        .containsEntry(GameItemFact.POWER_MIN_CONSUMPTION_FRACTION, 0.5)
+        .containsEntry(GameItemFact.COOLANT_CONSUMPTION, 2.5)
+        .containsEntry(GameItemFact.FUEL_CONSUMPTION_CENTI_SRU, 3.0)
+        .containsEntry(GameItemFact.POWER_RANGE_LOW_START, 1.0)
+        .containsEntry(GameItemFact.POWER_RANGE_LOW_MODIFIER, 0.7)
+        .containsEntry(GameItemFact.POWER_RANGE_MEDIUM_START, 4.0)
+        .containsEntry(GameItemFact.POWER_RANGE_MEDIUM_MODIFIER, 0.85)
+        .containsEntry(GameItemFact.POWER_RANGE_HIGH_START, 6.0)
+        .containsEntry(GameItemFact.POWER_RANGE_HIGH_MODIFIER, 1.0)
+        .doesNotContainKeys(
+            GameItemFact.POWER_CONSUMPTION_SRU,
+            GameItemFact.FUEL_CONSUMPTION,
+            GameItemFact.QUANTUM_FUEL_CONSUMPTION_MICRO_SRU);
+    assertThat(facts.unstated()).isEmpty();
+  }
+
+  @Test
+  void theTravellingState_givesItsPowerAndQuantumFuel_andItsRangesStayUnread() {
+    flows(
+        "",
+        state("Online", 0, consumes("consumption", 1.0, "Power", sru(6))),
+        state(
+            "Travelling",
+            10,
+            consumes("consumption", 0.25, "Power", sru(7)),
+            consumes("consumption", 1.0, "QuantumFuel", micro(53)),
+            consumes("consumption", 1.0, "QuantumFuel", sru(0.5))));
+
+    P4kItemFacts facts = facts();
+
+    assertThat(facts.values())
+        .containsEntry(GameItemFact.POWER_CONSUMPTION_SRU, 6.0)
+        .containsEntry(GameItemFact.POWER_MIN_CONSUMPTION_FRACTION, 1.0)
+        .containsEntry(GameItemFact.POWER_CONSUMPTION_TRAVELLING_SRU, 7.0)
+        .containsEntry(GameItemFact.QUANTUM_FUEL_CONSUMPTION_MICRO_SRU, 53.0)
+        .containsEntry(GameItemFact.QUANTUM_FUEL_CONSUMPTION, 0.5)
+        .containsEntry(GameItemFact.POWER_RANGE_LOW_START, 0.0)
+        .doesNotContainKeys(
+            GameItemFact.POWER_CONSUMPTION_SEGMENTS,
+            GameItemFact.POWER_CONSUMPTION_TRAVELLING_SEGMENTS);
+  }
+
+  @Test
+  void ofSeveralDeltasOfOneResourceAndUnit_theFirstCounts() {
+    flows(
+        "",
+        state(
+            "Online",
+            0,
+            consumes("consumption", 0.2, "Power", segments(2)),
+            consumes("consumption", 0.9, "Power", segments(5))));
+
+    assertThat(facts().values())
+        .containsEntry(GameItemFact.POWER_CONSUMPTION_SEGMENTS, 2.0)
+        .containsEntry(GameItemFact.POWER_MIN_CONSUMPTION_FRACTION, 0.2);
+  }
+
+  @Test
+  void aStateOfAnotherName_givesNoFacts() {
+    flows("", state("Offline", 0, consumes("consumption", 1.0, "Power", segments(2))));
+
+    assertThat(stats.facts(OWNER)).isNull();
+  }
+
+  @Test
+  void aPowerPlantsGeneration_staysItsBlueprintStat_andGivesNoFact() {
+    flows(
+        "",
+        "{'name':'Online','deltas':[{'kind':'generation','generation':{'resource':'Power',"
+            + "'resourceAmountPerSecond':"
+            + segments(29)
+            + "}}]}");
+
+    P4kItemStats built = stats.build(OWNER, "PowerPlant");
+
+    assertThat(built).isNotNull();
+    assertThat(built.powerPlant().powerOutput()).isEqualTo(29.0);
+    assertThat(stats.facts(OWNER)).isNull();
+  }
+
+  @Test
+  void theFlowFacts_keepTheOriginOfTheirRow() {
+    flows(
+        UNENCRYPTED_CELL + ",",
+        state("Online", 0, consumes("consumption", 1.0, "Power", segments(1))));
+
+    assertThat(facts().originOf(GameItemFact.POWER_CONSUMPTION_SEGMENTS))
+        .isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @NotNull
+  private static JsonNode vehicleArmorRow() throws IOException {
+    try (InputStream in =
+        P4kReducedItemFactsTest.class.getResourceAsStream("/p4k/vehicle-armor-row.json")) {
+      return MAPPER.readTree(Objects.requireNonNull(in, "vehicle-armor-row.json"));
+    }
+  }
+
+  @Test
+  void aVehicleArmourRow_givesItsSignalsDamageMultipliersPenetrationAndDeflection()
+      throws IOException {
+    stats.accept(P4kReducedItemStats.Paths.VEHICLE_ARMOR, vehicleArmorRow());
+
+    P4kItemFacts facts = facts();
+
+    assertThat(facts.values())
+        .containsEntry(GameItemFact.ARMOR_SIGNAL_ELECTROMAGNETIC, 0.0)
+        .containsEntry(GameItemFact.ARMOR_SIGNAL_CROSS_SECTION, 3.5)
+        .containsEntry(GameItemFact.VEHICLE_ARMOR_PENETRATION_BASE_REDUCTION, 0.75)
+        .doesNotContainKeys(
+            GameItemFact.ARMOR_SIGNAL_INFRARED, GameItemFact.VEHICLE_ARMOR_DAMAGE_TOTAL);
+    for (int i = 0; i < DAMAGE_TYPES.size(); i++) {
+      String type = DAMAGE_TYPES.get(i);
+      assertThat(facts.values())
+          .containsEntry(fact("VEHICLE_ARMOR_DAMAGE_MULTIPLIER_" + type), 4.0 + i)
+          .containsEntry(fact("VEHICLE_ARMOR_PENETRATION_ABSORPTION_" + type), 14.0 + i)
+          .containsEntry(fact("VEHICLE_ARMOR_DEFLECTION_" + type), 24.0 + i);
+    }
+    assertThat(facts.values().keySet())
+        .as("every vehicle armour fact but the non-finite signal and the damage total")
+        .hasSize(GameItemFactGroup.VEHICLE_ARMOR.facts().size() - 2);
+    assertThat(facts.originOf(GameItemFact.VEHICLE_ARMOR_DEFLECTION_STUN))
+        .isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void vehicleArmourDamageParameters_giveTheDamageTotalOnly() {
+    stats.accept(
+        P4kReducedItemStats.Paths.VEHICLE_ARMOR,
+        json(
+            "{'ownerGuid':'"
+                + OWNER
+                + "','damageMultiplier':{'kind':'parameters','damageMacro':{'type':"
+                + "'recordReference','value':{'guid':'"
+                + MACRO
+                + "','status':'present'}},'damageTotal':8}}"));
+
+    P4kItemFacts facts = facts();
+
+    assertThat(facts.values())
+        .containsEntry(GameItemFact.VEHICLE_ARMOR_DAMAGE_TOTAL, 8.0)
+        .doesNotContainKey(GameItemFact.VEHICLE_ARMOR_DAMAGE_MULTIPLIER_PHYSICAL);
+  }
+
+  @Test
+  void aVehicleArmour_addsNoStatBlock_soItsHealthStaysUncounted() throws IOException {
+    stats.accept(
+        P4kReducedItemStats.Paths.DURABILITY, json("{'ownerGuid':'" + OWNER + "','health':40}"));
+    stats.accept(P4kReducedItemStats.Paths.VEHICLE_ARMOR, vehicleArmorRow());
+
+    assertThat(stats.build(OWNER, "Armor")).isNull();
+    assertThat(stats.facts(OWNER)).isNotNull();
   }
 
   @NotNull

@@ -27,7 +27,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
-/** The item facts share the exchange's {@code stats} with the blueprint stats (REQ-P4K-110). */
+/** The item facts share the exchange's {@code stats} with the blueprint stats (REQ-P4K-111). */
 class GameItemFactTest {
 
   /** The pattern the exchange schema requires of a stat's {@code property}. */
@@ -52,6 +52,8 @@ class GameItemFactTest {
     assertThat(GameItemFactGroup.SHIELD.facts()).hasSize(37);
     assertThat(GameItemFactGroup.QUANTUM_DRIVE.facts()).hasSize(37);
     assertThat(GameItemFactGroup.SUIT_ARMOR.facts()).hasSize(23);
-    assertThat(GameItemFact.values()).hasSize(97);
+    assertThat(GameItemFactGroup.RESOURCE_FLOWS.facts()).hasSize(16);
+    assertThat(GameItemFactGroup.VEHICLE_ARMOR.facts()).hasSize(23);
+    assertThat(GameItemFact.values()).hasSize(136);
   }
 }

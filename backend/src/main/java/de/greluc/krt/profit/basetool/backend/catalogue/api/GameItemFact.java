@@ -24,7 +24,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * A value of an item component the P4K catalogue states beside the blueprint stats (REQ-P4K-110).
+ * A value of an item component the P4K catalogue states beside the blueprint stats (REQ-P4K-111).
  * The names are disjoint from {@link BlueprintStatProperty}'s, so both share the item's {@code
  * stats} of the exchange catalogue; the damage types of a shield's or an armour's values are
  * physical, energy, distortion, thermal, biochemical and stun.
@@ -237,7 +237,102 @@ public enum GameItemFact {
   /** Stun damage cap. */
   ARMOR_STUN_DAMAGE_CAP(GameItemFactUnit.NONE, GameItemFactGroup.SUIT_ARMOR),
   /** Stun damage cap limit. */
-  ARMOR_STUN_DAMAGE_CAP_LIMIT(GameItemFactUnit.NONE, GameItemFactGroup.SUIT_ARMOR);
+  ARMOR_STUN_DAMAGE_CAP_LIMIT(GameItemFactUnit.NONE, GameItemFactGroup.SUIT_ARMOR),
+
+  /** Power segments drawn while online. */
+  POWER_CONSUMPTION_SEGMENTS(GameItemFactUnit.POWER_SEGMENT, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Power drawn while online, in standard resource units. */
+  POWER_CONSUMPTION_SRU(GameItemFactUnit.SRU_PER_SECOND, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Smallest share of its power draw the component works with while online. */
+  POWER_MIN_CONSUMPTION_FRACTION(GameItemFactUnit.FRACTION, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Power segments drawn while travelling. */
+  POWER_CONSUMPTION_TRAVELLING_SEGMENTS(
+      GameItemFactUnit.POWER_SEGMENT, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Power drawn while travelling, in standard resource units. */
+  POWER_CONSUMPTION_TRAVELLING_SRU(
+      GameItemFactUnit.SRU_PER_SECOND, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Coolant drawn while online. */
+  COOLANT_CONSUMPTION(GameItemFactUnit.SRU_PER_SECOND, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Fuel drawn while online, in standard resource units. */
+  FUEL_CONSUMPTION(GameItemFactUnit.SRU_PER_SECOND, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Fuel drawn while online, in hundredths of a standard resource unit. */
+  FUEL_CONSUMPTION_CENTI_SRU(
+      GameItemFactUnit.CENTI_SRU_PER_SECOND, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Quantum fuel drawn while travelling, in standard resource units. */
+  QUANTUM_FUEL_CONSUMPTION(GameItemFactUnit.SRU_PER_SECOND, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Quantum fuel drawn while travelling, in millionths of a standard resource unit. */
+  QUANTUM_FUEL_CONSUMPTION_MICRO_SRU(
+      GameItemFactUnit.MICRO_SRU_PER_SECOND, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Power segment the low power range starts at. */
+  POWER_RANGE_LOW_START(GameItemFactUnit.POWER_SEGMENT, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Performance modifier of the low power range. */
+  POWER_RANGE_LOW_MODIFIER(GameItemFactUnit.MULTIPLIER, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Power segment the medium power range starts at. */
+  POWER_RANGE_MEDIUM_START(GameItemFactUnit.POWER_SEGMENT, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Performance modifier of the medium power range. */
+  POWER_RANGE_MEDIUM_MODIFIER(GameItemFactUnit.MULTIPLIER, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Power segment the high power range starts at. */
+  POWER_RANGE_HIGH_START(GameItemFactUnit.POWER_SEGMENT, GameItemFactGroup.RESOURCE_FLOWS),
+  /** Performance modifier of the high power range. */
+  POWER_RANGE_HIGH_MODIFIER(GameItemFactUnit.MULTIPLIER, GameItemFactGroup.RESOURCE_FLOWS),
+
+  /** Infrared signature multiplier of a vehicle armour. */
+  ARMOR_SIGNAL_INFRARED(GameItemFactUnit.MULTIPLIER, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Electromagnetic signature multiplier of a vehicle armour. */
+  ARMOR_SIGNAL_ELECTROMAGNETIC(GameItemFactUnit.MULTIPLIER, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Cross-section signature multiplier of a vehicle armour. */
+  ARMOR_SIGNAL_CROSS_SECTION(GameItemFactUnit.MULTIPLIER, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Physical damage multiplier of a vehicle armour. */
+  VEHICLE_ARMOR_DAMAGE_MULTIPLIER_PHYSICAL(
+      GameItemFactUnit.MULTIPLIER, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Energy damage multiplier of a vehicle armour. */
+  VEHICLE_ARMOR_DAMAGE_MULTIPLIER_ENERGY(
+      GameItemFactUnit.MULTIPLIER, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Distortion damage multiplier of a vehicle armour. */
+  VEHICLE_ARMOR_DAMAGE_MULTIPLIER_DISTORTION(
+      GameItemFactUnit.MULTIPLIER, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Thermal damage multiplier of a vehicle armour. */
+  VEHICLE_ARMOR_DAMAGE_MULTIPLIER_THERMAL(
+      GameItemFactUnit.MULTIPLIER, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Biochemical damage multiplier of a vehicle armour. */
+  VEHICLE_ARMOR_DAMAGE_MULTIPLIER_BIOCHEMICAL(
+      GameItemFactUnit.MULTIPLIER, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Stun damage multiplier of a vehicle armour. */
+  VEHICLE_ARMOR_DAMAGE_MULTIPLIER_STUN(
+      GameItemFactUnit.MULTIPLIER, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Total damage of a vehicle armour that states damage parameters instead of multipliers. */
+  VEHICLE_ARMOR_DAMAGE_TOTAL(GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Base penetration reduction of a vehicle armour. */
+  VEHICLE_ARMOR_PENETRATION_BASE_REDUCTION(GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Physical penetration absorption of a vehicle armour. */
+  VEHICLE_ARMOR_PENETRATION_ABSORPTION_PHYSICAL(
+      GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Energy penetration absorption of a vehicle armour. */
+  VEHICLE_ARMOR_PENETRATION_ABSORPTION_ENERGY(
+      GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Distortion penetration absorption of a vehicle armour. */
+  VEHICLE_ARMOR_PENETRATION_ABSORPTION_DISTORTION(
+      GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Thermal penetration absorption of a vehicle armour. */
+  VEHICLE_ARMOR_PENETRATION_ABSORPTION_THERMAL(
+      GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Biochemical penetration absorption of a vehicle armour. */
+  VEHICLE_ARMOR_PENETRATION_ABSORPTION_BIOCHEMICAL(
+      GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Stun penetration absorption of a vehicle armour. */
+  VEHICLE_ARMOR_PENETRATION_ABSORPTION_STUN(GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Physical damage a vehicle armour deflects. */
+  VEHICLE_ARMOR_DEFLECTION_PHYSICAL(GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Energy damage a vehicle armour deflects. */
+  VEHICLE_ARMOR_DEFLECTION_ENERGY(GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Distortion damage a vehicle armour deflects. */
+  VEHICLE_ARMOR_DEFLECTION_DISTORTION(GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Thermal damage a vehicle armour deflects. */
+  VEHICLE_ARMOR_DEFLECTION_THERMAL(GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Biochemical damage a vehicle armour deflects. */
+  VEHICLE_ARMOR_DEFLECTION_BIOCHEMICAL(GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR),
+  /** Stun damage a vehicle armour deflects. */
+  VEHICLE_ARMOR_DEFLECTION_STUN(GameItemFactUnit.NONE, GameItemFactGroup.VEHICLE_ARMOR);
 
   /** The unit the value is stored in. */
   @NotNull private final GameItemFactUnit unit;

@@ -25,14 +25,18 @@ import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
-/** The item component an item fact describes (REQ-P4K-110). */
+/** The item component an item fact describes (REQ-P4K-111). */
 public enum GameItemFactGroup {
   /** A shield generator, from {@code configurations.shieldGenerators}. */
   SHIELD,
   /** A quantum drive, from {@code configurations.quantumDrives}. */
   QUANTUM_DRIVE,
   /** A suit armour, from the damage resistance macro its {@code configurations.suitArmor} links. */
-  SUIT_ARMOR;
+  SUIT_ARMOR,
+  /** A component's resource draws and power ranges, from its resource component row. */
+  RESOURCE_FLOWS,
+  /** A vehicle armour, from {@code configurations.vehicleArmor}. */
+  VEHICLE_ARMOR;
 
   /**
    * Lists the facts of this group.

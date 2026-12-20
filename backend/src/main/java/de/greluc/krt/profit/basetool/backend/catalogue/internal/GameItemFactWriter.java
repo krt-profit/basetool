@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import java.util.EnumSet;
@@ -35,7 +36,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Stores the P4K catalogue's item facts of a game item in {@code game_item_fact} (REQ-P4K-110). */
+/** Stores the P4K catalogue's item facts of a game item in {@code game_item_fact} (REQ-P4K-111). */
 @Component
 @RequiredArgsConstructor
 public class GameItemFactWriter {
@@ -46,13 +47,13 @@ public class GameItemFactWriter {
   /**
    * Writes the facts of an item, each with its own origin, inside the caller's transaction: a value
    * replaces the stored one, an unchanged value takes a changed origin without counting as a
-   * change, and, when {@code removeMissing} holds, a stored fact the catalogue no longer carries is
-   * removed unless the catalogue leaves it unstated.
+   * change, and a stored fact the catalogue no longer carries is removed when its group is complete
+   * and the catalogue does not leave it unstated.
    *
    * @param item the persisted game item
    * @param facts the catalogue's facts of the item, or {@code null} when it states none
    * @param stored the item's stored fact rows, read by the caller
-   * @param removeMissing whether the catalogue's items are complete, so a missing value is a fact
+   * @param complete the groups the catalogue states completely, so a missing value is a fact
    * @return {@code true} when a row's value or presence changed
    */
   @Transactional(propagation = Propagation.MANDATORY)
@@ -60,7 +61,7 @@ public class GameItemFactWriter {
       @NotNull GameItem item,
       @Nullable P4kItemFacts facts,
       @NotNull List<GameItemFactValue> stored,
-      boolean removeMissing) {
+      @NotNull Set<GameItemFactGroup> complete) {
     Map<GameItemFact, Double> values = facts == null ? Map.of() : facts.values();
     Set<GameItemFact> unstated = facts == null ? Set.of() : facts.unstated();
     boolean changed = false;
@@ -70,7 +71,7 @@ public class GameItemFactWriter {
       Double value = values.get(fact);
       handled.add(fact);
       if (value == null) {
-        if (removeMissing && !unstated.contains(fact)) {
+        if (complete.contains(fact.getGroup()) && !unstated.contains(fact)) {
           repository.delete(row);
           changed = true;
         }

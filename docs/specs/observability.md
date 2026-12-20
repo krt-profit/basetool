@@ -1984,10 +1984,11 @@ reports.
   speed or lifetime the export leaves unread. Backs `P4kWeaponFlightDistanceMissing` (`stated` == 0
   while `unstated` > 0, for 48h, warning).
 - `basetool_catalogue_items_with_facts` gauge (untagged, `CatalogueStatBusinessGauges`), the number
-  of game items with a row in `game_item_fact`, their shield, quantum drive or suit armour facts
-  (REQ-P4K-111). Registered at zero when the backend starts and sampled on the business-metrics
-  interval. Only the P4K import writes the rows, so a renamed field of the shield generator,
-  quantum drive or damage resistance macro rows empties them while the import keeps succeeding.
+  of game items with a row in `game_item_fact`, their shield, quantum drive, armour or resource
+  flow facts (REQ-P4K-111). Registered at zero when the backend starts and sampled on the
+  business-metrics interval. Only the P4K import writes the rows, so a renamed field of the shield
+  generator, quantum drive, resource component, vehicle armour or damage resistance macro rows
+  empties them while the import keeps succeeding.
   Backs `P4kItemFactsMissing` (== 0 while `basetool_catalogue_items_with_stats{source="P4K"}` > 0,
   for 48h, warning).
 - `basetool_redis_fanout_subscribed{fanout}` gauge (the backend's `NotificationRedisConfig`, the
@@ -4961,8 +4962,8 @@ These meters show where that precedence meets values it cannot place:
   `unstated`. `P4kWeaponFlightDistanceMissing` fires when no entry has one for 48h while entries
   without one exist.
 - **Item facts.** `basetool_catalogue_items_with_facts` (untagged) counts the items with a stored
-  shield, quantum drive or suit armour fact (REQ-P4K-111); `P4kItemFactsMissing` fires when none
-  has any for 48h while P4K stat base values exist.
+  shield, quantum drive, armour or resource flow fact (REQ-P4K-111); `P4kItemFactsMissing` fires
+  when none has any for 48h while P4K stat base values exist.
 
 **Acceptance**
 
