@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputatio
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationScopeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationStandingDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStandingRule;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -37,9 +38,10 @@ import org.springframework.stereotype.Component;
 /**
  * Imports the catalogue's reputation records (REQ-P4K-089, REQ-P4K-090): the standings, then the
  * scopes with their ladders, the contexts with their scopes, the perk lists, the faction
- * reputations with their context, allies, enemies, thresholds, earned scopes and perk lists, and
- * last the factions. Each kind is matched by the P4K GUID or added, the P4K's columns are mirrored
- * onto it, and a link to a record the catalogue does not list is left out.
+ * reputations with their context, allies, enemies, thresholds, earned scopes and perk lists, the
+ * factions, and last the faction reputations' UEX faction links (REQ-P4K-110). Each kind is matched
+ * by the P4K GUID or added, the P4K's columns are mirrored onto it, and a link to a record the
+ * catalogue does not list is left out.
  */
 @Component
 @RequiredArgsConstructor
@@ -54,6 +56,7 @@ public class P4kReputationReconciler {
   private final FactionReputationRepository factionRepository;
   private final P4kPerkListReconciler perkListReconciler;
   private final P4kGameFactionReconciler gameFactionReconciler;
+  private final P4kFactionLinker factionLinker;
 
   /**
    * Reconciles every reputation record, each kind after the kinds it links to.
@@ -95,17 +98,21 @@ public class P4kReputationReconciler {
         perkListReconciler.reconcile(catalogue.perkLists(), standings, scopes, context);
     P4kGuidRows<FactionReputation> factions =
         new P4kGuidRows<>(P4kKind.FACTION_REPUTATION, factionRepository);
+    List<P4kFactionLinker.Reputation> reputations = new ArrayList<>();
     factions.reconcile(
         catalogue.factionReputations(),
         FactionReputation::new,
         P4kReputationReconciler::writeFaction,
-        pending ->
-            linkFaction(
-                pending,
-                new Targets(standings, scopes, contexts, perkLists, factions),
-                earnedScopesStated),
+        pending -> {
+          linkFaction(
+              pending,
+              new Targets(standings, scopes, contexts, perkLists, factions),
+              earnedScopesStated);
+          reputations.add(new P4kFactionLinker.Reputation(pending.record(), pending.row()));
+        },
         context);
     gameFactionReconciler.reconcile(catalogue.gameFactions(), factions, context);
+    factionLinker.link(reputations, catalogue.gameFactions(), context);
   }
 
   /**

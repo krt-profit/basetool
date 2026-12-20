@@ -976,7 +976,7 @@ assert_eq "$(query "$state" "scope_names('optional', 'versekit')")" \
   "$(printf '%s' "$EXCHANGE" | sed "s/\]$/, 'offline_access']/")" "every exchange scope and offline_access are optional"
 assert_eq "$(query "$state" "mappers('versekit')")" "[]" "no protocol mapper on the client"
 assert_eq "$(query "$state" "sorted(set(scope_names('optional', 'basetool-sc-extractor')) & set(${EXCHANGE}))")" \
-  "['exchange.blueprints.read', 'exchange.blueprints.write', 'exchange.catalog.items.read', 'exchange.catalog.manufacturers.read', 'exchange.connect', 'exchange.drafts.blueprints', 'exchange.drafts.refinery']" \
+  "['exchange.blueprints.read', 'exchange.blueprints.write', 'exchange.connect', 'exchange.drafts.blueprints', 'exchange.drafts.refinery']" \
   "the extractor gets its exchange scopes as optional"
 assert_eq "$(query "$state" "[client('basetool-sc-extractor')['attributes'][k] for k in ('client.offline.session.idle.timeout', 'client.offline.session.max.lifespan')]")" \
   "['2592000', '7776000']" "the extractor's offline session is 30/90 days, as the template's"
@@ -985,7 +985,7 @@ assert_eq "$(query "$state" "[client('basetool-sc-extractor')['attributes'].get(
 assert_eq "$(query "$state" "'offline_access' in scope_names('optional', 'basetool-sc-extractor')")" \
   "True" "the extractor may request offline_access"
 assert_eq "$(query "$state" "scope_names('optional', 'basetool-sc-extractor')")" \
-  "['exchange.blueprints.read', 'exchange.blueprints.write', 'exchange.catalog.items.read', 'exchange.catalog.manufacturers.read', 'exchange.connect', 'exchange.drafts.blueprints', 'exchange.drafts.refinery', 'offline_access']" \
+  "['exchange.blueprints.read', 'exchange.blueprints.write', 'exchange.connect', 'exchange.drafts.blueprints', 'exchange.drafts.refinery', 'offline_access']" \
   "the extractor may request nothing but its exchange scopes and offline_access"
 assert_eq "$(query "$state" "[d['realm'].get(k) for k in ('oauth2DeviceCodeLifespan', 'oauth2DevicePollingInterval', 'loginTheme')]")" \
   "[600, 5, 'krt-theme']" "the device code lifespan, polling interval and login theme are pinned"
