@@ -120,7 +120,10 @@ public enum ExchangeCapability {
   PATCH_WRITE("exchange.patch.write"),
 
   /** Reading the catalogue domain {@code manufacturers} (REQ-CATX-001, REQ-CATX-011). */
-  CATALOG_MANUFACTURERS_READ("exchange.catalog.manufacturers.read");
+  CATALOG_MANUFACTURERS_READ("exchange.catalog.manufacturers.read"),
+
+  /** Reading the catalogue domain {@code items} (REQ-CATX-001, REQ-CATX-013). */
+  CATALOG_ITEMS_READ("exchange.catalog.items.read");
 
   /** The OAuth scope that carries this capability. */
   @Getter(onMethod_ = @__(@JsonValue))

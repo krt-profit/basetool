@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
@@ -30,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kManufactu
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipInsurance;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced.P4kReducedCatalogueReader;
 import java.io.ByteArrayInputStream;
 import java.util.Objects;
@@ -123,7 +125,7 @@ class P4kValueOriginReaderTest {
   }
 
   @Test
-  void anEncryptedStatRow_makesTheWholeStatsEncrypted() {
+  void anEncryptedStatRow_makesOnlyTheValuesReadFromItEncrypted() {
     ObjectNode root = P4kTestCatalogues.tree();
     ObjectNode durability =
         P4kReducedRecords.row(root, DURABILITY, "ownerGuid", P4kTestCatalogues.SHIELD.toString());
@@ -132,7 +134,11 @@ class P4kValueOriginReaderTest {
     P4kItemStats stats = Objects.requireNonNull(shield(read(root)).stats());
 
     assertThat(stats.origin()).isEqualTo(ENCRYPTED);
-    assertThat(stats.shield()).isNotNull();
+    assertThat(stats.originOf(P4kStatSource.DURABILITY)).isEqualTo(ENCRYPTED);
+    assertThat(stats.originOf(P4kStatSource.SHIELD)).isEqualTo(UNENCRYPTED);
+    assertThat(P4kItemStatExtractor.origins(stats))
+        .containsEntry(BlueprintStatProperty.HEALTH_MAX_HEALTH, ENCRYPTED)
+        .containsEntry(BlueprintStatProperty.SHIELD_MAX_HEALTH, UNENCRYPTED);
   }
 
   @Test

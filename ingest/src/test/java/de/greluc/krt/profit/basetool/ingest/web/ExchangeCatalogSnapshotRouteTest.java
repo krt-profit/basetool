@@ -59,20 +59,27 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * The manufacturers catalogue snapshot through both gates, with the backend relay mocked: the entry
- * point with its version as the ETag and a {@code 304} for a matching {@code If-None-Match}, the
- * immutable pages, the checked path segments and the passed-through snapshot refusals
- * (REQ-CATX-004, REQ-CATX-005, REQ-CATX-007).
+ * The manufacturers and items catalogue snapshots through both gates, with the backend relay
+ * mocked: the entry point with its version as the ETag and a {@code 304} for a matching {@code
+ * If-None-Match}, the immutable pages checked against their domain's rows, each domain behind its
+ * own scope, the checked path segments and the passed-through snapshot refusals (REQ-CATX-004,
+ * REQ-CATX-005, REQ-CATX-007, REQ-CATX-013).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class ExchangeCatalogSnapshotRouteTest {
 
   private static final String TOKEN = "catalog-token";
   private static final String CONNECT_ONLY = "catalog-connect-only-token";
+  private static final String ITEMS_TOKEN = "catalog-items-token";
   private static final String ENTRY = "/exchange/v1/catalog/manufacturers";
   private static final String PAGE = ENTRY + "/v/7/1";
   private static final String BACKEND_ENTRY = "/api/v1/exchange/catalog/domains/manufacturers";
   private static final String BACKEND_PAGE = BACKEND_ENTRY + "/v/7/1";
+  private static final String ITEMS_ENTRY = "/exchange/v1/catalog/items";
+  private static final String ITEMS_PAGE = ITEMS_ENTRY + "/v/7/1";
+  private static final String BACKEND_ITEMS_ENTRY = "/api/v1/exchange/catalog/domains/items";
+  private static final String BACKEND_ITEMS_PAGE = BACKEND_ITEMS_ENTRY + "/v/7/1";
+  private static final String ITEMS_FIRST_PAGE = "catalog-page--itemsPage/valid/first-page.json";
   private static final String ENTRY_CACHE = "private, max-age=300";
   private static final String PAGE_CACHE = "private, max-age=604800, immutable";
   private static final String ETAG = "\"7\"";
@@ -112,10 +119,24 @@ class ExchangeCatalogSnapshotRouteTest {
                 member,
                 "exchange.connect",
                 Instant.now().minusSeconds(30)));
+    when(jwtDecoder.decode(ITEMS_TOKEN))
+        .thenReturn(
+            ExchangeTestSupport.token(
+                ITEMS_TOKEN,
+                "basetool-ingest",
+                ExchangeTestSupport.thumbprint(key),
+                member,
+                "exchange.connect exchange.catalog.items.read",
+                Instant.now().minusSeconds(30)));
     when(registryReader.current())
         .thenReturn(
             ExchangeTestSupport.registryWithLimits(
-                Set.of("exchange.connect", "exchange.catalog.manufacturers.read"), "2.0.0", 120));
+                Set.of(
+                    "exchange.connect",
+                    "exchange.catalog.manufacturers.read",
+                    "exchange.catalog.items.read"),
+                "2.0.0",
+                120));
     when(revocationReader.isDenied(anyString())).thenReturn(false);
   }
 
@@ -259,9 +280,80 @@ class ExchangeCatalogSnapshotRouteTest {
 
   @Test
   void aDomainWithoutARouteIsNotFound() throws Exception {
-    call(TOKEN, "/exchange/v1/catalog/items", null)
+    call(TOKEN, "/exchange/v1/catalog/ships", null)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
+  void theItemsEntryIsRelayedToTheItemsDomainAndTaggedWithItsVersion() throws Exception {
+    when(relay.forward(eq(HttpMethod.GET), eq(BACKEND_ITEMS_ENTRY), isNull(), any(), any()))
+        .thenReturn(ok(ExchangeTestSupport.example("catalog-entry/valid/items-member.json")));
+
+    call(ITEMS_TOKEN, ITEMS_ENTRY, null)
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.ETAG, ETAG))
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, ENTRY_CACHE))
+        .andExpect(jsonPath("$.domain").value("items"))
+        .andExpect(jsonPath("$.pages[0]").value(ITEMS_PAGE));
+    call(ITEMS_TOKEN, ITEMS_ENTRY, ETAG).andExpect(status().isNotModified());
+  }
+
+  @Test
+  void anItemsPageIsRelayedCheckedAgainstTheItemsRowsAndMarkedImmutable() throws Exception {
+    when(relay.forward(eq(HttpMethod.GET), eq(BACKEND_ITEMS_PAGE), isNull(), any(), any()))
+        .thenReturn(ok(ExchangeTestSupport.example(ITEMS_FIRST_PAGE)));
+
+    call(ITEMS_TOKEN, ITEMS_PAGE, null)
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, PAGE_CACHE))
+        .andExpect(jsonPath("$.domain").value("items"))
+        .andExpect(jsonPath("$.rows[0].className").value("POWR_ACOM_S01_LumaCore"))
+        .andExpect(jsonPath("$.rows[0].stats[0].property").value("POWER_GENERATION"))
+        .andExpect(jsonPath("$.rows[0].defaultMounts[0].editable").value(1));
+  }
+
+  @Test
+  void anItemsPageWithAnUndeclaredNestedPropertyIsARelayFailure() throws Exception {
+    when(relay.forward(eq(HttpMethod.GET), eq(BACKEND_ITEMS_PAGE), isNull(), any(), any()))
+        .thenReturn(
+            ok(
+                ExchangeTestSupport.example(ITEMS_FIRST_PAGE)
+                    .replace(
+                        "\"property\": \"POWER_GENERATION\",",
+                        "\"property\": \"POWER_GENERATION\", \"unit\": \"SEGMENTS\",")));
+
+    call(ITEMS_TOKEN, ITEMS_PAGE, null)
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.code").value(ExchangeRelay.RELAY_FAILED));
+  }
+
+  @Test
+  void aManufacturersPageAnsweredForTheItemsRouteIsARelayFailure() throws Exception {
+    when(relay.forward(eq(HttpMethod.GET), eq(BACKEND_ITEMS_PAGE), isNull(), any(), any()))
+        .thenReturn(
+            ok(
+                ExchangeTestSupport.example(
+                    "catalog-page--manufacturersPage/valid/first-page.json")));
+
+    call(ITEMS_TOKEN, ITEMS_PAGE, null)
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.code").value(ExchangeRelay.RELAY_FAILED));
+  }
+
+  @Test
+  void eachDomainsScopeOpensOnlyThatDomain() throws Exception {
+    call(TOKEN, ITEMS_ENTRY, null)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+    call(TOKEN, ITEMS_PAGE, null)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+    call(ITEMS_TOKEN, ENTRY, null)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
 
     verify(relay, never()).forward(any(), anyString(), any(), any(), any());
   }

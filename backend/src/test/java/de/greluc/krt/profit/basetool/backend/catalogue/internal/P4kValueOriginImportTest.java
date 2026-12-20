@@ -23,6 +23,7 @@ import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin
 import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemSourceSystem;
@@ -30,10 +31,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import jakarta.persistence.EntityManager;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -121,7 +125,33 @@ class P4kValueOriginImportTest {
     GameItem item = reload(shield);
     assertThat(item.getP4kValueOrigins().originOf("mass", item.getMass())).isEqualTo(ENCRYPTED);
     assertThat(item.getP4kValueOrigins().originOf("name", item.getName())).isEqualTo(UNENCRYPTED);
-    assertThat(stats(item)).isNotEmpty().allMatch(stat -> stat.getP4kValueOrigin() == ENCRYPTED);
+    assertThat(statOrigins(item))
+        .containsEntry(BlueprintStatProperty.SHIELD_MAX_HEALTH, ENCRYPTED)
+        .containsEntry(BlueprintStatProperty.HEALTH_MAX_HEALTH, UNENCRYPTED);
+  }
+
+  @Test
+  void anOriginOnlyChange_rewritesTheStatOriginOnTheNextApply() {
+    GameItem shield = shield();
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    assertThat(statOrigins(reload(shield)))
+        .containsEntry(BlueprintStatProperty.SHIELD_MAX_HEALTH, UNENCRYPTED);
+    ObjectNode root = P4kTestCatalogues.tree();
+    ((ObjectNode)
+            P4kReducedRecords.row(
+                    root,
+                    "configurations.shieldGenerators",
+                    "ownerGuid",
+                    P4kTestCatalogues.SHIELD.toString())
+                .get("maxHealth"))
+        .put(MARKER, true);
+    P4kTestCatalogues.build(root).put("changeNumber", P4kTestCatalogues.NEXT_CHANGE_NUMBER);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    assertThat(statOrigins(reload(shield)))
+        .containsEntry(BlueprintStatProperty.SHIELD_MAX_HEALTH, ENCRYPTED)
+        .containsEntry(BlueprintStatProperty.HEALTH_MAX_HEALTH, UNENCRYPTED);
   }
 
   @Test
@@ -185,5 +215,10 @@ class P4kValueOriginImportTest {
     entityManager.flush();
     entityManager.clear();
     return statRepository.findByGameItemId(item.getId());
+  }
+
+  private Map<BlueprintStatProperty, P4kValueOrigin> statOrigins(GameItem item) {
+    return stats(item).stream()
+        .collect(Collectors.toMap(GameItemStat::getProperty, GameItemStat::getP4kValueOrigin));
   }
 }

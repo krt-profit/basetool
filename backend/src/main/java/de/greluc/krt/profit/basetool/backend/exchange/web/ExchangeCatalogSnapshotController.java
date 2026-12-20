@@ -96,6 +96,50 @@ public class ExchangeCatalogSnapshotController {
   }
 
   /**
+   * Returns the entry point of the items' current snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/items", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.items.read', authentication)")
+  @Operation(
+      summary = "Exchange: the items catalogue's entry point",
+      description =
+          "Gateway-only. The current snapshot version with its page URLs, freshness, attribution"
+              + " and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> items() {
+    return entry(ExchangeCatalogDomain.ITEMS);
+  }
+
+  /**
+   * Returns one page of an items snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(value = "/items/v/{version}/{page}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.items.read', authentication)")
+  @Operation(
+      summary = "Exchange: a page of the items catalogue",
+      description =
+          "Gateway-only. One immutable page of a current or recently superseded snapshot"
+              + " version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> itemsPage(@PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.ITEMS, version, page);
+  }
+
+  /**
    * Answers a domain's entry point.
    *
    * @param domain the domain

@@ -27,14 +27,12 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogRetiredDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogRow;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
@@ -90,13 +88,14 @@ public class ExchangeCatalogManufacturerRows implements ExchangeCatalogRowSource
    */
   @NotNull
   private static ExchangeCatalogManufacturerDto memberRow(@NotNull Manufacturer row) {
-    ExchangeCatalogRetiredDto retired = retiredOf(row);
+    ExchangeCatalogRowState state = stateOf(row);
+    ExchangeCatalogRetiredDto retired = state.retired();
     return new ExchangeCatalogManufacturerDto(
         row.getId(),
         row.getP4kUuid(),
         retired,
         !row.isHidden() && retired == null,
-        sourcesOf(row),
+        state.sources(),
         row.getAbbreviation(),
         row.getName(),
         row.getIsItemManufacturer(),
@@ -113,72 +112,32 @@ public class ExchangeCatalogManufacturerRows implements ExchangeCatalogRowSource
   @NotNull
   private static Optional<ExchangeCatalogManufacturerPublicDto> publicRow(
       @NotNull Manufacturer row) {
-    ExchangeCatalogRetiredDto retired = retiredOf(row);
-    boolean retiredOtherwise =
-        retired != null
-            && !ExchangeCatalogRetiredReason.P4K_DELETED.name().equals(retired.reason());
+    ExchangeCatalogRowState state = stateOf(row);
     String code = row.getAbbreviation();
     boolean codePublic =
         row.getP4kValueOrigins().originOf(CODE_COLUMN, code) == P4kValueOrigin.UNENCRYPTED;
-    if (row.isHidden() || row.getP4kHiddenAt() != null || retiredOtherwise || !codePublic) {
+    if (row.isHidden() || state.withheldFromPublic() || !codePublic) {
       return Optional.empty();
     }
     return Optional.of(
-        new ExchangeCatalogManufacturerPublicDto(row.getId(), row.getP4kUuid(), retired, code));
+        new ExchangeCatalogManufacturerPublicDto(
+            row.getId(), row.getP4kUuid(), state.retired(), code));
   }
 
   /**
-   * Returns the retirement the leading source states: the P4K for a row it knows, else the SC Wiki
-   * for a row it knows, else UEX.
+   * Derives a manufacturer's source state.
    *
    * @param row the manufacturer
-   * @return the retirement, or {@code null} when the leading source keeps the row
-   */
-  @Nullable
-  private static ExchangeCatalogRetiredDto retiredOf(@NotNull Manufacturer row) {
-    if (row.getP4kUuid() != null) {
-      if (row.getP4kHiddenAt() != null) {
-        return retired(ExchangeCatalogRetiredReason.P4K_HIDDEN, row.getP4kHiddenAt());
-      }
-      return retired(ExchangeCatalogRetiredReason.P4K_DELETED, row.getP4kDeletedAt());
-    }
-    if (row.getScwikiUuid() != null) {
-      return retired(ExchangeCatalogRetiredReason.SC_WIKI_DELETED, row.getScwikiDeletedAt());
-    }
-    return retired(ExchangeCatalogRetiredReason.UEX_DELETED, row.getUexDeletedAt());
-  }
-
-  /**
-   * Builds a retirement when it has a time.
-   *
-   * @param reason the reason
-   * @param at when the source retired the row, or {@code null}
-   * @return the retirement, or {@code null} without a time
-   */
-  @Nullable
-  private static ExchangeCatalogRetiredDto retired(
-      @NotNull ExchangeCatalogRetiredReason reason, @Nullable Instant at) {
-    return at == null ? null : new ExchangeCatalogRetiredDto(reason.name(), at);
-  }
-
-  /**
-   * Lists the game sources that know a manufacturer.
-   *
-   * @param row the manufacturer
-   * @return {@code P4K} and {@code SC_WIKI} as they apply, {@code UNKNOWN} alone when neither does
+   * @return its state
    */
   @NotNull
-  private static List<String> sourcesOf(@NotNull Manufacturer row) {
-    List<String> sources = new ArrayList<>();
-    if (row.getP4kUuid() != null) {
-      sources.add(ExchangeCatalogDataSource.P4K.name());
-    }
-    if (row.getScwikiUuid() != null) {
-      sources.add(ExchangeCatalogDataSource.SC_WIKI.name());
-    }
-    if (sources.isEmpty()) {
-      sources.add(ExchangeCatalogDataSource.UNKNOWN.name());
-    }
-    return sources;
+  private static ExchangeCatalogRowState stateOf(@NotNull Manufacturer row) {
+    return new ExchangeCatalogRowState(
+        row.getP4kUuid() != null,
+        row.getP4kHiddenAt(),
+        row.getP4kDeletedAt(),
+        row.getScwikiUuid() != null,
+        row.getScwikiDeletedAt(),
+        row.getUexDeletedAt());
   }
 }

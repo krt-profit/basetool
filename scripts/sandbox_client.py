@@ -64,7 +64,7 @@ SCOPES = (
     "exchange.refinery.read exchange.refinery.write exchange.refinery.store "
     "exchange.bank.read exchange.bank.request exchange.bank.queue "
     "exchange.patch.read exchange.patch.write exchange.joborders.read exchange.joborders.write "
-    "exchange.catalog.manufacturers.read"
+    "exchange.catalog.manufacturers.read exchange.catalog.items.read"
 )
 DEFAULT_CA = ROOT / "docker" / "test-tls" / "basetool-test-ca.crt"
 USER_AGENT = "BasetoolSandboxClient/1.0.0 (+https://krt-profit.github.io/basetool/)"

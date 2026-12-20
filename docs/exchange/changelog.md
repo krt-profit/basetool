@@ -5,6 +5,11 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-12-20
 
+- **New: the catalogue domain `items`.** `GET /exchange/v1/catalog/items` and its pages deliver one
+  row per game item with its values, stat base values, default loadout ports and default mounts,
+  behind the scope `exchange.catalog.items.read`
+  ([catalogue domains](resources/catalog-domains.md)). Additive: new routes, the new schema
+  `catalog-items` and the page definition `itemsPage`.
 - **New: catalogue domains as snapshots.** `GET /exchange/v1/catalog/<domain>` names the current
   version of a catalogue domain with its pages, freshness, attribution and redirects; its pages
   `…/v/<version>/<n>` are immutable. The first domain is `manufacturers`, behind the scope

@@ -514,6 +514,8 @@ class ExchangeGoldenAnswerTest {
     routes.put("route-get-catalog-locations", get("/catalog/locations"));
     routes.put("route-get-catalog-manufacturers", get("/catalog/manufacturers"));
     routes.put("route-get-catalog-manufacturers-page", get("/catalog/manufacturers/v/7/1"));
+    routes.put("route-get-catalog-items", get("/catalog/items"));
+    routes.put("route-get-catalog-items-page", get("/catalog/items/v/7/1"));
     routes.put("route-get-loaner-matrix", get("/loaner-matrix"));
     routes.put("route-get-blueprints", get("/me/blueprints?cursor=c-17&limit=50"));
     routes.put(
@@ -652,6 +654,10 @@ class ExchangeGoldenAnswerTest {
         case "GET /api/v1/exchange/catalog/domains/manufacturers" -> fixture(CATALOG_ENTRY);
         case "GET /api/v1/exchange/catalog/domains/manufacturers/v/{version}/{page}" ->
             fixture("catalog-page--manufacturersPage/valid/first-page.json");
+        case "GET /api/v1/exchange/catalog/domains/items" ->
+            fixture("catalog-entry/valid/items-member.json");
+        case "GET /api/v1/exchange/catalog/domains/items/v/{version}/{page}" ->
+            fixture("catalog-page--itemsPage/valid/first-page.json");
         case "GET /api/v1/exchange/loaner-matrix" ->
             fixture("loaner-matrix/valid/granted-and-possible.json");
         case "GET /api/v1/exchange/me/blueprints" -> fixture("page--blueprintPage/valid/feed.json");

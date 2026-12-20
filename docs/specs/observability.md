@@ -2346,7 +2346,8 @@ reports.
   DPoP replay refusals. A steep rise is a client polling too often or re-reading the snapshot
   instead of following the feed (REQ-XCH-042).
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counter — catalogue snapshot
-  builds per domain (`new_version`, `unchanged`, `failed`), counted by `ExchangeCatalogMetrics`
+  builds per domain (`manufacturers`, `items`) and outcome (`new_version`, `unchanged`, `failed`),
+  counted by `ExchangeCatalogMetrics`
   each time `exchange_catalog_snapshot_build` runs (every 15 minutes, REQ-CATX-006). The job's
   staleness is covered by `ScheduledJobStale`.
 - `basetool_exchange_catalog_snapshot_version{domain,variant}` gauge — the current snapshot version

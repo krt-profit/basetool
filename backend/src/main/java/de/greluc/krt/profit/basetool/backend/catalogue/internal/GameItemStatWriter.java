@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -96,32 +97,36 @@ public class GameItemStatWriter {
         stat.setBaseValue(value);
       }
     }
-    insertMissing(item, values, handled, GameItemStatSource.SCWIKI, null);
+    insertMissing(item, values, handled, GameItemStatSource.SCWIKI, _ -> null);
     return true;
   }
 
   /**
-   * Writes the P4K catalogue's base values of an item with their origin, inside the caller's
-   * transaction: a value replaces the stored one of either source, and, when {@code removeMissing}
-   * holds, a stored P4K value the catalogue no longer carries is removed unless the catalogue
-   * leaves it unstated; an SC Wiki value the catalogue does not cover stays.
+   * Writes the P4K catalogue's base values of an item, each with its own origin, inside the
+   * caller's transaction: a value replaces the stored one of either source, an unchanged value
+   * takes a changed origin without counting as a change, and, when {@code removeMissing} holds, a
+   * stored P4K value the catalogue no longer carries is removed unless the catalogue leaves it
+   * unstated; an SC Wiki value the catalogue does not cover stays.
    *
    * @param item the persisted game item
    * @param values the catalogue's base values of the item
-   * @param origin the origin of the values (REQ-P4K-085)
+   * @param origins the origin of each value (REQ-P4K-085); a value without one is stored {@link
+   *     P4kValueOrigin#ENCRYPTED}
    * @param unstated the properties the catalogue knows the item has without carrying their values
    * @param stored the item's stored stat rows, read by the caller
    * @param removeMissing whether the catalogue's items are complete, so a missing value is a fact
-   * @return {@code true} when a row changed
+   * @return {@code true} when a row's value, source or presence changed
    */
   @Transactional(propagation = Propagation.MANDATORY)
   public boolean writeP4k(
       @NotNull GameItem item,
       @NotNull Map<BlueprintStatProperty, Double> values,
-      @NotNull P4kValueOrigin origin,
+      @NotNull Map<BlueprintStatProperty, P4kValueOrigin> origins,
       @NotNull Set<BlueprintStatProperty> unstated,
       @NotNull List<GameItemStat> stored,
       boolean removeMissing) {
+    Function<BlueprintStatProperty, P4kValueOrigin> originOf =
+        property -> origins.getOrDefault(property, P4kValueOrigin.ENCRYPTED);
     boolean changed = false;
     Set<BlueprintStatProperty> handled = EnumSet.noneOf(BlueprintStatProperty.class);
     for (GameItemStat stat : stored) {
@@ -139,13 +144,13 @@ public class GameItemStatWriter {
           || !Objects.equals(stat.getBaseValue(), value)) {
         stat.setBaseValue(value);
         stat.setSource(GameItemStatSource.P4K);
-        stat.setP4kValueOrigin(origin);
+        stat.setP4kValueOrigin(originOf.apply(property));
         changed = true;
-      } else if (stat.getP4kValueOrigin() != origin) {
-        stat.setP4kValueOrigin(origin);
+      } else {
+        stat.setP4kValueOrigin(originOf.apply(property));
       }
     }
-    return insertMissing(item, values, handled, GameItemStatSource.P4K, origin) || changed;
+    return insertMissing(item, values, handled, GameItemStatSource.P4K, originOf) || changed;
   }
 
   @NotNull
@@ -158,7 +163,7 @@ public class GameItemStatWriter {
       @NotNull Map<BlueprintStatProperty, Double> values,
       @NotNull Set<BlueprintStatProperty> handled,
       @NotNull GameItemStatSource source,
-      @Nullable P4kValueOrigin origin) {
+      @NotNull Function<BlueprintStatProperty, P4kValueOrigin> originOf) {
     boolean inserted = false;
     for (Map.Entry<BlueprintStatProperty, Double> entry : values.entrySet()) {
       if (!handled.contains(entry.getKey())) {
@@ -167,7 +172,7 @@ public class GameItemStatWriter {
         stat.setProperty(entry.getKey());
         stat.setBaseValue(entry.getValue());
         stat.setSource(source);
-        stat.setP4kValueOrigin(origin);
+        stat.setP4kValueOrigin(originOf.apply(entry.getKey()));
         gameItemStatRepository.save(stat);
         inserted = true;
       }

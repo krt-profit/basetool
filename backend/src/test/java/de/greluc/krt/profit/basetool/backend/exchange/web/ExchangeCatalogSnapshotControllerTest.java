@@ -116,10 +116,7 @@ class ExchangeCatalogSnapshotControllerTest {
         settingsRepository.findById(ExchangeSettings.SINGLETON_ID).orElseThrow();
     settings.setEnabled(true);
     settingsRepository.saveAndFlush(settings);
-    versions.deleteAll(
-        versions.findAll().stream()
-            .filter(v -> v.getDomain() == ExchangeCatalogDomain.MANUFACTURERS)
-            .toList());
+    versions.deleteAll();
     versions.flush();
   }
 
@@ -214,10 +211,40 @@ class ExchangeCatalogSnapshotControllerTest {
         .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
   }
 
+  @Test
+  void theItemsDomainIsServedBehindItsOwnCapability() throws Exception {
+    version(ExchangeCatalogDomain.ITEMS, 1L, null);
+    String items = "/api/v1/exchange/catalog/domains/items";
+
+    mockMvc
+        .perform(relayed(items, SCOPE))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+
+    client.setCapabilities(
+        EnumSet.of(ExchangeCapability.CONNECT, ExchangeCapability.CATALOG_ITEMS_READ));
+    clientRepository.saveAndFlush(client);
+    String itemsScope = "exchange.connect,exchange.catalog.items.read";
+
+    mockMvc
+        .perform(relayed(items, itemsScope))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.version").value(1));
+    mockMvc.perform(relayed(items + "/v/1/1", itemsScope)).andExpect(status().isOk());
+    mockMvc
+        .perform(relayed(PATH, itemsScope))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+  }
+
   private void version(long number, @Nullable Instant supersededAt) {
+    version(ExchangeCatalogDomain.MANUFACTURERS, number, supersededAt);
+  }
+
+  private void version(ExchangeCatalogDomain domain, long number, @Nullable Instant supersededAt) {
     ExchangeCatalogVersion version = new ExchangeCatalogVersion();
     version.setId(UUID.randomUUID());
-    version.setDomain(ExchangeCatalogDomain.MANUFACTURERS);
+    version.setDomain(domain);
     version.setVariant(ExchangeCatalogVariant.MEMBER);
     version.setVersion(number);
     version.setContentDigest(new byte[32]);
