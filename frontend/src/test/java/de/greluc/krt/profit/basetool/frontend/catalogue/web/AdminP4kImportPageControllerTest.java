@@ -157,6 +157,28 @@ class AdminP4kImportPageControllerTest {
   }
 
   @Test
+  void listJobs_relaysAPreviewsBuildCheck() throws Exception {
+    String preview = jobJson(UUID.randomUUID().toString(), "PREVIEW", "SUCCEEDED");
+    server.enqueue(
+        new MockResponse()
+            .setResponseCode(200)
+            .setHeader("Content-Type", "application/json")
+            .setBody(
+                "["
+                    + preview.substring(0, preview.length() - 1)
+                    + ",\"buildCheck\":{\"standing\":\"ALREADY_APPLIED\","
+                    + "\"appliedChangeNumber\":13220821,\"appliedVersion\":\"4.10.0-LIVE.13220821\","
+                    + "\"appliedAt\":\"2026-12-17T18:04:00Z\"}}]"));
+
+    List<P4kImportJobDto> jobs = controller.listJobs();
+
+    assertEquals(
+        new P4kImportJobDto.BuildCheck(
+            "ALREADY_APPLIED", 13_220_821L, "4.10.0-LIVE.13220821", "2026-12-17T18:04:00Z"),
+        jobs.getFirst().buildCheck());
+  }
+
+  @Test
   void getJob_returnsParsedJob() throws Exception {
     UUID id = UUID.randomUUID();
     server.enqueue(
@@ -177,7 +199,7 @@ class AdminP4kImportPageControllerTest {
   }
 
   @Test
-  void applyJob_proxiesTheCreateItemsAndShipsFlagAndReturnsAcceptedJob() throws Exception {
+  void applyJob_proxiesTheThreeChoicesAndReturnsAcceptedJob() throws Exception {
     UUID id = UUID.randomUUID();
     server.enqueue(
         new MockResponse()
@@ -185,7 +207,7 @@ class AdminP4kImportPageControllerTest {
             .setHeader("Content-Type", "application/json")
             .setBody(jobJson(UUID.randomUUID().toString(), "APPLY", "PENDING")));
 
-    ResponseEntity<P4kImportJobDto> response = controller.applyJob(id, true, true);
+    ResponseEntity<P4kImportJobDto> response = controller.applyJob(id, true, false, true);
 
     assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
     assertNotNull(response.getBody());
@@ -197,7 +219,7 @@ class AdminP4kImportPageControllerTest {
     assertEquals(
         "/api/v1/catalog/admin/import/p4k/jobs/"
             + id
-            + "/apply?createItemsAndShips=true&overrideMassGuard=true",
+            + "/apply?createItemsAndShips=true&overrideMassGuard=false&overrideAppliedBuild=true",
         req.getPath());
 
     verify(backendApiClient)
@@ -234,7 +256,7 @@ class AdminP4kImportPageControllerTest {
     ResponseStatusException ex =
         assertThrows(
             ResponseStatusException.class,
-            () -> controller.applyJob(UUID.randomUUID(), false, false));
+            () -> controller.applyJob(UUID.randomUUID(), false, false, false));
 
     assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());
   }

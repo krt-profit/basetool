@@ -51,6 +51,7 @@ class P4kReconcilers {
   private final P4kSourcelessMaterials sourcelessMaterials;
   private final P4kBlueprintCategoryReconciler blueprintCategoryReconciler;
   private final P4kBlueprintReconciler blueprintReconciler;
+  private final P4kBlueprintPoolReconciler blueprintPoolReconciler;
   private final P4kPaintReconciler paintReconciler;
   private final P4kLoadoutReconciler loadoutReconciler;
   private final P4kStarmapReconciler starmapReconciler;
@@ -64,11 +65,12 @@ class P4kReconcilers {
    * Reconciles every kind of a catalogue: the base kinds with the items' default mounts
    * (REQ-P4K-084), fuel tank capacities (REQ-P4K-100), mining lasers (REQ-P4K-105) and tags
    * (REQ-P4K-102), the ships with the fuel capacity their default loadouts sum to (REQ-P4K-031),
-   * the resource groups and the blueprint categories, then the paints and the ship loadouts
-   * (REQ-P4K-040, REQ-P4K-041), the starmap tree and its UEX links when the catalogue lists starmap
-   * objects (REQ-P4K-034, REQ-P4K-035), then the storage places against the registrations when it
-   * states them completely (REQ-P4K-088), the shops with their item lists and terminal links when
-   * it lists shops (REQ-P4K-042…044), and the reputation records (REQ-P4K-089, REQ-P4K-090).
+   * the resource groups, the blueprint categories, the blueprints and their pools (REQ-P4K-106),
+   * then the paints and the ship loadouts (REQ-P4K-040, REQ-P4K-041), the starmap tree and its UEX
+   * links when the catalogue lists starmap objects (REQ-P4K-034, REQ-P4K-035), then the storage
+   * places against the registrations when it states them completely (REQ-P4K-088), the shops with
+   * their item lists and terminal links when it lists shops (REQ-P4K-042…044), and the reputation
+   * records (REQ-P4K-089, REQ-P4K-090).
    *
    * @param catalogue the catalogue
    * @param loadouts streams the catalogue's loadouts, which it does not hold in memory
@@ -95,6 +97,7 @@ class P4kReconcilers {
         commodityReconciler.reconcile(catalogue, types, context);
     blueprintCategoryReconciler.reconcile(catalogue.blueprintCategories(), context);
     final int ingredientsResolved = blueprintReconciler.reconcile(catalogue, types, context);
+    blueprintPoolReconciler.reconcile(catalogue.blueprintPools(), context);
     paintReconciler.reconcile(
         catalogue.paints(), catalogue.head().isComplete(P4kCatalogue.PAINTS), context);
     loadoutReconciler.reconcile(loadouts, catalogue, context);

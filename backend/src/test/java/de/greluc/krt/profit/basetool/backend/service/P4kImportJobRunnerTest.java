@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueLiveSyn
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptShipGrants;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoanerCatalogueSnapshot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MasterDataCacheEvictionService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kApplyChoices;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kApplyMetrics;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportJobRunner;
@@ -374,6 +375,7 @@ class P4kImportJobRunnerTest {
         zero,
         zero,
         zero,
+        zero,
         0,
         UUID.randomUUID(),
         List.of(),
@@ -421,7 +423,7 @@ class P4kImportJobRunnerTest {
     when(jobService.loadPayload(id)).thenReturn(bytes);
     UUID admin = stubAdmin(id, true);
     P4kImportService.P4kApplyRequest request =
-        new P4kImportService.P4kApplyRequest(id, admin, true, false);
+        new P4kImportService.P4kApplyRequest(id, admin, new P4kApplyChoices(true, false, false));
     when(importService.applyImport(bytes, request)).thenReturn(someResult());
 
     runner.run(id, P4kImportJobKind.APPLY, ADMIN);
@@ -442,7 +444,9 @@ class P4kImportJobRunnerTest {
     when(jobService.loadPayload(id)).thenReturn(bytes);
     UUID admin = stubAdmin(id, false);
     when(importService.applyImport(
-            bytes, new P4kImportService.P4kApplyRequest(id, admin, false, false)))
+            bytes,
+            new P4kImportService.P4kApplyRequest(
+                id, admin, new P4kApplyChoices(false, false, false))))
         .thenReturn(someResult());
     doThrow(new IllegalStateException("database gone"))
         .when(jobService)
@@ -476,7 +480,9 @@ class P4kImportJobRunnerTest {
     UUID admin = stubAdmin(id, false);
     AtomicReference<Authentication> actingAs = new AtomicReference<>();
     when(importService.applyImport(
-            bytes, new P4kImportService.P4kApplyRequest(id, admin, false, false)))
+            bytes,
+            new P4kImportService.P4kApplyRequest(
+                id, admin, new P4kApplyChoices(false, false, false))))
         .thenAnswer(_ -> {
           actingAs.set(authHelperService.currentAuthentication().orElse(null));
           return someResult();
@@ -495,7 +501,9 @@ class P4kImportJobRunnerTest {
     when(jobService.loadPayload(id)).thenReturn(bytes);
     UUID admin = stubAdmin(id, false);
     when(importService.applyImport(
-            bytes, new P4kImportService.P4kApplyRequest(id, admin, false, false)))
+            bytes,
+            new P4kImportService.P4kApplyRequest(
+                id, admin, new P4kApplyChoices(false, false, false))))
         .thenThrow(new BadRequestException("empty catalog"));
 
     runner.run(id, P4kImportJobKind.APPLY, ADMIN);
@@ -540,7 +548,7 @@ class P4kImportJobRunnerTest {
     var result =
         new P4kImportResultDto(
             false, false, null, zero, enriched, zero, zero, zero, zero, zero, zero, zero, zero,
-            zero, zero, zero, zero, zero, zero, 0, job, List.of(), 5);
+            zero, zero, zero, zero, zero, zero, zero, 0, job, List.of(), 5);
     when(jobService.loadPayload(job)).thenReturn(bytes);
     stubAdmin(job, false);
     when(importService.applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class)))

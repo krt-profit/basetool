@@ -34,6 +34,10 @@ public enum CatalogueAuditEventType implements AuditEventType {
   CATALOGUE_P4K_LOANERS_SETTLED,
   /** A P4K sweep of one kind ran on the admin's mass-guard override (REQ-P4K-012). */
   CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN,
+  /**
+   * A P4K APPLY re-applied the newest applied run's Build on the admin's override (REQ-P4K-107).
+   */
+  CATALOGUE_P4K_BUILD_REAPPLIED,
   /** An admin resolved a P4K review case by keeping the row (REQ-P4K-016). */
   CATALOGUE_P4K_REVIEW_KEPT,
   /** An admin resolved a P4K review case by hiding the row (REQ-P4K-016). */

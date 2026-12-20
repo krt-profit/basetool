@@ -140,7 +140,10 @@ class AdminP4kImportPageControllerMvcTest {
             "id=\"krt-p4k-review-detail\"",
             "id=\"krt-p4k-mark-anyway\"",
             "/js/catalogue/p4k-report.js",
-            "Markierung trotzdem anwenden");
+            "Markierung trotzdem anwenden",
+            "id=\"krt-p4k-reapply\"",
+            "'buildCheck.ALREADY_APPLIED': \"Bereits angewendet\"",
+            "colBuild:         \"Build\"");
   }
 
   @Test
@@ -179,7 +182,7 @@ class AdminP4kImportPageControllerMvcTest {
             "id=\"krt-p4k-due\"",
             "id=\"krt-p4k-upload-btn\"",
             "id=\"krt-p4k-jobs\"",
-            "id=\"krt-p4k-apply-panel\"",
+            "id=\"krt-p4k-apply-modal\"",
             "id=\"krt-p4k-results\"");
   }
 
@@ -256,7 +259,9 @@ class AdminP4kImportPageControllerMvcTest {
             "rowReputationPerkLists: \"Rufbelohnungslisten\"",
             "rowGameFactions: \"Fraktionen (Verhalten)\"",
             "'kind.REPUTATION_PERK_LIST': \"Rufbelohnungsliste\"",
-            "'kind.GAME_FACTION': \"Fraktion (Verhalten)\"");
+            "'kind.GAME_FACTION': \"Fraktion (Verhalten)\"",
+            "rowBlueprintPools: \"Blueprint-Pools\"",
+            "'kind.BLUEPRINT_POOL': \"Blueprint-Pool\"");
   }
 
   @Test

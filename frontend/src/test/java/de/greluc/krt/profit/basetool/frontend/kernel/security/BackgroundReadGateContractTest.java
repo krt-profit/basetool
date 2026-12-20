@@ -87,12 +87,22 @@ class BackgroundReadGateContractTest {
   private static final Pattern TRANSPORT_GET_BODY =
       Pattern.compile("async function get\\(url, opts\\) \\{(.*?)\\n}\\n", Pattern.DOTALL);
 
-  /** The shared read call in {@code p4k-import.js}. */
-  private static final Pattern P4K_SHARED_READ =
-      Pattern.compile("(?<![.\\w])krtFetch\\s*\\.get\\(jobsUrl\\(\\)");
+  /**
+   * The read helper in {@code p4k-import.js}: the shared read path, its answer handed to the
+   * gate-aware reader.
+   */
+  private static final Pattern P4K_READ_HELPER =
+      Pattern.compile(
+          "function readJobs\\(url\\) \\{\\s*return krtFetch\\s*\\.get\\(url, [^)]*\\)\\s*"
+              + "\\.then\\(readJson\\);");
 
-  /** The gate-aware reader hand-off in {@code p4k-import.js}. */
-  private static final Pattern P4K_READER_HANDOFF = Pattern.compile("\\.then\\(readJson\\)");
+  /** A shared read call anywhere in {@code p4k-import.js}. */
+  private static final Pattern P4K_SHARED_READ =
+      Pattern.compile("(?<![.\\w])krtFetch\\s*\\.get\\(");
+
+  /** A call of the read helper in {@code p4k-import.js}, its declaration excluded. */
+  private static final Pattern P4K_READ_CALL =
+      Pattern.compile("(?<!function )(?<![.\\w])readJobs\\(");
 
   /** The module's read helper in {@code notifications.js}, delegating to the shared read path. */
   private static final Pattern NOTIFICATIONS_SHARED_READ =
@@ -222,15 +232,21 @@ class BackgroundReadGateContractTest {
   }
 
   /**
-   * The P4K job poll reads through the shared read path and hands every answer to its reader.
+   * The P4K job poll and the apply dialog's job read go through the module's read helper, which
+   * reads through the shared read path and hands every answer to its reader.
    *
    * @throws IOException if the module cannot be read from the classpath
    */
   @Test
   void theP4kJobsRead_goesThroughTheSharedReadPath() throws IOException {
     String module = readResource(P4K_MODULE);
-    assertThat(count(P4K_SHARED_READ, module)).isEqualTo(1);
-    assertThat(count(P4K_READER_HANDOFF, module)).isEqualTo(1);
+    assertThat(P4K_READ_HELPER.matcher(module).find())
+        .as("readJobs must delegate to krtFetch.get and hand the answer to readJson")
+        .isTrue();
+    assertThat(count(P4K_SHARED_READ, module)).as("krtFetch.get only inside readJobs").isEqualTo(1);
+    assertThat(count(P4K_READ_CALL, module))
+        .as("the list poll and the apply dialog's job read")
+        .isEqualTo(2);
     assertThat(P4K_GATE_BRANCH.matcher(module).find())
         .as("a gated answer must reach gateTookOver(), which disarms the poll")
         .isTrue();

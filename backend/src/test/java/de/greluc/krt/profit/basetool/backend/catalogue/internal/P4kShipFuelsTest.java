@@ -278,6 +278,7 @@ class P4kShipFuelsTest {
         List.of(),
         List.of(),
         List.of(),
+        List.of(),
         P4kCraftingReferences.of(List.of(), List.of(), null),
         P4kReputationCatalogue.EMPTY,
         P4kGameTexts.EMPTY);

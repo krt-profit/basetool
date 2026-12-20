@@ -69,7 +69,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <ul>
  *   <li>{@link #previewImport(byte[])} computes everything and writes nothing.
  *   <li>{@link #applyImport(byte[], P4kApplyRequest)} writes it in one transaction, refusing an
- *       older Build than the last applied run.
+ *       older Build than the last applied run and, without the admin's override, its own Build.
  * </ul>
  */
 @Service
@@ -92,7 +92,7 @@ public class P4kImportService {
   private final P4kImportRunRepository runRepository;
   private final P4kImportRecorder recorder;
   private final P4kReviewCaseRepository reviewCaseRepository;
-  private final P4kRejections rejections;
+  private final P4kBuildOrder buildOrder;
   private final SyncReportService syncReportService;
   private final AuditRecorder auditRecorder;
   private final P4kCatalogueRevision revision;
@@ -103,15 +103,10 @@ public class P4kImportService {
    *
    * @param jobId the APPLY job
    * @param createdBy the administrator who uploaded the catalogue
-   * @param createItemsAndShips whether unmatched playable items and ships are created
-   * @param overrideMassGuard whether a kind is swept even when the sweep would stamp more of it
-   *     than the mass guard allows (REQ-P4K-012)
+   * @param choices the boxes the administrator ticked
    */
   public record P4kApplyRequest(
-      @NotNull UUID jobId,
-      @NotNull UUID createdBy,
-      boolean createItemsAndShips,
-      boolean overrideMassGuard) {}
+      @NotNull UUID jobId, @NotNull UUID createdBy, @NotNull P4kApplyChoices choices) {}
 
   /**
    * What a preview computed: its result and the change report an APPLY would write.
@@ -135,7 +130,7 @@ public class P4kImportService {
   public P4kPreview previewImport(byte @NotNull [] payload) {
     P4kCatalogue raw = read(payload);
     P4kBuild build = requireBuild(raw.head());
-    refuseOlderBuild(build);
+    buildOrder.refuseOlder(build);
     P4kCorrectionOverlay.Result corrections = correctionOverlay.overlay(raw);
     P4kCatalogue catalogue = corrections.catalogue();
     P4kImportContext context =
@@ -150,21 +145,22 @@ public class P4kImportService {
   }
 
   /**
-   * Applies an import in one transaction: refuses an older Build, brings the scmdb corrections in
-   * line with the list in force (REQ-P4K-098) and applies the live corrections (REQ-P4K-092),
-   * records the run, reconciles every kind, stamps the matched rows with the run, sweeps the
-   * complete kinds, moves the personal blueprints onto the produced-item GUIDs (REQ-P4K-029) and
-   * stores the change report. A GUID that arrives on or leaves a ship type the loaner matrix marks
-   * moves its concept mark: the APPLY notes every such type as pending and takes no loaner-grants
-   * lock for it, and {@link P4kLoanerSettlement} settles them and the members' loaners after the
-   * commit (REQ-HANGAR-036). An APPLY that wrote an item tells the open admin items pages after the
-   * commit (REQ-P4K-048).
+   * Applies an import in one transaction: refuses an older Build and, without the admin's override,
+   * the newest applied run's Build (REQ-P4K-107), brings the scmdb corrections in line with the
+   * list in force (REQ-P4K-098) and applies the live corrections (REQ-P4K-092), records the run,
+   * reconciles every kind, stamps the matched rows with the run, sweeps the complete kinds, moves
+   * the personal blueprints onto the produced-item GUIDs (REQ-P4K-029) and stores the change
+   * report. A GUID that arrives on or leaves a ship type the loaner matrix marks moves its concept
+   * mark: the APPLY notes every such type as pending and takes no loaner-grants lock for it, and
+   * {@link P4kLoanerSettlement} settles them and the members' loaners after the commit
+   * (REQ-HANGAR-036). An APPLY that wrote an item tells the open admin items pages after the commit
+   * (REQ-P4K-048).
    *
    * @param payload the stored upload
    * @param request the job, the uploader and the admin's choices
    * @return the result with the run id
-   * @throws BadRequestException when the payload is unreadable or its Build is older than that of
-   *     the last applied run
+   * @throws BadRequestException when the payload is unreadable, its Build is older than that of the
+   *     last applied run, or it is that run's Build and the admin did not override
    */
   @Transactional
   @NotNull
@@ -172,7 +168,8 @@ public class P4kImportService {
       byte @NotNull [] payload, @NotNull P4kApplyRequest request) {
     P4kCatalogue raw = read(payload);
     P4kBuild build = requireBuild(raw.head());
-    long changeNumber = refuseOlderBuild(build);
+    P4kBuildOrder.Admission admission =
+        buildOrder.admit(build, request.choices().overrideAppliedBuild());
     List<P4kCorrectionOverlay.ReportRow> scmdbFindings = scmdbCorrections.follow(raw);
     P4kCorrectionOverlay.Result corrections =
         correctionOverlay.overlay(raw).withFindings(scmdbFindings);
@@ -181,7 +178,7 @@ public class P4kImportService {
     Instant now = Instant.now();
     P4kImportRun run =
         runRepository.save(
-            newRun(catalogue.head(), build, changeNumber, request, now)
+            newRun(catalogue.head(), build, admission.changeNumber(), request, now)
                 .stampPledges(catalogue.shipStorePledges().snapshot()));
     run.setItemClassNullShare(P4kItemClassShare.of(catalogue.items()));
     P4kImportContext context =
@@ -189,17 +186,20 @@ public class P4kImportService {
             catalogue,
             now,
             run.getId(),
-            request.createItemsAndShips(),
+            request.choices().createItemsAndShips(),
             reviewCaseRepository.findAdminClosedKeys());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
     final List<P4kKind> overridden =
-        sweepAndFollow(catalogue, context, reconciled, request.overrideMassGuard());
+        sweepAndFollow(catalogue, context, reconciled, request.choices().overrideMassGuard());
     run.setKinds(kinds(catalogue.head(), context.getReport()));
     final int unmatchedRowsDropped =
         recorder.record(run.getId(), context.getReport(), run.completeKinds());
     correctionSettlement.settle(corrections, run.getId(), context.getNow());
     P4kImportResultDto result = result(catalogue, build, context, reconciled.ingredientsResolved());
+    if (admission.reapplied()) {
+      auditReapplied(run);
+    }
     overridden.forEach(kind -> auditOverride(run, context.getReport().sweepResult(kind)));
     syncReportService.logP4kRunSummary(run.getId(), summary(result, context.getReport()));
     int pendingMarks = conceptMarks.notePending(guids, run.getId(), now);
@@ -347,28 +347,6 @@ public class P4kImportService {
   }
 
   /**
-   * Refuses a Build whose change number is lower than that of the last applied run (REQ-P4K-004).
-   *
-   * @param build the catalogue's Build, past the gate's head rules
-   * @return the Build's change number
-   * @throws BadRequestException when the Build is older; the refusal is logged and counted
-   */
-  private long refuseOlderBuild(@NotNull P4kBuild build) {
-    long changeNumber = Objects.requireNonNull(P4kChangeNumber.parse(build.changeNumber()));
-    Long highest = runRepository.findHighestChangeNumber().orElse(null);
-    if (highest != null && changeNumber < highest) {
-      rejections.record(P4kRejectionReason.OLDER_BUILD);
-      throw new BadRequestException(
-          "The catalogue's Build (change "
-              + changeNumber
-              + ") is older than the last applied one (change "
-              + highest
-              + ").");
-    }
-    return changeNumber;
-  }
-
-  /**
    * Builds the run of an APPLY, without its kinds.
    *
    * @param head the catalogue head
@@ -485,10 +463,26 @@ public class P4kImportService {
         report.counts(
             P4kKind.REPUTATION_PERK_LIST, completeness(head, P4kKind.REPUTATION_PERK_LIST)),
         report.counts(P4kKind.GAME_FACTION, completeness(head, P4kKind.GAME_FACTION)),
+        report.counts(P4kKind.BLUEPRINT_POOL, completeness(head, P4kKind.BLUEPRINT_POOL)),
         ingredientsResolved,
         context.getRunId(),
         Arrays.stream(P4kKind.values()).map(report::sweepResult).toList(),
         P4kSweeper.MASS_GUARD_PERCENT);
+  }
+
+  /**
+   * Records the audit event of an APPLY that re-applied the newest applied run's Build on the
+   * admin's override (REQ-P4K-107).
+   *
+   * @param run the run
+   */
+  private void auditReapplied(@NotNull P4kImportRun run) {
+    auditRecorder.record(
+        CatalogueAuditEventType.CATALOGUE_P4K_BUILD_REAPPLIED,
+        run.getId(),
+        run.getBuildVersion(),
+        null,
+        AuditDetails.of("branch", run.getBuildBranch()).with("change", run.getChangeNumber()));
   }
 
   /**
@@ -550,7 +544,8 @@ public class P4kImportService {
                 "factionReputations" + counts(Objects.requireNonNull(result.factionReputations())),
                 "reputationPerkLists"
                     + counts(Objects.requireNonNull(result.reputationPerkLists())),
-                "gameFactions" + counts(Objects.requireNonNull(result.gameFactions())))
+                "gameFactions" + counts(Objects.requireNonNull(result.gameFactions())),
+                "blueprintPools" + counts(Objects.requireNonNull(result.blueprintPools())))
             .collect(Collectors.joining(" ", "P4K catalogue import — ", ""))
         + "; ingredientsResolved="
         + result.ingredientsResolved()
@@ -596,6 +591,7 @@ public class P4kImportService {
         .with("factionReputations", counts(Objects.requireNonNull(result.factionReputations())))
         .with("reputationPerkLists", counts(Objects.requireNonNull(result.reputationPerkLists())))
         .with("gameFactions", counts(Objects.requireNonNull(result.gameFactions())))
+        .with("blueprintPools", counts(Objects.requireNonNull(result.blueprintPools())))
         .with("ingredientsResolved", result.ingredientsResolved());
   }
 

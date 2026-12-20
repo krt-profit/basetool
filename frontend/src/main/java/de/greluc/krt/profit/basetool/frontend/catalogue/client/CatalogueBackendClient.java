@@ -34,6 +34,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialPriceDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialPriceOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialSellingTerminalDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.OutpostDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kApplyChoices;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kImportJobDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.PoiDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ProfitCalculationDto;
@@ -675,13 +676,11 @@ public class CatalogueBackendClient {
    * Enqueues the apply job of a finished P4K preview.
    *
    * @param id the preview job
-   * @param createItemsAndShips whether the run creates playable items and ships that match no row
-   * @param overrideMassGuard whether a kind is swept even above the mass guard (REQ-P4K-012)
+   * @param choices the boxes the admin ticked in the apply dialog
    * @return the enqueued apply job, or {@code null} when the backend sent no body
    */
   @Nullable
-  public P4kImportJobDto applyP4kImportJob(
-      @NotNull UUID id, boolean createItemsAndShips, boolean overrideMassGuard) {
+  public P4kImportJobDto applyP4kImportJob(@NotNull UUID id, @NotNull P4kApplyChoices choices) {
     return backendApiClient.execute(
         HttpMethod.POST,
         JOBS_URI + "/{id}/apply",
@@ -691,8 +690,9 @@ public class CatalogueBackendClient {
                 .uri(uriBuilder ->
                     uriBuilder
                         .path(JOBS_URI + "/{id}/apply")
-                        .queryParam("createItemsAndShips", createItemsAndShips)
-                        .queryParam("overrideMassGuard", overrideMassGuard)
+                        .queryParam("createItemsAndShips", choices.createItemsAndShips())
+                        .queryParam("overrideMassGuard", choices.overrideMassGuard())
+                        .queryParam("overrideAppliedBuild", choices.overrideAppliedBuild())
                         .build(id)),
         spec -> spec.bodyToMono(P4kImportJobDto.class));
   }

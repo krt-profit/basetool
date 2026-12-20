@@ -60,7 +60,7 @@ public class CatalogueExportSections implements PersonalDataExportSection {
                     + " the result are not included, as they can name somebody.",
                 """
                 SELECT kind, status, file_size_bytes, create_items_and_ships, override_mass_guard,
-                       started_at, finished_at, created_at
+                       override_applied_build, started_at, finished_at, created_at
                 FROM p4k_import_job WHERE created_by = :userId ORDER BY created_at
                 """)
             .processedAs(Activity.OPERATIONS, Retention.CATALOGUE_IMPORT_JOB, Source.MEMBER),
