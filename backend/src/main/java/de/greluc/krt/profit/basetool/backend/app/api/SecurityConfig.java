@@ -381,6 +381,7 @@ public class SecurityConfig {
                 .requestMatchers(
                     "/api/v1/catalog/admin/import/p4k/**",
                     "/api/v1/catalog/admin/shops/**",
+                    "/api/v1/catalog/admin/factions/**",
                     "/api/v1/catalog/admin/starmap/**",
                     "/api/v1/catalog/admin/game-items/**")
                 .hasAnyAuthority(Roles.authority(Roles.ADMIN), Permissions.CATALOGUE_CORRECT)

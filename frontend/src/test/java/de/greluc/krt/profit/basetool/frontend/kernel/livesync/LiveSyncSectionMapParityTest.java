@@ -501,6 +501,7 @@ class LiveSyncSectionMapParityTest {
         List.of(
             "catalogue/starmap.js",
             "catalogue/shops.js",
+            "catalogue/factions.js",
             "catalogue/admin-items.js",
             "catalogue/p4k-report.js",
             "catalogue/p4k-corrections.js",

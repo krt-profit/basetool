@@ -72,6 +72,7 @@ class CatalogueCuratorAccessTest {
         "/api/v1/catalog/admin/import/p4k/resource-groups",
         "/api/v1/catalog/admin/import/p4k/materials",
         "/api/v1/catalog/admin/shops",
+        "/api/v1/catalog/admin/factions",
         "/api/v1/catalog/admin/starmap/objects",
         "/api/v1/catalog/admin/starmap/storage-proposals",
         "/api/v1/catalog/admin/game-items");
