@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
@@ -146,6 +147,7 @@ final class P4kReducedItemStats {
   private final Map<String, Modifier> modifiers = new HashMap<>();
   private final Map<String, Double> health = new HashMap<>();
   private final P4kReducedWeaponModes weaponModes = new P4kReducedWeaponModes();
+  private final P4kReducedItemFacts itemFacts = new P4kReducedItemFacts();
 
   /**
    * The strictest origin of the rows an item owns in each stat source, by the item's GUID
@@ -283,6 +285,7 @@ final class P4kReducedItemStats {
       String guid = P4kReducedCells.text(P4kReducedCells.value(row.get("source")).get("guid"));
       if (guid != null) {
         resistances.computeIfAbsent(guid, _ -> resistance(row));
+        itemFacts.acceptMacro(guid, row);
         resistanceOrigins.merge(guid, P4kReducedCells.strictest(row), P4kValueOrigin::and);
       }
       return;
@@ -305,10 +308,15 @@ final class P4kReducedItemStats {
         weapons.computeIfAbsent(owner, _ -> P4kReducedWeaponActions.read(row));
         weaponModes.acceptActions(owner, row);
       }
-      case SHIELD ->
-          shields.computeIfAbsent(
-              owner, _ -> new P4kItemStats.Shield(P4kReducedCells.number(row.get("maxHealth"))));
-      case QUANTUM_DRIVE -> quantumDrives.computeIfAbsent(owner, _ -> quantumDrive(row));
+      case SHIELD -> {
+        shields.computeIfAbsent(
+            owner, _ -> new P4kItemStats.Shield(P4kReducedCells.number(row.get("maxHealth"))));
+        itemFacts.acceptShield(owner, row);
+      }
+      case QUANTUM_DRIVE -> {
+        quantumDrives.computeIfAbsent(owner, _ -> quantumDrive(row));
+        itemFacts.acceptQuantumDrive(owner, row);
+      }
       case RESOURCE_FLOWS ->
           flows.computeIfAbsent(
               owner, _ -> new Flows(firstFlow(row, "Power"), firstFlow(row, "Coolant")));
@@ -443,6 +451,30 @@ final class P4kReducedItemStats {
             gaps.isEmpty() ? null : Set.copyOf(gaps),
             Map.copyOf(origins));
     return isEmpty(stats) ? null : stats;
+  }
+
+  /**
+   * Builds the item facts of one item (REQ-P4K-111); they add no stat block. Each fact keeps the
+   * origin of the rows it is read from: a suit armour's that of its row and the linked macro's.
+   *
+   * @param guid the item's GUID
+   * @return the facts, or {@code null} when the item has none
+   */
+  @Nullable
+  P4kItemFacts facts(@NotNull String guid) {
+    Map<P4kStatSource, P4kValueOrigin> origins = ownerOrigins.getOrDefault(guid, Map.of());
+    Armor armorRow = armors.get(guid);
+    String macroGuid = armorRow == null ? null : armorRow.macroGuid();
+    P4kValueOrigin macroOrigin =
+        macroGuid == null
+            ? P4kValueOrigin.ENCRYPTED
+            : resistanceOrigins.getOrDefault(macroGuid, P4kValueOrigin.ENCRYPTED);
+    return itemFacts.build(
+        guid,
+        macroGuid,
+        origins.getOrDefault(P4kStatSource.SHIELD, P4kValueOrigin.ENCRYPTED),
+        origins.getOrDefault(P4kStatSource.QUANTUM_DRIVE, P4kValueOrigin.ENCRYPTED),
+        origins.getOrDefault(P4kStatSource.SUIT_ARMOR, P4kValueOrigin.ENCRYPTED).and(macroOrigin));
   }
 
   /**

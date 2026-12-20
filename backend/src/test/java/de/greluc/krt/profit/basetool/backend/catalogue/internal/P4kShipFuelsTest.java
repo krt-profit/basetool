@@ -326,6 +326,7 @@ class P4kShipFuelsTest {
         null,
         capacity,
         null,
+        null,
         null);
   }
 

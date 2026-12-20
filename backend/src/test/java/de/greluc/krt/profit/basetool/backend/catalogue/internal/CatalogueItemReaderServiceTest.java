@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemMountFac
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemStatValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueLoadoutPortFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
@@ -155,6 +156,43 @@ class CatalogueItemReaderServiceTest {
   }
 
   @Test
+  void itemFactsJoinTheStats_orderedByProperty_withTheP4kAsSourceAndTheirOwnOrigin() {
+    GameItem row = item();
+    stub(row);
+    when(items.findAllStats())
+        .thenReturn(
+            List.of(
+                new StoredItemStat(
+                    row.getId(),
+                    BlueprintStatProperty.SHIELD_MAX_HEALTH,
+                    3000.0,
+                    GameItemStatSource.P4K,
+                    P4kValueOrigin.UNENCRYPTED)));
+    when(items.findAllFacts())
+        .thenReturn(
+            List.of(
+                new StoredItemFact(
+                    row.getId(), GameItemFact.SHIELD_MAX_REGEN, 50.0, P4kValueOrigin.ENCRYPTED),
+                new StoredItemFact(
+                    row.getId(), GameItemFact.SHIELD_DECAY_RATIO, 0.0, P4kValueOrigin.UNENCRYPTED),
+                new StoredItemFact(
+                    UUID.randomUUID(),
+                    GameItemFact.SHIELD_MAX_REGEN,
+                    1.0,
+                    P4kValueOrigin.UNENCRYPTED)));
+
+    CatalogueItemFacts facts = service.allItems().getFirst();
+
+    assertThat(facts.stats())
+        .containsExactly(
+            new CatalogueItemStatValue(
+                "SHIELD_DECAY_RATIO", 0.0, "P4K", P4kValueOrigin.UNENCRYPTED),
+            new CatalogueItemStatValue(
+                "SHIELD_MAX_HEALTH", 3000.0, "P4K", P4kValueOrigin.UNENCRYPTED),
+            new CatalogueItemStatValue("SHIELD_MAX_REGEN", 50.0, "P4K", P4kValueOrigin.ENCRYPTED));
+  }
+
+  @Test
   void loadoutPortsArePathedFromTheRootAndOrderedByPath() {
     GameItem row = item();
     stub(row);
@@ -230,6 +268,7 @@ class CatalogueItemReaderServiceTest {
 
     verify(items).findAllWithManufacturer();
     verify(items).findAllStats();
+    verify(items).findAllFacts();
     verify(ports).findAll();
     verify(mounts).findAllMounts();
     verifyNoMoreInteractions(items, ports, mounts);

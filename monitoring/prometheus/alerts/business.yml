@@ -242,6 +242,15 @@ groups:
           summary: "No weapon carries its values per fire mode"
           description: "For two days game items carry P4K stat base values but no weapon has a row in game_item_weapon_mode, so the blueprint recipe view falls back to one damage and one fire rate per weapon (REQ-P4K-030, REQ-OBS-023, ADR-0449). The P4K import writes the rows from the reduced catalogue's projections.weaponCombatBases. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that the export's weaponCombatBases rows of model nominalBullet carry values and that P4kReducedWeaponModes reads them."
 
+      - alert: P4kItemFactsMissing
+        expr: max(basetool_catalogue_items_with_facts) == 0 and on() max(basetool_catalogue_items_with_stats{source="P4K"}) > 0
+        for: 48h
+        labels:
+          severity: warning
+        annotations:
+          summary: "No game item carries an item fact"
+          description: "For two days game items carry P4K stat base values but none has a row in game_item_fact, so the exchange catalogue's items carry no shield, quantum drive or suit armour values (REQ-P4K-111, REQ-OBS-023). The P4K import writes the facts from the reduced catalogue's configurations.shieldGenerators, configurations.quantumDrives and definitions.damageResistanceMacros. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that those rows still carry their fields and that P4kReducedItemFacts reads them."
+
       - alert: P4kWeaponFlightDistanceMissing
         expr: max(basetool_catalogue_weapon_projectile_modes{flight_distance="stated"}) == 0 and on() max(basetool_catalogue_weapon_projectile_modes{flight_distance="unstated"}) > 0
         for: 48h

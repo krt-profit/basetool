@@ -111,6 +111,29 @@ class ItemReconciliationIntegrationTest {
   }
 
   @Test
+  void theRetiredItemsFacts_moveWhereTheSurvivorLacksTheFact_andAreArchived() {
+    Pair pair = pair();
+    fact(pair.retired(), "SHIELD_MAX_REGEN", 50);
+    fact(pair.retired(), "SHIELD_DECAY_RATIO", 0.2);
+    fact(pair.canonical(), "SHIELD_MAX_REGEN", 70);
+
+    GameItem canonical = items.findById(pair.canonical()).orElseThrow();
+    reconciliation.mergeExisting(canonical, pair.retired(), UUID.randomUUID(), evidence());
+    entityManager.clear();
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT fact || '=' || fact_value FROM game_item_fact WHERE game_item_id IN (?, ?)",
+                String.class,
+                pair.canonical(),
+                pair.retired()))
+        .containsExactlyInAnyOrder("SHIELD_MAX_REGEN=70", "SHIELD_DECAY_RATIO=0.2");
+    JsonNode archive = archive(pair.retired());
+    assertThat(archive.path("retiredFacts")).hasSize(2);
+    assertThat(archive.path("survivingFacts")).hasSize(1);
+  }
+
+  @Test
   void aSurvivorWithFireModes_keepsItsOwn_andTheRetiredOnesAreArchivedOnly() {
     Pair pair = pair();
     mode(pair.retired(), 0, 385);
@@ -696,6 +719,7 @@ class ItemReconciliationIntegrationTest {
             "blueprint_ingredient.game_item_id",
             "game_item_price.game_item_id",
             "game_item_stat.game_item_id",
+            "game_item_fact.game_item_id",
             "game_item_default_mount.game_item_id",
             "game_item_fuel_capacity.game_item_id",
             "game_item_mining_laser.game_item_id",
@@ -825,6 +849,15 @@ class ItemReconciliationIntegrationTest {
         item,
         value,
         source);
+  }
+
+  private void fact(UUID item, String fact, double value) {
+    insert(
+        "INSERT INTO game_item_fact (id, game_item_id, fact, fact_value, p4k_value_origin)"
+            + " VALUES (?, ?, ?, ?, 'UNENCRYPTED')",
+        item,
+        fact,
+        value);
   }
 
   private UUID mode(UUID item, int position, double fireRate) {

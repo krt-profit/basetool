@@ -49,11 +49,11 @@ import org.springframework.stereotype.Component;
 /**
  * Writes the blueprint stat base values of every catalogue item the run matched or created from the
  * item's {@code stats} (REQ-P4K-030, ADR-0342), each with the origin of the datasets it is read
- * from (REQ-P4K-085), and a weapon's base values per fire mode and ammunition (ADR-0449); runs
- * after the items are reconciled and only on an APPLY. A GUID the catalogue repeats is written from
- * its first record. A stored P4K value the item no longer carries is removed only when the
- * catalogue's items are complete and the item's stats do not leave the property unstated; a weapon
- * whose ammunition the catalogue lacks keeps its stored fire modes.
+ * from (REQ-P4K-085), a weapon's base values per fire mode and ammunition (ADR-0449) and the item's
+ * facts (REQ-P4K-111); runs after the items are reconciled and only on an APPLY. A GUID the
+ * catalogue repeats is written from its first record. A stored P4K value the item no longer carries
+ * is removed only when the catalogue's items are complete and the item's stats or facts do not
+ * leave it unstated; a weapon whose ammunition the catalogue lacks keeps its stored fire modes.
  */
 @Component
 @RequiredArgsConstructor
@@ -74,6 +74,12 @@ public class P4kItemStatReconciler {
   /** Stores the fire modes. */
   private final GameItemWeaponModeWriter weaponModeWriter;
 
+  /** Reads the stored item facts of the run's items. */
+  private final GameItemFactValueRepository factRepository;
+
+  /** Stores the item facts. */
+  private final GameItemFactWriter factWriter;
+
   /**
    * Writes the values of every item the run matched or created.
    *
@@ -91,6 +97,8 @@ public class P4kItemStatReconciler {
         byItem(ids, statRepository::findByGameItemIdIn, stat -> stat.getGameItem().getId());
     Map<UUID, List<GameItemWeaponMode>> storedModes =
         byItem(ids, weaponModeRepository::findByGameItemIdIn, mode -> mode.getGameItem().getId());
+    Map<UUID, List<GameItemFactValue>> storedFacts =
+        byItem(ids, factRepository::findByGameItemIdIn, fact -> fact.getGameItem().getId());
     Set<UUID> written = new HashSet<>();
     for (P4kItemDto item : catalogue.items()) {
       UUID guid = P4kGuids.parse(item.guid());
@@ -107,6 +115,10 @@ public class P4kItemStatReconciler {
       }
       P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
       writeFireModes(row, stats, origin, storedOf(storedModes, row), removeMissing);
+      List<GameItemFactValue> currentFacts = storedOf(storedFacts, row);
+      if (item.facts() != null || !currentFacts.isEmpty()) {
+        factWriter.write(row, item.facts(), currentFacts, removeMissing);
+      }
     }
   }
 
