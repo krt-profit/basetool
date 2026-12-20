@@ -269,7 +269,9 @@ ADR-0404, ADR-0420). The shops
 terminal at or around its place (`ShopPlaces`) by name, tie-break or alias (`ShopTerminalNames`,
 `ShopTerminalTieBreaks`, `ShopTerminalAliases`), and `ShopAdminService` serves the admin's
 manual links; `ItemCatalogueDetailsService` shows an item's shops as "available at"
-(REQ-P4K-042…044). `P4kDefaultMountReconciler` stores an item's editable and fixed default mounts
+(REQ-P4K-042…044). After the faction reputations, `P4kFactionLinker` links each to a UEX faction
+by its name, else by the name of a game faction that rates it (`UexFactionMatches`), and
+`FactionLinkAdminService` serves the admin's manual links (REQ-P4K-110). `P4kDefaultMountReconciler` stores an item's editable and fixed default mounts
 per vehicle (`GameItemDefaultMount`), which the Lager's turret group reads (REQ-P4K-084,
 REQ-INV-029). `P4kFuelCapacityReconciler` stores each fuel tank's capacity
 (`GameItemFuelCapacity`, REQ-P4K-100), and `P4kShipFuels` sums a ship's hydrogen and quantum fuel

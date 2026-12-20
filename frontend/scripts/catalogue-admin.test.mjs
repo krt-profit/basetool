@@ -202,6 +202,7 @@ function load(entry, elements, read = () => new Promise(() => {}), extraStubs = 
             clearInterval() {},
             krtStarmapI18n: {},
             krtShopsI18n: {},
+            krtFactionsI18n: {},
             krtP4kImportI18n: {},
         },
         document: {
@@ -991,6 +992,58 @@ await test('a shop list that shrank below the asked page reloads its last page',
     shops.reads[0].resolve({ content: [], page: 3, totalPages: 3 });
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.ok(shops.reads[1].url.includes('page=2'), 'the last page is read');
+});
+
+/**
+ * Loads the factions page with the shared link-admin stand-ins and a transport the test settles.
+ */
+function factionsPage() {
+    const reads = [];
+    const page = load(
+        'catalogue/factions.js',
+        {},
+        (url) => {
+            const read = pending();
+            reads.push({ url, ...read });
+            return read.promise;
+        },
+        {
+            '/js/catalogue/catalogue-link-admin.js': `${STUBS['/js/kernel/krt-fetch.js']}\n${LINK_ADMIN_AS_IMPORTED}`,
+        },
+    );
+    return { fn: page.fn, reads, ui: page.ui };
+}
+
+await test('a faction link change echoes the UEX faction link the row shows', () => {
+    const factions = factionsPage();
+    const faction = { id: 'f-1', uexFactionId: 'u-1', manual: true };
+    factions.fn('changeLink')(faction, 'RELEASE', null, null);
+    const change = factions.ui.linkChanges[0];
+    assert.equal(change.url, '/admin/factions/f-1/uex-link');
+    assert.deepEqual(
+        { ...change.payload },
+        {
+            action: 'RELEASE',
+            uexFactionId: null,
+            expectedUexFactionId: 'u-1',
+            expectedManual: true,
+        },
+    );
+});
+
+await test('a faction link conflict closes the picker and reloads the list', () => {
+    const factions = factionsPage();
+    const picker = factions.ui.pickers[0];
+    assert.ok(picker, 'the page wires its UEX faction picker');
+    const faction = { id: 'f-1', uexFactionId: null, manual: false };
+    picker.open(faction);
+    factions.fn('changeLink')(faction, 'SET', 'u-2', null);
+    factions.ui.linkChanges[0].reload();
+    assert.equal(picker.dismissed, 1, 'the picker is dismissed');
+    assert.ok(
+        factions.reads.some((r) => r.url.startsWith('/admin/factions/entries')),
+        'and the list reloads',
+    );
 });
 
 /** A list whose click listener the test calls itself. */

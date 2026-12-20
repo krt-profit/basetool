@@ -40,6 +40,10 @@
 /admin/exchange-clients/{id}/undo POST headers=[X-Requested-With=XMLHttpRequest] -> AdminExchangeClientsRelayController#startUndo gate=class:hasRole('ADMIN') layout=no
 /admin/exchange-clients/{id}/undo/installations GET headers=[X-Requested-With=XMLHttpRequest] -> AdminExchangeClientsRelayController#undoInstallations gate=class:hasRole('ADMIN') layout=no
 /admin/exchange-clients/{id}/undo/preview POST headers=[X-Requested-With=XMLHttpRequest] -> AdminExchangeClientsRelayController#previewUndo gate=class:hasRole('ADMIN') layout=no
+/admin/factions GET -> AdminFactionsPageController#view gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/factions/entries GET -> AdminFactionsController#factions gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/factions/uex-factions GET -> AdminFactionsController#uexFactions gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/factions/{id}/uex-link POST -> AdminFactionsController#changeLink gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/items GET -> AdminItemsPageController#view gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /admin/items/list GET -> AdminItemsController#items gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/items/{id}/obtainability POST -> AdminItemsController#setObtainability gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no

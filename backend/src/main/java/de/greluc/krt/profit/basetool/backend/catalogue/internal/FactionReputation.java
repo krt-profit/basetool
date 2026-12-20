@@ -38,6 +38,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -171,6 +172,20 @@ public class FactionReputation extends AbstractEntity<UUID> implements P4kKeyedR
   @OrderColumn(name = "position")
   @Column(name = "perk_list_id", nullable = false)
   private @NotNull List<UUID> perkListIds = new ArrayList<>();
+
+  /** The linked UEX {@link Faction}, read only: {@link FactionReputationRepository} writes it. */
+  @Column(name = "uex_faction_id", insertable = false, updatable = false)
+  @Setter(AccessLevel.NONE)
+  @Nullable
+  private UUID uexFactionId;
+
+  /**
+   * Whether an admin set or cleared the UEX faction link, read only: {@link
+   * FactionReputationRepository} writes it.
+   */
+  @Column(name = "uex_faction_link_manual", insertable = false, updatable = false)
+  @Setter(AccessLevel.NONE)
+  private boolean uexFactionLinkManual;
 
   /** The last P4K match. */
   @Setter(onMethod_ = @__(@Override))

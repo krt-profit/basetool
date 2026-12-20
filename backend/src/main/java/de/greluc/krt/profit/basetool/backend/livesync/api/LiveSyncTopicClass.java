@@ -157,6 +157,7 @@ public enum LiveSyncTopicClass {
       Set.of(
           "starmap",
           "shops",
+          "factions",
           "items",
           "runs",
           "review",
