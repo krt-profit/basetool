@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprint;
 import de.greluc.krt.profit.basetool.backend.blueprint.api.PersonalBlueprintRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
+import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipRepository;
 import de.greluc.krt.profit.basetool.backend.scope.api.RequestScopeResolver;
 import de.greluc.krt.profit.basetool.backend.scope.api.ScopePredicate;
@@ -41,7 +42,6 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -92,7 +92,7 @@ public class PersonalBlueprintOverviewService {
       @NotNull Pageable pageable, @Nullable String search) {
     Set<UUID> ownerUserIds = inScopeOwnerUserIds();
     if (ownerUserIds.isEmpty()) {
-      return new PageImpl<>(List.of(), pageable, 0);
+      return ListPages.page(List.of(), pageable);
     }
     Map<String, ProductAggregate> byKey = new LinkedHashMap<>();
     for (BlueprintOwnerProduct bp :
@@ -122,7 +122,7 @@ public class PersonalBlueprintOverviewService {
                     entry.getKey(), entry.getValue().productName, entry.getValue().owners.size()))
             .sorted(entryComparator(pageable))
             .toList();
-    return paginate(all, pageable);
+    return ListPages.page(all, pageable);
   }
 
   /**
@@ -261,23 +261,6 @@ public class PersonalBlueprintOverviewService {
       byName = byName.reversed();
     }
     return byName.thenComparing(BlueprintOverviewEntryDto::productKey);
-  }
-
-  /**
-   * Cuts the requested page out of the fully-sorted entry list and wraps it as a {@link Page} so
-   * the controller can echo the standard {@code PageResponse} envelope.
-   *
-   * @param all the complete, sorted entry list
-   * @param pageable the page request
-   * @return the requested slice as a {@link Page}
-   */
-  @NotNull
-  private static Page<BlueprintOverviewEntryDto> paginate(
-      @NotNull List<BlueprintOverviewEntryDto> all, @NotNull Pageable pageable) {
-    int total = all.size();
-    int from = (int) Math.min((long) pageable.getPageNumber() * pageable.getPageSize(), total);
-    int to = (int) Math.min((long) from + pageable.getPageSize(), total);
-    return new PageImpl<>(List.copyOf(all.subList(from, to)), pageable, total);
   }
 
   /**
