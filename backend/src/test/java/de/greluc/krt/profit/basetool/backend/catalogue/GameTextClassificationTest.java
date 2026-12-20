@@ -136,7 +136,17 @@ class GameTextClassificationTest {
               List.of("ReputationPerk.description", "ReputationPerk.descriptionDe")),
           Map.entry(
               "declarations.blueprintRewardSources:title",
-              List.of("BlueprintPoolRewardSource.title", "BlueprintPoolRewardSource.titleDe")));
+              List.of("BlueprintPoolRewardSource.title", "BlueprintPoolRewardSource.titleDe")),
+          Map.entry("projections.contracts:title", List.of("GameContract.title")),
+          Map.entry("projections.contracts:missionType", List.of("GameContract.missionType")),
+          Map.entry("projections.contracts:contractor", List.of("GameContract.contractor")),
+          Map.entry(
+              "projections.contracts:pickupPlaces[].place", List.of("GameContractPlace.name")),
+          Map.entry(
+              "projections.contracts:offeredAt.locations[].place",
+              List.of("GameContractPlace.name")),
+          Map.entry(
+              "projections.missionTitles:description.key", List.of("GameContract.description")));
 
   /** The record fields holding a game text that the Basetool does not store. */
   private static final Set<String> NOT_IMPORTED =
@@ -149,12 +159,9 @@ class GameTextClassificationTest {
           "definitions.factionReputations:hostilityParams.markerParams.description.reference",
           "definitions.factionReputations:alliedParams.markerParams.description.reference",
           "definitions.factions:description.reference",
-          "projections.contracts:title",
-          "projections.contracts:missionType",
-          "projections.contracts:contractor",
           "projections.contracts:faction.displayName",
           "projections.contracts:giverFaction.faction.displayName",
-          "projections.contracts:pickupPlaces[].place");
+          "projections.missionTitles:title.key");
 
   private static final JsonMapper MAPPER = JsonMapper.builder().build();
 

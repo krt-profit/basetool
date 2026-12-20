@@ -19,24 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import java.util.Collection;
 import java.util.UUID;
-import org.jetbrains.annotations.NotNull;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Modifying;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 
 /** Reads and stores the tags of the items' attachments (REQ-P4K-102). */
-public interface GameItemTagsRepository extends JpaRepository<GameItemTags, UUID> {
-
-  /**
-   * Deletes the rows of some items in one statement.
-   *
-   * @param gameItemIds the items whose rows go; never empty
-   * @return the number of deleted rows
-   */
-  @Modifying(flushAutomatically = true)
-  @Query("DELETE FROM GameItemTags t WHERE t.gameItemId IN :gameItemIds")
-  int deleteByItems(@Param("gameItemIds") @NotNull Collection<UUID> gameItemIds);
-}
+public interface GameItemTagsRepository extends JpaRepository<GameItemTags, UUID> {}

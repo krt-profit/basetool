@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameplayPropertyDto;
@@ -76,6 +77,7 @@ final class ScmdbP4kRecords {
         List.of(),
         P4kCraftingReferences.of(properties, List.of(), null),
         P4kReputationCatalogue.EMPTY,
+        P4kContractCatalogue.EMPTY,
         P4kGameTexts.EMPTY);
   }
 

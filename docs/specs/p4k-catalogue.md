@@ -279,7 +279,8 @@ states:
   holds another loses its attestation. An item attests `class_name`, `name`, `name_de`,
   `manufacturer_id`, `wiki_type`, `wiki_sub_type`, `size_class`, `grade` (from the grade and the
   type), `item_class`, `mass`, `description_en`, `description_de` and `name_key`; a manufacturer
-  `abbreviation`, `name`, `name_de`, `description` and `description_de`.
+  `abbreviation`, `name`, `name_de`, `description` and `description_de`; a record borrowing
+  another brand's name (REQ-P4K-058) attests only `abbreviation` and withdraws the other four.
 - **A ship type** attests `class_name`, `name`, `name_de`, `manufacturer_id`, `crew_max`, `role`,
   `career`, `mass`, `health`, `size_class`, `vehicle_kind`, `item_port_tags`,
   `required_item_tags`, `cargo_container_scu`, the five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its manufacturer (REQ-P4K-059) takes
@@ -1435,7 +1436,10 @@ The catalogue lists some brands more than once, and some records carry another b
 - **Borrowed names.** A record sharing a brand's key under a different `code` borrows the brand's
   name and description (`FSKI`, `MXOX`, `PRAR`, `TRAS` named "Aegis Dynamics"; `GHEX` named
   "ArcCorp"). It never matches a row by that name, never leads the name, the German name or the
-  descriptions, and is never created; matched by its GUID it leads only its `code`. A row holding
+  descriptions, and is never created; matched by its GUID it leads only its `code`. On its matched
+  row, the run drops a `name_de`, `description` or `description_de` equal to the borrowed text,
+  reported as a `CHANGED` row by column, and keeps one a curator or another source wrote that
+  differs; an APPLY attests only the row's `abbreviation` (REQ-P4K-085). A row holding
   such a record that carries the brand's name moves to the brand while no row holds the brand
   (ArcCorp from `GHEX` to `ARCC`).
 - **Moves first.** As for items (REQ-P4K-055), the run matches the records a row moves to before the
@@ -1459,6 +1463,9 @@ The catalogue lists some brands more than once, and some records carry another b
   name, and reports the same manufacturer rows as the APPLY.
 - [x] A row holding a sibling moves to the free primary and takes its code.
 - [x] A record borrowing a brand's name keeps its own row's name and opens no name conflict.
+- [x] A borrower's row holding the lender's German name and descriptions loses them on the next
+  APPLY and keeps only its `abbreviation` attested; a description that differs from the lender's
+  stays.
 - [x] An APPLY closes a manufacturer case it no longer raises.
 
 **Enforced by:** `P4kManufacturerFamilyImportTest` · **Code:** `P4kManufacturerFamilies`,
@@ -4270,7 +4277,8 @@ capacity (`GET /api/v1/game-items/{id}/catalogue`, `fuelCapacityScu`).
 **Enforced by:** `P4kReducedFuelTanksTest`, `P4kFuelCapacityImportTest`,
 `P4kEnumCheckConstraintTest`, `ItemReconciliationIntegrationTest`,
 `InventoryPageControllerMvcTest` · **Code:** `P4kReducedFuelTanks`, `P4kFuelCapacityReconciler`,
-`GameItemFuelCapacity`, `CatalogueItemReassignmentRepository`, `ItemCatalogueDetailsService`, V509
+`P4kItemRowReconciler`, `GameItemFuelCapacity`, `CatalogueItemReassignmentRepository`,
+`ItemCatalogueDetailsService`, V509
 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md)
 Amendment 2
 
@@ -4370,9 +4378,9 @@ items mounted on it; REQ-P4K-103 judges them accordingly.
 **Enforced by:** `P4kReducedCatalogueReaderTest`, `P4kItemTagImportTest`, `P4kLoadoutImportTest`,
 `LoadoutTreeDigestTest`, `P4kEnumCheckConstraintTest`, `ItemReconciliationIntegrationTest`,
 `P4kReducedVehicleTagsTest`, `P4kVehicleTagImportTest` · **Code:** `P4kReducedItems`,
-`P4kReducedLoadouts`, `P4kReducedShips#vehicleTags`, `P4kItemTagReconciler`, `GameItemTags`,
-`LoadoutPortColumns`, `LoadoutTreeDigest`, `CatalogueItemReassignmentRepository#itemTags`,
-`P4kShipBaseData`, V511, V512 · **Issues:** #2822
+`P4kReducedLoadouts`, `P4kReducedShips#vehicleTags`, `P4kItemTagReconciler`,
+`P4kItemRowReconciler`, `GameItemTags`, `LoadoutPortColumns`, `LoadoutTreeDigest`,
+`CatalogueItemReassignmentRepository#itemTags`, `P4kShipBaseData`, V511, V512 · **Issues:** #2822
 
 ### REQ-P4K-103 — a fit rule judges which catalogue item a ship's loadout port takes
 
@@ -4558,8 +4566,8 @@ damage per second and damage ranges (REQ-P4K-030).
 **Enforced by:** `P4kReducedMiningLasersTest`, `P4kMiningLaserImportTest`,
 `P4kEnumCheckConstraintTest`, `ItemReconciliationIntegrationTest`, `BlueprintProductServiceTest`,
 `blueprint-weapon-modes.test.mjs` · **Code:** `P4kReducedMiningLasers`, `P4kMiningLaser`,
-`P4kMiningLaserReconciler`, `GameItemMiningLaser`, `CatalogueItemReassignmentRepository`,
-`BlueprintMiningLaserDto`, `BlueprintProductService`,
+`P4kMiningLaserReconciler`, `P4kItemRowReconciler`, `GameItemMiningLaser`,
+`CatalogueItemReassignmentRepository`, `BlueprintMiningLaserDto`, `BlueprintProductService`,
 `personal-inventory-blueprint-weapon-modes.js`, V516 · **ADR:**
 [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md)
 Amendment 5 · **Issues:** #2822
@@ -4602,12 +4610,68 @@ are listed with the selection `all`), keyed by the pool's GUID, and stores them 
 `P4kReducedBlueprintPools`, `P4kBlueprintPoolDto`, `P4kBlueprintPoolReconciler`, `BlueprintPool`,
 V523 · **Issues:** #3095
 
+### REQ-P4K-109 — contracts, sub contracts and contract scenarios are imported with their lists
+
+The reduced catalogue lists every contract and sub contract in `projections.contracts`, the
+description of each in `projections.missionTitles` and the contract scenarios in
+`contractScenarios`. The import reads them as the kinds `CONTRACT` (completeness key `contracts`,
+complete while both projections are listed with the selection `all`) and `CONTRACT_SCENARIO`
+(completeness key `contractScenarios`), and stores them in `game_contract` and
+`game_contract_scenario` (`V526`). The delivery to VerseKit is #3104; this requirement is the
+import alone.
+
+- **Identity.** A contract is keyed by its own GUID, a sub contract by its sub-contract GUID; a sub
+  contract keeps its contract's GUID beside its own. Its debug name is the row's class name, its
+  generator record path the record path. A scenario is keyed by its GUID.
+- **Every row, flags as facts.** All rows are stored, unreleased and work-in-progress ones
+  included: `not_for_release`, `work_in_progress` and the handler's two flags are stored as the
+  catalogue states them, and a consumer filters on them.
+- **Texts.** The title, the description, the mission type and the contractor are English game texts
+  (REQ-P4K-033, #3213) delivered only on the member route; a text the catalogue cannot resolve
+  stays empty. The description is joined from `missionTitles` by the row's source indices.
+- **Rules and cooldowns.** Each layered rule (shareable, illegal, once only, players per instance,
+  available in prison, re-acceptance after abandoning or failing, hidden in mobiGlas) stores its
+  value and the layer that set it; the cooldowns, the time to complete and the buy-in are stored as
+  stated.
+- **Lists.** Child tables keep each list in the catalogue's order, joined by GUID without a foreign
+  key so a record the Basetool lacks keeps its entry: the pickup places and offering places with
+  their English names (`game_contract_pickup_place`, `game_contract_offer_place`), the blueprint
+  rewards with their pool GUID, source and chance, the reputation gains, the standing requirements
+  and the fixed rewards. The offering localities are a `uuid[]`; the location queries and location
+  prerequisites are opaque links and stay JSONB.
+- **Scenarios.** A scenario's faction reward tiers are flattened into
+  `game_contract_scenario_tier`, one row per tier with its faction, progression and tier index, its
+  minimum points, multiplier, badge and blueprint pool GUIDs.
+- **Origins.** A column or list entry is attested with the strictest origin of the cells it is read
+  from (REQ-P4K-085); a plain value without an origin marker counts as encrypted.
+- **Runs.** A matched contract's lists are replaced when the catalogue states them; contracts and
+  scenarios are stamped and swept like the other kinds (REQ-P4K-011), open no review case and can
+  be corrected on the corrections page (REQ-P4K-108).
+- **Left out.** Contract templates, mission broker entries and cargo manifests are not read.
+
+**Acceptance**
+
+- [x] A contract and its sub contract are read and stored under their own GUIDs, with their texts in
+  English, their rules with layers, their lists in order and their origins.
+- [x] An unreleased contract is stored with its flags; a title the catalogue cannot resolve stays
+  empty.
+- [x] A scenario is stored with its tiers in order and their blueprint pool GUIDs.
+- [x] A second APPLY matches every contract and scenario and changes none; a changed time to
+  complete is one changed contract in the preview and the APPLY alike.
+- [x] A complete catalogue without a contract stamps its row.
+
+**Enforced by:** `P4kReducedCatalogueReaderTest`, `P4kContractImportTest`,
+`P4kEnumCheckConstraintTest`, `GameTextClassificationTest` · **Code:** `P4kReducedContracts`,
+`P4kReducedContractScenarios`, `P4kContractReconciler`, `P4kContractScenarioReconciler`,
+`GameContract`, `GameContractScenario`, V526 · **Issues:** #3097
+
 ## Out of scope
 
 - **Media** (3D models, icons, textures, UI renders; #2826): the import reads and stores no media
   from the game archive. Fan Kit manufacturer logos (REQ-P4K-022) are not archive media.
 - **PTU preview:** no catalogue of `PTU`, `EPTU`, `TECH-PREVIEW` or `HOTFIX` is read in any form.
-- **Further catalogue kinds without a consumer** (contracts, missions, reputation, loot, mining
+- **Further catalogue kinds without a consumer** (missions beyond the contracts of REQ-P4K-109,
+  reputation, loot, mining
   beyond the mining laser values of REQ-P4K-105, crafters, quality distributions and quantizations,
   mineable elements, refining processes, item recovery): ignored by the import. scmdb's pool and
   contract entries are therefore stored and counted, not applied (REQ-P4K-098).

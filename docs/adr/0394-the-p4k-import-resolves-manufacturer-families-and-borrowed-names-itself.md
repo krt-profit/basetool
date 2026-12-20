@@ -48,6 +48,15 @@ indexes them.
 - Two rows of one brand (a UEX twin beside the P4K row) are not merged by this rule; the amendment
   on UEX twins below decides them.
 
+## Amendment — a borrower's row sheds the borrowed texts and attests only its code (REQ-P4K-058, REQ-P4K-085)
+
+Rule 2 stopped new writes, but a borrower's row kept the German name and descriptions an import
+had written before the rule, and the value-origin attestation (ADR-0448) confirmed them as P4K
+values. On every run, a borrower's matched row now drops a `name_de`, `description` or
+`description_de` that equals the borrowed text, reported as a change, and keeps a text that
+differs, which a curator or another source wrote. An APPLY attests only the borrower's
+`abbreviation` and withdraws the attestation of its name, German name and descriptions.
+
 ## Amendment — the brand in a ship's name beats its manufacturer GUID (REQ-P4K-059)
 
 The game files swap Esperia and Vanduul: "Esperia Stinger" carries the Vanduul GUID, "Vanduul

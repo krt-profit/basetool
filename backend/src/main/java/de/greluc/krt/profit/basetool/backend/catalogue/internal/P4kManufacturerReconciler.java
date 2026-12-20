@@ -185,7 +185,11 @@ public class P4kManufacturerReconciler {
           context.indexManufacturer(matchedGuid, row);
           boolean changed = write(row, manufacturer, matchedGuid, borrower, context);
           if (context.isApply()) {
-            attest(row, manufacturer);
+            if (borrower) {
+              attestBorrower(row, manufacturer);
+            } else {
+              attest(row, manufacturer);
+            }
           }
           return changed;
         },
@@ -342,7 +346,8 @@ public class P4kManufacturerReconciler {
 
   /**
    * Writes the values the catalogue leads onto a matched row; a record borrowing another brand's
-   * name leads only its abbreviation (REQ-P4K-058).
+   * name leads only its abbreviation and drops a German name or description the row holds that
+   * equals the borrowed one (REQ-P4K-058).
    *
    * @param row the matched manufacturer
    * @param manufacturer the record
@@ -364,6 +369,7 @@ public class P4kManufacturerReconciler {
         stripped(manufacturer.code().value()),
         row::setAbbreviation);
     if (borrower) {
+      dropBorrowedTexts(row, manufacturer, writer);
       return writer.isChanged();
     }
     writeName(row, manufacturer, guid, writer, context);
@@ -383,6 +389,35 @@ public class P4kManufacturerReconciler {
         P4kLocalisedText.deOf(manufacturer.description()),
         row::setDescriptionDe);
     return writer.isChanged();
+  }
+
+  /**
+   * Drops the German name and descriptions a borrower's row holds as the lender's texts; a text a
+   * curator or another source wrote that differs from the borrowed one stays (REQ-P4K-058).
+   *
+   * @param row the matched manufacturer
+   * @param borrower the record borrowing another brand's name key
+   * @param writer the row's writer
+   */
+  private static void dropBorrowedTexts(
+      @NotNull Manufacturer row,
+      @NotNull P4kManufacturerDto borrower,
+      @NotNull P4kRowWriter writer) {
+    writer.dropBorrowedGameText(
+        P4kReportColumns.NAME_DE,
+        row.getNameDe(),
+        P4kFields.germanName(borrower.name()),
+        row::setNameDe);
+    writer.dropBorrowedGameText(
+        "description",
+        row.getDescription(),
+        P4kLocalisedText.enOf(borrower.description()),
+        row::setDescription);
+    writer.dropBorrowedGameText(
+        "description_de",
+        row.getDescriptionDe(),
+        P4kLocalisedText.deOf(borrower.description()),
+        row::setDescriptionDe);
   }
 
   /**
@@ -453,6 +488,29 @@ public class P4kManufacturerReconciler {
                 row.getDescriptionDe(),
                 StringNormalization.blankToNull(P4kLocalisedText.deOf(description)),
                 descriptionOrigin));
+  }
+
+  /**
+   * Attests the code of a record borrowing another brand's name, the one value it leads, and
+   * removes the attestation of its name, German name and descriptions, whose texts belong to the
+   * lender (REQ-P4K-058, REQ-P4K-085).
+   *
+   * @param row the manufacturer row after the run's writes
+   * @param record the borrowing record
+   */
+  private static void attestBorrower(
+      @NotNull Manufacturer row, @NotNull P4kManufacturerDto record) {
+    row.setP4kValueOrigins(
+        row.getP4kValueOrigins()
+            .confirm(
+                "abbreviation",
+                row.getAbbreviation(),
+                stripped(record.code().value()),
+                record.code().origin())
+            .withdraw("name")
+            .withdraw(P4kReportColumns.NAME_DE)
+            .withdraw("description")
+            .withdraw("description_de"));
   }
 
   /**

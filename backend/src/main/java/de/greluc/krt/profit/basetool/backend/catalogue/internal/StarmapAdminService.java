@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
+import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.platform.api.CacheConfig;
 import java.util.Comparator;
@@ -43,7 +44,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -159,17 +159,10 @@ public class StarmapAdminService {
                 Comparator.comparing(
                     StarmapPlaceRow::name, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
             .toList();
-    int from = (int) Math.min(pageable.getOffset(), rows.size());
-    int to = Math.min(from + pageable.getPageSize(), rows.size());
-    List<StarmapPlaceRow> slice = rows.subList(from, to);
-    Map<UUID, StarmapObject> objects = linkedObjects(slice);
-    return new PageImpl<>(
-        slice.stream()
-            .map(r ->
-                toDto(r, r.starmapObjectId() == null ? null : objects.get(r.starmapObjectId())))
-            .toList(),
-        pageable,
-        rows.size());
+    Page<StarmapPlaceRow> page = ListPages.page(rows, pageable);
+    Map<UUID, StarmapObject> objects = linkedObjects(page.getContent());
+    return page.map(
+        r -> toDto(r, r.starmapObjectId() == null ? null : objects.get(r.starmapObjectId())));
   }
 
   /**
