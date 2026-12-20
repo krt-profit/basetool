@@ -82,6 +82,14 @@ public enum CatalogueAuditEventType implements AuditEventType {
   CATALOGUE_SHOP_LINK_CLEARED,
   /** An admin handed a P4K shop's terminal link back to the P4K import (REQ-P4K-043). */
   CATALOGUE_SHOP_LINK_RELEASED,
+  /** An admin linked a P4K faction reputation to a UEX faction by hand (REQ-P4K-110). */
+  CATALOGUE_FACTION_LINK_SET,
+  /** An admin unlinked a P4K faction reputation from its UEX faction by hand (REQ-P4K-110). */
+  CATALOGUE_FACTION_LINK_CLEARED,
+  /**
+   * An admin handed a faction reputation's UEX faction link back to the P4K import (REQ-P4K-110).
+   */
+  CATALOGUE_FACTION_LINK_RELEASED,
   /** An admin created a storage place on a starmap object (REQ-P4K-036). */
   CATALOGUE_STORAGE_PLACE_CREATED,
   /** An admin dismissed a storage-place proposal on a starmap object for good (REQ-P4K-086). */

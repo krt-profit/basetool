@@ -40,5 +40,7 @@ public enum P4kReviewAction {
   /** Links a UEX place to its matching P4K starmap object. */
   LINK_UEX_PLACE,
   /** Links a P4K shop to a UEX terminal at its place. */
-  LINK_UEX_TERMINAL
+  LINK_UEX_TERMINAL,
+  /** Links a P4K faction reputation to a UEX faction. */
+  LINK_UEX_FACTION
 }

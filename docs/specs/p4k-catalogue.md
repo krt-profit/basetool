@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-19.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-20.
 > **Owner area:** P4K · **Related ADRs:** ADR-0335, ADR-0336, ADR-0337, ADR-0338, ADR-0339,
 > ADR-0340, ADR-0341, ADR-0342, ADR-0343, ADR-0344, ADR-0345, ADR-0346, ADR-0347, ADR-0373,
 > ADR-0404, ADR-0420, ADR-0446, ADR-0454
@@ -3216,7 +3216,8 @@ keeps the stored one. The standings are written first, then the scopes, the cont
 reputations; a link to a record the catalogue does not list is left out. A changed link is a
 `CHANGED` row named by the GUID it points at, a changed list by its length. The sweep stamps a row a
 complete catalogue no longer lists (REQ-P4K-011), and the report names a row by its class name. The
-import opens no review case for these kinds and links no faction reputation to the UEX factions.
+import opens no review case for the standings, scopes and contexts; a faction reputation links to a
+UEX faction, or opens a link case, as REQ-P4K-110 says.
 
 The faction and scope descriptions, the faction background, icons and marker settings are not
 stored; the factions and the perk lists follow in REQ-P4K-090. The kinds count in the run's result, its report filter and the per-kind gauges
@@ -3751,9 +3752,9 @@ unknown, never as "not available". An item merge moves the rows onto the survivo
 
 ### REQ-P4K-060 — a link case opens only where the game has a counterpart and the link feeds something
 
-A UEX location row or a shop the import leaves unlinked opens a review case only where an admin's
-decision could settle something (owner decision, 2026-11-17). It opens none, and stays one
-`UNMATCHED` row of the change report, for:
+A UEX location row, a shop or a faction reputation the import leaves unlinked opens a review case
+only where an admin's decision could settle something (owner decision, 2026-11-17). It opens none,
+and stays one `UNMATCHED` row of the change report, for:
 
 - a terminal, which is never a starmap object (REQ-P4K-035);
 - an orbit, which takes its planet's link or none (REQ-P4K-035);
@@ -3765,7 +3766,10 @@ decision could settle something (owner decision, 2026-11-17). It opens none, and
 - a shop whose record names no place (REQ-P4K-043);
 - a shop without an item list, unknown or empty, whose link would show on no item (REQ-P4K-044);
 - a shop without a match around which every UEX terminal is linked to a shop of the run, none at
-  all included.
+  all included;
+- a faction reputation without a name, its own or that of a game faction it rates (REQ-P4K-110);
+- a faction reputation without a match while every UEX faction is linked to a faction reputation
+  after the run, none at all included.
 
 **Acceptance**
 
@@ -3777,15 +3781,59 @@ decision could settle something (owner decision, 2026-11-17). It opens none, and
   an item list open no case.
 - [x] A station UEX stops reporting live and a shop that loses its item list close their open
   cases on the next APPLY.
+- [x] A faction reputation without a match opens no case while every UEX faction is linked.
 
 An APPLY closes an open case of such a row or shop as `RESOLVED`, as it does for every link case
 it no longer finds (REQ-P4K-016); an admin's link, clear or case resolution is never touched. A
 shop's surroundings are its places of REQ-P4K-043, and a terminal is taken when a shop of the run
 links to it after the run, an admin's link included.
 
-**Enforced by:** `StarmapLinkRunTest`, `P4kStarmapLinkTest`, `P4kShopTerminalLinkTest` ·
-**Code:** `StarmapLinkRun`, `StarmapCaseRules`, `P4kShopLinker` · **ADR:**
+**Enforced by:** `StarmapLinkRunTest`, `P4kStarmapLinkTest`, `P4kShopTerminalLinkTest`,
+`P4kFactionLinkTest` · **Code:** `StarmapLinkRun`, `StarmapCaseRules`, `P4kShopLinker`,
+`P4kFactionLinker` · **ADR:**
 [ADR-0395](../adr/0395-the-p4k-import-links-starmap-objects-and-shops-by-more-keys-and-opens-no-case-without-a-counterpart.md)
+
+### REQ-P4K-110 — a faction reputation links to a UEX faction by name, then by its game faction
+
+On APPLY each faction reputation links to the UEX faction (`faction`) of its name (owner decision,
+2026-12-20): the reputation's English name, normalised like a starmap name (REQ-P4K-035), is
+compared with each UEX faction's normalised name; where it names none, the English names of the
+game factions that rate the reputation (`game_faction.faction_reputation_id`, REQ-P4K-090) are
+compared the same way. UEX lists no faction code, so the name is the only key. One UEX faction
+links; several open a case `FACTION_LINK_AMBIGUOUS`, none a case `FACTION_LINK_NOT_FOUND`, both of
+kind `FACTION_REPUTATION` with the reputation's GUID, unless REQ-P4K-060 says the case could
+settle nothing. Each unlinked reputation is one `UNMATCHED` row of the change report, and a link
+the run changes is a `CHANGED` row (`uex_faction_id`). A run that links the reputation closes its
+case as `RESOLVED`, and a run whose catalogue leaves it out leaves the case as it is. The UEX
+factions are read as stored, so a preview links against the last UEX sync.
+
+The link columns `faction_reputation.uex_faction_id` and `uex_faction_link_manual` (V527) are
+mapped read only and written only by `FactionReputationRepository`'s statements. An admin sets
+(`SET`), clears (`CLEAR`) or hands back to the import (`RELEASE`) a link at
+`PUT /api/v1/catalog/admin/factions/{id}/uex-link`, echoing the link and the manual flag seen
+(`409` when either changed); `SET` and `CLEAR` mark the link manual, which every APPLY leaves
+alone. Each change is an audit event `CATALOGUE_FACTION_LINK_SET`, `…_CLEARED` or `…_RELEASED`
+(REQ-AUDIT-001). The admin page `/admin/factions` (`CATALOGUE_CORRECT`, palette) lists the faction
+reputations with their links and finds UEX factions by name
+(`GET …/admin/factions/uex-factions`); a peer admin's link change and an APPLY reload the list in
+place through the `catalogue-admin` room's `factions` section (REQ-FE-010). A faction case on the
+import page proposes the UEX factions of the reputation's names, else every UEX faction no
+reputation links to, and its action `LINK_UEX_FACTION` sets the link as the page does. The link
+feeds no member page; no UEX value enters the interface beyond the admin's choice of a UEX
+faction.
+
+**Acceptance**
+
+- [x] A faction reputation whose name matches one UEX faction links; two matches open a case.
+- [x] A reputation without an own match links through the name of a game faction that rates it.
+- [x] A manual link and a manual clear survive the next APPLY; a release hands the link back.
+- [x] A stale link change is `409`, and every change is audited.
+- [x] A preview reports the link changes the APPLY writes.
+
+**Enforced by:** `P4kFactionLinkTest`, `UexFactionMatchesTest`, `P4kFactionReviewActionsTest`,
+`AdminFactionsControllerMvcTest`, `CatalogueAdminLiveSyncTest`, `LiveSyncSectionMapParityTest` ·
+**Code:** `P4kFactionLinker`, `UexFactionMatches`, `FactionLinkAdminService`,
+`AdminFactionLinkController`, `P4kFactionReviewActions`, `factions.js` · **Issues:** #4050
 
 ## Texts, audit and monitoring
 
