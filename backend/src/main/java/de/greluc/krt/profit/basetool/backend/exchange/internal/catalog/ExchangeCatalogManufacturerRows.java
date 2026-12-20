@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal.catalog;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrectionReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueManufacturerReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
@@ -30,15 +32,18 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /**
  * The rows of the catalogue domain {@code manufacturers} (REQ-CATX-011): the member variant carries
  * every row, the public variant only rows no admin hid whose code the unencrypted game data
- * attests.
+ * attests; both mark a corrected code (REQ-CATX-015).
  */
 @Component
 @RequiredArgsConstructor
@@ -47,11 +52,18 @@ public class ExchangeCatalogManufacturerRows implements ExchangeCatalogRowSource
   /** The column the P4K import attests the short code under. */
   static final String CODE_COLUMN = "abbreviation";
 
+  /** The p4kx path of a manufacturer's code. */
+  private static final String CODE_PATH = "code";
+
+  /** The JSON Pointer of the code within a row. */
+  private static final String CODE_POINTER = "/code";
+
   /** Orders the manufacturers by their id's text. */
   private static final Comparator<Manufacturer> BY_ID_TEXT =
       Comparator.comparing(row -> row.getId().toString());
 
   private final CatalogueManufacturerReader reader;
+  private final CatalogueCorrectionReader corrections;
 
   @NotNull
   @Override
@@ -70,24 +82,56 @@ public class ExchangeCatalogManufacturerRows implements ExchangeCatalogRowSource
   public List<? extends ExchangeCatalogRow> rows(@NotNull ExchangeCatalogVariant variant) {
     List<Manufacturer> sorted = new ArrayList<>(reader.allManufacturers());
     sorted.sort(BY_ID_TEXT);
+    Map<UUID, List<CatalogueCorrection>> byRecord =
+        corrections.appliedCorrections(CatalogueCorrectionReader.Kind.MANUFACTURER);
     return switch (variant) {
-      case MEMBER -> sorted.stream().map(ExchangeCatalogManufacturerRows::memberRow).toList();
+      case MEMBER ->
+          sorted.stream().map(row -> memberRow(row, correctionsOf(byRecord, row))).toList();
       case PUBLIC ->
           sorted.stream()
-              .map(ExchangeCatalogManufacturerRows::publicRow)
+              .map(row -> publicRow(row, correctionsOf(byRecord, row)))
               .flatMap(Optional::stream)
               .toList();
     };
   }
 
   /**
+   * Reads the corrections a manufacturer's row may mark.
+   *
+   * @param byRecord the corrections by record GUID
+   * @param row the manufacturer
+   * @return the corrections of its P4K record, empty while the P4K deletion retired it
+   */
+  @NotNull
+  private static List<CatalogueCorrection> correctionsOf(
+      @NotNull Map<UUID, List<CatalogueCorrection>> byRecord, @NotNull Manufacturer row) {
+    return ExchangeCatalogCorrections.of(byRecord, row.getP4kUuid(), row.getP4kDeletedAt());
+  }
+
+  /**
+   * Places a correction of a manufacturer record: the code is its only delivered P4K value, and a
+   * row of either variant carries it.
+   *
+   * @param correction the correction
+   * @return {@code /code} for a correction of the code, else {@code null}
+   */
+  @Nullable
+  private static String placement(@NotNull CatalogueCorrection correction) {
+    return CODE_PATH.equals(correction.exportPath()) && correction.index() == null
+        ? CODE_POINTER
+        : null;
+  }
+
+  /**
    * Maps a manufacturer to its member row.
    *
    * @param row the manufacturer
+   * @param rowCorrections the corrections of its P4K record
    * @return the member row
    */
   @NotNull
-  private static ExchangeCatalogManufacturerDto memberRow(@NotNull Manufacturer row) {
+  private static ExchangeCatalogManufacturerDto memberRow(
+      @NotNull Manufacturer row, @NotNull List<CatalogueCorrection> rowCorrections) {
     ExchangeCatalogRowState state = stateOf(row);
     ExchangeCatalogRetiredDto retired = state.retired();
     return new ExchangeCatalogManufacturerDto(
@@ -99,7 +143,9 @@ public class ExchangeCatalogManufacturerRows implements ExchangeCatalogRowSource
         row.getAbbreviation(),
         row.getName(),
         row.getIsItemManufacturer(),
-        row.getIsVehicleManufacturer());
+        row.getIsVehicleManufacturer(),
+        ExchangeCatalogCorrections.member(
+            rowCorrections, ExchangeCatalogManufacturerRows::placement));
   }
 
   /**
@@ -107,11 +153,12 @@ public class ExchangeCatalogManufacturerRows implements ExchangeCatalogRowSource
    * than the P4K deletion, or a row whose code the unencrypted game data does not attest.
    *
    * @param row the manufacturer
+   * @param rowCorrections the corrections of its P4K record
    * @return the public row, or empty when the row is not public
    */
   @NotNull
   private static Optional<ExchangeCatalogManufacturerPublicDto> publicRow(
-      @NotNull Manufacturer row) {
+      @NotNull Manufacturer row, @NotNull List<CatalogueCorrection> rowCorrections) {
     ExchangeCatalogRowState state = stateOf(row);
     String code = row.getAbbreviation();
     boolean codePublic =
@@ -121,7 +168,12 @@ public class ExchangeCatalogManufacturerRows implements ExchangeCatalogRowSource
     }
     return Optional.of(
         new ExchangeCatalogManufacturerPublicDto(
-            row.getId(), row.getP4kUuid(), state.retired(), code));
+            row.getId(),
+            row.getP4kUuid(),
+            state.retired(),
+            code,
+            ExchangeCatalogCorrections.publicOf(
+                rowCorrections, ExchangeCatalogManufacturerRows::placement)));
   }
 
   /**

@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param name the English name, or {@code null}
  * @param itemManufacturer whether the row makes items, or {@code null} when unknown
  * @param vehicleManufacturer whether the row makes vehicles, or {@code null} when unknown
+ * @param corrections the markers of the corrected values the row carries (REQ-CATX-015)
  */
 public record ExchangeCatalogManufacturerDto(
     @NotNull UUID bt,
@@ -48,11 +49,13 @@ public record ExchangeCatalogManufacturerDto(
     @Nullable String code,
     @Nullable String name,
     @Nullable Boolean itemManufacturer,
-    @Nullable Boolean vehicleManufacturer)
+    @Nullable Boolean vehicleManufacturer,
+    @NotNull @Unmodifiable List<ExchangeCatalogCorrectionDto> corrections)
     implements ExchangeCatalogRow {
 
-  /** Copies the sources. */
+  /** Copies the lists. */
   public ExchangeCatalogManufacturerDto {
     sources = List.copyOf(sources);
+    corrections = List.copyOf(corrections);
   }
 }

@@ -41,6 +41,8 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankR
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintDraftDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogEntryDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemMountDto;
@@ -101,6 +103,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
@@ -124,6 +127,10 @@ class ExchangeFieldRatchetTest {
 
   /** The listed class of every published leaf property. */
   private static final String CLASSES = "/exchange/field-classes.txt";
+
+  /** The parts of a correction marker only the member variant carries. */
+  private static final Pattern MEMBER_ONLY_MARKER =
+      Pattern.compile("corrections\\.\\[]\\.(reason|evidence|source|confirmedBuild)");
 
   /** The classes no public catalogue leaf carries. */
   private static final Set<FieldClass> MEMBER_ONLY =
@@ -228,7 +235,12 @@ class ExchangeFieldRatchetTest {
               "catalog-items.schema.json#/$defs/portDefinition"),
           Map.entry(
               ExchangeCatalogItemPortDefinitionPublicDto.class,
-              "catalog-items.schema.json#/$defs/portDefinitionPublic"));
+              "catalog-items.schema.json#/$defs/portDefinitionPublic"),
+          Map.entry(
+              ExchangeCatalogCorrectionDto.class, "catalog-correction.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogCorrectionPublicDto.class,
+              "catalog-correction.schema.json#/$defs/public"));
 
   /** Records of the exchange DTO packages that never reach a client, each with the reason. */
   private static final Map<Class<?>, String> UNPUBLISHED =
@@ -284,6 +296,7 @@ class ExchangeFieldRatchetTest {
     assertThat(variants)
         .contains(
             "catalog-row.schema.json",
+            "catalog-correction.schema.json",
             "catalog-manufacturers.schema.json",
             "catalog-items.schema.json");
     for (String file : variants) {
@@ -293,6 +306,31 @@ class ExchangeFieldRatchetTest {
       assertThat(member)
           .as(file + " member variant adds properties")
           .hasSizeGreaterThan(pub.size());
+    }
+  }
+
+  @Test
+  void aPublicRowMarksItsCorrectionsWithoutReasonEvidenceSourceOrBuild() throws IOException {
+    Map<String, JsonNode> documents = published();
+    for (String file :
+        List.of(
+            "catalog-row.schema.json",
+            "catalog-manufacturers.schema.json",
+            "catalog-items.schema.json")) {
+      Set<String> member = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/member");
+      Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/public");
+      assertThat(pub)
+          .as(file)
+          .contains("corrections.[].pointer", "corrections.[].raw", "corrections.[].state");
+      assertThat(pub).as(file).noneMatch(path -> MEMBER_ONLY_MARKER.matcher(path).lookingAt());
+      assertThat(member)
+          .as(file)
+          .contains(
+              "corrections.[].reason.de",
+              "corrections.[].reason.en",
+              "corrections.[].evidence",
+              "corrections.[].source",
+              "corrections.[].confirmedBuild.changeNumber");
     }
   }
 

@@ -408,7 +408,9 @@ opens offline sessions to the exchange clients alone (owner decision 2026-09-28)
 Consent is shown in German, per capability; the three bank scopes carry the consent lines of
 REQ-BXCH-001 and the job-order scopes those of REQ-OXCH-001, each with a chip label on the admin
 page. Every catalogue domain scope (`exchange.catalog.<domain>.read`) shares one consent line,
-`xchConsentCatalogRead`, shown once however many of them a client requests (REQ-CATX-001). The consent and device
+`xchConsentCatalogRead`, shown once however many of them a client requests (REQ-CATX-001). The
+markers of corrected catalogue values travel with the rows and need no scope or consent line of
+their own (REQ-CATX-015). The consent and device
 pages use the Basetool theme; the device page warns to enter only codes created on one's own PC.
 A `verification_uri_complete` link skips the device page, so for a device login the consent page
 carries the same warning and shows the user code for the member to compare with the one on their PC,

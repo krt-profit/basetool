@@ -1,0 +1,15 @@
+{
+  "pointer": "/requiredTags",
+  "exportPath": "tags.requiredTags",
+  "index": 0,
+  "raw": "flightready",
+  "since": "2026-12-12T06:30:00Z",
+  "state": "ACTIVE",
+  "reason": {
+    "de": null,
+    "en": "Tag casing differs from the loadout rules."
+  },
+  "evidence": null,
+  "source": "SCMDB",
+  "confirmedBuild": null
+}

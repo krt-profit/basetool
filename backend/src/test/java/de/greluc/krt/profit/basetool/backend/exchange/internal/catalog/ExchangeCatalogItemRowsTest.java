@@ -20,9 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueAttested;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrectionReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemMountFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemPortFacts;
@@ -31,6 +34,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemStatValu
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueLoadoutPortFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemMountDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPortDefinitionDto;
@@ -42,11 +47,16 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogRetiredDto;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.DoubleNode;
+import tools.jackson.databind.node.IntNode;
+import tools.jackson.databind.node.StringNode;
 
 /** The items domain's rows in both variants (REQ-CATX-002, REQ-CATX-013). */
 @ExtendWith(MockitoExtension.class)
@@ -63,12 +73,14 @@ class ExchangeCatalogItemRowsTest {
   private static final UUID VEHICLE = UUID.randomUUID();
   private static final UUID HELD_ITEM = UUID.randomUUID();
   private static final UUID HELD_GUID = UUID.randomUUID();
+  private static final Instant CORRECTED = Instant.parse("2026-12-10T08:00:00Z");
 
   @Mock private CatalogueItemReader reader;
+  @Mock private CatalogueCorrectionReader corrections;
 
   @Test
   void theDomainIsItemsAndItsRedirectsAreItemMerges() {
-    ExchangeCatalogItemRows rows = new ExchangeCatalogItemRows(reader);
+    ExchangeCatalogItemRows rows = new ExchangeCatalogItemRows(reader, corrections);
 
     assertThat(rows.domain()).isEqualTo(ExchangeCatalogDomain.ITEMS);
     assertThat(rows.domain().getSlug()).isEqualTo("items");
@@ -450,6 +462,184 @@ class ExchangeCatalogItemRowsTest {
     assertThat(publicRows()).singleElement().satisfies(row -> assertThat(row.ports()).hasSize(1));
   }
 
+  @Test
+  void theMemberRowMarksEveryDeliveredCorrectedValueWithReasonSourceAndBuild() {
+    UUID otherVehicle = UUID.fromString("00000000-0000-0000-0000-0000000000ff");
+    CatalogueItemFacts item =
+        withPortsAndTags(
+            item(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                P4kValueOrigin.ENCRYPTED,
+                null,
+                null,
+                null,
+                List.of(
+                    new CatalogueItemStatValue(
+                        "COOLANT_GENERATION", 9.0, "SCWIKI", P4kValueOrigin.ENCRYPTED),
+                    new CatalogueItemStatValue(
+                        "COOLANT_GENERATION", 12.5, "P4K", P4kValueOrigin.ENCRYPTED)),
+                List.of(),
+                List.of(
+                    new CatalogueItemMountFacts(otherVehicle, 1, 0, P4kValueOrigin.ENCRYPTED),
+                    new CatalogueItemMountFacts(VEHICLE, 2, 1, P4kValueOrigin.ENCRYPTED))),
+            List.of(),
+            P4kValueOrigin.ENCRYPTED);
+    when(reader.allItems()).thenReturn(List.of(item));
+    givenCorrections(
+        item,
+        correction("type", null, StringNode.valueOf("Radar")),
+        correction("stats.cooler.coolingRate", null, DoubleNode.valueOf(10.5)),
+        correction(
+            "defaultMounts.vehicles[vehicleGuid=" + VEHICLE + "].fixed", null, IntNode.valueOf(3)),
+        correction("tags.requiredTags", 0, StringNode.valueOf("flightready")),
+        correction("name.en", null, StringNode.valueOf("Brace")),
+        correction("ports.ports[0].displayName.en", null, StringNode.valueOf("Gun")));
+
+    List<ExchangeCatalogCorrectionDto> markers = memberRows().getFirst().corrections();
+
+    assertThat(markers)
+        .extracting(ExchangeCatalogCorrectionDto::pointer)
+        .containsExactly("/type", "/stats/1/value", "/defaultMounts/1/fixed", "/requiredTags");
+    assertThat(markers.getFirst())
+        .isEqualTo(
+            new ExchangeCatalogCorrectionDto(
+                "/type",
+                "type",
+                null,
+                StringNode.valueOf("Radar"),
+                CORRECTED,
+                "RAW_CHANGED",
+                new ExchangeCatalogCorrectionDto.Reason("Typ korrigiert.", "Type corrected."),
+                null,
+                "SCMDB",
+                null));
+    assertThat(markers.get(3).index()).isZero();
+  }
+
+  @Test
+  void thePublicRowMarksOnlyTheCorrectedValuesItDeliversAndNeverWhyOrWho() {
+    CatalogueItemFacts item =
+        withPortsAndTags(
+            item(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                P4kValueOrigin.UNENCRYPTED,
+                null,
+                null,
+                null,
+                List.of(
+                    new CatalogueItemStatValue(
+                        "SHIELD_MAX_HEALTH", 1200.5, "P4K", P4kValueOrigin.ENCRYPTED),
+                    new CatalogueItemStatValue(
+                        "COOLANT_GENERATION", 12.5, "P4K", P4kValueOrigin.UNENCRYPTED)),
+                List.of(),
+                List.of(new CatalogueItemMountFacts(VEHICLE, 2, 1, P4kValueOrigin.ENCRYPTED))),
+            List.of(),
+            P4kValueOrigin.ENCRYPTED);
+    when(reader.allItems()).thenReturn(List.of(item));
+    givenCorrections(
+        item,
+        correction("type", null, StringNode.valueOf("Radar")),
+        correction("stats.shield.maxHealth", null, DoubleNode.valueOf(1000.5)),
+        correction("stats.cooler.coolingRate", null, DoubleNode.valueOf(10.5)),
+        correction(
+            "defaultMounts.vehicles[vehicleGuid=" + VEHICLE + "].fixed", null, IntNode.valueOf(3)),
+        correction("tags.tags", 0, StringNode.valueOf("$vncl")));
+
+    assertThat(publicRows().getFirst().corrections())
+        .containsExactly(
+            new ExchangeCatalogCorrectionPublicDto(
+                "/type", "type", null, StringNode.valueOf("Radar"), CORRECTED, "RAW_CHANGED"),
+            new ExchangeCatalogCorrectionPublicDto(
+                "/stats/0/value",
+                "stats.cooler.coolingRate",
+                null,
+                DoubleNode.valueOf(10.5),
+                CORRECTED,
+                "RAW_CHANGED"));
+  }
+
+  @Test
+  void anEncryptedColumnIsNotMarkedInThePublicRowButIsInTheMemberRow() {
+    CatalogueItemFacts item =
+        withPortsAndTags(
+            withId(UUID.randomUUID(), P4kValueOrigin.ENCRYPTED),
+            List.of(),
+            P4kValueOrigin.UNENCRYPTED);
+    when(reader.allItems()).thenReturn(List.of(item));
+    givenCorrections(item, correction("mass", null, DoubleNode.valueOf(40.5)));
+
+    assertThat(memberRows().getFirst().corrections())
+        .extracting(ExchangeCatalogCorrectionDto::pointer)
+        .containsExactly("/mass");
+    assertThat(publicRows().getFirst().corrections()).isEmpty();
+  }
+
+  @Test
+  void aCorrectedDeclaredPortIsMarkedInEachVariantThatDeliversThePort() {
+    CatalogueItemFacts item =
+        withPortsAndTags(
+            withId(UUID.randomUUID(), P4kValueOrigin.ENCRYPTED),
+            List.of(
+                declaredPort("hardpoint_weapon", P4kValueOrigin.ENCRYPTED),
+                declaredPort("hardpoint_missile", P4kValueOrigin.UNENCRYPTED)),
+            P4kValueOrigin.ENCRYPTED);
+    when(reader.allItems()).thenReturn(List.of(item));
+    givenCorrections(
+        item,
+        correction("ports.ports[0].requiredTags", 0, StringNode.valueOf("$compatible")),
+        correction("ports.ports[1].maxSize", null, IntNode.valueOf(2)),
+        correction("ports.ports[0].displayName.en", null, StringNode.valueOf("Gun")));
+
+    assertThat(memberRows().getFirst().corrections())
+        .extracting(ExchangeCatalogCorrectionDto::pointer, ExchangeCatalogCorrectionDto::index)
+        .containsExactly(tuple("/ports/0/requiredTags", 0), tuple("/ports/1/maxSize", null));
+    assertThat(publicRows().getFirst().corrections())
+        .extracting(ExchangeCatalogCorrectionPublicDto::pointer)
+        .containsExactly("/ports/0/maxSize");
+  }
+
+  @Test
+  void aRowWithoutCorrectionsCarriesAnEmptyListAndAP4kDeletedRowMarksNothing() {
+    CatalogueItemFacts plain = withId(UUID.randomUUID(), P4kValueOrigin.UNENCRYPTED);
+    CatalogueItemFacts deleted =
+        item(
+            UUID.randomUUID(),
+            UUID.randomUUID(),
+            P4kValueOrigin.UNENCRYPTED,
+            P4K_DELETED,
+            null,
+            null,
+            List.of(),
+            List.of(),
+            List.of());
+    when(reader.allItems()).thenReturn(List.of(plain, deleted));
+    givenCorrections(deleted, correction("type", null, StringNode.valueOf("Radar")));
+
+    assertThat(memberRows()).allSatisfy(row -> assertThat(row.corrections()).isEmpty());
+    assertThat(publicRows()).allSatisfy(row -> assertThat(row.corrections()).isEmpty());
+  }
+
+  private void givenCorrections(CatalogueItemFacts item, CatalogueCorrection... markers) {
+    when(corrections.appliedCorrections(CatalogueCorrectionReader.Kind.ITEM))
+        .thenReturn(Map.of(item.p4kUuid(), List.of(markers)));
+  }
+
+  private static CatalogueCorrection correction(String path, Integer index, JsonNode raw) {
+    return new CatalogueCorrection(
+        path,
+        index,
+        raw,
+        CORRECTED,
+        CatalogueCorrection.State.RAW_CHANGED,
+        CatalogueCorrection.Source.SCMDB,
+        "Typ korrigiert.",
+        "Type corrected.",
+        null,
+        null);
+  }
+
   private static CatalogueItemPortFacts declaredPort(String name, P4kValueOrigin origin) {
     return new CatalogueItemPortFacts(
         0,
@@ -509,14 +699,14 @@ class ExchangeCatalogItemRowsTest {
   }
 
   private List<ExchangeCatalogItemDto> memberRows() {
-    return new ExchangeCatalogItemRows(reader)
+    return new ExchangeCatalogItemRows(reader, corrections)
         .rows(ExchangeCatalogVariant.MEMBER).stream()
             .map(ExchangeCatalogItemDto.class::cast)
             .toList();
   }
 
   private List<ExchangeCatalogItemPublicDto> publicRows() {
-    return new ExchangeCatalogItemRows(reader)
+    return new ExchangeCatalogItemRows(reader, corrections)
         .rows(ExchangeCatalogVariant.PUBLIC).stream()
             .map(ExchangeCatalogItemPublicDto.class::cast)
             .toList();

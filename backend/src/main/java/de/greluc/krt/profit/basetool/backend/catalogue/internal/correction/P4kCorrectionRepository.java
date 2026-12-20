@@ -45,6 +45,15 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
   List<P4kCorrection> findByLiftedAtIsNullOrderByCreatedAtAscIdAsc();
 
   /**
+   * Reads the live corrections of a kind that an APPLY applied at least once, the candidates of the
+   * exchange's correction markers (REQ-CATX-015).
+   *
+   * @param kind the kind
+   * @return the corrections, in no particular order
+   */
+  List<P4kCorrection> findByKindAndLiftedAtIsNullAndLastAppliedRunIdIsNotNull(P4kKind kind);
+
+  /**
    * Returns when any correction was last written: created, changed or lifted, each of which stamps
    * the row's update time (REQ-CATX-004).
    *
