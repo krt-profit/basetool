@@ -58,6 +58,8 @@ import org.jetbrains.annotations.Nullable;
  *     before perk lists were imported
  * @param gameFactions the faction counts (REQ-P4K-090); {@code null} in a result stored before
  *     factions were imported
+ * @param blueprintPools the blueprint-pool counts (REQ-P4K-106); {@code null} in a result stored
+ *     before blueprint pools were imported
  * @param ingredientsResolved blueprint ingredient lines whose material or item the run resolved:
  *     the lines of the recipes the P4K delivers, and the newly linked lines of a recipe the Wiki
  *     wrote
@@ -88,6 +90,7 @@ public record P4kImportResultDto(
     @Nullable Counts factionReputations,
     @Nullable Counts reputationPerkLists,
     @Nullable Counts gameFactions,
+    @Nullable Counts blueprintPools,
     int ingredientsResolved,
     @Nullable UUID runId,
     @Nullable List<Sweep> sweeps,

@@ -270,7 +270,9 @@ class AdminP4kImportPageControllerMvcTest {
             "rowReputationPerkLists: \"Rufbelohnungslisten\"",
             "rowGameFactions: \"Fraktionen (Verhalten)\"",
             "'kind.REPUTATION_PERK_LIST': \"Rufbelohnungsliste\"",
-            "'kind.GAME_FACTION': \"Fraktion (Verhalten)\"");
+            "'kind.GAME_FACTION': \"Fraktion (Verhalten)\"",
+            "rowBlueprintPools: \"Blueprint-Pools\"",
+            "'kind.BLUEPRINT_POOL': \"Blueprint-Pool\"");
   }
 
   @Test

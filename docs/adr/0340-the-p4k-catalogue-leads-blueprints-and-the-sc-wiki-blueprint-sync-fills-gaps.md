@@ -53,3 +53,9 @@ catalogue also holds `blueprintPools`, `qualityDistributions`, `qualityQuantizat
   and its differences check the unverified dismantle rules.
 - **Keep the Wiki sync as a cross-check only.** Rejected for a gap filler, which also writes the
   fields the P4K delivers as `null` and the rows it does not know.
+
+## Amendment 1 (2026-12-19) — blueprint pools are imported
+
+Point 6 no longer covers `blueprintPools`: the import stores them with their slots, total weight
+and reward sources as the kind `BLUEPRINT_POOL` (REQ-P4K-106). `qualityDistributions`,
+`qualityQuantizations` and `crafters` stay unimported.

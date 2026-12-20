@@ -426,6 +426,7 @@ function createdTotal(result) {
         result.factionReputations,
         result.reputationPerkLists,
         result.gameFactions,
+        result.blueprintPools,
     ];
     let sum = 0;
     blocks.forEach((c) => {
@@ -652,6 +653,10 @@ function renderResult(result) {
         [
             krtI18nText(i18n().rowGameFactions, 'krtP4kImportI18n.rowGameFactions'),
             result.gameFactions || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowBlueprintPools, 'krtP4kImportI18n.rowBlueprintPools'),
+            result.blueprintPools || undefined,
         ],
     ];
     const body = $('krt-p4k-rows');

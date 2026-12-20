@@ -73,6 +73,8 @@ class P4kEnumCheckConstraintTest {
           "game_item_tags",
           "game_faction",
           "game_faction_friendly_fire",
+          "blueprint_pool_slot",
+          "blueprint_pool_reward_source",
           "blueprint_requirement_group",
           "blueprint_requirement_modifier");
 
@@ -99,7 +101,9 @@ class P4kEnumCheckConstraintTest {
           "game_item_loadout_port.p4k_value_origin",
           "game_faction.faction_type",
           "game_faction.default_reaction",
-          "game_faction_friendly_fire.reaction");
+          "game_faction_friendly_fire.reaction",
+          "blueprint_pool_slot.p4k_value_origin",
+          "blueprint_pool_reward_source.p4k_value_origin");
 
   /**
    * The definitions of the single-column check constraints on one column; a multi-column check such

@@ -105,6 +105,7 @@ final class P4kReducedCompleteness {
               Set.of(P4kReducedPerkLists.PERK_LISTS)),
           Map.entry(
               P4kKind.GAME_FACTION.getCatalogueField(), Set.of(P4kReducedGameFactions.FACTIONS)),
+          Map.entry(P4kKind.BLUEPRINT_POOL.getCatalogueField(), P4kReducedBlueprintPools.PATHS),
           Map.entry(P4kCatalogue.PAINTS, Set.of(P4kReducedListings.PAINTS)),
           Map.entry(P4kCatalogue.RESOURCE_TYPES, Set.of(P4kReducedResources.TYPES)),
           Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),

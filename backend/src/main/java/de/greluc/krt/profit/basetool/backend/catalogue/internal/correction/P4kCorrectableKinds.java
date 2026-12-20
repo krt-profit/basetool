@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kBlueprintPoolDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFactionReputationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFactionDto;
@@ -81,6 +82,7 @@ final class P4kCorrectableKinds {
       case REPUTATION_PERK_LIST -> P4kReputationPerkListDto.class;
       case FACTION_REPUTATION -> P4kFactionReputationDto.class;
       case GAME_FACTION -> P4kGameFactionDto.class;
+      case BLUEPRINT_POOL -> P4kBlueprintPoolDto.class;
       case SHIP_PLEDGE ->
           throw new IllegalArgumentException("The pledge dataset is not correctable.");
     };
