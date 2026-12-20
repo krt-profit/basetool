@@ -173,7 +173,19 @@ public enum P4kReviewReason {
    * (REQ-P4K-099); the case's GUID derives from the disable and the new value. Resolved as keep
    * only.
    */
-  SCMDB_DISABLED_CHANGED;
+  SCMDB_DISABLED_CHANGED,
+
+  /**
+   * A faction reputation whose name matches several UEX factions (REQ-P4K-110); the case's GUID is
+   * the faction reputation's.
+   */
+  FACTION_LINK_AMBIGUOUS,
+
+  /**
+   * A faction reputation whose name matches no UEX faction while a UEX faction is still unlinked
+   * (REQ-P4K-110); the case's GUID is the faction reputation's.
+   */
+  FACTION_LINK_NOT_FOUND;
 
   /** The reasons of a correction's or an scmdb entry's case (REQ-P4K-094, REQ-P4K-098). */
   public static final @Unmodifiable Set<P4kReviewReason> CORRECTION_REASONS =

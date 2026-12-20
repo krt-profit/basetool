@@ -62,6 +62,7 @@ public final class ApiDomains {
           Map.entry("HomeLocationController", "patchchange"),
           Map.entry("AdminStarmapController", "catalogue"),
           Map.entry("AdminShopController", "catalogue"),
+          Map.entry("AdminFactionLinkController", "catalogue"),
           Map.entry("AdminPersonSearchController", "identity"),
           Map.entry("AdminPersonalBlueprintController", "blueprint"),
           Map.entry("BlueprintAliasReviewController", "blueprint"),

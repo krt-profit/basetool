@@ -1079,6 +1079,8 @@ interface Window {
     krtStarmapI18n?: KrtI18nDict;
     /** Labels of the admin shops page, from `shops.html`. */
     krtShopsI18n?: KrtI18nDict;
+    /** Labels of the admin factions page, from `factions.html`. */
+    krtFactionsI18n?: KrtI18nDict;
     /** Labels of the admin items page, from `items.html`. */
     krtAdminItemsI18n?: KrtI18nDict;
     krtBlueprintsImportI18n?: KrtI18nDict;
