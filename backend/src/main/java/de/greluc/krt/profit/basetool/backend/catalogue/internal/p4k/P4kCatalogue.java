@@ -28,9 +28,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * The parts of a catalogue the import holds in memory: the head, the five base kinds, the starmap
  * objects, the shops, the curated ship store slugs and pledges, the paints, the resource groups,
  * the resource types, the blueprint categories, the blueprint pools, the crafting records the
- * blueprints refer to and the reputation records and the texts by key. The loadouts are streamed in
- * a pass of their own ({@link P4kCatalogueFormatReader#readLoadouts}); every other kind of the file
- * is skipped while reading.
+ * blueprints refer to, the reputation records, the contract records and the texts by key. The
+ * loadouts are streamed in a pass of their own ({@link P4kCatalogueFormatReader#readLoadouts});
+ * every other kind of the file is skipped while reading.
  *
  * @param head the head
  * @param manufacturers the manufacturers, empty when the file has none
@@ -50,6 +50,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param blueprintPools the blueprint pools, empty when the file has none
  * @param crafting the gameplay properties, dismantle processes and crafting globals
  * @param reputation the reputation records
+ * @param contracts the contract records
  * @param gameTexts the texts by localisation key, for values that name their text by key
  */
 public record P4kCatalogue(
@@ -70,6 +71,7 @@ public record P4kCatalogue(
     @NotNull @Unmodifiable List<P4kBlueprintPoolDto> blueprintPools,
     @NotNull P4kCraftingReferences crafting,
     @NotNull P4kReputationCatalogue reputation,
+    @NotNull P4kContractCatalogue contracts,
     @NotNull P4kGameTexts gameTexts) {
 
   /** The top-level field holding the paints, also its completeness key. */
@@ -195,6 +197,8 @@ public record P4kCatalogue(
       case REPUTATION_PERK_LIST -> reputation.perkLists();
       case GAME_FACTION -> reputation.gameFactions();
       case BLUEPRINT_POOL -> blueprintPools;
+      case CONTRACT -> contracts.contracts();
+      case CONTRACT_SCENARIO -> contracts.scenarios();
     };
   }
 
@@ -271,6 +275,14 @@ public record P4kCatalogue(
                 P4kKind.GAME_FACTION,
                 reputation.gameFactions(),
                 P4kGameFactionDto.class,
+                mapper)),
+        new P4kContractCatalogue(
+            mapped(kind, P4kKind.CONTRACT, contracts.contracts(), P4kContractDto.class, mapper),
+            mapped(
+                kind,
+                P4kKind.CONTRACT_SCENARIO,
+                contracts.scenarios(),
+                P4kContractScenarioDto.class,
                 mapper)),
         gameTexts);
   }

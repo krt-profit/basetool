@@ -281,6 +281,9 @@ mounts and the freight containers `P4kCargoContainers` picks from the space the 
 (`P4kCargoBox`, REQ-P4K-104, ADR-0459).
 `P4kBlueprintPoolReconciler` stores the blueprint pools with their slots, total weight and the
 contracts that draw from them (`BlueprintPool`, REQ-P4K-106).
+`P4kContractReconciler` and `P4kContractScenarioReconciler` store the contracts and sub contracts
+with their texts, rules and lists, and the contract scenarios with their reward tiers
+(`GameContract`, `GameContractScenario`, REQ-P4K-109).
 `P4kItemTagReconciler` stores the tags of each item's attachment (`GameItemTags`), and the loadout
 ports keep the tags they offer beside those they require (REQ-P4K-102).
 These three keep one row per item and share `P4kItemRowReconciler`, which owns the unknown-value

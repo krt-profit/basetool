@@ -75,6 +75,13 @@ class P4kEnumCheckConstraintTest {
           "game_faction_friendly_fire",
           "blueprint_pool_slot",
           "blueprint_pool_reward_source",
+          "game_contract_pickup_place",
+          "game_contract_offer_place",
+          "game_contract_blueprint_reward",
+          "game_contract_reputation_gain",
+          "game_contract_standing_requirement",
+          "game_contract_fixed_reward",
+          "game_contract_scenario_tier",
           "blueprint_requirement_group",
           "blueprint_requirement_modifier");
 
@@ -103,7 +110,14 @@ class P4kEnumCheckConstraintTest {
           "game_faction.default_reaction",
           "game_faction_friendly_fire.reaction",
           "blueprint_pool_slot.p4k_value_origin",
-          "blueprint_pool_reward_source.p4k_value_origin");
+          "blueprint_pool_reward_source.p4k_value_origin",
+          "game_contract_pickup_place.p4k_value_origin",
+          "game_contract_offer_place.p4k_value_origin",
+          "game_contract_blueprint_reward.p4k_value_origin",
+          "game_contract_reputation_gain.p4k_value_origin",
+          "game_contract_standing_requirement.p4k_value_origin",
+          "game_contract_fixed_reward.p4k_value_origin",
+          "game_contract_scenario_tier.p4k_value_origin");
 
   /**
    * The definitions of the single-column check constraints on one column; a multi-column check such

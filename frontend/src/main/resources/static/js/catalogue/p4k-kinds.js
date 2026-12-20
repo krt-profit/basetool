@@ -36,6 +36,8 @@ export const P4K_KINDS = [
     'REPUTATION_PERK_LIST',
     'GAME_FACTION',
     'BLUEPRINT_POOL',
+    'CONTRACT',
+    'CONTRACT_SCENARIO',
 ];
 
 /** The one kind no correction can address (REQ-P4K-091). */

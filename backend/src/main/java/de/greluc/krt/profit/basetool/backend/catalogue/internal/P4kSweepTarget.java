@@ -117,7 +117,16 @@ enum P4kSweepTarget {
   GAME_FACTION(P4kKind.GAME_FACTION, "GameFaction", "e.className", "e.className", "1 = 0"),
 
   /** {@code blueprint_pool}: no other source lists a blueprint pool. */
-  BLUEPRINT_POOL(P4kKind.BLUEPRINT_POOL, "BlueprintPool", "e.className", "e.className", "1 = 0");
+  BLUEPRINT_POOL(P4kKind.BLUEPRINT_POOL, "BlueprintPool", "e.className", "e.className", "1 = 0"),
+
+  /**
+   * {@code game_contract}: no other source lists a contract; its debug name stands in for a name.
+   */
+  CONTRACT(P4kKind.CONTRACT, "GameContract", "e.debugName", "e.debugName", "1 = 0"),
+
+  /** {@code game_contract_scenario}: no other source lists a contract scenario. */
+  CONTRACT_SCENARIO(
+      P4kKind.CONTRACT_SCENARIO, "GameContractScenario", "e.className", "e.className", "1 = 0");
 
   /** The kind. */
   @NotNull private final P4kKind kind;
@@ -159,6 +168,8 @@ enum P4kSweepTarget {
       case REPUTATION_PERK_LIST -> REPUTATION_PERK_LIST;
       case GAME_FACTION -> GAME_FACTION;
       case BLUEPRINT_POOL -> BLUEPRINT_POOL;
+      case CONTRACT -> CONTRACT;
+      case CONTRACT_SCENARIO -> CONTRACT_SCENARIO;
     };
   }
 

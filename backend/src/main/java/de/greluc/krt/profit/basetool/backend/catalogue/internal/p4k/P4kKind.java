@@ -106,7 +106,19 @@ public enum P4kKind {
    * {@code blueprintPools}, the blueprints a contract reward draws from, imported into {@code
    * blueprint_pool} (REQ-P4K-106).
    */
-  BLUEPRINT_POOL("blueprintPools");
+  BLUEPRINT_POOL("blueprintPools"),
+
+  /**
+   * {@code contracts}, the contracts and sub contracts of the contract generators, imported into
+   * {@code game_contract} (REQ-P4K-109).
+   */
+  CONTRACT("contracts"),
+
+  /**
+   * {@code contractScenarios}, the faction reward tiers of a contract scenario, imported into
+   * {@code game_contract_scenario} (REQ-P4K-109).
+   */
+  CONTRACT_SCENARIO("contractScenarios");
 
   /** The top-level field of the catalogue that holds this kind, also its completeness key. */
   @Getter @NotNull private final String catalogueField;
