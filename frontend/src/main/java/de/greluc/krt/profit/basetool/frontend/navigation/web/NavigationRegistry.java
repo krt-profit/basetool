@@ -775,6 +775,9 @@ public class NavigationRegistry {
                 of("admin.p4kimport", "/admin/p4k-import", "nav.admin.p4kImport")
                     .with(PALETTE_ONLY)
                     .gate(curator),
+                of("admin.p4kcorrections", "/admin/p4k-corrections", "nav.admin.p4kCorrections")
+                    .with(PALETTE_ONLY)
+                    .gate(curator),
                 of("admin.starmap", "/admin/starmap", "nav.admin.starmap")
                     .with(PALETTE_ONLY)
                     .gate(curator),
@@ -860,7 +863,11 @@ public class NavigationRegistry {
         NavigationPageTabs.of(
             "admin.blueprints", "admin.defaultblueprints", "admin.blueprintaliases"),
         NavigationPageTabs.of(
-            "admin.p4kimport", "admin.starmap", "admin.items", "admin.syncreports"),
+            "admin.p4kimport",
+            "admin.p4kcorrections",
+            "admin.starmap",
+            "admin.items",
+            "admin.syncreports"),
         NavigationPageTabs.of(
             "admin.settings.general", "admin.supply", "admin.purchasing", "admin.dangerzone"));
   }

@@ -22,7 +22,10 @@ package de.greluc.krt.profit.basetool.backend.catalogue.web;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionChangeRequest;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionCreateRequest;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionFilter;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionSource;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
@@ -64,27 +67,43 @@ public class AdminP4kCorrectionController {
   private final P4kCorrectionService correctionService;
 
   /**
-   * Pages the live or the lifted corrections.
+   * Pages the live or the lifted corrections, narrowed by every filter that is given.
    *
    * @param lifted {@code true} for the lifted corrections, last lifted first; else the live ones,
    *     newest first
+   * @param source the source to narrow to, or {@code null} for both
+   * @param kind the kind to narrow to, or {@code null} for every kind
+   * @param recordGuid the record GUID to narrow to, or {@code null} for every record
+   * @param fieldPath the exact path to narrow to, or {@code null} for every path
    * @param page zero-based page index
    * @param size page size
    * @return the page of corrections
    */
   @GetMapping
-  @Operation(summary = "List the live or the lifted P4K corrections.")
+  @Operation(summary = "List the live or the lifted P4K corrections, optionally filtered.")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The corrections."),
+    @ApiResponse(responseCode = "400", description = "A filter is no valid value."),
     @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT.")
   })
   @PreAuthorize(Roles.CAN_CORRECT_CATALOGUE)
   public PageResponse<P4kCorrectionDto> corrections(
       @RequestParam(defaultValue = "false") boolean lifted,
+      @RequestParam(required = false) @Nullable P4kCorrectionSource source,
+      @RequestParam(required = false) @Nullable P4kKind kind,
+      @RequestParam(required = false) @Nullable UUID recordGuid,
+      @RequestParam(required = false) @Nullable String fieldPath,
       @RequestParam(required = false) @Nullable Integer page,
       @RequestParam(required = false) @Nullable Integer size) {
+    P4kCorrectionFilter filter =
+        new P4kCorrectionFilter(
+            lifted,
+            source,
+            kind,
+            recordGuid,
+            fieldPath == null || fieldPath.isBlank() ? null : fieldPath.strip());
     return PageResponse.of(
-        correctionService.page(lifted, PaginationUtil.createUnsortedPageRequest(page, size)));
+        correctionService.page(filter, PaginationUtil.createUnsortedPageRequest(page, size)));
   }
 
   /**

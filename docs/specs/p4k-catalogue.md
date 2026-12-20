@@ -3843,7 +3843,8 @@ reports the corrections and stores nothing of them.
 ### REQ-P4K-093 — curators make, change and lift corrections through the API, audited
 
 `/api/v1/catalog/admin/import/p4k/corrections` lists the live corrections, or the lifted ones,
-page by page, reads one, creates a curator's correction (`201`), changes its value, reasons or
+page by page and narrowed by source, kind, record GUID and path (an unknown source or kind is
+`400`), reads one, creates a curator's correction (`201`), changes its value, reasons or
 evidence, and lifts it (`DELETE`, with the version); all of it under `CATALOGUE_CORRECT`
 (REQ-SEC-095). A change and a lift echo the version (`409` when stale) and reach only a live
 curator's correction: an scmdb correction is written by its sync alone (#3108). A path or a value
@@ -3863,6 +3864,7 @@ never the reasons or the link.
 - [x] Each write writes one audit event whose details hold no reason or link.
 - [x] An invalid path, value, reason or link is `400`; a member without `CATALOGUE_CORRECT` is
   `403`.
+- [x] The list narrows to the source, kind, record and path given.
 
 **Enforced by:** `AdminP4kCorrectionControllerMvcTest`, `AuthorizationMatrixTest` · **Code:**
 `AdminP4kCorrectionController`, `P4kCorrectionService` · **ADR:**
@@ -4043,9 +4045,10 @@ import or a sync runs).
 The reason is a curator's free text: the Personensuche searches it and an erasure reviews it by
 hand; the disable records no actor. A case `SCMDB_ENTRY_UNMAPPED` or `SCMDB_DISABLED_CHANGED` is
 resolved as keep only; a case `SCMDB_CURATOR_DIFFERS` as keep or lift, which lifts the curator's
-correction (REQ-P4K-095). The P4K import page shows the state, reads the list again, and disables
-and enables in place; a read, a disable, an enable and an APPLY announce the section `scmdb` of the
-room `catalogue-admin` after the commit (REQ-FE-015), so a peer's page follows without a reload.
+correction (REQ-P4K-095). The P4K corrections page (REQ-P4K-108) shows the state, reads the list
+again, and disables and enables in place; a read, a disable, an enable and an APPLY announce the
+sections `scmdb` and `corrections` of the room `catalogue-admin` after the commit (REQ-FE-015), so
+a peer's page follows without a reload.
 
 **Acceptance**
 
@@ -4061,6 +4064,36 @@ room `catalogue-admin` after the commit (REQ-FE-015), so a peer's page follows w
 [ADR-0456](../adr/0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) · **Issues:**
 #3108
 
+### REQ-P4K-108 — curators keep the corrections on their own page
+
+`/admin/p4k-corrections` (`CATALOGUE_CORRECT`, palette and the tabs of the P4K import page) lists
+the live corrections, or the lifted ones, 25 per page, narrowed by source, kind, record GUID and
+path, with the record, the field, the corrected and the raw value, the source, the reasons and
+whether a run applied it yet. A curator creates a correction, changes the value, reasons or link of
+a live curator's correction and lifts it after an inline confirmation; an scmdb correction is
+read-only there and offers to override it with a curator's correction of the same address. The
+form says that the reasons are shown to members and the corrected and raw values publicly. The
+page holds the scmdb panel of REQ-P4K-099.
+
+The import page links to it: a correction's review case opens its correction, a `CORRECTED` change
+the record's corrections, and any other change of a correctable record a new correction of that
+record. Each write updates the list in place and announces the section `corrections` of the room
+`catalogue-admin` after the commit (REQ-FE-015); a peer's page reloads its list, and a stale
+version shows the problem and the row's current state. Chips on member pages that mark a
+corrected value are not part of this page (#3100).
+
+**Acceptance**
+
+- [x] A curator creates, changes and lifts a correction without a reload; a peer's list follows.
+- [x] A link from a review case or a change opens the page on that correction or record.
+- [x] A member without `CATALOGUE_CORRECT` gets `403` on the page and every relay.
+
+**Enforced by:** `AdminP4kCorrectionsPageControllerMvcTest`, `AdminP4kImportPageControllerMvcTest`,
+`CatalogueAdminLiveSyncTest`, `LiveSyncSectionMapParityTest`, `P4kCorrectionsE2eTest` · **Code:**
+`AdminP4kCorrectionsPageController`, `AdminP4kCorrectionRelayController`,
+`P4kCorrectionBackendClient`, `p4k-corrections.js`,
+`p4k-corrections-link.js`, `CatalogueAdminLiveSync` · **ADR:**
+[ADR-0454](../adr/0454-p4k-corrections-are-an-overlay-on-the-parsed-export.md) · **Issues:** #3093
 ### REQ-P4K-100 — a fuel tank's capacity is stored per item and shown on its page
 
 The reduced catalogue of p4kx 0.5.3 lists the resource containers of every fuel tank in

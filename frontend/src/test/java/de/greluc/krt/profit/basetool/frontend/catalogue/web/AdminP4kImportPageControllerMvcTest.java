@@ -112,7 +112,8 @@ class AdminP4kImportPageControllerMvcTest {
         RUN.toString(),
         "2026-11-01T10:00:00Z",
         resolution,
-        resolution == null ? null : "2026-11-02T10:00:00Z");
+        resolution == null ? null : "2026-11-02T10:00:00Z",
+        null);
   }
 
   @Test
@@ -138,15 +139,13 @@ class AdminP4kImportPageControllerMvcTest {
             "id=\"krt-p4k-review-reason\"",
             "id=\"krt-p4k-review-detail\"",
             "id=\"krt-p4k-mark-anyway\"",
-            "id=\"krt-p4k-scmdb\"",
-            "id=\"krt-p4k-scmdb-read\"",
             "/js/catalogue/p4k-report.js",
             "Markierung trotzdem anwenden");
   }
 
   @Test
   @WithMockUser(authorities = {"ROLE_KRT_MEMBER", "CATALOGUE_CORRECT"})
-  void aCurator_getsTheScmdbPanelWithItsFormAndLabels() throws Exception {
+  void thePage_linksToTheCorrectionsPage_andLeavesTheScmdbPanelToIt() throws Exception {
     String html =
         mockMvc
             .perform(get("/admin/p4k-import").locale(Locale.GERMAN))
@@ -157,23 +156,10 @@ class AdminP4kImportPageControllerMvcTest {
 
     assertThat(html)
         .contains(
-            "id=\"krt-p4k-scmdb\"",
-            "id=\"krt-p4k-scmdb-read\"",
-            "id=\"krt-p4k-scmdb-mismatch\"",
-            "id=\"krt-p4k-scmdb-last-read\"",
-            "id=\"krt-p4k-scmdb-corrections\"",
-            "id=\"krt-p4k-scmdb-disables\"",
-            "id=\"krt-p4k-scmdb-disable-reason\"",
-            "maxlength=\"300\"",
-            "300 Zeichen.",
-            "Aktive scmdb-Korrekturen",
-            "nur gez",
-            "'scmdbOutcome.READ': \"Neue Liste gelesen\"",
-            "'scmdbOutcome.FAILED': \"Abfrage fehlgeschlagen\"",
-            "'scmdbMismatch': \"scmdb hat seit {1} keine Liste f",
-            "'scmdbDisable': \"Deaktivieren\"",
-            "'scmdbEnable': \"Aktivieren\"",
-            "'scmdbToastRead': \"scmdb-Abfrage: {0}\"");
+            "'openCorrection': \"Zur Korrektur\"",
+            "'showCorrections': \"Korrekturen anzeigen\"",
+            "'correctRecord': \"Wert korrigieren\"")
+        .doesNotContain("id=\"krt-p4k-scmdb\"", "'scmdbDisable'");
   }
 
   @Test

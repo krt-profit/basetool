@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.correction;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLiveSync;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRun;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportRunRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kReviewReason;
@@ -70,23 +71,26 @@ public class P4kCorrectionService {
   private final P4kImportRunRepository runRepository;
   private final SyncCoordinator syncCoordinator;
   private final AuditRecorder auditRecorder;
+  private final CatalogueAdminLiveSync adminLiveSync;
   private final ObjectProvider<P4kCorrectionService> self;
 
   /**
-   * Pages the live or the lifted corrections.
+   * Pages the live or the lifted corrections that match the filter.
    *
-   * @param lifted {@code true} for the lifted ones, last lifted first; else the live ones, newest
-   *     first
+   * @param filter live or lifted, and the source, kind, record and path to narrow to
    * @param pageable the page
-   * @return the page
+   * @return the page: lifted ones last lifted first, live ones newest first
    */
   @Transactional(readOnly = true)
   @NotNull
-  public Page<P4kCorrectionDto> page(boolean lifted, @NotNull Pageable pageable) {
+  public Page<P4kCorrectionDto> page(
+      @NotNull P4kCorrectionFilter filter, @NotNull Pageable pageable) {
     Page<P4kCorrection> corrections =
-        lifted
-            ? repository.findByLiftedAtIsNotNullOrderByLiftedAtDescIdDesc(pageable)
-            : repository.findByLiftedAtIsNullOrderByCreatedAtDescIdDesc(pageable);
+        filter.lifted()
+            ? repository.findLiftedMatching(
+                filter.source(), filter.kind(), filter.recordGuid(), filter.fieldPath(), pageable)
+            : repository.findLiveMatching(
+                filter.source(), filter.kind(), filter.recordGuid(), filter.fieldPath(), pageable);
     return corrections.map(P4kCorrectionDto::of);
   }
 
@@ -167,6 +171,7 @@ public class P4kCorrectionService {
         P4kCorrectionAudit.subject(saved),
         null,
         P4kCorrectionAudit.details(saved));
+    adminLiveSync.correctionsChanged();
     return P4kCorrectionDto.of(saved);
   }
 
@@ -251,6 +256,7 @@ public class P4kCorrectionService {
         P4kCorrectionAudit.subject(saved),
         null,
         P4kCorrectionAudit.details(saved).with("changed", String.join(",", changed)));
+    adminLiveSync.correctionsChanged();
     return P4kCorrectionDto.of(saved);
   }
 
@@ -306,6 +312,7 @@ public class P4kCorrectionService {
     P4kCorrection correction = load(correctionId);
     if (correction.isLive() && correction.getLastSeenRawValue() != null) {
       correction.setRawValue(correction.getLastSeenRawValue());
+      adminLiveSync.correctionsChanged();
     }
   }
 
@@ -346,6 +353,7 @@ public class P4kCorrectionService {
         P4kCorrectionAudit.subject(correction),
         null,
         P4kCorrectionAudit.details(correction));
+    adminLiveSync.correctionsChanged();
   }
 
   /**

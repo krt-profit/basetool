@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  * @param createdAt ISO-8601 instant the case was opened
  * @param resolution {@code KEEP}, {@code HIDE} or {@code null} while open
  * @param resolvedAt ISO-8601 instant of the resolution, or {@code null}
+ * @param correctionId the correction a {@code CORRECTION_*} case is about, or {@code null}
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 @DtoMirror
@@ -62,4 +63,5 @@ public record P4kReviewCaseDto(
     String lastRunId,
     String createdAt,
     @BackendEnumAsString String resolution,
-    String resolvedAt) {}
+    String resolvedAt,
+    String correctionId) {}

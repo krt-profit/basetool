@@ -28,10 +28,10 @@ import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
 /**
- * Tells the open admin starmap, shops, items, P4K import and loaner matrix pages that what they
- * list changed (REQ-FE-010, REQ-FE-015): after the commit, one frame to the global {@link
- * LiveSyncTopicClass#CATALOGUE_ADMIN} room naming the page's section, never for a rolled-back
- * write.
+ * Tells the open admin starmap, shops, items, P4K import, P4K corrections and loaner matrix pages
+ * that what they list changed (REQ-FE-010, REQ-FE-015): after the commit, one frame to the global
+ * {@link LiveSyncTopicClass#CATALOGUE_ADMIN} room naming the page's section, never for a
+ * rolled-back write.
  */
 @Component
 @RequiredArgsConstructor
@@ -56,10 +56,13 @@ public class CatalogueAdminLiveSync {
   public static final String REVIEW = "review";
 
   /**
-   * Section of the P4K import page: the scmdb list in force, its live corrections and the disabled
-   * addresses (REQ-P4K-099).
+   * Section of the P4K corrections page: the scmdb list in force, its live corrections and the
+   * disabled addresses (REQ-P4K-099).
    */
   public static final String SCMDB = "scmdb";
+
+  /** Section of the P4K corrections page: the list of corrections (REQ-P4K-108). */
+  public static final String CORRECTIONS = "corrections";
 
   /**
    * Section of the loaner matrix page: the tab „Revisionen" with the last read (REQ-HANGAR-026).
@@ -118,17 +121,29 @@ public class CatalogueAdminLiveSync {
     announce(List.of(REVIEW));
   }
 
-  /** Announces that a read stored scmdb's list or a curator disabled or enabled an address. */
+  /**
+   * Announces that a read stored scmdb's list or a curator disabled or enabled an address; both can
+   * make or lift scmdb corrections.
+   */
   public void scmdbChanged() {
-    announce(List.of(SCMDB));
+    announce(List.of(SCMDB, CORRECTIONS));
+  }
+
+  /**
+   * Announces that a curator created, changed or lifted a correction, or kept or lifted one from
+   * its review case.
+   */
+  public void correctionsChanged() {
+    announce(List.of(CORRECTIONS));
   }
 
   /**
    * Announces that an APPLY ran: it may have changed the starmap tree, its links and the shop
-   * links, it adds a run, it opens and closes review cases and it follows scmdb's list.
+   * links, it adds a run, it opens and closes review cases, it follows scmdb's list and it records
+   * the raw value each correction met.
    */
   public void applied() {
-    announce(List.of(STARMAP, SHOPS, RUNS, REVIEW, SCMDB));
+    announce(List.of(STARMAP, SHOPS, RUNS, REVIEW, SCMDB, CORRECTIONS));
   }
 
   /**

@@ -36,6 +36,8 @@ import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
  *     render target's JSON answer, or null after the error toast or a newer read
  * @property {(key: string) => string} t reads one label of the page's dictionary
  * @property {KrtPageSections} sections the page's room in the admin catalogue live sync
+ * @property {() => void} onChanged runs after a read, disable or enable succeeded, since each can
+ *     make or lift scmdb corrections
  */
 
 /** The panel's section key in the admin catalogue room. */
@@ -58,14 +60,14 @@ const SCMDB_COUNT_CELLS = /** @type {Array<[string, ScmdbCount]>} */ ([
 ]);
 
 /**
- * Builds the scmdb panel of the P4K import page (REQ-P4K-097, REQ-P4K-099): the applied set and
+ * Builds the scmdb panel of the P4K corrections page (REQ-P4K-097, REQ-P4K-099): the applied set and
  * the last read, the live scmdb corrections with their inline disable, and the disabled addresses
  * with their enable. Every write re-renders the panel in place and tells the room.
  *
  * @param {ScmdbPanelConfig} config the page's collaborators
  * @returns {{ init: () => void, refresh: () => void }} wires and loads the panel; re-reads it
  */
-export function createScmdbPanel({ pageUrl, readJson, t, sections }) {
+export function createScmdbPanel({ pageUrl, readJson, t, sections, onChanged }) {
     /** @type {Map<string, ScmdbCorrection>} */
     const shownCorrections = new Map();
     /** @type {Map<string, ScmdbDisable>} */
@@ -270,6 +272,7 @@ export function createScmdbPanel({ pageUrl, readJson, t, sections }) {
             .then((result) => {
                 if (result.ok) {
                     sections.notify(SCMDB_SECTION);
+                    onChanged();
                 } else if (result.status > 0) {
                     refresh();
                 }

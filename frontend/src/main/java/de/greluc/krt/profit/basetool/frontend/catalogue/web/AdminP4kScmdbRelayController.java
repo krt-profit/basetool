@@ -45,11 +45,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * JSON proxy of the scmdb panel of the {@code /admin/p4k-import} page (REQ-P4K-097, REQ-P4K-099);
- * the panel swaps its state, corrections and disables in place through {@code krtFetch}.
+ * JSON proxy of the scmdb panel of the {@code /admin/p4k-corrections} page (REQ-P4K-097,
+ * REQ-P4K-099); the panel swaps its state, corrections and disables in place through {@code
+ * krtFetch}.
  */
 @RestController
-@RequestMapping("/admin/p4k-import/scmdb")
+@RequestMapping("/admin/p4k-corrections/scmdb")
 @RequiredArgsConstructor
 @Slf4j
 public class AdminP4kScmdbRelayController {

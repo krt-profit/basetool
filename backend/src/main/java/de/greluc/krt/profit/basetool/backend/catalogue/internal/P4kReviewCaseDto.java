@@ -45,6 +45,8 @@ import org.jetbrains.annotations.Nullable;
  * @param createdAt when the case was opened
  * @param resolution the admin's decision, or {@code null} while open
  * @param resolvedAt when it was resolved, or {@code null}
+ * @param correctionId the correction a {@code CORRECTION_*} case is about (REQ-P4K-094), else
+ *     {@code null}
  */
 public record P4kReviewCaseDto(
     @NotNull UUID id,
@@ -62,4 +64,5 @@ public record P4kReviewCaseDto(
     @NotNull UUID lastRunId,
     @Nullable Instant createdAt,
     @Nullable P4kReviewResolution resolution,
-    @Nullable Instant resolvedAt) {}
+    @Nullable Instant resolvedAt,
+    @Nullable UUID correctionId) {}

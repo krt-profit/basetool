@@ -126,6 +126,16 @@
 /admin/org-structure/squadrons/{id}/delete POST headers=[X-Requested-With=XMLHttpRequest] -> AdminSquadronsPageController#deleteSquadronAjax gate=class:hasRole('ADMIN') layout=yes
 /admin/org-structure/squadrons/{id}/update POST -> AdminSquadronsPageController#updateSquadron gate=class:hasRole('ADMIN') layout=yes
 /admin/org-structure/squadrons/{id}/update POST headers=[X-Requested-With=XMLHttpRequest] -> AdminSquadronsPageController#updateSquadronAjax gate=class:hasRole('ADMIN') layout=yes
+/admin/p4k-corrections GET -> AdminP4kCorrectionsPageController#view gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
+/admin/p4k-corrections/corrections GET -> AdminP4kCorrectionRelayController#corrections gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-corrections/corrections POST -> AdminP4kCorrectionRelayController#create gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-corrections/corrections/{id} DELETE -> AdminP4kCorrectionRelayController#lift gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-corrections/corrections/{id} GET -> AdminP4kCorrectionRelayController#correction gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-corrections/corrections/{id} PUT -> AdminP4kCorrectionRelayController#change gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-corrections/scmdb GET -> AdminP4kScmdbRelayController#state gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-corrections/scmdb/disables POST -> AdminP4kScmdbRelayController#disable gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-corrections/scmdb/disables/{id} DELETE -> AdminP4kScmdbRelayController#enable gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
+/admin/p4k-corrections/scmdb/read POST -> AdminP4kScmdbRelayController#read gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/p4k-import GET -> AdminP4kImportPageController#view gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=yes
 /admin/p4k-import/due GET -> AdminP4kReportController#due gate=method:hasRole('ADMIN') layout=no
 /admin/p4k-import/jobs GET -> AdminP4kImportPageController#listJobs gate=class:hasRole('ADMIN') layout=yes
@@ -144,10 +154,6 @@
 /admin/p4k-import/review-workspace/{caseId}/apply POST -> AdminP4kReviewWorkspaceController#apply gate=class:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/p4k-import/runs GET -> AdminP4kReportController#runs gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/p4k-import/runs/{id}/changes GET -> AdminP4kReportController#runChanges gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
-/admin/p4k-import/scmdb GET -> AdminP4kScmdbRelayController#state gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
-/admin/p4k-import/scmdb/disables POST -> AdminP4kScmdbRelayController#disable gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
-/admin/p4k-import/scmdb/disables/{id} DELETE -> AdminP4kScmdbRelayController#enable gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
-/admin/p4k-import/scmdb/read POST -> AdminP4kScmdbRelayController#read gate=method:hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') layout=no
 /admin/person-search GET -> AdminPersonSearchPageController#page gate=method:hasRole('ADMIN') layout=yes
 /admin/personal-blueprints GET -> AdminPersonalBlueprintsPageController#view gate=class:hasRole('ADMIN') layout=yes
 /admin/personal-blueprints/delete-all-users POST -> AdminPersonalBlueprintsPageController#deleteAllUsers gate=class:hasRole('ADMIN') layout=yes

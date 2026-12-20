@@ -1073,6 +1073,8 @@ interface Window {
     krtMemberEditI18n?: KrtI18nDict;
     krtDeletionRequestsI18n?: KrtI18nDict;
     krtP4kImportI18n?: KrtI18nDict;
+    /** Labels of the P4K corrections page, from `p4k-corrections.html`. */
+    krtP4kCorrectionsI18n?: KrtI18nDict;
     /** Labels of the admin starmap page, from `starmap.html`. */
     krtStarmapI18n?: KrtI18nDict;
     /** Labels of the admin shops page, from `shops.html`. */
@@ -1083,6 +1085,8 @@ interface Window {
     krtBlueprintsRecipeI18n?: KrtI18nDict;
 
     krtP4kImportEndpoints?: Record<string, string>;
+    /** The proxy base URL of the P4K corrections page, from `p4k-corrections.html`. */
+    krtP4kCorrectionsEndpoints?: Record<string, string>;
     krtBlueprintsEndpoints?: Record<string, string>;
     /**
      * Toast and confirm-dialog labels from `fragments/toast.html`; required because `toast.js`
