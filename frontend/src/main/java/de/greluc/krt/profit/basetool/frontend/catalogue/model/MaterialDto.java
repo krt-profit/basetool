@@ -27,8 +27,9 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Data transfer record carrying Material payload; {@code resourceGroupManual} and {@code
- * refinedMaterialManual} tell whether a P4K APPLY keeps the admin's group and refined material.
+ * Data transfer record carrying Material payload; {@code p4kRecordGuid} is the GUID of the
+ * material's P4K commodity record, whose resource group and refined material only a P4K correction
+ * changes.
  */
 @DtoMirror
 public record MaterialDto(
@@ -49,10 +50,9 @@ public record MaterialDto(
     Long version,
     CommodityMiningData miningData,
     @Nullable String nameDe,
-    @Nullable Boolean resourceGroupManual,
-    @Nullable Boolean refinedMaterialManual) {
+    @Nullable UUID p4kRecordGuid) {
 
-  /** Creates a material without a German name or override flags. */
+  /** Creates a material without a German name or P4K record GUID. */
   public MaterialDto(
       UUID id,
       String name,
@@ -87,7 +87,6 @@ public record MaterialDto(
         isVisible,
         version,
         miningData,
-        null,
         null,
         null);
   }

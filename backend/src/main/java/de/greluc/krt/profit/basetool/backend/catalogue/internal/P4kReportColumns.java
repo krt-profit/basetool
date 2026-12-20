@@ -43,6 +43,12 @@ final class P4kReportColumns {
   /** The game UUID the SC Wiki and UEX join a row on (REQ-DATA-041). */
   static final String EXTERNAL_UUID = "external_uuid";
 
+  /** A material's resource group (REQ-P4K-025). */
+  static final String RESOURCE_GROUP = "category_id";
+
+  /** The material a material refines into (REQ-P4K-024). */
+  static final String REFINED_MATERIAL = "refined_material_id";
+
   /** Non-instantiable holder of constants. */
   private P4kReportColumns() {}
 }

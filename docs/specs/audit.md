@@ -754,18 +754,19 @@ The coverage list holds the **Katalog** area
     (`CATALOGUE_MATERIAL_*`, `CATALOGUE_MATERIAL_ALIAS_*`: created, updated, deleted; the material
     categories are the P4K resource groups, written only by the P4K APPLY of
     `CATALOGUE_P4K_APPLIED`, REQ-P4K-025, and `CATALOGUE_MATERIAL_CATEGORY_*` labels only earlier
-    entries of the retired admin editor); the P4K overrides of a material's resource group and
-    refined material (`CATALOGUE_MATERIAL_P4K_OVERRIDE_SET` with `field` and `valueId` when an
-    edit makes one, `CATALOGUE_MATERIAL_P4K_OVERRIDE_RELEASED` with `field` when the admin hands it
-    back, REQ-P4K-024/025); a P4K APPLY's hide of a UEX commodity no game source knows, and its
-    lift (`CATALOGUE_MATERIAL_SOURCELESS_VISIBILITY_CHANGED`, subject the material, `hidden=`,
-    `run=`, REQ-P4K-075); a P4K APPLY's retirement of a leftover material no member uses, hidden
-    or deleted once its twin took its identity (`CATALOGUE_MATERIAL_LEFTOVER_RETIRED`, subject the
-    retired material, `rule=SEEDED_NOT_CREATABLE|MANUAL_TWIN|WIKI_TWIN`, `deleted=`, `twin=` the
-    material that took its identity when there is one, `run=`, REQ-P4K-076…078); the UEX
-    commodity sync's merge of a material a second UEX listing keeps into the material holding the
-    P4K GUID (`CATALOGUE_MATERIAL_MERGED`, actor `system`, subject the surviving material, labelled
-    by its name, `retiredMaterial=`, `rule=UEX_WIKI_KEY`, `uexCommodityId=`, `references=`,
+    entries of the retired admin editor); a material's resource group and refined material
+    change only through a P4K correction (REQ-P4K-024/025), and
+    `CATALOGUE_MATERIAL_P4K_OVERRIDE_SET` / `CATALOGUE_MATERIAL_P4K_OVERRIDE_RELEASED` label only
+    earlier entries of the retired manual overrides; a P4K APPLY's hide of a UEX commodity no game
+    source knows, and its lift (`CATALOGUE_MATERIAL_SOURCELESS_VISIBILITY_CHANGED`, subject the
+    material, `hidden=`, `run=`, REQ-P4K-075); a P4K APPLY's retirement of a leftover material no
+    member uses, hidden or deleted once its twin took its identity
+    (`CATALOGUE_MATERIAL_LEFTOVER_RETIRED`, subject the retired material,
+    `rule=SEEDED_NOT_CREATABLE|MANUAL_TWIN|WIKI_TWIN`, `deleted=`, `twin=` the material that took
+    its identity when there is one, `run=`, REQ-P4K-076…078); the UEX commodity sync's merge
+    of a material a second UEX listing keeps into the material holding the P4K GUID
+    (`CATALOGUE_MATERIAL_MERGED`, actor `system`, subject the surviving material, labelled by its
+    name, `retiredMaterial=`, `rule=UEX_WIKI_KEY`, `uexCommodityId=`, `references=`,
     REQ-DATA-046); manufacturer,
     ship-type and terminal visibility
     (`*_VISIBILITY_CHANGED`, `hidden=`); a ship type's concept-ship override

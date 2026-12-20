@@ -40526,134 +40526,6 @@
         "x-domain" : "catalogue"
       }
     },
-    "/api/v1/materials/{id}/p4k-overrides/{field}" : {
-      "delete" : {
-        "operationId" : "releaseP4kOverride",
-        "parameters" : [ {
-          "in" : "path",
-          "name" : "id",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "format" : "uuid"
-          }
-        }, {
-          "in" : "path",
-          "name" : "field",
-          "required" : true,
-          "schema" : {
-            "type" : "string",
-            "enum" : [ "RESOURCE_GROUP", "REFINED_MATERIAL" ]
-          }
-        }, {
-          "in" : "query",
-          "name" : "version",
-          "required" : true,
-          "schema" : {
-            "type" : "integer",
-            "format" : "int64"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/MaterialDto"
-                }
-              }
-            },
-            "description" : "OK"
-          },
-          "400" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "Bad Request"
-          },
-          "401" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "Unauthorized"
-          },
-          "403" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "Forbidden"
-          },
-          "404" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "Not Found"
-          },
-          "409" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "Conflict"
-          },
-          "429" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
-            "headers" : {
-              "Retry-After" : {
-                "$ref" : "#/components/headers/Retry-After"
-              },
-              "X-Rate-Limit-Limit" : {
-                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
-              },
-              "X-Rate-Limit-Remaining" : {
-                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
-              },
-              "X-Rate-Limit-Retry-After-Seconds" : {
-                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
-              }
-            }
-          },
-          "500" : {
-            "content" : {
-              "application/problem+json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ProblemDetail"
-                }
-              }
-            },
-            "description" : "Internal Server Error"
-          }
-        },
-        "tags" : [ "catalogue" ],
-        "x-domain" : "catalogue"
-      }
-    },
     "/api/v1/materials/{id}/prices" : {
       "get" : {
         "operationId" : "getMaterialPrices",
@@ -106737,19 +106609,16 @@
             "type" : "string",
             "readOnly" : true
           },
+          "p4kRecordGuid" : {
+            "type" : "string",
+            "format" : "uuid",
+            "readOnly" : true
+          },
           "quantityType" : {
             "type" : "string"
           },
           "refinedMaterial" : {
             "$ref" : "#/components/schemas/MaterialDto"
-          },
-          "refinedMaterialManual" : {
-            "type" : "boolean",
-            "readOnly" : true
-          },
-          "resourceGroupManual" : {
-            "type" : "boolean",
-            "readOnly" : true
           },
           "type" : {
             "type" : "string"

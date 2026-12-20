@@ -7509,8 +7509,8 @@ in the role hierarchy.
   the generic `/api/v1/*/admin/**` rule; the handler gate decides.
 - **What it opens:** the P4K run list and run reports, the review cases and the review workspace
   (REQ-P4K-014…016), the corrections of single P4K values (REQ-P4K-093), the shop terminal links (REQ-P4K-042), the starmap links, visibility, storage
-  places and storage proposals (REQ-P4K-034…038), item obtainability (REQ-P4K-048), the release of a
-  `MaterialP4kOverride`, the writes of materials (create and change) and locations, ship-type and
+  places and storage proposals (REQ-P4K-034…038), item obtainability (REQ-P4K-048), the writes of
+  materials (create and change) and locations, ship-type and
   manufacturer visibility and the concept-ship override; in the web, the pages *P4K-Import* (without the import
   panels), *Sternenkarte*, *Shops*, *Items*, *Materialien* and *Orte*, the controls of *Schiffsdaten*
   and the live-sync room `catalogue-admin`.

@@ -8476,19 +8476,16 @@
             "type" : "string",
             "readOnly" : true
           },
+          "p4kRecordGuid" : {
+            "type" : "string",
+            "format" : "uuid",
+            "readOnly" : true
+          },
           "quantityType" : {
             "type" : "string"
           },
           "refinedMaterial" : {
             "$ref" : "#/components/schemas/MaterialDto"
-          },
-          "refinedMaterialManual" : {
-            "type" : "boolean",
-            "readOnly" : true
-          },
-          "resourceGroupManual" : {
-            "type" : "boolean",
-            "readOnly" : true
           },
           "type" : {
             "type" : "string"

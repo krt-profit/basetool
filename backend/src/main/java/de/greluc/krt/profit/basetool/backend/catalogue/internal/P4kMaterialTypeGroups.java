@@ -34,7 +34,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * The resource group of a material no commodity record of the run reconciles, taken from the {@code
  * ResourceType} it stands for (REQ-P4K-073): the type of its SC Wiki UUID or stored {@code
  * subtypeGuid} (G1), else the only type of its reduced name (G2). Only a live material without a
- * resource group takes one; a group an admin overrides stays, and a placeholder group ({@link
+ * resource group, or with an admin category, takes one; a placeholder group ({@link
  * P4kResourceTypes}) is never taken.
  */
 final class P4kMaterialTypeGroups {
@@ -93,7 +93,7 @@ final class P4kMaterialTypeGroups {
           .changed(
               P4kKind.COMMODITY,
               new P4kMaterialRecord(material),
-              MaterialP4kOverride.RESOURCE_GROUP.getColumn(),
+              P4kReportColumns.RESOURCE_GROUP,
               current == null ? null : current.getName(),
               group.getName());
       if (context.isApply()) {
@@ -102,7 +102,7 @@ final class P4kMaterialTypeGroups {
             material
                 .getP4kValueOrigins()
                 .confirm(
-                    MaterialP4kOverride.RESOURCE_GROUP.getColumn(),
+                    P4kReportColumns.RESOURCE_GROUP,
                     material.getCategory(),
                     group,
                     type.groupOrigin()));
@@ -113,17 +113,15 @@ final class P4kMaterialTypeGroups {
   }
 
   /**
-   * Whether a material lacks a resource group the import may give it: it is live, its group is none
-   * or an admin category, and no admin overrides it.
+   * Whether a material lacks a resource group the import may give it: it is live and its group is
+   * none or an admin category.
    *
    * @param material the material
    * @return {@code true} when the type's group is written
    */
   private static boolean needsGroup(@NotNull Material material) {
     MaterialCategory category = material.getCategory();
-    return !material.isP4kRetired()
-        && !material.isResourceGroupManual()
-        && (category == null || category.getP4kUuid() == null);
+    return !material.isP4kRetired() && (category == null || category.getP4kUuid() == null);
   }
 
   /**

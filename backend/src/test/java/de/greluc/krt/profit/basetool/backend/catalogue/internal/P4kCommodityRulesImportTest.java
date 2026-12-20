@@ -229,7 +229,6 @@ class P4kCommodityRulesImportTest {
 
     MaterialCategory gas = categoryRepository.findByP4kUuid(GAS).orElseThrow();
     assertThat(helium.getCategory()).isEqualTo(gas);
-    assertThat(helium.isResourceGroupManual()).isFalse();
     assertThat(
             hasCase(
                 P4kKind.COMMODITY,
@@ -250,24 +249,6 @@ class P4kCommodityRulesImportTest {
     runs.apply(P4kTestCatalogues.bytes(root), false);
 
     assertThat(ammo.getCategory()).isEqualTo(categoryRepository.findByP4kUuid(BULK).orElseThrow());
-  }
-
-  @Test
-  void aGroupAnAdminOverrides_staysWhenTheResourceTypeNamesAnother() {
-    ObjectNode root = P4kTestCatalogues.tree();
-    P4kCommodityFixtures.resourceGroup(root, GAS, "Gas", "Gas");
-    P4kCommodityFixtures.resourceType(root, HELIUM_TYPE, "Helium", "Helium", GAS);
-    MaterialCategory erz = new MaterialCategory();
-    erz.setName("Erz");
-    categoryRepository.save(erz);
-    Material helium = material("Helium", MaterialSourceSystem.WIKI_ONLY);
-    helium.setScwikiUuid(HELIUM_TYPE);
-    helium.setCategory(erz);
-    helium.setResourceGroupManual(true);
-
-    runs.apply(P4kTestCatalogues.bytes(root), false);
-
-    assertThat(helium.getCategory()).isEqualTo(erz);
   }
 
   @Test

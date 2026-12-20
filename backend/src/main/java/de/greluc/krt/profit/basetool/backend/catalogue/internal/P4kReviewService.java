@@ -132,8 +132,8 @@ public class P4kReviewService {
 
   /**
    * Resolves an open case as keep or hide, a {@code NO_RESOURCE_GROUP} case by assigning a resource
-   * group to its material as an admin override no APPLY writes over ({@link
-   * MaterialP4kOverride#RESOURCE_GROUP}), or a {@code RESOURCE_JOIN_NONE} / {@code
+   * group to its material, held for every later APPLY by a curator's correction of its commodity
+   * record's {@code typeGuid} (REQ-P4K-025), or a {@code RESOURCE_JOIN_NONE} / {@code
    * RESOURCE_JOIN_SEVERAL} case by assigning the material its {@code ResourceType} stands for;
    * every later APPLY links that resource's recipe lines to the assigned material (REQ-P4K-024).
    *
@@ -154,7 +154,8 @@ public class P4kReviewService {
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the version is
    *     stale
    * @throws BusinessConflictException when an APPLY or a Wiki or UEX sync holds the {@link
-   *     SyncCoordinator} lock over the rows a resolution writes
+   *     SyncCoordinator} lock over the rows a resolution writes, or a curator's correction of the
+   *     assigned material's resource group is live
    */
   @Transactional(propagation = Propagation.SUPPORTS)
   @NotNull
@@ -262,9 +263,13 @@ public class P4kReviewService {
         hide(reviewCase.getKind(), reviewCase.getRowId(), now);
       }
     }
-    if (ungrouped != null) {
+    if (ungrouped != null && group != null) {
       ungrouped.setCategory(group);
-      MaterialP4kOverride.RESOURCE_GROUP.set(ungrouped, true);
+      UUID recordGuid = ungrouped.getP4kUuid();
+      if (recordGuid != null) {
+        correctionService.correctResourceGroupFromCase(
+            recordGuid, Objects.requireNonNull(group.getP4kUuid()), adminId);
+      }
     }
     if (material != null) {
       reviewCase.setRowId(material.getId());

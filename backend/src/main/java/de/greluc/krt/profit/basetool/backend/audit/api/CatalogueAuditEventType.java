@@ -116,11 +116,15 @@ public enum CatalogueAuditEventType implements AuditEventType {
   /** An admin edited a material. */
   CATALOGUE_MATERIAL_UPDATED,
   /**
-   * An admin's edit made a material's resource group or refined material an override no P4K APPLY
-   * writes over (REQ-P4K-024, REQ-P4K-025).
+   * An admin's edit made a material's resource group or refined material a manual override; nothing
+   * records it, it names stored rows only, as a P4K correction holds such a value (REQ-P4K-024,
+   * REQ-P4K-025).
    */
   CATALOGUE_MATERIAL_P4K_OVERRIDE_SET,
-  /** An admin handed a material's overridden field back to the P4K import (REQ-P4K-024/025). */
+  /**
+   * An admin handed a material's manual override back to the P4K import; nothing records it, it
+   * names stored rows only (REQ-P4K-024, REQ-P4K-025).
+   */
   CATALOGUE_MATERIAL_P4K_OVERRIDE_RELEASED,
   /** An admin deleted a material. */
   CATALOGUE_MATERIAL_DELETED,
