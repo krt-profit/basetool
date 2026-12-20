@@ -125,7 +125,8 @@ final class P4kReducedParts {
       texts.accept(row);
     } else if (P4kReducedItems.PATHS.contains(path)) {
       items.accept(path, row);
-    } else if (P4kReducedItemStats.PATHS.contains(path)) {
+    } else if (P4kReducedItemStats.PATHS.contains(path)
+        || P4kReducedItemStats.Paths.VEHICLE_ARMOR.equals(path)) {
       stats.accept(path, row);
     } else if (P4kReducedFuelTanks.CONTAINERS.equals(path)) {
       fuelTanks.accept(row);
@@ -223,6 +224,7 @@ final class P4kReducedParts {
     Set<String> held = new HashSet<>(Set.of(PUBLIC_NAMES, GAME_TEXTS));
     held.addAll(P4kReducedItems.PATHS);
     held.addAll(P4kReducedItemStats.PATHS);
+    held.add(P4kReducedItemStats.Paths.VEHICLE_ARMOR);
     held.add(P4kReducedFuelTanks.CONTAINERS);
     held.add(P4kReducedMiningLasers.LASERS);
     held.addAll(P4kReducedCargoGrids.PATHS);

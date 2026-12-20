@@ -4677,11 +4677,13 @@ import alone.
 `P4kReducedContractScenarios`, `P4kContractReconciler`, `P4kContractScenarioReconciler`,
 `GameContract`, `GameContractScenario`, V526 · **Issues:** #3097
 
-### REQ-P4K-111 — shield, quantum drive and suit armour facts are stored per item beside the stats
+### REQ-P4K-111 — shield, quantum drive, armour and resource flow facts are stored per item beside the stats
 
 Beside the blueprint stat base values (REQ-P4K-030) the import stores the values a shield
-generator, a quantum drive or a suit armour states as **item facts** in `game_item_fact` (`V530`),
-one row per item and fact (`GameItemFact`, each with its unit and group). The blueprint stat
+generator, a quantum drive, a suit armour, a vehicle armour or a resource component states as
+**item facts** in `game_item_fact` (`V530`, `V531`), one row per item and fact (`GameItemFact`,
+each with its unit and group: `SHIELD`, `QUANTUM_DRIVE`, `SUIT_ARMOR`, `RESOURCE_FLOWS`,
+`VEHICLE_ARMOR`). The blueprint stat
 vocabulary (`BlueprintStatProperty`) stays the crafting vocabulary; a fact's name never equals a
 stat's.
 
@@ -4702,16 +4704,39 @@ stat's.
   (`ARMOR_MITIGATION_<TYPE>`, the physical one stays `ARMOR_DAMAGE_MITIGATION`) and each
   channel's `threshold`, `damageCap` and `damageCapLimit`
   (`ARMOR_<TYPE>_{THRESHOLD,DAMAGE_CAP,DAMAGE_CAP_LIMIT}`).
+- **Resource flows** (`configurations.resourceComponents`): of the `Online` state, the first
+  `Power` draw of a consumption or conversion delta in power segments
+  (`POWER_CONSUMPTION_SEGMENTS`) or standard resource units per second (`POWER_CONSUMPTION_SRU`)
+  and that delta's `minimumConsumptionFraction` (`POWER_MIN_CONSUMPTION_FRACTION`), the `Coolant`
+  draw (`COOLANT_CONSUMPTION`), the `Fuel` draw in standard or hundredth units
+  (`FUEL_CONSUMPTION`, `FUEL_CONSUMPTION_CENTI_SRU`) and the `low`, `medium` and `high` power
+  ranges' `start` (power segment) and `modifier` (`POWER_RANGE_<RANGE>_{START,MODIFIER}`); of the
+  `Travelling` state, the `Power` draw (`POWER_CONSUMPTION_TRAVELLING_{SEGMENTS,SRU}`) and the
+  `QuantumFuel` draw in standard or millionth units (`QUANTUM_FUEL_CONSUMPTION`,
+  `QUANTUM_FUEL_CONSUMPTION_MICRO_SRU`). Each draw is stored in the unit the row states, never
+  converted; of several deltas of one resource and unit, the first counts. Other states and what a
+  component generates give no fact; the first `Power` and `Coolant` generation stay the blueprint
+  stats `POWER_GENERATION` and `COOLANT_GENERATION`.
+- **Vehicle armour** (`configurations.vehicleArmor`): the infrared, electromagnetic and
+  cross-section signal multipliers (`ARMOR_SIGNAL_<SIGNAL>`); a `damageMultiplier` of the kind
+  `info` gives one multiplier per damage type (`VEHICLE_ARMOR_DAMAGE_MULTIPLIER_<TYPE>`), one of
+  the kind `parameters` its `damageTotal` (`VEHICLE_ARMOR_DAMAGE_TOTAL`); the penetration
+  resistance's `basePenetrationReduction` and per-type absorption
+  (`VEHICLE_ARMOR_PENETRATION_{BASE_REDUCTION,ABSORPTION_<TYPE>}`) and the deflection value per
+  type (`VEHICLE_ARMOR_DEFLECTION_<TYPE>`). The health curve and the damage macro link give no
+  value. The dataset has its own completeness key `vehicleArmor`; the items' completeness does not
+  depend on it.
 - **Values.** Only a finite number is stored; a present zero is a value. Of several rows for one
   owner or macro, the first counts. The facts add no stat block, so they do not change whether an
   item's health counts.
 - **Origins.** Each fact keeps the strictest origin of the rows it is read from: the item's shield
-  generator or quantum drive rows, or its suit armour rows joined with the linked macro's
-  (REQ-P4K-085).
+  generator, quantum drive, resource component or vehicle armour rows, or its suit armour rows
+  joined with the linked macro's (REQ-P4K-085).
 - **Writes.** An APPLY writes the facts of every item the run matched or created, beside its stat
   base values: a changed value is updated, an unchanged one takes a changed origin, and while the
   catalogue's items are complete a stored fact the item no longer carries is removed unless it is
-  unstated. A partial catalogue and a preview keep the stored rows. An item merge moves each fact
+  unstated; a vehicle armour fact only while `vehicleArmor` is complete as well. A partial
+  catalogue and a preview keep the stored rows. An item merge moves each fact
   the survivor lacks onto it, and the redirect archive keeps both items' facts.
 - **Read.** The exchange catalogue's items carry the facts in their `stats` beside the stat base
   values, with the P4K as their source and their own origin (REQ-CATX-013).
@@ -4727,16 +4752,23 @@ stat's.
   a missing boost give none.
 - [x] A suit armour gives the five non-physical mitigations as `1 − multiplier` and every threshold
   and cap; each group keeps the origin of its rows.
+- [x] The `Online` state gives each draw in its stated unit, the power fraction and the power
+  ranges; the `Travelling` state gives its power and quantum fuel draws; the first delta of a
+  resource and unit counts; another state and a generation give none.
+- [x] A vehicle armour gives its finite signals, its damage multipliers or damage total by kind, its
+  penetration and deflection values, and adds no stat block.
 - [x] An APPLY inserts, updates and removes facts as stated and keeps an unstated one; a partial
-  catalogue keeps them.
+  catalogue keeps them, and a partial `vehicleArmor` keeps the vehicle armour facts.
 - [x] An item merge moves the facts the survivor lacks and archives both items' facts.
 - [x] The exchange catalogue's item stats carry the facts in property order.
 
 **Enforced by:** `P4kReducedItemFactsTest`, `GameItemFactTest`, `GameItemFactWriterTest`,
+`P4kItemStatReconcilerFactGroupsTest`, `P4kReducedLiveCatalogueTest`,
 `ItemReconciliationIntegrationTest`, `CatalogueItemReaderServiceTest`,
 `CatalogueStatBusinessGaugesTest`, `P4kEnumCheckConstraintTest` · **Code:** `GameItemFact`,
-`P4kReducedItemFacts`, `P4kItemFacts`, `GameItemFactWriter`, `GameItemFactValue`,
-`P4kItemStatReconciler`, `CatalogueItemReassignmentRepository`, `CatalogueItemReaderService`, V530
+`P4kReducedItemFacts`, `P4kReducedFlowFacts`, `P4kItemFacts`, `GameItemFactWriter`,
+`GameItemFactValue`, `P4kItemStatReconciler`, `CatalogueItemReassignmentRepository`,
+`CatalogueItemReaderService`, V530, V531
 · **Issues:** #3098
 
 ## Out of scope
@@ -4753,7 +4785,8 @@ stat's.
   (REQ-P4K-096); the member route names scmdb as a correction's source once it shows corrections
   (#3100).
 - **Item stats beyond blueprints and the item facts:** only the stat base values blueprints need
-  (REQ-P4K-030) and the shield, quantum drive and suit armour facts (REQ-P4K-111) are imported.
+  (REQ-P4K-030) and the shield, quantum drive, suit and vehicle armour and resource flow facts
+  (REQ-P4K-111) are imported.
 - **Trade-route calculation and the starmap view** (#2824, #2827, #2828): this spec supplies their
   data basis (starmap objects with positions and visibility, ship cargo); the route calculation and
   the map view are designed there.

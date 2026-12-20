@@ -62,5 +62,8 @@ public enum P4kStatSource {
   MODIFIER,
 
   /** The item's health. */
-  DURABILITY
+  DURABILITY,
+
+  /** The item's vehicle armour, read into item facts only (REQ-P4K-111). */
+  VEHICLE_ARMOR
 }

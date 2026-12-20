@@ -310,7 +310,7 @@ The SC-Wiki page walk came back INCOMPLETE on three consecutive daily runs. Sinc
 
 ### P4kItemFactsMissing
 
-`max(basetool_catalogue_items_with_facts) == 0` for 48h while P4K stat base values exist: no item has a row in `game_item_fact`, so the exchange catalogue's items carry no shield, quantum drive or suit armour values. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `configurations.shieldGenerators`, `configurations.quantumDrives` and `definitions.damageResistanceMacros` rows still carry their fields and that `P4kReducedItemFacts` reads them (REQ-P4K-111, REQ-OBS-023).
+`max(basetool_catalogue_items_with_facts) == 0` for 48h while P4K stat base values exist: no item has a row in `game_item_fact`, so the exchange catalogue's items carry no shield, quantum drive, armour or resource flow values. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `configurations.shieldGenerators`, `configurations.quantumDrives`, `configurations.resourceComponents`, `configurations.vehicleArmor` and `definitions.damageResistanceMacros` rows still carry their fields and that `P4kReducedItemFacts` reads them (REQ-P4K-111, REQ-OBS-023).
 
 ### P4kWeaponFlightDistanceMissing
 

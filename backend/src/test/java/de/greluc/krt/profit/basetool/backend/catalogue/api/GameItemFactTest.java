@@ -52,6 +52,8 @@ class GameItemFactTest {
     assertThat(GameItemFactGroup.SHIELD.facts()).hasSize(37);
     assertThat(GameItemFactGroup.QUANTUM_DRIVE.facts()).hasSize(37);
     assertThat(GameItemFactGroup.SUIT_ARMOR.facts()).hasSize(23);
-    assertThat(GameItemFact.values()).hasSize(97);
+    assertThat(GameItemFactGroup.RESOURCE_FLOWS.facts()).hasSize(16);
+    assertThat(GameItemFactGroup.VEHICLE_ARMOR.facts()).hasSize(23);
+    assertThat(GameItemFact.values()).hasSize(136);
   }
 }

@@ -44,7 +44,10 @@ import tools.jackson.databind.JsonNode;
  */
 final class P4kReducedItemStats {
 
-  /** The datasets this part reads. */
+  /**
+   * The datasets this part reads that the items' completeness depends on; it also reads {@link
+   * Paths#VEHICLE_ARMOR}.
+   */
   static final Set<String> PATHS =
       Set.of(
           Paths.WEAPON_ACTIONS,
@@ -203,6 +206,12 @@ final class P4kReducedItemStats {
     /** The health of items. */
     static final String DURABILITY = "configurations.durability";
 
+    /**
+     * The vehicle armours, read into item facts only; not in {@link #PATHS}, so the items'
+     * completeness does not depend on them; their own completeness key is {@code vehicleArmor}.
+     */
+    static final String VEHICLE_ARMOR = "configurations.vehicleArmor";
+
     /** Non-instantiable holder of constants. */
     private Paths() {}
   }
@@ -269,7 +278,7 @@ final class P4kReducedItemStats {
   /**
    * Takes one row of a stat source.
    *
-   * @param path the dataset path, one of {@link #PATHS}
+   * @param path the dataset path, one of {@link #PATHS} or {@link Paths#VEHICLE_ARMOR}
    * @param row the row
    */
   void accept(@NotNull String path, @NotNull JsonNode row) {
@@ -317,9 +326,12 @@ final class P4kReducedItemStats {
         quantumDrives.computeIfAbsent(owner, _ -> quantumDrive(row));
         itemFacts.acceptQuantumDrive(owner, row);
       }
-      case RESOURCE_FLOWS ->
-          flows.computeIfAbsent(
-              owner, _ -> new Flows(firstFlow(row, "Power"), firstFlow(row, "Coolant")));
+      case RESOURCE_FLOWS -> {
+        flows.computeIfAbsent(
+            owner, _ -> new Flows(firstFlow(row, "Power"), firstFlow(row, "Coolant")));
+        itemFacts.acceptFlows(owner, row);
+      }
+      case VEHICLE_ARMOR -> itemFacts.acceptVehicleArmor(owner, row);
       case SUIT_ARMOR ->
           armors.computeIfAbsent(
               owner, _ -> new Armor(P4kReducedCells.link(row.get("damageResistance"))));
@@ -341,7 +353,7 @@ final class P4kReducedItemStats {
    * Names the stat source of an owned dataset.
    *
    * @param path the dataset path, one of {@link #PATHS} other than the linked ammunition records
-   *     and resistance macros
+   *     and resistance macros, or {@link Paths#VEHICLE_ARMOR}
    * @return the stat source
    * @throws IllegalArgumentException when the path is no owned stat source
    */
@@ -359,6 +371,7 @@ final class P4kReducedItemStats {
       case Paths.RADARS -> P4kStatSource.RADAR;
       case Paths.MODIFIERS -> P4kStatSource.MODIFIER;
       case Paths.DURABILITY -> P4kStatSource.DURABILITY;
+      case Paths.VEHICLE_ARMOR -> P4kStatSource.VEHICLE_ARMOR;
       default -> throw new IllegalArgumentException(NOT_A_STAT_SOURCE + path);
     };
   }
@@ -462,19 +475,13 @@ final class P4kReducedItemStats {
    */
   @Nullable
   P4kItemFacts facts(@NotNull String guid) {
-    Map<P4kStatSource, P4kValueOrigin> origins = ownerOrigins.getOrDefault(guid, Map.of());
     Armor armorRow = armors.get(guid);
     String macroGuid = armorRow == null ? null : armorRow.macroGuid();
     P4kValueOrigin macroOrigin =
         macroGuid == null
             ? P4kValueOrigin.ENCRYPTED
             : resistanceOrigins.getOrDefault(macroGuid, P4kValueOrigin.ENCRYPTED);
-    return itemFacts.build(
-        guid,
-        macroGuid,
-        origins.getOrDefault(P4kStatSource.SHIELD, P4kValueOrigin.ENCRYPTED),
-        origins.getOrDefault(P4kStatSource.QUANTUM_DRIVE, P4kValueOrigin.ENCRYPTED),
-        origins.getOrDefault(P4kStatSource.SUIT_ARMOR, P4kValueOrigin.ENCRYPTED).and(macroOrigin));
+    return itemFacts.build(guid, macroGuid, ownerOrigins.getOrDefault(guid, Map.of()), macroOrigin);
   }
 
   /**

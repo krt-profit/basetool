@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -33,13 +34,15 @@ import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Reads the item facts of shield generators, quantum drives and the damage resistance macros suit
- * armours link (REQ-P4K-111). Of several rows for one owner or macro, the first counts. A shield's
- * resistance and absorption lists hold one range per damage type in the order physical, energy,
- * distortion, thermal, biochemical, stun; a list of another length gives no values and leaves its
- * facts unstated. A jump range at or above {@value #UNLIMITED_RANGE} is the game's mark of a drive
+ * Reads the item facts of shield generators, quantum drives, the damage resistance macros suit
+ * armours link, resource components ({@link P4kReducedFlowFacts}) and vehicle armours
+ * (REQ-P4K-111). Of several rows for one owner or macro, the first counts. A shield's resistance
+ * and absorption lists hold one range per damage type in the order physical, energy, distortion,
+ * thermal, biochemical, stun; a list of another length gives no values and leaves its facts
+ * unstated. A jump range at or above {@value #UNLIMITED_RANGE} is the game's mark of a drive
  * without a limit and gives no value. An armour's mitigation is {@code 1 − multiplier}; the
- * physical one stays a blueprint stat.
+ * physical one stays a blueprint stat. A vehicle armour's damage states either a multiplier per
+ * damage type or a damage total; its health curve and damage macro give no values.
  */
 final class P4kReducedItemFacts {
 
@@ -218,9 +221,51 @@ final class P4kReducedItemFacts {
           channel(GameItemFact.ARMOR_MITIGATION_BIOCHEMICAL, "biochemical", "multiplier"),
           channel(GameItemFact.ARMOR_MITIGATION_STUN, "stun", "multiplier"));
 
+  /** The signature multipliers of a vehicle armour row. */
+  private static final List<Field> VEHICLE_ARMOR_SIGNALS =
+      List.of(
+          at(GameItemFact.ARMOR_SIGNAL_INFRARED, "signalInfrared"),
+          at(GameItemFact.ARMOR_SIGNAL_ELECTROMAGNETIC, "signalElectromagnetic"),
+          at(GameItemFact.ARMOR_SIGNAL_CROSS_SECTION, "signalCrossSection"));
+
+  /** The damage multipliers of a vehicle armour whose damage is of the kind {@code info}. */
+  private static final List<Field> VEHICLE_ARMOR_DAMAGE_MULTIPLIERS =
+      List.of(
+          at(GameItemFact.VEHICLE_ARMOR_DAMAGE_MULTIPLIER_PHYSICAL, "physical"),
+          at(GameItemFact.VEHICLE_ARMOR_DAMAGE_MULTIPLIER_ENERGY, "energy"),
+          at(GameItemFact.VEHICLE_ARMOR_DAMAGE_MULTIPLIER_DISTORTION, "distortion"),
+          at(GameItemFact.VEHICLE_ARMOR_DAMAGE_MULTIPLIER_THERMAL, "thermal"),
+          at(GameItemFact.VEHICLE_ARMOR_DAMAGE_MULTIPLIER_BIOCHEMICAL, "biochemical"),
+          at(GameItemFact.VEHICLE_ARMOR_DAMAGE_MULTIPLIER_STUN, "stun"));
+
+  /** The penetration resistance and deflection values of a vehicle armour row. */
+  private static final List<Field> VEHICLE_ARMOR_FIELDS =
+      List.of(
+          penetration(GameItemFact.VEHICLE_ARMOR_PENETRATION_BASE_REDUCTION),
+          absorption(GameItemFact.VEHICLE_ARMOR_PENETRATION_ABSORPTION_PHYSICAL, "physical"),
+          absorption(GameItemFact.VEHICLE_ARMOR_PENETRATION_ABSORPTION_ENERGY, "energy"),
+          absorption(GameItemFact.VEHICLE_ARMOR_PENETRATION_ABSORPTION_DISTORTION, "distortion"),
+          absorption(GameItemFact.VEHICLE_ARMOR_PENETRATION_ABSORPTION_THERMAL, "thermal"),
+          absorption(GameItemFact.VEHICLE_ARMOR_PENETRATION_ABSORPTION_BIOCHEMICAL, "biochemical"),
+          absorption(GameItemFact.VEHICLE_ARMOR_PENETRATION_ABSORPTION_STUN, "stun"),
+          deflection(GameItemFact.VEHICLE_ARMOR_DEFLECTION_PHYSICAL, "physical"),
+          deflection(GameItemFact.VEHICLE_ARMOR_DEFLECTION_ENERGY, "energy"),
+          deflection(GameItemFact.VEHICLE_ARMOR_DEFLECTION_DISTORTION, "distortion"),
+          deflection(GameItemFact.VEHICLE_ARMOR_DEFLECTION_THERMAL, "thermal"),
+          deflection(GameItemFact.VEHICLE_ARMOR_DEFLECTION_BIOCHEMICAL, "biochemical"),
+          deflection(GameItemFact.VEHICLE_ARMOR_DEFLECTION_STUN, "stun"));
+
+  /** The kind of a vehicle armour's damage that states a multiplier per damage type. */
+  private static final String DAMAGE_INFO = "info";
+
+  /** The kind of a vehicle armour's damage that states a damage total. */
+  private static final String DAMAGE_PARAMETERS = "parameters";
+
   private final Map<String, Read> shields = new HashMap<>();
   private final Map<String, Read> quantumDrives = new HashMap<>();
   private final Map<String, Read> macros = new HashMap<>();
+  private final Map<String, Read> flows = new HashMap<>();
+  private final Map<String, Read> vehicleArmors = new HashMap<>();
 
   /**
    * One value of a row, found by its field path.
@@ -288,32 +333,82 @@ final class P4kReducedItemFacts {
   }
 
   /**
-   * Builds the facts of one item.
+   * Takes a resource component row.
+   *
+   * @param owner the item's GUID
+   * @param row the {@code configurations.resourceComponents} row
+   */
+  void acceptFlows(@NotNull String owner, @NotNull JsonNode row) {
+    flows.computeIfAbsent(
+        owner, _ -> new Read(P4kReducedFlowFacts.read(row), EnumSet.noneOf(GameItemFact.class)));
+  }
+
+  /**
+   * Takes a vehicle armour row.
+   *
+   * @param owner the item's GUID
+   * @param row the {@code configurations.vehicleArmor} row
+   */
+  void acceptVehicleArmor(@NotNull String owner, @NotNull JsonNode row) {
+    vehicleArmors.computeIfAbsent(owner, _ -> vehicleArmor(row));
+  }
+
+  /**
+   * Builds the facts of one item; each group keeps the origin of the rows it is read from, a suit
+   * armour's that of its rows and the linked macro's.
    *
    * @param guid the item's GUID
    * @param macroGuid the GUID of the damage resistance macro the item's suit armour links, or
    *     {@code null}
-   * @param shieldOrigin the origin of the item's shield generator rows
-   * @param quantumOrigin the origin of the item's quantum drive rows
-   * @param armorOrigin the strictest origin of the item's suit armour rows and the linked macro's
+   * @param owned the strictest origin of the rows the item owns in each stat source
+   * @param macroOrigin the strictest origin of the linked macro's rows
    * @return the facts, or {@code null} when the item has none
    */
   @Nullable
   P4kItemFacts build(
       @NotNull String guid,
       @Nullable String macroGuid,
-      @NotNull P4kValueOrigin shieldOrigin,
-      @NotNull P4kValueOrigin quantumOrigin,
-      @NotNull P4kValueOrigin armorOrigin) {
+      @NotNull Map<P4kStatSource, P4kValueOrigin> owned,
+      @NotNull P4kValueOrigin macroOrigin) {
     Map<GameItemFact, Double> values = new EnumMap<>(GameItemFact.class);
     Map<GameItemFact, P4kValueOrigin> origins = new EnumMap<>(GameItemFact.class);
     Set<GameItemFact> unstated = EnumSet.noneOf(GameItemFact.class);
-    add(shields.get(guid), shieldOrigin, values, origins, unstated);
-    add(quantumDrives.get(guid), quantumOrigin, values, origins, unstated);
-    add(macroGuid == null ? null : macros.get(macroGuid), armorOrigin, values, origins, unstated);
+    add(shields.get(guid), originOf(owned, P4kStatSource.SHIELD), values, origins, unstated);
+    add(
+        quantumDrives.get(guid),
+        originOf(owned, P4kStatSource.QUANTUM_DRIVE),
+        values,
+        origins,
+        unstated);
+    add(
+        macroGuid == null ? null : macros.get(macroGuid),
+        originOf(owned, P4kStatSource.SUIT_ARMOR).and(macroOrigin),
+        values,
+        origins,
+        unstated);
+    add(flows.get(guid), originOf(owned, P4kStatSource.RESOURCE_FLOWS), values, origins, unstated);
+    add(
+        vehicleArmors.get(guid),
+        originOf(owned, P4kStatSource.VEHICLE_ARMOR),
+        values,
+        origins,
+        unstated);
     return values.isEmpty() && unstated.isEmpty()
         ? null
         : new P4kItemFacts(values, origins, unstated);
+  }
+
+  /**
+   * Returns the origin of an item's rows in one stat source.
+   *
+   * @param owned the strictest origin of the item's rows by stat source
+   * @param source the stat source
+   * @return its origin; {@link P4kValueOrigin#ENCRYPTED} when the item owns no row in it
+   */
+  @NotNull
+  private static P4kValueOrigin originOf(
+      @NotNull Map<P4kStatSource, P4kValueOrigin> owned, @NotNull P4kStatSource source) {
+    return owned.getOrDefault(source, P4kValueOrigin.ENCRYPTED);
   }
 
   /**
@@ -386,6 +481,31 @@ final class P4kReducedItemFacts {
       if (multiplier != null) {
         read.values().put(field.fact(), 1.0 - multiplier);
       }
+    }
+    return read;
+  }
+
+  /**
+   * Reads a vehicle armour row: its signals, its damage multipliers or damage total by the kind of
+   * its damage, and its penetration resistance and deflection values.
+   *
+   * @param row the row
+   * @return its facts
+   */
+  @NotNull
+  private static Read vehicleArmor(@NotNull JsonNode row) {
+    Read read = new Read();
+    readFields(row, VEHICLE_ARMOR_SIGNALS, read);
+    readFields(row, VEHICLE_ARMOR_FIELDS, read);
+    JsonNode damage = P4kReducedCells.field(row, "damageMultiplier");
+    String kind = P4kReducedCells.text(damage.get("kind"));
+    if (DAMAGE_INFO.equals(kind)) {
+      readFields(damage, VEHICLE_ARMOR_DAMAGE_MULTIPLIERS, read);
+    } else if (DAMAGE_PARAMETERS.equals(kind)) {
+      putIfFinite(
+          read,
+          GameItemFact.VEHICLE_ARMOR_DAMAGE_TOTAL,
+          P4kReducedCells.field(damage, "damageTotal"));
     }
     return read;
   }
@@ -484,5 +604,40 @@ final class P4kReducedItemFacts {
   private static Field channel(
       @NotNull GameItemFact fact, @NotNull String channel, @NotNull String name) {
     return at(fact, "damageResistance", channel, name);
+  }
+
+  /**
+   * Names the base penetration reduction of a vehicle armour row.
+   *
+   * @param fact the fact
+   * @return the field
+   */
+  @NotNull
+  private static Field penetration(@NotNull GameItemFact fact) {
+    return at(fact, "armorPenetrationResistance", "basePenetrationReduction");
+  }
+
+  /**
+   * Names one damage type's penetration absorption of a vehicle armour row.
+   *
+   * @param fact the fact
+   * @param type the damage type's field, e.g. {@code energy}
+   * @return the field
+   */
+  @NotNull
+  private static Field absorption(@NotNull GameItemFact fact, @NotNull String type) {
+    return at(fact, "armorPenetrationResistance", "penetrationAbsorptionForType", type);
+  }
+
+  /**
+   * Names one damage type's deflection value of a vehicle armour row.
+   *
+   * @param fact the fact
+   * @param type the damage type's field, e.g. {@code energy}
+   * @return the field
+   */
+  @NotNull
+  private static Field deflection(@NotNull GameItemFact fact, @NotNull String type) {
+    return at(fact, "armorDeflection", "deflectionValue", type);
   }
 }

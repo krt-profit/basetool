@@ -107,6 +107,13 @@ public record P4kCatalogue(
   public static final String MINING_LASERS = "miningLasers";
 
   /**
+   * The completeness key of the items' vehicle armour facts: complete when the catalogue lists the
+   * vehicle armour component of every item, so a stored vehicle armour fact the catalogue no longer
+   * carries is removed (REQ-P4K-111). The items' own completeness does not depend on it.
+   */
+  public static final String VEHICLE_ARMOR = "vehicleArmor";
+
+  /**
    * The completeness key of the item loadouts: complete when the loadouts list the roots of every
    * item, not only those of ships and vehicles, so an item without a loadout has no ports
    * (REQ-P4K-101). Only the reduced catalogue of p4kx 0.5.3 and later states it.
