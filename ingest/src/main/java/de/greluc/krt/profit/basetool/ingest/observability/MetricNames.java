@@ -338,5 +338,32 @@ public final class MetricNames {
   /** Tag key: which ingest gate {@link #INGEST_GATE_ENFORCING} describes. */
   public static final String TAG_GATE = "gate";
 
+  /**
+   * Counter {@code basetool_ingest_catalog_public_requests_total} with tags {@link #TAG_DOMAIN} and
+   * {@link #TAG_OUTCOME}: every public catalogue request by how it ended (REQ-OBS-027).
+   */
+  public static final String CATALOG_PUBLIC_REQUESTS = "basetool.ingest.catalog.public.requests";
+
+  /**
+   * Counter {@code basetool_ingest_catalog_public_transfers_total} with tag {@link #TAG_DOMAIN}:
+   * every {@code 200} on a domain's public entry point, the unit of the daily cap (REQ-CATX-017).
+   */
+  public static final String CATALOG_PUBLIC_TRANSFERS = "basetool.ingest.catalog.public.transfers";
+
+  /**
+   * Counter {@code basetool_ingest_catalog_public_bytes_total} with tag {@link #TAG_DOMAIN}: the
+   * body bytes of every {@code 200} on the public route.
+   */
+  public static final String CATALOG_PUBLIC_BYTES = "basetool.ingest.catalog.public.bytes";
+
+  /**
+   * Gauge {@code basetool_ingest_catalog_public_enabled}: {@code 1} while the public catalogue's
+   * switch is on, {@code 0} otherwise.
+   */
+  public static final String CATALOG_PUBLIC_ENABLED = "basetool.ingest.catalog.public.enabled";
+
+  /** Tag key: the catalogue domain a public request names, or {@code unknown}. */
+  public static final String TAG_DOMAIN = "domain";
+
   private MetricNames() {}
 }

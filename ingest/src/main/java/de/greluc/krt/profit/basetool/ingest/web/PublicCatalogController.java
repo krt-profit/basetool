@@ -21,7 +21,9 @@ package de.greluc.krt.profit.basetool.ingest.web;
 
 import de.greluc.krt.profit.basetool.ingest.contract.PublicCatalogRoutes;
 import de.greluc.krt.profit.basetool.ingest.edge.PublicCatalogSwitchFilter;
+import de.greluc.krt.profit.basetool.ingest.limits.PublicCatalogTransferCap;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
+import de.greluc.krt.profit.basetool.ingest.observability.PublicCatalogOutcome;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
 import de.greluc.krt.profit.basetool.ingest.relay.PublicCatalogRelay;
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,7 +45,8 @@ import tools.jackson.databind.JsonNode;
  * relayed in the gateway's own name and checked against the public schemas, so a member-variant
  * answer never leaves the gateway. Every answer carries its own {@code Cache-Control}: the entry
  * point briefly, a page for a week as immutable, an expired version for an hour, anything else
- * {@code no-store}. {@link PublicCatalogSwitchFilter} admits a request first.
+ * {@code no-store}. {@link PublicCatalogSwitchFilter} admits a request first; an entry point
+ * answered {@code 200} counts against the network's daily cap (REQ-CATX-017).
  */
 @RestController
 @RequiredArgsConstructor
@@ -62,7 +65,17 @@ public class PublicCatalogController {
   /** The schema of every domain's public entry point. */
   private static final String ENTRY_SCHEMA = "catalog-entry.schema.json#/$defs/public";
 
+  /** The detail of a transfer over the network's daily cap. */
+  static final String QUOTA_DETAIL =
+      "This network fetched this domain's entry point as often as it may today; retry after"
+          + " Retry-After.";
+
+  /** The detail of a transfer the daily cap cannot count. */
+  static final String UNAVAILABLE_DETAIL =
+      "The public catalogue cannot count transfers right now; retry after Retry-After.";
+
   private final PublicCatalogRelay relay;
+  private final PublicCatalogTransferCap cap;
   private final ExchangeAnswers answers;
   private final ExchangeRelayResponses responses;
 
@@ -145,9 +158,52 @@ public class PublicCatalogController {
       @NotNull HttpServletRequest request,
       @Nullable String ifNoneMatch) {
     ResponseEntity<?> answer = read(domain.getSlug(), ENTRY_SCHEMA, request);
-    return answer.getBody() instanceof JsonNode body
-        ? CatalogSnapshots.entry(body, ifNoneMatch, ENTRY_CACHE_CONTROL)
-        : answer;
+    if (!(answer.getBody() instanceof JsonNode body)) {
+      return answer;
+    }
+    ResponseEntity<?> tagged = CatalogSnapshots.entry(body, ifNoneMatch, ENTRY_CACHE_CONTROL);
+    return tagged.getStatusCode().isSameCodeAs(HttpStatus.OK)
+        ? capped(tagged, domain, request)
+        : tagged;
+  }
+
+  /**
+   * Lets a would-be transfer out only within the network's daily cap: over it {@code 429
+   * QUOTA_EXCEEDED} until the next UTC day, without a counter {@code 503 SERVICE_UNAVAILABLE}.
+   *
+   * @param transfer the entry point answered {@code 200}
+   * @param domain the domain
+   * @param request the request whose remote address the cap counts
+   * @return the transfer, or the refusal, which is never cached
+   */
+  private @NotNull ResponseEntity<?> capped(
+      @NotNull ResponseEntity<?> transfer,
+      @NotNull CatalogDomain domain,
+      @NotNull HttpServletRequest request) {
+    PublicCatalogTransferCap.Admission admission =
+        cap.admit(request.getRemoteAddr(), domain.getSlug());
+    return switch (admission.verdict()) {
+      case ADMITTED -> transfer;
+      case EXHAUSTED -> {
+        PublicCatalogOutcome.QUOTA_EXCEEDED.mark(request);
+        yield withCacheControl(
+            responses.refused(
+                HttpStatus.TOO_MANY_REQUESTS,
+                ExchangeRefusals.QUOTA_EXCEEDED,
+                QUOTA_DETAIL,
+                admission.retryAfterSeconds()),
+            PublicCatalogSwitchFilter.NO_STORE);
+      }
+      case UNAVAILABLE -> {
+        PublicCatalogOutcome.UNAVAILABLE.mark(request);
+        yield withCacheControl(
+            responses.unavailable(
+                ExchangeRefusals.SERVICE_UNAVAILABLE,
+                UNAVAILABLE_DETAIL,
+                admission.retryAfterSeconds()),
+            PublicCatalogSwitchFilter.NO_STORE);
+      }
+    };
   }
 
   /**
@@ -192,10 +248,14 @@ public class PublicCatalogController {
       @NotNull String path, @NotNull String schema, @NotNull HttpServletRequest request) {
     ExchangeRelay.Result result = relay.forward(path);
     if (!result.isOk()) {
+      if (ExchangeRefusals.EXCHANGE_DISABLED.equals(result.code())) {
+        PublicCatalogOutcome.DISABLED.mark(request);
+      }
       return problem(result.status(), result.code(), result.detail());
     }
     JsonNode body = result.body();
     if (!answers.passes(body, schema, request)) {
+      PublicCatalogOutcome.CONTRACT_BROKEN.mark(request);
       relay.countContractBroken();
       ExchangeRelay.Result failed = ExchangeRelay.Result.failed();
       return problem(failed.status(), failed.code(), failed.detail());
@@ -215,9 +275,20 @@ public class PublicCatalogController {
    */
   private @NotNull ResponseEntity<?> problem(
       int status, @Nullable String code, @Nullable String detail) {
-    ResponseEntity<?> answer = responses.problem(status, code, detail);
     String cacheControl =
         status == HttpStatus.GONE.value() ? GONE_CACHE_CONTROL : PublicCatalogSwitchFilter.NO_STORE;
+    return withCacheControl(responses.problem(status, code, detail), cacheControl);
+  }
+
+  /**
+   * Copies an answer with the given {@code Cache-Control}.
+   *
+   * @param answer the answer
+   * @param cacheControl the {@code Cache-Control}
+   * @return the answer with its headers and that {@code Cache-Control}
+   */
+  private static @NotNull ResponseEntity<?> withCacheControl(
+      @NotNull ResponseEntity<?> answer, @NotNull String cacheControl) {
     return ResponseEntity.status(answer.getStatusCode())
         .headers(headers -> {
           headers.addAll(answer.getHeaders());

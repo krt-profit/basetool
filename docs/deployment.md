@@ -1279,6 +1279,22 @@ systemctl start basetool-deploy.timer
 
 `backend` and `keycloak` are not restarted with it; their pools reconnect.
 
+### The public catalogue switch and its pseudonym key
+
+The anonymous catalogue route `/catalog/v1/public/**` (REQ-CATX-016, REQ-CATX-017, ADR-0467) is off
+unless `BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED=true` in the host `basetool.env`. Switched on, the
+gateway also needs `BASETOOL_INGEST_PUBLIC_CATALOG_PSEUDONYM_KEY`: at least 32 characters, made with
+`openssl rand -hex 32`, held only in `basetool.env` and never shared with another service. The
+gateway refuses to start with the route on and the key blank or shorter. The key salts the daily
+network pseudonym the route's cap counts in Redis and writes to its access log; a new key starts
+every network's count of the day afresh, so rotate it only around UTC midnight.
+
+The route's limits have defaults and are changed only through the gateway's properties
+(`app.exchange.public-catalog.per-ip-per-minute`, `global-per-minute`, `transfers-per-day`). To
+cut the route off, set the switch to `false`, re-render `env.d` and restart `ingest.service`; the
+runbook of `CataloguePublicRouteEnabledUnexpectedly` in
+[`monitoring/incident-response.md`](../monitoring/incident-response.md) has the full cut-off.
+
 ### Session type allow-list: report, then enforce
 
 The frontend reads a stored session value only if the class it names is on `SessionTypeAllowList`

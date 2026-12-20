@@ -76,6 +76,7 @@ services:
   ingest-dev:
     environment:
       APP_EXCHANGE_PUBLICCATALOG_ENABLED: "true"
+      APP_EXCHANGE_PUBLICCATALOG_PSEUDONYMKEY: basetool-test-public-catalogue-pseudonym-key
     extra_hosts: !override {}
     networks:
       net-backend-keycloak:

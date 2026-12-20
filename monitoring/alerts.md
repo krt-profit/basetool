@@ -40,41 +40,45 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 
 | Alert | Summary | Recovery |
 | --- | --- | --- |
-| [`AccessDeniedSpike`](prometheus/alerts/business.yml#L632) | 403 access-denied spike ({{ $labels.application }}) | — |
-| [`AccountErasureKeycloakDeleteFailed`](prometheus/alerts/business.yml#L755) | An erasure deleted the local data but not the Keycloak account | [Notes](incident-response.md#accounterasurekeycloakdeletefailed--adminaccountautoactivated) |
-| [`ActingMemberNotLiveRefused`](prometheus/alerts/business.yml#L1191) | Ingest gateway is naming a member the backend will not act for | [Notes](incident-response.md#actingmembernotliverefused) |
-| [`ActiveSessionsRunaway`](prometheus/alerts/business.yml#L952) | Frontend session store growing unbounded (&gt;2000 active sessions) | — |
-| [`AdminAccountAutoActivated`](prometheus/alerts/business.yml#L724) | An account earned Admin at login as a bootstrap subject | [Notes](incident-response.md#accounterasurekeycloakdeletefailed--adminaccountautoactivated) |
-| [`AdminOtpMarkerOutOfStep`](prometheus/alerts/business.yml#L738) | The admin-OTP realm role is not in step with the Basetool's admins | [Notes](incident-response.md#adminotpmarkeroutofstep) |
-| [`ApiUnknownClient`](prometheus/alerts/business.yml#L1162) | Unregistered client software is calling the backend API | [Notes](incident-response.md#apiunknownclient) |
-| [`AuditDomainSilenceAnomaly`](prometheus/alerts/business.yml#L1097) | Audit domain silent 30d ({{ $labels.domain }}) | [Notes](incident-response.md#auditdomainsilenceanomaly) |
-| [`AuditSilenceAnomaly`](prometheus/alerts/business.yml#L1077) | No audit events recorded in 5d while backend is up | [Notes](incident-response.md#auditsilenceanomaly) |
-| [`BackendCallFailureSustained`](prometheus/alerts/business.yml#L1117) | Sustained frontend→backend call failures | [Notes](incident-response.md#retryrateelevated--backendcallfailuresustained) |
-| [`BankAuditSilenceAnomaly`](prometheus/alerts/business.yml#L1087) | No bank audit events recorded in 60d while backend is up | [Notes](incident-response.md#bankauditsilenceanomaly) |
-| [`BankBookingApprovalOverdue`](prometheus/alerts/business.yml#L770) | Oldest pending bank booking request &gt;48h | [Notes](incident-response.md#registrationapprovaloverdue--bankbookingapprovaloverdue) |
-| [`BankExchangeNotFoundSpike`](prometheus/alerts/business.yml#L473) | Bank exchange requests keep hitting unknown accounts | [Notes](incident-response.md#bankexchangenotfoundspike) |
-| [`BankExchangeOpenRequestCapHit`](prometheus/alerts/business.yml#L481) | Bank exchange requests keep hitting the open-request cap | — |
-| [`BankExchangeSwitchChanged`](prometheus/alerts/business.yml#L490) | Bank exchange switch changed ({{ $labels.action }}) | [Notes](incident-response.md#bankexchangeswitchchanged) |
+| [`AccessDeniedSpike`](prometheus/alerts/business.yml#L679) | 403 access-denied spike ({{ $labels.application }}) | — |
+| [`AccountErasureKeycloakDeleteFailed`](prometheus/alerts/business.yml#L802) | An erasure deleted the local data but not the Keycloak account | [Notes](incident-response.md#accounterasurekeycloakdeletefailed--adminaccountautoactivated) |
+| [`ActingMemberNotLiveRefused`](prometheus/alerts/business.yml#L1238) | Ingest gateway is naming a member the backend will not act for | [Notes](incident-response.md#actingmembernotliverefused) |
+| [`ActiveSessionsRunaway`](prometheus/alerts/business.yml#L999) | Frontend session store growing unbounded (&gt;2000 active sessions) | — |
+| [`AdminAccountAutoActivated`](prometheus/alerts/business.yml#L771) | An account earned Admin at login as a bootstrap subject | [Notes](incident-response.md#accounterasurekeycloakdeletefailed--adminaccountautoactivated) |
+| [`AdminOtpMarkerOutOfStep`](prometheus/alerts/business.yml#L785) | The admin-OTP realm role is not in step with the Basetool's admins | [Notes](incident-response.md#adminotpmarkeroutofstep) |
+| [`ApiUnknownClient`](prometheus/alerts/business.yml#L1209) | Unregistered client software is calling the backend API | [Notes](incident-response.md#apiunknownclient) |
+| [`AuditDomainSilenceAnomaly`](prometheus/alerts/business.yml#L1144) | Audit domain silent 30d ({{ $labels.domain }}) | [Notes](incident-response.md#auditdomainsilenceanomaly) |
+| [`AuditSilenceAnomaly`](prometheus/alerts/business.yml#L1124) | No audit events recorded in 5d while backend is up | [Notes](incident-response.md#auditsilenceanomaly) |
+| [`BackendCallFailureSustained`](prometheus/alerts/business.yml#L1164) | Sustained frontend→backend call failures | [Notes](incident-response.md#retryrateelevated--backendcallfailuresustained) |
+| [`BankAuditSilenceAnomaly`](prometheus/alerts/business.yml#L1134) | No bank audit events recorded in 60d while backend is up | [Notes](incident-response.md#bankauditsilenceanomaly) |
+| [`BankBookingApprovalOverdue`](prometheus/alerts/business.yml#L817) | Oldest pending bank booking request &gt;48h | [Notes](incident-response.md#registrationapprovaloverdue--bankbookingapprovaloverdue) |
+| [`BankExchangeNotFoundSpike`](prometheus/alerts/business.yml#L520) | Bank exchange requests keep hitting unknown accounts | [Notes](incident-response.md#bankexchangenotfoundspike) |
+| [`BankExchangeOpenRequestCapHit`](prometheus/alerts/business.yml#L528) | Bank exchange requests keep hitting the open-request cap | — |
+| [`BankExchangeSwitchChanged`](prometheus/alerts/business.yml#L537) | Bank exchange switch changed ({{ $labels.action }}) | [Notes](incident-response.md#bankexchangeswitchchanged) |
 | [`BankLedgerIntegritySweepStale`](prometheus/alerts/business.yml#L280) | Bank ledger-integrity sweep stale &gt;6h | [Notes](incident-response.md#bankledgerintegritysweepstale) |
 | [`BankLedgerIntegrityViolation`](prometheus/alerts/business.yml#L4) | Bank ledger integrity violation: {{ $labels.category }} | [Notes](incident-response.md#bankledgerintegrityviolation) |
-| [`BusinessMetricsStale`](prometheus/alerts/business.yml#L549) | Business-metrics sampler stale &gt;10min | [Notes](incident-response.md#businessmetricsstale) |
+| [`BusinessMetricsStale`](prometheus/alerts/business.yml#L596) | Business-metrics sampler stale &gt;10min | [Notes](incident-response.md#businessmetricsstale) |
 | [`CatalogueAttemptIncomplete`](prometheus/alerts/business.yml#L147) | Catalogue apply incomplete ({{ $labels.source }} / {{ $labels.aggregate }}) | [Notes](incident-response.md#catalogueattemptincomplete) |
 | [`CatalogueAttemptRunningTooLong`](prometheus/alerts/business.yml#L156) | Catalogue sync still running after two hours ({{ $labels.source }} / {{ $labels.aggregate }}) | [Notes](incident-response.md#catalogueattemptrunningtoolong) |
-| [`ClientErrorSpike`](prometheus/alerts/business.yml#L1038) | Browser client errors stepped up ({{ $labels.kind }}) | [Notes](incident-response.md#clienterrorspike) |
-| [`CsrfRejectionSpike`](prometheus/alerts/business.yml#L1014) | Elevated CSRF-token rejection rate | — |
-| [`DeletedAccountsBack`](prometheus/alerts/business.yml#L710) | Deleted accounts are back and were not deleted again | — |
-| [`DeletionRequestOverdue`](prometheus/alerts/business.yml#L685) | Oldest account-deletion request &gt;14d | [Notes](incident-response.md#deletionrequestoverdue) |
-| [`DiscordPrecheckDisabledOnProd`](prometheus/alerts/business.yml#L1059) | Discord precheck disabled (blank secret) on prod | [Notes](incident-response.md#discordprecheckunauthorizedspike--discordprecheckdisabledonprod) |
-| [`DiscordPrecheckUnauthorizedSpike`](prometheus/alerts/business.yml#L1050) | Discord precheck unauthorized-rate elevated | [Notes](incident-response.md#discordprecheckunauthorizedspike--discordprecheckdisabledonprod) |
+| [`CataloguePublicBudgetExhausted`](prometheus/alerts/business.yml#L504) | The public catalogue route's global budget is exhausted | [Notes](incident-response.md#cataloguepublicbudgetexhausted) |
+| [`CataloguePublicCapSustained`](prometheus/alerts/business.yml#L495) | The public catalogue route keeps refusing callers at their limits | [Notes](incident-response.md#cataloguepubliccapsustained) |
+| [`CataloguePublicCapUnavailable`](prometheus/alerts/business.yml#L512) | The public catalogue route cannot reach its day counter and fails closed | [Notes](incident-response.md#cataloguepubliccapunavailable) |
+| [`CataloguePublicRouteEnabledUnexpectedly`](prometheus/alerts/business.yml#L477) | The anonymous public catalogue route answers although it is expected off | [Notes](incident-response.md#cataloguepublicrouteenabledunexpectedly) |
+| [`ClientErrorSpike`](prometheus/alerts/business.yml#L1085) | Browser client errors stepped up ({{ $labels.kind }}) | [Notes](incident-response.md#clienterrorspike) |
+| [`CsrfRejectionSpike`](prometheus/alerts/business.yml#L1061) | Elevated CSRF-token rejection rate | — |
+| [`DeletedAccountsBack`](prometheus/alerts/business.yml#L757) | Deleted accounts are back and were not deleted again | — |
+| [`DeletionRequestOverdue`](prometheus/alerts/business.yml#L732) | Oldest account-deletion request &gt;14d | [Notes](incident-response.md#deletionrequestoverdue) |
+| [`DiscordPrecheckDisabledOnProd`](prometheus/alerts/business.yml#L1106) | Discord precheck disabled (blank secret) on prod | [Notes](incident-response.md#discordprecheckunauthorizedspike--discordprecheckdisabledonprod) |
+| [`DiscordPrecheckUnauthorizedSpike`](prometheus/alerts/business.yml#L1097) | Discord precheck unauthorized-rate elevated | [Notes](incident-response.md#discordprecheckunauthorizedspike--discordprecheckdisabledonprod) |
 | [`ExchangeAnswerContractBroken`](prometheus/alerts/business.yml#L351) | The backend sent an exchange answer that breaks its contract | [Notes](incident-response.md#exchangeanswercontractbroken) |
 | [`ExchangeBudgetHigh`](prometheus/alerts/business.yml#L315) | The exchange's Redis budget is more than 80 % used | [Notes](incident-response.md#exchangebudgethigh) |
 | [`ExchangeBulkUndoFailed`](prometheus/alerts/business.yml#L456) | An admin's bulk undo of an exchange client failed | [Notes](incident-response.md#exchangebulkundofailed) |
 | [`ExchangeClientBudgetHigh`](prometheus/alerts/business.yml#L333) | Exchange client {{ $labels.client\_id }} uses more than 80 % of its Redis budget | — |
-| [`ExchangeClientDeviceLoginSurge`](prometheus/alerts/business.yml#L1295) | Unusually many device logins for one client | [Notes](incident-response.md#exchangeclientdeviceloginsurge) |
+| [`ExchangeClientDeviceLoginSurge`](prometheus/alerts/business.yml#L1342) | Unusually many device logins for one client | [Notes](incident-response.md#exchangeclientdeviceloginsurge) |
 | [`ExchangeClientRefusalsSpike`](prometheus/alerts/business.yml#L368) | A registered exchange client is refused unusually often | [Notes](incident-response.md#exchangeclientrefusalsspike) |
-| [`ExchangeClientTokenRequestSurge`](prometheus/alerts/business.yml#L1311) | Unusually many token requests for one exchange client | [Notes](incident-response.md#exchangeclienttokenrequestsurge) |
-| [`ExchangeDepartureIncomplete`](prometheus/alerts/business.yml#L1221) | A departed member's exchange access was not fully ended | [Notes](incident-response.md#exchangedepartureincomplete) |
-| [`ExchangeGateRefusing`](prometheus/alerts/business.yml#L1211) | Backend exchange gate refusing ({{ $labels.reason }}) | [Notes](incident-response.md#exchangegaterefusing) |
+| [`ExchangeClientTokenRequestSurge`](prometheus/alerts/business.yml#L1358) | Unusually many token requests for one exchange client | [Notes](incident-response.md#exchangeclienttokenrequestsurge) |
+| [`ExchangeDepartureIncomplete`](prometheus/alerts/business.yml#L1268) | A departed member's exchange access was not fully ended | [Notes](incident-response.md#exchangedepartureincomplete) |
+| [`ExchangeGateRefusing`](prometheus/alerts/business.yml#L1258) | Backend exchange gate refusing ({{ $labels.reason }}) | [Notes](incident-response.md#exchangegaterefusing) |
 | [`ExchangeGuardStorm`](prometheus/alerts/business.yml#L413) | The mass-change guard keeps holding one client's batches | [Notes](incident-response.md#exchangeguardstorm) |
 | [`ExchangeHeldBatchResent`](prometheus/alerts/business.yml#L422) | An exchange client keeps resending a held batch | — |
 | [`ExchangeInstallationSurge`](prometheus/alerts/business.yml#L440) | Many new installations of one exchange client | [Notes](incident-response.md#exchangeinstallationsurge) |
@@ -86,99 +90,99 @@ See the [incident response notes](incident-response.md) for additional diagnosti
 | [`ExchangeRegistryReconcileStale`](prometheus/alerts/business.yml#L395) | Exchange registry reconcile stale &gt;10m | [Notes](incident-response.md#exchangeregistryreconcilestale) |
 | [`ExchangeRegistryUnreadableAtGateway`](prometheus/alerts/business.yml#L377) | The ingest gateway cannot read the exchange registry | [Notes](incident-response.md#exchangeregistryunreadableatgateway) |
 | [`ExchangeRelayFailing`](prometheus/alerts/business.yml#L342) | Exchange relays to the backend keep failing | [Notes](incident-response.md#exchangerelayfailing) |
-| [`ExchangeRelayHeaderForged`](prometheus/alerts/business.yml#L1201) | Exchange relay headers from something other than the gateway | [Notes](incident-response.md#exchangerelayheaderforged) |
+| [`ExchangeRelayHeaderForged`](prometheus/alerts/business.yml#L1248) | Exchange relay headers from something other than the gateway | [Notes](incident-response.md#exchangerelayheaderforged) |
 | [`ExchangeRemoveSpike`](prometheus/alerts/business.yml#L404) | An exchange client removed unusually many entries | [Notes](incident-response.md#exchangeremovespike) |
 | [`ExchangeStoreStepsExhausted`](prometheus/alerts/business.yml#L324) | Exchange store step {{ $labels.step }} gives up on Redis conflicts | [Notes](incident-response.md#exchangestorestepsexhausted) |
 | [`ExchangeUnknownClient`](prometheus/alerts/business.yml#L464) | Exchange tokens of a client outside the registry | — |
 | [`ExternalFetchErrors`](prometheus/alerts/business.yml#L138) | External fetch errors ({{ $labels.source }}) | [Notes](incident-response.md#externalfetcherrors) |
 | [`ExternalSyncStale`](prometheus/alerts/business.yml#L78) | External sync stale &gt;48h ({{ $labels.task }}) | [Notes](incident-response.md#externalsyncstale) |
-| [`FrontendLoginBroken`](prometheus/alerts/business.yml#L1005) | Frontend logins failing at the token exchange with zero successes | [Notes](incident-response.md#frontendloginbroken) |
-| [`IdentityProviderUnavailable`](prometheus/alerts/business.yml#L615) | Identity provider unavailable (503 spike, {{ $labels.application }}) | [Notes](incident-response.md#identityproviderunavailable) |
-| [`IngestAudienceGateOff`](prometheus/alerts/business.yml#L1153) | Ingest gateway runs without its JWT audience check | [Notes](incident-response.md#ingestaudiencegateoff) |
-| [`IngestHandoffErrors`](prometheus/alerts/business.yml#L1126) | Ingest gateway errors ({{ $labels.reason }}) | [Notes](incident-response.md#ingesthandofferrors) |
-| [`IngestPayloadRejectedSpike`](prometheus/alerts/business.yml#L1144) | Ingest oversized-payload rejections spiking | [Notes](incident-response.md#ingestpayloadrejectedspike) |
-| [`IngestServiceAccountTokenFailing`](prometheus/alerts/business.yml#L1171) | Ingest gateway cannot obtain its own backend token | [Notes](incident-response.md#ingestserviceaccounttokenfailing) |
-| [`IngestStagingUnavailable`](prometheus/alerts/business.yml#L1135) | Ingest cannot stage handoffs (redis-shared unreachable) | [Notes](incident-response.md#ingeststagingunavailable) |
-| [`JobOrderExchangeCapHit`](prometheus/alerts/business.yml#L532) | Job-order creates keep hitting the caps on client creates | [Notes](incident-response.md#joborderexchangecaphit) |
-| [`JobOrderExchangeFeedLagging`](prometheus/alerts/business.yml#L506) | Job-order exchange feed lags behind by over 5 minutes | [Notes](incident-response.md#joborderexchangefeedlagging) |
-| [`JobOrderExchangeNotFoundSpike`](prometheus/alerts/business.yml#L541) | Job-order exchange writes keep hitting unknown orders | [Notes](incident-response.md#joborderexchangenotfoundspike) |
-| [`JobOrderExchangeSwitchChanged`](prometheus/alerts/business.yml#L498) | Job-order exchange switch changed ({{ $labels.action }}) | [Notes](incident-response.md#joborderexchangeswitchchanged) |
-| [`JobOrderFingerprintChurn`](prometheus/alerts/business.yml#L523) | Job-order fingerprints keep changing | [Notes](incident-response.md#joborderfingerprintchurn) |
-| [`JobOrderFingerprintWorkerStale`](prometheus/alerts/business.yml#L515) | Job-order fingerprint worker stale &gt;10m | [Notes](incident-response.md#joborderfingerprintworkerstale) |
+| [`FrontendLoginBroken`](prometheus/alerts/business.yml#L1052) | Frontend logins failing at the token exchange with zero successes | [Notes](incident-response.md#frontendloginbroken) |
+| [`IdentityProviderUnavailable`](prometheus/alerts/business.yml#L662) | Identity provider unavailable (503 spike, {{ $labels.application }}) | [Notes](incident-response.md#identityproviderunavailable) |
+| [`IngestAudienceGateOff`](prometheus/alerts/business.yml#L1200) | Ingest gateway runs without its JWT audience check | [Notes](incident-response.md#ingestaudiencegateoff) |
+| [`IngestHandoffErrors`](prometheus/alerts/business.yml#L1173) | Ingest gateway errors ({{ $labels.reason }}) | [Notes](incident-response.md#ingesthandofferrors) |
+| [`IngestPayloadRejectedSpike`](prometheus/alerts/business.yml#L1191) | Ingest oversized-payload rejections spiking | [Notes](incident-response.md#ingestpayloadrejectedspike) |
+| [`IngestServiceAccountTokenFailing`](prometheus/alerts/business.yml#L1218) | Ingest gateway cannot obtain its own backend token | [Notes](incident-response.md#ingestserviceaccounttokenfailing) |
+| [`IngestStagingUnavailable`](prometheus/alerts/business.yml#L1182) | Ingest cannot stage handoffs (redis-shared unreachable) | [Notes](incident-response.md#ingeststagingunavailable) |
+| [`JobOrderExchangeCapHit`](prometheus/alerts/business.yml#L579) | Job-order creates keep hitting the caps on client creates | [Notes](incident-response.md#joborderexchangecaphit) |
+| [`JobOrderExchangeFeedLagging`](prometheus/alerts/business.yml#L553) | Job-order exchange feed lags behind by over 5 minutes | [Notes](incident-response.md#joborderexchangefeedlagging) |
+| [`JobOrderExchangeNotFoundSpike`](prometheus/alerts/business.yml#L588) | Job-order exchange writes keep hitting unknown orders | [Notes](incident-response.md#joborderexchangenotfoundspike) |
+| [`JobOrderExchangeSwitchChanged`](prometheus/alerts/business.yml#L545) | Job-order exchange switch changed ({{ $labels.action }}) | [Notes](incident-response.md#joborderexchangeswitchchanged) |
+| [`JobOrderFingerprintChurn`](prometheus/alerts/business.yml#L570) | Job-order fingerprints keep changing | [Notes](incident-response.md#joborderfingerprintchurn) |
+| [`JobOrderFingerprintWorkerStale`](prometheus/alerts/business.yml#L562) | Job-order fingerprint worker stale &gt;10m | [Notes](incident-response.md#joborderfingerprintworkerstale) |
 | [`JobOrderIntegritySweepStale`](prometheus/alerts/business.yml#L289) | Job-order integrity sweep stale &gt;6h | [Notes](incident-response.md#joborderintegritysweepstale) |
 | [`JobOrderInvalidResponsibility`](prometheus/alerts/business.yml#L40) | Job orders require valid responsibility: {{ $value }} order(s) | [Notes](incident-response.md#joborderinvalidresponsibility) |
 | [`JobOrderItemBlueprintDrift`](prometheus/alerts/business.yml#L58) | Item-order line blueprint drift: {{ $value }} line(s) | — |
 | [`JobOrderLinkedMoneyContradiction`](prometheus/alerts/business.yml#L49) | Linked order money has {{ $value }} contradictory effect(s) | [Notes](incident-response.md#joborderlinkedmoneycontradiction) |
-| [`JobOrderStale`](prometheus/alerts/business.yml#L798) | Oldest open job order &gt;180d | [Notes](incident-response.md#joborderstale--refineryorderstale--operationstale) |
-| [`KeycloakEventMetricsAbsent`](prometheus/alerts/business.yml#L1269) | Keycloak user-event metrics absent while Keycloak is up | [Notes](incident-response.md#keycloakloginerrorspike--keycloakerrorratehigh--keycloakeventmetricsabsent) |
-| [`KeycloakEventMetricsUntagged`](prometheus/alerts/business.yml#L1284) | Keycloak user events carry no client\_id | [Notes](incident-response.md#keycloakeventmetricsuntagged) |
-| [`KeycloakLoginErrorSpike`](prometheus/alerts/business.yml#L1260) | Keycloak login-error spike | [Notes](incident-response.md#keycloakloginerrorspike--keycloakerrorratehigh--keycloakeventmetricsabsent) |
+| [`JobOrderStale`](prometheus/alerts/business.yml#L845) | Oldest open job order &gt;180d | [Notes](incident-response.md#joborderstale--refineryorderstale--operationstale) |
+| [`KeycloakEventMetricsAbsent`](prometheus/alerts/business.yml#L1316) | Keycloak user-event metrics absent while Keycloak is up | [Notes](incident-response.md#keycloakloginerrorspike--keycloakerrorratehigh--keycloakeventmetricsabsent) |
+| [`KeycloakEventMetricsUntagged`](prometheus/alerts/business.yml#L1331) | Keycloak user events carry no client\_id | [Notes](incident-response.md#keycloakeventmetricsuntagged) |
+| [`KeycloakLoginErrorSpike`](prometheus/alerts/business.yml#L1307) | Keycloak login-error spike | [Notes](incident-response.md#keycloakloginerrorspike--keycloakerrorratehigh--keycloakeventmetricsabsent) |
 | [`KeycloakSyncFetchFailing`](prometheus/alerts/business.yml#L165) | Keycloak user-sync roster fetch failing | [Notes](incident-response.md#keycloaksyncfetchfailing) |
-| [`LiveSyncRedisFanoutBroken`](prometheus/alerts/business.yml#L1338) | Redis live-sync/notification fan-out publish errors (cross-replica delivery degraded) | [Notes](incident-response.md#livesyncredisfanoutbroken) |
-| [`LiveSyncRelayDropsSustained`](prometheus/alerts/business.yml#L1347) | Live-sync relay dropping frames on {{ $labels.topic\_class }} ({{ $labels.reason }}) | [Notes](incident-response.md#livesyncrelaydropssustained) |
-| [`LiveSyncSectionKeySkew`](prometheus/alerts/business.yml#L1356) | Live-sync section-key skew on {{ $labels.topic\_class }} (peers going stale) | — |
+| [`LiveSyncRedisFanoutBroken`](prometheus/alerts/business.yml#L1385) | Redis live-sync/notification fan-out publish errors (cross-replica delivery degraded) | [Notes](incident-response.md#livesyncredisfanoutbroken) |
+| [`LiveSyncRelayDropsSustained`](prometheus/alerts/business.yml#L1394) | Live-sync relay dropping frames on {{ $labels.topic\_class }} ({{ $labels.reason }}) | [Notes](incident-response.md#livesyncrelaydropssustained) |
+| [`LiveSyncSectionKeySkew`](prometheus/alerts/business.yml#L1403) | Live-sync section-key skew on {{ $labels.topic\_class }} (peers going stale) | — |
 | [`LoanerDriftRepaired`](prometheus/alerts/business.yml#L114) | Loaner drift repaired ({{ $labels.change }}) | [Notes](incident-response.md#loanerdriftrepaired) |
 | [`LoanerMassRemoval`](prometheus/alerts/business.yml#L105) | Loaner mass removal (&gt;20 in 1h) | [Notes](incident-response.md#loanermassremoval) |
 | [`LoanerMatrixReadStale`](prometheus/alerts/business.yml#L87) | Loaner matrix read stale &gt;8d | [Notes](incident-response.md#loanermatrixreadstale) |
 | [`LoanerMatrixRevisionWaiting`](prometheus/alerts/business.yml#L96) | Loaner matrix revision waiting &gt;7d ({{ $labels.reason }}) | [Notes](incident-response.md#loanermatrixrevisionwaiting) |
 | [`LoanerWritesRefused`](prometheus/alerts/business.yml#L130) | Loaner writes refused (&gt;5 in 15m) | [Notes](incident-response.md#loanerwritesrefused) |
-| [`MailDeliveryFailing`](prometheus/alerts/business.yml#L912) | SMTP mail delivery failing (&gt;2/h) | [Notes](incident-response.md#maildeliveryfailing) |
-| [`MailDroppedConfigDrift`](prometheus/alerts/business.yml#L921) | Mail dropped by a config gate ({{ $labels.outcome }}) | [Notes](incident-response.md#maildroppedconfigdrift) |
-| [`NoRoleBlockSpike`](prometheus/alerts/business.yml#L658) | Several accounts hold no role ({{ $labels.application }}) | — |
-| [`NotificationCreationFlood`](prometheus/alerts/business.yml#L576) | More than 2000 notices created in 15 min | — |
-| [`NotificationExecutorRejected`](prometheus/alerts/business.yml#L567) | Notification callbacks rejected (notices lost) | [Notes](incident-response.md#notificationexecutorrejected) |
-| [`NotificationTimedStale`](prometheus/alerts/business.yml#L558) | Time-based notices stale &gt;15min | [Notes](incident-response.md#notificationtimedstale) |
-| [`OnBehalfOfRefusedSpike`](prometheus/alerts/business.yml#L1181) | Something other than the ingest gateway is sending an on-behalf-of header | [Notes](incident-response.md#onbehalfofrefusedspike) |
-| [`OnBehalfOfWithoutAuthenticatedCaller`](prometheus/alerts/business.yml#L1230) | Sustained on-behalf-of traffic at an ingest endpoint with no authenticated caller | [Notes](incident-response.md#onbehalfofwithoutauthenticatedcaller) |
-| [`OperationStale`](prometheus/alerts/business.yml#L816) | Oldest planned operation &gt;90d | [Notes](incident-response.md#joborderstale--refineryorderstale--operationstale) |
-| [`OptimisticLockConflictSpike`](prometheus/alerts/business.yml#L606) | 409 optimistic-lock conflict spike | [Notes](incident-response.md#optimisticlockconflictspike) |
-| [`P4kImportChannelRejected`](prometheus/alerts/business.yml#L879) | Non-LIVE P4K catalogue uploaded | [Notes](incident-response.md#p4kimportdue--p4kimportchannelrejected--p4kimportincompleteexportrejected) |
-| [`P4kImportDue`](prometheus/alerts/business.yml#L834) | P4K import due for 7 days | [Notes](incident-response.md#p4kimportdue--p4kimportchannelrejected--p4kimportincompleteexportrejected) |
-| [`P4kImportFailed`](prometheus/alerts/business.yml#L825) | P4K import failure in the last 24h | — |
-| [`P4kImportIncompleteExportRejected`](prometheus/alerts/business.yml#L887) | Incomplete P4K export uploaded | [Notes](incident-response.md#p4kimportdue--p4kimportchannelrejected--p4kimportincompleteexportrejected) |
-| [`P4kImportItemClassNullShareRose`](prometheus/alerts/business.yml#L852) | P4K itemClass null share rose by more than 5 points | [Notes](incident-response.md#p4kimportunknownvalues--p4kimportitemclassnullsharerose) |
-| [`P4kImportRunningStuck`](prometheus/alerts/business.yml#L789) | A P4K import has been RUNNING for more than 3h | — |
-| [`P4kImportStuck`](prometheus/alerts/business.yml#L779) | Oldest pending P4K import &gt;6h | — |
-| [`P4kImportUnknownValues`](prometheus/alerts/business.yml#L843) | Last P4K import read unknown grades or classes ({{ $value }}) | [Notes](incident-response.md#p4kimportunknownvalues--p4kimportitemclassnullsharerose) |
+| [`MailDeliveryFailing`](prometheus/alerts/business.yml#L959) | SMTP mail delivery failing (&gt;2/h) | [Notes](incident-response.md#maildeliveryfailing) |
+| [`MailDroppedConfigDrift`](prometheus/alerts/business.yml#L968) | Mail dropped by a config gate ({{ $labels.outcome }}) | [Notes](incident-response.md#maildroppedconfigdrift) |
+| [`NoRoleBlockSpike`](prometheus/alerts/business.yml#L705) | Several accounts hold no role ({{ $labels.application }}) | — |
+| [`NotificationCreationFlood`](prometheus/alerts/business.yml#L623) | More than 2000 notices created in 15 min | — |
+| [`NotificationExecutorRejected`](prometheus/alerts/business.yml#L614) | Notification callbacks rejected (notices lost) | [Notes](incident-response.md#notificationexecutorrejected) |
+| [`NotificationTimedStale`](prometheus/alerts/business.yml#L605) | Time-based notices stale &gt;15min | [Notes](incident-response.md#notificationtimedstale) |
+| [`OnBehalfOfRefusedSpike`](prometheus/alerts/business.yml#L1228) | Something other than the ingest gateway is sending an on-behalf-of header | [Notes](incident-response.md#onbehalfofrefusedspike) |
+| [`OnBehalfOfWithoutAuthenticatedCaller`](prometheus/alerts/business.yml#L1277) | Sustained on-behalf-of traffic at an ingest endpoint with no authenticated caller | [Notes](incident-response.md#onbehalfofwithoutauthenticatedcaller) |
+| [`OperationStale`](prometheus/alerts/business.yml#L863) | Oldest planned operation &gt;90d | [Notes](incident-response.md#joborderstale--refineryorderstale--operationstale) |
+| [`OptimisticLockConflictSpike`](prometheus/alerts/business.yml#L653) | 409 optimistic-lock conflict spike | [Notes](incident-response.md#optimisticlockconflictspike) |
+| [`P4kImportChannelRejected`](prometheus/alerts/business.yml#L926) | Non-LIVE P4K catalogue uploaded | [Notes](incident-response.md#p4kimportdue--p4kimportchannelrejected--p4kimportincompleteexportrejected) |
+| [`P4kImportDue`](prometheus/alerts/business.yml#L881) | P4K import due for 7 days | [Notes](incident-response.md#p4kimportdue--p4kimportchannelrejected--p4kimportincompleteexportrejected) |
+| [`P4kImportFailed`](prometheus/alerts/business.yml#L872) | P4K import failure in the last 24h | — |
+| [`P4kImportIncompleteExportRejected`](prometheus/alerts/business.yml#L934) | Incomplete P4K export uploaded | [Notes](incident-response.md#p4kimportdue--p4kimportchannelrejected--p4kimportincompleteexportrejected) |
+| [`P4kImportItemClassNullShareRose`](prometheus/alerts/business.yml#L899) | P4K itemClass null share rose by more than 5 points | [Notes](incident-response.md#p4kimportunknownvalues--p4kimportitemclassnullsharerose) |
+| [`P4kImportRunningStuck`](prometheus/alerts/business.yml#L836) | A P4K import has been RUNNING for more than 3h | — |
+| [`P4kImportStuck`](prometheus/alerts/business.yml#L826) | Oldest pending P4K import &gt;6h | — |
+| [`P4kImportUnknownValues`](prometheus/alerts/business.yml#L890) | Last P4K import read unknown grades or classes ({{ $value }}) | [Notes](incident-response.md#p4kimportunknownvalues--p4kimportitemclassnullsharerose) |
 | [`P4kItemFactsMissing`](prometheus/alerts/business.yml#L245) | No game item carries an item fact | [Notes](incident-response.md#p4kitemfactsmissing) |
 | [`P4kItemPortsMissing`](prometheus/alerts/business.yml#L254) | No game item carries a port | [Notes](incident-response.md#p4kitemportsmissing) |
 | [`P4kLoanerSettlementMissed`](prometheus/alerts/business.yml#L122) | P4K loaner settlement missed ({{ $labels.source }}) | [Notes](incident-response.md#p4kloanersettlementmissed) |
-| [`P4kPledgeDatasetHeld`](prometheus/alerts/business.yml#L870) | Last P4K APPLY held the pledge dataset | [Notes](incident-response.md#p4kpledgedatasetheld) |
-| [`P4kReviewCaseStale`](prometheus/alerts/business.yml#L861) | P4K review case open for more than 30 days | [Notes](incident-response.md#p4kreviewcasestale) |
-| [`P4kScmdbReadFailed`](prometheus/alerts/business.yml#L895) | scmdb read could not store its result | [Notes](incident-response.md#p4kscmdbreadfailed) |
-| [`P4kScmdbSetMismatch`](prometheus/alerts/business.yml#L903) | scmdb list not the imported build's for &gt;7d | [Notes](incident-response.md#p4kscmdbsetmismatch) |
+| [`P4kPledgeDatasetHeld`](prometheus/alerts/business.yml#L917) | Last P4K APPLY held the pledge dataset | [Notes](incident-response.md#p4kpledgedatasetheld) |
+| [`P4kReviewCaseStale`](prometheus/alerts/business.yml#L908) | P4K review case open for more than 30 days | [Notes](incident-response.md#p4kreviewcasestale) |
+| [`P4kScmdbReadFailed`](prometheus/alerts/business.yml#L942) | scmdb read could not store its result | [Notes](incident-response.md#p4kscmdbreadfailed) |
+| [`P4kScmdbSetMismatch`](prometheus/alerts/business.yml#L950) | scmdb list not the imported build's for &gt;7d | [Notes](incident-response.md#p4kscmdbsetmismatch) |
 | [`P4kWeaponFireModesMissing`](prometheus/alerts/business.yml#L236) | No weapon carries its values per fire mode | [Notes](incident-response.md#p4kweaponfiremodesmissing) |
 | [`P4kWeaponFlightDistanceMissing`](prometheus/alerts/business.yml#L263) | No projectile fire mode carries its flight distance | [Notes](incident-response.md#p4kweaponflightdistancemissing) |
-| [`PendingApprovalBlockSpike`](prometheus/alerts/business.yml#L649) | Pending-approval 403 spike ({{ $labels.application }}) | [Notes](incident-response.md#pendingapprovalblockspike) |
-| [`PurchasingSettlementOverdue`](prometheus/alerts/business.yml#L1107) | Purchasing settlements overdue ({{ $value }}) | [Notes](incident-response.md#purchasingsettlementoverdue) |
-| [`RateLimitRejectionRatioHigh`](prometheus/alerts/business.yml#L1068) | Rate-limit rejection ratio &gt;1% ({{ $labels.application }}/{{ $labels.bucket }}) | [Notes](incident-response.md#ratelimitrejectionratiohigh) |
-| [`RateLimitRejectionSpike`](prometheus/alerts/business.yml#L667) | Rate-limit rejection spike ({{ $labels.application }}) | [Notes](incident-response.md#ratelimitrejectionspike) |
-| [`RedisFanoutUnsubscribed`](prometheus/alerts/business.yml#L987) | Redis {{ $labels.fanout }} fan-out on redis-shared has not been subscribed for 10m | — |
-| [`RefineryOrderStale`](prometheus/alerts/business.yml#L807) | Oldest open refinery order &gt;90d | [Notes](incident-response.md#joborderstale--refineryorderstale--operationstale) |
-| [`RegistrationApprovalOverdue`](prometheus/alerts/business.yml#L676) | Oldest pending registration &gt;48h | [Notes](incident-response.md#registrationapprovaloverdue--bankbookingapprovaloverdue) |
-| [`RequestBodyRejectedSpike`](prometheus/alerts/business.yml#L1251) | Backend oversized request-body rejections spiking | [Notes](incident-response.md#requestbodyrejectedspike) |
+| [`PendingApprovalBlockSpike`](prometheus/alerts/business.yml#L696) | Pending-approval 403 spike ({{ $labels.application }}) | [Notes](incident-response.md#pendingapprovalblockspike) |
+| [`PurchasingSettlementOverdue`](prometheus/alerts/business.yml#L1154) | Purchasing settlements overdue ({{ $value }}) | [Notes](incident-response.md#purchasingsettlementoverdue) |
+| [`RateLimitRejectionRatioHigh`](prometheus/alerts/business.yml#L1115) | Rate-limit rejection ratio &gt;1% ({{ $labels.application }}/{{ $labels.bucket }}) | [Notes](incident-response.md#ratelimitrejectionratiohigh) |
+| [`RateLimitRejectionSpike`](prometheus/alerts/business.yml#L714) | Rate-limit rejection spike ({{ $labels.application }}) | [Notes](incident-response.md#ratelimitrejectionspike) |
+| [`RedisFanoutUnsubscribed`](prometheus/alerts/business.yml#L1034) | Redis {{ $labels.fanout }} fan-out on redis-shared has not been subscribed for 10m | — |
+| [`RefineryOrderStale`](prometheus/alerts/business.yml#L854) | Oldest open refinery order &gt;90d | [Notes](incident-response.md#joborderstale--refineryorderstale--operationstale) |
+| [`RegistrationApprovalOverdue`](prometheus/alerts/business.yml#L723) | Oldest pending registration &gt;48h | [Notes](incident-response.md#registrationapprovaloverdue--bankbookingapprovaloverdue) |
+| [`RequestBodyRejectedSpike`](prometheus/alerts/business.yml#L1298) | Backend oversized request-body rejections spiking | [Notes](incident-response.md#requestbodyrejectedspike) |
 | [`ScWikiCensusIncompleteStreak`](prometheus/alerts/business.yml#L195) | SC-Wiki page walk incomplete on three consecutive days | [Notes](incident-response.md#scwikicensusincompletestreak) |
 | [`ScWikiItemClassUnknown`](prometheus/alerts/business.yml#L218) | SC-Wiki or the P4K catalogue serves an item class the basetool does not know | [Notes](incident-response.md#scwikiitemclassunknown) |
 | [`ScWikiItemStatsMissing`](prometheus/alerts/business.yml#L227) | No game item carries a blueprint stat base value | [Notes](incident-response.md#scwikiitemstatsmissing) |
 | [`ScWikiOrphanSweepStandingDown`](prometheus/alerts/business.yml#L209) | SC-Wiki orphan sweep has stood down on three incomplete runs in 72h | [Notes](incident-response.md#scwikiorphansweepstandingdown) |
 | [`ScWikiStepFailing`](prometheus/alerts/business.yml#L186) | SC-Wiki sync step failing ({{ $labels.step }}) | — |
-| [`ScheduledJobFailureStreak`](prometheus/alerts/business.yml#L597) | Scheduled job failing repeatedly ({{ $labels.task }}) | [Notes](incident-response.md#scheduledjobfailurestreak) |
+| [`ScheduledJobFailureStreak`](prometheus/alerts/business.yml#L644) | Scheduled job failing repeatedly ({{ $labels.task }}) | [Notes](incident-response.md#scheduledjobfailurestreak) |
 | [`ScheduledJobStale`](prometheus/alerts/business.yml#L271) | Scheduled job stale &gt;26h ({{ $labels.task }}) | [Notes](incident-response.md#scheduledjobstale) |
-| [`SecurityExpressionEvaluationFailed`](prometheus/alerts/business.yml#L641) | A method-security expression could not be evaluated on {{ $labels.application }} ({{ $labels.kind }}) | [Notes](incident-response.md#securityexpressionevaluationfailed) |
-| [`SessionEvictionSpike`](prometheus/alerts/business.yml#L996) | Concurrent-session evictions sustained (session registry may be stale) | — |
-| [`SessionTypeOutsideAllowList`](prometheus/alerts/business.yml#L979) | A session value names a class outside the session type allow-list (mode={{ $labels.mode }}) | [Notes](incident-response.md#sessiontypeoutsideallowlist) |
-| [`SessionUnmappableSustained`](prometheus/alerts/business.yml#L970) | Frontend cannot map session hashes ({{ $value \| printf "%.0f" }} per 15m) | [Notes](incident-response.md#sessionunmappablesustained) |
-| [`SessionValueDropsSustained`](prometheus/alerts/business.yml#L961) | Frontend is dropping unreadable session values ({{ $value \| printf "%.0f" }} per 15m) | [Notes](incident-response.md#sessionvaluedropssustained) |
-| [`SsePushChannelDead`](prometheus/alerts/business.yml#L930) | Notification SSE push channel dead while users are online | [Notes](incident-response.md#ssepushchanneldead) |
-| [`SseRelayPoolNearSaturation`](prometheus/alerts/business.yml#L943) | Notification SSE relay pool near saturation | [Notes](incident-response.md#sserelaypoolnearsaturation) |
+| [`SecurityExpressionEvaluationFailed`](prometheus/alerts/business.yml#L688) | A method-security expression could not be evaluated on {{ $labels.application }} ({{ $labels.kind }}) | [Notes](incident-response.md#securityexpressionevaluationfailed) |
+| [`SessionEvictionSpike`](prometheus/alerts/business.yml#L1043) | Concurrent-session evictions sustained (session registry may be stale) | — |
+| [`SessionTypeOutsideAllowList`](prometheus/alerts/business.yml#L1026) | A session value names a class outside the session type allow-list (mode={{ $labels.mode }}) | [Notes](incident-response.md#sessiontypeoutsideallowlist) |
+| [`SessionUnmappableSustained`](prometheus/alerts/business.yml#L1017) | Frontend cannot map session hashes ({{ $value \| printf "%.0f" }} per 15m) | [Notes](incident-response.md#sessionunmappablesustained) |
+| [`SessionValueDropsSustained`](prometheus/alerts/business.yml#L1008) | Frontend is dropping unreadable session values ({{ $value \| printf "%.0f" }} per 15m) | [Notes](incident-response.md#sessionvaluedropssustained) |
+| [`SsePushChannelDead`](prometheus/alerts/business.yml#L977) | Notification SSE push channel dead while users are online | [Notes](incident-response.md#ssepushchanneldead) |
+| [`SseRelayPoolNearSaturation`](prometheus/alerts/business.yml#L990) | Notification SSE relay pool near saturation | [Notes](incident-response.md#sserelaypoolnearsaturation) |
 | [`SyncZeroItems`](prometheus/alerts/business.yml#L174) | Catalogue sync importing zero items ({{ $labels.task }}) | [Notes](incident-response.md#synczeroitems) |
-| [`TermsConsentRolloutStalled`](prometheus/alerts/business.yml#L1239) | Terms-of-Use consent gate locking out several members, none getting through | — |
+| [`TermsConsentRolloutStalled`](prometheus/alerts/business.yml#L1286) | Terms-of-Use consent gate locking out several members, none getting through | — |
 | [`UserCallsignCollision`](prometheus/alerts/business.yml#L13) | Callsign collision at login: {{ $value }} in the last hour | [Notes](incident-response.md#usercallsigncollision) |
-| [`UserDeletionUnfinished`](prometheus/alerts/business.yml#L697) | An account has been awaiting local deletion for &gt;7d | [Notes](incident-response.md#userdeletionunfinished) |
+| [`UserDeletionUnfinished`](prometheus/alerts/business.yml#L744) | An account has been awaiting local deletion for &gt;7d | [Notes](incident-response.md#userdeletionunfinished) |
 | [`UserDiscordLinkCollision`](prometheus/alerts/business.yml#L31) | Discord identity held by two accounts: {{ $value }} skipped link write(s) in the last hour | — |
 | [`UserSyncPerUserFailure`](prometheus/alerts/business.yml#L22) | User sync could not reconcile {{ $value }} account(s) in the last hour | — |
 | [`UserSyncStale`](prometheus/alerts/business.yml#L69) | User sync stale &gt;26h | [Notes](incident-response.md#usersyncstale) |
-| [`UserSyncZeroItems`](prometheus/alerts/business.yml#L585) | User sync succeeding but syncing zero users | [Notes](incident-response.md#usersynczeroitems) |
+| [`UserSyncZeroItems`](prometheus/alerts/business.yml#L632) | User sync succeeding but syncing zero users | [Notes](incident-response.md#usersynczeroitems) |
 
 ## [prometheus/alerts/containers-runtime.yml](prometheus/alerts/containers-runtime.yml)
 

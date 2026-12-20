@@ -37,7 +37,8 @@ import org.springframework.stereotype.Component;
  * ingest:xch:quota:<client>:<member>:<UTC day>} (REQ-XCH-023). A counter is created with its expiry
  * in one command and lives until the end of the UTC day after its own, so it outlasts its day
  * wherever the gateway's clock stands; every write registers it in the byte budget under that same
- * expiry, which counts it once. A write the byte budget refuses gives its count back.
+ * expiry, which counts it once. A write the byte budget refuses gives its count back. It also
+ * counts the public catalogue's daily transfers per network pseudonym (REQ-CATX-017).
  */
 @Slf4j
 @Component
@@ -45,6 +46,9 @@ public class ExchangeQuotas {
 
   /** The key prefix of a daily counter. */
   static final String PREFIX = "ingest:xch:quota:";
+
+  /** The key prefix of a public catalogue transfer counter. */
+  static final String PUBLIC_PREFIX = "ingest:pubcat:";
 
   /** How long after the start of its day a counter lives. */
   static final Duration TTL = Duration.ofDays(2);
@@ -137,6 +141,40 @@ public class ExchangeQuotas {
     } catch (RuntimeException e) {
       log.warn("Exchange quota count failed: {}", e.getClass().getSimpleName());
       throw new ExchangeUnavailableException("The write quota cannot be counted.", e);
+    }
+  }
+
+  /**
+   * Counts one public catalogue transfer on its day counter, {@code
+   * ingest:pubcat:<yyyymmdd>:<domain>:<pseudonym>} (REQ-CATX-017), with {@code INCR} and then
+   * {@code EXPIRE}, both on every count, so the counter never outlives its expiry even when a count
+   * fails between the two.
+   *
+   * @param day the UTC day as {@code yyyymmdd}
+   * @param domain the catalogue domain
+   * @param pseudonym the network's day pseudonym, never an address
+   * @param ttl how long the counter lives from now
+   * @return the day's count including this transfer
+   * @throws ExchangeUnavailableException if Redis cannot count
+   */
+  public long countPublicTransfer(
+      @NotNull String day,
+      @NotNull String domain,
+      @NotNull String pseudonym,
+      @NotNull Duration ttl) {
+    String key = PUBLIC_PREFIX + day + ":" + domain + ":" + pseudonym;
+    try {
+      Long count = redisTemplate.opsForValue().increment(key);
+      redisTemplate.expire(key, ttl);
+      if (count == null) {
+        throw new ExchangeUnavailableException("The public transfer cap cannot be counted.", null);
+      }
+      return count;
+    } catch (ExchangeUnavailableException e) {
+      throw e;
+    } catch (RuntimeException e) {
+      log.warn("Public catalogue transfer count failed: {}", e.getClass().getSimpleName());
+      throw new ExchangeUnavailableException("The public transfer cap cannot be counted.", e);
     }
   }
 

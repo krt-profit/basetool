@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.ingest.web;
 
 import static de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport.ok;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -40,9 +41,14 @@ import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
 import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
+import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
 import de.greluc.krt.profit.basetool.ingest.relay.PublicCatalogRelay;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeBudget;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,6 +58,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -59,7 +66,8 @@ import org.springframework.web.context.WebApplicationContext;
  * The anonymous public catalogue, switched on in the test profile, with the backend relay mocked
  * (REQ-CATX-016): the entry point and pages checked against the public schemas, their public
  * caching, a member answer refused, any credential ignored, and every other path or method below
- * {@code /catalog} refused before the relay.
+ * {@code /catalog} refused before the relay; the daily transfer cap on a would-be {@code 200} of an
+ * entry point, failing closed without its counter, and the route's metrics (REQ-CATX-017).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class PublicCatalogRouteTest {
@@ -78,11 +86,16 @@ class PublicCatalogRouteTest {
 
   @Autowired private WebApplicationContext context;
 
+  @Autowired private MeterRegistry meterRegistry;
+
   @MockitoBean private JwtDecoder jwtDecoder;
-  @MockitoBean private HandoffStagingService handoffStagingService;
+  @MockitoBean private HandoffStagingService stagingService;
   @MockitoBean private ExchangeRegistryReader registryReader;
   @MockitoBean private ExchangeRevocationReader revocationReader;
   @MockitoBean private ExchangeRelay relay;
+  @MockitoBean private ExchangeBudget budget;
+  @MockitoBean private ExchangeIdempotency idempotency;
+  @MockitoBean private ExchangeQuotas quotas;
 
   private MockMvc mockMvc;
 
@@ -287,5 +300,120 @@ class PublicCatalogRouteTest {
         .andExpect(status().isNotFound())
         .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
     verify(relay, never()).forwardAsGateway(anyString(), any());
+  }
+
+  @Test
+  void anEntryOverTheDailyCapIsRefusedUntilTheNextDayAndNeverCached() throws Exception {
+    when(forwarded("manufacturers")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_ENTRY)));
+    when(quotas.countPublicTransfer(anyString(), eq("manufacturers"), anyString(), any()))
+        .thenReturn(51L);
+
+    mockMvc
+        .perform(get(ENTRY).with(from("198.51.100.1")))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+        .andExpect(header().doesNotExist(HttpHeaders.ETAG))
+        .andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
+  }
+
+  @Test
+  void aConditionalRequestStillPassesAndIsNeverCounted() throws Exception {
+    when(forwarded("manufacturers")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_ENTRY)));
+    when(quotas.countPublicTransfer(anyString(), anyString(), anyString(), any())).thenReturn(51L);
+
+    mockMvc
+        .perform(get(ENTRY).with(from("198.51.100.2")).header(HttpHeaders.IF_NONE_MATCH, ETAG))
+        .andExpect(status().isNotModified());
+    verify(quotas, never()).countPublicTransfer(anyString(), anyString(), anyString(), any());
+  }
+
+  @Test
+  void aPageIsNeverCounted() throws Exception {
+    when(forwarded("manufacturers/v/3/1")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_PAGE)));
+
+    mockMvc.perform(get(PAGE).with(from("198.51.100.3"))).andExpect(status().isOk());
+    verify(quotas, never()).countPublicTransfer(anyString(), anyString(), anyString(), any());
+  }
+
+  @Test
+  void anEntryTheCapCannotCountIsRefusedForThirtySeconds() throws Exception {
+    when(forwarded("items"))
+        .thenReturn(
+            ok(
+                ExchangeTestSupport.example(PUBLIC_ENTRY)
+                    .replace("\"manufacturers\"", "\"items\"")
+                    .replace("/public/manufacturers/", "/public/items/")));
+    when(quotas.countPublicTransfer(anyString(), eq("items"), anyString(), any()))
+        .thenThrow(new ExchangeUnavailableException("Redis is down.", null));
+
+    mockMvc
+        .perform(get(ITEMS).with(from("198.51.100.4")))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(header().string(HttpHeaders.RETRY_AFTER, "30"))
+        .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"));
+  }
+
+  @Test
+  void everyRequestIsCountedByDomainAndOutcome() throws Exception {
+    when(forwarded("manufacturers")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_ENTRY)));
+    double transfers = transfers();
+    double ok = requests("manufacturers", "ok");
+    double notFound = requests("unknown", "not_found");
+    double contractBroken = requests("manufacturers", "contract_broken");
+
+    mockMvc.perform(get(ENTRY).with(from("198.51.100.5"))).andExpect(status().isOk());
+    mockMvc
+        .perform(get("/catalog/v1/public/ships").with(from("198.51.100.5")))
+        .andExpect(status().isNotFound());
+    when(forwarded("manufacturers")).thenReturn(ok(ExchangeTestSupport.example(MEMBER_ENTRY)));
+    mockMvc.perform(get(ENTRY).with(from("198.51.100.5"))).andExpect(status().isBadGateway());
+
+    assertThat(transfers()).isEqualTo(transfers + 1);
+    assertThat(requests("manufacturers", "ok")).isEqualTo(ok + 1);
+    assertThat(requests("unknown", "not_found")).isEqualTo(notFound + 1);
+    assertThat(requests("manufacturers", "contract_broken")).isEqualTo(contractBroken + 1);
+  }
+
+  /**
+   * Sends a request from the given address, as Tomcat resolved it.
+   *
+   * @param remoteAddress the address
+   * @return the post-processor
+   */
+  private static RequestPostProcessor from(String remoteAddress) {
+    return request -> {
+      request.setRemoteAddr(remoteAddress);
+      return request;
+    };
+  }
+
+  /**
+   * Reads one request series of the route.
+   *
+   * @param domain the domain label
+   * @param outcome the outcome label
+   * @return its count
+   */
+  private double requests(String domain, String outcome) {
+    return meterRegistry
+        .get(MetricNames.CATALOG_PUBLIC_REQUESTS)
+        .tags(MetricNames.TAG_DOMAIN, domain, MetricNames.TAG_OUTCOME, outcome)
+        .counter()
+        .count();
+  }
+
+  /**
+   * Reads the manufacturers transfers.
+   *
+   * @return their count
+   */
+  private double transfers() {
+    return meterRegistry
+        .get(MetricNames.CATALOG_PUBLIC_TRANSFERS)
+        .tags(MetricNames.TAG_DOMAIN, "manufacturers")
+        .counter()
+        .count();
   }
 }

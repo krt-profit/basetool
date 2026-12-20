@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.ingest.config.ExchangePublicCatalogProperti
 import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.PublicCatalogRoutes;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
+import de.greluc.krt.profit.basetool.ingest.observability.PublicCatalogOutcome;
 import de.greluc.krt.profit.basetool.ingest.problem.ProblemResponseWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -70,6 +71,8 @@ public class PublicCatalogSwitchFilter extends OncePerRequestFilter {
       filterChain.doFilter(request, response);
       return;
     }
+    (properties.enabled() ? PublicCatalogOutcome.NOT_FOUND : PublicCatalogOutcome.DISABLED)
+        .mark(request);
     response.setHeader(HttpHeaders.CACHE_CONTROL, NO_STORE);
     ProblemResponseWriter.write(
         response,

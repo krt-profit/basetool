@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.ingest.contract;
 
 import java.util.List;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.http.server.PathContainer;
@@ -55,9 +56,26 @@ public final class PublicCatalogRoutes {
   /** The methods a public route answers. */
   public static final @Unmodifiable List<String> METHODS = List.of("GET", "HEAD");
 
+  /** The domains a public route serves, each the path segment below {@link #GATEWAY}. */
+  public static final @Unmodifiable List<String> DOMAINS = List.of("manufacturers", "items");
+
+  /** The domain label of a path that names none of the {@link #DOMAINS}. */
+  public static final String UNKNOWN_DOMAIN = "unknown";
+
   /** The parsed {@link #ROUTES}. */
   private static final @Unmodifiable List<PathPattern> PATTERNS =
       ROUTES.stream().map(PathPatternParser.defaultInstance::parse).toList();
+
+  /** The parsed entry points. */
+  private static final @Unmodifiable List<PathPattern> ENTRIES =
+      Stream.of(MANUFACTURERS, ITEMS).map(PathPatternParser.defaultInstance::parse).toList();
+
+  /** The name of the domain segment in {@link #BELOW_DOMAIN}. */
+  private static final String DOMAIN_VARIABLE = "domain";
+
+  /** Every path below one segment of {@link #GATEWAY}, which names the domain. */
+  private static final PathPattern BELOW_DOMAIN =
+      PathPatternParser.defaultInstance.parse(GATEWAY + "/{" + DOMAIN_VARIABLE + "}/**");
 
   private PublicCatalogRoutes() {}
 
@@ -72,5 +90,28 @@ public final class PublicCatalogRoutes {
     PathContainer container = PathContainer.parsePath(path);
     return METHODS.contains(method)
         && PATTERNS.stream().anyMatch(pattern -> pattern.matches(container));
+  }
+
+  /**
+   * Returns the domain a path below the surface names.
+   *
+   * @param path the request path without the context path
+   * @return one of the {@link #DOMAINS}, or {@link #UNKNOWN_DOMAIN}
+   */
+  public static @NotNull String domainOf(@NotNull String path) {
+    PathPattern.PathMatchInfo match = BELOW_DOMAIN.matchAndExtract(PathContainer.parsePath(path));
+    String domain = match == null ? null : match.getUriVariables().get(DOMAIN_VARIABLE);
+    return domain != null && DOMAINS.contains(domain) ? domain : UNKNOWN_DOMAIN;
+  }
+
+  /**
+   * Tells whether a path is a domain's entry point.
+   *
+   * @param path the request path without the context path
+   * @return {@code true} for {@link #GATEWAY} followed by one of the {@link #DOMAINS}
+   */
+  public static boolean isEntry(@NotNull String path) {
+    PathContainer container = PathContainer.parsePath(path);
+    return ENTRIES.stream().anyMatch(pattern -> pattern.matches(container));
   }
 }

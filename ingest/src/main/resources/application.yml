@@ -89,6 +89,10 @@ app:
   exchange:
     public-catalog:
       enabled: ${APP_EXCHANGE_PUBLICCATALOG_ENABLED:false}
+      pseudonym-key: ${APP_EXCHANGE_PUBLICCATALOG_PSEUDONYMKEY:}
+      per-ip-per-minute: 120
+      global-per-minute: 1200
+      transfers-per-day: 50
 
 resilience4j:
   circuitbreaker:

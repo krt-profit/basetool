@@ -77,16 +77,16 @@ class SecurityFilterChainOrderTest {
           "AuthorizationFilter");
 
   /**
-   * The public catalogue's chain: no credential, no CSRF, no CORS, no request cache, its switch
-   * right before authorization.
+   * The public catalogue's chain: no credential, no CSRF, no CORS, no request cache, and right
+   * before authorization its access log, its switch and its limits.
    */
   static final String PUBLIC_CATALOG_CHAIN =
       "Or [PathPattern [/catalog/**]] -> DisableEncodeUrlFilter,"
           + " WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter,"
           + " ContentSecurityPolicyNonceGeneratingFilter, HeaderWriterFilter, LogoutFilter,"
           + " SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter,"
-          + " SessionManagementFilter, ExceptionTranslationFilter, PublicCatalogSwitchFilter,"
-          + " AuthorizationFilter";
+          + " SessionManagementFilter, ExceptionTranslationFilter, PublicCatalogAccessLogFilter,"
+          + " PublicCatalogSwitchFilter, PublicCatalogLimitFilter, AuthorizationFilter";
 
   /** The chains in the order the proxy consults them, each with its filters, outermost first. */
   private static final List<String> EXPECTED =

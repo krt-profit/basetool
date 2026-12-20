@@ -17,6 +17,7 @@ app:
       firefox-clients: other-extension
     public-catalog:
       enabled: true
+      pseudonym-key: test-only-public-catalogue-pseudonym-key-0123456789
   ingest:
     backend-base-url: http://localhost:19999
     frontend-base-url: http://localhost:18081

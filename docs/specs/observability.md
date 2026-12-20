@@ -5269,3 +5269,64 @@ application's to index or size. Their runbook notes are in `monitoring/incident-
 `monitoring/prometheus/tests/postgres_lock_table_test.yml` ·
 `monitoring/grafana/dashboards/04-postgres.json` · **Related:** REQ-DATA-016, REQ-OBS-006,
 REQ-OBS-014
+
+### REQ-OBS-027 — The anonymous public catalogue route is measured, probed and alerted
+
+The ingest gateway's anonymous public catalogue route (`/catalog/v1/public/`, REQ-CATX-016,
+ADR-0467) carries its own meters on the `basetool-ingest` job (`application="basetool-ingest"`).
+Every label is a fixed enumeration; no metric carries an address or a pseudonym (REQ-OBS-006).
+
+- **Requests.** `basetool_ingest_catalog_public_requests_total{domain, outcome}` counts every answer
+  of the route, every label pair registered at zero. `domain` is `manufacturers`, `items` or
+  `unknown`; `outcome` is `ok` (`200`), `not_modified` (`304`), `not_found` (`404`, an unknown
+  public path), `gone` (`410`, an expired version), `rate_limited` (`429 RATE_LIMITED`, 120 requests
+  a minute per network), `quota_exceeded` (`429 QUOTA_EXCEEDED`, 50 transfers per network, domain
+  and UTC day; REQ-CATX-017), `busy` (`503 PUBLIC_CATALOG_BUSY`, the route's global budget of 1200 requests a minute),
+  `disabled` (`404` while the route's switch is off, and the exchange's global switch off),
+  `unavailable` (`503 SERVICE_UNAVAILABLE`, the Redis day counter unreachable, fail-closed),
+  `failed` (any other relay failure) or `contract_broken` (a backend answer that broke the public
+  schema).
+- **Transfers.** `basetool_ingest_catalog_public_transfers_total{domain}` counts the `200` answers
+  on a domain's entry point; a `304` is free.
+- **Bytes.** `basetool_ingest_catalog_public_bytes_total{domain}` counts the response bytes of every
+  `200` on the route.
+- **Switch.** `basetool_ingest_catalog_public_enabled` is `1` while
+  `app.exchange.public-catalog.enabled` (`BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED`) is on, else
+  `0`.
+- **Expectation.** The recording rule `basetool:catalog_public_route_expected` in
+  `monitoring/prometheus/alerts/business.yml` is the constant `vector(0)` while the route is meant
+  to be off in production, `vector(1)` once the owner has switched it on.
+- **Probe.** The blackbox job `blackbox-public-catalog-off` (module `http_deny_404`) asserts
+  through the edge that `https://ingest.profit-base.online/catalog/v1/public/manufacturers` answers
+  `404`; it is dropped together with the expectation's change to `1`.
+
+Alerts, all `warning`, each with a promtool rule test that fires and stays silent, and a runbook
+note in `monitoring/incident-response.md`:
+
+- **`CataloguePublicRouteEnabledUnexpectedly`**: for 5 minutes the switch reports `1`, or the probe
+  fails while the gateway's contract document answers, and the expectation is not `1`. Its note
+  holds the cut-off procedure: the route's switch off and an ingest restart, the global exchange
+  switch as the second lever, an edge restart to empty its page cache.
+- **`CataloguePublicCapSustained`**: `rate_limited` and `quota_exceeded` together above 100 in an
+  hour, for 2 hours.
+- **`CataloguePublicBudgetExhausted`**: any `busy` answer within 10 minutes.
+- **`CataloguePublicCapUnavailable`**: any `unavailable` answer within 10 minutes.
+
+The row "Public catalogue" of the exchange dashboard (`15-exchange.json`) shows the requests by
+outcome, the transfers and bytes by domain, and the switch beside its expectation.
+
+**Acceptance**
+
+- [x] The gateway registers every `domain` × `outcome` pair of the request counter at zero and
+  counts each answer of the route once.
+- [x] Every alert above has a promtool rule test that fires and stays silent; the route alert stays
+  silent while the expectation is `1` and while the probe fails because the gateway is unreachable.
+- [x] The probe job asserts `404` on the route's entry point.
+- [x] The exchange dashboard shows the four panels.
+
+**Enforced by:** `PublicCatalogMetricsTest`, `PublicCatalogAccessLogFilterTest`,
+`PublicCatalogRouteTest`, `monitoring/prometheus/alerts/business.yml`,
+`monitoring/prometheus/tests/catalog_public_route_alerts_test.yml`,
+`monitoring/prometheus/prometheus.yml` (`blackbox-public-catalog-off`),
+`monitoring/grafana/dashboards/15-exchange.json` · **Related:** REQ-CATX-016, REQ-CATX-017, REQ-OBS-006,
+REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109

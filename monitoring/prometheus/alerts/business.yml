@@ -470,6 +470,53 @@ groups:
           summary: "Exchange tokens of a client outside the registry"
           description: "The ingest gateway refused more than 10 exchange requests in 15 minutes that carried a valid token of a Keycloak client the registry does not list. Either a client was provisioned in Keycloak but not registered yet, or a client id is being used that should not be. Register the client deliberately or remove it from Keycloak (REQ-XCH-003, REQ-XCH-028)."
 
+      # 1 while the anonymous public catalogue route is meant to be on in production, else 0.
+      - record: basetool:catalog_public_route_expected
+        expr: vector(0)
+
+      - alert: CataloguePublicRouteEnabledUnexpectedly
+        expr: >-
+          (
+            max(basetool_ingest_catalog_public_enabled) == 1
+            or
+            max(
+              probe_success{job="blackbox-public-catalog-off"} == 0
+              and on() (probe_success{job="blackbox-http", instance="https://ingest.profit-base.online/exchange/v1/openapi.json"} == 1)
+            )
+          )
+          unless on() (basetool:catalog_public_route_expected == 1)
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The anonymous public catalogue route answers although it is expected off"
+          description: "The ingest gateway reports its public catalogue switch on (basetool_ingest_catalog_public_enabled 1), or https://ingest.profit-base.online/catalog/v1/public/manufacturers no longer answers 404 from the internet while the gateway's contract document does, but the recording rule basetool:catalog_public_route_expected is 0 (REQ-CATX-016, ADR-0467). Anyone can read the catalogue's public variant without a token. If the route was not meant to be on, set BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED=false, render env.d and restart ingest; if it was, set the recording rule to vector(1) and drop the blackbox-public-catalog-off probe in the same change."
+
+      - alert: CataloguePublicCapSustained
+        expr: sum(increase(basetool_ingest_catalog_public_requests_total{outcome=~"rate_limited|quota_exceeded"}[1h])) > 100
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: "The public catalogue route keeps refusing callers at their limits"
+          description: "For two hours the public catalogue route refused more than 100 requests an hour with 429 RATE_LIMITED (120 a minute per network) or 429 QUOTA_EXCEEDED (50 transfers per network, domain and UTC day) (REQ-CATX-017). A client that ignores Retry-After or re-downloads the catalogue instead of sending If-None-Match, or a scraper rotating through its limits, looks like this. Split by outcome on the Exchange dashboard's Public catalogue row and read the source addresses of the 429s in the edge log; switch the route off if it does not stop."
+
+      - alert: CataloguePublicBudgetExhausted
+        expr: sum(increase(basetool_ingest_catalog_public_requests_total{outcome="busy"}[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "The public catalogue route's global budget is exhausted"
+          description: "The public catalogue route answered 503 PUBLIC_CATALOG_BUSY: all anonymous callers together used up its global budget of 1200 requests a minute (REQ-CATX-017). Legitimate clients are refused with them. Usually a flood from many addresses, which the per-network limits cannot stop; read the source addresses in the edge log and switch the route off if it does not stop."
+
+      - alert: CataloguePublicCapUnavailable
+        expr: sum(increase(basetool_ingest_catalog_public_requests_total{outcome="unavailable"}[10m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "The public catalogue route cannot reach its day counter and fails closed"
+          description: "The public catalogue route answered 503 SERVICE_UNAVAILABLE because the ingest gateway could not read or count the daily transfer cap in redis-shared; it refuses every transfer until it can (fail-closed, REQ-CATX-017). Check redis-shared (RedisDown, RedisMemoryHigh, RedisAclDenials) and the ingest ACL user's grant on the counter keys ingest:pubcat:* (INCR, EXPIRE)."
+
       - alert: BankExchangeNotFoundSpike
         expr: sum(increase(basetool_exchange_bank_refused_total{reason="not_found"}[1h])) > 50
         labels:

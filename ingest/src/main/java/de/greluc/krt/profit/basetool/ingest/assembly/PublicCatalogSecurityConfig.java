@@ -22,7 +22,12 @@ package de.greluc.krt.profit.basetool.ingest.assembly;
 import de.greluc.krt.profit.basetool.ingest.config.ExchangePublicCatalogProperties;
 import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.PublicCatalogRoutes;
+import de.greluc.krt.profit.basetool.ingest.edge.PublicCatalogAccessLogFilter;
+import de.greluc.krt.profit.basetool.ingest.edge.PublicCatalogPseudonyms;
 import de.greluc.krt.profit.basetool.ingest.edge.PublicCatalogSwitchFilter;
+import de.greluc.krt.profit.basetool.ingest.limits.PublicCatalogLimitFilter;
+import de.greluc.krt.profit.basetool.ingest.observability.PublicCatalogMetrics;
+import java.time.Clock;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -41,8 +46,10 @@ import tools.jackson.databind.ObjectMapper;
  * <p>Ordered after the management and scrape chains and before {@link SecurityConfig}, it reads no
  * credential at all: no resource server, so an {@code Authorization} or {@code DPoP} header is
  * ignored and never answered with {@code 401}. It is stateless, has no CSRF and no CORS, and sends
- * the main chain's security headers. {@link PublicCatalogSwitchFilter} refuses every request the
- * switch or the route table does not admit before authorization runs.
+ * the main chain's security headers. Before authorization runs, {@link
+ * PublicCatalogAccessLogFilter} logs and counts every request, {@link PublicCatalogSwitchFilter}
+ * refuses every request the switch or the route table does not admit, and {@link
+ * PublicCatalogLimitFilter} applies the per-network and global limits (REQ-CATX-017).
  */
 @Configuration
 public class PublicCatalogSecurityConfig {
@@ -54,6 +61,8 @@ public class PublicCatalogSecurityConfig {
    * @param properties the public catalogue's switch
    * @param objectMapper writes the switch filter's problem body
    * @param loggingProperties names the correlation id the problem carries
+   * @param pseudonyms computes the network pseudonym the access log carries
+   * @param metrics counts every request of the route
    * @return the configured chain
    * @throws Exception propagated from {@link HttpSecurity#build()}
    */
@@ -63,7 +72,9 @@ public class PublicCatalogSecurityConfig {
       @NotNull HttpSecurity http,
       @NotNull ExchangePublicCatalogProperties properties,
       @NotNull ObjectMapper objectMapper,
-      @NotNull LoggingProperties loggingProperties)
+      @NotNull LoggingProperties loggingProperties,
+      @NotNull PublicCatalogPseudonyms pseudonyms,
+      @NotNull PublicCatalogMetrics metrics)
       throws Exception {
     http.securityMatcher(PublicCatalogRoutes.SURFACE)
         .csrf(AbstractHttpConfigurer::disable)
@@ -73,7 +84,13 @@ public class PublicCatalogSecurityConfig {
         .headers(SecurityConfig::securityHeaders)
         .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
         .addFilterBefore(
+            new PublicCatalogAccessLogFilter(pseudonyms, metrics, Clock.systemUTC()),
+            AuthorizationFilter.class)
+        .addFilterBefore(
             new PublicCatalogSwitchFilter(properties, objectMapper, loggingProperties),
+            AuthorizationFilter.class)
+        .addFilterBefore(
+            new PublicCatalogLimitFilter(properties, objectMapper, loggingProperties),
             AuthorizationFilter.class);
     return http.build();
   }
