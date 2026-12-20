@@ -19,11 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.ENCRYPTED;
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -31,7 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * {@link P4kItemStatExtractor} reads the stat field the p4kx contract's table names, on stat blocks
- * of the LIVE 4.10.2 export (REQ-P4K-030).
+ * of the LIVE 4.10.2 export, with the origin of the datasets it is read from (REQ-P4K-030,
+ * REQ-P4K-085).
  */
 class P4kItemStatExtractorTest {
 
@@ -169,11 +174,61 @@ class P4kItemStatExtractorTest {
     assertThat(P4kItemStatExtractor.unstated(null)).isEmpty();
   }
 
+  @Test
+  void eachValue_takesTheOriginOfTheDatasetsItIsReadFrom() {
+    P4kItemStats stats =
+        withOrigins(
+            stats(
+                """
+                {"weapon":{"fireActions":[{"fireRate":800.0}],"ammo":{"damage":{"energy":13.0}}},
+                 "shield":{"maxHealth":3168.0},"health":210.0,
+                 "armor":{"damageResistance":{"physical":{"multiplier":0.7}}}}
+                """),
+            Map.of(
+                P4kStatSource.WEAPON_ACTIONS, UNENCRYPTED,
+                P4kStatSource.AMMO_SELECTIONS, UNENCRYPTED,
+                P4kStatSource.AMMUNITION, ENCRYPTED,
+                P4kStatSource.SHIELD, UNENCRYPTED,
+                P4kStatSource.DURABILITY, ENCRYPTED,
+                P4kStatSource.SUIT_ARMOR, UNENCRYPTED,
+                P4kStatSource.DAMAGE_RESISTANCE, ENCRYPTED));
+
+    assertThat(P4kItemStatExtractor.origins(stats))
+        .containsExactlyInAnyOrderEntriesOf(
+            Map.of(
+                BlueprintStatProperty.WEAPON_DAMAGE, ENCRYPTED,
+                BlueprintStatProperty.WEAPON_FIRE_RATE, UNENCRYPTED,
+                BlueprintStatProperty.SHIELD_MAX_HEALTH, UNENCRYPTED,
+                BlueprintStatProperty.HEALTH_MAX_HEALTH, ENCRYPTED,
+                BlueprintStatProperty.ARMOR_DAMAGE_MITIGATION, ENCRYPTED));
+  }
+
+  @Test
+  void aMiningBeamsDamage_takesTheOriginOfTheActions_andAValueWithoutOneIsEncrypted() {
+    assertThat(
+            P4kItemStatExtractor.origins(
+                withOrigins(stats(ARC_GUN), Map.of(P4kStatSource.WEAPON_ACTIONS, UNENCRYPTED))))
+        .containsExactlyEntriesOf(Map.of(BlueprintStatProperty.WEAPON_DAMAGE, UNENCRYPTED));
+    assertThat(P4kItemStatExtractor.origins(stats(ARC_GUN)))
+        .containsExactlyEntriesOf(Map.of(BlueprintStatProperty.WEAPON_DAMAGE, ENCRYPTED));
+    assertThat(P4kItemStatExtractor.origins(null)).isEmpty();
+  }
+
   private static P4kItemStats stats(String json) {
     return MAPPER.readValue(json, P4kItemStats.class);
   }
 
   private static P4kItemStats withGaps(P4kItemStats stats, P4kStatGap... gaps) {
+    return copy(stats, Set.of(gaps), stats.origins());
+  }
+
+  private static P4kItemStats withOrigins(
+      P4kItemStats stats, Map<P4kStatSource, P4kValueOrigin> origins) {
+    return copy(stats, stats.gaps(), origins);
+  }
+
+  private static P4kItemStats copy(
+      P4kItemStats stats, Set<P4kStatGap> gaps, Map<P4kStatSource, P4kValueOrigin> origins) {
     return new P4kItemStats(
         stats.health(),
         stats.weapon(),
@@ -186,7 +241,7 @@ class P4kItemStatExtractorTest {
         stats.radar(),
         stats.tractorBeam(),
         stats.weaponModifier(),
-        Set.of(gaps),
-        stats.origin());
+        gaps,
+        origins);
   }
 }

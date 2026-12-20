@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -223,7 +224,7 @@ class GameItemStatWriterTest {
         writer.writeP4k(
             item,
             Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
-            ORIGIN,
+            Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, ORIGIN),
             Set.of(),
             List.of(shield),
             true);
@@ -239,7 +240,7 @@ class GameItemStatWriterTest {
     writer.writeP4k(
         item,
         Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
-        P4kValueOrigin.ENCRYPTED,
+        Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, P4kValueOrigin.ENCRYPTED),
         Set.of(),
         List.of(),
         true);
@@ -263,7 +264,7 @@ class GameItemStatWriterTest {
         writer.writeP4k(
             item,
             Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
-            ORIGIN,
+            Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, ORIGIN),
             Set.of(),
             List.of(shield),
             true));
@@ -277,7 +278,7 @@ class GameItemStatWriterTest {
     GameItemStat health =
         stored(BlueprintStatProperty.HEALTH_MAX_HEALTH, 210.0, GameItemStatSource.SCWIKI);
 
-    assertTrue(writer.writeP4k(item, Map.of(), ORIGIN, Set.of(), List.of(shield, health), true));
+    assertTrue(writer.writeP4k(item, Map.of(), Map.of(), Set.of(), List.of(shield, health), true));
 
     verify(gameItemStatRepository).delete(shield);
     verify(gameItemStatRepository, never()).delete(health);
@@ -288,7 +289,7 @@ class GameItemStatWriterTest {
     GameItemStat shield =
         stored(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0, GameItemStatSource.P4K);
 
-    assertFalse(writer.writeP4k(item, Map.of(), ORIGIN, Set.of(), List.of(shield), false));
+    assertFalse(writer.writeP4k(item, Map.of(), Map.of(), Set.of(), List.of(shield), false));
 
     verify(gameItemStatRepository, never()).delete(any());
   }
@@ -301,13 +302,49 @@ class GameItemStatWriterTest {
         writer.writeP4k(
             item,
             Map.of(),
-            ORIGIN,
+            Map.of(),
             Set.of(BlueprintStatProperty.WEAPON_DAMAGE),
             List.of(damage),
             true));
 
     verify(gameItemStatRepository, never()).delete(any());
     assertEquals(30.0, damage.getBaseValue());
+  }
+
+  @Test
+  void eachP4kValue_takesItsOwnOrigin_andAValueWithoutOneIsEncrypted() {
+    GameItemStat shield =
+        stored(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3000.0, GameItemStatSource.P4K);
+    shield.setP4kValueOrigin(ORIGIN);
+
+    writer.writeP4k(
+        item,
+        Map.of(
+            BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0,
+            BlueprintStatProperty.HEALTH_MAX_HEALTH, 210.0,
+            BlueprintStatProperty.QUANTUM_SPEED, 1.0),
+        Map.of(
+            BlueprintStatProperty.SHIELD_MAX_HEALTH,
+            P4kValueOrigin.ENCRYPTED,
+            BlueprintStatProperty.HEALTH_MAX_HEALTH,
+            ORIGIN),
+        Set.of(),
+        List.of(shield),
+        true);
+
+    assertEquals(P4kValueOrigin.ENCRYPTED, shield.getP4kValueOrigin());
+    ArgumentCaptor<GameItemStat> saved = ArgumentCaptor.forClass(GameItemStat.class);
+    verify(gameItemStatRepository, times(2)).save(saved.capture());
+    Map<BlueprintStatProperty, P4kValueOrigin> inserted =
+        saved.getAllValues().stream()
+            .collect(Collectors.toMap(GameItemStat::getProperty, GameItemStat::getP4kValueOrigin));
+    assertEquals(
+        Map.of(
+            BlueprintStatProperty.HEALTH_MAX_HEALTH,
+            ORIGIN,
+            BlueprintStatProperty.QUANTUM_SPEED,
+            P4kValueOrigin.ENCRYPTED),
+        inserted);
   }
 
   @Test
@@ -319,7 +356,7 @@ class GameItemStatWriterTest {
         writer.writeP4k(
             item,
             Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, 3168.0),
-            ORIGIN,
+            Map.of(BlueprintStatProperty.SHIELD_MAX_HEALTH, ORIGIN),
             Set.of(),
             List.of(shield),
             true));

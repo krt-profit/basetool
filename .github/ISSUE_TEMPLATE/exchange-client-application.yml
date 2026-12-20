@@ -108,6 +108,7 @@ body:
         - label: exchange.joborders.read
         - label: exchange.joborders.write
         - label: exchange.catalog.manufacturers.read
+        - label: exchange.catalog.items.read
 
   - type: textarea
     id: purpose

@@ -72,6 +72,9 @@ public final class ExchangeRoutes {
   /** The manufacturers catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-011). */
   public static final String CATALOG_MANUFACTURERS = "/catalog/manufacturers";
 
+  /** The items catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-013). */
+  public static final String CATALOG_ITEMS = "/catalog/items";
+
   /** One snapshot page below a catalogue domain's entry point (REQ-CATX-005). */
   public static final String CATALOG_PAGE = "/v/{version}/{page}";
 
@@ -110,6 +113,11 @@ public final class ExchangeRoutes {
               HttpMethod.GET,
               GATEWAY + CATALOG_MANUFACTURERS + CATALOG_PAGE,
               "exchange.catalog.manufacturers.read"),
+          route(HttpMethod.GET, GATEWAY + CATALOG_ITEMS, "exchange.catalog.items.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_ITEMS + CATALOG_PAGE,
+              "exchange.catalog.items.read"),
           route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),
           write(

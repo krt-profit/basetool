@@ -95,7 +95,8 @@ public class AdminExchangeClientsPageController {
           "exchange.patch.write",
           "exchange.joborders.read",
           "exchange.joborders.write",
-          "exchange.catalog.manufacturers.read");
+          "exchange.catalog.manufacturers.read",
+          "exchange.catalog.items.read");
 
   /** Talks to the backend. */
   private final ExchangeBackendClient exchangeClient;

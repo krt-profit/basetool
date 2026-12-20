@@ -20,11 +20,13 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.Damage;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireAction;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats.FireMode;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
@@ -42,7 +44,7 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>A missing, zero or non-finite value yields no entry, as for the SC Wiki. A property whose
  * source the catalogue names as a {@link P4kStatGap} and that has no value is unstated: its stored
- * value stays.
+ * value stays. Each value has the origin of the datasets it is read from (REQ-P4K-085).
  */
 final class P4kItemStatExtractor {
 
@@ -71,6 +73,25 @@ final class P4kItemStatExtractor {
       }
     }
     return values;
+  }
+
+  /**
+   * Reads the origin of each base value the stats carry: the strictest origin of the datasets the
+   * value is read from (REQ-P4K-085).
+   *
+   * @param stats the item's {@code stats}, may be {@code null}
+   * @return property to origin, for exactly the properties {@link #extract} returns
+   */
+  @NotNull
+  static Map<BlueprintStatProperty, P4kValueOrigin> origins(@Nullable P4kItemStats stats) {
+    Map<BlueprintStatProperty, P4kValueOrigin> origins = new EnumMap<>(BlueprintStatProperty.class);
+    if (stats == null) {
+      return origins;
+    }
+    for (BlueprintStatProperty property : extract(stats).keySet()) {
+      origins.put(property, originOf(property, stats));
+    }
+    return origins;
   }
 
   /**
@@ -187,6 +208,45 @@ final class P4kItemStatExtractor {
   }
 
   /**
+   * Names the origin of one property's base value from the datasets {@link #valueOf} reads it from.
+   *
+   * @param property the blueprint stat, one the stats have a value for
+   * @param stats the item's stats
+   * @return the strictest origin of those datasets
+   */
+  @NotNull
+  private static P4kValueOrigin originOf(
+      @NotNull BlueprintStatProperty property, @NotNull P4kItemStats stats) {
+    return switch (property) {
+      case HEALTH_MAX_HEALTH -> stats.originOf(P4kStatSource.DURABILITY);
+      case WEAPON_DAMAGE ->
+          BlueprintStatValues.isStored(projectileDamage(stats))
+              ? stats.originOf(P4kStatSource.AMMO_SELECTIONS, P4kStatSource.AMMUNITION)
+              : stats.originOf(P4kStatSource.WEAPON_ACTIONS);
+      case WEAPON_FIRE_RATE,
+          TRACTOR_FORCE,
+          TRACTOR_MAX_DISTANCE,
+          TRACTOR_FULL_STRENGTH_DISTANCE,
+          TRACTOR_MAX_VOLUME ->
+          stats.originOf(P4kStatSource.WEAPON_ACTIONS);
+      case SHIELD_MAX_HEALTH -> stats.originOf(P4kStatSource.SHIELD);
+      case POWER_GENERATION, COOLANT_GENERATION -> stats.originOf(P4kStatSource.RESOURCE_FLOWS);
+      case QUANTUM_SPEED, QUANTUM_FUEL_REQUIREMENT -> stats.originOf(P4kStatSource.QUANTUM_DRIVE);
+      case RADAR_MIN_AIM_ASSIST_DISTANCE, RADAR_MAX_AIM_ASSIST_DISTANCE ->
+          stats.originOf(P4kStatSource.RADAR);
+      case HULL_SCRAPING_RADIUS, HULL_SCRAPING_SPEED, HULL_SCRAPING_EFFICIENCY ->
+          stats.originOf(P4kStatSource.MODIFIER);
+      case ARMOR_DAMAGE_MITIGATION ->
+          stats.originOf(P4kStatSource.SUIT_ARMOR, P4kStatSource.DAMAGE_RESISTANCE);
+      case ARMOR_TEMPERATURE_MIN,
+          ARMOR_TEMPERATURE_MAX,
+          ARMOR_RADIATION_CAPACITY,
+          ARMOR_RADIATION_DISSIPATION ->
+          stats.originOf(P4kStatSource.CLOTHING);
+    };
+  }
+
+  /**
    * Reads a weapon's damage: the damage of one projectile of a gun, else the power of a mining
    * laser's mining beam, each summed over the damage types. A weapon whose ammunition the stats
    * lack has no beam fallback, since its projectile would take precedence.
@@ -196,18 +256,28 @@ final class P4kItemStatExtractor {
    */
   @Nullable
   private static Double weaponDamage(@NotNull P4kItemStats stats) {
-    P4kItemStats.Weapon weapon = stats.weapon();
-    Double projectile =
-        weapon == null || weapon.ammo() == null ? null : sum(weapon.ammo().damage());
+    Double projectile = projectileDamage(stats);
     if (BlueprintStatValues.isStored(projectile) || stats.lacks(P4kStatGap.WEAPON_AMMO)) {
       return projectile;
     }
-    return fireActions(weapon)
+    return fireActions(stats.weapon())
         .filter(action -> MINING_BEAM.equals(action.hitType()))
         .map(action -> sum(action.damagePerSecond()))
         .filter(Objects::nonNull)
         .findFirst()
         .orElse(null);
+  }
+
+  /**
+   * Reads the damage of one projectile of a weapon's ammunition, summed over the damage types.
+   *
+   * @param stats the item's stats
+   * @return the damage, or {@code null} when the stats link no ammunition or it states none
+   */
+  @Nullable
+  private static Double projectileDamage(@NotNull P4kItemStats stats) {
+    P4kItemStats.Weapon weapon = stats.weapon();
+    return weapon == null || weapon.ammo() == null ? null : sum(weapon.ammo().damage());
   }
 
   /**

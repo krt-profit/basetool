@@ -81,15 +81,22 @@ class ExchangeRoutesContractTest {
 
   @Test
   void aCatalogueDomainsEntryAndPagesAreReadsUnderTheDomainsOwnScope() {
-    for (String path :
-        List.of("/exchange/v1/catalog/manufacturers", "/exchange/v1/catalog/manufacturers/v/7/1")) {
+    Map<String, String> scopes =
+        Map.of(
+            "/exchange/v1/catalog/manufacturers", "exchange.catalog.manufacturers.read",
+            "/exchange/v1/catalog/manufacturers/v/7/1", "exchange.catalog.manufacturers.read",
+            "/exchange/v1/catalog/items", "exchange.catalog.items.read",
+            "/exchange/v1/catalog/items/v/7/1", "exchange.catalog.items.read");
+    scopes.forEach((path, scope) -> {
       ExchangeRoutes.Route route = ExchangeRoutes.find("GET", path).orElseThrow();
-      assertThat(route.capability()).as(path).isEqualTo("exchange.catalog.manufacturers.read");
+      assertThat(route.capability()).as(path).isEqualTo(scope);
       assertThat(route.write()).as(path).isFalse();
-    }
-    assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/items")).isEmpty();
+    });
+    assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/ships")).isEmpty();
     assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/manufacturers/v/7")).isEmpty();
+    assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/items/v/7")).isEmpty();
     assertThat(ExchangeRoutes.find("POST", "/exchange/v1/catalog/manufacturers")).isEmpty();
+    assertThat(ExchangeRoutes.find("POST", "/exchange/v1/catalog/items")).isEmpty();
   }
 
   @Test

@@ -21,8 +21,10 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -32,8 +34,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The stat blocks of an item from its ammunition selections and attachable modifiers (REQ-P4K-030,
- * REQ-P4K-082).
+ * The stat blocks of an item from its ammunition selections and attachable modifiers, with the
+ * origin of each stat source (REQ-P4K-030, REQ-P4K-082, REQ-P4K-085).
  */
 class P4kReducedItemStatsTest {
 
@@ -67,6 +69,13 @@ class P4kReducedItemStatsTest {
   private static final String SALVAGE =
       "{'type':'weapon','value':{'weaponModifier':{'weaponStats':{'salvageModifier':"
           + "{'radiusMultiplier':1.5,'salvageSpeedMultiplier':0.6,'extractionEfficiency':1.0}}}}}";
+
+  /** A sourced cell p4kx marks as read from unencrypted files only, for a row's origin. */
+  private static final String UNENCRYPTED_CELL =
+      "'mark':{'state':'present','value':1,'containsEncryptedSource':false}";
+
+  /** The GUID of the damage resistance macro an armour links. */
+  private static final String MACRO = "99999999-8888-7777-6666-555555555555";
 
   private final P4kReducedItemStats stats = new P4kReducedItemStats();
 
@@ -438,5 +447,66 @@ class P4kReducedItemStatsTest {
     modifiers(SALVAGE + "," + authored("ItemWeaponModifiersParams"));
 
     assertThat(build().lacks(P4kStatGap.WEAPON_MODIFIER)).isFalse();
+  }
+
+  @Test
+  void eachStatSource_keepsTheOriginOfItsOwnRows_andTheLinkedAmmunitionItsOwn() {
+    stats.accept(
+        P4kReducedItemStats.Paths.WEAPON_ACTIONS,
+        json(
+            "{"
+                + UNENCRYPTED_CELL
+                + ",'ownerGuid':'"
+                + OWNER
+                + "','actionNodes':[{'kind':{'type':'single','value':{'fireRate':60}}}],"
+                + "'fireActions':[0]}"));
+    stats.accept(
+        P4kReducedItemStats.Paths.AMMO_SELECTIONS,
+        json(
+            "{"
+                + UNENCRYPTED_CELL
+                + ",'ownerGuid':'"
+                + OWNER
+                + "','selection':{'type':'selected','role':'primary','ammoRecordIndex':1}}"));
+    ammunition(PRIMARY_AMMO, PRIMARY_DAMAGE);
+
+    P4kItemStats built = build();
+
+    assertThat(built.originOf(P4kStatSource.WEAPON_ACTIONS)).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(built.originOf(P4kStatSource.AMMO_SELECTIONS)).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(built.originOf(P4kStatSource.AMMUNITION)).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(built.originOf(P4kStatSource.WEAPON_ACTIONS, P4kStatSource.AMMO_SELECTIONS))
+        .isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(built.originOf(P4kStatSource.SHIELD))
+        .as("a source the item has no row of")
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(built.origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void anArmour_keepsTheOriginOfItsRow_apartFromThatOfTheLinkedResistanceMacro() {
+    stats.accept(
+        P4kReducedItemStats.Paths.SUIT_ARMOR,
+        json(
+            "{"
+                + UNENCRYPTED_CELL
+                + ",'ownerGuid':'"
+                + OWNER
+                + "','damageResistance':'"
+                + MACRO
+                + "'}"));
+    stats.accept(
+        P4kReducedItemStats.Paths.RESISTANCE_MACROS,
+        json(
+            "{'source':{'guid':'"
+                + MACRO
+                + "'},'damageResistance':{'physical':{'multiplier':0.7}}}"));
+
+    P4kItemStats built = build();
+
+    assertThat(built.armor().damageResistance().physical().multiplier()).isEqualTo(0.7);
+    assertThat(built.originOf(P4kStatSource.SUIT_ARMOR)).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(built.originOf(P4kStatSource.SUIT_ARMOR, P4kStatSource.DAMAGE_RESISTANCE))
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
   }
 }
