@@ -97,6 +97,14 @@ public class GameItemWeaponMode extends AbstractEntity<UUID> {
   private Double fireRate;
 
   /**
+   * The metres a projectile flies before it expires, its speed times its lifetime, or {@code null}
+   * when unstated.
+   */
+  @Nullable
+  @Column(name = "flight_distance")
+  private Double flightDistance;
+
+  /**
    * The damage per second of a beam summed over its damage types, or {@code null} when unstated.
    */
   @Nullable

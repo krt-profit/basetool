@@ -34,6 +34,8 @@ import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprin
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintRecipeResponse;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintService;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintUpdateRequest;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.RecipeQualityRequest;
+import de.greluc.krt.profit.basetool.backend.blueprint.internal.RecipeQualityResponse;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.platform.api.CurrentUserId;
 import de.greluc.krt.profit.basetool.backend.platform.api.PaginationUtil;
@@ -236,6 +238,31 @@ public class PersonalBlueprintController {
   public PersonalBlueprintRecipeResponse recipe(
       @PathVariable UUID id, @CurrentUserId UUID ownerUserId) {
     return service.recipeForOwn(ownerUserId, id);
+  }
+
+  /**
+   * Computes the values of one of the caller's owned blueprints at a branch and crafting qualities
+   * with the p4kx formula (REQ-INV-074). Reads only; a foreign or unknown id yields 404.
+   *
+   * @param id owned-blueprint entry id
+   * @param request the chosen branch and qualities
+   * @param ownerUserId the caller's {@code app_user.id}
+   * @return the values, or the rejection of the qualities
+   */
+  @PostMapping("/{id}/recipe/quality")
+  @Operation(
+      summary = "Compute an owned blueprint's values at chosen crafting qualities (formula v1).")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Values or the rejection of the qualities."),
+    @ApiResponse(responseCode = "400", description = "Malformed request."),
+    @ApiResponse(responseCode = "401", description = "Authentication required."),
+    @ApiResponse(responseCode = "404", description = "Not found or not owned by caller.")
+  })
+  public RecipeQualityResponse recipeQuality(
+      @PathVariable UUID id,
+      @Valid @RequestBody RecipeQualityRequest request,
+      @CurrentUserId UUID ownerUserId) {
+    return service.recipeQualityForOwn(ownerUserId, id, request);
   }
 
   /**

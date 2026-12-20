@@ -1975,6 +1975,13 @@ reports.
   reduced catalogue's `projections.weaponCombatBases`, so a changed model there empties them
   while the import keeps succeeding. Backs `P4kWeaponFireModesMissing` (== 0 while
   `basetool_catalogue_items_with_stats{source="P4K"}` > 0, for 48h, warning).
+- `basetool_catalogue_weapon_projectile_modes{flight_distance}` gauge (`CatalogueStatBusinessGauges`),
+  the `game_item_weapon_mode` rows that state a projectile's damage, `flight_distance` `stated`
+  where the row also holds the flight distance the import reads from `nominalFlightDistance`, else
+  `unstated` (REQ-P4K-030, ADR-0449). Registered at zero when the backend starts and sampled on the
+  business-metrics interval; the `unstated` series is how the import reports an ammunition whose
+  speed or lifetime the export leaves unread. Backs `P4kWeaponFlightDistanceMissing` (`stated` == 0
+  while `unstated` > 0, for 48h, warning).
 - `basetool_redis_fanout_subscribed{fanout}` gauge (the backend's `NotificationRedisConfig`, the
   frontend's `LiveSyncRedisConfig`), 1 while the cross-instance pub/sub container is listening on
   `redis-shared` and 0 while it is not; `fanout` is the two-valued literal `livesync` (frontend,
@@ -4928,6 +4935,11 @@ These meters show where that precedence meets values it cannot place:
 - **Fire modes.** `basetool_catalogue_weapons_with_fire_modes` (untagged) counts the weapons
   with values per fire mode and ammunition (ADR-0449); `P4kWeaponFireModesMissing` fires when
   none has any for 48h while P4K stat base values exist.
+- **Flight distance.** `basetool_catalogue_weapon_projectile_modes{flight_distance}` counts the
+  fire-mode entries that state a projectile's damage, `flight_distance` the bounded `stated` /
+  `unstated`: an entry whose ammunition speed or lifetime the export leaves unread counts as
+  `unstated`. `P4kWeaponFlightDistanceMissing` fires when no entry has one for 48h while entries
+  without one exist.
 
 **Acceptance**
 
@@ -4938,11 +4950,15 @@ These meters show where that precedence meets values it cannot place:
   neither source does (promtool rule test).
 - [x] `P4kWeaponFireModesMissing` stays silent while weapons carry fire modes or no P4K value
   exists, and fires when P4K values exist but no weapon has fire modes (promtool rule test).
+- [x] `basetool_catalogue_weapon_projectile_modes` carries `flight_distance` with exactly
+  `stated` and `unstated`; `P4kWeaponFlightDistanceMissing` stays silent while any projectile
+  entry has a flight distance and fires when none has for two days (promtool rule test).
 
 **Enforced by:** `P4kItemPrecedenceTest`, `ScWikiItemFieldWriterTest` (unknown class and grade);
 `CatalogueStatBusinessGaugesTest`, `BusinessMetricsCollectorTest`,
 `monitoring/prometheus/tests/scwiki_item_stats_missing_test.yml` (stat sources);
-`monitoring/prometheus/tests/p4k_weapon_fire_modes_missing_test.yml` (fire modes) · **Related:** REQ-OBS-011, REQ-OBS-022 · **Issues:** #2889, #2927, #3040
+`monitoring/prometheus/tests/p4k_weapon_fire_modes_missing_test.yml` (fire modes),
+`monitoring/prometheus/tests/p4k_weapon_flight_distance_missing_test.yml` (flight distance) · **Related:** REQ-OBS-011, REQ-OBS-022 · **Issues:** #2889, #2927, #3040
 
 ### REQ-OBS-024 — The bank on the exchange is measured and alerted
 

@@ -47,6 +47,10 @@ import org.jetbrains.annotations.Nullable;
  * @param healingDoseRate a healing beam's dose rate in thousandths of an SCU per second, or {@code
  *     null} when not stated
  * @param collectionRate a gathering beam's collection rate, or {@code null} when not stated
+ * @param flightDistance the metres a projectile flies before it expires, or {@code null} when not
+ *     stated
+ * @param alpha the damage of one discharge, or {@code null} for a mode without one
+ * @param nominalDps the theoretical damage per second, or {@code null} for a mode without one
  */
 @DtoMirror
 public record BlueprintWeaponModeDto(
@@ -63,4 +67,7 @@ public record BlueprintWeaponModeDto(
     @Nullable Double damageMapRepairRate,
     @Nullable Double materialEfficiency,
     @Nullable Double healingDoseRate,
-    @Nullable Double collectionRate) {}
+    @Nullable Double collectionRate,
+    @Nullable Double flightDistance,
+    @Nullable Double alpha,
+    @Nullable Double nominalDps) {}

@@ -1415,6 +1415,20 @@ val testBlueprintWeaponModesJs =
       ),
     )
   }
+val testBlueprintQualityRequestJs =
+  registerNodeScriptTest(
+    "testBlueprintQualityRequestJs",
+    "Regression tests for the blueprint recipe's request of values at crafting qualities: the groups a branch counts and the positions that send a quality.",
+    "scripts/blueprint-quality-request.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/static/js/personalinventory/personal-inventory-blueprint-quality-request.js",
+      ),
+    )
+  }
 val testCatalogueAdminJs =
   registerNodeScriptTest(
     "testCatalogueAdminJs",
@@ -1758,6 +1772,7 @@ tasks.named("check").configure {
     testNotificationBellLabelJs,
     testBlueprintStatsJs,
     testBlueprintWeaponModesJs,
+    testBlueprintQualityRequestJs,
     testCatalogueAdminJs,
     testShipTypePickerJs,
     testListFilterJs,

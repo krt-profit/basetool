@@ -192,6 +192,7 @@ class PersonalInventoryBlueprintsControllerTest {
             List.of(),
             List.of(),
             null,
+            null,
             null);
     when(backendApiClient.get(
             eq("/api/v1/personal-blueprints/{id}/recipe"),

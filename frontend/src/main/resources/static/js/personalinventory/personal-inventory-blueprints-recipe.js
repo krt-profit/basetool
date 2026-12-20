@@ -12,6 +12,7 @@ import {
     indexBaseStats,
     isAdditive,
 } from '/js/personalinventory/personal-inventory-blueprint-stats.js';
+import { createQualityView } from '/js/personalinventory/personal-inventory-blueprint-quality.js';
 import {
     modeStatOf,
     modesStateValue,
@@ -83,6 +84,9 @@ let activeRow = null;
  * @property {ApiDto<'BlueprintWeaponModeDto'>[]} modes the crafted weapon's fire-mode entries
  * @property {ApiDto<'BlueprintMiningLaserDto'> | null} laser the crafted mining laser's values,
  *     null for an item without them
+ * @property {ReturnType<typeof createQualityView>} quality the block of values combined over every
+ *     recipe position,
+ *     null for a recipe without a P4K recipe position
  */
 
 /**
@@ -384,7 +388,7 @@ function loadRecipe(id) {
         return;
     }
     if (recipeCache.has(id)) {
-        renderRecipe(recipeCache.get(id));
+        renderRecipe(recipeCache.get(id), id);
         return;
     }
     clear(recipeEl);
@@ -408,7 +412,7 @@ function loadRecipe(id) {
             }
             recipeCache.set(id, recipe);
             if (activeRow && attr(activeRow, 'data-id') === id) {
-                renderRecipe(recipe);
+                renderRecipe(recipe, id);
             }
         })
         .catch(() => {
@@ -437,8 +441,9 @@ function showError() {
  * Renders a recipe into the recipe pane.
  *
  * @param {BpRecipe} recipe the recipe
+ * @param {string} id the owned blueprint's id
  */
-function renderRecipe(recipe) {
+function renderRecipe(recipe, id) {
     if (!recipeEl) {
         return;
     }
@@ -470,12 +475,23 @@ function renderRecipe(recipe) {
 
     if (groups.length > 0) {
         const pane = recipeEl;
+        const quality = createQualityView(
+            recipe,
+            resolveUrl(endpoints().recipeQuality, id),
+            i18n(),
+            document.documentElement.lang,
+            statUnitLabels(),
+        );
         /** @type {StatBasis} */
         const basis = {
             byKey: indexBaseStats(recipe.baseStats),
             modes: recipe.weaponModes || [],
             laser: recipe.miningLaser ?? null,
+            quality,
         };
+        if (quality) {
+            pane.appendChild(quality.element);
+        }
         const recipeModifiers = recipe.recipeModifiers || [];
         if (recipeModifiers.length > 0) {
             pane.appendChild(renderRecipeWideBlock(recipeModifiers, basis));
@@ -483,6 +499,7 @@ function renderRecipe(recipe) {
         groups.forEach((g, idx) => {
             pane.appendChild(renderQualityBlock(g, idx, basis));
         });
+        quality?.refresh();
     } else {
         const block = el('div', 'quality-block');
         flat.forEach((ing) => {
@@ -508,6 +525,10 @@ function renderQualityBlock(group, groupIndex, basis) {
     const slot = group.name || group.groupKey;
     if (slot) {
         block.appendChild(el('span', 'quality-source', slot));
+    }
+    const branch = basis.quality?.branchToggle(group);
+    if (branch) {
+        block.appendChild(branch);
     }
 
     const ings = group.ingredients || [];
@@ -747,6 +768,7 @@ function appendModifierAffects(block, mods, quality, ariaLabel, basis) {
                 showChipValue(c, computeModifierValue(c.modifier, q), '?');
             });
             showModes((m) => computeModifierValue(m, q));
+            basis.quality?.setQuality(mods, q);
         }
         range.addEventListener('input', compute);
         compute();
@@ -933,7 +955,7 @@ function loadCraftability() {
                 activeCraftability = craftabilityById.get(id) || null;
                 renderCraftDetail(id);
                 if (recipeCache.has(id)) {
-                    renderRecipe(recipeCache.get(id));
+                    renderRecipe(recipeCache.get(id), id);
                 }
             } else if (visibleRows().length > 0) {
                 select(visibleRows()[0], {
@@ -1347,7 +1369,7 @@ function onRefineryToggle() {
         const id = attr(activeRow, 'data-id');
         renderCraftDetail(id);
         if (recipeCache.has(id)) {
-            renderRecipe(recipeCache.get(id));
+            renderRecipe(recipeCache.get(id), id);
         }
     }
 }
