@@ -487,6 +487,7 @@ public class AdminAuditLogPageController {
                   "CATALOGUE_P4K_APPLIED",
                   "CATALOGUE_P4K_LOANERS_SETTLED",
                   "CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN",
+                  "CATALOGUE_P4K_BUILD_REAPPLIED",
                   "CATALOGUE_P4K_REVIEW_KEPT",
                   "CATALOGUE_P4K_REVIEW_HIDDEN",
                   "CATALOGUE_P4K_REVIEW_APPLIED",

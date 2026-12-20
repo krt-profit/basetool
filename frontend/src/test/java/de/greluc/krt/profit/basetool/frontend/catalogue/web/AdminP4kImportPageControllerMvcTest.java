@@ -141,7 +141,10 @@ class AdminP4kImportPageControllerMvcTest {
             "id=\"krt-p4k-scmdb\"",
             "id=\"krt-p4k-scmdb-read\"",
             "/js/catalogue/p4k-report.js",
-            "Markierung trotzdem anwenden");
+            "Markierung trotzdem anwenden",
+            "id=\"krt-p4k-reapply\"",
+            "'buildCheck.ALREADY_APPLIED': \"Bereits angewendet\"",
+            "colBuild:         \"Build\"");
   }
 
   @Test
@@ -193,7 +196,7 @@ class AdminP4kImportPageControllerMvcTest {
             "id=\"krt-p4k-due\"",
             "id=\"krt-p4k-upload-btn\"",
             "id=\"krt-p4k-jobs\"",
-            "id=\"krt-p4k-apply-panel\"",
+            "id=\"krt-p4k-apply-modal\"",
             "id=\"krt-p4k-results\"");
   }
 

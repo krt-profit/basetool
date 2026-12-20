@@ -39,8 +39,9 @@ import org.springframework.web.context.WebApplicationContext;
 /**
  * Renders {@code /admin/p4k-import} on the list pattern (REQ-UI-027): page head under the
  * "Stammdaten" eyebrow, the upload and the job list as cards, the stacked job table whose rows the
- * page script fills, the empty-state hook the script toggles, and the APPLY checkbox and Build line
- * of the version-2 import (REQ-P4K-005, REQ-P4K-009).
+ * page script fills, the empty-state hook the script toggles, the APPLY dialog with its checkbox,
+ * Build line and Build-check notice, and the Build line of the version-2 import (REQ-P4K-005,
+ * REQ-P4K-009, REQ-P4K-107).
  */
 @SpringBootTest
 class AdminP4kImportPagePatternRenderTest {
@@ -81,7 +82,21 @@ class AdminP4kImportPagePatternRenderTest {
         .contains("<tbody id=\"krt-p4k-jobs\">")
         .containsPattern(
             "id=\"krt-p4k-jobs-empty\" class=\"empty-state\" data-testid=\"empty-state\" hidden")
-        .contains("id=\"krt-p4k-apply-panel\"")
+        .containsPattern("<dialog class=\"krt-modal-overlay\" id=\"krt-p4k-apply-modal\"")
+        .doesNotContain("id=\"krt-p4k-apply-panel\"")
+        .contains("<th>Build</th>")
+        .contains("id=\"krt-p4k-apply-build\" class=\"m-0\" data-testid=\"p4k-apply-build\" hidden")
+        .containsPattern(
+            "id=\"krt-p4k-build-notice\" class=\"alert alert-warning p4k-build-notice\""
+                + " role=\"alert\"")
+        .contains("<input type=\"checkbox\" id=\"krt-p4k-reapply\">")
+        .contains("Gleichen Build trotzdem erneut anwenden")
+        .containsPattern(
+            "data-same-text=\"Der neueste angewendete Import tr[^\"]*"
+                + "\\(\\{0\\}, Change \\{1\\}, angewendet am \\{2\\}\\)")
+        .containsPattern(
+            "data-older-text=\"Der neueste angewendete Import tr[^\"]*"
+                + "\\(\\{0\\}, Change \\{1\\}, angewendet am \\{2\\}\\)")
         .contains("id=\"krt-p4k-results\"")
         .contains("id=\"krt-p4k-report\" class=\"list-panel p4k-panel\"")
         .contains("id=\"krt-p4k-review-group\" class=\"list-panel\"")

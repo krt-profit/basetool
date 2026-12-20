@@ -140,8 +140,7 @@ public class P4kImportJobRunner {
       P4kImportJob job = jobService.getJob(jobId);
       return applyExclusively(
           bytes,
-          new P4kImportService.P4kApplyRequest(
-              jobId, job.getCreatedBy(), job.isCreateItemsAndShips(), job.isOverrideMassGuard()));
+          new P4kImportService.P4kApplyRequest(jobId, job.getCreatedBy(), P4kApplyChoices.of(job)));
     }
     P4kImportService.P4kPreview preview = importService.previewImport(bytes);
     jobService.storePreviewReport(

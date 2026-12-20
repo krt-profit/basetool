@@ -653,7 +653,9 @@ The coverage list holds the **Katalog** area
   - `CATALOGUE_P4K_MASS_GUARD_OVERRIDDEN`, one event per kind whose sweep ran on the admin's "apply
     marking anyway" override, with the kind, the rows to stamp and their share in percent (for the
     pledge dataset `SHIP_PLEDGE`, the marks it removes and their share of the marks in force,
-    REQ-P4K-087); and the
+    REQ-P4K-087); `CATALOGUE_P4K_BUILD_REAPPLIED`, one event per APPLY that ran on the admin's
+    override although the newest applied run carries the same Build, with subject the new run, label
+    its Build version and details `branch` and `change` (REQ-P4K-107); and the
     resolution of a review case, `CATALOGUE_P4K_REVIEW_KEPT`, `CATALOGUE_P4K_REVIEW_HIDDEN` or, for a
     material without a resource group, `CATALOGUE_P4K_REVIEW_GROUP_ASSIGNED` (with `groupId`,
     REQ-P4K-025), or, for a resource that joins no single commodity,

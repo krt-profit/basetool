@@ -437,14 +437,15 @@ pledge facts built from them (REQ-P4K-087) have no origin to keep.
 
 APPLY refuses a catalogue whose `source.build.changeNumber`, compared as a number, is lower than
 that of the last applied run, with reason `older_build` (counted like the gate's refusals).
-Re-applying the same Build is allowed; the import is idempotent. Only LIVE runs exist, so the
+Applying the same Build again needs the admin's override (REQ-P4K-107); the import stays idempotent.
+Only LIVE runs exist, so the
 comparison is always within one Channel, where the contract guarantees the number is monotonic.
 
 **Acceptance**
 
 - [x] After a run of change `12913470`, an APPLY of change `12900000` is refused and writes nothing,
   and its PREVIEW is refused too.
-- [x] Re-applying change `12913470` succeeds and changes no row a second time.
+- [x] Re-applying change `12913470` on the override succeeds and changes no row a second time.
 - [x] `"9"` is lower than `"10"` (numeric, not text, comparison).
 
 The refusal fails the APPLY job with a message; a PREVIEW of such a catalogue is refused, failed
@@ -457,6 +458,54 @@ when that elapses the job fails with a message and writes nothing. A PREVIEW tak
 
 **Enforced by:** `P4kImportServiceBuildOrderTest`, `P4kImportJobRunnerTest`,
 `P4kManufacturerFamilyImportTest` · **ADR:** [ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md) · **Issues:** #2885
+
+### REQ-P4K-107 — the admin page flags an applied or older Build, and the same Build applies again only on an override
+
+The admin page shows the Build of every job whose result names one, and compares the Build of each
+finished PREVIEW with the newest applied run, the one with the highest change number (of equal ones
+the last applied):
+
+- **Standing.** The job carries `buildCheck` for a `SUCCEEDED` PREVIEW: `standing` `NEWER`,
+  `ALREADY_APPLIED` (the same change number) or `OLDER`, with that run's change number, Build version
+  and apply time. It is computed on every read of the job, so the list the page reads once an APPLY
+  has finished shows the standing against that run.
+- **Job list.** A column shows each job's Build version and change number; a preview row of the
+  newest run's Build carries the chip "Bereits angewendet", one of an older Build "Älter als
+  angewendet".
+- **Apply dialog.** "Anwenden" opens a dialog (REQ-UI-013) with the preview read afresh, naming the
+  file and its Build. For `ALREADY_APPLIED` a warning names the applied run's version, change number
+  and time and offers the box "Gleichen Build trotzdem erneut anwenden"; the confirm button stays
+  disabled until it is ticked. For `OLDER` a danger notice says the APPLY is refused (REQ-P4K-004),
+  and the confirm button stays disabled.
+- **Block.** An APPLY of the newest applied run's Build runs only with the parameter
+  `overrideAppliedBuild`, stored on the job (`override_applied_build`, V524). Without it the APPLY is
+  refused under the `SyncCoordinator` lock before it writes, the job fails with a message, and
+  `basetool_p4k_import_rejected_total` counts reason `same_build`. A PREVIEW of that Build is not
+  refused.
+- **Audit.** An APPLY that applied the newest run's Build again on the override records
+  `CATALOGUE_P4K_BUILD_REAPPLIED` (subject the new run, label its Build version, details `branch` and
+  `change`, REQ-AUDIT-001); the override on a newer Build records nothing.
+
+**Acceptance**
+
+- [x] After a run of the fixture's change, an APPLY of the same change without the override is
+  refused, writes no run and counts `same_build`; on the override it runs, changes no value a second
+  time and records one audit event; a newer Build on the override records none.
+- [x] A PREVIEW of the newest run's change is not refused.
+- [x] A finished preview of the newest run's change is `ALREADY_APPLIED` and names that run's change
+  number, version and apply time; one below is `OLDER`, one above or before the first run `NEWER`;
+  a list reads the newest run once, and an APPLY or an unfinished job carries no check.
+- [x] The jobs proxy relays the check; the page renders the dialog with the Build line, both notice
+  texts and the override box; the APPLY passes `overrideAppliedBuild` to the backend.
+
+**Enforced by:** `P4kImportServiceBuildOrderTest`, `P4kImportJobMapperTest`,
+`P4kImportJobServiceTest`, `P4kRejectionsTest`, `AdminP4kImportPageControllerTest`,
+`CatalogueBackendClientTest`, `AdminP4kImportPagePatternRenderTest`,
+`AdminP4kImportPageControllerMvcTest` · **Code:** `P4kBuildOrder`, `P4kBuildStanding`,
+`P4kApplyChoices`, `P4kImportJobMapper`, `AdminP4kImportController`, `AdminP4kImportPageController`,
+`p4k-import.js`, V524 · **ADR:**
+[ADR-0335](../adr/0335-the-p4k-import-reads-catalogue-version-2-behind-a-synchronous-live-only-gate-and-records-every-run.md)
+Amendment 1
 
 ### REQ-P4K-005 — every successful APPLY is recorded as a run, and every matched row names it
 

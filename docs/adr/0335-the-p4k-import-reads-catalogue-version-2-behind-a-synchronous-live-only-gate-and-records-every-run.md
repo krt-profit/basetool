@@ -8,6 +8,8 @@
 - **Amended by [ADR-0446](0446-the-p4k-import-reads-the-reduced-basetool-catalogue-of-p4kx-0-5.md)**
   (2026-12-13): the gate and the import also read the reduced Basetool catalogue of p4kx 0.5,
   refuse an incomplete one, and the held limit is 256,000,000 bytes.
+- **Amended:** 2026-12-19, Amendment 1: the same Build applies again only on the admin's override,
+  and the admin page flags a preview of an applied or older Build (@greluc).
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-001…010), [`docs/specs/p4k-catalogue.md`](../specs/p4k-catalogue.md) ·
@@ -80,6 +82,26 @@ P4K GUID (`p4k_uuid`) of a row can differ from the in-game UUID the SC Wiki wrot
     splits, the import never does. The unique constraint is added after the clean-up in the same
     release by a migration that clears `p4k_uuid` on every row of a duplicate group and then adds
     the constraint; the next APPLY matches those rows again and sends an ambiguous match to review.
+
+## Amendment 1 (2026-12-19) — the same Build applies again only on the admin's override
+
+An admin uploaded the export of an already applied Build a second time instead of the newer one;
+the preview looked unremarkable, the APPLY ran, and nothing on the page said that the catalogue was
+the one in force. Decision 7 allowed that silently.
+
+- **The same Build is blocked unless overridden.** An APPLY whose change number equals that of the
+  newest applied run runs only with the parameter `overrideAppliedBuild`, stored on the job. Without
+  it the run refuses with reason `same_build` before it writes; a PREVIEW is not refused. The
+  import stays idempotent, so an override that applies a Build again changes no value and is
+  audited (`CATALOGUE_P4K_BUILD_REAPPLIED`).
+- **The page says so before the APPLY.** Every finished preview carries its standing against the
+  newest applied run (newer, already applied, older); the job list shows the Build and a chip, and
+  the apply confirmation becomes a dialog with the notice and the override box.
+- **Alternative rejected:** a warning without a block. The confirmation was already one click away
+  from a silent re-apply; a box the admin must tick makes the second APPLY a decision of its own,
+  like the mass-guard override.
+
+The requirement is REQ-P4K-107; REQ-P4K-004 keeps the refusal of an older Build.
 
 ## Consequences
 

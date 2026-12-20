@@ -1835,6 +1835,7 @@
       "file_size_bytes" : null,
       "create_items_and_ships" : false,
       "override_mass_guard" : false,
+      "override_applied_build" : false,
       "started_at" : "<instant>",
       "finished_at" : "<instant>",
       "created_at" : "<instant>"
