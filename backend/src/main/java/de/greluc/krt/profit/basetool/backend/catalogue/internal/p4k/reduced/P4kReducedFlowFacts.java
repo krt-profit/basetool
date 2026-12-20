@@ -150,7 +150,7 @@ final class P4kReducedFlowFacts {
     Set<String> seen = new HashSet<>();
     for (JsonNode state : P4kReducedCells.list(row.get("states"))) {
       String name = P4kReducedCells.text(state.get("name"));
-      if (!(ONLINE.equals(name) || TRAVELLING.equals(name)) || !seen.add(name)) {
+      if (name == null || !(ONLINE.equals(name) || TRAVELLING.equals(name)) || !seen.add(name)) {
         continue;
       }
       for (JsonNode delta : P4kReducedCells.list(state.get("deltas"))) {
