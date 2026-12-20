@@ -279,7 +279,8 @@ states:
   holds another loses its attestation. An item attests `class_name`, `name`, `name_de`,
   `manufacturer_id`, `wiki_type`, `wiki_sub_type`, `size_class`, `grade` (from the grade and the
   type), `item_class`, `mass`, `description_en`, `description_de` and `name_key`; a manufacturer
-  `abbreviation`, `name`, `name_de`, `description` and `description_de`.
+  `abbreviation`, `name`, `name_de`, `description` and `description_de`; a record borrowing
+  another brand's name (REQ-P4K-058) attests only `abbreviation` and withdraws the other four.
 - **A ship type** attests `class_name`, `name`, `name_de`, `manufacturer_id`, `crew_max`, `role`,
   `career`, `mass`, `health`, `size_class`, `vehicle_kind`, `item_port_tags`,
   `required_item_tags`, `cargo_container_scu`, the five insurance facts, `fuel_hydrogen`, `fuel_quantum`, `description_en`, `description_de`, `name_key` and `scu`. Its manufacturer (REQ-P4K-059) takes
@@ -1435,7 +1436,10 @@ The catalogue lists some brands more than once, and some records carry another b
 - **Borrowed names.** A record sharing a brand's key under a different `code` borrows the brand's
   name and description (`FSKI`, `MXOX`, `PRAR`, `TRAS` named "Aegis Dynamics"; `GHEX` named
   "ArcCorp"). It never matches a row by that name, never leads the name, the German name or the
-  descriptions, and is never created; matched by its GUID it leads only its `code`. A row holding
+  descriptions, and is never created; matched by its GUID it leads only its `code`. On its matched
+  row, the run drops a `name_de`, `description` or `description_de` equal to the borrowed text,
+  reported as a `CHANGED` row by column, and keeps one a curator or another source wrote that
+  differs; an APPLY attests only the row's `abbreviation` (REQ-P4K-085). A row holding
   such a record that carries the brand's name moves to the brand while no row holds the brand
   (ArcCorp from `GHEX` to `ARCC`).
 - **Moves first.** As for items (REQ-P4K-055), the run matches the records a row moves to before the
@@ -1459,6 +1463,9 @@ The catalogue lists some brands more than once, and some records carry another b
   name, and reports the same manufacturer rows as the APPLY.
 - [x] A row holding a sibling moves to the free primary and takes its code.
 - [x] A record borrowing a brand's name keeps its own row's name and opens no name conflict.
+- [x] A borrower's row holding the lender's German name and descriptions loses them on the next
+  APPLY and keeps only its `abbreviation` attested; a description that differs from the lender's
+  stays.
 - [x] An APPLY closes a manufacturer case it no longer raises.
 
 **Enforced by:** `P4kManufacturerFamilyImportTest` · **Code:** `P4kManufacturerFamilies`,

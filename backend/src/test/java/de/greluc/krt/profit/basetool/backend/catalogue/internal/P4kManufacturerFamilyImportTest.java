@@ -188,6 +188,46 @@ class P4kManufacturerFamilyImportTest {
   }
 
   @Test
+  void aBorrowerRowLosesTheLendersTexts_andAttestsOnlyItsCode() {
+    Manufacturer aegis = manufacturers.saveAndFlush(manufacturer("Aegis Dynamics", AEGS));
+    Manufacturer fishkill = manufacturers.saveAndFlush(manufacturer("Fishkill", FSKI));
+    byte[] catalogue = P4kTestCatalogues.bytes(withBorrower());
+    runs.apply(catalogue, false);
+    assertThat(aegis.getNameDe()).isNotNull();
+    assertThat(aegis.getDescription()).isNotNull();
+    assertThat(aegis.getDescriptionDe()).isNotNull();
+    fishkill.setNameDe(aegis.getNameDe());
+    fishkill.setDescription(aegis.getDescription());
+    fishkill.setDescriptionDe(aegis.getDescriptionDe());
+    fishkill.setP4kValueOrigins(aegis.getP4kValueOrigins());
+    manufacturers.saveAndFlush(fishkill);
+
+    UUID second = runs.apply(catalogue, false).runId();
+
+    assertThat(fishkill.getNameDe()).isNull();
+    assertThat(fishkill.getDescription()).isNull();
+    assertThat(fishkill.getDescriptionDe()).isNull();
+    assertThat(fishkill.getP4kValueOrigins().columns()).containsOnlyKeys("abbreviation");
+    assertThat(P4kImportRuns.lines(P4kImportRuns.report(changes, second), P4kKind.MANUFACTURER))
+        .contains(
+            "CHANGED FSKI name_de", "CHANGED FSKI description", "CHANGED FSKI description_de");
+  }
+
+  @Test
+  void aBorrowerRowKeepsATextThatDiffersFromTheLenders_unattested() {
+    manufacturers.saveAndFlush(manufacturer("Aegis Dynamics", AEGS));
+    Manufacturer fishkill = manufacturer("Fishkill", FSKI);
+    fishkill.setDescription("Kinetic weapons made by Fishkill.");
+    manufacturers.saveAndFlush(fishkill);
+
+    runs.apply(P4kTestCatalogues.bytes(withBorrower()), false);
+
+    assertThat(fishkill.getDescription()).isEqualTo("Kinetic weapons made by Fishkill.");
+    assertThat(fishkill.getP4kValueOrigins().originOf("description", fishkill.getDescription()))
+        .isNull();
+  }
+
+  @Test
   void aBorrowerTheMovingRowGivesUpLandsOnItsWikiRow_whicheverRowLoadsFirst() {
     Manufacturer fishkill = manufacturer("Fishkill", null);
     fishkill.setScwikiUuid(FSKI);

@@ -184,6 +184,30 @@ final class P4kRowWriter {
   }
 
   /**
+   * Clears a game text the row holds only as another record's borrowed text: a stored text equal to
+   * the borrowed one, ignoring surrounding blanks, is dropped, and any other text stays; the report
+   * names the column only (REQ-P4K-033, REQ-P4K-058).
+   *
+   * @param column the column cleared
+   * @param current the row's text
+   * @param borrowed the text the record borrows from another brand, or {@code null}
+   * @param setter writes the text
+   */
+  void dropBorrowedGameText(
+      @NotNull String column,
+      @Nullable String current,
+      @Nullable String borrowed,
+      @NotNull Consumer<String> setter) {
+    if (current == null || borrowed == null || !current.strip().equals(borrowed.strip())) {
+      return;
+    }
+    if (context.isApply()) {
+      setter.accept(null);
+    }
+    log(column, null, null);
+  }
+
+  /**
    * Writes the English and German display names, game texts the catalogue leads, into the columns
    * {@code name} and {@code name_de}; a name the game does not localise keeps the stored one.
    *
