@@ -13,6 +13,7 @@ DropCapability=ALL
 NoNewPrivileges=true
 Tmpfs=/tmp:rw,noexec,nosuid,size=64m
 Tmpfs=/var/cache/nginx:rw,noexec,nosuid,size=64m,mode=1777
+Tmpfs=/var/cache/nginx-catalog:rw,noexec,nosuid,size=128m,mode=1777
 Network=host
 Volume=/opt/basetool/docker/edge:/etc/nginx/edge:ro
 Volume=edge-certs.volume:/etc/nginx/certs:ro
@@ -29,7 +30,7 @@ HealthTimeout=5s
 HealthRetries=3
 HealthStartPeriod=10s
 Notify=healthy
-Memory=192M
+Memory=352M
 PidsLimit=512
 Ulimit=nofile=65536:65536
 PodmanArgs=--cpus=1.0

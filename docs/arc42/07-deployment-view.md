@@ -145,7 +145,9 @@ Consequences worth stating:
   stderr on a FIFO, and a small filter (`error-log-filter.sh`, `redact-error-log.awk`) masks query
   values before the journal sees a line; the unit's health command (`healthcheck.sh`) checks the
   filter beside the loopback health listener. Buffered request bodies use the second tmpfs,
-  `/var/cache/nginx` (`mode=1777`), never `/tmp`.
+  `/var/cache/nginx` (`mode=1777`), never `/tmp`. A third, `/var/cache/nginx-catalog` (128m),
+  holds the public catalogue's version pages for an hour; it is why the edge's limit is 352M
+  ([deployment runbook](../deployment.md#the-edge), REQ-SEC-023).
 - **No vhost reaches the backend.** The edge's egress limit admits only the loopback publishes of
   frontend, ingest, Keycloak and Grafana; the backend publishes nothing on the host, so there is no
   route from the edge to its `11261` connector or its `11271` management port (ADR-0268, ADR-0439). The edge's generated admission map went with it (REQ-OPS-042, superseded), and
