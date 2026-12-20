@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-items.schema.json",
   "title": "Catalogue item row",
-  "description": "One item of the catalogue domain items, in the member and in the public variant, with its stats, its own default loadout and its default mounts per vehicle.",
+  "description": "One item of the catalogue domain items, in the member and in the public variant, with its stats, its own default loadout, its default mounts per vehicle, the ports its definition declares and its tags.",
   "$defs": {
     "member": {
       "allOf": [
@@ -135,6 +135,19 @@
               "items": {
                 "$ref": "#/$defs/mount"
               }
+            },
+            "ports": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/portDefinition"
+              }
+            },
+            "tags": {
+              "$ref": "#/$defs/tags"
+            },
+            "requiredTags": {
+              "$ref": "#/$defs/tags"
             }
           },
           "required": [
@@ -152,7 +165,10 @@
             "unobtainableSince",
             "stats",
             "defaultLoadout",
-            "defaultMounts"
+            "defaultMounts",
+            "ports",
+            "tags",
+            "requiredTags"
           ]
         }
       ]
@@ -256,6 +272,19 @@
               "items": {
                 "$ref": "#/$defs/mount"
               }
+            },
+            "ports": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/portDefinitionPublic"
+              }
+            },
+            "tags": {
+              "$ref": "#/$defs/tags"
+            },
+            "requiredTags": {
+              "$ref": "#/$defs/tags"
             }
           },
           "required": [
@@ -270,7 +299,10 @@
             "mass",
             "stats",
             "defaultLoadout",
-            "defaultMounts"
+            "defaultMounts",
+            "ports",
+            "tags",
+            "requiredTags"
           ]
         }
       ]
@@ -409,6 +441,140 @@
         "types",
         "itemBt",
         "itemGuid"
+      ]
+    },
+    "tags": {
+      "type": "array",
+      "description": "Tags of the game data, each as the game writes it, without repeats.",
+      "maxItems": 256,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255
+      }
+    },
+    "portDefinition": {
+      "type": "object",
+      "description": "One port the item's definition declares, identified by its container and its ordinal there; names can repeat within an item.",
+      "properties": {
+        "container": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "minSize": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "maxSize": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "types": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "flags": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "portTags": {
+          "$ref": "#/$defs/tags"
+        },
+        "requiredTags": {
+          "$ref": "#/$defs/tags"
+        }
+      },
+      "required": [
+        "container",
+        "ordinal",
+        "name",
+        "minSize",
+        "maxSize",
+        "types",
+        "flags",
+        "portTags",
+        "requiredTags"
+      ]
+    },
+    "portDefinitionPublic": {
+      "type": "object",
+      "description": "One port the item's definition declares in the public variant, without its flags.",
+      "properties": {
+        "container": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ordinal": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "minSize": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "maxSize": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "types": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "portTags": {
+          "$ref": "#/$defs/tags"
+        },
+        "requiredTags": {
+          "$ref": "#/$defs/tags"
+        }
+      },
+      "required": [
+        "container",
+        "ordinal",
+        "name",
+        "minSize",
+        "maxSize",
+        "types",
+        "portTags",
+        "requiredTags"
       ]
     },
     "mount": {

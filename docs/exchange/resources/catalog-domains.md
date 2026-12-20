@@ -150,6 +150,8 @@ ignore fields you do not know: new fields and values arrive within `v1`.
 | `stats` | `[{property, value}]`, the item's base stat values and component values, ordered by `property`, e.g. `WEAPON_DAMAGE`, `SHIELD_MAX_REGEN`, `QUANTUM_JUMP_RANGE`, `ARMOR_ENERGY_THRESHOLD`, `POWER_CONSUMPTION_SEGMENTS`, `VEHICLE_ARMOR_DEFLECTION_PHYSICAL` |
 | `defaultLoadout` | `[{path, minSize, maxSize, types, flags, itemBt, itemGuid}]`, the ports of the item's own default loadout; `path` joins the port names from the root with `/` and stays stable across versions |
 | `defaultMounts` | `[{vehicleGuid, editable, fixed}]`, how often a vehicle's default loadout mounts the item on editable and on fixed ports |
+| `ports` | `[{container, ordinal, name, minSize, maxSize, types, flags, portTags, requiredTags}]`, the ports the item's definition declares, ordered by `container`, then `ordinal`; `container` and `ordinal` identify a port, as a `name` can repeat within an item; a size of `null` sets no limit |
+| `tags`, `requiredTags` | the tags the item carries for the ports it fits and the tags it requires of them, as the game spells them, a leading `$` included |
 
 An item marked unobtainable stays visible in the Basetool. `stats` holds only the values the
 Basetool imports today; more arrive within `v1`. Shield, quantum drive and armour values state

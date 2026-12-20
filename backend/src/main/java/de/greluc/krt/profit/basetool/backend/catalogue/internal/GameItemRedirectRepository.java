@@ -47,7 +47,8 @@ public interface GameItemRedirectRepository extends JpaRepository<GameItemRedire
    *
    * @param retiredId duplicate row
    * @param survivorId canonical row
-   * @return JSON preserving both items and their prices, stat values, fire modes and item facts
+   * @return JSON preserving both items and their prices, stat values, fire modes, item facts and
+   *     declared ports
    */
   @Query(
       value =
@@ -72,7 +73,13 @@ public interface GameItemRedirectRepository extends JpaRepository<GameItemRedire
             'retiredFacts', (SELECT COALESCE(jsonb_agg(to_jsonb(f) ORDER BY f.fact), '[]'::jsonb)
                              FROM game_item_fact f WHERE f.game_item_id = :retiredId),
             'survivingFacts', (SELECT COALESCE(jsonb_agg(to_jsonb(f) ORDER BY f.fact), '[]'::jsonb)
-                               FROM game_item_fact f WHERE f.game_item_id = :survivorId)
+                               FROM game_item_fact f WHERE f.game_item_id = :survivorId),
+            'retiredPorts', (SELECT COALESCE(jsonb_agg(to_jsonb(p) ORDER BY p.container, p.ordinal),
+                                             '[]'::jsonb)
+                             FROM game_item_port p WHERE p.game_item_id = :retiredId),
+            'survivingPorts', (SELECT COALESCE(jsonb_agg(to_jsonb(p) ORDER BY p.container, p.ordinal),
+                                               '[]'::jsonb)
+                               FROM game_item_port p WHERE p.game_item_id = :survivorId)
           )::text FROM game_item old_item JOIN game_item new_item ON new_item.id = :survivorId
           WHERE old_item.id = :retiredId
           """,

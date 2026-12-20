@@ -264,6 +264,26 @@ interface CatalogueItemReassignmentRepository extends Repository<GameItem, UUID>
   int itemTags(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
 
   /**
+   * Moves the retired item's port definitions onto the survivor (REQ-P4K-112) unless the survivor
+   * has its own; ports the survivor's outrank go with the retired item.
+   *
+   * @param retiredId retired catalogue item
+   * @param survivorId canonical catalogue item
+   * @return moved rows
+   */
+  @Modifying(flushAutomatically = true)
+  @Query(
+      value =
+          """
+          UPDATE game_item_port SET game_item_id = :survivorId
+          WHERE game_item_id = :retiredId
+            AND NOT EXISTS
+              (SELECT 1 FROM game_item_port held WHERE held.game_item_id = :survivorId)
+          """,
+      nativeQuery = true)
+  int itemPorts(@Param("retiredId") UUID retiredId, @Param("survivorId") UUID survivorId);
+
+  /**
    * Moves each item fact of the retired item onto the survivor (REQ-P4K-111) unless the survivor
    * has that fact; a retired row the survivor's row outranks goes with the retired item.
    *

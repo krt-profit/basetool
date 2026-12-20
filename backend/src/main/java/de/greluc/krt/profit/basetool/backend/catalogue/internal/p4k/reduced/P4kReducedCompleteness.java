@@ -117,6 +117,7 @@ final class P4kReducedCompleteness {
           Map.entry(P4kCatalogue.MINING_LASERS, Set.of(P4kReducedMiningLasers.LASERS)),
           Map.entry(P4kCatalogue.VEHICLE_ARMOR, Set.of(P4kReducedItemStats.Paths.VEHICLE_ARMOR)),
           Map.entry(P4kCatalogue.ITEM_LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
+          Map.entry(P4kCatalogue.ITEM_PORTS, Set.of(P4kReducedItemPorts.PORTS)),
           Map.entry(
               P4kCatalogue.CARGO_CONTAINERS,
               Set.of(

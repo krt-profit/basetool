@@ -29,7 +29,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -43,9 +42,6 @@ import tools.jackson.databind.JsonNode;
  * from (REQ-P4K-085).
  */
 final class P4kReducedItems {
-
-  /** What separates the tags in an attachment's {@code tags} and {@code requiredTags} text. */
-  private static final Pattern TAG_SEPARATOR = Pattern.compile("\\s+");
 
   /** The item list. */
   static final String ITEMS = "items";
@@ -80,6 +76,7 @@ final class P4kReducedItems {
    * One row of {@code items}.
    *
    * @param guid the GUID
+   * @param recordIndex the record index, which tells the item from a ship sharing its GUID
    * @param className the record name
    * @param recordPath the record path
    * @param identityOrigin the origin of the GUID, the record name and the record path
@@ -89,6 +86,7 @@ final class P4kReducedItems {
    */
   private record Item(
       @Nullable String guid,
+      @Nullable Long recordIndex,
       @Nullable String className,
       @Nullable String recordPath,
       @NotNull P4kValueOrigin identityOrigin,
@@ -133,6 +131,7 @@ final class P4kReducedItems {
       items.add(
           new Item(
               P4kReducedCells.text(row.get("guid")),
+              P4kReducedCells.whole(row.get("recordIndex")),
               P4kReducedCells.text(row.get("className")),
               P4kReducedCells.text(row.get("recordPath")),
               P4kReducedCells.identityOrigin(row),
@@ -154,6 +153,7 @@ final class P4kReducedItems {
    * @param stats the stat sources
    * @param fuelTanks the fuel tank capacities
    * @param miningLasers the mining laser components
+   * @param itemPorts the port definitions by owner record
    * @return the items
    */
   @NotNull
@@ -161,7 +161,8 @@ final class P4kReducedItems {
       @NotNull P4kReducedTexts texts,
       @NotNull P4kReducedItemStats stats,
       @NotNull P4kReducedFuelTanks fuelTanks,
-      @NotNull P4kReducedMiningLasers miningLasers) {
+      @NotNull P4kReducedMiningLasers miningLasers,
+      @NotNull P4kReducedItemPorts itemPorts) {
     List<P4kItemDto> out = new ArrayList<>(items.size());
     for (Item item : items) {
       Definition definition =
@@ -187,7 +188,8 @@ final class P4kReducedItems {
               item.guid() == null ? null : fuelTanks.capacity(item.guid()),
               definition.tags(),
               item.guid() == null ? null : miningLasers.laser(item.guid()),
-              item.guid() == null ? null : stats.facts(item.guid())));
+              item.guid() == null ? null : stats.facts(item.guid()),
+              itemPorts.ports(item.guid(), item.recordIndex(), texts)));
     }
     return out;
   }
@@ -276,21 +278,8 @@ final class P4kReducedItems {
       return null;
     }
     return new P4kItemTags(
-        split(carried), split(required), tags.origin().and(requiredTags.origin()));
-  }
-
-  /**
-   * Splits a tag text at its whitespace.
-   *
-   * @param text the text, e.g. {@code VNCL LaserCannon flightReady}
-   * @return the distinct tags in text order, empty for a blank text
-   */
-  @NotNull
-  private static List<String> split(@NotNull String text) {
-    return TAG_SEPARATOR
-        .splitAsStream(text.strip())
-        .filter(tag -> !tag.isEmpty())
-        .distinct()
-        .toList();
+        P4kReducedCells.tags(carried),
+        P4kReducedCells.tags(required),
+        tags.origin().and(requiredTags.origin()));
   }
 }

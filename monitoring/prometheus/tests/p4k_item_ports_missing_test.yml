@@ -1,0 +1,68 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1h
+
+tests:
+  - name: silent - items carry their ports
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_items_with_ports{job="basetool-backend"}'
+        values: "1200x4320"
+      - series: 'basetool_catalogue_items_with_facts{job="basetool-backend"}'
+        values: "420x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kItemPortsMissing
+        exp_alerts: []
+
+  - name: silent - no item fact either, which P4kItemFactsMissing covers
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_items_with_ports{job="basetool-backend"}'
+        values: "0x4320"
+      - series: 'basetool_catalogue_items_with_facts{job="basetool-backend"}'
+        values: "0x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kItemPortsMissing
+        exp_alerts: []
+
+  - name: silent - zero for less than two days, as before the first APPLY after a deploy
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_items_with_ports{job="basetool-backend"}'
+        values: "0x1440 1200x2880"
+      - series: 'basetool_catalogue_items_with_facts{job="basetool-backend"}'
+        values: "420x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kItemPortsMissing
+        exp_alerts: []
+
+  - name: fires - item facts but no port for two days
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_items_with_ports{job="basetool-backend"}'
+        values: "0x4320"
+      - series: 'basetool_catalogue_items_with_facts{job="basetool-backend"}'
+        values: "420x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kItemPortsMissing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "No game item carries a port"
+              description: "For two days game items carry P4K item facts but none has a row in game_item_port, so the exchange catalogue's items carry no ports (REQ-P4K-112, REQ-OBS-023). The P4K import writes the ports from the reduced catalogue's configurations.itemPorts only while that dataset is complete. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that the export lists configurations.itemPorts with selection all, that the run reports no UNKNOWN_VALUE rows with the field itemPorts, and that P4kReducedItemPorts reads them."
+
+  - name: silent - the series is absent (no scrape)
+    interval: 1m
+    input_series:
+      - series: 'basetool_catalogue_items_with_facts{job="basetool-backend"}'
+        values: "420x4320"
+    alert_rule_test:
+      - eval_time: 72h
+        alertname: P4kItemPortsMissing
+        exp_alerts: []

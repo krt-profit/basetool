@@ -54,6 +54,11 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param stats the stored stat base values, ordered by property and source
  * @param defaultLoadout the ports of the item's own default loadout, ordered by path
  * @param defaultMounts the item's default mounts per vehicle, ordered by the vehicle GUID's text
+ * @param ports the ports the item's definition declares, ordered by container and ordinal
+ * @param tags the tags the item's attachment carries, empty when none are stored
+ * @param requiredTags the tags the item's attachment requires, empty when none are stored
+ * @param tagOrigin the origin of both tag lists; {@link P4kValueOrigin#ENCRYPTED} when unattested
+ *     or none are stored
  */
 public record CatalogueItemFacts(
     @NotNull UUID id,
@@ -77,12 +82,19 @@ public record CatalogueItemFacts(
     @Nullable Instant unobtainableSince,
     @NotNull @Unmodifiable List<CatalogueItemStatValue> stats,
     @NotNull @Unmodifiable List<CatalogueLoadoutPortFacts> defaultLoadout,
-    @NotNull @Unmodifiable List<CatalogueItemMountFacts> defaultMounts) {
+    @NotNull @Unmodifiable List<CatalogueItemMountFacts> defaultMounts,
+    @NotNull @Unmodifiable List<CatalogueItemPortFacts> ports,
+    @NotNull @Unmodifiable List<String> tags,
+    @NotNull @Unmodifiable List<String> requiredTags,
+    @NotNull P4kValueOrigin tagOrigin) {
 
-  /** Copies the stats, ports and mounts. */
+  /** Copies the lists. */
   public CatalogueItemFacts {
     stats = List.copyOf(stats);
     defaultLoadout = List.copyOf(defaultLoadout);
     defaultMounts = List.copyOf(defaultMounts);
+    ports = List.copyOf(ports);
+    tags = List.copyOf(tags);
+    requiredTags = List.copyOf(requiredTags);
   }
 }

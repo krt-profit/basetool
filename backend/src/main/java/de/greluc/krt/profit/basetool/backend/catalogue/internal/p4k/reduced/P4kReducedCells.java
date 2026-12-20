@@ -25,8 +25,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.MissingNode;
 
@@ -75,6 +77,9 @@ final class P4kReducedCells {
 
   /** The field naming the kind of a tagged link. */
   private static final String KIND = "kind";
+
+  /** What separates the tags of a tag text, such as an attachment's {@code tags}. */
+  private static final Pattern TAG_SEPARATOR = Pattern.compile("\\s+");
 
   /** Non-instantiable holder of static helpers. */
   private P4kReducedCells() {}
@@ -509,6 +514,22 @@ final class P4kReducedCells {
     List<String> out = new ArrayList<>();
     list(node).forEach(element -> out.add(text(element)));
     return out;
+  }
+
+  /**
+   * Splits a tag text at its whitespace.
+   *
+   * @param text the text, e.g. {@code VNCL LaserCannon flightReady}
+   * @return the distinct tags in text order, empty for a blank text
+   */
+  @NotNull
+  @Unmodifiable
+  static List<String> tags(@NotNull String text) {
+    return TAG_SEPARATOR
+        .splitAsStream(text.strip())
+        .filter(tag -> !tag.isEmpty())
+        .distinct()
+        .toList();
   }
 
   /**

@@ -25,6 +25,7 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueAttested;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemMountFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemPortFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemStatValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueLoadoutPortFacts;
@@ -32,6 +33,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectKind
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemMountDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPortDefinitionDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPortDefinitionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemStatDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortDto;
@@ -245,7 +248,11 @@ class ExchangeCatalogItemRowsTest {
             null,
             List.of(),
             List.of(),
-            List.of());
+            List.of(),
+            List.of(),
+            List.of(),
+            List.of(),
+            P4kValueOrigin.ENCRYPTED);
     when(reader.allItems()).thenReturn(List.of(item));
 
     ExchangeCatalogItemPublicDto published = publicRows().getFirst();
@@ -289,7 +296,11 @@ class ExchangeCatalogItemRowsTest {
             null,
             List.of(new CatalogueItemStatValue("MASS", 3.0, "SCWIKI", P4kValueOrigin.ENCRYPTED)),
             List.of(port("a", P4kValueOrigin.ENCRYPTED)),
-            List.of(new CatalogueItemMountFacts(VEHICLE, 1, 0, P4kValueOrigin.ENCRYPTED)));
+            List.of(new CatalogueItemMountFacts(VEHICLE, 1, 0, P4kValueOrigin.ENCRYPTED)),
+            List.of(declaredPort("hardpoint_weapon", P4kValueOrigin.ENCRYPTED)),
+            List.of("$VNCL"),
+            List.of(),
+            P4kValueOrigin.ENCRYPTED);
     when(reader.allItems()).thenReturn(List.of(item));
 
     assertThat(publicRows()).isEmpty();
@@ -363,6 +374,138 @@ class ExchangeCatalogItemRowsTest {
     assertThat(rows).extracting(ExchangeCatalogItemPublicDto::bt).containsExactly(deleted.id());
     assertThat(rows.getFirst().retired())
         .isEqualTo(new ExchangeCatalogRetiredDto("P4K_DELETED", P4K_DELETED));
+  }
+
+  @Test
+  void aMemberRowCarriesEveryDeclaredPortAndTheTagsWhateverTheirOrigin() {
+    CatalogueItemFacts item =
+        withPortsAndTags(
+            withId(UUID.randomUUID(), P4kValueOrigin.ENCRYPTED),
+            List.of(
+                declaredPort("hardpoint_weapon", P4kValueOrigin.ENCRYPTED),
+                declaredPort("hardpoint_weapon", P4kValueOrigin.UNENCRYPTED)),
+            P4kValueOrigin.ENCRYPTED);
+    when(reader.allItems()).thenReturn(List.of(item));
+
+    ExchangeCatalogItemDto member = memberRows().getFirst();
+
+    assertThat(member.ports()).containsExactly(memberDeclaredPort(), memberDeclaredPort());
+    assertThat(member.tags()).containsExactly("$VNCL", "LaserCannon");
+    assertThat(member.requiredTags()).containsExactly("flightReady");
+  }
+
+  @Test
+  void aPublicRowCarriesOnlyUnencryptedDeclaredPortsWithoutFlags_andTagsOnlyWhenUnencrypted() {
+    CatalogueItemFacts encryptedTags =
+        withPortsAndTags(
+            withId(UUID.randomUUID(), P4kValueOrigin.UNENCRYPTED),
+            List.of(
+                declaredPort("hardpoint_weapon", P4kValueOrigin.UNENCRYPTED),
+                declaredPort("hardpoint_secret", P4kValueOrigin.ENCRYPTED)),
+            P4kValueOrigin.ENCRYPTED);
+    when(reader.allItems()).thenReturn(List.of(encryptedTags));
+
+    ExchangeCatalogItemPublicDto published = publicRows().getFirst();
+
+    assertThat(published.ports())
+        .containsExactly(
+            new ExchangeCatalogItemPortDefinitionPublicDto(
+                0,
+                1,
+                "hardpoint_weapon",
+                1,
+                3,
+                List.of("WeaponGun.Gun"),
+                List.of("$tagA"),
+                List.of("$compatible")));
+    assertThat(published.tags()).isEmpty();
+    assertThat(published.requiredTags()).isEmpty();
+  }
+
+  @Test
+  void unencryptedTagsAloneMakeARowPublic() {
+    CatalogueItemFacts item =
+        withPortsAndTags(
+            withId(UUID.randomUUID(), P4kValueOrigin.ENCRYPTED),
+            List.of(),
+            P4kValueOrigin.UNENCRYPTED);
+    when(reader.allItems()).thenReturn(List.of(item));
+
+    ExchangeCatalogItemPublicDto published = publicRows().getFirst();
+
+    assertThat(published.className()).isNull();
+    assertThat(published.tags()).containsExactly("$VNCL", "LaserCannon");
+    assertThat(published.requiredTags()).containsExactly("flightReady");
+  }
+
+  @Test
+  void anUnencryptedDeclaredPortAloneMakesARowPublic() {
+    CatalogueItemFacts item =
+        withPortsAndTags(
+            withId(UUID.randomUUID(), P4kValueOrigin.ENCRYPTED),
+            List.of(declaredPort("hardpoint_weapon", P4kValueOrigin.UNENCRYPTED)),
+            P4kValueOrigin.ENCRYPTED);
+    when(reader.allItems()).thenReturn(List.of(item));
+
+    assertThat(publicRows()).singleElement().satisfies(row -> assertThat(row.ports()).hasSize(1));
+  }
+
+  private static CatalogueItemPortFacts declaredPort(String name, P4kValueOrigin origin) {
+    return new CatalogueItemPortFacts(
+        0,
+        1,
+        name,
+        1,
+        3,
+        List.of("WeaponGun.Gun"),
+        List.of("uneditable"),
+        List.of("$tagA"),
+        List.of("$compatible"),
+        origin);
+  }
+
+  private static ExchangeCatalogItemPortDefinitionDto memberDeclaredPort() {
+    return new ExchangeCatalogItemPortDefinitionDto(
+        0,
+        1,
+        "hardpoint_weapon",
+        1,
+        3,
+        List.of("WeaponGun.Gun"),
+        List.of("uneditable"),
+        List.of("$tagA"),
+        List.of("$compatible"));
+  }
+
+  private static CatalogueItemFacts withPortsAndTags(
+      CatalogueItemFacts base, List<CatalogueItemPortFacts> ports, P4kValueOrigin tagOrigin) {
+    return new CatalogueItemFacts(
+        base.id(),
+        base.p4kUuid(),
+        base.className(),
+        base.name(),
+        base.manufacturerId(),
+        base.manufacturerP4kUuid(),
+        base.type(),
+        base.subType(),
+        base.size(),
+        base.grade(),
+        base.itemClass(),
+        base.mass(),
+        base.kind(),
+        base.p4kDeletedAt(),
+        base.p4kHiddenAt(),
+        base.uexDeletedAt(),
+        base.scwikiDeletedAt(),
+        base.scwikiSyncedAt(),
+        base.unobtainableSince(),
+        base.stats(),
+        base.defaultLoadout(),
+        base.defaultMounts(),
+        ports,
+        List.of("$VNCL", "LaserCannon"),
+        List.of("flightReady"),
+        tagOrigin);
   }
 
   private List<ExchangeCatalogItemDto> memberRows() {
@@ -441,7 +584,11 @@ class ExchangeCatalogItemRowsTest {
         base.unobtainableSince(),
         base.stats(),
         base.defaultLoadout(),
-        base.defaultMounts());
+        base.defaultMounts(),
+        base.ports(),
+        base.tags(),
+        base.requiredTags(),
+        base.tagOrigin());
   }
 
   private static CatalogueItemFacts withWikiDeletion(CatalogueItemFacts base) {
@@ -467,7 +614,11 @@ class ExchangeCatalogItemRowsTest {
         base.unobtainableSince(),
         base.stats(),
         base.defaultLoadout(),
-        base.defaultMounts());
+        base.defaultMounts(),
+        base.ports(),
+        base.tags(),
+        base.requiredTags(),
+        base.tagOrigin());
   }
 
   private static CatalogueItemFacts item(
@@ -502,6 +653,10 @@ class ExchangeCatalogItemRowsTest {
         UNOBTAINABLE,
         stats,
         ports,
-        mounts);
+        mounts,
+        List.of(),
+        List.of(),
+        List.of(),
+        P4kValueOrigin.ENCRYPTED);
   }
 }

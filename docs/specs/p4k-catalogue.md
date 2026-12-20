@@ -4368,8 +4368,8 @@ The import stores both sides as the catalogue spells them, a leading `$` include
 An APPLY replaces the row of each listed item whose tags or their origin changed and keeps the row
 of a listed item whose attachment states no tags; a complete item kind also removes the rows of
 items it no longer lists. A partial item kind and a preview keep the stored rows. An item merge
-moves the row onto a survivor that has none. The tags are no game text (REQ-P4K-033), and no
-exchange route serves them. The catalogue leaves open whether a vehicle's tags reach the ports of
+moves the row onto a survivor that has none. The tags are no game text (REQ-P4K-033); the catalogue
+exchange's `items` domain serves them (REQ-CATX-013). The catalogue leaves open whether a vehicle's tags reach the ports of
 items mounted on it; REQ-P4K-103 judges them accordingly.
 
 **Acceptance**
@@ -4770,6 +4770,63 @@ stat's.
 `GameItemFactValue`, `P4kItemStatReconciler`, `CatalogueItemReassignmentRepository`,
 `CatalogueItemReaderService`, V530, V531
 · **Issues:** #3098
+
+### REQ-P4K-112 — the ports an item's definition declares are stored per item with their display names
+
+The catalogue's `configurations.itemPorts` lists, per port container of a record, the ports the
+record's definition declares (p4kx `declared_ports`). The import stores the ports of every item in
+`game_item_port` (`V532`), one row per port, keyed by the item, the container's ordinal
+(`componentOrdinal`) and the port's ordinal in it (`portOrdinal`); a port name can repeat within an
+item. Each row holds the name, the display name (`display_name_key`, `display_name_en`,
+`display_name_de`, resolved through the text tables), the smallest and the largest size, the item
+types (each `Type` or `Type.SubType`, flattened as REQ-P4K-101 stores them), the flags without
+their leading `$`, the port's tags and its required tags as the catalogue spells them
+(REQ-P4K-102), and the origin.
+
+- **Owner.** A row names its owner by GUID and record index. A ship's own ports (the record index
+  of a ship sharing an item's GUID) are not stored here.
+- **Values.** An absent size, type list, flag or tag text states none: no limit, an empty list. A
+  type entry without a type is skipped.
+- **Unreadable.** A port container or a port whose ordinal, name, size, type, flag or tag cell the
+  import cannot read, or two ports on one place, make the item's reading unknown: every run reports
+  it as an `UNKNOWN_VALUE` row of the item with the field `itemPorts` and the unreadable value, and
+  an APPLY keeps the item's stored ports. No unknown reading is ever stored as empty.
+- **Origins.** A port's origin is the strictest of every cell read for it, its container's and the
+  port list's included; a resolved display name joins its text's origin, as REQ-P4K-101 does
+  (REQ-P4K-085). A display name id without a text stores no name and keeps the port's origin.
+- **Writes.** An APPLY writes only while the catalogue lists every item's port containers
+  (completeness key `itemPorts`, the dataset with selection `all`): it replaces the ports of a
+  listed item whose ports or origins changed, removes those of a listed item without a container,
+  and, while the item kind is complete, those of items it no longer lists. A partial dataset and a
+  preview write nothing. An item merge moves the ports onto a survivor that has none.
+- **Read.** The display names are game texts (REQ-P4K-033) and never leave the Basetool's own
+  pages; the catalogue exchange's `items` domain delivers the ports without them (REQ-CATX-013).
+- **Attachment constraints.** `configurations.itemAttachmentConstraints` repeats for items the
+  type, sub type, size and tags of `definitions.items`; the import does not store it.
+- **Monitoring.** `basetool_catalogue_items_with_ports` counts the items with a stored port;
+  `P4kItemPortsMissing` fires when none has one for 48h while items with a stored fact exist
+  (REQ-OBS-023).
+
+**Acceptance**
+
+- [x] A row's ports are read with their sizes, types, flags, tags and display name; two containers
+  join in container and ordinal order; another record index and a ship's ports give none.
+- [x] An unreadable cell, a missing ordinal or name and a repeated place make the reading unknown;
+  an encrypted cell or display text makes the port encrypted.
+- [x] An APPLY stores the ports with their display names; a second one replaces changed ports, and
+  an item without a container loses its ports.
+- [x] An unknown reading is reported under the item and keeps the stored ports; a preview and a
+  partial dataset write nothing; a complete item kind removes an unlisted item's ports.
+- [x] An item merge moves the ports onto a survivor without ports and keeps a survivor's own.
+- [x] The exchange's item rows carry the ports without display names.
+- [x] `basetool_catalogue_items_with_ports` reports the number of items with a stored port.
+
+**Enforced by:** `P4kReducedItemPortsTest`, `P4kItemPortImportTest`, `P4kReducedCellsTest`,
+`CatalogueItemReaderServiceTest`, `ExchangeCatalogItemRowsTest`, `P4kEnumCheckConstraintTest`,
+`ArchitectureTest`, `CatalogueStatBusinessGaugesTest` · **Code:** `P4kReducedItemPorts`,
+`P4kItemPorts`, `P4kItemPort`, `P4kItemPortReconciler`, `GameItemPort`, `GameItemPortRepository`,
+`CatalogueItemReassignmentRepository#itemPorts`, `CatalogueItemReaderService`, V532 · **Issues:**
+#3098
 
 ## Out of scope
 

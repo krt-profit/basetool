@@ -171,8 +171,11 @@ An item row carries, besides REQ-CATX-003 (the SC Wiki counts as a source once i
 | `stats[]` | `{property, value}`, the stored stat base values (REQ-P4K-030) and item facts (REQ-P4K-111), ordered by `property` | each P4K value public when its own origin is `UNENCRYPTED`; SC Wiki values member |
 | `defaultLoadout[]` | `{path, minSize, maxSize, types, flags, itemBt, itemGuid}`, the ports of the item's own default loadout (REQ-P4K-101), `path` the port names from the root joined with `/`, ordered by `path`; no display names | each port public when attested `UNENCRYPTED`, without `flags` |
 | `defaultMounts[]` | `{vehicleGuid, editable, fixed}`, how often a vehicle's default loadout mounts the item (REQ-P4K-084) | each public when attested `UNENCRYPTED` |
+| `ports[]` | `{container, ordinal, name, minSize, maxSize, types, flags, portTags, requiredTags}`, the ports the item's definition declares (REQ-P4K-112), ordered by `container`, then `ordinal`; a `name` can repeat; no display names | each port public when attested `UNENCRYPTED`, without `flags` |
+| `tags[]`, `requiredTags[]` | the tags the item's attachment carries and requires (REQ-P4K-102), as the catalogue spells them; empty when none are stored | public when the item's tag row is attested `UNENCRYPTED`, else empty |
 
 A public item row is left out when the P4K review hid it, when it is retired other than by the P4K
-deletion, or when none of its public fields, stats, ports and mounts is attested `UNENCRYPTED`.
+deletion, or when none of its public fields, stats, loadout ports, mounts, declared ports and tags is
+attested `UNENCRYPTED`.
 `visibleInBasetool` is `false` for a retired item; an item an administrator marks unobtainable stays
 visible.

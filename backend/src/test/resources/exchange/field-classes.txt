@@ -148,6 +148,16 @@ catalog-items.schema.json#/$defs/port/properties/itemGuid IDENTIFIER PER_VALUE
 catalog-items.schema.json#/$defs/port/properties/maxSize FACT_VALUE PER_VALUE
 catalog-items.schema.json#/$defs/port/properties/minSize FACT_VALUE PER_VALUE
 catalog-items.schema.json#/$defs/port/properties/path IDENTIFIER PER_VALUE
+catalog-items.schema.json#/$defs/portDefinition/properties/container IDENTIFIER PER_VALUE
+catalog-items.schema.json#/$defs/portDefinition/properties/maxSize FACT_VALUE PER_VALUE
+catalog-items.schema.json#/$defs/portDefinition/properties/minSize FACT_VALUE PER_VALUE
+catalog-items.schema.json#/$defs/portDefinition/properties/name IDENTIFIER PER_VALUE
+catalog-items.schema.json#/$defs/portDefinition/properties/ordinal IDENTIFIER PER_VALUE
+catalog-items.schema.json#/$defs/portDefinitionPublic/properties/container IDENTIFIER UNENCRYPTED
+catalog-items.schema.json#/$defs/portDefinitionPublic/properties/maxSize FACT_VALUE UNENCRYPTED
+catalog-items.schema.json#/$defs/portDefinitionPublic/properties/minSize FACT_VALUE UNENCRYPTED
+catalog-items.schema.json#/$defs/portDefinitionPublic/properties/name IDENTIFIER UNENCRYPTED
+catalog-items.schema.json#/$defs/portDefinitionPublic/properties/ordinal IDENTIFIER UNENCRYPTED
 catalog-items.schema.json#/$defs/portPublic/properties/itemBt IDENTIFIER UNENCRYPTED
 catalog-items.schema.json#/$defs/portPublic/properties/itemGuid IDENTIFIER UNENCRYPTED
 catalog-items.schema.json#/$defs/portPublic/properties/maxSize FACT_VALUE UNENCRYPTED
