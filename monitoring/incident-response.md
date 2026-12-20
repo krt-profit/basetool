@@ -380,7 +380,7 @@ The gateway's exchange data in `redis-shared` (the idempotency cache) uses more 
 
 ### ExchangeStoreStepsExhausted
 
-One of the gateway's exchange store steps (`step` label: `budget`, `quota-add`, `quota-take`, `claim-release`) gave up more than five times in ten minutes because its optimistic transaction on `redis-shared` met a changed key on every attempt for 2 s; each give-up answered `503`, never an overshot budget. Look for a client that retries in a tight loop, or more concurrent writes than one budget transaction at a time can carry (`basetool_ingest_exchange_store_conflicts_total`, ADR-0389).
+One of the gateway's exchange store steps (`step` label: `budget`, `quota-add`, `quota-take`, `claim-release`, `catalog-version`, `catalog-resolve`, `catalog-refund`) gave up more than five times in ten minutes because its optimistic transaction on `redis-shared` met a changed key on every attempt for 2 s; each give-up answered `503`, never an overshot budget. Look for a client that retries in a tight loop, or more concurrent writes than one budget transaction at a time can carry (`basetool_ingest_exchange_store_conflicts_total`, ADR-0389).
 
 ### ExchangeRelayFailing
 

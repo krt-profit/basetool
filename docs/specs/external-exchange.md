@@ -229,7 +229,8 @@ it unchanged (REQ-XCH-025), so a client never sees one situation under two codes
 `exchange_client_capability` and the single-row `exchange_settings` (`V248`); the switch starts
 **off**. The mirror is **one JSON document** under `exchange:registry`:
 `{schemaVersion: 1, revision, writtenAt, enabled, clients: {<clientId>: {displayName, status,
-capabilities[], minClientVersion, requestsPerMinute, writesPerDay}}}`, the capabilities as their
+capabilities[], minClientVersion, requestsPerMinute, writesPerDay, catalogMemberRequestsPerMinute,
+catalogClientRequestsPerMinute, catalogTransfersPerDay}}}`, the capabilities as their
 scope strings, sorted. `revision` comes from the database sequence `exchange_registry_revision_seq`,
 so it grows across restarts. Every registry change and every mirror write first takes the row lock
 on `exchange_settings`, so a mirror write never overtakes an open change. A change that takes
@@ -263,7 +264,9 @@ the plain space and the punctuation `.,:;!?'&()+/_-`, starts with a letter or di
 NFKC form — no control, format (`Cf`) or bidi character, no foreign-script look-alike, no full-width
 letters — and it never contains „Basetool", compared without case, accents, spaces or punctuation
 (`400`, „Der Anzeigename darf nicht „Basetool" enthalten …"). `requestsPerMinute` is at most **1200**
-and `writesPerDay` at most **5000**, ten times the gateway defaults of 120 and 500 (REQ-XCH-023); the
+and `writesPerDay` at most **5000**, ten times the gateway defaults of 120 and 500 (REQ-XCH-023);
+`catalogMemberRequestsPerMinute`, `catalogClientRequestsPerMinute` and `catalogTransfersPerDay` are
+at most **600**, **6000** and **100**, ten times the catalogue defaults (REQ-CATX-014); the
 admin form carries the same bounds. A client id equal to one of the Basetool's own clients, as the
 backend is configured with them — the ingest gateway (`app.security.ingest-gateway.client-ids`), the
 web login (`app.exchange.connected-apps.web-client-ids`, `app.exchange.change-source.web-client-ids`),
@@ -1987,6 +1990,9 @@ Responses carry `RateLimit` and `Retry-After` headers. The account check has its
 | requests per client and member | 120 per minute — a registry client's `requestsPerMinute` overrides it, at most 1200 | in-process bucket |
 | requests per client, over all its members | 1200 per minute | in-process bucket |
 | account checks per client and member | 10 per hour | in-process bucket |
+| catalogue requests per client and member (`catalog-member-per-minute`) | 60 per minute — `catalogMemberRequestsPerMinute` overrides it, at most 600 | in-process bucket, the only per-minute bucket of the catalogue domains' entry points and pages (REQ-CATX-014) |
+| catalogue requests per client, over all its members (`catalog-client-per-minute`) | 600 per minute — `catalogClientRequestsPerMinute` overrides it, at most 6000 | in-process bucket |
+| catalogue transfers per client, member and domain (`catalog-transfers-per-day`) | 10 per UTC day — `catalogTransfersPerDay` overrides it, at most 100 | Redis, `ingest:xch:catq:<client>:<member>:<domain>:<variant>:<day>` and the counted version's mark `ingest:xch:catv:<client>:<member>:<domain>:<variant>:<version>:<day>`; kept until the end of the following UTC day (REQ-CATX-014) |
 | write requests per client and member | 500 per UTC day — `writesPerDay` overrides it, at most 5000 | Redis, `ingest:xch:quota:<client>:<member>:<day>`, created with its expiry by `SET NX EX`, then `INCR`; kept until the end of the following UTC day |
 | live DPoP proofs per member (`dpop-proofs-per-member`) | 600, per path scope | in-process `jti` replay cache (REQ-XCH-006) |
 | live DPoP proofs in total (`dpop-proofs-total`) | 100 000, per path scope | in-process `jti` replay cache (REQ-XCH-006) |
@@ -2006,7 +2012,9 @@ that one count back (a `GET` and a `DECRBY` in one optimistic transaction that n
 zero or creates a counter, ADR-0389). Before, a client that honoured the refusal's `Retry-After` burned its 500 writes in
 about eight hours of refusals (load test of 2026-09-28, finding 5). Every admitted answer carries
 `RateLimit-Policy: <limit>;w=60` and `RateLimit: limit=…, remaining=…, reset=…` for the member's
-bucket. The in-process buckets live per gateway instance and are bounded (least recently used out).
+bucket — on a catalogue domain's entry point or page the member's catalogue bucket, which
+replaces the general buckets there (REQ-CATX-014). The in-process buckets live per gateway
+instance and are bounded (least recently used out).
 
 **The relay's capacity** (load test of 2026-09-28, finding 3). The exchange relay has its own JDK
 client, circuit breaker (`exchange`) and bulkhead. *(They were kept apart from the extractor's

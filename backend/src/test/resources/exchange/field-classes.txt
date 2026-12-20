@@ -686,6 +686,9 @@ service-document.schema.json#/properties/deprecations/items/properties/sunset FA
 service-document.schema.json#/properties/docsUrl IDENTIFIER
 service-document.schema.json#/properties/installationId IDENTIFIER
 service-document.schema.json#/properties/limits/properties/batchMaxOps FACT_VALUE
+service-document.schema.json#/properties/limits/properties/catalogClientRequestsPerMinute FACT_VALUE
+service-document.schema.json#/properties/limits/properties/catalogMemberRequestsPerMinute FACT_VALUE
+service-document.schema.json#/properties/limits/properties/catalogTransfersPerDay FACT_VALUE
 service-document.schema.json#/properties/limits/properties/requestsPerMinute FACT_VALUE
 service-document.schema.json#/properties/limits/properties/writesPerDay FACT_VALUE
 service-document.schema.json#/properties/minClientVersion IDENTIFIER

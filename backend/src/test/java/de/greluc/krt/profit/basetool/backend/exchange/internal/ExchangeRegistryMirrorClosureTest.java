@@ -195,6 +195,9 @@ class ExchangeRegistryMirrorClosureTest {
             List.of("exchange.connect"),
             null,
             null,
+            null,
+            null,
+            null,
             null));
     new RedisExchangeRegistryMirror(admin, KEY, Clock.systemUTC())
         .write(

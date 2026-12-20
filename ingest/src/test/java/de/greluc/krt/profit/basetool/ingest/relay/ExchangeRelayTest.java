@@ -705,7 +705,15 @@ class ExchangeRelayTest {
         "jkt-1",
         Set.of("exchange.stock.read", "exchange.connect"),
         new ExchangeRegistry.Client(
-            "VerseKit", true, Set.of("exchange.connect", "exchange.stock.read"), null, null, null),
+            "VerseKit",
+            true,
+            Set.of("exchange.connect", "exchange.stock.read"),
+            null,
+            null,
+            null,
+            null,
+            null,
+            null),
         1_790_000_000L);
   }
 

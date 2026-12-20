@@ -30,13 +30,11 @@ import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBE
 
 import de.greluc.krt.profit.basetool.ingest.config.ExchangeLimitProperties;
 import de.greluc.krt.profit.basetool.ingest.config.ExchangeStoreProperties;
-import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeSchemas;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffKind;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
-import de.greluc.krt.profit.basetool.ingest.problem.Problems;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
@@ -53,7 +51,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -106,7 +103,6 @@ public class ExchangeChangeSetController {
   private final ExchangeRelay relay;
   private final ExchangeSchemas schemas;
   private final ObjectMapper objectMapper;
-  private final LoggingProperties loggingProperties;
   private final HandoffStagingService stagingService;
   private final ExchangeQuotas quotas;
   private final ExchangeLimitProperties limitProperties;
@@ -277,17 +273,7 @@ public class ExchangeChangeSetController {
     }
     quotas.refundFurtherOps(request);
     refusals.count(ExchangeRefusals.QUOTA_EXCEEDED, context.clientId());
-    ProblemDetail problem =
-        Problems.of(
-            loggingProperties,
-            HttpStatus.TOO_MANY_REQUESTS,
-            "Refused",
-            ExchangeRefusals.QUOTA_EXCEEDED,
-            "The daily write quota is exhausted.");
-    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-        .header(HttpHeaders.RETRY_AFTER, String.valueOf(quotas.secondsUntilTomorrow()))
-        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
-        .body(problem);
+    return responses.quotaExceeded("The daily write quota is exhausted.");
   }
 
   /**

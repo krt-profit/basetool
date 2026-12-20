@@ -19,8 +19,8 @@ content-type: application/problem+json
 dpop-nonce: <dpop-nonce>
 expires: 0
 pragma: no-cache
-ratelimit: limit=1000, remaining=<remaining>, reset=<reset>
-ratelimit-policy: 1000;w=60
+ratelimit: limit=60, remaining=<remaining>, reset=<reset>
+ratelimit-policy: 60;w=60
 vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
 x-content-type-options: nosniff
 x-correlation-id: <correlation-id>

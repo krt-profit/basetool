@@ -17,8 +17,8 @@ cache-control: private, max-age=604800, immutable
 content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
 content-type: application/json
 dpop-nonce: <dpop-nonce>
-ratelimit: limit=1000, remaining=<remaining>, reset=<reset>
-ratelimit-policy: 1000;w=60
+ratelimit: limit=60, remaining=<remaining>, reset=<reset>
+ratelimit-policy: 60;w=60
 vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
 x-content-type-options: nosniff
 x-correlation-id: <correlation-id>

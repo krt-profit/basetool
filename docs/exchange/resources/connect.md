@@ -17,6 +17,7 @@ No parameters. The answer is a
 | `limits.batchMaxOps` | The largest change set: 500 ops. |
 | `limits.requestsPerMinute` | Present only when the registry sets this client's own per-member limit; the default is in the [sync guide](../sync-guide.md#rate-limits-quota-and-back-off). |
 | `limits.writesPerDay` | Present only when the registry sets this client's own daily write quota. |
+| `limits.catalogMemberRequestsPerMinute`, `limits.catalogClientRequestsPerMinute`, `limits.catalogTransfersPerDay` | Present only when the registry sets this client's own [catalogue limits](catalog-domains.md#limits). |
 | `deprecations` | `{feature, sunset?, link?}` for every deprecated feature; empty in `v1` today. |
 | `docsUrl` | This documentation. |
 | `minClientVersion` | The registry's minimum version for this client, or `null`. |
