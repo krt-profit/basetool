@@ -4229,7 +4229,8 @@ capacity (`GET /api/v1/game-items/{id}/catalogue`, `fuelCapacityScu`).
 **Enforced by:** `P4kReducedFuelTanksTest`, `P4kFuelCapacityImportTest`,
 `P4kEnumCheckConstraintTest`, `ItemReconciliationIntegrationTest`,
 `InventoryPageControllerMvcTest` · **Code:** `P4kReducedFuelTanks`, `P4kFuelCapacityReconciler`,
-`GameItemFuelCapacity`, `CatalogueItemReassignmentRepository`, `ItemCatalogueDetailsService`, V509
+`P4kItemRowReconciler`, `GameItemFuelCapacity`, `CatalogueItemReassignmentRepository`,
+`ItemCatalogueDetailsService`, V509
 · **ADR:** [ADR-0341](../adr/0341-the-p4k-catalogue-leads-a-ship-types-base-data-and-ship-types-match-by-class-name-before-name.md)
 Amendment 2
 
@@ -4329,9 +4330,9 @@ items mounted on it; REQ-P4K-103 judges them accordingly.
 **Enforced by:** `P4kReducedCatalogueReaderTest`, `P4kItemTagImportTest`, `P4kLoadoutImportTest`,
 `LoadoutTreeDigestTest`, `P4kEnumCheckConstraintTest`, `ItemReconciliationIntegrationTest`,
 `P4kReducedVehicleTagsTest`, `P4kVehicleTagImportTest` · **Code:** `P4kReducedItems`,
-`P4kReducedLoadouts`, `P4kReducedShips#vehicleTags`, `P4kItemTagReconciler`, `GameItemTags`,
-`LoadoutPortColumns`, `LoadoutTreeDigest`, `CatalogueItemReassignmentRepository#itemTags`,
-`P4kShipBaseData`, V511, V512 · **Issues:** #2822
+`P4kReducedLoadouts`, `P4kReducedShips#vehicleTags`, `P4kItemTagReconciler`,
+`P4kItemRowReconciler`, `GameItemTags`, `LoadoutPortColumns`, `LoadoutTreeDigest`,
+`CatalogueItemReassignmentRepository#itemTags`, `P4kShipBaseData`, V511, V512 · **Issues:** #2822
 
 ### REQ-P4K-103 — a fit rule judges which catalogue item a ship's loadout port takes
 
@@ -4517,8 +4518,8 @@ damage per second and damage ranges (REQ-P4K-030).
 **Enforced by:** `P4kReducedMiningLasersTest`, `P4kMiningLaserImportTest`,
 `P4kEnumCheckConstraintTest`, `ItemReconciliationIntegrationTest`, `BlueprintProductServiceTest`,
 `blueprint-weapon-modes.test.mjs` · **Code:** `P4kReducedMiningLasers`, `P4kMiningLaser`,
-`P4kMiningLaserReconciler`, `GameItemMiningLaser`, `CatalogueItemReassignmentRepository`,
-`BlueprintMiningLaserDto`, `BlueprintProductService`,
+`P4kMiningLaserReconciler`, `P4kItemRowReconciler`, `GameItemMiningLaser`,
+`CatalogueItemReassignmentRepository`, `BlueprintMiningLaserDto`, `BlueprintProductService`,
 `personal-inventory-blueprint-weapon-modes.js`, V516 · **ADR:**
 [ADR-0449](../adr/0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md)
 Amendment 5 · **Issues:** #2822
