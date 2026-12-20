@@ -42,6 +42,12 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBluep
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintDraftDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogEntryDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemMountDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemStatDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogPageDto;
@@ -206,7 +212,15 @@ class ExchangeFieldRatchetTest {
               "catalog-manufacturers.schema.json#/$defs/member"),
           Map.entry(
               ExchangeCatalogManufacturerPublicDto.class,
-              "catalog-manufacturers.schema.json#/$defs/public"));
+              "catalog-manufacturers.schema.json#/$defs/public"),
+          Map.entry(ExchangeCatalogItemDto.class, "catalog-items.schema.json#/$defs/member"),
+          Map.entry(ExchangeCatalogItemPublicDto.class, "catalog-items.schema.json#/$defs/public"),
+          Map.entry(ExchangeCatalogItemStatDto.class, "catalog-items.schema.json#/$defs/stat"),
+          Map.entry(ExchangeCatalogLoadoutPortDto.class, "catalog-items.schema.json#/$defs/port"),
+          Map.entry(
+              ExchangeCatalogLoadoutPortPublicDto.class,
+              "catalog-items.schema.json#/$defs/portPublic"),
+          Map.entry(ExchangeCatalogItemMountDto.class, "catalog-items.schema.json#/$defs/mount"));
 
   /** Records of the exchange DTO packages that never reach a client, each with the reason. */
   private static final Map<Class<?>, String> UNPUBLISHED =
@@ -259,7 +273,11 @@ class ExchangeFieldRatchetTest {
             .filter(entry -> entry.getValue().at("/$defs/public").isObject())
             .map(Map.Entry::getKey)
             .toList();
-    assertThat(variants).contains("catalog-row.schema.json", "catalog-manufacturers.schema.json");
+    assertThat(variants)
+        .contains(
+            "catalog-row.schema.json",
+            "catalog-manufacturers.schema.json",
+            "catalog-items.schema.json");
     for (String file : variants) {
       Set<String> member = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/member");
       Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/public");

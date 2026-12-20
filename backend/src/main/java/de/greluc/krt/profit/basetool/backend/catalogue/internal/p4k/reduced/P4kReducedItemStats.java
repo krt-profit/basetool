@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatGap;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStatSource;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -128,6 +130,9 @@ final class P4kReducedItemStats {
   /** The attachable effect of a weapon modifier. */
   private static final String WEAPON = "weapon";
 
+  /** The message of a path that names no stat source, followed by the path. */
+  private static final String NOT_A_STAT_SOURCE = "Not a stat source: ";
+
   private final Map<String, P4kReducedWeaponActions.Read> weapons = new HashMap<>();
   private final Map<String, AmmoSelection> ammoSelections = new HashMap<>();
   private final Map<Long, P4kItemStats.Ammo> ammoDefinitions = new HashMap<>();
@@ -142,8 +147,11 @@ final class P4kReducedItemStats {
   private final Map<String, Double> health = new HashMap<>();
   private final P4kReducedWeaponModes weaponModes = new P4kReducedWeaponModes();
 
-  /** The strictest origin of every stat row an item owns, by the item's GUID (REQ-P4K-085). */
-  private final Map<String, P4kValueOrigin> ownerOrigins = new HashMap<>();
+  /**
+   * The strictest origin of the rows an item owns in each stat source, by the item's GUID
+   * (REQ-P4K-085).
+   */
+  private final Map<String, Map<P4kStatSource, P4kValueOrigin>> ownerOrigins = new HashMap<>();
 
   /** The strictest origin of the ammunition rows, by record index. */
   private final Map<Long, P4kValueOrigin> ammoOrigins = new HashMap<>();
@@ -283,47 +291,74 @@ final class P4kReducedItemStats {
     if (owner == null) {
       return;
     }
-    ownerOrigins.merge(owner, P4kReducedCells.strictest(row), P4kValueOrigin::and);
-    if (Paths.AMMO_SELECTIONS.equals(path)) {
-      acceptAmmoSelection(owner, row);
-      weaponModes.acceptSelection(owner, row);
-      return;
-    }
-    if (Paths.COMBAT_BASES.equals(path)) {
-      weaponModes.acceptBase(owner, row);
-      return;
-    }
-    switch (path) {
-      case Paths.WEAPON_ACTIONS -> {
+    P4kStatSource source = source(path);
+    ownerOrigins
+        .computeIfAbsent(owner, _ -> new EnumMap<>(P4kStatSource.class))
+        .merge(source, P4kReducedCells.strictest(row), P4kValueOrigin::and);
+    switch (source) {
+      case AMMO_SELECTIONS -> {
+        acceptAmmoSelection(owner, row);
+        weaponModes.acceptSelection(owner, row);
+      }
+      case COMBAT_BASES -> weaponModes.acceptBase(owner, row);
+      case WEAPON_ACTIONS -> {
         weapons.computeIfAbsent(owner, _ -> P4kReducedWeaponActions.read(row));
         weaponModes.acceptActions(owner, row);
       }
-      case Paths.SHIELDS ->
+      case SHIELD ->
           shields.computeIfAbsent(
               owner, _ -> new P4kItemStats.Shield(P4kReducedCells.number(row.get("maxHealth"))));
-      case Paths.QUANTUM_DRIVES -> quantumDrives.computeIfAbsent(owner, _ -> quantumDrive(row));
-      case Paths.RESOURCE_COMPONENTS ->
+      case QUANTUM_DRIVE -> quantumDrives.computeIfAbsent(owner, _ -> quantumDrive(row));
+      case RESOURCE_FLOWS ->
           flows.computeIfAbsent(
               owner, _ -> new Flows(firstFlow(row, "Power"), firstFlow(row, "Coolant")));
-      case Paths.SUIT_ARMOR ->
+      case SUIT_ARMOR ->
           armors.computeIfAbsent(
               owner, _ -> new Armor(P4kReducedCells.link(row.get("damageResistance"))));
-      case Paths.CLOTHING -> clothing.computeIfAbsent(owner, _ -> clothing(row));
-      case Paths.RADARS -> radars.computeIfAbsent(owner, _ -> radar(row));
-      case Paths.MODIFIERS -> modifiers.computeIfAbsent(owner, _ -> modifier(row));
-      case Paths.DURABILITY -> {
-        Double value = P4kReducedCells.number(row.get("health"));
+      case CLOTHING -> clothing.computeIfAbsent(owner, _ -> clothing(row));
+      case RADAR -> radars.computeIfAbsent(owner, _ -> radar(row));
+      case MODIFIER -> modifiers.computeIfAbsent(owner, _ -> modifier(row));
+      case DURABILITY -> {
         if (!health.containsKey(owner)) {
-          health.put(owner, value);
+          health.put(owner, P4kReducedCells.number(row.get("health")));
         }
       }
-      default -> throw new IllegalArgumentException("Not a stat source: " + path);
+      case AMMUNITION, DAMAGE_RESISTANCE ->
+          throw new IllegalStateException(NOT_A_STAT_SOURCE + path);
+      case null -> throw new IllegalStateException(NOT_A_STAT_SOURCE + path);
     }
   }
 
   /**
+   * Names the stat source of an owned dataset.
+   *
+   * @param path the dataset path, one of {@link #PATHS} other than the linked ammunition records
+   *     and resistance macros
+   * @return the stat source
+   * @throws IllegalArgumentException when the path is no owned stat source
+   */
+  @NotNull
+  private static P4kStatSource source(@NotNull String path) {
+    return switch (path) {
+      case Paths.WEAPON_ACTIONS -> P4kStatSource.WEAPON_ACTIONS;
+      case Paths.AMMO_SELECTIONS -> P4kStatSource.AMMO_SELECTIONS;
+      case Paths.COMBAT_BASES -> P4kStatSource.COMBAT_BASES;
+      case Paths.SHIELDS -> P4kStatSource.SHIELD;
+      case Paths.QUANTUM_DRIVES -> P4kStatSource.QUANTUM_DRIVE;
+      case Paths.RESOURCE_COMPONENTS -> P4kStatSource.RESOURCE_FLOWS;
+      case Paths.SUIT_ARMOR -> P4kStatSource.SUIT_ARMOR;
+      case Paths.CLOTHING -> P4kStatSource.CLOTHING;
+      case Paths.RADARS -> P4kStatSource.RADAR;
+      case Paths.MODIFIERS -> P4kStatSource.MODIFIER;
+      case Paths.DURABILITY -> P4kStatSource.DURABILITY;
+      default -> throw new IllegalArgumentException(NOT_A_STAT_SOURCE + path);
+    };
+  }
+
+  /**
    * Builds the stat blocks of one item; health counts only for an item with another stat block. The
-   * stats take the strictest origin of the rows the item owns and the rows they link.
+   * stats keep the origin of each stat source the item owns rows in, and of the ammunition record
+   * and the resistance macro they link.
    *
    * @param guid the item's GUID
    * @param itemType the item's type, or {@code null}
@@ -332,7 +367,8 @@ final class P4kReducedItemStats {
   @Nullable
   P4kItemStats build(@NotNull String guid, @Nullable String itemType) {
     Set<P4kStatGap> gaps = EnumSet.noneOf(P4kStatGap.class);
-    P4kValueOrigin origin = ownerOrigins.getOrDefault(guid, P4kValueOrigin.ENCRYPTED);
+    Map<P4kStatSource, P4kValueOrigin> origins = new EnumMap<>(P4kStatSource.class);
+    origins.putAll(ownerOrigins.getOrDefault(guid, Map.of()));
     int blocks = 0;
     P4kItemStats.Weapon weapon = null;
     P4kItemStats.TractorBeam tractorBeam = null;
@@ -342,7 +378,9 @@ final class P4kReducedItemStats {
       Long ammoIndex = selection == null ? null : selection.ammoRecordIndex();
       P4kItemStats.Ammo ammo = ammoIndex == null ? null : ammoDefinitions.get(ammoIndex);
       if (ammo != null) {
-        origin = origin.and(ammoOrigins.getOrDefault(ammoIndex, P4kValueOrigin.ENCRYPTED));
+        origins.put(
+            P4kStatSource.AMMUNITION,
+            ammoOrigins.getOrDefault(ammoIndex, P4kValueOrigin.ENCRYPTED));
       }
       weapon =
           new P4kItemStats.Weapon(
@@ -383,7 +421,9 @@ final class P4kReducedItemStats {
     Armor armorRow = armors.get(guid);
     String macroGuid = armorRow == null ? null : armorRow.macroGuid();
     if (macroGuid != null && resistances.containsKey(macroGuid)) {
-      origin = origin.and(resistanceOrigins.getOrDefault(macroGuid, P4kValueOrigin.ENCRYPTED));
+      origins.put(
+          P4kStatSource.DAMAGE_RESISTANCE,
+          resistanceOrigins.getOrDefault(macroGuid, P4kValueOrigin.ENCRYPTED));
     }
     P4kItemStats stats =
         new P4kItemStats(
@@ -401,7 +441,7 @@ final class P4kReducedItemStats {
                 ? null
                 : new P4kItemStats.WeaponModifier(modifier.salvage()),
             gaps.isEmpty() ? null : Set.copyOf(gaps),
-            origin);
+            Map.copyOf(origins));
     return isEmpty(stats) ? null : stats;
   }
 

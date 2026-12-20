@@ -265,8 +265,8 @@ p4kx marks every sourced cell with `containsEncryptedSource`. The reader carries
 the import's model as the value's origin (`P4kValueOrigin`): `UNENCRYPTED` when the innermost cell
 holding the value states `false`, `ENCRYPTED` when it states `true`, `null` or anything else, and
 for a value outside a cell. A text takes the stricter origin of the record's text id and of its
-text row; a value built from several cells takes the strictest of them, so an item's stats take
-the strictest of every stat row the item owns or links.
+text row; a value built from several cells takes the strictest of them, so an item's stat value
+takes the strictest of the stat rows it is read from.
 
 An APPLY stores the origins of the item, blueprint stat, manufacturer, ship type, loadout port,
 starmap object, shop, link, commodity, resource-group, blueprint-category and blueprint values it
@@ -333,10 +333,16 @@ states:
   the crafting globals.
 - **A column's origin holds only while the column holds the attested value.** A value UEX, the SC
   Wiki or an administrator stores later has none, until an APPLY leads the P4K value back.
-- **Blueprint stat base values** keep the origin of the item's stats in
-  `game_item_stat.p4k_value_origin`. Only a P4K value has one (a database check); an SC Wiki value
-  has none, and an item merge that moves a P4K value onto the survivor moves its origin with it.
-- **A weapon's entries per fire mode and ammunition** (REQ-P4K-030) keep the same origin in
+- **Blueprint stat base values** keep, per value, in `game_item_stat.p4k_value_origin` the
+  strictest origin of the rows the value is read from: the item's own row of the dataset the
+  value's stat field lives in, joined with the ammunition record its selections link for a
+  projectile's `WEAPON_DAMAGE` (the weapon action row for a mining beam's), and with the linked
+  damage resistance macro for `ARMOR_DAMAGE_MITIGATION`; `HEALTH_MAX_HEALTH` takes its durability
+  row. A value whose rows carry no origin is `ENCRYPTED`. An APPLY rewrites a changed origin of an
+  unchanged value. Only a P4K value has one (a database check); an SC Wiki value has none, and an
+  item merge that moves a P4K value onto the survivor moves its origin with it.
+- **A weapon's entries per fire mode and ammunition** (REQ-P4K-030) keep the strictest origin of
+  every stat row the item owns or links in
   `game_item_weapon_mode.p4k_value_origin`; only the P4K import writes them, so every entry has
   one, and an item merge that moves the entries moves their origin with them.
 - **Loadout ports** keep in `ship_type_loadout_port.p4k_value_origin` the strictest origin of the
@@ -367,8 +373,8 @@ pledge facts built from them (REQ-P4K-087) have no origin to keep.
   `ENCRYPTED`; of nested cells the innermost decides.
 - [x] On the import fixture the AllStop shield and its manufacturer read `UNENCRYPTED` throughout;
   a mass marked `true` reads `ENCRYPTED` and leaves the other values unencrypted; an encrypted text
-  row or text id makes the text `ENCRYPTED`; an encrypted stat row makes the item's stats
-  `ENCRYPTED`.
+  row or text id makes the text `ENCRYPTED`; an encrypted stat row makes only the stat values read
+  from it `ENCRYPTED`, so one item's stat rows can carry different origins.
 - [x] An APPLY attests every listed column of a matched item and manufacturer and stores the
   origin on each P4K stat value; a value marked encrypted is stored as `ENCRYPTED`.
 - [x] An APPLY stores the origin of the weapon's stats on each fire-mode entry; a combat-base
@@ -3596,7 +3602,7 @@ counts of several rows of one GUID are summed, and a vehicle with neither stores
 cell that holds no value prove no editable port and add nothing. The vehicle GUID is the P4K GUID
 of a ship type where the Basetool holds one, and carries no reference, so a mount on a vehicle the
 Basetool lacks is kept. The Lager reads the rows to book turrets (REQ-INV-029, ADR-0370
-Amendment 3).
+Amendment 3), and the catalogue exchange's `items` domain delivers them (REQ-CATX-013).
 
 An APPLY writes only while the counts cover every vehicle loadout: the reduced catalogue's
 `loadouts` complete with the selection `shipAndVehicleRoots` (completeness key `defaultMounts`). It
@@ -4262,7 +4268,8 @@ ports in game order with their display name, else their name, their sizes, their
 name with a link to its page, an occupant the catalogue cannot name by its GUID, no occupant as
 empty. A port flagged `invisible` or taking no item type is left out with its nested ports. Where
 the item has stored ports, the page shows them in place of the SC Wiki's ports; without them it
-shows the Wiki's as before.
+shows the Wiki's as before. The catalogue exchange's `items` domain delivers the ports without
+their display names (REQ-CATX-013).
 
 **Acceptance**
 

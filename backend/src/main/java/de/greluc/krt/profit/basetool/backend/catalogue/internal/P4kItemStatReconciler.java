@@ -48,11 +48,12 @@ import org.springframework.stereotype.Component;
 
 /**
  * Writes the blueprint stat base values of every catalogue item the run matched or created from the
- * item's {@code stats} (REQ-P4K-030, ADR-0342), and a weapon's base values per fire mode and
- * ammunition (ADR-0449); runs after the items are reconciled and only on an APPLY. A GUID the
- * catalogue repeats is written from its first record. A stored P4K value the item no longer carries
- * is removed only when the catalogue's items are complete and the item's stats do not leave the
- * property unstated; a weapon whose ammunition the catalogue lacks keeps its stored fire modes.
+ * item's {@code stats} (REQ-P4K-030, ADR-0342), each with the origin of the datasets it is read
+ * from (REQ-P4K-085), and a weapon's base values per fire mode and ammunition (ADR-0449); runs
+ * after the items are reconciled and only on an APPLY. A GUID the catalogue repeats is written from
+ * its first record. A stored P4K value the item no longer carries is removed only when the
+ * catalogue's items are complete and the item's stats do not leave the property unstated; a weapon
+ * whose ammunition the catalogue lacks keeps its stored fire modes.
  */
 @Component
 @RequiredArgsConstructor
@@ -97,24 +98,25 @@ public class P4kItemStatReconciler {
         continue;
       }
       P4kItemStats stats = item.stats();
-      P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
       Map<BlueprintStatProperty, Double> values = P4kItemStatExtractor.extract(stats);
       Set<BlueprintStatProperty> unstated = P4kItemStatExtractor.unstated(stats);
       List<GameItemStat> current = storedOf(stored, row);
       if (!values.isEmpty() || !current.isEmpty()) {
-        statWriter.writeP4k(row, values, origin, unstated, current, removeMissing);
+        statWriter.writeP4k(
+            row, values, P4kItemStatExtractor.origins(stats), unstated, current, removeMissing);
       }
+      P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
       writeFireModes(row, stats, origin, storedOf(storedModes, row), removeMissing);
     }
   }
 
   /**
-   * Writes a weapon's fire modes with the origin of its stats, unless the stats leave them
-   * unstated.
+   * Writes a weapon's fire modes with the strictest origin of its stats, unless the stats leave
+   * them unstated.
    *
    * @param row the item's row
    * @param stats the item's stats, or {@code null} when the catalogue states none
-   * @param origin the origin of the stats (REQ-P4K-085)
+   * @param origin the strictest origin of every stat source of the item (REQ-P4K-085)
    * @param current the row's stored fire modes
    * @param removeMissing whether the catalogue's items are complete
    */

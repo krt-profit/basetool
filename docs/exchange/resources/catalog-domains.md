@@ -8,6 +8,7 @@ cursor.
 | Domain | Scope | Rows |
 | --- | --- | --- |
 | `manufacturers` | `exchange.catalog.manufacturers.read` | one per manufacturer |
+| `items` | `exchange.catalog.items.read` | one per game item |
 
 A route needs its domain's scope; without it the answer is `403 SCOPE_MISSING`. The
 [catalogue routes](catalog.md) `resolve` and `locations` are separate.
@@ -131,6 +132,27 @@ ignore fields you do not know: new fields and values arrive within `v1`.
 | `name` | the English display name |
 | `itemManufacturer` | whether the manufacturer makes items, or `null` when unknown |
 | `vehicleManufacturer` | whether the manufacturer makes vehicles, or `null` when unknown |
+
+### `items`
+
+| Field | Meaning |
+| --- | --- |
+| `className` | the item's class name in the game files |
+| `name` | the English display name |
+| `manufacturerBt`, `manufacturerGuid` | the manufacturer, a row of `manufacturers` |
+| `type`, `subType` | the item type and sub type, e.g. `Cooler` |
+| `size` | the size, or `null` |
+| `grade` | the grade letter, or `null` |
+| `itemClass` | the component class, e.g. `MILITARY`, or `null` |
+| `mass` | the mass, or `null` |
+| `kind` | the Basetool's own item kind, e.g. `VEHICLE_ITEM` |
+| `unobtainableSince` | since when the item cannot be obtained in the game, or `null` |
+| `stats` | `[{property, value}]`, the item's base stat values, e.g. `WEAPON_DAMAGE` |
+| `defaultLoadout` | `[{path, minSize, maxSize, types, flags, itemBt, itemGuid}]`, the ports of the item's own default loadout; `path` joins the port names from the root with `/` and stays stable across versions |
+| `defaultMounts` | `[{vehicleGuid, editable, fixed}]`, how often a vehicle's default loadout mounts the item on editable and on fixed ports |
+
+An item marked unobtainable stays visible in the Basetool. `stats` holds only the values the
+Basetool imports today; more arrive within `v1`.
 
 ## Recommended client behaviour
 

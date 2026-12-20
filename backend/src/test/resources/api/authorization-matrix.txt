@@ -185,6 +185,8 @@ GET /api/v1/exchange/bank/requests | ExchangeBankRequestController#requests | pr
 POST /api/v1/exchange/bank/requests | ExchangeBankRequestController#raise | pre=@exchangeGate.allows('exchange.bank.request', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/bank/requests/{id}/cancel | ExchangeBankRequestController#cancel | pre=@exchangeGate.allows('exchange.bank.request', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/bank/requests/{id}/correction | ExchangeBankRequestController#correct | pre=@exchangeGate.allows('exchange.bank.request', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/catalog/domains/items | ExchangeCatalogSnapshotController#items | pre=@exchangeGate.allows('exchange.catalog.items.read', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/catalog/domains/items/v/{version}/{page} | ExchangeCatalogSnapshotController#itemsPage | pre=@exchangeGate.allows('exchange.catalog.items.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/catalog/domains/manufacturers | ExchangeCatalogSnapshotController#manufacturers | pre=@exchangeGate.allows('exchange.catalog.manufacturers.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/catalog/domains/manufacturers/v/{version}/{page} | ExchangeCatalogSnapshotController#manufacturersPage | pre=@exchangeGate.allows('exchange.catalog.manufacturers.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/catalog/locations | ExchangeCatalogController#locations | pre=@exchangeGate.allowsAny(authentication) | url=anyRequest -> authenticated

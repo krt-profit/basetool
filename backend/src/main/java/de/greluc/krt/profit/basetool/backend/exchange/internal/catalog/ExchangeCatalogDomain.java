@@ -29,7 +29,10 @@ import org.jetbrains.annotations.NotNull;
 public enum ExchangeCatalogDomain {
 
   /** The manufacturers (REQ-CATX-011). */
-  MANUFACTURERS("manufacturers");
+  MANUFACTURERS("manufacturers"),
+
+  /** The game items (REQ-CATX-013). */
+  ITEMS("items");
 
   /** The domain's name in paths, metric tags and the snapshot documents. */
   @NotNull private final String slug;

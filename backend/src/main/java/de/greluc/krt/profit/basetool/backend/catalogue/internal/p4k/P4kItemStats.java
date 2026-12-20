@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -45,8 +46,10 @@ import org.jetbrains.annotations.Nullable;
  * @param weaponModifier the attachable weapon modifier block
  * @param gaps the stat sources the item has whose values the catalogue does not carry; {@code null}
  *     or empty for none
- * @param origin the origin of every value of the stats: the strictest marker of the stat rows they
- *     are read from (REQ-P4K-085)
+ * @param origins the origin of each dataset the stats are read from: the strictest marker of the
+ *     item's rows in it, of the linked row for {@link P4kStatSource#AMMUNITION} and {@link
+ *     P4kStatSource#DAMAGE_RESISTANCE} (REQ-P4K-085); {@code null} or a missing source reads {@link
+ *     P4kValueOrigin#ENCRYPTED}
  */
 public record P4kItemStats(
     @Nullable Double health,
@@ -61,7 +64,7 @@ public record P4kItemStats(
     @Nullable TractorBeam tractorBeam,
     @Nullable WeaponModifier weaponModifier,
     @Nullable Set<P4kStatGap> gaps,
-    @NotNull P4kValueOrigin origin) {
+    @Nullable Map<P4kStatSource, P4kValueOrigin> origins) {
 
   /**
    * Whether the catalogue lacks the values of one of the item's stat sources.
@@ -71,6 +74,41 @@ public record P4kItemStats(
    */
   public boolean lacks(@NotNull P4kStatGap gap) {
     return gaps != null && gaps.contains(gap);
+  }
+
+  /**
+   * Returns the origin of a value read from the given datasets: the strictest of theirs.
+   *
+   * @param source a dataset the value is read from
+   * @param more the further datasets it is read from
+   * @return {@link P4kValueOrigin#ENCRYPTED} when one of them has no recorded origin, else the
+   *     strictest of their origins
+   */
+  @NotNull
+  public P4kValueOrigin originOf(@NotNull P4kStatSource source, @NotNull P4kStatSource... more) {
+    P4kValueOrigin origin = recorded(source);
+    for (P4kStatSource next : more) {
+      origin = origin.and(recorded(next));
+    }
+    return origin;
+  }
+
+  /**
+   * Returns the strictest origin of every dataset the stats are read from.
+   *
+   * @return {@link P4kValueOrigin#ENCRYPTED} when no origin is recorded or one is encrypted
+   */
+  @NotNull
+  public P4kValueOrigin origin() {
+    return origins == null || origins.isEmpty()
+        ? P4kValueOrigin.ENCRYPTED
+        : origins.values().stream().reduce(P4kValueOrigin.UNENCRYPTED, P4kValueOrigin::and);
+  }
+
+  @NotNull
+  private P4kValueOrigin recorded(@NotNull P4kStatSource source) {
+    P4kValueOrigin origin = origins == null ? null : origins.get(source);
+    return origin == null ? P4kValueOrigin.ENCRYPTED : origin;
   }
 
   /**

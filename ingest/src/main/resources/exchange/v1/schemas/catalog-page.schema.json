@@ -79,6 +79,42 @@
           }
         }
       ]
+    },
+    "itemsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-items.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "itemsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-items.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

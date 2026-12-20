@@ -1,0 +1,438 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-items.schema.json",
+  "title": "Catalogue item row",
+  "description": "One item of the catalogue domain items, in the member and in the public variant, with its stats, its own default loadout and its default mounts per vehicle.",
+  "$defs": {
+    "member": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/member"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "manufacturerBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "manufacturerGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "type": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 128
+            },
+            "subType": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 128
+            },
+            "size": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "grade": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 32
+            },
+            "itemClass": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "MILITARY",
+                "CIVILIAN",
+                "INDUSTRIAL",
+                "STEALTH",
+                "COMPETITION",
+                "UNKNOWN",
+                null
+              ]
+            },
+            "mass": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "kind": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "GENERIC",
+                "VEHICLE_ITEM",
+                "VEHICLE_WEAPON",
+                "WEAPON",
+                "WEAPON_ATTACHMENT",
+                "ARMOR",
+                "CLOTHING",
+                "FOOD",
+                "UNKNOWN",
+                null
+              ]
+            },
+            "unobtainableSince": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "stats": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/stat"
+              }
+            },
+            "defaultLoadout": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/port"
+              }
+            },
+            "defaultMounts": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/mount"
+              }
+            }
+          },
+          "required": [
+            "className",
+            "name",
+            "manufacturerBt",
+            "manufacturerGuid",
+            "type",
+            "subType",
+            "size",
+            "grade",
+            "itemClass",
+            "mass",
+            "kind",
+            "unobtainableSince",
+            "stats",
+            "defaultLoadout",
+            "defaultMounts"
+          ]
+        }
+      ]
+    },
+    "public": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/public"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "manufacturerBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "manufacturerGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "type": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 128
+            },
+            "subType": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 128
+            },
+            "size": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "grade": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 32
+            },
+            "itemClass": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "MILITARY",
+                "CIVILIAN",
+                "INDUSTRIAL",
+                "STEALTH",
+                "COMPETITION",
+                "UNKNOWN",
+                null
+              ]
+            },
+            "mass": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "stats": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/stat"
+              }
+            },
+            "defaultLoadout": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/portPublic"
+              }
+            },
+            "defaultMounts": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/mount"
+              }
+            }
+          },
+          "required": [
+            "className",
+            "manufacturerBt",
+            "manufacturerGuid",
+            "type",
+            "subType",
+            "size",
+            "grade",
+            "itemClass",
+            "mass",
+            "stats",
+            "defaultLoadout",
+            "defaultMounts"
+          ]
+        }
+      ]
+    },
+    "stat": {
+      "type": "object",
+      "description": "One stat value of the item, keyed by its stat property.",
+      "properties": {
+        "property": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]{0,63}$"
+        },
+        "value": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "property",
+        "value"
+      ]
+    },
+    "port": {
+      "type": "object",
+      "description": "One port of the item's own default loadout; path joins the port names from the item's root with a slash.",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "minSize": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "maxSize": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "types": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "flags": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "itemBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "itemGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "path",
+        "minSize",
+        "maxSize",
+        "types",
+        "flags",
+        "itemBt",
+        "itemGuid"
+      ]
+    },
+    "portPublic": {
+      "type": "object",
+      "description": "One port of the item's own default loadout in the public variant, without its flags.",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "minSize": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "maxSize": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "types": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "itemBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "itemGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "path",
+        "minSize",
+        "maxSize",
+        "types",
+        "itemBt",
+        "itemGuid"
+      ]
+    },
+    "mount": {
+      "type": "object",
+      "description": "How many of a vehicle's default mounts hold the item, editable and fixed.",
+      "properties": {
+        "vehicleGuid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "editable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fixed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "vehicleGuid",
+        "editable",
+        "fixed"
+      ]
+    }
+  }
+}
