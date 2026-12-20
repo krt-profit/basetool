@@ -161,6 +161,7 @@ public enum LiveSyncTopicClass {
           "runs",
           "review",
           "scmdb",
+          "corrections",
           "blueprint-aliases",
           "loaner-revisions",
           "loaner-texts",

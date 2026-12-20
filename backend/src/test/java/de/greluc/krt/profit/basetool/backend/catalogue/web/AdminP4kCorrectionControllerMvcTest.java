@@ -20,8 +20,11 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.everyItem;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -409,7 +412,8 @@ class AdminP4kCorrectionControllerMvcTest {
         .perform(resolve(reviewCase, "LIFT"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("REVIEWED"))
-        .andExpect(jsonPath("$.resolution").value("LIFT"));
+        .andExpect(jsonPath("$.resolution").value("LIFT"))
+        .andExpect(jsonPath("$.correctionId").value(correction.getId().toString()));
 
     entityManager.flush();
     entityManager.clear();
@@ -455,5 +459,44 @@ class AdminP4kCorrectionControllerMvcTest {
             .orElseThrow();
 
     mockMvc.perform(resolve(reviewCase, "LIFT")).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void theList_narrowsToTheSourceKindRecordAndPathGiven() throws Exception {
+    P4kCorrection curators = gorgonCode("\"GDX\"", null);
+    P4kCorrection scmdb = new P4kCorrection();
+    scmdb.setKind(P4kKind.ITEM);
+    scmdb.setRecordGuid(UUID.randomUUID());
+    scmdb.setFieldPath("mass");
+    scmdb.setSource(P4kCorrectionSource.SCMDB);
+    scmdb.setCorrectedValue("12.5");
+    scmdb.setReasonEn("scmdb's note.");
+    correctionRepository.saveAndFlush(scmdb);
+
+    mockMvc
+        .perform(asCurator(get(BASE + "/corrections").param("source", "SCMDB")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", hasItem(scmdb.getId().toString())))
+        .andExpect(jsonPath("$.content[*].source", everyItem(is("SCMDB"))));
+    mockMvc
+        .perform(
+            asCurator(
+                get(BASE + "/corrections")
+                    .param("kind", "MANUFACTURER")
+                    .param("recordGuid", GORGON.toString())
+                    .param("fieldPath", "code")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id", contains(curators.getId().toString())));
+    mockMvc
+        .perform(
+            asCurator(
+                get(BASE + "/corrections")
+                    .param("recordGuid", GORGON.toString())
+                    .param("fieldPath", "mass")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content", hasSize(0)));
+    mockMvc
+        .perform(asCurator(get(BASE + "/corrections").param("source", "NOBODY")))
+        .andExpect(status().isBadRequest());
   }
 }

@@ -61,7 +61,7 @@ import org.springframework.web.context.WebApplicationContext;
 class AdminP4kScmdbRelayControllerMvcTest {
 
   private static final String BASE = "/api/v1/catalog/admin/import/p4k/scmdb";
-  private static final String PAGE = "/admin/p4k-import/scmdb";
+  private static final String PAGE = "/admin/p4k-corrections/scmdb";
   private static final UUID CORRECTION = UUID.fromString("00000000-0000-4000-8000-0000000000b1");
   private static final UUID DISABLE = UUID.fromString("00000000-0000-4000-8000-0000000000b2");
   private static final UUID RECORD = UUID.fromString("00000000-0000-4000-8000-0000000000b3");

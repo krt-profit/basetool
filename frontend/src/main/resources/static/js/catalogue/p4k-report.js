@@ -9,35 +9,15 @@ import {
 } from '/js/catalogue/catalogue-pager.js';
 import { byId as $, dictionaryLabels, jsonReader } from '/js/catalogue/catalogue-link-admin.js';
 import { formatDate, formatTimestamp } from '/js/catalogue/catalogue-time.js';
+import { correctionsHref } from '/js/catalogue/p4k-corrections-link.js';
+import { P4K_KINDS, UNCORRECTABLE_KIND } from '/js/catalogue/p4k-kinds.js';
 import { createReviewWorkspace } from '/js/catalogue/p4k-review.js';
-import { createScmdbPanel } from '/js/catalogue/p4k-scmdb.js';
 
 /** @typedef {ApiDto<'P4kImportRunDto'>} P4kRun */
 /** @typedef {NonNullable<P4kRun['pledges']>} P4kPledges */
 /** @typedef {ApiDto<'P4kImportChangeDto'>} P4kChange */
 /** @typedef {{ runs: ApiPage<'P4kImportRunDto'>, adminNames: Record<string, string> }} P4kRunsView */
 /** @typedef {{ source: 'runs' | 'jobs', id: string, title: string }} P4kReportTarget */
-
-/** The kinds a report filters by, in display order. */
-const KINDS = [
-    'MANUFACTURER',
-    'ITEM',
-    'SHIP',
-    'COMMODITY',
-    'BLUEPRINT',
-    'STARMAP_OBJECT',
-    'SHOP',
-    'RESOURCE_GROUP',
-    'BLUEPRINT_CATEGORY',
-    'SHIP_PLEDGE',
-    'REPUTATION_STANDING',
-    'REPUTATION_SCOPE',
-    'REPUTATION_CONTEXT',
-    'FACTION_REPUTATION',
-    'REPUTATION_PERK_LIST',
-    'GAME_FACTION',
-    'BLUEPRINT_POOL',
-];
 
 /** The leading characters of the pledge dataset's source revision a run row shows. */
 const SOURCE_REVISION_LENGTH = 7;
@@ -79,8 +59,7 @@ const t = dictionaryLabels(() => window.krtP4kImportI18n, 'krtP4kImportI18n');
  * The page's room in the admin catalogue live sync (REQ-FE-015): a peer admin's review resolution
  * announces `review`, which reloads the cases, and an APPLY announces `runs` as well, which reloads
  * the run history, the import-due banner and the options the cases offer, since an APPLY can create
- * resource groups and materials. A peer's scmdb read, disable or enable announces `scmdb`, and an
- * APPLY reads scmdb first, so both reload the scmdb panel.
+ * resource groups and materials.
  */
 const sections = krtPageSections.create({
     topicClass: 'CATALOGUE_ADMIN',
@@ -88,7 +67,6 @@ const sections = krtPageSections.create({
     sections: {
         runs: { container: '#krt-p4k-runs' },
         review: { container: '#krt-p4k-cases' },
-        scmdb: { container: '#krt-p4k-scmdb' },
     },
     receiver: {
         coalesceMs: 1500,
@@ -99,9 +77,6 @@ const sections = krtPageSections.create({
                 reviewWorkspace.refresh(true);
             } else if (keys.includes('review')) {
                 reviewWorkspace.refresh();
-            }
-            if (keys.includes('runs') || keys.includes('scmdb')) {
-                scmdbPanel.refresh();
             }
         },
     },
@@ -126,13 +101,11 @@ const reviewWorkspace = createReviewWorkspace({
     readJson,
     t,
     sections,
-    kinds: KINDS,
+    kinds: P4K_KINDS,
     reasons: Object.keys(window.krtP4kImportI18n || {})
         .filter((key) => key.startsWith('reason.'))
         .map((key) => key.slice('reason.'.length)),
 });
-
-const scmdbPanel = createScmdbPanel({ pageUrl, readJson, t, sections });
 
 /**
  * Summarises one run's counts across the kinds.
@@ -326,9 +299,27 @@ function renderReport(rows) {
                         : ''
                 }</td><td><span class="cell-title">${row.nameEn || row.className || ''}</span><span class="cell-sub data-value--mono">${
                     row.guid || ''
-                }</span>${matchKeyLine(row)}</td><td>${fieldLabel(row)}</td><td class="data-value--mono">${valueChange(row)}</td></tr>`,
+                }</span>${matchKeyLine(row)}${correctionLink(row)}</td><td>${fieldLabel(row)}</td><td class="data-value--mono">${valueChange(row)}</td></tr>`,
         ),
     );
+}
+
+/**
+ * The link of a report row to the corrections page (REQ-P4K-108): a `CORRECTED` row shows the
+ * record's corrections, any other row of a correctable record opens a new correction of it.
+ *
+ * @param {P4kChange} row the row
+ * @returns {KrtHtml | string} the link, empty for a row without a correctable record
+ */
+function correctionLink(row) {
+    if (!row.guid || !row.kind || row.kind === UNCORRECTABLE_KIND) return '';
+    const corrected = row.changeType === 'CORRECTED';
+    /** @type {Record<string, string>} */
+    const query = { kind: row.kind, guid: row.guid };
+    if (!corrected) query.create = 'true';
+    return krtHtml`<a class="cell-sub" data-testid="p4k-change-correction" href="${correctionsHref(
+        query,
+    )}">${t(corrected ? 'showCorrections' : 'correctRecord')}</a>`;
 }
 
 /**
@@ -390,7 +381,7 @@ function init() {
     const kind = $('krt-p4k-report-kind');
     const type = $('krt-p4k-report-type');
     if (kind instanceof HTMLSelectElement) {
-        KINDS.forEach((k) => kind.add(new Option(t(`kind.${k}`), k)));
+        P4K_KINDS.forEach((k) => kind.add(new Option(t(`kind.${k}`), k)));
         kind.addEventListener('change', () => loadReport(0));
     }
     if (type instanceof HTMLSelectElement) {
@@ -419,19 +410,16 @@ function init() {
     }
     loadRuns(0);
     reviewWorkspace.init();
-    scmdbPanel.init();
     refreshDueBanner();
 }
 
 /**
- * Reloads the run list, the review list, the scmdb panel and the due banner after an APPLY
- * finished.
+ * Reloads the run list, the review list and the due banner after an APPLY finished.
  */
 export function refreshAfterApply() {
     refreshDueBanner();
     loadRuns(runsPage);
     reviewWorkspace.refresh(true);
-    scmdbPanel.refresh();
     if (reportTarget) loadReport(reportPage);
 }
 

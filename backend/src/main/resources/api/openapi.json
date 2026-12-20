@@ -11646,6 +11646,37 @@
           }
         }, {
           "in" : "query",
+          "name" : "source",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "CURATOR", "SCMDB" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "kind",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "MANUFACTURER", "ITEM", "SHIP", "COMMODITY", "BLUEPRINT", "STARMAP_OBJECT", "SHOP", "RESOURCE_GROUP", "BLUEPRINT_CATEGORY", "SHIP_PLEDGE", "REPUTATION_STANDING", "REPUTATION_SCOPE", "REPUTATION_CONTEXT", "FACTION_REPUTATION", "REPUTATION_PERK_LIST", "GAME_FACTION", "BLUEPRINT_POOL" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "recordGuid",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "in" : "query",
+          "name" : "fieldPath",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
           "name" : "page",
           "required" : false,
           "schema" : {
@@ -11768,7 +11799,7 @@
         "security" : [ {
           "bearer-jwt" : [ ]
         } ],
-        "summary" : "List the live or the lifted P4K corrections.",
+        "summary" : "List the live or the lifted P4K corrections, optionally filtered.",
         "tags" : [ "catalogue" ],
         "x-domain" : "catalogue"
       },
@@ -110702,6 +110733,10 @@
         "properties" : {
           "className" : {
             "type" : "string"
+          },
+          "correctionId" : {
+            "type" : "string",
+            "format" : "uuid"
           },
           "createdAt" : {
             "type" : "string",

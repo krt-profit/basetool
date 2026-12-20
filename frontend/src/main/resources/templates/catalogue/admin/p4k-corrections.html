@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{kernel/fragments/layout :: page(pagePickers=false, pageNumbers=true, pageDates=false, pageFocus=false, pageTitle=~{::title}, pageLinks=~{::extraLinks}, pageContent=~{::pageContent}, pageToast=true, pageTail=~{::pageTail})}">
+<head>
+    <title th:text="#{admin.p4kCorrections.title}">Admin: P4K-Korrekturen</title>
+    <th:block th:fragment="extraLinks">
+<link rel="stylesheet" th:href="@{/css/pages/catalogue/admin-p4k-corrections.css}">
+    </th:block>
+</head>
+<body>
+<th:block th:fragment="pageContent">
+<main>
+    <th:block th:replace="~{kernel/fragments/page-head :: pageHead(tabsKey='admin.p4kcorrections', eyebrowKey='nav.admin.group.masterdata', titleText=#{admin.p4kCorrections.title},
+        count=null, actions=null)}"></th:block>
+
+    <p class="form-hint" th:text="#{admin.p4kCorrections.intro}">Eine Korrektur ersetzt einen Wert des P4K-Exports bei jedem Import, bis sie aufgehoben wird.</p>
+
+    <section id="krt-p4k-corrections" class="list-panel p4k-corrections-panel" aria-labelledby="krt-p4k-corrections-title" data-testid="p4k-corrections">
+        <div class="stack gap-3">
+            <div class="split">
+                <h2 id="krt-p4k-corrections-title" class="card-title" th:text="#{admin.p4kCorrections.list.title}">Korrekturen</h2>
+                <button type="button" id="krt-p4k-corrections-new" class="btn btn-primary" data-testid="p4k-correction-new"
+                        th:text="#{admin.p4kCorrections.action.new}">Neue Korrektur</button>
+            </div>
+            <form id="krt-p4k-corrections-filter" class="toolbar p4k-corrections-filters no-track" role="search">
+                <div class="form-group">
+                    <label for="krt-p4k-corrections-lifted" th:text="#{admin.p4kCorrections.filter.state}">Zustand</label>
+                    <select id="krt-p4k-corrections-lifted" name="lifted" class="form-input">
+                        <option value="false" th:text="#{admin.p4kCorrections.filter.live}">Aktiv</option>
+                        <option value="true" th:text="#{admin.p4kCorrections.filter.lifted}">Aufgehoben</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="krt-p4k-corrections-source" th:text="#{admin.p4kCorrections.filter.source}">Quelle</label>
+                    <select id="krt-p4k-corrections-source" name="source" class="form-input">
+                        <option value="" th:text="#{admin.p4kCorrections.filter.allSources}">Alle Quellen</option>
+                        <option value="CURATOR" th:text="#{admin.p4kCorrections.source.CURATOR}">Kurator</option>
+                        <option value="SCMDB" th:text="#{admin.p4kCorrections.source.SCMDB}">scmdb</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="krt-p4k-corrections-kind" th:text="#{admin.p4kImport.col.type}">Typ</label>
+                    <select id="krt-p4k-corrections-kind" name="kind" class="form-input">
+                        <option value="" th:text="#{admin.p4kImport.report.filter.all}">Alle</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="krt-p4k-corrections-guid" th:text="#{admin.p4kCorrections.filter.guid}">Datensatz-GUID</label>
+                    <input type="text" id="krt-p4k-corrections-guid" name="recordGuid" class="form-input data-value--mono" autocomplete="off" spellcheck="false">
+                </div>
+                <div class="form-group">
+                    <label for="krt-p4k-corrections-path" th:text="#{admin.p4kCorrections.filter.path}">Feldpfad</label>
+                    <input type="text" id="krt-p4k-corrections-path" name="fieldPath" class="form-input data-value--mono" autocomplete="off" spellcheck="false">
+                </div>
+                <button type="reset" id="krt-p4k-corrections-reset" class="btn btn-ghost" th:text="#{admin.p4kCorrections.filter.reset}">Filter zurücksetzen</button>
+            </form>
+        </div>
+
+        <form id="krt-p4k-correction-form" class="card card--inset p4k-inline-form" aria-labelledby="krt-p4k-correction-form-title" data-testid="p4k-correction-form" novalidate hidden>
+            <h3 id="krt-p4k-correction-form-title" class="card-title" th:text="#{admin.p4kCorrections.form.createTitle}">Neue Korrektur</h3>
+            <p class="form-hint" th:text="#{admin.p4kCorrections.form.disclosure}">Die Begründung wird Mitgliedern gezeigt.</p>
+            <div class="form-group">
+                <label for="krt-p4k-correction-kind" class="form-label" th:text="#{admin.p4kImport.col.type}">Typ</label>
+                <select id="krt-p4k-correction-kind" name="kind" class="form-input" required></select>
+            </div>
+            <div class="form-group">
+                <label for="krt-p4k-correction-guid" class="form-label" th:text="#{admin.p4kCorrections.filter.guid}">Datensatz-GUID</label>
+                <input type="text" id="krt-p4k-correction-guid" name="recordGuid" class="form-input data-value--mono" required autocomplete="off" spellcheck="false">
+            </div>
+            <div class="form-group">
+                <label for="krt-p4k-correction-path" class="form-label" th:text="#{admin.p4kCorrections.filter.path}">Feldpfad</label>
+                <input type="text" id="krt-p4k-correction-path" name="fieldPath" class="form-input data-value--mono" required autocomplete="off" spellcheck="false"
+                       aria-describedby="krt-p4k-correction-path-hint"
+                       th:maxlength="${T(de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kCorrectionCreateRequest).PATH_MAX_LENGTH}">
+                <p id="krt-p4k-correction-path-hint" class="form-hint" th:text="#{admin.p4kCorrections.form.pathHint}">Pfad im p4kx-Datensatz.</p>
+            </div>
+            <div class="form-group">
+                <label for="krt-p4k-correction-index" class="form-label" th:text="#{admin.p4kCorrections.form.index}">Listenindex</label>
+                <input type="text" data-number-input id="krt-p4k-correction-index" name="listIndex" class="form-input" min="0" step="1" inputmode="numeric"
+                       aria-describedby="krt-p4k-correction-index-hint">
+                <p id="krt-p4k-correction-index-hint" class="form-hint" th:text="#{admin.p4kCorrections.form.indexHint}">Nur für einen Listeneintrag.</p>
+            </div>
+            <div class="form-group">
+                <label for="krt-p4k-correction-value" class="form-label" th:text="#{admin.p4kCorrections.form.value}">Korrigierter Wert</label>
+                <textarea id="krt-p4k-correction-value" name="correctedValue" class="form-input data-value--mono" rows="2" required spellcheck="false"
+                          aria-describedby="krt-p4k-correction-value-hint"></textarea>
+                <p id="krt-p4k-correction-value-hint" class="form-hint" th:text="#{admin.p4kCorrections.form.valueHint}">Als JSON.</p>
+                <p id="krt-p4k-correction-raw" class="form-hint data-value--mono" hidden></p>
+            </div>
+            <div class="form-group">
+                <label for="krt-p4k-correction-reason-de" class="form-label" th:text="#{admin.p4kCorrections.form.reasonDe}">Begründung (Deutsch)</label>
+                <input type="text" id="krt-p4k-correction-reason-de" name="reasonDe" class="form-input" required autocomplete="off"
+                       aria-describedby="krt-p4k-correction-reason-hint"
+                       th:maxlength="${T(de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kCorrectionCreateRequest).REASON_MAX_LENGTH}">
+            </div>
+            <div class="form-group">
+                <label for="krt-p4k-correction-reason-en" class="form-label" th:text="#{admin.p4kCorrections.form.reasonEn}">Begründung (Englisch)</label>
+                <input type="text" id="krt-p4k-correction-reason-en" name="reasonEn" class="form-input" required autocomplete="off"
+                       aria-describedby="krt-p4k-correction-reason-hint"
+                       th:maxlength="${T(de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kCorrectionCreateRequest).REASON_MAX_LENGTH}">
+                <p id="krt-p4k-correction-reason-hint" class="form-hint"
+                   th:text="#{admin.p4kCorrections.form.reasonHint(${T(de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kCorrectionCreateRequest).REASON_MAX_LENGTH})}">Eine Zeile.</p>
+            </div>
+            <div class="form-group">
+                <label for="krt-p4k-correction-evidence" class="form-label" th:text="#{admin.p4kCorrections.form.evidence}">Beleg-Link</label>
+                <input type="url" id="krt-p4k-correction-evidence" name="evidenceUrl" class="form-input" autocomplete="off"
+                       aria-describedby="krt-p4k-correction-evidence-hint"
+                       th:maxlength="${T(de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kCorrectionCreateRequest).EVIDENCE_MAX_LENGTH}">
+                <p id="krt-p4k-correction-evidence-hint" class="form-hint" th:text="#{admin.p4kCorrections.form.evidenceHint}">Optional.</p>
+            </div>
+            <div class="cluster">
+                <button type="button" id="krt-p4k-correction-cancel" class="btn btn-ghost" th:text="#{general.cancel}">Abbrechen</button>
+                <button type="submit" id="krt-p4k-correction-save" class="btn btn-primary" data-testid="p4k-correction-save"
+                        th:text="#{admin.p4kCorrections.form.save}">Speichern</button>
+            </div>
+        </form>
+
+        <form id="krt-p4k-correction-lift" class="card card--inset p4k-inline-form" aria-labelledby="krt-p4k-correction-lift-title" data-testid="p4k-correction-lift-form" hidden>
+            <h3 id="krt-p4k-correction-lift-title" class="card-title" th:text="#{admin.p4kCorrections.lift.title}">Korrektur aufheben</h3>
+            <p id="krt-p4k-correction-lift-address" class="data-value--mono"></p>
+            <p th:text="#{admin.p4kCorrections.lift.effect}">Der nächste APPLY übernimmt wieder den Rohwert.</p>
+            <div class="cluster">
+                <button type="button" id="krt-p4k-correction-lift-cancel" class="btn btn-ghost" th:text="#{general.cancel}">Abbrechen</button>
+                <button type="submit" id="krt-p4k-correction-lift-confirm" class="btn btn-quiet-danger" data-testid="p4k-correction-lift-confirm"
+                        th:text="#{admin.p4kCorrections.action.lift}">Aufheben</button>
+            </div>
+        </form>
+
+        <div class="card card--flush">
+            <div class="table-responsive">
+                <table class="data-table data-table--stack">
+                    <thead>
+                    <tr>
+                        <th th:text="#{admin.p4kImport.report.col.record}">Datensatz</th>
+                        <th th:text="#{admin.p4kImport.report.col.field}">Feld</th>
+                        <th th:text="#{admin.p4kCorrections.col.value}">Wert</th>
+                        <th th:text="#{admin.p4kCorrections.filter.source}">Quelle</th>
+                        <th th:text="#{admin.p4kCorrections.col.reason}">Begründung</th>
+                        <th th:text="#{admin.p4kCorrections.col.state}">Stand</th>
+                        <th class="cell-actions"><span class="visually-hidden" th:text="#{admin.p4kImport.jobs.col.actions}">Aktionen</span></th>
+                    </tr>
+                    </thead>
+                    <tbody id="krt-p4k-corrections-rows">
+                    </tbody>
+                </table>
+            </div>
+            <p id="krt-p4k-corrections-empty" class="text-muted p4k-corrections-empty" hidden th:text="#{admin.p4kCorrections.list.empty}">Keine Korrektur passt zu den Filtern.</p>
+            <nav id="krt-p4k-corrections-pager" class="pagination" hidden th:aria-label="#{general.pagination.aria}"></nav>
+        </div>
+    </section>
+
+    <section id="krt-p4k-scmdb" class="p4k-corrections-panel" aria-labelledby="krt-p4k-scmdb-title" data-testid="p4k-scmdb">
+        <div class="card">
+            <div class="card-head">
+                <h2 id="krt-p4k-scmdb-title" class="card-title" th:text="#{admin.p4kCorrections.scmdb.title}">scmdb-Korrekturen</h2>
+                <button type="button" id="krt-p4k-scmdb-read" class="btn btn-ghost"
+                        th:text="#{admin.p4kCorrections.scmdb.read}">Jetzt lesen</button>
+            </div>
+            <p class="form-hint" th:text="#{admin.p4kCorrections.scmdb.intro}">scmdb listet bekannte Fehler in den Spieldaten.</p>
+            <div id="krt-p4k-scmdb-mismatch" class="alert alert-warning" role="status" data-testid="p4k-scmdb-mismatch" hidden></div>
+            <dl class="kv-list p4k-scmdb-state" aria-live="polite">
+                <dt th:text="#{admin.p4kCorrections.scmdb.set}">Angewandte Liste</dt>
+                <dd id="krt-p4k-scmdb-set" class="data-value--mono"></dd>
+                <dt th:text="#{admin.p4kCorrections.scmdb.setReadAt}">Gelesen am</dt>
+                <dd id="krt-p4k-scmdb-set-read-at"></dd>
+                <dt th:text="#{admin.p4kCorrections.scmdb.blueprintRecords}">Blueprint-Einträge</dt>
+                <dd id="krt-p4k-scmdb-blueprint-records"></dd>
+                <dt><span th:text="#{admin.p4kCorrections.scmdb.blueprintPools}">Blueprint-Pools</span>
+                    <span class="kv-sub" th:text="#{admin.p4kCorrections.scmdb.countedOnly}">nur gezählt</span></dt>
+                <dd id="krt-p4k-scmdb-blueprint-pools"></dd>
+                <dt th:text="#{admin.p4kCorrections.scmdb.entities}">Entity-Einträge</dt>
+                <dd id="krt-p4k-scmdb-entities"></dd>
+                <dt><span th:text="#{admin.p4kCorrections.scmdb.contracts}">Contract-Einträge</span>
+                    <span class="kv-sub" th:text="#{admin.p4kCorrections.scmdb.countedOnly}">nur gezählt</span></dt>
+                <dd id="krt-p4k-scmdb-contracts"></dd>
+                <dt th:text="#{admin.p4kCorrections.scmdb.lastRead}">Letzte Abfrage</dt>
+                <dd id="krt-p4k-scmdb-last-read"></dd>
+            </dl>
+        </div>
+
+        <div class="list-panel p4k-corrections-panel">
+            <div class="toolbar">
+                <h3 class="card-title" th:text="#{admin.p4kCorrections.scmdb.corrections.title}">Aktive scmdb-Korrekturen</h3>
+            </div>
+            <div class="card card--flush">
+                <div class="table-responsive">
+                    <table class="data-table data-table--stack">
+                        <thead>
+                        <tr>
+                            <th th:text="#{admin.p4kImport.report.col.record}">Datensatz</th>
+                            <th th:text="#{admin.p4kImport.report.col.field}">Feld</th>
+                            <th th:text="#{admin.p4kCorrections.scmdb.col.corrected}">Korrigierter Wert</th>
+                            <th th:text="#{admin.p4kCorrections.scmdb.col.note}">scmdb-Hinweis</th>
+                            <th class="cell-actions"><span class="visually-hidden" th:text="#{admin.p4kImport.jobs.col.actions}">Aktionen</span></th>
+                        </tr>
+                        </thead>
+                        <tbody id="krt-p4k-scmdb-corrections">
+                        </tbody>
+                    </table>
+                </div>
+                <p id="krt-p4k-scmdb-corrections-empty" class="text-muted p4k-corrections-empty" hidden th:text="#{admin.p4kCorrections.scmdb.corrections.empty}">Keine aktive scmdb-Korrektur.</p>
+            </div>
+            <form id="krt-p4k-scmdb-disable" class="card card--inset p4k-inline-form" aria-labelledby="krt-p4k-scmdb-disable-title" data-testid="p4k-scmdb-disable-form" hidden>
+                <h4 id="krt-p4k-scmdb-disable-title" th:text="#{admin.p4kCorrections.scmdb.disable.title}">scmdb-Korrektur deaktivieren</h4>
+                <p id="krt-p4k-scmdb-disable-address" class="data-value--mono"></p>
+                <p th:text="#{admin.p4kCorrections.scmdb.disable.effect}">Die Korrektur wird sofort aufgehoben.</p>
+                <div class="form-group">
+                    <label for="krt-p4k-scmdb-disable-reason" class="form-label" th:text="#{admin.p4kCorrections.scmdb.disable.reason}">Begründung</label>
+                    <input type="text" id="krt-p4k-scmdb-disable-reason" name="reason" required autocomplete="off"
+                           aria-describedby="krt-p4k-scmdb-disable-hint"
+                           th:maxlength="${T(de.greluc.krt.profit.basetool.frontend.catalogue.model.ScmdbDisableRequest).REASON_MAX_LENGTH}">
+                    <p id="krt-p4k-scmdb-disable-hint" class="form-hint"
+                       th:text="#{admin.p4kCorrections.scmdb.disable.hint(${T(de.greluc.krt.profit.basetool.frontend.catalogue.model.ScmdbDisableRequest).REASON_MAX_LENGTH})}">Eine Zeile.</p>
+                </div>
+                <div class="cluster">
+                    <button type="button" id="krt-p4k-scmdb-disable-cancel" class="btn btn-ghost" th:text="#{general.cancel}">Abbrechen</button>
+                    <button type="submit" id="krt-p4k-scmdb-disable-confirm" class="btn btn-quiet-danger" th:text="#{admin.p4kCorrections.scmdb.disable.action}">Deaktivieren</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="list-panel">
+            <div class="toolbar">
+                <h3 class="card-title" th:text="#{admin.p4kCorrections.scmdb.disables.title}">Deaktivierte scmdb-Einträge</h3>
+            </div>
+            <div class="card card--flush">
+                <div class="table-responsive">
+                    <table class="data-table data-table--stack">
+                        <thead>
+                        <tr>
+                            <th th:text="#{admin.p4kImport.report.col.record}">Datensatz</th>
+                            <th th:text="#{admin.p4kImport.report.col.field}">Feld</th>
+                            <th th:text="#{admin.p4kCorrections.scmdb.col.expected}">Von scmdb genannter Wert</th>
+                            <th th:text="#{admin.p4kCorrections.scmdb.col.reason}">Begründung</th>
+                            <th th:text="#{admin.p4kCorrections.scmdb.col.since}">Deaktiviert seit</th>
+                            <th class="cell-actions"><span class="visually-hidden" th:text="#{admin.p4kImport.jobs.col.actions}">Aktionen</span></th>
+                        </tr>
+                        </thead>
+                        <tbody id="krt-p4k-scmdb-disables">
+                        </tbody>
+                    </table>
+                </div>
+                <p id="krt-p4k-scmdb-disables-empty" class="text-muted p4k-corrections-empty" hidden th:text="#{admin.p4kCorrections.scmdb.disables.empty}">Kein deaktivierter scmdb-Eintrag.</p>
+            </div>
+        </div>
+    </section>
+
+</main>
+</th:block>
+<th:block th:fragment="pageTail">
+<script th:inline="javascript" th:attr="nonce=${cspNonce}">
+    window.krtP4kCorrectionsI18n = {
+        'error': /*[[#{admin.p4kCorrections.toast.error}]]*/ 'The corrections could not be loaded.',
+        'pagePrevious': /*[[#{general.pagination.previous}]]*/ 'Previous',
+        'pageNext': /*[[#{general.pagination.next}]]*/ 'Next',
+        'kind.MANUFACTURER': /*[[#{admin.p4kImport.kind.MANUFACTURER}]]*/ 'MANUFACTURER',
+        'kind.ITEM': /*[[#{admin.p4kImport.kind.ITEM}]]*/ 'ITEM',
+        'kind.SHIP': /*[[#{admin.p4kImport.kind.SHIP}]]*/ 'SHIP',
+        'kind.COMMODITY': /*[[#{admin.p4kImport.kind.COMMODITY}]]*/ 'COMMODITY',
+        'kind.BLUEPRINT': /*[[#{admin.p4kImport.kind.BLUEPRINT}]]*/ 'BLUEPRINT',
+        'kind.STARMAP_OBJECT': /*[[#{admin.p4kImport.kind.STARMAP_OBJECT}]]*/ 'STARMAP_OBJECT',
+        'kind.SHOP': /*[[#{admin.p4kImport.kind.SHOP}]]*/ 'SHOP',
+        'kind.RESOURCE_GROUP': /*[[#{admin.p4kImport.kind.RESOURCE_GROUP}]]*/ 'RESOURCE_GROUP',
+        'kind.BLUEPRINT_CATEGORY': /*[[#{admin.p4kImport.kind.BLUEPRINT_CATEGORY}]]*/ 'BLUEPRINT_CATEGORY',
+        'kind.SHIP_PLEDGE': /*[[#{admin.p4kImport.kind.SHIP_PLEDGE}]]*/ 'SHIP_PLEDGE',
+        'kind.REPUTATION_STANDING': /*[[#{admin.p4kImport.kind.REPUTATION_STANDING}]]*/ 'REPUTATION_STANDING',
+        'kind.REPUTATION_SCOPE': /*[[#{admin.p4kImport.kind.REPUTATION_SCOPE}]]*/ 'REPUTATION_SCOPE',
+        'kind.REPUTATION_CONTEXT': /*[[#{admin.p4kImport.kind.REPUTATION_CONTEXT}]]*/ 'REPUTATION_CONTEXT',
+        'kind.FACTION_REPUTATION': /*[[#{admin.p4kImport.kind.FACTION_REPUTATION}]]*/ 'FACTION_REPUTATION',
+        'kind.REPUTATION_PERK_LIST': /*[[#{admin.p4kImport.kind.REPUTATION_PERK_LIST}]]*/ 'REPUTATION_PERK_LIST',
+        'kind.GAME_FACTION': /*[[#{admin.p4kImport.kind.GAME_FACTION}]]*/ 'GAME_FACTION',
+        'kind.BLUEPRINT_POOL': /*[[#{admin.p4kImport.kind.BLUEPRINT_POOL}]]*/ 'BLUEPRINT_POOL',
+        'source.CURATOR': /*[[#{admin.p4kCorrections.source.CURATOR}]]*/ 'Curator',
+        'source.SCMDB': /*[[#{admin.p4kCorrections.source.SCMDB}]]*/ 'scmdb',
+        'stateApplied': /*[[#{admin.p4kCorrections.state.applied}]]*/ 'Applied',
+        'statePending': /*[[#{admin.p4kCorrections.state.pending}]]*/ 'From the next APPLY',
+        'stateLifted': /*[[#{admin.p4kCorrections.state.lifted}]]*/ 'Lifted {0}',
+        'raw': /*[[#{admin.p4kCorrections.raw}]]*/ 'Raw value: {0}',
+        'actionEdit': /*[[#{admin.p4kCorrections.action.edit}]]*/ 'Change',
+        'actionLift': /*[[#{admin.p4kCorrections.action.lift}]]*/ 'Lift',
+        'actionOverride': /*[[#{admin.p4kCorrections.action.override}]]*/ 'Override',
+        'formCreateTitle': /*[[#{admin.p4kCorrections.form.createTitle}]]*/ 'New correction',
+        'formEditTitle': /*[[#{admin.p4kCorrections.form.editTitle}]]*/ 'Change correction',
+        'guidInvalid': /*[[#{admin.p4kCorrections.filter.guidInvalid}]]*/ 'A GUID has the form 8-4-4-4-12 of hexadecimal characters.',
+        'formRequired': /*[[#{admin.p4kCorrections.form.required}]]*/ 'Fill in every required field.',
+        'toastCreated': /*[[#{admin.p4kCorrections.toast.created}]]*/ 'Correction created; it takes effect on the next APPLY.',
+        'toastChanged': /*[[#{admin.p4kCorrections.toast.changed}]]*/ 'Correction changed.',
+        'toastLifted': /*[[#{admin.p4kCorrections.toast.lifted}]]*/ 'Correction lifted; the next APPLY imports the raw value again.',
+        'toastConflict': /*[[#{admin.p4kCorrections.toast.conflict}]]*/ 'The correction changed meanwhile; the list shows the current state.',
+        'toastWriteError': /*[[#{admin.p4kCorrections.toast.writeError}]]*/ 'The correction could not be saved.',
+        'scmdbNone': /*[[#{admin.p4kCorrections.scmdb.none}]]*/ 'none yet',
+        'scmdbLastSuccess': /*[[#{admin.p4kCorrections.scmdb.lastSuccess}]]*/ 'last successful read {0}',
+        'scmdbMismatch': /*[[#{admin.p4kCorrections.scmdb.mismatch}]]*/ 'scmdb has had no list for build {0} since {1}; the list of {2} stays in force.',
+        'scmdbOutcome.READ': /*[[#{admin.p4kCorrections.scmdb.outcome.READ}]]*/ 'New list read',
+        'scmdbOutcome.UNCHANGED': /*[[#{admin.p4kCorrections.scmdb.outcome.UNCHANGED}]]*/ 'List unchanged',
+        'scmdbOutcome.NO_FILE_FOR_BUILD': /*[[#{admin.p4kCorrections.scmdb.outcome.NO_FILE_FOR_BUILD}]]*/ 'No list for the build',
+        'scmdbOutcome.FAILED': /*[[#{admin.p4kCorrections.scmdb.outcome.FAILED}]]*/ 'Read failed',
+        'scmdbDisable': /*[[#{admin.p4kCorrections.scmdb.disable.action}]]*/ 'Disable',
+        'scmdbEnable': /*[[#{admin.p4kCorrections.scmdb.enable.action}]]*/ 'Enable',
+        'scmdbReasonRequired': /*[[#{admin.p4kCorrections.scmdb.disable.required}]]*/ 'Enter a reason.',
+        'scmdbToastRead': /*[[#{admin.p4kCorrections.scmdb.toast.read}]]*/ 'scmdb read: {0}',
+        'scmdbToastDisabled': /*[[#{admin.p4kCorrections.scmdb.toast.disabled}]]*/ 'scmdb correction disabled.',
+        'scmdbToastEnabled': /*[[#{admin.p4kCorrections.scmdb.toast.enabled}]]*/ 'scmdb entry enabled; the next APPLY makes its correction again.',
+        'scmdbConflict': /*[[#{admin.p4kCorrections.scmdb.toast.conflict}]]*/ 'The scmdb entry changed meanwhile; the panel was reloaded.',
+        'scmdbError': /*[[#{admin.p4kCorrections.scmdb.toast.error}]]*/ 'The scmdb action failed.'
+    };
+    window.krtP4kCorrectionsEndpoints = {
+        page: /*[[${pageUrl}]]*/ '/admin/p4k-corrections'
+    };
+</script>
+<script type="module" th:src="@{/js/catalogue/p4k-corrections.js}" th:attr="nonce=${cspNonce}"></script>
+</th:block>
+</body>
+</html>

@@ -503,6 +503,7 @@ class LiveSyncSectionMapParityTest {
             "catalogue/shops.js",
             "catalogue/admin-items.js",
             "catalogue/p4k-report.js",
+            "catalogue/p4k-corrections.js",
             "catalogue/loaner-matrix.js",
             "blueprint/admin-alias-reviews.js")) {
       String path = "/static/js/" + page;

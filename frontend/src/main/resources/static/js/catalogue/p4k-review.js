@@ -8,6 +8,7 @@ import {
 } from '/js/catalogue/catalogue-pager.js';
 import { byId as $, filterValue, forgetRead } from '/js/catalogue/catalogue-link-admin.js';
 import { formatTimestamp } from '/js/catalogue/catalogue-time.js';
+import { correctionsHref } from '/js/catalogue/p4k-corrections-link.js';
 import { createReviewDetail } from '/js/catalogue/p4k-review-detail.js';
 import { createReviewBatch, GROUP_PAGE_SIZE } from '/js/catalogue/p4k-review-batch.js';
 
@@ -142,7 +143,12 @@ export function createReviewWorkspace({ pageUrl, readJson, t, sections, kinds, r
             )}"><option value="">${t('pickMaterial')}</option>${materialOptions}</select> ${assign} ${keep}`;
         }
         if (CORRECTION_REASONS.includes(entry.reason || '')) {
-            return krtHtml`${compare} ${keep}
+            const open = entry.correctionId
+                ? krtHtml`<a class="btn btn-ghost btn-xs" data-testid="p4k-case-correction" href="${correctionsHref(
+                      { correction: entry.correctionId },
+                  )}">${t('openCorrection')}</a>`
+                : '';
+            return krtHtml`${compare} ${open} ${keep}
                 <button type="button" class="btn btn-quiet-danger btn-xs" data-resolution="LIFT">${t(
                     'actionLift',
                 )}</button>`;

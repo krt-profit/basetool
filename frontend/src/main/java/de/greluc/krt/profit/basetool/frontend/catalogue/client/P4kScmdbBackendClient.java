@@ -30,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
- * Typed backend client of the scmdb correction sync of the P4K import page (REQ-P4K-097,
+ * Typed backend client of the scmdb correction sync of the P4K corrections page (REQ-P4K-097,
  * REQ-P4K-099) over {@link BackendApiClient}.
  */
 @Service

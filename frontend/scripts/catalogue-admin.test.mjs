@@ -681,7 +681,7 @@ await test('a peer admin resolution or APPLY refreshes the workspace in place', 
     const room = report.live.sections.find((s) => s.topicClass === 'CATALOGUE_ADMIN');
     assert.ok(room, 'the page joins the admin catalogue room');
     assert.equal(room.topic, 'catalogue-admin');
-    assert.deepEqual(Object.keys(room.sections).sort(), ['review', 'runs', 'scmdb']);
+    assert.deepEqual(Object.keys(room.sections).sort(), ['review', 'runs']);
     const { paths } = report;
 
     room.receiver.refresh(['review']);
@@ -1297,8 +1297,9 @@ function scmdbPanel(writeResult = { ok: true, status: 200, body: null }) {
     const writes = [];
     const notified = [];
     let state = SCMDB_STATE;
+    let changes = 0;
     const panel = page.fn('createScmdbPanel')({
-        pageUrl: (path) => `/admin/p4k-import${path}`,
+        pageUrl: (path) => `/admin/p4k-corrections${path}`,
         readJson: (url) => {
             reads.push(url);
             return Promise.resolve(state);
@@ -1312,6 +1313,9 @@ function scmdbPanel(writeResult = { ok: true, status: 200, body: null }) {
             notify(key) {
                 notified.push(key);
             },
+        },
+        onChanged() {
+            changes += 1;
         },
     });
     const Button = page.fn('HTMLButtonElement');
@@ -1335,6 +1339,7 @@ function scmdbPanel(writeResult = { ok: true, status: 200, body: null }) {
         reads,
         writes,
         notified,
+        changes: () => changes,
         ui: page.ui,
         click,
         submit,
@@ -1348,7 +1353,7 @@ await test('the scmdb panel shows the set, its counts, the last read and the bui
     scmdb.panel.init();
     await settled();
     const { elements } = scmdb;
-    assert.deepEqual(scmdb.reads, ['/admin/p4k-import/scmdb']);
+    assert.deepEqual(scmdb.reads, ['/admin/p4k-corrections/scmdb']);
     assert.equal(elements['krt-p4k-scmdb-set'].textContent, '4.4.0-live.12913000');
     assert.equal(elements['krt-p4k-scmdb-blueprint-records'].textContent, '12');
     assert.equal(elements['krt-p4k-scmdb-blueprint-pools'].textContent, '3');
@@ -1404,7 +1409,7 @@ await test('a disable sends the correction, its version and the trimmed reason, 
     scmdb.submit();
     const [write] = scmdb.writes;
     assert.equal(write.method, 'POST');
-    assert.equal(write.url, '/admin/p4k-import/scmdb/disables');
+    assert.equal(write.url, '/admin/p4k-corrections/scmdb/disables');
     assert.equal(write.sectionKey, 'scmdb');
     assert.equal(write.submitter, scmdb.elements['krt-p4k-scmdb-disable-confirm']);
     assert.deepEqual(JSON.parse(JSON.stringify(write.payload)), {
@@ -1414,6 +1419,7 @@ await test('a disable sends the correction, its version and the trimmed reason, 
     });
     await settled();
     assert.deepEqual(scmdb.notified, ['scmdb']);
+    assert.equal(scmdb.changes(), 1, 'the page reloads its corrections list');
     assert.deepEqual(scmdb.ui.successes, ['scmdbToastDisabled']);
     assert.equal(scmdb.form.hidden, true, 'the form closes');
     assert.equal(scmdb.reason.value, '');
@@ -1439,7 +1445,7 @@ await test('an enable deletes the disable with the version the panel showed', as
     const button = scmdb.click('krt-p4k-scmdb-disables', { scmdbEnable: 'd-1' });
     const [write] = scmdb.writes;
     assert.equal(write.method, 'DELETE');
-    assert.equal(write.url, '/admin/p4k-import/scmdb/disables/d-1?version=3');
+    assert.equal(write.url, '/admin/p4k-corrections/scmdb/disables/d-1?version=3');
     assert.equal(write.submitter, button);
     await settled();
     assert.deepEqual(scmdb.notified, ['scmdb']);
@@ -1474,7 +1480,7 @@ await test('a read now renders the state it left, and a failed read is an error 
     read.listeners.click();
     const [write] = scmdb.writes;
     assert.equal(write.method, 'POST');
-    assert.equal(write.url, '/admin/p4k-import/scmdb/read');
+    assert.equal(write.url, '/admin/p4k-corrections/scmdb/read');
     assert.equal(write.submitter, read);
     await settled();
     assert.deepEqual(scmdb.ui.errors, ['read: failed']);
@@ -1485,20 +1491,38 @@ await test('a read now renders the state it left, and a failed read is an error 
     assert.equal(scmdb.reads.length, 1, 'the answer renders without a second read');
 });
 
-await test('a peer scmdb change or an APPLY reloads the scmdb panel in place', () => {
-    const panel = new FakeElement('krt-p4k-scmdb');
-    const report = p4kReport({ [panel.id]: panel });
-    const room = report.live.sections.find((s) => s.topicClass === 'CATALOGUE_ADMIN');
-    room.receiver.refresh(['scmdb']);
-    assert.deepEqual(report.paths(), ['/scmdb'], 'a peer scmdb write reloads only the panel');
-    room.receiver.refresh(['runs']);
-    assert.equal(
-        report.paths().filter((path) => path === '/scmdb').length,
-        2,
-        'an APPLY reloads it as well',
+await test('the corrections page reloads its list and its scmdb panel on a peer change', () => {
+    const reads = [];
+    const page = load(
+        'catalogue/p4k-corrections.js',
+        { 'krt-p4k-scmdb': new FakeElement('krt-p4k-scmdb') },
+        (url) => {
+            reads.push(url);
+            return new Promise(() => {});
+        },
+        {
+            '/js/catalogue/catalogue-link-admin.js': `${LINK_ADMIN_AS_IMPORTED}\n${STUBS['/js/kernel/krt-fetch.js']}`,
+        },
+    );
+    const room = page.live.sections.find((s) => s.topicClass === 'CATALOGUE_ADMIN');
+    assert.ok(room, 'the page joins the admin catalogue room');
+    assert.equal(room.topic, 'catalogue-admin');
+    assert.deepEqual(Object.keys(room.sections).sort(), ['corrections', 'scmdb']);
+    const paths = () => reads.map((url) => url.replace('/admin/p4k-corrections', ''));
+
+    room.receiver.refresh(['corrections']);
+    assert.deepEqual(
+        paths(),
+        ['/corrections?lifted=false&page=0'],
+        'a peer correction write reloads only the list',
+    );
+    room.receiver.refresh(['scmdb', 'corrections']);
+    assert.deepEqual(
+        paths().slice(1).sort(),
+        ['/corrections?lifted=false&page=0', '/scmdb'],
+        'an scmdb write or an APPLY reloads the panel and the list',
     );
 });
-
 if (failures > 0) {
     console.error(`${failures} catalogue admin test(s) failed`);
     process.exit(1);

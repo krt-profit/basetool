@@ -370,8 +370,8 @@ public enum LiveSyncTopicClass {
       Set.of(Roles.authority(Roles.ADMIN))),
 
   /**
-   * Catalogue administration room for catalogue data, P4K imports and their scmdb corrections,
-   * blueprint alias reviews and loaner matrix changes; open to the admin and to {@code
+   * Catalogue administration room for catalogue data, P4K imports, their corrections and scmdb
+   * corrections, blueprint alias reviews and loaner matrix changes; open to the admin and to {@code
    * CATALOGUE_CORRECT} (REQ-SEC-095).
    */
   CATALOGUE_ADMIN(
@@ -384,6 +384,7 @@ public enum LiveSyncTopicClass {
           "runs",
           "review",
           "scmdb",
+          "corrections",
           "blueprint-aliases",
           "loaner-revisions",
           "loaner-texts",

@@ -45,20 +45,58 @@ public interface P4kCorrectionRepository extends JpaRepository<P4kCorrection, UU
   List<P4kCorrection> findByLiftedAtIsNullOrderByCreatedAtAscIdAsc();
 
   /**
-   * Pages the live corrections, newest first (REQ-P4K-093).
+   * Pages the live corrections that match every given filter, newest first (REQ-P4K-093).
    *
+   * @param source the source, or {@code null} for both
+   * @param kind the kind, or {@code null} for every kind
+   * @param recordGuid the record GUID, or {@code null} for every record
+   * @param fieldPath the path text, or {@code null} for every path
    * @param pageable the page
    * @return the page
    */
-  Page<P4kCorrection> findByLiftedAtIsNullOrderByCreatedAtDescIdDesc(Pageable pageable);
+  @Query(
+      """
+      SELECT c FROM P4kCorrection c
+      WHERE c.liftedAt IS NULL
+        AND (:source IS NULL OR c.source = :source)
+        AND (:kind IS NULL OR c.kind = :kind)
+        AND (:recordGuid IS NULL OR c.recordGuid = :recordGuid)
+        AND (:fieldPath IS NULL OR c.fieldPath = :fieldPath)
+      ORDER BY c.createdAt DESC, c.id DESC
+      """)
+  Page<P4kCorrection> findLiveMatching(
+      @Param("source") @Nullable P4kCorrectionSource source,
+      @Param("kind") @Nullable P4kKind kind,
+      @Param("recordGuid") @Nullable UUID recordGuid,
+      @Param("fieldPath") @Nullable String fieldPath,
+      Pageable pageable);
 
   /**
-   * Pages the lifted corrections, last lifted first (REQ-P4K-093).
+   * Pages the lifted corrections that match every given filter, last lifted first (REQ-P4K-093).
    *
+   * @param source the source, or {@code null} for both
+   * @param kind the kind, or {@code null} for every kind
+   * @param recordGuid the record GUID, or {@code null} for every record
+   * @param fieldPath the path text, or {@code null} for every path
    * @param pageable the page
    * @return the page
    */
-  Page<P4kCorrection> findByLiftedAtIsNotNullOrderByLiftedAtDescIdDesc(Pageable pageable);
+  @Query(
+      """
+      SELECT c FROM P4kCorrection c
+      WHERE c.liftedAt IS NOT NULL
+        AND (:source IS NULL OR c.source = :source)
+        AND (:kind IS NULL OR c.kind = :kind)
+        AND (:recordGuid IS NULL OR c.recordGuid = :recordGuid)
+        AND (:fieldPath IS NULL OR c.fieldPath = :fieldPath)
+      ORDER BY c.liftedAt DESC, c.id DESC
+      """)
+  Page<P4kCorrection> findLiftedMatching(
+      @Param("source") @Nullable P4kCorrectionSource source,
+      @Param("kind") @Nullable P4kKind kind,
+      @Param("recordGuid") @Nullable UUID recordGuid,
+      @Param("fieldPath") @Nullable String fieldPath,
+      Pageable pageable);
 
   /**
    * Finds the live correction of one address and source.

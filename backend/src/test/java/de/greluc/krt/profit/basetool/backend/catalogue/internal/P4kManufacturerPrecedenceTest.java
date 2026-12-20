@@ -468,6 +468,7 @@ class P4kManufacturerPrecedenceTest {
         run,
         Instant.now(),
         null,
+        null,
         null);
   }
 

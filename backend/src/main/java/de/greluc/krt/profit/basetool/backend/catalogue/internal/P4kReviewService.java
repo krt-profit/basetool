@@ -496,7 +496,8 @@ public class P4kReviewService {
         c.getLastRunId(),
         c.getCreatedAt(),
         c.getResolution(),
-        c.getResolvedAt());
+        c.getResolvedAt(),
+        c.getCorrectionId());
   }
 
   @Nullable

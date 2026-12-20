@@ -1,0 +1,55 @@
+@layer base, components, page, utilities;
+
+@layer page {
+    .p4k-corrections-panel {
+        margin-top: var(--space-6);
+    }
+
+    .p4k-corrections-filters {
+        align-items: end;
+    }
+
+    .p4k-corrections-filters .form-group {
+        flex: 1 1 14rem;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .p4k-corrections-filters select {
+        inline-size: 100%;
+    }
+
+    .p4k-corrections-empty {
+        margin: 0;
+        padding: var(--space-3) var(--space-4);
+    }
+
+    .p4k-scmdb-state .kv-sub {
+        display: block;
+    }
+
+    .p4k-scmdb-state dd .kv-sub {
+        font-size: var(--fs-xs);
+        color: var(--color-gray-2-text);
+    }
+
+    .p4k-inline-form {
+        margin: var(--space-3) var(--space-4);
+    }
+
+    .p4k-inline-form > * {
+        margin-block: 0;
+    }
+
+    .p4k-inline-form > :not(:first-child) {
+        margin-block-start: var(--space-3);
+    }
+
+    .p4k-inline-form .data-value--mono {
+        overflow-wrap: anywhere;
+    }
+
+    .p4k-inline-form :is(input[type='text'], input[type='url'], textarea, select) {
+        width: 100%;
+    }
+}
