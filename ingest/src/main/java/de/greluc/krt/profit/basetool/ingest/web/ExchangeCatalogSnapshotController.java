@@ -20,9 +20,10 @@
 package de.greluc.krt.profit.basetool.ingest.web;
 
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes;
+import de.greluc.krt.profit.basetool.ingest.observability.ExchangeAnswerCode;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
+import de.greluc.krt.profit.basetool.ingest.problem.Problems;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.regex.Pattern;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -31,6 +32,7 @@ import org.springframework.http.ETag;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -56,9 +58,6 @@ public class ExchangeCatalogSnapshotController {
 
   /** The {@code Cache-Control} of a page, which never changes within its version. */
   static final String PAGE_CACHE_CONTROL = "private, max-age=604800, immutable";
-
-  /** A page number: a positive integer of at most 6 digits. */
-  private static final Pattern PAGE = Pattern.compile("^[1-9][0-9]{0,5}$");
 
   /** The schema of every domain's entry point. */
   private static final String ENTRY_SCHEMA = "catalog-entry.schema.json";
@@ -173,7 +172,7 @@ public class ExchangeCatalogSnapshotController {
     ResponseEntity<?> answer =
         responses.read(BACKEND_DOMAINS + domain.getSlug(), ENTRY_SCHEMA, request, acceptLanguage);
     if (!(answer.getBody() instanceof JsonNode body)) {
-      return answer;
+      return noted(answer, request);
     }
     ETag etag = new ETag(String.valueOf(body.get(VERSION_FIELD).longValue()), false);
     if (holds(ifNoneMatch, etag)) {
@@ -206,7 +205,7 @@ public class ExchangeCatalogSnapshotController {
       @NotNull HttpServletRequest request,
       @Nullable String acceptLanguage) {
     if (!ExchangeRoutes.CATALOG_VERSION.matcher(version).matches()
-        || !PAGE.matcher(page).matches()) {
+        || !ExchangeRoutes.CATALOG_PAGE_NUMBER.matcher(page).matches()) {
       return responses.problem(
           HttpStatus.NOT_FOUND.value(), ExchangeRefusals.NOT_FOUND, NOT_FOUND_DETAIL);
     }
@@ -217,12 +216,29 @@ public class ExchangeCatalogSnapshotController {
             request,
             acceptLanguage);
     if (!(answer.getBody() instanceof JsonNode body)) {
-      return answer;
+      return noted(answer, request);
     }
     return ResponseEntity.ok()
         .header(HttpHeaders.CACHE_CONTROL, PAGE_CACHE_CONTROL)
         .contentType(MediaType.APPLICATION_JSON)
         .body(body);
+  }
+
+  /**
+   * Notes the problem code of a relayed refusal on the request, for the catalogue access metrics.
+   *
+   * @param answer the relayed answer that carries no document
+   * @param request the admitted request
+   * @return the answer unchanged
+   */
+  private static @NotNull ResponseEntity<?> noted(
+      @NotNull ResponseEntity<?> answer, @NotNull HttpServletRequest request) {
+    if (answer.getBody() instanceof ProblemDetail problem
+        && problem.getProperties() != null
+        && problem.getProperties().get(Problems.CODE_MEMBER) instanceof String code) {
+      ExchangeAnswerCode.note(request, code);
+    }
+    return answer;
   }
 
   /**

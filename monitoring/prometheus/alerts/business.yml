@@ -356,6 +356,15 @@ groups:
           summary: "A registered exchange client is refused unusually often"
           description: "The ingest gateway refused more than 30 requests of one registered client (client_id) in 15 minutes for a reason other than its own limits - typically a release below the minimum version, a capability the registry does not grant, revoked keys or broken DPoP proofs after a client update (REQ-XCH-028). Check the per-client panel and the refusal reasons on the operations dashboard, then contact the client's author or suspend it under Administration - Verbundene Anwendungen."
 
+      - alert: ExchangeCatalogLimitSustained
+        expr: sum by (client_id) (increase(basetool_ingest_exchange_catalog_requests_total{outcome=~"rate_limited|quota_exceeded"}[1h])) > 10
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Exchange client {{ $labels.client_id }} keeps hitting the catalogue limits"
+          description: "For two hours the ingest gateway has refused more than 10 catalogue reads an hour of client {{ $labels.client_id }} with 429 RATE_LIMITED or QUOTA_EXCEEDED (60 reads a minute per member, 600 per client, 10 transfers per member and domain a UTC day, REQ-CATX-014). A sync that ignores Retry-After, refetches whole snapshots instead of sending If-None-Match, or a scraper behind one client looks like this; a single burst stays silent. Check the Catalogue requests row of the Exchange dashboard and the pseudonymous catalog read log lines of the client, contact its author, and cut it off as the runbook lists if it does not stop."
+
       - alert: ExchangeRegistryUnreadableAtGateway
         expr: sum(increase(basetool_ingest_exchange_refused_total{reason="registry_unavailable"}[5m])) > 0
         for: 5m

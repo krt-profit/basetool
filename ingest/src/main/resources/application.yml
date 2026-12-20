@@ -79,6 +79,9 @@ app:
     refill-period: PT1M
     ip-capacity: ${APP_RATE_LIMIT_IP_CAPACITY:120}
     ip-refill-tokens: ${APP_RATE_LIMIT_IP_REFILL_TOKENS:120}
+  exchange:
+    catalog-access:
+      pseudonym-key: ${APP_EXCHANGE_CATALOG_PSEUDONYM_KEY:}
   security:
     jwt:
       expected-audiences: ${APP_SECURITY_JWT_EXPECTED_AUDIENCES:}

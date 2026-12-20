@@ -146,7 +146,7 @@ public class ExchangeRelay {
   static final String CATALOG_VERSION_EXPIRED = "CATALOG_VERSION_EXPIRED";
 
   /** The backend's refusal of a catalogue domain whose first snapshot is not built yet. */
-  static final String CATALOG_NOT_READY = "CATALOG_NOT_READY";
+  public static final String CATALOG_NOT_READY = "CATALOG_NOT_READY";
 
   /** The seconds a client waits after {@link #CATALOG_NOT_READY}, one snapshot build cycle. */
   static final String CATALOG_NOT_READY_RETRY_AFTER_SECONDS = "900";
