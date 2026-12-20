@@ -28,6 +28,8 @@ GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=BLUEPRINT_CATEGORY}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=BLUEPRINT_POOL}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=BLUEPRINT}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=COMMODITY}|null
+GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=CONTRACT_SCENARIO}|null
+GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=CONTRACT}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=FACTION_REPUTATION}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=GAME_FACTION}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=ITEM}|null
@@ -72,6 +74,18 @@ GAUGE|basetool.p4k.import.last.run.rows|{kind=COMMODITY, outcome=matched}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=COMMODITY, outcome=reappeared}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=COMMODITY, outcome=unmatched}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=COMMODITY, outcome=vanished}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT, outcome=added}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT, outcome=changed}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT, outcome=matched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT, outcome=reappeared}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT, outcome=unmatched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT, outcome=vanished}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT_SCENARIO, outcome=added}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT_SCENARIO, outcome=changed}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT_SCENARIO, outcome=matched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT_SCENARIO, outcome=reappeared}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT_SCENARIO, outcome=unmatched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=CONTRACT_SCENARIO, outcome=vanished}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=FACTION_REPUTATION, outcome=added}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=FACTION_REPUTATION, outcome=changed}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=FACTION_REPUTATION, outcome=matched}|null
@@ -157,6 +171,8 @@ GAUGE|basetool.p4k.review.cases.open|{kind=BLUEPRINT_CATEGORY}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=BLUEPRINT_POOL}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=BLUEPRINT}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=COMMODITY}|null
+GAUGE|basetool.p4k.review.cases.open|{kind=CONTRACT_SCENARIO}|null
+GAUGE|basetool.p4k.review.cases.open|{kind=CONTRACT}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=FACTION_REPUTATION}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=GAME_FACTION}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=ITEM}|null

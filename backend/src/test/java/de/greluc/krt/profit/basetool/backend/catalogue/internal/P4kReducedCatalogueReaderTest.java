@@ -33,6 +33,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueFormat;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContentTooLargeException;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractScenarioDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFactionReputationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFriendlyFireOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFactionDto;
@@ -96,6 +98,18 @@ class P4kReducedCatalogueReaderTest {
 
   /** The text a padded field holds until {@link #padded} replaces it. */
   private static final String PADDING_MARK = "padding-mark";
+
+  /** The GUID of the Foxwell patrol contract, which has one sub contract. */
+  private static final String FOXWELL_CONTRACT = "501df9ce-0359-4492-80aa-cf5a746bbf9b";
+
+  /** The sub-contract GUID of the Foxwell patrol's sub contract. */
+  private static final String FOXWELL_SUB_CONTRACT = "8f5ed9e1-04e9-4f26-b127-90d909bee025";
+
+  /** The GUID of a contract with blueprint rewards, two reputation gains and a requirement. */
+  private static final String BATTAGLIA = "b74ed677-1f03-4e8e-abed-8896d3bc0e2d";
+
+  /** A field of a contract row that no part keeps. */
+  private static final String SKIPPED_CONTRACT_FIELD = "cooldownLayers";
 
   /** The zeros of a padding array: 16 MiB of JSON, an array of eight million nodes as a tree. */
   private static final int PADDING_ELEMENTS = 8 * 1024 * 1024;
@@ -490,14 +504,139 @@ class P4kReducedCatalogueReaderTest {
   }
 
   @Test
-  void aRestrictedContractSelection_leavesOnlyTheEarnedScopesPartial() {
+  void theContracts_areReadByTheirOwnGuid_aSubContractByItsSubContractGuid() {
+    List<P4kContractDto> contracts = read(P4kTestCatalogues.reducedTree()).contracts().contracts();
+
+    assertThat(contracts).hasSize(8);
+    assertThat(contracts)
+        .filteredOn(contract -> FOXWELL_CONTRACT.equals(contract.contractGuid()))
+        .extracting(P4kContractDto::guid, P4kContractDto::subContractGuid)
+        .containsExactly(
+            tuple(FOXWELL_CONTRACT, null), tuple(FOXWELL_SUB_CONTRACT, FOXWELL_SUB_CONTRACT));
+    P4kContractDto sub = contract(contracts, FOXWELL_SUB_CONTRACT);
+    assertThat(sub.className()).isEqualTo("FoxwellEnforcement_Patrol_Stanton_Easy");
+    assertThat(sub.identityOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(sub.locationPrerequisites())
+        .containsExactly(
+            new P4kContractDto.LocationPrerequisite(
+                "InvisibleTimer_MissionLocation_BP", null, "handler", "LocalSystem"));
+  }
+
+  @Test
+  void aContract_isReadWithItsTextsRewardsAndRequirements_inEnglish() {
+    P4kContractDto battaglia =
+        contract(read(P4kTestCatalogues.reducedTree()).contracts().contracts(), BATTAGLIA);
+
+    assertThat(P4kLocalisedText.enOf(battaglia.title())).isEqualTo("Blackbox Retrieval");
+    assertThat(P4kLocalisedText.enOf(battaglia.missionType())).isEqualTo("Battaglia");
+    assertThat(P4kLocalisedText.enOf(battaglia.contractor())).isEqualTo("Recco Battaglia");
+    assertThat(P4kLocalisedText.enOf(battaglia.description()))
+        .startsWith("*********** People's Alliance ***********");
+    assertThat(battaglia.handler().value()).isEqualTo("Battaglia_RecoverItem_Rank2");
+    assertThat(battaglia.handler().origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(battaglia.release().notForRelease().value()).isFalse();
+    assertThat(battaglia.blueprintRewards())
+        .containsExactly(
+            new P4kContractDto.BlueprintReward(
+                "a866fb96-3a32-4028-b8bf-aa1e4ca3cb09", "result", 1.0, P4kValueOrigin.ENCRYPTED));
+    assertThat(battaglia.reputationGains())
+        .extracting(P4kContractDto.ReputationGain::amount, P4kContractDto.ReputationGain::origin)
+        .containsExactly(
+            tuple(200L, P4kValueOrigin.UNENCRYPTED), tuple(40L, P4kValueOrigin.UNENCRYPTED));
+    assertThat(battaglia.standingRequirements())
+        .containsExactly(
+            new P4kContractDto.StandingRequirement(
+                "contract",
+                false,
+                false,
+                "f4cc3bfe-ee9d-41d1-818b-fdb55c979d09",
+                "3d5342a7-c3da-4ca0-872b-4b184efe5a07",
+                "ed57ef3d-fc4c-4615-ad2f-1a5c8a5b3ead",
+                "cf6b1540-1d1a-4634-a25e-fe7ca7be8784",
+                P4kValueOrigin.UNENCRYPTED));
+    assertThat(battaglia.pickupPlaces()).hasSize(5);
+    assertThat(battaglia.pickupPlaces().getFirst().starmapObjectGuid())
+        .isEqualTo("17092f34-d9c8-4d50-89f6-a92940b9cd52");
+    assertThat(P4kLocalisedText.enOf(battaglia.pickupPlaces().getFirst().name()))
+        .isEqualTo("Nyx System");
+    assertThat(battaglia.rules().canBeShared().value().value()).isFalse();
+    assertThat(battaglia.rules().canBeShared().layer().value()).isEqualTo("contract");
+    assertThat(battaglia.timeToComplete().value()).isEqualTo(12.0);
+  }
+
+  @Test
+  void aPlainValueWithoutAMarker_keepsTheEncryptedOrigin() {
+    P4kContractDto battaglia =
+        contract(read(P4kTestCatalogues.reducedTree()).contracts().contracts(), BATTAGLIA);
+
+    assertThat(battaglia.generatorGuid().value()).isEqualTo("0a42dd4d-6ad2-4970-bd3f-ac2e500e3abc");
+    assertThat(battaglia.generatorGuid().origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(battaglia.factions().factionGuid().origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(battaglia.templateGuid().origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void anUnreleasedContract_isReadWithItsFlags_andAnUnreadableTitleStaysAbsent() {
+    List<P4kContractDto> contracts = read(P4kTestCatalogues.reducedTree()).contracts().contracts();
+
+    P4kContractDto cfp = contract(contracts, "b993b59a-fc1e-406e-8bda-d1166afb8805");
+    assertThat(cfp.release().notForRelease().value()).isTrue();
+    assertThat(P4kLocalisedText.enOf(cfp.title())).isNull();
+    assertThat(cfp.offer().places())
+        .extracting(P4kContractDto.Place::objectType, place -> P4kLocalisedText.enOf(place.name()))
+        .containsExactly(tuple("Star", "Pyro"));
+    P4kContractDto racing = contract(contracts, "4b81da93-cc6b-04f2-4557-d5417582ad90");
+    assertThat(racing.release().handlerNotForRelease().value()).isTrue();
+    assertThat(racing.buyInAmount().value()).isEqualTo(400L);
+    assertThat(racing.fixedRewards())
+        .containsExactly(
+            new P4kContractDto.FixedReward("UEC", 0L, 4500L, true, P4kValueOrigin.UNENCRYPTED));
+  }
+
+  @Test
+  void theContractScenarios_areReadWithTheirFactionTiers() {
+    List<P4kContractScenarioDto> scenarios =
+        read(P4kTestCatalogues.reducedTree()).contracts().scenarios();
+
+    assertThat(scenarios)
+        .extracting(P4kContractScenarioDto::className)
+        .containsExactly("RoX_ScenarioProgress", "ORS_ScenarioProgress");
+    P4kContractScenarioDto.FactionTiers rox =
+        Objects.requireNonNull(scenarios.getFirst().factionTiers()).getFirst();
+    assertThat(rox.factionReputationGuid()).isEqualTo("016c2950-0292-468c-a408-a5283b52f158");
+    P4kContractScenarioDto.Progression progression = rox.progressions().getFirst();
+    assertThat(progression.completionType()).isEqualTo("CompletionType_GlobalProgression");
+    assertThat(progression.tiers())
+        .extracting(P4kContractScenarioDto.Tier::minPoints)
+        .containsExactly(18000L, 30000L, 60000L, 72000L, 102000L, 120000L);
+    assertThat(progression.tiers().getLast().blueprintPoolGuids())
+        .containsExactly(
+            "f638ceff-38a2-442f-9233-389619957104",
+            "4d724371-4658-4a22-828a-0b077b163e1a",
+            "1bcdf005-1192-4b2f-b8c1-86e48e084f97");
+    assertThat(progression.tiers().getLast().origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    P4kContractScenarioDto.Tier pistol =
+        Objects.requireNonNull(scenarios.getLast().factionTiers())
+            .getFirst()
+            .progressions()
+            .getFirst()
+            .tiers()
+            .getFirst();
+    assertThat(pistol.badgeToAward()).isEqualTo("ORS_Pistol");
+    assertThat(pistol.blueprintPoolGuids()).isEmpty();
+  }
+
+  @Test
+  void aRestrictedContractSelection_leavesOnlyTheEarnedScopesAndTheContractsPartial() {
     ObjectNode root =
         P4kTestCatalogues.withSelection(P4kTestCatalogues.reducedTree(), CONTRACTS, "explicit");
 
     P4kCatalogueHead head = read(root).head();
 
     assertThat(head.isComplete(P4kCatalogue.EARNED_SCOPES)).isFalse();
+    assertThat(head.isComplete(P4kKind.CONTRACT)).isFalse();
     assertThat(P4kKind.values())
+        .filteredOn(kind -> kind != P4kKind.CONTRACT)
         .allSatisfy(kind -> assertThat(head.isComplete(kind)).as(kind.name()).isTrue());
   }
 
@@ -505,7 +644,7 @@ class P4kReducedCatalogueReaderTest {
   void aKeptContractField_countsAgainstTheHeldBudget_aSkippedOneDoesNot() {
     long limit = P4kTestCatalogues.bytes(P4kTestCatalogues.reducedTree()).length;
     ObjectNode skipped = P4kTestCatalogues.reducedTree();
-    ((ObjectNode) rows(skipped, CONTRACTS).get(0)).put("debugName", PADDING_MARK);
+    ((ObjectNode) rows(skipped, CONTRACTS).get(0)).put(SKIPPED_CONTRACT_FIELD, PADDING_MARK);
     ObjectNode kept = P4kTestCatalogues.reducedTree();
     ((ObjectNode) contractGain(kept)).put("padding", PADDING_MARK);
 
@@ -524,7 +663,7 @@ class P4kReducedCatalogueReaderTest {
   void theDrain_countsAKeptContractField_andNotASkippedOne() throws IOException {
     long limit = P4kTestCatalogues.bytes(P4kTestCatalogues.reducedTree()).length;
     ObjectNode skipped = P4kTestCatalogues.reducedTree();
-    ((ObjectNode) rows(skipped, CONTRACTS).get(0)).put("debugName", PADDING_MARK);
+    ((ObjectNode) rows(skipped, CONTRACTS).get(0)).put(SKIPPED_CONTRACT_FIELD, PADDING_MARK);
     ObjectNode kept = P4kTestCatalogues.reducedTree();
     ((ObjectNode) contractGain(kept)).put("padding", PADDING_MARK);
     P4kStreamedRowLimit loadoutRows = new P4kStreamedRowLimit(Long.MAX_VALUE);
@@ -545,7 +684,7 @@ class P4kReducedCatalogueReaderTest {
     assumeTrue(
         threads.isThreadAllocatedMemorySupported() && threads.isThreadAllocatedMemoryEnabled());
     ObjectNode root = P4kTestCatalogues.reducedTree();
-    ((ObjectNode) rows(root, CONTRACTS).get(0)).put("debugName", PADDING_MARK);
+    ((ObjectNode) rows(root, CONTRACTS).get(0)).put(SKIPPED_CONTRACT_FIELD, PADDING_MARK);
     byte[] padded = padded(P4kTestCatalogues.bytes(root));
     drain(P4kTestCatalogues.bytes(P4kTestCatalogues.reducedTree()));
 
@@ -573,6 +712,22 @@ class P4kReducedCatalogueReaderTest {
     long allocated = threads.getCurrentThreadAllocatedBytes() - before;
 
     assertThat(allocated).isLessThan(PADDING_ELEMENTS / 2L);
+  }
+
+  /**
+   * Finds a contract by its own GUID.
+   *
+   * @param contracts the contracts read
+   * @param guid the contract's own GUID
+   * @return the contract
+   */
+  @NotNull
+  private static P4kContractDto contract(
+      @NotNull List<P4kContractDto> contracts, @NotNull String guid) {
+    return contracts.stream()
+        .filter(contract -> guid.equals(contract.guid()))
+        .findFirst()
+        .orElseThrow();
   }
 
   /**

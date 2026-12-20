@@ -56,6 +56,15 @@ faction_reputation_earned_scope catalogue
 faction_reputation_enemy catalogue
 faction_reputation_perk_list catalogue
 frequency_type catalogue
+game_contract catalogue
+game_contract_blueprint_reward catalogue
+game_contract_fixed_reward catalogue
+game_contract_offer_place catalogue
+game_contract_pickup_place catalogue
+game_contract_reputation_gain catalogue
+game_contract_scenario catalogue
+game_contract_scenario_tier catalogue
+game_contract_standing_requirement catalogue
 game_faction catalogue
 game_faction_ally catalogue
 game_faction_enemy catalogue

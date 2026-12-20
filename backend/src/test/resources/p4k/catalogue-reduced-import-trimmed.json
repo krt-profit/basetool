@@ -5469,6 +5469,1056 @@
       },
       "containsEncryptedSource": false
      }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:13:@foxwell_from",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@foxwell_from",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Foxwell Enforcement",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Foxwell Enforcement",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:16:@openbounty_desc",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@openbounty_desc",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "~mission(Contractor|OpenBountyDescription)",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "~mission(Contractor|OpenBountyDescription)",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:17:@mobiglas_ui_Race",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@mobiglas_ui_Race",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Rennen",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Rennen",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Racing",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Racing",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:17:@openbounty_title",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@openbounty_title",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "~mission(Contractor|OpenBountyTitle)",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "~mission(Contractor|OpenBountyTitle)",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:19:@Foxwell_RepUI_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Foxwell_RepUI_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Foxwell Enforcement",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Foxwell Enforcement",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:21:@mobiglas_ui_Priority",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@mobiglas_ui_Priority",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Priorität",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Priorität",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Priority",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Priority",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:22:@mobiglas_ui_Mercenary",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@mobiglas_ui_Mercenary",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Söldner",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Söldner",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Mercenary",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Mercenary",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:24:@mg_battaglia_contractor",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@mg_battaglia_contractor",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Recco Battaglia",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Recco Battaglia",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:25:@cfp_KillShip_FF_Desc_001",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@cfp_KillShip_FF_Desc_001",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:26:@cfp_KillShip_FF_Title_001",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@cfp_KillShip_FF_Title_001",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:27:@CitizensForPyro_RepUI_Name",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@CitizensForPyro_RepUI_Name",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Citizens For Prosperity",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Citizens For Prosperity",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:28:@RacingRep_Guild_DisplayName",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@RacingRep_Guild_DisplayName",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Wildstar Racing",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Wildstar Racing",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Wildstar Racing",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Wildstar Racing",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:29:@MissionGivers_ReccoBattaglia",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@MissionGivers_ReccoBattaglia",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Recco Battaglia",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Recco Battaglia",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:29:@UWC_Refueling_intro_desc_001",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@UWC_Refueling_intro_desc_001",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Hey!\\n\\nDD from the United Wayfarers Club here.\\n\\nThe UWC offers repair, rearming and refueling services across the UEE. It just so happens that we're on the look-out for new affiliates whose ships are fitted for refueling. If you've got the fuel pods and like it when people are pleased to see you, the UWC might be the club for you.\\n\\nAnd if you think it might be, I've got a live beacon you might like.\\n\\nIf you do happen to like it, a word to the wise: <EM4>make sure your fuel pods are full before you head out</EM4>.\\n\\nA Club member has run out of ~mission(FuelType) at <EM4>~mission(Location|Address)</EM4>. I'm not sure on the details, like how they ended up out there with no Go Juice, but the UWC doesn't like to leave folk hanging.\\n\\nThe client vessel will pay you at the rate of ~mission(RefuelRequest). As a United Wayfarers Club contractor, you will also qualify for the UWC service fee listed above upon completion.\\n\\nIt's a straightforward run. Perfect if you want to get a feel for this kind of job. Get out there, fill up the tanks of their <EM4>~mission(Ship)</EM4> and get them on their way. Do enough runs like this, and the process becomes muscle memory. Until then, there's a <EM4>journal entry</EM4> on your mobiGlas called \"Refueling Protocols\" that covers the basics.\\n\\nThere have been no reports of outlaw activity in that sector, but stay alert. I always recommend you aim for a fast turnaround. The sooner you're done, the sooner I can fix you up with another contract. UWC's always looking for new affiliates. \\n\\nLooking forward to working with you.\\n\\nDina Deloit\\nDispatch Hub\\nUnited Wayfarers Club\\n\"We’ve got your back\"",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Hey!\n\nDD from the United Wayfarers Club here.\n\nThe UWC offers repair, rearming and refueling services across the UEE. It just so happens that we're on the look-out for new affiliates whose ships are fitted for refueling. If you've got the fuel pods and like it when people are pleased to see you, the UWC might be the club for you.\n\nAnd if you think it might be, I've got a live beacon you might like.\n\nIf you do happen to like it, a word to the wise: <EM4>make sure your fuel pods are full before you head out</EM4>.\n\nA Club member has run out of ~mission(FuelType) at <EM4>~mission(Location|Address)</EM4>. I'm not sure on the details, like how they ended up out there with no Go Juice, but the UWC doesn't like to leave folk hanging.\n\nThe client vessel will pay you at the rate of ~mission(RefuelRequest). As a United Wayfarers Club contractor, you will also qualify for the UWC service fee listed above upon completion.\n\nIt's a straightforward run. Perfect if you want to get a feel for this kind of job. Get out there, fill up the tanks of their <EM4>~mission(Ship)</EM4> and get them on their way. Do enough runs like this, and the process becomes muscle memory. Until then, there's a <EM4>journal entry</EM4> on your mobiGlas called \"Refueling Protocols\" that covers the basics.\n\nThere have been no reports of outlaw activity in that sector, but stay alert. I always recommend you aim for a fast turnaround. The sooner you're done, the sooner I can fix you up with another contract. UWC's always looking for new affiliates. \n\nLooking forward to working with you.\n\nDina Deloit\nDispatch Hub\nUnited Wayfarers Club\n\"We’ve got your back\"",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:30:@WSTR_TimeTrial_repeat_desc_01",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@WSTR_TimeTrial_repeat_desc_01",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Ready to set a new personal best with Wildstar Racing Amateur League?\\n\\n~mission(RaceDetails)\\n\\nDISCLAIMER\\nWildstar Racing requires the contracted racer to be the vehicle pilot, no substitutes or stand-ins are allowed. Please be mindful that Wildstar Racing utilizes publicly accessible tracks and that other individuals may be present. Wildstar Racing is not responsible for any damage your ship may suffer while racing.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Ready to set a new personal best with Wildstar Racing Amateur League?\n\n~mission(RaceDetails)\n\nDISCLAIMER\nWildstar Racing requires the contracted racer to be the vehicle pilot, no substitutes or stand-ins are allowed. Please be mindful that Wildstar Racing utilizes publicly accessible tracks and that other individuals may be present. Wildstar Racing is not responsible for any damage your ship may suffer while racing.",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:31:@WSTR_TimeTrial_repeat_title_01",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@WSTR_TimeTrial_repeat_title_01",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "~mission(RaceType) Time Trial: ~mission(location)",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "~mission(RaceType) Time Trial: ~mission(location)",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:34:@Foxwell_SecurityPatrol_E_Desc_001",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Foxwell_SecurityPatrol_E_Desc_001",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Need someone to knock out a security patrol. You’ll need to go to the <EM4>location marker</EM4> on your HUD and then scan several designated waypoints ensuring that they’re safe and secure. \\n\\nSatellites in that region have been acting up recently. Not exactly sure what’s going on out there, but best be prepared in case there’s any trouble.\\n\\nComplete this contract and the main contractor will get a bonus payment of <EM4>~mission(ScripAmount) MG Scrip.</EM4>\\n\\nGood luck,\\n\\nEugene Walton\\nDispatcher, Foxwell Enforcement\\n'Security, Your Way'\\n\\nFoxwell Enforcement is a bonded security specialist licensed to operate throughout the UEE. We are always looking for new operators to join our family. If you or anyone you know is interested, please reach out to one of our contract representatives.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Need someone to knock out a security patrol. You’ll need to go to the <EM4>location marker</EM4> on your HUD and then scan several designated waypoints ensuring that they’re safe and secure. \n\nSatellites in that region have been acting up recently. Not exactly sure what’s going on out there, but best be prepared in case there’s any trouble.\n\nComplete this contract and the main contractor will get a bonus payment of <EM4>~mission(ScripAmount) MG Scrip.</EM4>\n\nGood luck,\n\nEugene Walton\nDispatcher, Foxwell Enforcement\n'Security, Your Way'\n\nFoxwell Enforcement is a bonded security specialist licensed to operate throughout the UEE. We are always looking for new operators to join our family. If you or anyone you know is interested, please reach out to one of our contract representatives.",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:34:@mobiGlas_ui_MissionType_Battaglia",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@mobiGlas_ui_MissionType_Battaglia",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Battaglia",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Battaglia",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:35:@Foxwell_SecurityPatrol_E_Title_001",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Foxwell_SecurityPatrol_E_Title_001",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Yellow Level Contract: Security Sweep",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Yellow Level Contract: Security Sweep",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:37:@Battaglia_RPT_RecoverItem_VE_01_desc",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Battaglia_RPT_RecoverItem_VE_01_desc",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "*********** People's Alliance ***********\\n******/ 'Stronger When United' /******\\n\\nRE: Blackbox Retrieval\\n\\nWORK BRIEF: \\nReceived a tip about <EM4>a ship that had been attacked at ~mission(Location)</EM4>.  Apparently it's been there for a little while, but the Governing Committee would like to know how it got there. \\n\\nWe're looking for someone to go out, <EM4>retrieve the blackbox and bring it to ~mission(Destination)</EM4> so we can figure out what happened. \\n\\nJust a reminder, the blackbox isn't small, so <EM4>you'll need a ship with some storage</EM4>.\\n\\nPAYMENT:\\nStandard listed rate upon delivery\\n\\nAUTHORIZATION:\\nBattaglia, Recco",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "*********** People's Alliance ***********\n******/ 'Stronger When United' /******\n\nRE: Blackbox Retrieval\n\nWORK BRIEF: \nReceived a tip about <EM4>a ship that had been attacked at ~mission(Location)</EM4>.  Apparently it's been there for a little while, but the Governing Committee would like to know how it got there. \n\nWe're looking for someone to go out, <EM4>retrieve the blackbox and bring it to ~mission(Destination)</EM4> so we can figure out what happened. \n\nJust a reminder, the blackbox isn't small, so <EM4>you'll need a ship with some storage</EM4>.\n\nPAYMENT:\nStandard listed rate upon delivery\n\nAUTHORIZATION:\nBattaglia, Recco",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:38:@Battaglia_RPT_RecoverItem_VE_01_title",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@Battaglia_RPT_RecoverItem_VE_01_title",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Blackbox Retrieval",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Blackbox Retrieval",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:53:@bhg_EliminateBoss_FPS_Rockcracker_Warehouse_desc_001",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@bhg_EliminateBoss_FPS_Rockcracker_Warehouse_desc_001",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "--------------------------------------------------------\\n----------------- BOUNTY CONTRACT -----------------\\n--------------------------------------------------------\\n\\nBOUNTY HUNTERS GUILD\\nPROCESSING & DISTRIBUTION\\n\\nThe Bounty Hunters Guild has authorized an official bounty.\\n\\nNAME: ~mission(TargetName) \\nSYSTEM: Nyx\\nRISK ASSESSMENT: High\\nLAST KNOWN LOCATION:  ~mission(Location|Address)\\nKNOWN AFFILIATIONS: Claw Salamanders\\nNOTES: Because these abandoned QV Breaker Stations are not fully functional, there is a good chance that you will have to perform some repairs before your able to access the target's location. You may also have to deal with other hazards like dangerous fauna.\\n\\nAdditionally, the intel gathered on ~mission(TargetName) has them as a high ranking member of the Claw Salamanders, one who will not appear unless suitably drawn out of hiding. Engage with enough of their lower ranked associates and they will be forced to come deal with you themselves.\\n\\n\\nBOUNTY HUNTERS GUILD\\nIn Pursuit of Justice\\n\\nThe Bounty Hunters Guild is a security service sanctioned by the Mercenary Guild and authorized to operate in both the UEE and beyond in accordance with Xenotrade Authority Acts.",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "--------------------------------------------------------\n----------------- BOUNTY CONTRACT -----------------\n--------------------------------------------------------\n\nBOUNTY HUNTERS GUILD\nPROCESSING & DISTRIBUTION\n\nThe Bounty Hunters Guild has authorized an official bounty.\n\nNAME: ~mission(TargetName) \nSYSTEM: Nyx\nRISK ASSESSMENT: High\nLAST KNOWN LOCATION:  ~mission(Location|Address)\nKNOWN AFFILIATIONS: Claw Salamanders\nNOTES: Because these abandoned QV Breaker Stations are not fully functional, there is a good chance that you will have to perform some repairs before your able to access the target's location. You may also have to deal with other hazards like dangerous fauna.\n\nAdditionally, the intel gathered on ~mission(TargetName) has them as a high ranking member of the Claw Salamanders, one who will not appear unless suitably drawn out of hiding. Engage with enough of their lower ranked associates and they will be forced to come deal with you themselves.\n\n\nBOUNTY HUNTERS GUILD\nIn Pursuit of Justice\n\nThe Bounty Hunters Guild is a security service sanctioned by the Mercenary Guild and authorized to operate in both the UEE and beyond in accordance with Xenotrade Authority Acts.",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:9:@PyroStar",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@PyroStar",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "present",
+         "value": "Pyro",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Pyro",
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Pyro",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Pyro",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:9:@cdf_from",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@cdf_from",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Civilian Defense Force",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Civilian Defense Force",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    {
+     "id": {
+      "state": "present",
+      "value": "text:9:@cfp_from",
+      "containsEncryptedSource": false
+     },
+     "key": {
+      "state": "present",
+      "value": "@cfp_from",
+      "containsEncryptedSource": false
+     },
+     "translations": {
+      "state": "present",
+      "value": {
+       "de": {
+        "sourceText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       },
+       "en": {
+        "sourceText": {
+         "state": "present",
+         "value": "Citizens for Prosperity",
+         "containsEncryptedSource": false
+        },
+        "displayText": {
+         "state": "present",
+         "value": "Citizens for Prosperity",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "containsEncryptedSource": false
+     }
     }
    ],
    "publicNames": [
@@ -7798,7 +8848,7 @@
    },
    {
     "path": "contractScenarios",
-    "rows": 0,
+    "rows": 2,
     "selection": "all"
    },
    {
@@ -7983,7 +9033,7 @@
    },
    {
     "path": "projections.contracts",
-    "rows": 2,
+    "rows": 8,
     "selection": "all"
    },
    {
@@ -7993,7 +9043,7 @@
    },
    {
     "path": "projections.missionTitles",
-    "rows": 0,
+    "rows": 8,
     "selection": "all"
    },
    {
@@ -8032,7 +9082,1341 @@
     "selection": "all"
    }
   ],
-  "contractScenarios": [],
+  "contractScenarios": [
+   {
+    "guid": {
+     "state": "present",
+     "value": "197edd18-dfd6-4ad4-b061-88cf56632e3c",
+     "containsEncryptedSource": false
+    },
+    "recordIndex": {
+     "state": "present",
+     "value": 66054,
+     "containsEncryptedSource": false
+    },
+    "className": {
+     "state": "present",
+     "value": "RoX_ScenarioProgress",
+     "containsEncryptedSource": false
+    },
+    "recordPath": {
+     "state": "present",
+     "value": "libs/foundry/records/contracts/contractscenarios/rox_scenarioprogress",
+     "containsEncryptedSource": false
+    },
+    "factionRewardTiers": {
+     "state": "present",
+     "value": [
+      {
+       "state": "present",
+       "value": {
+        "faction": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "21c61135-e8ee-459c-8f61-4550b8c02c58",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 88980,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/factions/faction_reputation_lawful_foxwellenforcement",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "Faction",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "factionName": {
+         "state": "present",
+         "value": "faction_reputation_lawful_foxwellenforcement",
+         "containsEncryptedSource": false
+        },
+        "factionReputation": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "016c2950-0292-468c-a408-a5283b52f158",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 94436,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/factions/factionreputation/factionreputation_lawful_foxwellenforcement",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "FactionReputation",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "pointsAsPercent": {
+         "state": "present",
+         "value": false,
+         "containsEncryptedSource": false
+        },
+        "progressions": {
+         "state": "present",
+         "value": [
+          {
+           "state": "present",
+           "value": {
+            "minMultiplierThreshold": {
+             "state": "present",
+             "value": {
+              "type": "f32",
+              "finite": 1.0
+             },
+             "containsEncryptedSource": false
+            },
+            "completionType": {
+             "state": "present",
+             "value": "CompletionType_GlobalProgression",
+             "containsEncryptedSource": false
+            },
+            "periodMissionScenario": {
+             "state": "null",
+             "value": null,
+             "containsEncryptedSource": false
+            },
+            "tiers": {
+             "state": "present",
+             "value": [
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 18000
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "None",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "ee32c370-c77f-4b22-a28e-0b52a3764d85",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 8072,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_15_01",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "5f4206eb-5dbd-462e-addc-35ed2e9ab53b",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 9495,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_15_02",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "74d9273e-e262-4669-b462-e7ef82027f34",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 24974,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_15_03",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "7e73f59e-43ae-4943-a03d-208569ccb462",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 14892,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_15_04",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "eb0a196c-b252-4fac-931f-cdc43258fb69",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 40218,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_15_05",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "343ae5e1-2072-4f43-bb5a-0c73de2d21be",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 15678,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_15_06",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  }
+                 ],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              },
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 30000
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "None",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "4da274e1-b462-4b5b-98ae-34a5d65a7a9b",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 21048,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_25_01",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "e052cb6e-dfb2-489f-b4c7-2ee41195e101",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 36847,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_25_02",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "a05e07ed-92bb-4ae4-8fe7-8e4234228f8b",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 69983,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_25_03",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "96ddab13-025f-40e2-8757-f91c761fc38a",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 69165,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_25_04",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "668ab288-0f84-4253-9e21-16f9bbcb921b",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 20254,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_25_05",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "89098afb-1035-43e9-8d65-857a5070efd2",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 70708,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_25_06",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  }
+                 ],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              },
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 60000
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "None",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "bb1ddea2-d086-4821-9662-caad87c48cff",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 7908,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_50_01",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "1c47b046-c2c5-4356-a2c5-2f8c6aa42d7a",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 20550,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_50_02",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "baec53f2-2ab1-4507-9882-7bb03966273e",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 3000,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_50_03",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "8a02761e-cd85-4f94-a371-26458465594e",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 34207,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_50_04",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "43bacc63-c4e7-4428-b4b4-db41e555787a",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 8759,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_50_05",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "726db62d-ee52-467d-9e12-0b0fcdc487e4",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 29137,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_50_06",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  }
+                 ],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              },
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 72000
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "None",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "2c7c5545-2f23-4297-b4f1-6131c427c9fb",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 34824,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_60_01",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "34dfefee-28f7-44d3-a63e-a73d646bc3a8",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 65935,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_60_02",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  }
+                 ],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              },
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 102000
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "None",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "ddb463e6-1bf8-47da-8816-e1eab8347beb",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 67725,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_85_01",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "51f3df33-47f4-459a-bec1-b1c77f4e8158",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 35348,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_85_02",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  }
+                 ],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              },
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 120000
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "None",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "f638ceff-38a2-442f-9233-389619957104",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 9561,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_100_01",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "4d724371-4658-4a22-828a-0b077b163e1a",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 8068,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_100_02",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  },
+                  {
+                   "state": "present",
+                   "value": {
+                    "guid": {
+                     "state": "present",
+                     "value": "1bcdf005-1192-4b2f-b8c1-86e48e084f97",
+                     "containsEncryptedSource": false
+                    },
+                    "targetRecordIndex": {
+                     "state": "present",
+                     "value": 9647,
+                     "containsEncryptedSource": false
+                    },
+                    "recordPath": {
+                     "state": "present",
+                     "value": "libs/foundry/records/crafting/blueprintrewards/xenothreat2rewards/bp_rewards_xenothreat2_100_03",
+                     "containsEncryptedSource": false
+                    },
+                    "targetType": {
+                     "state": "present",
+                     "value": "BlueprintPoolRecord",
+                     "containsEncryptedSource": false
+                    },
+                    "status": "present"
+                   },
+                   "containsEncryptedSource": false
+                  }
+                 ],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              }
+             ],
+             "containsEncryptedSource": false
+            }
+           },
+           "containsEncryptedSource": false
+          }
+         ],
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     ],
+     "containsEncryptedSource": false
+    }
+   },
+   {
+    "guid": {
+     "state": "present",
+     "value": "d198231e-1ad9-463f-b0d7-95ec655854bb",
+     "containsEncryptedSource": false
+    },
+    "recordIndex": {
+     "state": "present",
+     "value": 14548,
+     "containsEncryptedSource": false
+    },
+    "className": {
+     "state": "present",
+     "value": "ORS_ScenarioProgress",
+     "containsEncryptedSource": false
+    },
+    "recordPath": {
+     "state": "present",
+     "value": "libs/foundry/records/contracts/contractscenarios/ors_scenarioprogress",
+     "containsEncryptedSource": false
+    },
+    "factionRewardTiers": {
+     "state": "present",
+     "value": [
+      {
+       "state": "present",
+       "value": {
+        "faction": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "b89d388c-622c-4c8b-8887-46681eb193c1",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 88979,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/factions/faction_lawful_crusaderindustries",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "Faction",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "factionName": {
+         "state": "present",
+         "value": "faction_lawful_crusaderindustries",
+         "containsEncryptedSource": false
+        },
+        "factionReputation": {
+         "state": "present",
+         "value": {
+          "guid": {
+           "state": "present",
+           "value": "e2de0b2b-a385-4734-9c41-fc429aec01f1",
+           "containsEncryptedSource": false
+          },
+          "targetRecordIndex": {
+           "state": "present",
+           "value": 94424,
+           "containsEncryptedSource": false
+          },
+          "recordPath": {
+           "state": "present",
+           "value": "libs/foundry/records/factions/factionreputation/factionreputation_crusaderindustries",
+           "containsEncryptedSource": false
+          },
+          "targetType": {
+           "state": "present",
+           "value": "FactionReputation",
+           "containsEncryptedSource": false
+          },
+          "status": "present"
+         },
+         "containsEncryptedSource": false
+        },
+        "pointsAsPercent": {
+         "state": "present",
+         "value": false,
+         "containsEncryptedSource": false
+        },
+        "progressions": {
+         "state": "present",
+         "value": [
+          {
+           "state": "present",
+           "value": {
+            "minMultiplierThreshold": {
+             "state": "present",
+             "value": {
+              "type": "f32",
+              "finite": 1.0
+             },
+             "containsEncryptedSource": false
+            },
+            "completionType": {
+             "state": "present",
+             "value": "CompletionType_GlobalProgression",
+             "containsEncryptedSource": false
+            },
+            "periodMissionScenario": {
+             "state": "null",
+             "value": null,
+             "containsEncryptedSource": false
+            },
+            "tiers": {
+             "state": "present",
+             "value": [
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 10800
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "ORS_Pistol",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              },
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 18000
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "ORS_Light_Armor",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              },
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 30960
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "ORS_Rifle",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              },
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 41040
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "ORS_Medium_Armor",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              },
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 57600
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "ORS_SMG",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              },
+              {
+               "state": "present",
+               "value": {
+                "minPoints": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 72000
+                 },
+                 "containsEncryptedSource": false
+                },
+                "badgeToAward": {
+                 "state": "present",
+                 "value": "ORS_Heavy_Armor",
+                 "containsEncryptedSource": false
+                },
+                "globalPointsMultiplier": {
+                 "state": "present",
+                 "value": {
+                  "type": "int32",
+                  "value": 1
+                 },
+                 "containsEncryptedSource": false
+                },
+                "blueprintPools": {
+                 "state": "present",
+                 "value": [],
+                 "containsEncryptedSource": false
+                }
+               },
+               "containsEncryptedSource": false
+              }
+             ],
+             "containsEncryptedSource": false
+            }
+           },
+           "containsEncryptedSource": false
+          }
+         ],
+         "containsEncryptedSource": false
+        }
+       },
+       "containsEncryptedSource": false
+      }
+     ],
+     "containsEncryptedSource": false
+    }
+   }
+  ],
   "items": [
    {
     "guid": {
@@ -34766,6 +37150,2149 @@
        }
       ],
       "locationPrerequisites": []
+     },
+     {
+      "source": {
+       "recordIndex": 1591,
+       "handlerIndex": "1",
+       "contractIndex": "1017",
+       "subContractIndex": null
+      },
+      "generatorGuid": "866799d2-af62-4b03-9885-d9fcfd16c16b",
+      "generatorRecordPath": "libs/foundry/records/contracts/contractgenerator/mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_patrol",
+      "fieldOrigins": {
+       "/debugName": {
+        "containsEncryptedSource": false
+       },
+       "/handler": {
+        "containsEncryptedSource": false
+       },
+       "/handlerNotForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/handlerWorkInProgress": {
+        "containsEncryptedSource": false
+       },
+       "/maxStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/minStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/notForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements": {
+        "containsEncryptedSource": false
+       },
+       "/templateGuid": {
+        "containsEncryptedSource": false
+       },
+       "/workInProgress": {
+        "containsEncryptedSource": false
+       }
+      },
+      "guid": {
+       "state": "present",
+       "value": "501df9ce-0359-4492-80aa-cf5a746bbf9b",
+       "containsEncryptedSource": false
+      },
+      "subContractGuid": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "debugName": "FoxwellEnforcement_Patrol_Stanton_Easy",
+      "handler": "FoxwellEnforcement_Patrol_Stanton",
+      "title": {
+       "state": "present",
+       "value": "text:35:@Foxwell_SecurityPatrol_E_Title_001",
+       "containsEncryptedSource": false
+      },
+      "missionTypeGuid": "62f92440-202a-43d3-9cb8-b917d4e4a102",
+      "missionType": {
+       "state": "present",
+       "value": "text:22:@mobiglas_ui_Mercenary",
+       "containsEncryptedSource": false
+      },
+      "contractor": {
+       "state": "present",
+       "value": "text:13:@foxwell_from",
+       "containsEncryptedSource": false
+      },
+      "faction": {
+       "guid": "016c2950-0292-468c-a408-a5283b52f158",
+       "name": "factionreputation_lawful_foxwellenforcement",
+       "displayName": {
+        "state": "present",
+        "value": "text:19:@Foxwell_RepUI_Name",
+        "containsEncryptedSource": false
+       }
+      },
+      "giverFaction": {
+       "source": "handler",
+       "faction": {
+        "guid": "016c2950-0292-468c-a408-a5283b52f158",
+        "name": "factionreputation_lawful_foxwellenforcement",
+        "displayName": {
+         "state": "present",
+         "value": "text:19:@Foxwell_RepUI_Name",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "pickupPlaces": [],
+      "offeredAt": {
+       "localityGuids": [],
+       "locations": [],
+       "brokerFallback": false
+      },
+      "blueprintRewards": [
+       {
+        "poolGuid": "2fefd608-1c2c-4b0f-9c48-24b797f3ba3f",
+        "source": "result",
+        "chance": 1.0
+       }
+      ],
+      "fixedRewards": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "reputationGains": {
+       "state": "present",
+       "value": [
+        {
+         "factionReputationGuid": {
+          "state": "present",
+          "value": "016c2950-0292-468c-a408-a5283b52f158",
+          "containsEncryptedSource": false
+         },
+         "factionReputationName": {
+          "state": "present",
+          "value": "factionreputation_lawful_foxwellenforcement",
+          "containsEncryptedSource": false
+         },
+         "scopeGuid": {
+          "state": "present",
+          "value": "d31bd373-35ab-4ea4-b0a7-0ccc867ef082",
+          "containsEncryptedSource": false
+         },
+         "scopeName": {
+          "state": "present",
+          "value": "factionreputationscope",
+          "containsEncryptedSource": false
+         },
+         "amount": {
+          "state": "present",
+          "value": "100",
+          "containsEncryptedSource": false
+         }
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "minStandingGuid": "fc15a087-8f8f-4cad-bc45-2e6617d7a363",
+      "maxStandingGuid": "a1a5c737-52f1-4ee5-88e4-28b47b84938f",
+      "standingRequirements": [],
+      "cooldownLayer": {
+       "state": "present",
+       "value": "handler",
+       "containsEncryptedSource": false
+      },
+      "cooldownLayers": {
+       "hasPersonalCooldown": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hasPersonalCooldown": {
+       "state": "present",
+       "value": true,
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "timeToComplete": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 18.4
+       },
+       "containsEncryptedSource": false
+      },
+      "buyInAmount": {
+       "state": "present",
+       "value": "0",
+       "containsEncryptedSource": false
+      },
+      "canBeShared": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "illegal": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "onceOnly": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "maxPlayersPerInstance": {
+       "value": {
+        "state": "present",
+        "value": 1,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "availableInPrison": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterAbandoning": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterFailing": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hideInMobiGlas": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "handlerNotForRelease": false,
+      "handlerWorkInProgress": false,
+      "notForRelease": false,
+      "workInProgress": false,
+      "templateGuid": "cf71eccb-e401-4f71-9ab0-dd2e13797457",
+      "brokerEntryGuid": null,
+      "locationQueries": [
+       {
+        "variable": "InvisibleTimer_MissionLocation_BP",
+        "token": null,
+        "level": "contract",
+        "queryGuid": "93c8d2d6-6003-d704-3aec-36c76a7eb670"
+       },
+       {
+        "variable": "KillShip_MissionLocation_BP",
+        "token": null,
+        "level": "contract",
+        "queryGuid": "709a93e5-5f45-d762-ac0e-4ec3a7bc0bb3"
+       },
+       {
+        "variable": "SearchAndDestroy_MissionLocation_BP",
+        "token": null,
+        "level": "contract",
+        "queryGuid": "ec944ef4-f8fc-e9b6-ed57-1caeb525df0a"
+       },
+       {
+        "variable": "SupportAttackedShip_MissionLocation_BP",
+        "token": null,
+        "level": "contract",
+        "queryGuid": "8c385ca4-d42d-9a9e-dbf0-c76fee7d43b0"
+       }
+      ],
+      "locationPrerequisites": [
+       {
+        "level": "handler",
+        "variable": "InvisibleTimer_MissionLocation_BP",
+        "token": null,
+        "locationLevelType": "LocalSystem"
+       }
+      ]
+     },
+     {
+      "source": {
+       "recordIndex": 1591,
+       "handlerIndex": "1",
+       "contractIndex": "1017",
+       "subContractIndex": "1666"
+      },
+      "generatorGuid": "866799d2-af62-4b03-9885-d9fcfd16c16b",
+      "generatorRecordPath": "libs/foundry/records/contracts/contractgenerator/mercenary_guild/foxwellenforcement/shipbattles/foxwellenforcement_patrol",
+      "fieldOrigins": {
+       "/debugName": {
+        "containsEncryptedSource": false
+       },
+       "/handler": {
+        "containsEncryptedSource": false
+       },
+       "/handlerNotForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/handlerWorkInProgress": {
+        "containsEncryptedSource": false
+       },
+       "/maxStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/minStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/notForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements": {
+        "containsEncryptedSource": false
+       },
+       "/templateGuid": {
+        "containsEncryptedSource": false
+       },
+       "/workInProgress": {
+        "containsEncryptedSource": false
+       }
+      },
+      "guid": {
+       "state": "present",
+       "value": "501df9ce-0359-4492-80aa-cf5a746bbf9b",
+       "containsEncryptedSource": false
+      },
+      "subContractGuid": {
+       "state": "present",
+       "value": "8f5ed9e1-04e9-4f26-b127-90d909bee025",
+       "containsEncryptedSource": false
+      },
+      "debugName": "FoxwellEnforcement_Patrol_Stanton_Easy",
+      "handler": "FoxwellEnforcement_Patrol_Stanton",
+      "title": {
+       "state": "present",
+       "value": "text:35:@Foxwell_SecurityPatrol_E_Title_001",
+       "containsEncryptedSource": false
+      },
+      "missionTypeGuid": "62f92440-202a-43d3-9cb8-b917d4e4a102",
+      "missionType": {
+       "state": "present",
+       "value": "text:22:@mobiglas_ui_Mercenary",
+       "containsEncryptedSource": false
+      },
+      "contractor": {
+       "state": "present",
+       "value": "text:13:@foxwell_from",
+       "containsEncryptedSource": false
+      },
+      "faction": {
+       "guid": "016c2950-0292-468c-a408-a5283b52f158",
+       "name": "factionreputation_lawful_foxwellenforcement",
+       "displayName": {
+        "state": "present",
+        "value": "text:19:@Foxwell_RepUI_Name",
+        "containsEncryptedSource": false
+       }
+      },
+      "giverFaction": {
+       "source": "handler",
+       "faction": {
+        "guid": "016c2950-0292-468c-a408-a5283b52f158",
+        "name": "factionreputation_lawful_foxwellenforcement",
+        "displayName": {
+         "state": "present",
+         "value": "text:19:@Foxwell_RepUI_Name",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "pickupPlaces": [],
+      "offeredAt": {
+       "localityGuids": [],
+       "locations": [],
+       "brokerFallback": false
+      },
+      "blueprintRewards": [
+       {
+        "poolGuid": "2fefd608-1c2c-4b0f-9c48-24b797f3ba3f",
+        "source": "result",
+        "chance": 1.0
+       }
+      ],
+      "fixedRewards": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "reputationGains": {
+       "state": "present",
+       "value": [
+        {
+         "factionReputationGuid": {
+          "state": "present",
+          "value": "016c2950-0292-468c-a408-a5283b52f158",
+          "containsEncryptedSource": false
+         },
+         "factionReputationName": {
+          "state": "present",
+          "value": "factionreputation_lawful_foxwellenforcement",
+          "containsEncryptedSource": false
+         },
+         "scopeGuid": {
+          "state": "present",
+          "value": "d31bd373-35ab-4ea4-b0a7-0ccc867ef082",
+          "containsEncryptedSource": false
+         },
+         "scopeName": {
+          "state": "present",
+          "value": "factionreputationscope",
+          "containsEncryptedSource": false
+         },
+         "amount": {
+          "state": "present",
+          "value": "100",
+          "containsEncryptedSource": false
+         }
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "minStandingGuid": "fc15a087-8f8f-4cad-bc45-2e6617d7a363",
+      "maxStandingGuid": "a1a5c737-52f1-4ee5-88e4-28b47b84938f",
+      "standingRequirements": [],
+      "cooldownLayer": {
+       "state": "present",
+       "value": "handler",
+       "containsEncryptedSource": false
+      },
+      "cooldownLayers": {
+       "hasPersonalCooldown": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hasPersonalCooldown": {
+       "state": "present",
+       "value": true,
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "timeToComplete": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 18.4
+       },
+       "containsEncryptedSource": false
+      },
+      "buyInAmount": {
+       "state": "present",
+       "value": "0",
+       "containsEncryptedSource": false
+      },
+      "canBeShared": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "illegal": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "onceOnly": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "maxPlayersPerInstance": {
+       "value": {
+        "state": "present",
+        "value": 1,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "availableInPrison": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterAbandoning": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterFailing": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hideInMobiGlas": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "handlerNotForRelease": false,
+      "handlerWorkInProgress": false,
+      "notForRelease": false,
+      "workInProgress": false,
+      "templateGuid": "cf71eccb-e401-4f71-9ab0-dd2e13797457",
+      "brokerEntryGuid": null,
+      "locationQueries": [
+       {
+        "variable": "InvisibleTimer_MissionLocation_BP",
+        "token": null,
+        "level": "contract",
+        "queryGuid": "93c8d2d6-6003-d704-3aec-36c76a7eb670"
+       },
+       {
+        "variable": "KillShip_MissionLocation_BP",
+        "token": null,
+        "level": "contract",
+        "queryGuid": "709a93e5-5f45-d762-ac0e-4ec3a7bc0bb3"
+       },
+       {
+        "variable": "SearchAndDestroy_MissionLocation_BP",
+        "token": null,
+        "level": "contract",
+        "queryGuid": "ec944ef4-f8fc-e9b6-ed57-1caeb525df0a"
+       },
+       {
+        "variable": "SupportAttackedShip_MissionLocation_BP",
+        "token": null,
+        "level": "contract",
+        "queryGuid": "8c385ca4-d42d-9a9e-dbf0-c76fee7d43b0"
+       }
+      ],
+      "locationPrerequisites": [
+       {
+        "level": "handler",
+        "variable": "InvisibleTimer_MissionLocation_BP",
+        "token": null,
+        "locationLevelType": "LocalSystem"
+       }
+      ]
+     },
+     {
+      "source": {
+       "recordIndex": 26225,
+       "handlerIndex": "7349",
+       "contractIndex": "7434",
+       "subContractIndex": null
+      },
+      "generatorGuid": "0a42dd4d-6ad2-4970-bd3f-ac2e500e3abc",
+      "generatorRecordPath": "libs/foundry/records/contracts/contractgenerator/missionproviders/battaglia_generator",
+      "fieldOrigins": {
+       "/debugName": {
+        "containsEncryptedSource": false
+       },
+       "/handler": {
+        "containsEncryptedSource": false
+       },
+       "/handlerNotForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/handlerWorkInProgress": {
+        "containsEncryptedSource": false
+       },
+       "/maxStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/minStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/notForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements/0/exclude": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements/0/factionReputationGuid": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements/0/includePrerequisiteWhenSharing": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements/0/level": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements/0/maxStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements/0/minStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements/0/scopeGuid": {
+        "containsEncryptedSource": false
+       },
+       "/templateGuid": {
+        "containsEncryptedSource": false
+       },
+       "/workInProgress": {
+        "containsEncryptedSource": false
+       }
+      },
+      "guid": {
+       "state": "present",
+       "value": "b74ed677-1f03-4e8e-abed-8896d3bc0e2d",
+       "containsEncryptedSource": false
+      },
+      "subContractGuid": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "debugName": "Battaglia_RecoverItem_Intro",
+      "handler": "Battaglia_RecoverItem_Rank2",
+      "title": {
+       "state": "present",
+       "value": "text:38:@Battaglia_RPT_RecoverItem_VE_01_title",
+       "containsEncryptedSource": false
+      },
+      "missionTypeGuid": "faf5b67b-7eea-4f5c-89d1-e970e58a8ae0",
+      "missionType": {
+       "state": "present",
+       "value": "text:34:@mobiGlas_ui_MissionType_Battaglia",
+       "containsEncryptedSource": false
+      },
+      "contractor": {
+       "state": "present",
+       "value": "text:29:@MissionGivers_ReccoBattaglia",
+       "containsEncryptedSource": false
+      },
+      "faction": {
+       "guid": "f4cc3bfe-ee9d-41d1-818b-fdb55c979d09",
+       "name": "factionreputation_battaglia",
+       "displayName": {
+        "state": "present",
+        "value": "text:24:@mg_battaglia_contractor",
+        "containsEncryptedSource": false
+       }
+      },
+      "giverFaction": {
+       "source": "handler",
+       "faction": {
+        "guid": "f4cc3bfe-ee9d-41d1-818b-fdb55c979d09",
+        "name": "factionreputation_battaglia",
+        "displayName": {
+         "state": "present",
+         "value": "text:24:@mg_battaglia_contractor",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "pickupPlaces": [
+       {
+        "starmapObjectGuid": "17092f34-d9c8-4d50-89f6-a92940b9cd52",
+        "objectType": "SolarSystem",
+        "place": {
+         "state": "present",
+         "value": "text:10:@NyxSystem",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "2a8a3554-b2f2-489d-a50c-5adff46cbf1b",
+        "objectType": "Planet",
+        "place": {
+         "state": "present",
+         "value": "text:5:@Nyx1",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "d957a643-a90d-489a-b762-63367ab21249",
+        "objectType": "Planet",
+        "place": {
+         "state": "present",
+         "value": "text:5:@Nyx2",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "4142e7b3-c868-49c8-bb64-be7a45054bf3",
+        "objectType": "Planet",
+        "place": {
+         "state": "present",
+         "value": "text:5:@Nyx3",
+         "containsEncryptedSource": false
+        }
+       },
+       {
+        "starmapObjectGuid": "04964ca3-0066-4b66-b7b2-636d8bd32c75",
+        "objectType": "Asteroid",
+        "place": {
+         "state": "present",
+         "value": "text:24:@generic_locations_blank",
+         "containsEncryptedSource": false
+        }
+       }
+      ],
+      "offeredAt": {
+       "localityGuids": [
+        "339a0c2f-18be-4a4b-9766-0b43763fb102"
+       ],
+       "locations": [],
+       "brokerFallback": false
+      },
+      "blueprintRewards": [
+       {
+        "poolGuid": "a866fb96-3a32-4028-b8bf-aa1e4ca3cb09",
+        "source": "result",
+        "chance": 1.0
+       }
+      ],
+      "fixedRewards": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "reputationGains": {
+       "state": "present",
+       "value": [
+        {
+         "factionReputationGuid": {
+          "state": "present",
+          "value": "f4cc3bfe-ee9d-41d1-818b-fdb55c979d09",
+          "containsEncryptedSource": false
+         },
+         "factionReputationName": {
+          "state": "present",
+          "value": "factionreputation_battaglia",
+          "containsEncryptedSource": false
+         },
+         "scopeGuid": {
+          "state": "present",
+          "value": "3d5342a7-c3da-4ca0-872b-4b184efe5a07",
+          "containsEncryptedSource": false
+         },
+         "scopeName": {
+          "state": "present",
+          "value": "missionproviderreputationscope_battaglia",
+          "containsEncryptedSource": false
+         },
+         "amount": {
+          "state": "present",
+          "value": "200",
+          "containsEncryptedSource": false
+         }
+        },
+        {
+         "factionReputationGuid": {
+          "state": "present",
+          "value": "f4cc3bfe-ee9d-41d1-818b-fdb55c979d09",
+          "containsEncryptedSource": false
+         },
+         "factionReputationName": {
+          "state": "present",
+          "value": "factionreputation_battaglia",
+          "containsEncryptedSource": false
+         },
+         "scopeGuid": {
+          "state": "present",
+          "value": "3d5342a7-c3da-4ca0-872b-4b184efe5a07",
+          "containsEncryptedSource": false
+         },
+         "scopeName": {
+          "state": "present",
+          "value": "missionproviderreputationscope_battaglia",
+          "containsEncryptedSource": false
+         },
+         "amount": {
+          "state": "present",
+          "value": "40",
+          "containsEncryptedSource": false
+         }
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "minStandingGuid": null,
+      "maxStandingGuid": null,
+      "standingRequirements": [
+       {
+        "level": "contract",
+        "exclude": false,
+        "includePrerequisiteWhenSharing": false,
+        "factionReputationGuid": "f4cc3bfe-ee9d-41d1-818b-fdb55c979d09",
+        "scopeGuid": "3d5342a7-c3da-4ca0-872b-4b184efe5a07",
+        "minStandingGuid": "ed57ef3d-fc4c-4615-ad2f-1a5c8a5b3ead",
+        "maxStandingGuid": "cf6b1540-1d1a-4634-a25e-fe7ca7be8784"
+       }
+      ],
+      "cooldownLayer": {
+       "state": "present",
+       "value": "handler",
+       "containsEncryptedSource": false
+      },
+      "cooldownLayers": {
+       "hasPersonalCooldown": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hasPersonalCooldown": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "timeToComplete": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 12.0
+       },
+       "containsEncryptedSource": false
+      },
+      "buyInAmount": {
+       "state": "present",
+       "value": "0",
+       "containsEncryptedSource": false
+      },
+      "canBeShared": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "contract",
+        "containsEncryptedSource": false
+       }
+      },
+      "illegal": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "onceOnly": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "maxPlayersPerInstance": {
+       "value": {
+        "state": "present",
+        "value": 1,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "availableInPrison": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterAbandoning": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterFailing": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hideInMobiGlas": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "handlerNotForRelease": false,
+      "handlerWorkInProgress": false,
+      "notForRelease": false,
+      "workInProgress": false,
+      "templateGuid": "145af149-fbea-4bbe-8912-360f9de86c5f",
+      "brokerEntryGuid": null,
+      "locationQueries": [
+       {
+        "variable": "DropoffLocation_BP1",
+        "token": "Destination",
+        "level": "contract",
+        "queryGuid": "c72ae126-3c04-7c25-fe6b-e9bf81d9ef30"
+       },
+       {
+        "variable": "PickupLocation_BP1",
+        "token": "Location",
+        "level": "contract",
+        "queryGuid": "ea245b58-f1c2-d5dc-aa0c-9a5b9c8f6817"
+       }
+      ],
+      "locationPrerequisites": []
+     },
+     {
+      "source": {
+       "recordIndex": 61844,
+       "handlerIndex": "1",
+       "contractIndex": "43",
+       "subContractIndex": null
+      },
+      "generatorGuid": "ecdf89e6-65a1-43c0-9f47-b8d45a31a2f5",
+      "generatorRecordPath": "libs/foundry/records/contracts/contractgenerator/imperialsportsfederation_guild/wildstarracing_generator",
+      "fieldOrigins": {
+       "/debugName": {
+        "containsEncryptedSource": false
+       },
+       "/handler": {
+        "containsEncryptedSource": false
+       },
+       "/handlerNotForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/handlerWorkInProgress": {
+        "containsEncryptedSource": false
+       },
+       "/maxStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/minStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/notForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements": {
+        "containsEncryptedSource": false
+       },
+       "/templateGuid": {
+        "containsEncryptedSource": false
+       },
+       "/workInProgress": {
+        "containsEncryptedSource": false
+       }
+      },
+      "guid": {
+       "state": "present",
+       "value": "4b81da93-cc6b-04f2-4557-d5417582ad90",
+       "containsEncryptedSource": false
+      },
+      "subContractGuid": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "debugName": "WildstarRacing_Race1_LorvilleOutskirts_TimeTrial",
+      "handler": "WildstarRacing_TimeTrial_Career",
+      "title": {
+       "state": "present",
+       "value": "text:31:@WSTR_TimeTrial_repeat_title_01",
+       "containsEncryptedSource": false
+      },
+      "missionTypeGuid": "dd2a34c9-3ec1-4a99-b98b-1fa718f3ef6d",
+      "missionType": {
+       "state": "present",
+       "value": "text:17:@mobiglas_ui_Race",
+       "containsEncryptedSource": false
+      },
+      "contractor": {
+       "state": "present",
+       "value": "text:28:@RacingRep_Guild_DisplayName",
+       "containsEncryptedSource": false
+      },
+      "faction": {
+       "guid": "73d4112a-156c-44d5-81c0-1788ec543768",
+       "name": "factionreputation_lawful_wildstarracing",
+       "displayName": {
+        "state": "present",
+        "value": "text:28:@RacingRep_Guild_DisplayName",
+        "containsEncryptedSource": false
+       }
+      },
+      "giverFaction": {
+       "source": "handler",
+       "faction": {
+        "guid": "73d4112a-156c-44d5-81c0-1788ec543768",
+        "name": "factionreputation_lawful_wildstarracing",
+        "displayName": {
+         "state": "present",
+         "value": "text:28:@RacingRep_Guild_DisplayName",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "pickupPlaces": [],
+      "offeredAt": {
+       "localityGuids": [],
+       "locations": [
+        {
+         "starmapObjectGuid": "34ff378f-faee-47bb-b5fe-f505e665c5ca",
+         "objectType": "Star",
+         "place": {
+          "state": "present",
+          "value": "text:12:@StantonStar",
+          "containsEncryptedSource": false
+         }
+        }
+       ],
+       "brokerFallback": false
+      },
+      "blueprintRewards": [],
+      "fixedRewards": {
+       "state": "present",
+       "value": [
+        {
+         "currency": {
+          "state": "present",
+          "value": "UEC",
+          "containsEncryptedSource": false
+         },
+         "amount": {
+          "state": "present",
+          "value": "0",
+          "containsEncryptedSource": false
+         },
+         "max": {
+          "state": "present",
+          "value": "4500",
+          "containsEncryptedSource": false
+         },
+         "plusBonuses": {
+          "state": "present",
+          "value": true,
+          "containsEncryptedSource": false
+         }
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "reputationGains": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "minStandingGuid": "536f2ca7-21c6-49d6-a004-4add188f43aa",
+      "maxStandingGuid": "50d3f01b-be7b-45d1-96e0-a053c6563e9b",
+      "standingRequirements": [],
+      "cooldownLayer": {
+       "state": "present",
+       "value": "handler",
+       "containsEncryptedSource": false
+      },
+      "cooldownLayers": {
+       "hasPersonalCooldown": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hasPersonalCooldown": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "timeToComplete": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 7.3
+       },
+       "containsEncryptedSource": false
+      },
+      "buyInAmount": {
+       "state": "present",
+       "value": "400",
+       "containsEncryptedSource": false
+      },
+      "canBeShared": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "illegal": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "onceOnly": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "maxPlayersPerInstance": {
+       "value": {
+        "state": "present",
+        "value": 1,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "availableInPrison": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterAbandoning": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterFailing": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hideInMobiGlas": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "handlerNotForRelease": true,
+      "handlerWorkInProgress": false,
+      "notForRelease": false,
+      "workInProgress": false,
+      "templateGuid": "561f08a6-1021-4427-a7b6-2efe9abfbefc",
+      "brokerEntryGuid": null,
+      "locationQueries": [
+       {
+        "variable": "Location_MDSE_BP",
+        "token": "Location",
+        "level": "contract",
+        "queryGuid": "ba386d42-9eda-e939-ef49-934555e9f90d"
+       }
+      ],
+      "locationPrerequisites": []
+     },
+     {
+      "source": {
+       "recordIndex": 20732,
+       "handlerIndex": "1",
+       "contractIndex": "964",
+       "subContractIndex": null
+      },
+      "generatorGuid": "ce6385f6-f0d6-4e57-8128-af389056ca81",
+      "generatorRecordPath": "libs/foundry/records/contracts/contractgenerator/mercenary_guild/citizensforprosperity/citizensforprosperity_mercenary_ship",
+      "fieldOrigins": {
+       "/debugName": {
+        "containsEncryptedSource": false
+       },
+       "/handler": {
+        "containsEncryptedSource": false
+       },
+       "/handlerNotForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/handlerWorkInProgress": {
+        "containsEncryptedSource": false
+       },
+       "/maxStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/minStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/notForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements": {
+        "containsEncryptedSource": false
+       },
+       "/templateGuid": {
+        "containsEncryptedSource": false
+       },
+       "/workInProgress": {
+        "containsEncryptedSource": false
+       }
+      },
+      "guid": {
+       "state": "present",
+       "value": "b993b59a-fc1e-406e-8bda-d1166afb8805",
+       "containsEncryptedSource": false
+      },
+      "subContractGuid": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "debugName": "CFP_Pyro_DestroyRemainingFrontierFighters",
+      "handler": "CFP_KillShip",
+      "title": {
+       "state": "present",
+       "value": "text:26:@cfp_KillShip_FF_Title_001",
+       "containsEncryptedSource": false
+      },
+      "missionTypeGuid": "9c585972-95b7-4408-ad72-aa9858545958",
+      "missionType": {
+       "state": "present",
+       "value": "text:21:@mobiglas_ui_Priority",
+       "containsEncryptedSource": false
+      },
+      "contractor": {
+       "state": "present",
+       "value": "text:9:@cfp_from",
+       "containsEncryptedSource": false
+      },
+      "faction": {
+       "guid": "5a6914c9-3d56-47e0-9fe2-b264ee17b992",
+       "name": "factionreputation_lawful_citizensforprosperity",
+       "displayName": {
+        "state": "present",
+        "value": "text:27:@CitizensForPyro_RepUI_Name",
+        "containsEncryptedSource": false
+       }
+      },
+      "giverFaction": {
+       "source": "handler",
+       "faction": {
+        "guid": "5a6914c9-3d56-47e0-9fe2-b264ee17b992",
+        "name": "factionreputation_lawful_citizensforprosperity",
+        "displayName": {
+         "state": "present",
+         "value": "text:27:@CitizensForPyro_RepUI_Name",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "pickupPlaces": [],
+      "offeredAt": {
+       "localityGuids": [],
+       "locations": [
+        {
+         "starmapObjectGuid": "a14bec87-5801-4440-8ca8-35597487ac9a",
+         "objectType": "Star",
+         "place": {
+          "state": "present",
+          "value": "text:9:@PyroStar",
+          "containsEncryptedSource": false
+         }
+        }
+       ],
+       "brokerFallback": false
+      },
+      "blueprintRewards": [],
+      "fixedRewards": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "reputationGains": {
+       "state": "present",
+       "value": [
+        {
+         "factionReputationGuid": {
+          "state": "present",
+          "value": "5a6914c9-3d56-47e0-9fe2-b264ee17b992",
+          "containsEncryptedSource": false
+         },
+         "factionReputationName": {
+          "state": "present",
+          "value": "factionreputation_lawful_citizensforprosperity",
+          "containsEncryptedSource": false
+         },
+         "scopeGuid": {
+          "state": "present",
+          "value": "d31bd373-35ab-4ea4-b0a7-0ccc867ef082",
+          "containsEncryptedSource": false
+         },
+         "scopeName": {
+          "state": "present",
+          "value": "factionreputationscope",
+          "containsEncryptedSource": false
+         },
+         "amount": {
+          "state": "present",
+          "value": "25",
+          "containsEncryptedSource": false
+         }
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "minStandingGuid": "a8f635c5-7fc0-4d27-8a08-27bb3476bfb8",
+      "maxStandingGuid": "426da095-27b1-4ac3-8722-af57a973c79c",
+      "standingRequirements": [],
+      "cooldownLayer": {
+       "state": "present",
+       "value": "handler",
+       "containsEncryptedSource": false
+      },
+      "cooldownLayers": {
+       "hasPersonalCooldown": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hasPersonalCooldown": {
+       "state": "present",
+       "value": true,
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 45.0
+       },
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 10.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 45.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 10.0
+       },
+       "containsEncryptedSource": false
+      },
+      "timeToComplete": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 30.0
+       },
+       "containsEncryptedSource": false
+      },
+      "buyInAmount": {
+       "state": "present",
+       "value": "0",
+       "containsEncryptedSource": false
+      },
+      "canBeShared": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "illegal": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "contract",
+        "containsEncryptedSource": false
+       }
+      },
+      "onceOnly": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "maxPlayersPerInstance": {
+       "value": {
+        "state": "present",
+        "value": 1,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "availableInPrison": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterAbandoning": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "contract",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterFailing": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "contract",
+        "containsEncryptedSource": false
+       }
+      },
+      "hideInMobiGlas": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "handlerNotForRelease": false,
+      "handlerWorkInProgress": false,
+      "notForRelease": true,
+      "workInProgress": false,
+      "templateGuid": "9ada4373-ba10-44a1-87f9-478977062042",
+      "brokerEntryGuid": null,
+      "locationQueries": [
+       {
+        "variable": "MissionLocation_BP",
+        "token": "Location",
+        "level": "contract",
+        "queryGuid": "36b75b87-bbda-b6d6-d729-1c48d5afc4e3"
+       }
+      ],
+      "locationPrerequisites": []
+     },
+     {
+      "source": {
+       "recordIndex": 64679,
+       "handlerIndex": "1",
+       "contractIndex": "49",
+       "subContractIndex": null
+      },
+      "generatorGuid": "91ce1ba9-9cc4-4bcc-9c20-ce62727cbd14",
+      "generatorRecordPath": "libs/foundry/records/contracts/contractgenerator/cdf_generator",
+      "fieldOrigins": {
+       "/debugName": {
+        "containsEncryptedSource": false
+       },
+       "/handler": {
+        "containsEncryptedSource": false
+       },
+       "/handlerNotForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/handlerWorkInProgress": {
+        "containsEncryptedSource": false
+       },
+       "/maxStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/minStandingGuid": {
+        "containsEncryptedSource": false
+       },
+       "/notForRelease": {
+        "containsEncryptedSource": false
+       },
+       "/standingRequirements": {
+        "containsEncryptedSource": false
+       },
+       "/templateGuid": {
+        "containsEncryptedSource": false
+       },
+       "/workInProgress": {
+        "containsEncryptedSource": false
+       }
+      },
+      "guid": {
+       "state": "present",
+       "value": "4714f336-ac92-861b-8ec8-598c9b915f8b",
+       "containsEncryptedSource": false
+      },
+      "subContractGuid": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "debugName": "CDF_StantonStar_SandboxCriminalKills",
+      "handler": "CDF_SandboxCriminalKills_List",
+      "title": {
+       "state": "present",
+       "value": "text:17:@openbounty_title",
+       "containsEncryptedSource": false
+      },
+      "missionTypeGuid": "62f92440-202a-43d3-9cb8-b917d4e4a102",
+      "missionType": {
+       "state": "present",
+       "value": "text:22:@mobiglas_ui_Mercenary",
+       "containsEncryptedSource": false
+      },
+      "contractor": {
+       "state": "present",
+       "value": "text:9:@cdf_from",
+       "containsEncryptedSource": false
+      },
+      "faction": null,
+      "giverFaction": null,
+      "pickupPlaces": [],
+      "offeredAt": {
+       "localityGuids": [],
+       "locations": [
+        {
+         "starmapObjectGuid": "34ff378f-faee-47bb-b5fe-f505e665c5ca",
+         "objectType": "Star",
+         "place": {
+          "state": "present",
+          "value": "text:12:@StantonStar",
+          "containsEncryptedSource": false
+         }
+        }
+       ],
+       "brokerFallback": false
+      },
+      "blueprintRewards": [],
+      "fixedRewards": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "reputationGains": {
+       "state": "present",
+       "value": [],
+       "containsEncryptedSource": false
+      },
+      "minStandingGuid": null,
+      "maxStandingGuid": null,
+      "standingRequirements": [],
+      "cooldownLayer": {
+       "state": "present",
+       "value": "handler",
+       "containsEncryptedSource": false
+      },
+      "cooldownLayers": {
+       "hasPersonalCooldown": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "personalCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTime": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       },
+       "abandonedCooldownTimeVariation": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hasPersonalCooldown": {
+       "state": "present",
+       "value": false,
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "personalCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTime": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "abandonedCooldownTimeVariation": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 1.0
+       },
+       "containsEncryptedSource": false
+      },
+      "timeToComplete": {
+       "state": "present",
+       "value": {
+        "type": "f32",
+        "finite": 0.0
+       },
+       "containsEncryptedSource": false
+      },
+      "buyInAmount": {
+       "state": "present",
+       "value": "0",
+       "containsEncryptedSource": false
+      },
+      "canBeShared": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "illegal": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "template",
+        "containsEncryptedSource": false
+       }
+      },
+      "onceOnly": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "maxPlayersPerInstance": {
+       "value": {
+        "state": "present",
+        "value": 1,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "availableInPrison": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterAbandoning": {
+       "value": {
+        "state": "present",
+        "value": true,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "canReacceptAfterFailing": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "hideInMobiGlas": {
+       "value": {
+        "state": "present",
+        "value": false,
+        "containsEncryptedSource": false
+       },
+       "layer": {
+        "state": "present",
+        "value": "handler",
+        "containsEncryptedSource": false
+       }
+      },
+      "handlerNotForRelease": false,
+      "handlerWorkInProgress": false,
+      "notForRelease": false,
+      "workInProgress": false,
+      "templateGuid": "0ccaa08a-c3f0-4669-b785-5784ffcb591a",
+      "brokerEntryGuid": null,
+      "locationQueries": [],
+      "locationPrerequisites": []
      }
     ]
    },
@@ -34784,7 +39311,376 @@
    },
    "missionTitles": {
     "availability": "available",
-    "rows": []
+    "rows": [
+     {
+      "contract": {
+       "recordIndex": 72753,
+       "handlerIndex": "1",
+       "contractIndex": "405",
+       "subContractIndex": null
+      },
+      "title": {
+       "key": {
+        "state": "present",
+        "value": "text:30:@UWC_Refueling_intro_title_001",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "UWC'S HIRING REFUELERS",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "description": {
+       "key": {
+        "state": "present",
+        "value": "text:29:@UWC_Refueling_intro_desc_001",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "Hey!\n\nDD from the United Wayfarers Club here.\n\nThe UWC offers repair, rearming and refueling services across the UEE. It just so happens that we're on the look-out for new affiliates whose ships are fitted for refueling. If you've got the fuel pods and like it when people are pleased to see you, the UWC might be the club for you.\n\nAnd if you think it might be, I've got a live beacon you might like.\n\nIf you do happen to like it, a word to the wise: <EM4>make sure your fuel pods are full before you head out</EM4>.\n\nA Club member has run out of <EM4>[HYDROGENFUEL] SCU of Hydrogen Fuel</EM4> at <EM4>[LOCATION]</EM4>. I'm not sure on the details, like how they ended up out there with no Go Juice, but the UWC doesn't like to leave folk hanging.\n\nThe client vessel will pay you at the rate of <EM4>[FUELRATE] aUEC per SCU of Hydrogen</EM4>. As a United Wayfarers Club contractor, you will also qualify for the UWC service fee listed above upon completion.\n\nIt's a straightforward run. Perfect if you want to get a feel for this kind of job. Get out there, fill up the tanks of their <EM4>[SHIP]</EM4> and get them on their way. Do enough runs like this, and the process becomes muscle memory. Until then, there's a <EM4>journal entry</EM4> on your mobiGlas called \"Refueling Protocols\" that covers the basics.\n\nThere have been no reports of outlaw activity in that sector, but stay alert. I always recommend you aim for a fast turnaround. The sooner you're done, the sooner I can fix you up with another contract. UWC's always looking for new affiliates. \n\nLooking forward to working with you.\n\nDina Deloit\nDispatch Hub\nUnited Wayfarers Club\n\"We’ve got your back\"",
+         "containsEncryptedSource": false
+        }
+       }
+      }
+     },
+     {
+      "contract": {
+       "recordIndex": 32976,
+       "handlerIndex": "1722",
+       "contractIndex": "2553",
+       "subContractIndex": null
+      },
+      "title": {
+       "key": {
+        "state": "present",
+        "value": "text:53:@bhg_EliminateBoss_FPS_Rockcracker_Warehouse_name_001",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "High-Risk Bounty: [TARGET] at QV Breaker Station",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "description": {
+       "key": {
+        "state": "present",
+        "value": "text:53:@bhg_EliminateBoss_FPS_Rockcracker_Warehouse_desc_001",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "--------------------------------------------------------\n----------------- BOUNTY CONTRACT -----------------\n--------------------------------------------------------\n\nBOUNTY HUNTERS GUILD\nPROCESSING & DISTRIBUTION\n\nThe Bounty Hunters Guild has authorized an official bounty.\n\nNAME: [TARGET] \nSYSTEM: Nyx\nRISK ASSESSMENT: High\nLAST KNOWN LOCATION:  [LOCATION]\nKNOWN AFFILIATIONS: Claw Salamanders\nNOTES: Because these abandoned QV Breaker Stations are not fully functional, there is a good chance that you will have to perform some repairs before your able to access the target's location. You may also have to deal with other hazards like dangerous fauna.\n\nAdditionally, the intel gathered on [TARGET] has them as a high ranking member of the Claw Salamanders, one who will not appear unless suitably drawn out of hiding. Engage with enough of their lower ranked associates and they will be forced to come deal with you themselves.\n\n\nBOUNTY HUNTERS GUILD\nIn Pursuit of Justice\n\nThe Bounty Hunters Guild is a security service sanctioned by the Mercenary Guild and authorized to operate in both the UEE and beyond in accordance with Xenotrade Authority Acts.",
+         "containsEncryptedSource": false
+        }
+       }
+      }
+     },
+     {
+      "contract": {
+       "recordIndex": 1591,
+       "handlerIndex": "1",
+       "contractIndex": "1017",
+       "subContractIndex": null
+      },
+      "title": {
+       "key": {
+        "state": "present",
+        "value": "text:35:@Foxwell_SecurityPatrol_E_Title_001",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "Yellow Level Contract: Security Sweep",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "description": {
+       "key": {
+        "state": "present",
+        "value": "text:34:@Foxwell_SecurityPatrol_E_Desc_001",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "Need someone to knock out a security patrol. You’ll need to go to the <EM4>location marker</EM4> on your HUD and then scan several designated waypoints ensuring that they’re safe and secure. \n\nSatellites in that region have been acting up recently. Not exactly sure what’s going on out there, but best be prepared in case there’s any trouble.\n\nComplete this contract and the main contractor will get a bonus payment of <EM4>[SCRIPAMOUNT] MG Scrip.</EM4>\n\nGood luck,\n\nEugene Walton\nDispatcher, Foxwell Enforcement\n'Security, Your Way'\n\nFoxwell Enforcement is a bonded security specialist licensed to operate throughout the UEE. We are always looking for new operators to join our family. If you or anyone you know is interested, please reach out to one of our contract representatives.",
+         "containsEncryptedSource": false
+        }
+       }
+      }
+     },
+     {
+      "contract": {
+       "recordIndex": 1591,
+       "handlerIndex": "1",
+       "contractIndex": "1017",
+       "subContractIndex": "1666"
+      },
+      "title": {
+       "key": {
+        "state": "present",
+        "value": "text:35:@Foxwell_SecurityPatrol_E_Title_001",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "Yellow Level Contract: Security Sweep",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "description": {
+       "key": {
+        "state": "present",
+        "value": "text:34:@Foxwell_SecurityPatrol_E_Desc_001",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "Need someone to knock out a security patrol. You’ll need to go to the <EM4>location marker</EM4> on your HUD and then scan several designated waypoints ensuring that they’re safe and secure. \n\nSatellites in that region have been acting up recently. Not exactly sure what’s going on out there, but best be prepared in case there’s any trouble.\n\nComplete this contract and the main contractor will get a bonus payment of <EM4>[SCRIPAMOUNT] MG Scrip.</EM4>\n\nGood luck,\n\nEugene Walton\nDispatcher, Foxwell Enforcement\n'Security, Your Way'\n\nFoxwell Enforcement is a bonded security specialist licensed to operate throughout the UEE. We are always looking for new operators to join our family. If you or anyone you know is interested, please reach out to one of our contract representatives.",
+         "containsEncryptedSource": false
+        }
+       }
+      }
+     },
+     {
+      "contract": {
+       "recordIndex": 26225,
+       "handlerIndex": "7349",
+       "contractIndex": "7434",
+       "subContractIndex": null
+      },
+      "title": {
+       "key": {
+        "state": "present",
+        "value": "text:38:@Battaglia_RPT_RecoverItem_VE_01_title",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "Blackbox Retrieval",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "description": {
+       "key": {
+        "state": "present",
+        "value": "text:37:@Battaglia_RPT_RecoverItem_VE_01_desc",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "*********** People's Alliance ***********\n******/ 'Stronger When United' /******\n\nRE: Blackbox Retrieval\n\nWORK BRIEF: \nReceived a tip about <EM4>a ship that had been attacked at [LOCATION]</EM4>.  Apparently it's been there for a little while, but the Governing Committee would like to know how it got there. \n\nWe're looking for someone to go out, <EM4>retrieve the blackbox and bring it to [LOCATION]</EM4> so we can figure out what happened. \n\nJust a reminder, the blackbox isn't small, so <EM4>you'll need a ship with some storage</EM4>.\n\nPAYMENT:\nStandard listed rate upon delivery\n\nAUTHORIZATION:\nBattaglia, Recco",
+         "containsEncryptedSource": false
+        }
+       }
+      }
+     },
+     {
+      "contract": {
+       "recordIndex": 61844,
+       "handlerIndex": "1",
+       "contractIndex": "43",
+       "subContractIndex": null
+      },
+      "title": {
+       "key": {
+        "state": "present",
+        "value": "text:31:@WSTR_TimeTrial_repeat_title_01",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "Spaceship Time Trial: [LOCATION]",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "description": {
+       "key": {
+        "state": "present",
+        "value": "text:30:@WSTR_TimeTrial_repeat_desc_01",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "Ready to set a new personal best with Wildstar Racing Amateur League?\n\n[RACEDETAILS]\n\nDISCLAIMER\nWildstar Racing requires the contracted racer to be the vehicle pilot, no substitutes or stand-ins are allowed. Please be mindful that Wildstar Racing utilizes publicly accessible tracks and that other individuals may be present. Wildstar Racing is not responsible for any damage your ship may suffer while racing.",
+         "containsEncryptedSource": false
+        }
+       }
+      }
+     },
+     {
+      "contract": {
+       "recordIndex": 20732,
+       "handlerIndex": "1",
+       "contractIndex": "964",
+       "subContractIndex": null
+      },
+      "title": {
+       "key": {
+        "state": "present",
+        "value": "text:26:@cfp_KillShip_FF_Title_001",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "description": {
+       "key": {
+        "state": "present",
+        "value": "text:25:@cfp_KillShip_FF_Desc_001",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        }
+       }
+      }
+     },
+     {
+      "contract": {
+       "recordIndex": 64679,
+       "handlerIndex": "1",
+       "contractIndex": "49",
+       "subContractIndex": null
+      },
+      "title": {
+       "key": {
+        "state": "present",
+        "value": "text:17:@openbounty_title",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "A Call to Arms",
+         "containsEncryptedSource": false
+        }
+       }
+      },
+      "description": {
+       "key": {
+        "state": "present",
+        "value": "text:16:@openbounty_desc",
+        "containsEncryptedSource": false
+       },
+       "translations": {
+        "de": {
+         "state": "absent",
+         "value": null,
+         "containsEncryptedSource": false
+        },
+        "en": {
+         "state": "present",
+         "value": "The Civilian Defense Force needs YOU! Everyday, in the Stanton system innocent civilians are preyed upon by vicious outlaws and heartless criminals.\n\nNO MORE.\n\nUnder the authority of the UEE and the Militia Mobilization Initiative, the CDF is deputizing all combat minded individuals in good legal standing* to engage and neutralize any individuals or vehicles that they verify to have an active CrimeStat.\n\nIn exchange for these selfless contributions to the general populaces safety, the CDF will financially compensate those who successfully bring these criminals to justice with a reward** of [REWARDVALUE_WANTED1] UEC per outlaw dealt with. \n\nNow is your chance to help bring about a positive change for yourself and all other Stanton travelers. Sign up today and do your part!\n\n\n\n* Be aware, acquiring a CrimeStat will revoke CDF membership and cancel any outstanding contracts.\n** Please note, criminals encountered as part of paid contract work do not qualify for the reward.",
+         "containsEncryptedSource": false
+        }
+       }
+      }
+     }
+    ]
    },
    "resourceGroupParents": {
     "availability": "available",

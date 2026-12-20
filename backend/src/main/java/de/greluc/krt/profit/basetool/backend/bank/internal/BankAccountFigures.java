@@ -38,15 +38,19 @@ record BankAccountFigures(
     @NotNull Map<UUID, BigDecimal> balances, @NotNull Map<UUID, List<BankPostingSlice>> slices) {
 
   /**
-   * Loads the figures of the given accounts with one balance and one windowed slice query.
+   * Loads the figures of the given accounts with one balance and one windowed slice query; no
+   * accounts give empty figures without a query.
    *
    * @param postingRepository the posting repository
-   * @param accounts the accounts; must not be empty
+   * @param accounts the accounts
    * @return the loaded figures
    */
   @NotNull
   static BankAccountFigures load(
       @NotNull BankPostingRepository postingRepository, @NotNull List<BankAccount> accounts) {
+    if (accounts.isEmpty()) {
+      return new BankAccountFigures(Map.of(), Map.of());
+    }
     List<UUID> ids = accounts.stream().map(BankAccount::getId).toList();
     Map<UUID, BigDecimal> balances = new HashMap<>();
     for (BankAccountBalance row : postingRepository.accountBalances(ids)) {

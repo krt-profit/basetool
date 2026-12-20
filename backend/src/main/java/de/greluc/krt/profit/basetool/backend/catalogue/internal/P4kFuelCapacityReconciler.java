@@ -19,20 +19,14 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import jakarta.persistence.EntityManager;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Component;
 
@@ -44,84 +38,66 @@ import org.springframework.stereotype.Component;
  * complete item kind also removes the rows of items it no longer lists. Any other run keeps the
  * stored rows. Every run reports an unreadable capacity as an unknown value of the item.
  */
-@Slf4j
 @Component
-@RequiredArgsConstructor
-class P4kFuelCapacityReconciler {
+class P4kFuelCapacityReconciler
+    extends P4kItemRowReconciler<GameItemFuelCapacity, P4kFuelCapacityReconciler.Capacity> {
 
   /** The catalogue field an unreadable capacity is reported under. */
   static final String FIELD = "resourceContainers.capacity";
 
-  /** The value an unreadable capacity is reported with. */
-  static final String UNREADABLE = "unreadable";
+  /**
+   * Wires the reconciler to its table.
+   *
+   * @param capacityRepository the stored capacities
+   * @param entityManager the run's entity manager
+   */
+  P4kFuelCapacityReconciler(
+      @NotNull GameItemFuelCapacityRepository capacityRepository,
+      @NotNull EntityManager entityManager) {
+    super(capacityRepository, entityManager, "fuel tank capacities");
+  }
 
-  private final GameItemFuelCapacityRepository capacityRepository;
-  private final EntityManager entityManager;
+  @Override
+  boolean listsEveryValue(@NotNull P4kCatalogueHead head) {
+    return head.isComplete(P4kCatalogue.FUEL_TANKS);
+  }
+
+  @Override
+  @NotNull
+  P4kItemReading<Capacity> read(@NotNull P4kItemDto item) {
+    P4kSourced<Double> capacity = item.fuelCapacityScu();
+    if (capacity == null) {
+      return new P4kItemReading.None<>();
+    }
+    Double scu = capacity.value();
+    return scu == null
+        ? new P4kItemReading.Unknown<>(Set.of(FIELD))
+        : new P4kItemReading.Stated<>(new Capacity(scu, capacity.origin()));
+  }
+
+  @Override
+  @NotNull
+  UUID itemId(@NotNull GameItemFuelCapacity row) {
+    return row.getGameItemId();
+  }
+
+  @Override
+  boolean holds(@NotNull GameItemFuelCapacity row, @NotNull Capacity capacity) {
+    return Double.compare(row.getCapacityScu(), capacity.scu()) == 0
+        && row.getP4kValueOrigin() == capacity.origin();
+  }
+
+  @Override
+  @NotNull
+  GameItemFuelCapacity create(@NotNull UUID itemId, @NotNull Capacity capacity) {
+    return new GameItemFuelCapacity(itemId, capacity.scu(), capacity.origin());
+  }
 
   /**
-   * Reconciles the fuel tank capacities of a run; items must be reconciled first. Every run reports
-   * each tank whose capacity is unreadable, a preview writes nothing.
+   * A fuel tank's readable capacity.
    *
-   * @param catalogue the catalogue, for its items and their completeness
-   * @param context the run
+   * @param scu the capacity in SCU
+   * @param origin the capacity's origin (REQ-P4K-085)
    */
-  void reconcile(@NotNull P4kCatalogue catalogue, @NotNull P4kImportContext context) {
-    for (P4kItemDto item : catalogue.items()) {
-      P4kSourced<Double> capacity = item.fuelCapacityScu();
-      if (capacity != null && capacity.value() == null) {
-        context.getReport().unknownValue(P4kKind.ITEM, item, FIELD, UNREADABLE);
-      }
-    }
-    if (!context.isApply() || !catalogue.head().isComplete(P4kCatalogue.FUEL_TANKS)) {
-      return;
-    }
-    P4kRowIds items = P4kRowIds.load(entityManager, P4kKind.ITEM, context);
-    Map<UUID, GameItemFuelCapacity> stored = new HashMap<>();
-    capacityRepository.findAll().forEach(row -> stored.put(row.getGameItemId(), row));
-    Set<UUID> listed = new HashSet<>();
-    List<GameItemFuelCapacity> fresh = new ArrayList<>();
-    List<GameItemFuelCapacity> outdated = new ArrayList<>();
-    int changed = 0;
-    for (P4kItemDto item : catalogue.items()) {
-      UUID itemId = items.id(item.guid());
-      if (itemId == null || !listed.add(itemId)) {
-        continue;
-      }
-      GameItemFuelCapacity current = stored.get(itemId);
-      P4kSourced<Double> capacity = item.fuelCapacityScu();
-      if (capacity == null) {
-        if (current != null) {
-          outdated.add(current);
-        }
-        continue;
-      }
-      Double scu = capacity.value();
-      if (scu == null) {
-        continue;
-      }
-      if (current == null) {
-        fresh.add(new GameItemFuelCapacity(itemId, scu, capacity.origin()));
-      } else if (Double.compare(current.getCapacityScu(), scu) != 0
-          || current.getP4kValueOrigin() != capacity.origin()) {
-        current.setCapacityScu(scu);
-        current.setP4kValueOrigin(capacity.origin());
-        changed++;
-      }
-    }
-    if (catalogue.head().isComplete(P4kKind.ITEM) && !catalogue.items().isEmpty()) {
-      stored.forEach((itemId, row) -> {
-        if (!listed.contains(itemId)) {
-          outdated.add(row);
-        }
-      });
-    }
-    outdated.forEach(entityManager::remove);
-    fresh.forEach(entityManager::persist);
-    entityManager.flush();
-    log.info(
-        "P4K fuel tank capacities stored: {} written, {} changed, {} deleted",
-        fresh.size(),
-        changed,
-        outdated.size());
-  }
+  record Capacity(double scu, @NotNull P4kValueOrigin origin) {}
 }

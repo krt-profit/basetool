@@ -124,7 +124,7 @@ public record P4kValueOrigins(@JsonValue @NotNull @Unmodifiable Map<String, Atte
    * @return the origins without it
    */
   @NotNull
-  private P4kValueOrigins withdraw(@NotNull String column) {
+  public P4kValueOrigins withdraw(@NotNull String column) {
     if (!columns.containsKey(column)) {
       return this;
     }

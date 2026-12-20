@@ -464,6 +464,8 @@ public class P4kImportService {
             P4kKind.REPUTATION_PERK_LIST, completeness(head, P4kKind.REPUTATION_PERK_LIST)),
         report.counts(P4kKind.GAME_FACTION, completeness(head, P4kKind.GAME_FACTION)),
         report.counts(P4kKind.BLUEPRINT_POOL, completeness(head, P4kKind.BLUEPRINT_POOL)),
+        report.counts(P4kKind.CONTRACT, completeness(head, P4kKind.CONTRACT)),
+        report.counts(P4kKind.CONTRACT_SCENARIO, completeness(head, P4kKind.CONTRACT_SCENARIO)),
         ingredientsResolved,
         context.getRunId(),
         Arrays.stream(P4kKind.values()).map(report::sweepResult).toList(),
@@ -545,7 +547,9 @@ public class P4kImportService {
                 "reputationPerkLists"
                     + counts(Objects.requireNonNull(result.reputationPerkLists())),
                 "gameFactions" + counts(Objects.requireNonNull(result.gameFactions())),
-                "blueprintPools" + counts(Objects.requireNonNull(result.blueprintPools())))
+                "blueprintPools" + counts(Objects.requireNonNull(result.blueprintPools())),
+                "contracts" + counts(Objects.requireNonNull(result.contracts())),
+                "contractScenarios" + counts(Objects.requireNonNull(result.contractScenarios())))
             .collect(Collectors.joining(" ", "P4K catalogue import — ", ""))
         + "; ingredientsResolved="
         + result.ingredientsResolved()
@@ -592,6 +596,8 @@ public class P4kImportService {
         .with("reputationPerkLists", counts(Objects.requireNonNull(result.reputationPerkLists())))
         .with("gameFactions", counts(Objects.requireNonNull(result.gameFactions())))
         .with("blueprintPools", counts(Objects.requireNonNull(result.blueprintPools())))
+        .with("contracts", counts(Objects.requireNonNull(result.contracts())))
+        .with("contractScenarios", counts(Objects.requireNonNull(result.contractScenarios())))
         .with("ingredientsResolved", result.ingredientsResolved());
   }
 

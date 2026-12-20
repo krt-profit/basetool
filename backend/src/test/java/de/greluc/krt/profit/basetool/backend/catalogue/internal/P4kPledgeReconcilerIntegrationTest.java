@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportResultD
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportResultDto.Sweep;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kContractCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCraftingReferences;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
@@ -963,6 +964,7 @@ class P4kPledgeReconcilerIntegrationTest {
         List.of(),
         P4kCraftingReferences.of(List.of(), List.of(), null),
         P4kReputationCatalogue.EMPTY,
+        P4kContractCatalogue.EMPTY,
         P4kGameTexts.EMPTY);
   }
 

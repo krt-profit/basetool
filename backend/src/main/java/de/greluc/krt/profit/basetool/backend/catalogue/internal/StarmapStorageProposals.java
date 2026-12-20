@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
+import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -35,7 +36,6 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -76,20 +76,13 @@ public class StarmapStorageProposals {
   public Page<StarmapStorageProposalDto> proposals(@NotNull Pageable pageable) {
     Set<String> liveSystems = visibility.liveSystems();
     List<StarmapObject> open = open(liveSystems).stream().sorted(ORDER).toList();
-    int from = (int) Math.min(pageable.getOffset(), open.size());
-    int to = Math.min(from + pageable.getPageSize(), open.size());
-    List<StarmapObject> slice = open.subList(from, to);
-    Map<UUID, List<StarmapObjectRefDto>> sharers = sharers(slice);
-    return new PageImpl<>(
-        slice.stream()
-            .map(o ->
-                toDto(
-                    o,
-                    !StarmapVisibility.isVisible(o, liveSystems),
-                    sharers.getOrDefault(o.getId(), List.of())))
-            .toList(),
-        pageable,
-        open.size());
+    Page<StarmapObject> page = ListPages.page(open, pageable);
+    Map<UUID, List<StarmapObjectRefDto>> sharers = sharers(page.getContent());
+    return page.map(o ->
+        toDto(
+            o,
+            !StarmapVisibility.isVisible(o, liveSystems),
+            sharers.getOrDefault(o.getId(), List.of())));
   }
 
   /**
