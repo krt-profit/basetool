@@ -44,10 +44,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * #listsEveryValue}): it adds the row of a listed item with a value, replaces a row that no longer
  * holds its item's value, removes the row of a listed item without a value, keeps the row of one
  * whose value cannot be read, and a complete item kind also removes the rows of items it no longer
- * lists. Any other run keeps the stored rows.
- *
- * @param <R> the row type, identified by its item
- * @param <V> the value type
+ * lists. Any other run keeps the stored rows. {@code R} is the row type, keyed by its item's id;
+ * {@code V} is the type of the value a row holds.
  */
 @Slf4j
 @RequiredArgsConstructor(access = AccessLevel.PROTECTED)
