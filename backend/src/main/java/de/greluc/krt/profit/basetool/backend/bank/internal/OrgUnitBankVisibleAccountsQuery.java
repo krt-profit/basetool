@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.bank.internal;
 
+import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
 import java.math.BigDecimal;
 import java.util.Comparator;
@@ -30,7 +31,6 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -74,15 +74,9 @@ public class OrgUnitBankVisibleAccountsQuery {
         orgUnitBankAccessService.listViewableActiveAccounts().stream()
             .sorted(order(activeContext))
             .toList();
-    int from = (int) Math.min(pageable.getOffset(), ordered.size());
-    int to = Math.min(from + pageable.getPageSize(), ordered.size());
-    List<BankAccount> slice = ordered.subList(from, to);
-    if (slice.isEmpty()) {
-      return new PageImpl<>(List.of(), pageable, ordered.size());
-    }
-    BankAccountFigures figures = BankAccountFigures.load(bankPostingRepository, slice);
-    return new PageImpl<>(
-        slice.stream().map(account -> toDto(account, figures)).toList(), pageable, ordered.size());
+    Page<BankAccount> page = ListPages.page(ordered, pageable);
+    BankAccountFigures figures = BankAccountFigures.load(bankPostingRepository, page.getContent());
+    return page.map(account -> toDto(account, figures));
   }
 
   /**
