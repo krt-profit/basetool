@@ -175,19 +175,36 @@ class CatalogueItemReaderService implements CatalogueItemReader {
   }
 
   /**
-   * Reads every stat value, grouped by item; an SC Wiki value counts as encrypted.
+   * Reads every stat value and item fact (REQ-P4K-111), grouped by item; an SC Wiki value counts as
+   * encrypted, an item fact has the P4K as its source.
    *
    * @return the ordered stat values by item id
    */
   @NotNull
   private Map<UUID, List<CatalogueItemStatValue>> statsByItem() {
-    return items.findAllStats().stream()
-        .collect(
-            Collectors.groupingBy(
-                StoredItemStat::gameItemId,
-                Collectors.collectingAndThen(
-                    Collectors.mapping(CatalogueItemReaderService::statValue, Collectors.toList()),
-                    values -> values.stream().sorted(STAT_ORDER).toList())));
+    Map<UUID, List<CatalogueItemStatValue>> byItem = new HashMap<>();
+    items
+        .findAllStats()
+        .forEach(stat ->
+            byItem.computeIfAbsent(stat.gameItemId(), _ -> new ArrayList<>()).add(statValue(stat)));
+    items
+        .findAllFacts()
+        .forEach(fact ->
+            byItem.computeIfAbsent(fact.gameItemId(), _ -> new ArrayList<>()).add(factValue(fact)));
+    byItem.replaceAll((_, values) -> values.stream().sorted(STAT_ORDER).toList());
+    return byItem;
+  }
+
+  /**
+   * Maps a stored item fact to a stat value.
+   *
+   * @param fact the row
+   * @return the value with the P4K as its source and the row's origin
+   */
+  @NotNull
+  private static CatalogueItemStatValue factValue(@NotNull StoredItemFact fact) {
+    return new CatalogueItemStatValue(
+        fact.fact().name(), fact.value(), GameItemStatSource.P4K.name(), fact.p4kValueOrigin());
   }
 
   /**

@@ -186,7 +186,8 @@ final class P4kReducedItems {
               item.defaultMounts(),
               item.guid() == null ? null : fuelTanks.capacity(item.guid()),
               definition.tags(),
-              item.guid() == null ? null : miningLasers.laser(item.guid())));
+              item.guid() == null ? null : miningLasers.laser(item.guid()),
+              item.guid() == null ? null : stats.facts(item.guid())));
     }
     return out;
   }

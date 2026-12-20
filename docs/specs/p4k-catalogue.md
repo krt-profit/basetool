@@ -345,6 +345,11 @@ states:
   every stat row the item owns or links in
   `game_item_weapon_mode.p4k_value_origin`; only the P4K import writes them, so every entry has
   one, and an item merge that moves the entries moves their origin with them.
+- **Item facts** (REQ-P4K-111) keep, per value, in `game_item_fact.p4k_value_origin` the
+  strictest origin of the rows they are read from: the item's shield generator or quantum drive
+  rows, or its suit armour rows joined with the linked damage resistance macro's. Only the P4K
+  import writes them, so every fact has one, and an APPLY rewrites a changed origin of an
+  unchanged value.
 - **Loadout ports** keep in `ship_type_loadout_port.p4k_value_origin` the strictest origin of the
   cells the port stores (`name`, `minSize`, `maxSize`, `types`, `flags`, `portTags`,
   `requiredTags`, `displayNameKey`, `itemGuid`), its nested ports left out; an empty port whose absent item p4kx
@@ -4672,6 +4677,68 @@ import alone.
 `P4kReducedContractScenarios`, `P4kContractReconciler`, `P4kContractScenarioReconciler`,
 `GameContract`, `GameContractScenario`, V526 · **Issues:** #3097
 
+### REQ-P4K-111 — shield, quantum drive and suit armour facts are stored per item beside the stats
+
+Beside the blueprint stat base values (REQ-P4K-030) the import stores the values a shield
+generator, a quantum drive or a suit armour states as **item facts** in `game_item_fact` (`V530`),
+one row per item and fact (`GameItemFact`, each with its unit and group). The blueprint stat
+vocabulary (`BlueprintStatProperty`) stays the crafting vocabulary; a fact's name never equals a
+stat's.
+
+- **Shield** (`configurations.shieldGenerators`): `maxRegen` (health per second),
+  `damagedRegenDelay` and `downedRegenDelay` (seconds), `decayRatio` and
+  `electricalChargeDamageResistance` (fractions), the `stunParams` alpha damage ratios and stun
+  times, and the four reserve pool ratios. `shieldResistance` and `shieldAbsorption` hold one
+  `min`/`max` range per damage type in the order physical, energy, distortion, thermal,
+  biochemical, stun (`SHIELD_RESISTANCE_<TYPE>_{MIN,MAX}`, `SHIELD_ABSORPTION_<TYPE>_{MIN,MAX}`);
+  a list of another length gives no values and leaves its facts unstated. `maxHealth` stays the
+  blueprint stat `SHIELD_MAX_HEALTH`.
+- **Quantum drive** (`configurations.quantumDrives`): `jumpRange` (metres; a range at or above
+  10^38, the game's mark of a drive without a limit, gives no value); every `standard` value but
+  `driveSpeed`, which stays `QUANTUM_SPEED`; every `spline` value with its `driveSpeed`; the five
+  `heat` thermal energy draws; and the `boost` values when the drive has a boost.
+- **Suit armour** (the damage resistance macro `configurations.suitArmor` links): the energy,
+  distortion, thermal, biochemical and stun mitigation as `1 − multiplier`
+  (`ARMOR_MITIGATION_<TYPE>`, the physical one stays `ARMOR_DAMAGE_MITIGATION`) and each
+  channel's `threshold`, `damageCap` and `damageCapLimit`
+  (`ARMOR_<TYPE>_{THRESHOLD,DAMAGE_CAP,DAMAGE_CAP_LIMIT}`).
+- **Values.** Only a finite number is stored; a present zero is a value. Of several rows for one
+  owner or macro, the first counts. The facts add no stat block, so they do not change whether an
+  item's health counts.
+- **Origins.** Each fact keeps the strictest origin of the rows it is read from: the item's shield
+  generator or quantum drive rows, or its suit armour rows joined with the linked macro's
+  (REQ-P4K-085).
+- **Writes.** An APPLY writes the facts of every item the run matched or created, beside its stat
+  base values: a changed value is updated, an unchanged one takes a changed origin, and while the
+  catalogue's items are complete a stored fact the item no longer carries is removed unless it is
+  unstated. A partial catalogue and a preview keep the stored rows. An item merge moves each fact
+  the survivor lacks onto it, and the redirect archive keeps both items' facts.
+- **Read.** The exchange catalogue's items carry the facts in their `stats` beside the stat base
+  values, with the P4K as their source and their own origin (REQ-CATX-013).
+- **Monitoring.** `basetool_catalogue_items_with_facts` counts the items with a stored fact;
+  `P4kItemFactsMissing` fires when none has one for 48h while P4K stat base values exist
+  (REQ-OBS-023).
+
+**Acceptance**
+
+- [x] A shield row gives its values with resistance and absorption by damage-type position; a list
+  of another length gives none from it and leaves them unstated; a zero is a value.
+- [x] A quantum drive gives its standard, spline, heat and boost values; an unlimited jump range and
+  a missing boost give none.
+- [x] A suit armour gives the five non-physical mitigations as `1 − multiplier` and every threshold
+  and cap; each group keeps the origin of its rows.
+- [x] An APPLY inserts, updates and removes facts as stated and keeps an unstated one; a partial
+  catalogue keeps them.
+- [x] An item merge moves the facts the survivor lacks and archives both items' facts.
+- [x] The exchange catalogue's item stats carry the facts in property order.
+
+**Enforced by:** `P4kReducedItemFactsTest`, `GameItemFactTest`, `GameItemFactWriterTest`,
+`ItemReconciliationIntegrationTest`, `CatalogueItemReaderServiceTest`,
+`CatalogueStatBusinessGaugesTest`, `P4kEnumCheckConstraintTest` · **Code:** `GameItemFact`,
+`P4kReducedItemFacts`, `P4kItemFacts`, `GameItemFactWriter`, `GameItemFactValue`,
+`P4kItemStatReconciler`, `CatalogueItemReassignmentRepository`, `CatalogueItemReaderService`, V530
+· **Issues:** #3098
+
 ## Out of scope
 
 - **Media** (3D models, icons, textures, UI renders; #2826): the import reads and stores no media
@@ -4685,8 +4752,8 @@ import alone.
 - **scmdb's PTU lists and its attribution on the member route:** only the LIVE list is read
   (REQ-P4K-096); the member route names scmdb as a correction's source once it shows corrections
   (#3100).
-- **Item stats beyond blueprints:** only the stat base values blueprints need are imported
-  (REQ-P4K-030).
+- **Item stats beyond blueprints and the item facts:** only the stat base values blueprints need
+  (REQ-P4K-030) and the shield, quantum drive and suit armour facts (REQ-P4K-111) are imported.
 - **Trade-route calculation and the starmap view** (#2824, #2827, #2828): this spec supplies their
   data basis (starmap objects with positions and visibility, ship cargo); the route calculation and
   the map view are designed there.

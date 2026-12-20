@@ -176,7 +176,7 @@ An item row carries, besides REQ-CATX-003 (the SC Wiki counts as a source once i
 | `type`, `subType`, `size`, `grade`, `itemClass`, `mass` | the item's values | each public when attested `UNENCRYPTED`, else member |
 | `kind` | the Basetool's item kind | member |
 | `unobtainableSince` | since when an administrator marks the item unobtainable (REQ-P4K-048) | member |
-| `stats[]` | `{property, value}`, the stored stat base values (REQ-P4K-030) | each P4K value public when its own origin is `UNENCRYPTED`; SC Wiki values member |
+| `stats[]` | `{property, value}`, the stored stat base values (REQ-P4K-030) and item facts (REQ-P4K-111), ordered by `property` | each P4K value public when its own origin is `UNENCRYPTED`; SC Wiki values member |
 | `defaultLoadout[]` | `{path, minSize, maxSize, types, flags, itemBt, itemGuid}`, the ports of the item's own default loadout (REQ-P4K-101), `path` the port names from the root joined with `/`, ordered by `path`; no display names | each port public when attested `UNENCRYPTED`, without `flags` |
 | `defaultMounts[]` | `{vehicleGuid, editable, fixed}`, how often a vehicle's default loadout mounts the item (REQ-P4K-084) | each public when attested `UNENCRYPTED` |
 

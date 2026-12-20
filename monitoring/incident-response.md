@@ -308,6 +308,10 @@ The SC-Wiki page walk came back INCOMPLETE on three consecutive daily runs. Sinc
 
 `max(basetool_catalogue_weapons_with_fire_modes) == 0` for 48h while P4K stat base values exist: no weapon has a row in `game_item_weapon_mode`, so the recipe view falls back to one damage and one fire rate per weapon. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `projections.weaponCombatBases` rows of model `nominalBullet` carry values and that `P4kReducedWeaponModes` reads them (REQ-P4K-030, REQ-OBS-023, ADR-0449).
 
+### P4kItemFactsMissing
+
+`max(basetool_catalogue_items_with_facts) == 0` for 48h while P4K stat base values exist: no item has a row in `game_item_fact`, so the exchange catalogue's items carry no shield, quantum drive or suit armour values. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `configurations.shieldGenerators`, `configurations.quantumDrives` and `definitions.damageResistanceMacros` rows still carry their fields and that `P4kReducedItemFacts` reads them (REQ-P4K-111, REQ-OBS-023).
+
 ### P4kWeaponFlightDistanceMissing
 
 `basetool_catalogue_weapon_projectile_modes{flight_distance="stated"}` is 0 for 48h while entries with a projectile's damage exist (`flight_distance="unstated"` above 0): no projectile carries its flight distance, so the recipe view shows no range for a projectile weapon. Re-apply the current Build (REQ-P4K-004 allows it); if it stays missing, check that the export's `projections.weaponCombatBases` rows of model `nominalBullet` state `nominalFlightDistance` and that `P4kReducedWeaponModes` reads it (REQ-P4K-030, REQ-OBS-023, ADR-0449).
