@@ -32,7 +32,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -40,9 +40,9 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>Ordered after the management and scrape chains and before {@link SecurityConfig}, it reads no
  * credential at all: no resource server, so an {@code Authorization} or {@code DPoP} header is
- * ignored and never answered with {@code 401}. It is stateless, has no CSRF and no CORS, and sends
- * the main chain's security headers. {@link PublicCatalogSwitchFilter} refuses every request the
- * switch or the route table does not admit before authorization runs.
+ * ignored and never answered with {@code 401}. It is stateless, keeps CSRF protection, has no CORS,
+ * and sends the main chain's security headers. {@link PublicCatalogSwitchFilter} refuses every
+ * request the switch or the route table does not admit with {@code 404}, before the CSRF check.
  */
 @Configuration
 public class PublicCatalogSecurityConfig {
@@ -66,7 +66,6 @@ public class PublicCatalogSecurityConfig {
       @NotNull LoggingProperties loggingProperties)
       throws Exception {
     http.securityMatcher(PublicCatalogRoutes.SURFACE)
-        .csrf(AbstractHttpConfigurer::disable)
         .cors(AbstractHttpConfigurer::disable)
         .requestCache(RequestCacheConfigurer::disable)
         .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -74,7 +73,7 @@ public class PublicCatalogSecurityConfig {
         .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
         .addFilterBefore(
             new PublicCatalogSwitchFilter(properties, objectMapper, loggingProperties),
-            AuthorizationFilter.class);
+            CsrfFilter.class);
     return http.build();
   }
 }
