@@ -239,6 +239,17 @@ final class P4kReducedCells {
   }
 
   /**
+   * Reads a whole number with its origin, in the forms {@link #whole} accepts.
+   *
+   * @param node the node, or {@code null}
+   * @return the number and the origin of its cell; the absent value when there is none
+   */
+  @NotNull
+  static P4kSourced<Long> sourcedWhole(@Nullable JsonNode node) {
+    return sourced(whole(node), node);
+  }
+
+  /**
    * Reads the origin a row's {@code fieldOrigins} map states for one field, the form p4kx writes
    * for a row whose values are plain JSON.
    *

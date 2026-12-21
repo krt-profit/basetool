@@ -50,7 +50,25 @@ public interface CatalogueCorrectionReader {
     RESOURCE_GROUP,
 
     /** The P4K resource type records. */
-    RESOURCE_TYPE
+    RESOURCE_TYPE,
+
+    /** The P4K contract and sub-contract records. */
+    CONTRACT,
+
+    /** The P4K contract scenario records. */
+    CONTRACT_SCENARIO,
+
+    /** The P4K faction reputation records. */
+    FACTION_REPUTATION,
+
+    /** The P4K reputation scope records. */
+    REPUTATION_SCOPE,
+
+    /** The P4K reputation standing records. */
+    REPUTATION_STANDING,
+
+    /** The P4K game faction records. */
+    GAME_FACTION
   }
 
   /**

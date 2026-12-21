@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.util.function.Function;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -65,5 +66,17 @@ public record CatalogueAttested<T>(@Nullable T value, @NotNull P4kValueOrigin or
   @Nullable
   public T unencryptedValue() {
     return unencrypted() ? value : null;
+  }
+
+  /**
+   * Maps the value and keeps its origin; an absent value stays absent.
+   *
+   * @param mapper maps a present value
+   * @param <R> the mapped type
+   * @return the mapped value with the same origin
+   */
+  @NotNull
+  public <R> CatalogueAttested<R> map(@NotNull Function<? super T, ? extends R> mapper) {
+    return new CatalogueAttested<>(value == null ? null : mapper.apply(value), origin);
   }
 }

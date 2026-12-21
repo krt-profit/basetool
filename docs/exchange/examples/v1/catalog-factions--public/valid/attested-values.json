@@ -1,0 +1,102 @@
+{
+  "bt": "8b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e",
+  "guid": "d6e7f8a9-b0c1-4d2e-9f3a-4b5c6d7e8f9a",
+  "retired": null,
+  "className": "FactionReputation_Covalex",
+  "recordName": "Covalex",
+  "lawful": true,
+  "npc": true,
+  "contextGuid": "e3f4a5b6-c7d8-4e9f-8a0b-1c2d3e4f5a6b",
+  "hostility": {
+    "sourceType": "Personal",
+    "scopeGuid": "d2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f6a",
+    "standingGuid": "f4a5b6c7-d8e9-4f0a-9b1c-2d3e4f5a6b7c"
+  },
+  "allied": null,
+  "allies": [
+    {
+      "bt": "0d4e5f6a-7b8c-4d9e-8f0a-2b3c4d5e6f7a",
+      "guid": "a5b6c7d8-e9f0-4a1b-8c2d-3e4f5a6b7c8d"
+    }
+  ],
+  "enemies": [],
+  "earnedScopeGuids": [
+    "d2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f6a"
+  ],
+  "scopes": [
+    {
+      "guid": "d2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f6a",
+      "className": "ReputationScope_Hauling",
+      "scopeName": "hauling",
+      "initialReputation": 0,
+      "reputationCeiling": 120000,
+      "primary": true,
+      "standings": [
+        {
+          "guid": "f4a5b6c7-d8e9-4f0a-9b1c-2d3e4f5a6b7c",
+          "className": "ReputationStanding_Hauling_Neutral",
+          "recordName": "Neutral",
+          "minReputation": 0,
+          "gated": false,
+          "driftReputation": 0,
+          "driftTimeHours": null
+        },
+        {
+          "guid": "f8a9b0c1-d2e3-4f4a-9b5c-6d7e8f9a0b1c",
+          "className": "ReputationStanding_Hauling_Rookie",
+          "recordName": "Rookie",
+          "minReputation": 1500,
+          "gated": true,
+          "driftReputation": -50,
+          "driftTimeHours": 24.0
+        }
+      ]
+    }
+  ],
+  "perkLists": [
+    {
+      "guid": "1e2f3a4b-5c6d-4e7f-8a9b-0c1d2e3f4a5b",
+      "className": "ReputationPerkList_Covalex",
+      "perks": [
+        {
+          "scopeGuid": "d2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f6a",
+          "standingGuid": "f8a9b0c1-d2e3-4f4a-9b5c-6d7e8f9a0b1c",
+          "perkType": "Item",
+          "perkName": "Perk_Covalex_Rookie",
+          "rewardItemBt": "2f3a4b5c-6d7e-4f8a-9b0c-1d2e3f4a5b6c",
+          "rewardItemGuid": "4b5c6d7e-8f9a-4b0c-9d1e-2f3a4b5c6d7e"
+        }
+      ]
+    }
+  ],
+  "gameFactions": [
+    {
+      "guid": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+      "className": "Covalex",
+      "factionType": "Lawful",
+      "defaultReaction": "Neutral",
+      "ableToArrest": false,
+      "policesLawfulTrespass": false,
+      "policesCriminality": false,
+      "noLegalRights": false,
+      "allyGuids": [],
+      "enemyGuids": [],
+      "friendlyFire": [
+        {
+          "reaction": "Friendly",
+          "allowFriendlyFire": false
+        }
+      ]
+    }
+  ],
+  "corrections": [
+    {
+      "pointer": "/lawful",
+      "exportPath": "lawful",
+      "index": null,
+      "raw": false,
+      "since": "2026-12-12T10:30:00Z",
+      "state": "ACTIVE"
+    }
+  ]
+}

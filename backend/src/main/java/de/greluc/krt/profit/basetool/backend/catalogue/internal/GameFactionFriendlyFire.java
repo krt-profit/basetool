@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
@@ -32,8 +33,12 @@ import org.jetbrains.annotations.Nullable;
  * @param reaction the reaction the override applies to, or {@code null} for a value the Basetool
  *     does not know
  * @param allowFriendlyFire whether the faction tolerates the fire, or {@code null}
+ * @param p4kValueOrigin the strictest origin of the override's values, or {@code null} while none
+ *     is attested (REQ-P4K-085)
  */
 @Embeddable
 public record GameFactionFriendlyFire(
     @Column(name = "reaction") @Enumerated(EnumType.STRING) @Nullable GameFactionReaction reaction,
-    @Column(name = "allow_friendly_fire") @Nullable Boolean allowFriendlyFire) {}
+    @Column(name = "allow_friendly_fire") @Nullable Boolean allowFriendlyFire,
+    @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
+        P4kValueOrigin p4kValueOrigin) {}

@@ -2362,7 +2362,7 @@ reports.
   instead of following the feed (REQ-XCH-042).
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counter — catalogue snapshot
   builds per domain (`manufacturers`, `items`, `blueprints`, `commodities`,
-  `blueprint-pools`) and outcome (`new_version`, `unchanged`, `failed`), counted by
+  `blueprint-pools`, `contracts`, `contract-scenarios`, `factions`) and outcome (`new_version`, `unchanged`, `failed`), counted by
   `ExchangeCatalogMetrics`
   each time `exchange_catalog_snapshot_build` runs (every 15 minutes, REQ-CATX-006). The job's
   staleness is covered by `ScheduledJobStale`.

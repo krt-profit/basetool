@@ -569,6 +569,6 @@ Authority: [REQ-HANGAR-034…037, REQ-HANGAR-041](../specs/hangar-loaners.md),
 4. **The cleanup.** Every night `ExchangeCatalogRetentionTask` deletes the expired versions with
    their pages.
 
-Authority: [REQ-CATX-001…020](../specs/catalogue-exchange.md),
+Authority: [REQ-CATX-001…023](../specs/catalogue-exchange.md),
 [ADR-0465](../adr/0465-the-catalogue-reaches-clients-in-a-member-and-a-public-variant.md),
 [ADR-0466](../adr/0466-catalogue-domains-are-delivered-as-versioned-snapshots.md).

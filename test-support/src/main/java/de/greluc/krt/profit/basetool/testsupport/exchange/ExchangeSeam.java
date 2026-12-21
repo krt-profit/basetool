@@ -66,7 +66,7 @@ public final class ExchangeSeam {
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 52 relay operations on 49 backend paths, each with the gateway route that relays it, the
+   * The 58 relay operations on 55 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
@@ -192,6 +192,54 @@ public final class ExchangeSeam {
               false,
               null,
               "catalog-page.schema.json#/$defs/blueprintPoolsPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/contracts",
+              "/catalog/domains/contracts",
+              "exchange.catalog.contracts.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/contracts/v/{version}/{page}",
+              "/catalog/domains/contracts/v/{version}/{page}",
+              "exchange.catalog.contracts.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/contractsPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/contract-scenarios",
+              "/catalog/domains/contract-scenarios",
+              "exchange.catalog.contracts.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/contract-scenarios/v/{version}/{page}",
+              "/catalog/domains/contract-scenarios/v/{version}/{page}",
+              "exchange.catalog.contracts.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/contractScenariosPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/factions",
+              "/catalog/domains/factions",
+              "exchange.catalog.factions.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/factions/v/{version}/{page}",
+              "/catalog/domains/factions/v/{version}/{page}",
+              "exchange.catalog.factions.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/factionsPage"),
           new RelayOperation(
               "GET",
               "/loaner-matrix",
@@ -522,7 +570,7 @@ public final class ExchangeSeam {
           INSTALLATION_HEADER,
           CONNECTED_AT_HEADER);
 
-  /** The twenty-nine capability scopes. */
+  /** The thirty-one capability scopes. */
   public static final @Unmodifiable Set<String> CAPABILITY_SCOPES =
       Set.of(
           CONNECT,
@@ -553,7 +601,9 @@ public final class ExchangeSeam {
           "exchange.catalog.manufacturers.read",
           "exchange.catalog.items.read",
           "exchange.catalog.blueprints.read",
-          "exchange.catalog.commodities.read");
+          "exchange.catalog.commodities.read",
+          "exchange.catalog.contracts.read",
+          "exchange.catalog.factions.read");
 
   /**
    * The capability scopes that gate no route of their own and add to the answer of another route's

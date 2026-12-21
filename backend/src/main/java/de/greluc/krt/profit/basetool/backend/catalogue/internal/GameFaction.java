@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -40,6 +41,8 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -148,6 +151,12 @@ public class GameFaction extends AbstractEntity<UUID> implements P4kKeyedRow {
       joinColumns = @JoinColumn(name = "game_faction_id"))
   @OrderColumn(name = "position")
   private @NotNull List<GameFactionFriendlyFire> friendlyFire = new ArrayList<>();
+
+  /** The origins of the values the P4K import attested in this row's columns (REQ-P4K-085). */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "p4k_value_origins", columnDefinition = "jsonb", nullable = false)
+  @NotNull
+  private P4kValueOrigins p4kValueOrigins = P4kValueOrigins.NONE;
 
   /** The last P4K match. */
   @Setter(onMethod_ = @__(@Override))

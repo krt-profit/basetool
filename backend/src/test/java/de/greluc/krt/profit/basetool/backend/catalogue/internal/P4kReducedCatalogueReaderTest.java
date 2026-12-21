@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -45,8 +46,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSnapshot;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationContextDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerk;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationScopeDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationStandingDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeCargoContainer;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
@@ -113,6 +117,21 @@ class P4kReducedCatalogueReaderTest {
 
   /** A field of a contract row that no part keeps. */
   private static final String SKIPPED_CONTRACT_FIELD = "cooldownLayers";
+
+  private static final String STANDINGS = "definitions.reputationStandings";
+  private static final String SCOPES = "definitions.reputationScopes";
+  private static final String FACTION_REPUTATIONS = "definitions.factionReputations";
+  private static final String FACTIONS = "definitions.factions";
+  private static final String PERK_LISTS = "definitions.reputationPerks";
+  private static final String GUID = "guid";
+  private static final String GUILD = "6fe6526a-4ae0-44ec-a5b7-4a1a7f8bdc97";
+  private static final String GUILD_STEWARD = "177eb8d1-729a-4867-a164-a083153b30af";
+  private static final String GUILD_SCOPE = "d1eb915e-95c8-43a7-b5c7-a612bb7a16c9";
+  private static final String GUILD_CONTEXT = "72566f62-dff6-41d7-9267-974c0498abe8";
+  private static final String WAYFARERS = "f9a36b95-12b8-4fe3-a465-cec1d548c94b";
+  private static final String DEFENSE_FORCE = "c618bb17-61cb-462c-8b51-8d4dfcb527de";
+  private static final String BLACJAC = "01bcfe41-40d7-48a6-bab2-eac7d902e9b2";
+  private static final String WIKELO = "3d1543be-bfb7-471e-b985-ef34a7a711b0";
 
   private static final String ORE_TUNGSTEN = "addc9aa4-5d2d-4c0d-b01b-ad2b2e50a5d6";
   private static final String ENCRYPTED_MARKER = "containsEncryptedSource";
@@ -446,15 +465,15 @@ class P4kReducedCatalogueReaderTest {
             .findFirst()
             .orElseThrow();
     assertThat(blacJac.nameEn()).isEqualTo("BlacJac");
-    assertThat(blacJac.factionType()).isEqualTo("PrivateSecurity");
-    assertThat(blacJac.defaultReaction()).isEqualTo("Neutral");
-    assertThat(blacJac.ableToArrest()).isTrue();
-    assertThat(blacJac.noLegalRights()).isFalse();
+    assertThat(blacJac.factionType().value()).isEqualTo("PrivateSecurity");
+    assertThat(blacJac.defaultReaction().value()).isEqualTo("Neutral");
+    assertThat(blacJac.ableToArrest().value()).isTrue();
+    assertThat(blacJac.noLegalRights().value()).isFalse();
     assertThat(blacJac.allyGuids()).containsExactly("ab3bd2c5-60c2-4763-8589-0b0a318cf9b8");
     assertThat(blacJac.enemyGuids()).containsExactly("06f294ce-5a79-49c3-88b9-e6ba023887a4");
     assertThat(blacJac.friendlyFire())
-        .containsExactly(new P4kFriendlyFireOverride("Neutral", false));
-    assertThat(blacJac.factionReputationGuid()).isNull();
+        .containsExactly(new P4kFriendlyFireOverride("Neutral", false, UNENCRYPTED));
+    assertThat(blacJac.factionReputationGuid().value()).isNull();
 
     assertThat(reputation.perkLists())
         .extracting(P4kReputationPerkListDto::className, list -> list.perks().size())
@@ -474,6 +493,217 @@ class P4kReducedCatalogueReaderTest {
     assertThat(P4kLocalisedText.enOf(helmet.name())).isEqualTo("Expo-hall Day 01");
     assertThat(P4kLocalisedText.enOf(helmet.description())).isNull();
     assertThat(helmet.rewardItemGuid()).isEqualTo("6e0b78ef-3bab-49d1-abb0-aa8f092918de");
+    assertThat(helmet.origin()).isEqualTo(UNENCRYPTED);
+  }
+
+  @Test
+  void theReputationRecords_carryTheOriginsTheirCellsState() {
+    P4kReputationCatalogue reputation = read(P4kTestCatalogues.reducedTree()).reputation();
+
+    P4kReputationStandingDto steward = standing(reputation, GUILD_STEWARD);
+    assertThat(steward.identityOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(steward.recordName())
+        .isEqualTo(new P4kSourced<>("BountyHunter_MasterAgent_BountyHuntersGuild", UNENCRYPTED));
+    assertThat(steward.minReputation()).isEqualTo(new P4kSourced<>(480_000L, UNENCRYPTED));
+    assertThat(steward.gated()).isEqualTo(new P4kSourced<>(false, UNENCRYPTED));
+    assertThat(steward.driftTimeHours()).isEqualTo(new P4kSourced<>(0.0, UNENCRYPTED));
+    P4kReputationScopeDto scope = scope(reputation, GUILD_SCOPE);
+    assertThat(scope.standingGuids()).hasSize(8);
+    assertThat(scope.standingsOrigin()).isEqualTo(UNENCRYPTED);
+    assertThat(scope.initialReputation()).isEqualTo(new P4kSourced<>(0L, UNENCRYPTED));
+    P4kReputationContextDto context = context(reputation, GUILD_CONTEXT);
+    assertThat(context.scopesOrigin()).isEqualTo(UNENCRYPTED);
+    assertThat(context.primaryScopeGuid())
+        .isEqualTo(new P4kSourced<>("f340b011-c40c-4229-b9c1-ce6a3eb1df77", UNENCRYPTED));
+    assertThat(faction(reputation, WAYFARERS).earnedScopesOrigin())
+        .as("every gain naming the faction and its contract's flags are marked unencrypted")
+        .isEqualTo(UNENCRYPTED);
+    assertThat(faction(reputation, DEFENSE_FORCE).earnedScopesOrigin())
+        .as("no gain names the faction, so nothing marks its earned scopes")
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
+    P4kFactionReputationDto guild = faction(reputation, GUILD);
+    assertThat(guild.lawful()).isEqualTo(new P4kSourced<>(true, UNENCRYPTED));
+    assertThat(guild.contextGuid().origin()).isEqualTo(UNENCRYPTED);
+    assertThat(guild.hostilityOrigin()).isEqualTo(UNENCRYPTED);
+    assertThat(guild.alliesOrigin()).isEqualTo(UNENCRYPTED);
+    assertThat(guild.perkListsOrigin()).isEqualTo(UNENCRYPTED);
+    P4kGameFactionDto blacJac = gameFaction(reputation, BLACJAC);
+    assertThat(blacJac.identityOrigin()).isEqualTo(UNENCRYPTED);
+    assertThat(blacJac.factionType()).isEqualTo(new P4kSourced<>("PrivateSecurity", UNENCRYPTED));
+    assertThat(blacJac.alliesOrigin()).isEqualTo(UNENCRYPTED);
+    assertThat(blacJac.enemiesOrigin()).isEqualTo(UNENCRYPTED);
+    assertThat(reputation.perkLists())
+        .extracting(P4kReputationPerkListDto::identityOrigin)
+        .containsOnly(UNENCRYPTED);
+  }
+
+  @Test
+  void anEncryptedReputationCell_marksItsValueEntryOrListEncrypted_andNoNeighbour() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ObjectNode steward = P4kReducedRecords.row(root, STANDINGS, GUID, GUILD_STEWARD);
+    ((ObjectNode) steward.get("minReputation")).put(ENCRYPTED_MARKER, true);
+    ObjectNode guildScope = P4kReducedRecords.row(root, SCOPES, GUID, GUILD_SCOPE);
+    ObjectNode map = (ObjectNode) P4kReducedRecords.value(guildScope.get("standingMap"));
+    ArrayNode ladder = (ArrayNode) P4kReducedRecords.value(map.get("standings"));
+    ((ObjectNode) ladder.get(2)).put(ENCRYPTED_MARKER, true);
+    ObjectNode guild = P4kReducedRecords.row(root, FACTION_REPUTATIONS, GUID, GUILD);
+    ((ObjectNode) guild.get("hostilityParams")).put(ENCRYPTED_MARKER, true);
+    ObjectNode blacJac = P4kReducedRecords.row(root, FACTIONS, GUID, BLACJAC);
+    ArrayNode friendlyFire =
+        (ArrayNode) P4kReducedRecords.value(blacJac.get("friendlyFireBehaviorOverrides"));
+    ObjectNode override = (ObjectNode) P4kReducedRecords.value(friendlyFire.get(0));
+    ((ObjectNode) override.get("shouldAllowFriendlyFire")).put(ENCRYPTED_MARKER, true);
+    ObjectNode wikelo = P4kReducedRecords.row(root, PERK_LISTS, GUID, WIKELO);
+    ArrayNode perks = (ArrayNode) P4kReducedRecords.value(wikelo.get("perks"));
+    ObjectNode core = (ObjectNode) P4kReducedRecords.value(perks.get(1));
+    ObjectNode corePerk = (ObjectNode) P4kReducedRecords.value(core.get("perk"));
+    ((ObjectNode) corePerk.get("name")).put(ENCRYPTED_MARKER, true);
+    JsonNode wayfarersGain = contractGain(root);
+    ((ObjectNode) wayfarersGain.get("scopeGuid")).put(ENCRYPTED_MARKER, true);
+
+    P4kReputationCatalogue reputation = read(root).reputation();
+
+    P4kReputationStandingDto standing = standing(reputation, GUILD_STEWARD);
+    assertThat(standing.minReputation().origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(standing.gated().origin()).isEqualTo(UNENCRYPTED);
+    assertThat(scope(reputation, GUILD_SCOPE).standingsOrigin())
+        .as("one encrypted ladder entry makes the whole ladder encrypted")
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(scope(reputation, GUILD_SCOPE).reputationCeiling().origin()).isEqualTo(UNENCRYPTED);
+    P4kFactionReputationDto guildFaction = faction(reputation, GUILD);
+    assertThat(guildFaction.hostilityOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(guildFaction.alliedOrigin()).isEqualTo(UNENCRYPTED);
+    assertThat(faction(reputation, WAYFARERS).earnedScopesOrigin())
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(gameFaction(reputation, BLACJAC).friendlyFire())
+        .extracting(P4kFriendlyFireOverride::origin)
+        .containsExactly(P4kValueOrigin.ENCRYPTED);
+    assertThat(gameFaction(reputation, BLACJAC).factionType().origin()).isEqualTo(UNENCRYPTED);
+    assertThat(
+            reputation.perkLists().stream()
+                .filter(list -> WIKELO.equals(list.guid()))
+                .findFirst()
+                .orElseThrow()
+                .perks())
+        .extracting(P4kReputationPerk::perkName, P4kReputationPerk::origin)
+        .startsWith(
+            tuple("Helmet", UNENCRYPTED),
+            tuple("Core", P4kValueOrigin.ENCRYPTED),
+            tuple("Arms", UNENCRYPTED));
+  }
+
+  @Test
+  void aLocationEntryWrittenInCells_carriesTheOriginOfItsCells() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ObjectNode sub =
+        P4kReducedRecords.row(root, CONTRACTS, "subContractGuid", FOXWELL_SUB_CONTRACT);
+    ArrayNode prerequisites = (ArrayNode) sub.get("locationPrerequisites");
+    ObjectNode plain = (ObjectNode) prerequisites.get(0);
+    ObjectNode fields = MAPPER.createObjectNode();
+    plain.properties().forEach(field -> fields.set(field.getKey(), wrapped(field.getValue())));
+    prerequisites.set(0, wrapped(fields));
+
+    P4kContractDto contract = contract(read(root).contracts().contracts(), FOXWELL_SUB_CONTRACT);
+
+    assertThat(contract.locationPrerequisites())
+        .containsExactly(
+            new P4kContractDto.LocationPrerequisite(
+                "InvisibleTimer_MissionLocation_BP", null, "handler", "LocalSystem", UNENCRYPTED));
+  }
+
+  /**
+   * Wraps a value in a sourced cell marked unencrypted.
+   *
+   * @param value the value
+   * @return the cell
+   */
+  @NotNull
+  private static ObjectNode wrapped(@NotNull JsonNode value) {
+    ObjectNode cell = MAPPER.createObjectNode();
+    cell.put("state", value.isNull() ? "null" : "present");
+    cell.set("value", value);
+    cell.put(ENCRYPTED_MARKER, false);
+    return cell;
+  }
+
+  /**
+   * Finds a standing of the reputation records.
+   *
+   * @param reputation the reputation records
+   * @param guid the standing's GUID
+   * @return the standing
+   */
+  @NotNull
+  private static P4kReputationStandingDto standing(
+      @NotNull P4kReputationCatalogue reputation, @NotNull String guid) {
+    return reputation.standings().stream()
+        .filter(standing -> guid.equals(standing.guid()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /**
+   * Finds a scope of the reputation records.
+   *
+   * @param reputation the reputation records
+   * @param guid the scope's GUID
+   * @return the scope
+   */
+  @NotNull
+  private static P4kReputationScopeDto scope(
+      @NotNull P4kReputationCatalogue reputation, @NotNull String guid) {
+    return reputation.scopes().stream()
+        .filter(scope -> guid.equals(scope.guid()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /**
+   * Finds a context of the reputation records.
+   *
+   * @param reputation the reputation records
+   * @param guid the context's GUID
+   * @return the context
+   */
+  @NotNull
+  private static P4kReputationContextDto context(
+      @NotNull P4kReputationCatalogue reputation, @NotNull String guid) {
+    return reputation.contexts().stream()
+        .filter(context -> guid.equals(context.guid()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /**
+   * Finds a faction reputation of the reputation records.
+   *
+   * @param reputation the reputation records
+   * @param guid the faction reputation's GUID
+   * @return the faction reputation
+   */
+  @NotNull
+  private static P4kFactionReputationDto faction(
+      @NotNull P4kReputationCatalogue reputation, @NotNull String guid) {
+    return reputation.factionReputations().stream()
+        .filter(faction -> guid.equals(faction.guid()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /**
+   * Finds a faction of the reputation records.
+   *
+   * @param reputation the reputation records
+   * @param guid the faction's GUID
+   * @return the faction
+   */
+  @NotNull
+  private static P4kGameFactionDto gameFaction(
+      @NotNull P4kReputationCatalogue reputation, @NotNull String guid) {
+    return reputation.gameFactions().stream()
+        .filter(faction -> guid.equals(faction.guid()))
+        .findFirst()
+        .orElseThrow();
   }
 
   @Test
@@ -606,7 +836,11 @@ class P4kReducedCatalogueReaderTest {
     assertThat(sub.locationPrerequisites())
         .containsExactly(
             new P4kContractDto.LocationPrerequisite(
-                "InvisibleTimer_MissionLocation_BP", null, "handler", "LocalSystem"));
+                "InvisibleTimer_MissionLocation_BP",
+                null,
+                "handler",
+                "LocalSystem",
+                P4kValueOrigin.ENCRYPTED));
   }
 
   @Test

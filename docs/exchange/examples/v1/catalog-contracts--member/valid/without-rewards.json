@@ -1,0 +1,105 @@
+{
+  "bt": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+  "guid": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
+  "retired": null,
+  "visibleInBasetool": true,
+  "sources": [
+    "P4K"
+  ],
+  "contractGuid": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
+  "subContractGuid": null,
+  "debugName": "Mining_Hauling_Stanton_T1_Sub2",
+  "title": "Covalex Hauling: Local Delivery",
+  "contractor": "Covalex Shipping",
+  "missionType": "Delivery",
+  "handler": "MissionBroker_Hauling",
+  "generatorGuid": "a3b4c5d6-e7f8-4a9b-8c0d-1e2f3a4b5c6d",
+  "generatorRecordPath": "libs/foundry/records/contracts/hauling/stanton_hauling.xml",
+  "templateGuid": "b4c5d6e7-f8a9-4b0c-9d1e-2f3a4b5c6d7e",
+  "brokerEntryGuid": null,
+  "missionTypeGuid": "c5d6e7f8-a9b0-4c1d-8e2f-3a4b5c6d7e8f",
+  "factionBt": "8b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e",
+  "factionGuid": "d6e7f8a9-b0c1-4d2e-9f3a-4b5c6d7e8f9a",
+  "giverFactionBt": null,
+  "giverFactionGuid": "e7f8a9b0-c1d2-4e3f-8a4b-5c6d7e8f9a0b",
+  "giverFactionSource": "generator",
+  "minStandingGuid": "f8a9b0c1-d2e3-4f4a-9b5c-6d7e8f9a0b1c",
+  "maxStandingGuid": null,
+  "release": {
+    "notForRelease": false,
+    "workInProgress": false,
+    "handlerNotForRelease": false,
+    "handlerWorkInProgress": false
+  },
+  "cooldowns": {
+    "hasPersonalCooldown": true,
+    "personalCooldownTime": 600.0,
+    "personalCooldownTimeVariation": 60.0,
+    "abandonedCooldownTime": 300.0,
+    "abandonedCooldownTimeVariation": 0.0,
+    "layer": "generator"
+  },
+  "timeToComplete": 3600.0,
+  "buyInAmount": 0,
+  "rules": {
+    "canBeShared": {
+      "value": true,
+      "layer": "contract"
+    },
+    "illegal": {
+      "value": false,
+      "layer": "generator"
+    },
+    "onceOnly": {
+      "value": false,
+      "layer": "generator"
+    },
+    "maxPlayersPerInstance": {
+      "value": 4,
+      "layer": "generator"
+    },
+    "availableInPrison": {
+      "value": false,
+      "layer": "generator"
+    },
+    "canReacceptAfterAbandoning": {
+      "value": true,
+      "layer": "generator"
+    },
+    "canReacceptAfterFailing": {
+      "value": true,
+      "layer": "generator"
+    },
+    "hideInMobiGlas": {
+      "value": false,
+      "layer": "generator"
+    }
+  },
+  "offer": {
+    "localityGuids": [],
+    "brokerFallback": true,
+    "places": []
+  },
+  "pickupPlaces": [],
+  "blueprintRewards": [],
+  "reputationGains": [],
+  "standingRequirements": [],
+  "fixedRewards": [],
+  "locationQueries": [
+    {
+      "variable": "Location",
+      "placeholder": "Location",
+      "level": "Contract",
+      "queryGuid": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f"
+    }
+  ],
+  "locationPrerequisites": [
+    {
+      "variable": "Location",
+      "placeholder": "Location",
+      "level": "Contract",
+      "locationLevelType": "LocalSystem"
+    }
+  ],
+  "corrections": []
+}

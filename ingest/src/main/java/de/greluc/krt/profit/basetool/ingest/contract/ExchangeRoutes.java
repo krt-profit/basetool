@@ -84,6 +84,15 @@ public final class ExchangeRoutes {
   /** The blueprint pools catalogue domain, read under the blueprints' scope (REQ-CATX-020). */
   public static final String CATALOG_BLUEPRINT_POOLS = "/catalog/blueprint-pools";
 
+  /** The contracts catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-021). */
+  public static final String CATALOG_CONTRACTS = "/catalog/contracts";
+
+  /** The contract scenarios catalogue domain, read under the contracts' scope (REQ-CATX-022). */
+  public static final String CATALOG_CONTRACT_SCENARIOS = "/catalog/contract-scenarios";
+
+  /** The factions catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-023). */
+  public static final String CATALOG_FACTIONS = "/catalog/factions";
+
   /** One snapshot page below a catalogue domain's entry point (REQ-CATX-005). */
   public static final String CATALOG_PAGE = "/v/{version}/{page}";
 
@@ -145,6 +154,24 @@ public final class ExchangeRoutes {
               HttpMethod.GET,
               GATEWAY + CATALOG_BLUEPRINT_POOLS + CATALOG_PAGE,
               "exchange.catalog.blueprints.read"),
+          route(HttpMethod.GET, GATEWAY + CATALOG_CONTRACTS, "exchange.catalog.contracts.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_CONTRACTS + CATALOG_PAGE,
+              "exchange.catalog.contracts.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_CONTRACT_SCENARIOS,
+              "exchange.catalog.contracts.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_CONTRACT_SCENARIOS + CATALOG_PAGE,
+              "exchange.catalog.contracts.read"),
+          route(HttpMethod.GET, GATEWAY + CATALOG_FACTIONS, "exchange.catalog.factions.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_FACTIONS + CATALOG_PAGE,
+              "exchange.catalog.factions.read"),
           route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),
           write(

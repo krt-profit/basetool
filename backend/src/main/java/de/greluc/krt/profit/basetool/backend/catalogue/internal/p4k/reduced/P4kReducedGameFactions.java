@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kFriendlyFireOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameFactionDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
@@ -30,8 +31,8 @@ import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Builds the factions of {@code definitions.factions} (REQ-P4K-090); a display name is a game-text
- * id resolved once every text table is read.
+ * Builds the factions of {@code definitions.factions} (REQ-P4K-090), each value with its origin
+ * (REQ-P4K-114); a display name is a game-text id resolved once every text table is read.
  */
 final class P4kReducedGameFactions {
 
@@ -50,22 +51,30 @@ final class P4kReducedGameFactions {
     String guid = P4kReducedCells.text(row.get("guid"));
     String className = P4kReducedCells.text(row.get("className"));
     String recordPath = P4kReducedCells.text(row.get("recordPath"));
-    String factionType = P4kReducedCells.text(row.get("factionType"));
-    String defaultReaction = P4kReducedCells.text(row.get("defaultReaction"));
-    Boolean ableToArrest = P4kReducedCells.bool(row.get("ableToArrest"));
-    Boolean policesLawfulTrespass = P4kReducedCells.bool(row.get("policesLawfulTrespass"));
-    Boolean policesCriminality = P4kReducedCells.bool(row.get("policesCriminality"));
-    Boolean noLegalRights = P4kReducedCells.bool(row.get("noLegalRights"));
-    List<String> allies = P4kReducedCells.links(row.get("alliedFactions"));
-    List<String> enemies = P4kReducedCells.links(row.get("enemyFactions"));
+    P4kValueOrigin identityOrigin = P4kReducedCells.identityOrigin(row);
+    P4kSourced<String> factionType = P4kReducedCells.sourcedText(row.get("factionType"));
+    P4kSourced<String> defaultReaction = P4kReducedCells.sourcedText(row.get("defaultReaction"));
+    P4kSourced<Boolean> ableToArrest = P4kReducedCells.sourcedBool(row.get("ableToArrest"));
+    P4kSourced<Boolean> policesLawfulTrespass =
+        P4kReducedCells.sourcedBool(row.get("policesLawfulTrespass"));
+    P4kSourced<Boolean> policesCriminality =
+        P4kReducedCells.sourcedBool(row.get("policesCriminality"));
+    P4kSourced<Boolean> noLegalRights = P4kReducedCells.sourcedBool(row.get("noLegalRights"));
+    JsonNode alliesNode = row.get("alliedFactions");
+    List<String> allies = P4kReducedCells.links(alliesNode);
+    P4kValueOrigin alliesOrigin = P4kReducedCells.strictest(alliesNode);
+    JsonNode enemiesNode = row.get("enemyFactions");
+    List<String> enemies = P4kReducedCells.links(enemiesNode);
+    P4kValueOrigin enemiesOrigin = P4kReducedCells.strictest(enemiesNode);
     List<P4kFriendlyFireOverride> friendlyFire =
         friendlyFire(row.get("friendlyFireBehaviorOverrides"));
-    String reputation = P4kReducedCells.link(row.get("factionReputationRef"));
+    P4kSourced<String> reputation = P4kReducedCells.sourcedLink(row.get("factionReputationRef"));
     factions.add(texts ->
         new P4kGameFactionDto(
             guid,
             className,
             recordPath,
+            identityOrigin,
             texts.resolve(nameId),
             factionType,
             defaultReaction,
@@ -74,7 +83,9 @@ final class P4kReducedGameFactions {
             policesCriminality,
             noLegalRights,
             allies,
+            alliesOrigin,
             enemies,
+            enemiesOrigin,
             friendlyFire,
             reputation));
   }
@@ -91,7 +102,8 @@ final class P4kReducedGameFactions {
   }
 
   /**
-   * Reads the friendly-fire overrides of a faction.
+   * Reads the friendly-fire overrides of a faction, each with the strictest origin of its cells and
+   * the list's.
    *
    * @param node the list's cell, or {@code null}
    * @return the overrides in the catalogue's order, or {@code null} when it states no list
@@ -101,12 +113,14 @@ final class P4kReducedGameFactions {
     if (!P4kReducedCells.value(node).isArray()) {
       return null;
     }
+    P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
     List<P4kFriendlyFireOverride> overrides = new ArrayList<>();
-    for (JsonNode entry : P4kReducedCells.list(node)) {
+    for (JsonNode cell : P4kReducedCells.elements(node)) {
       overrides.add(
           new P4kFriendlyFireOverride(
-              P4kReducedCells.text(P4kReducedCells.child(entry, "reactionType")),
-              P4kReducedCells.bool(P4kReducedCells.child(entry, "shouldAllowFriendlyFire"))));
+              P4kReducedCells.text(P4kReducedCells.child(cell, "reactionType")),
+              P4kReducedCells.bool(P4kReducedCells.child(cell, "shouldAllowFriendlyFire")),
+              listOrigin.and(P4kReducedCells.strictest(cell))));
     }
     return overrides;
   }

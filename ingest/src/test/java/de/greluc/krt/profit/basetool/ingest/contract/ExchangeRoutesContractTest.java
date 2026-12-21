@@ -83,20 +83,21 @@ class ExchangeRoutesContractTest {
   void aCatalogueDomainsEntryAndPagesAreReadsUnderTheDomainsOwnScope() {
     Map<String, String> scopes =
         Map.of(
-            "/exchange/v1/catalog/manufacturers", "exchange.catalog.manufacturers.read",
-            "/exchange/v1/catalog/manufacturers/v/7/1", "exchange.catalog.manufacturers.read",
-            "/exchange/v1/catalog/items", "exchange.catalog.items.read",
-            "/exchange/v1/catalog/items/v/7/1", "exchange.catalog.items.read",
-            "/exchange/v1/catalog/blueprints", "exchange.catalog.blueprints.read",
-            "/exchange/v1/catalog/blueprints/v/7/1", "exchange.catalog.blueprints.read",
-            "/exchange/v1/catalog/commodities", "exchange.catalog.commodities.read",
-            "/exchange/v1/catalog/commodities/v/7/1", "exchange.catalog.commodities.read",
-            "/exchange/v1/catalog/blueprint-pools", "exchange.catalog.blueprints.read",
-            "/exchange/v1/catalog/blueprint-pools/v/7/1", "exchange.catalog.blueprints.read");
-    scopes.forEach((path, scope) -> {
-      ExchangeRoutes.Route route = ExchangeRoutes.find("GET", path).orElseThrow();
-      assertThat(route.capability()).as(path).isEqualTo(scope);
-      assertThat(route.write()).as(path).isFalse();
+            "manufacturers", "exchange.catalog.manufacturers.read",
+            "items", "exchange.catalog.items.read",
+            "blueprints", "exchange.catalog.blueprints.read",
+            "commodities", "exchange.catalog.commodities.read",
+            "blueprint-pools", "exchange.catalog.blueprints.read",
+            "contracts", "exchange.catalog.contracts.read",
+            "contract-scenarios", "exchange.catalog.contracts.read",
+            "factions", "exchange.catalog.factions.read");
+    scopes.forEach((domain, scope) -> {
+      for (String path :
+          List.of("/exchange/v1/catalog/" + domain, "/exchange/v1/catalog/" + domain + "/v/7/1")) {
+        ExchangeRoutes.Route route = ExchangeRoutes.find("GET", path).orElseThrow();
+        assertThat(route.capability()).as(path).isEqualTo(scope);
+        assertThat(route.write()).as(path).isFalse();
+      }
     });
     assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/ships")).isEmpty();
     assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/manufacturers/v/7")).isEmpty();

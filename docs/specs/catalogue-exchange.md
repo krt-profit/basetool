@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-21.
-> **Owner area:** CATX · **Related ADRs:** ADR-0344, ADR-0448, ADR-0454, ADR-0465, ADR-0466
+> **Owner area:** CATX · **Related ADRs:** ADR-0344, ADR-0448, ADR-0454, ADR-0465, ADR-0466, ADR-0468
 
 # Catalogue exchange
 
@@ -33,6 +33,9 @@ consent line, `xchConsentCatalogRead` (REQ-XCH-005). The domains served:
 | `blueprints` | `exchange.catalog.blueprints.read` | one per blueprint |
 | `commodities` | `exchange.catalog.commodities.read` | one per commodity |
 | `blueprint-pools` | `exchange.catalog.blueprints.read` | one per blueprint pool |
+| `contracts` | `exchange.catalog.contracts.read` | one per contract record |
+| `contract-scenarios` | `exchange.catalog.contracts.read` | one per contract scenario |
+| `factions` | `exchange.catalog.factions.read` | one per faction reputation |
 
 No client is granted a catalogue scope before the limits of #3099 are in force.
 
@@ -47,7 +50,9 @@ built for the public route of #3109 and not served yet.
   public value and neither an administrator nor the P4K review hid it. Public rows carry no
   `visibleInBasetool` and no `sources`.
 - **`member`** adds the values of origin `ENCRYPTED`, the SC Wiki values and the display names (the
-  English `name`, never `name_de`).
+  English `name`, never `name_de`). In the domains `contracts`, `contract-scenarios` and
+  `factions` the display names are game texts, delivered to members by exception ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)):
+  only the English names REQ-CATX-021 and REQ-CATX-023 list, never a description.
 - **Never**, in either variant: UEX-only columns, bookkeeping (sync stamps, run ids, `version`,
   timestamps of the row itself), raw admin columns, evidence JSONs (a correction's evidence link is
   REQ-CATX-015's), game texts other than display names, media, the author of a correction.
@@ -139,6 +144,11 @@ blueprints are never merged, so the `blueprints` entry point lists none.
   value by REQ-CATX-002) or `BASETOOL` (made by the Basetool itself).
 - The classes `DISPLAY_NAME` and `CURATOR_TEXT` are member-only; a correction's reasons and evidence
   are `CURATOR_TEXT`.
+- The English display names that are game texts (contract titles, contractors, mission types,
+  place names, the names of faction reputations, scopes, standings, perks and game factions)
+  reach the builder only through `catalogue.api.CatalogueDisplayNameReader`. Its implementation is
+  the one class the getter rule of REQ-XCH-050 exempts, and only for the fields `name`, `title`,
+  `contractor` and `missionType` ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)).
 - A contract test proves each `$defs/public` row schema a strict subset of its `$defs/member` row
   schema, without a member-only class and without origin `ENCRYPTED`.
 - Enums are `UPPER_SNAKE_CASE` and know `UNKNOWN`; timestamps are RFC 3339 UTC; GUIDs are lower
@@ -157,7 +167,8 @@ A manufacturer row carries, besides REQ-CATX-003:
 ### REQ-CATX-012 — the snapshot builder is measured
 
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counts the builds per domain
-  (`manufacturers`, `items`, `blueprints`, `commodities`, `blueprint-pools`) by outcome
+  (`manufacturers`, `items`, `blueprints`, `commodities`, `blueprint-pools`, `contracts`,
+  `contract-scenarios`, `factions`) by outcome
   (`new_version`, `unchanged`, `failed`).
 - `basetool_exchange_catalog_snapshot_version{domain,variant}` holds the current version.
 - `basetool_exchange_catalog_page_bytes_max{domain}` holds the largest page of the current member
@@ -221,8 +232,8 @@ it. A correction of a record the P4K deletion retired is not marked either, sinc
 Marking needs no scope or consent beyond the domain's own (REQ-CATX-001).
 
 A row whose values come from several P4K records — a commodity with its resource groups and its
-resource type — lists the markers of its own record first, then those of each other record
-in the order the row delivers it.
+resource type, a faction with its scopes and standings — lists the markers of its own record first,
+then those of each other record in the order the row delivers it.
 
 ### REQ-CATX-018 — the blueprints domain
 
@@ -308,3 +319,90 @@ and a pool with no public value and no public slot.
 Corrections of a pool record mark `/totalWeight` and a slot's `weight` or `blueprintGuid` at the
 row's entry for that slot (`/slots/<n>/weight`, `/slots/<n>/blueprintGuid`), each only while the row
 delivers it.
+
+### REQ-CATX-021 — the contracts domain
+
+The domain `contracts` lists the contract records (REQ-P4K-109), one row per contract
+and per sub contract, read under `exchange.catalog.contracts.read`. A row carries, besides
+REQ-CATX-003 (only the P4K knows a contract):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `contractGuid`, `subContractGuid`, `debugName`, `handler` | the record's identity | each public when attested `UNENCRYPTED`, else `null` |
+| `title`, `contractor`, `missionType` | the English display texts of the contract | member |
+| `generatorGuid`, `generatorRecordPath`, `templateGuid`, `brokerEntryGuid`, `missionTypeGuid` | the records the contract comes from | each public when attested `UNENCRYPTED`, else `null` |
+| `factionBt`, `factionGuid`, `giverFactionBt`, `giverFactionGuid`, `giverFactionSource` | the faction reputation the contract counts for and the one that gives it; `…Bt` is `null` for a faction the Basetool does not hold | each public when attested `UNENCRYPTED`, else `null` |
+| `minStandingGuid`, `maxStandingGuid` | the standing band the contract needs | each public when attested `UNENCRYPTED`, else `null` |
+| `release` | `{notForRelease, workInProgress, handlerNotForRelease, handlerWorkInProgress}` | each public when attested `UNENCRYPTED`, else `null` |
+| `cooldowns` | `{hasPersonalCooldown, personalCooldownTime, personalCooldownTimeVariation, abandonedCooldownTime, abandonedCooldownTimeVariation, layer}` | each public when attested `UNENCRYPTED`, else `null` |
+| `timeToComplete`, `buyInAmount` | the contract's values | each public when attested `UNENCRYPTED`, else `null` |
+| `rules` | `canBeShared`, `illegal`, `onceOnly`, `maxPlayersPerInstance`, `availableInPrison`, `canReacceptAfterAbandoning`, `canReacceptAfterFailing`, `hideInMobiGlas`, each `{value, layer}` with the layer that set it | value and layer each public when attested `UNENCRYPTED`, else `null` |
+| `offer` | `{localityGuids, brokerFallback, places[]}`, a place `{starmapObjectGuid, objectType, name}`, `name` the place's English name | `localityGuids` and `name` member only; `brokerFallback` public when attested `UNENCRYPTED`; each place public when its own origin is `UNENCRYPTED` |
+| `pickupPlaces[]` | places as above | each public when its own origin is `UNENCRYPTED`, without `name` |
+| `blueprintRewards[]` | `{poolBt, poolGuid, source, chance}`, `poolBt` the blueprint pool (REQ-CATX-020) | each public when its own origin is `UNENCRYPTED` |
+| `reputationGains[]` | `{factionBt, factionGuid, scopeGuid, amount}` | each public when its own origin is `UNENCRYPTED` |
+| `standingRequirements[]` | `{level, exclude, includePrerequisiteWhenSharing, factionBt, factionGuid, scopeGuid, minStandingGuid, maxStandingGuid}` | each public when its own origin is `UNENCRYPTED` |
+| `fixedRewards[]` | `{currency, amount, maxAmount, plusBonuses}` | each public when its own origin is `UNENCRYPTED` |
+| `locationQueries[]` | `{variable, placeholder, level, queryGuid}`, the location queries in the record's order (REQ-P4K-109) | each public when its own origin is `UNENCRYPTED` |
+| `locationPrerequisites[]` | `{variable, placeholder, level, locationLevelType}`, the location prerequisites in the record's order | each public when its own origin is `UNENCRYPTED` |
+
+The display texts are delivered to members by exception ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)); descriptions and German texts
+are never delivered. A contract the P4K deletion or the review retired stays in the member
+variant with its `retired`; the public variant leaves out a contract the review hid and a
+contract with no public value and no public list entry.
+
+Corrections of a contract record mark the field the row delivers for the corrected column — a rule
+at `/rules/<rule>/value` or `/rules/<rule>/layer`, a cooldown at `/cooldowns/<field>` — and a list
+entry's value at the row's entry for it (`/blueprintRewards/<n>/chance`,
+`/locationQueries/<n>/queryGuid`); a correction of one
+locality points at `/offer/localityGuids` and names it in `index`, in `member` only.
+
+### REQ-CATX-022 — the contract scenarios domain
+
+The domain `contract-scenarios` lists the contract scenarios (REQ-P4K-109), the progression
+ladders of the contract generators, read under the contracts' scope
+`exchange.catalog.contracts.read`. A row carries, besides REQ-CATX-003 (only the P4K knows a
+scenario):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `className`, `recordPath` | the scenario record | each public when attested `UNENCRYPTED`, else `null` |
+| `tiers[]` | `{faction, gameFactionGuid, factionBt, factionGuid, pointsAsPercent, progression, completionType, minMultiplierThreshold, tier, minPoints, globalPointsMultiplier, badgeToAward, blueprintPools[]}` in the scenario's order, a pool `{poolBt, poolGuid}` | each tier public when its own origin is `UNENCRYPTED` |
+
+The public variant leaves out a scenario the review hid and a scenario with no public value and no
+public tier. Corrections of a scenario record mark `/className` and a tier's value at the row's
+entry for that tier (`/tiers/<n>/minPoints`, `/tiers/<n>/blueprintPools`), each only while the row
+delivers it.
+
+### REQ-CATX-023 — the factions domain
+
+The domain `factions` lists the faction reputations (REQ-P4K-089), each with the scopes and
+standing ladders of its reputation context, its perk lists and the game factions that name it
+as their reputation, read under `exchange.catalog.factions.read`. A row carries, besides
+REQ-CATX-003 (only the P4K knows a faction reputation):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `className`, `recordName` | the faction reputation record | each public when attested `UNENCRYPTED`, else `null` |
+| `name` | the faction's English display name | member |
+| `lawful`, `npc` | the faction's flags | each public when attested `UNENCRYPTED`, else `null` |
+| `contextGuid` | the reputation context | public when attested `UNENCRYPTED`, else `null` |
+| `hostility`, `allied` | `{sourceType, scopeGuid, standingGuid}`, the standing from which the faction is hostile or allied, `null` when none | each public when attested `UNENCRYPTED`, else `null` |
+| `allies[]`, `enemies[]` | `{bt, guid}`, the allied and hostile faction reputations the Basetool holds, in the record's order | each list public when attested `UNENCRYPTED`, else empty |
+| `earnedScopeGuids[]` | the scopes a player earns reputation in | public when attested `UNENCRYPTED`, else empty |
+| `scopes[]` | `{guid, className, name, scopeName, initialReputation, reputationCeiling, primary, standings[]}` in the context's order, a standing `{guid, className, recordName, name, minReputation, gated, driftReputation, driftTimeHours}` in the ladder's order | the list public when the context's scope list is attested `UNENCRYPTED`, else empty; each value and ladder as above; `name` member only |
+| `perkLists[]` | `{guid, className, perks[]}` in the faction's order, a perk `{scopeGuid, standingGuid, perkType, perkName, name, rewardItemBt, rewardItemGuid}` in the list's order, `rewardItemBt` `null` for an item the Basetool does not hold | the list public when attested `UNENCRYPTED`, else empty; each perk public when its own origin is `UNENCRYPTED`; `name` member only |
+| `gameFactions[]` | `{guid, className, name, factionType, defaultReaction, ableToArrest, policesLawfulTrespass, policesCriminality, noLegalRights, allyGuids, enemyGuids, friendlyFire[]}` ordered by `guid`, an override `{reaction, allowFriendlyFire}` | each game faction public when its link to the faction is attested `UNENCRYPTED`; each value as above; each override public when its own origin is `UNENCRYPTED`; `name` member only |
+
+Origins come from the reputation import (REQ-P4K-114). The display names are delivered to
+members by exception ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)); descriptions, German names and perk descriptions are never
+delivered. A scope, standing, perk list or game faction the review hid is left out of the row,
+and a game faction without a faction reputation is in no row. A faction the P4K deletion or the
+review retired stays with its `retired`; the public variant leaves out a faction the review hid
+and a faction with no public value, scope, perk list or game faction.
+
+Corrections of the faction record mark its field (`/lawful`, `/hostility/standingGuid`) and a list
+entry at its list (`/allies`) with `index`; corrections of a scope mark
+`/scopes/<n>/<field>`, of a standing `/scopes/<n>/standings/<m>/<field>`, of a game faction
+`/gameFactions/<n>/<field>` — the faction's first, then each scope's, each standing's and each
+game faction's. A perk list's corrections are not marked.

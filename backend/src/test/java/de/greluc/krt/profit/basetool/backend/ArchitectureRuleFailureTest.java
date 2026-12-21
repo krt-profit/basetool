@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -32,6 +33,7 @@ import de.greluc.krt.profit.basetool.architecture.fixtures.bank.LedgerFixtureSer
 import de.greluc.krt.profit.basetool.architecture.fixtures.bankseam.SanctionedBridge;
 import de.greluc.krt.profit.basetool.architecture.fixtures.cycles.alpha.Alpha;
 import de.greluc.krt.profit.basetool.architecture.fixtures.exchange.ExchangeFixtureController;
+import de.greluc.krt.profit.basetool.architecture.fixtures.exchangeleak.FixtureDisplayNameReader;
 import de.greluc.krt.profit.basetool.architecture.fixtures.exchangeleak.FixtureScopeService;
 import de.greluc.krt.profit.basetool.architecture.fixtures.injection.FieldInjectedFixture;
 import de.greluc.krt.profit.basetool.architecture.fixtures.layers.FixtureMapper;
@@ -269,6 +271,23 @@ class ArchitectureRuleFailureTest {
                 .getFailureReport()
                 .getDetails())
         .as("an unmarked getter stays allowed")
+        .noneMatch(detail -> detail.contains("getName()"));
+    DescribedPredicate<JavaClass> displayNameReader =
+        DescribedPredicate.describe(
+            "the fixture display-name reader",
+            javaClass -> javaClass.isEquivalentTo(FixtureDisplayNameReader.class));
+    assertReports(
+        ArchitectureTest.onlyEnglishDisplayNamesRule(displayNameReader),
+        EXCHANGE,
+        "getDescription()");
+    assertReports(
+        ArchitectureTest.onlyEnglishDisplayNamesRule(displayNameReader), EXCHANGE, "getNameDe()");
+    assertThat(
+            ArchitectureTest.onlyEnglishDisplayNamesRule(displayNameReader)
+                .evaluate(EXCHANGE)
+                .getFailureReport()
+                .getDetails())
+        .as("the English display name stays allowed")
         .noneMatch(detail -> detail.contains("getName()"));
   }
 

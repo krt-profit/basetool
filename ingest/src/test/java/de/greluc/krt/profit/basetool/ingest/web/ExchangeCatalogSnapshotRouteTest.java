@@ -64,7 +64,7 @@ import org.springframework.web.context.WebApplicationContext;
  * entry point with its version as the ETag and a {@code 304} for a matching {@code If-None-Match},
  * the immutable pages checked against their domain's rows, each domain behind its own scope, the
  * checked path segments and the passed-through snapshot refusals (REQ-CATX-004, REQ-CATX-005,
- * REQ-CATX-007, REQ-CATX-013, REQ-CATX-018, REQ-CATX-019).
+ * REQ-CATX-007, REQ-CATX-013, REQ-CATX-018, REQ-CATX-019, REQ-CATX-021, REQ-CATX-023).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class ExchangeCatalogSnapshotRouteTest {
@@ -73,6 +73,7 @@ class ExchangeCatalogSnapshotRouteTest {
   private static final String CONNECT_ONLY = "catalog-connect-only-token";
   private static final String ITEMS_TOKEN = "catalog-items-token";
   private static final String CRAFTING_TOKEN = "catalog-crafting-token";
+  private static final String GAME_WORLD_TOKEN = "catalog-game-world-token";
   private static final String ENTRY = "/exchange/v1/catalog/manufacturers";
   private static final String PAGE = ENTRY + "/v/7/1";
   private static final String BACKEND_ENTRY = "/api/v1/exchange/catalog/domains/manufacturers";
@@ -140,6 +141,15 @@ class ExchangeCatalogSnapshotRouteTest {
                 "exchange.connect exchange.catalog.blueprints.read"
                     + " exchange.catalog.commodities.read",
                 Instant.now().minusSeconds(30)));
+    when(jwtDecoder.decode(GAME_WORLD_TOKEN))
+        .thenReturn(
+            ExchangeTestSupport.token(
+                GAME_WORLD_TOKEN,
+                "basetool-ingest",
+                ExchangeTestSupport.thumbprint(key),
+                member,
+                "exchange.connect exchange.catalog.contracts.read exchange.catalog.factions.read",
+                Instant.now().minusSeconds(30)));
     when(registryReader.current())
         .thenReturn(
             ExchangeTestSupport.registryWithLimits(
@@ -148,7 +158,9 @@ class ExchangeCatalogSnapshotRouteTest {
                     "exchange.catalog.manufacturers.read",
                     "exchange.catalog.items.read",
                     "exchange.catalog.blueprints.read",
-                    "exchange.catalog.commodities.read"),
+                    "exchange.catalog.commodities.read",
+                    "exchange.catalog.contracts.read",
+                    "exchange.catalog.factions.read"),
                 "2.0.0",
                 120));
     when(revocationReader.isDenied(anyString())).thenReturn(false);
@@ -374,35 +386,56 @@ class ExchangeCatalogSnapshotRouteTest {
 
   @Test
   void theCraftingDomainsEntriesAndPagesAreRelayedToTheirOwnDomains() throws Exception {
-    for (Map.Entry<String, String> pageDef :
+    assertRelayed(
+        CRAFTING_TOKEN,
         Map.of(
-                "blueprints", "blueprintsPage",
-                "commodities", "commoditiesPage",
-                "blueprint-pools", "blueprintPoolsPage")
-            .entrySet()) {
-      String domain = pageDef.getKey();
-      String entry = "/exchange/v1/catalog/" + domain;
-      String backend = "/api/v1/exchange/catalog/domains/" + domain;
-      when(relay.forward(eq(HttpMethod.GET), eq(backend), isNull(), any(), any()))
-          .thenReturn(
-              ok(ExchangeTestSupport.example("catalog-entry/valid/" + domain + "-member.json")));
-      when(relay.forward(eq(HttpMethod.GET), eq(backend + "/v/7/1"), isNull(), any(), any()))
-          .thenReturn(
-              ok(
-                  ExchangeTestSupport.example(
-                      "catalog-page--" + pageDef.getValue() + "/valid/first-page.json")));
+            "blueprints", "blueprintsPage",
+            "commodities", "commoditiesPage",
+            "blueprint-pools", "blueprintPoolsPage"));
+  }
 
-      call(CRAFTING_TOKEN, entry, null)
-          .andExpect(status().isOk())
-          .andExpect(header().string(HttpHeaders.ETAG, ETAG))
-          .andExpect(jsonPath("$.domain").value(domain))
-          .andExpect(jsonPath("$.pages[0]").value(entry + "/v/7/1"));
-      call(CRAFTING_TOKEN, entry + "/v/7/1", null)
-          .andExpect(status().isOk())
-          .andExpect(header().string(HttpHeaders.CACHE_CONTROL, PAGE_CACHE))
-          .andExpect(jsonPath("$.domain").value(domain))
-          .andExpect(jsonPath("$.rows.length()").value(1));
-    }
+  @Test
+  void theContractAndFactionDomainsEntriesAndPagesAreRelayedToTheirOwnDomains() throws Exception {
+    assertRelayed(
+        GAME_WORLD_TOKEN,
+        Map.of(
+            "contracts", "contractsPage",
+            "contract-scenarios", "contractScenariosPage",
+            "factions", "factionsPage"));
+  }
+
+  @Test
+  void aFactionsPageAnsweredForTheContractsRouteIsARelayFailure() throws Exception {
+    when(relay.forward(
+            eq(HttpMethod.GET),
+            eq("/api/v1/exchange/catalog/domains/contracts/v/7/1"),
+            isNull(),
+            any(),
+            any()))
+        .thenReturn(
+            ok(ExchangeTestSupport.example("catalog-page--factionsPage/valid/first-page.json")));
+
+    call(GAME_WORLD_TOKEN, "/exchange/v1/catalog/contracts/v/7/1", null)
+        .andExpect(status().isBadGateway())
+        .andExpect(jsonPath("$.code").value(ExchangeRelay.RELAY_FAILED));
+  }
+
+  @Test
+  void theContractsAndFactionsScopesOpenNoOtherDomain() throws Exception {
+    call(CRAFTING_TOKEN, "/exchange/v1/catalog/contracts", null)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+    call(CRAFTING_TOKEN, "/exchange/v1/catalog/contract-scenarios/v/7/1", null)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+    call(ITEMS_TOKEN, "/exchange/v1/catalog/factions/v/7/1", null)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+    call(GAME_WORLD_TOKEN, "/exchange/v1/catalog/blueprints", null)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
   }
 
   @Test
@@ -486,5 +519,39 @@ class ExchangeCatalogSnapshotRouteTest {
             request.header(HttpHeaders.IF_NONE_MATCH, ifNoneMatch);
           }
         });
+  }
+
+  /**
+   * Relays each domain's entry point and first page with the given token and checks both answers.
+   *
+   * @param token the bearer token holding the domains' scopes
+   * @param pageDefs the page definition of each domain, by slug
+   * @throws Exception when a call fails
+   */
+  private void assertRelayed(String token, Map<String, String> pageDefs) throws Exception {
+    for (Map.Entry<String, String> pageDef : pageDefs.entrySet()) {
+      String domain = pageDef.getKey();
+      String entry = "/exchange/v1/catalog/" + domain;
+      String backend = "/api/v1/exchange/catalog/domains/" + domain;
+      when(relay.forward(eq(HttpMethod.GET), eq(backend), isNull(), any(), any()))
+          .thenReturn(
+              ok(ExchangeTestSupport.example("catalog-entry/valid/" + domain + "-member.json")));
+      when(relay.forward(eq(HttpMethod.GET), eq(backend + "/v/7/1"), isNull(), any(), any()))
+          .thenReturn(
+              ok(
+                  ExchangeTestSupport.example(
+                      "catalog-page--" + pageDef.getValue() + "/valid/first-page.json")));
+
+      call(token, entry, null)
+          .andExpect(status().isOk())
+          .andExpect(header().string(HttpHeaders.ETAG, ETAG))
+          .andExpect(jsonPath("$.domain").value(domain))
+          .andExpect(jsonPath("$.pages[0]").value(entry + "/v/7/1"));
+      call(token, entry + "/v/7/1", null)
+          .andExpect(status().isOk())
+          .andExpect(header().string(HttpHeaders.CACHE_CONTROL, PAGE_CACHE))
+          .andExpect(jsonPath("$.domain").value(domain))
+          .andExpect(jsonPath("$.rows.length()").value(1));
+    }
   }
 }

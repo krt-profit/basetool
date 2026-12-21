@@ -117,6 +117,12 @@ class CatalogueCorrectionReaderService implements CatalogueCorrectionReader {
       case COMMODITY -> P4kKind.COMMODITY;
       case RESOURCE_GROUP -> P4kKind.RESOURCE_GROUP;
       case RESOURCE_TYPE -> P4kKind.RESOURCE_TYPE;
+      case CONTRACT -> P4kKind.CONTRACT;
+      case CONTRACT_SCENARIO -> P4kKind.CONTRACT_SCENARIO;
+      case FACTION_REPUTATION -> P4kKind.FACTION_REPUTATION;
+      case REPUTATION_SCOPE -> P4kKind.REPUTATION_SCOPE;
+      case REPUTATION_STANDING -> P4kKind.REPUTATION_STANDING;
+      case GAME_FACTION -> P4kKind.GAME_FACTION;
     };
   }
 

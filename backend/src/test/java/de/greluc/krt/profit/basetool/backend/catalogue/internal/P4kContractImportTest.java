@@ -83,7 +83,11 @@ class P4kContractImportTest {
     assertThat(sub.getLocationPrerequisites())
         .containsExactly(
             new P4kContractDto.LocationPrerequisite(
-                "InvisibleTimer_MissionLocation_BP", null, "handler", "LocalSystem"));
+                "InvisibleTimer_MissionLocation_BP",
+                null,
+                "handler",
+                "LocalSystem",
+                P4kValueOrigin.ENCRYPTED));
   }
 
   @Test

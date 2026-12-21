@@ -19,10 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.UUID;
@@ -61,10 +64,12 @@ class P4kReputationImportTest {
   private static final UUID WAYFARERS_CONTRACT =
       UUID.fromString("0ada3f08-3f76-46ec-96e2-fc0f856b8eeb");
   private static final String RELATION_STANDING = "RelationStandingParams";
+  private static final String STANDINGS = "definitions.reputationStandings";
   private static final String SCOPES = "definitions.reputationScopes";
   private static final String FACTIONS = "definitions.factionReputations";
   private static final String CONTRACTS = "projections.contracts";
   private static final String GUID = "guid";
+  private static final String ENCRYPTED_MARKER = "containsEncryptedSource";
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
@@ -241,6 +246,116 @@ class P4kReputationImportTest {
           .isNotEmpty()
           .containsExactlyInAnyOrderElementsOf(P4kImportRuns.lines(previewed, kind));
     }
+  }
+
+  @Test
+  void anApply_attestsTheOriginOfEveryValueAndLink_asItsCellsMarkThem() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode stewardRow = P4kReducedRecords.row(root, STANDINGS, GUID, GUILD_STEWARD.toString());
+    ((ObjectNode) stewardRow.get("minReputation")).put(ENCRYPTED_MARKER, true);
+    ObjectNode guildRow = P4kReducedRecords.row(root, FACTIONS, GUID, GUILD.toString());
+    ((ObjectNode) guildRow.get("hostilityParams")).put(ENCRYPTED_MARKER, true);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    ReputationStanding steward = stored(standingRepository, GUILD_STEWARD);
+    P4kValueOrigins standingOrigins = steward.getP4kValueOrigins();
+    assertThat(standingOrigins.originOf("min_reputation", steward.getMinReputation()))
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(standingOrigins.originOf("class_name", steward.getClassName()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(standingOrigins.originOf("record_name", steward.getRecordName()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(standingOrigins.originOf("gated", steward.getGated())).isEqualTo(UNENCRYPTED);
+    assertThat(standingOrigins.originOf("drift_reputation", steward.getDriftReputation()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(standingOrigins.originOf("drift_time_hours", steward.getDriftTimeHours()))
+        .isEqualTo(UNENCRYPTED);
+
+    ReputationScope scope = stored(scopeRepository, GUILD_SCOPE);
+    P4kValueOrigins scopeOrigins = scope.getP4kValueOrigins();
+    assertThat(scopeOrigins.originOf("standing_ids", scope.getStandingIds()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(scopeOrigins.originOf("scope_name", scope.getScopeName())).isEqualTo(UNENCRYPTED);
+    assertThat(scopeOrigins.originOf("initial_reputation", scope.getInitialReputation()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(scopeOrigins.originOf("reputation_ceiling", scope.getReputationCeiling()))
+        .isEqualTo(UNENCRYPTED);
+
+    ReputationContext context = stored(contextRepository, GUILD_CONTEXT);
+    P4kValueOrigins contextOrigins = context.getP4kValueOrigins();
+    assertThat(contextOrigins.originOf("scope_ids", context.getScopeIds())).isEqualTo(UNENCRYPTED);
+    assertThat(contextOrigins.originOf("sort_order_scope", context.getSortOrderScope()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(contextOrigins.columns())
+        .as("a primary scope the catalogue does not list is stored as none and not attested")
+        .doesNotContainKey("primary_scope_id");
+
+    FactionReputation guild = stored(factionRepository, GUILD);
+    P4kValueOrigins guildOrigins = guild.getP4kValueOrigins();
+    assertThat(guildOrigins.originOf("hostility", guild.getHostility()))
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(guildOrigins.originOf("allied", guild.getAllied())).isEqualTo(UNENCRYPTED);
+    assertThat(guildOrigins.originOf("context_id", guild.getContextId())).isEqualTo(UNENCRYPTED);
+    assertThat(guildOrigins.originOf("lawful", guild.getLawful())).isEqualTo(UNENCRYPTED);
+    assertThat(guildOrigins.originOf("npc", guild.getNpc())).isEqualTo(UNENCRYPTED);
+    assertThat(guildOrigins.originOf("ally_ids", guild.getAllyIds())).isEqualTo(UNENCRYPTED);
+    assertThat(guildOrigins.originOf("enemy_ids", guild.getEnemyIds())).isEqualTo(UNENCRYPTED);
+    assertThat(guildOrigins.originOf("perk_list_ids", guild.getPerkListIds()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(guildOrigins.originOf("earned_scope_ids", guild.getEarnedScopeIds()))
+        .as("the guild's only gain and its contract's release flags are marked unencrypted")
+        .isEqualTo(UNENCRYPTED);
+    FactionReputation wayfarers = stored(factionRepository, WAYFARERS);
+    assertThat(
+            wayfarers
+                .getP4kValueOrigins()
+                .originOf("earned_scope_ids", wayfarers.getEarnedScopeIds()))
+        .isEqualTo(UNENCRYPTED);
+    FactionReputation defenseForce = stored(factionRepository, DEFENSE_FORCE);
+    assertThat(
+            defenseForce
+                .getP4kValueOrigins()
+                .originOf("earned_scope_ids", defenseForce.getEarnedScopeIds()))
+        .as("no gain names the faction, so nothing marks its earned scopes")
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void anEncryptedGain_attestsTheFactionsEarnedScopesEncrypted() {
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode contract =
+        P4kReducedRecords.row(root, CONTRACTS, GUID, WAYFARERS_CONTRACT.toString());
+    ((ObjectNode) contract.get("reputationGains")).put(ENCRYPTED_MARKER, true);
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    FactionReputation wayfarers = stored(factionRepository, WAYFARERS);
+    assertThat(wayfarers.getEarnedScopeIds()).hasSize(1);
+    assertThat(
+            wayfarers
+                .getP4kValueOrigins()
+                .originOf("earned_scope_ids", wayfarers.getEarnedScopeIds()))
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void aPreview_attestsNoOrigin() {
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode stewardRow = P4kReducedRecords.row(root, STANDINGS, GUID, GUILD_STEWARD.toString());
+    ((ObjectNode) stewardRow.get("minReputation")).put(ENCRYPTED_MARKER, true);
+    ObjectNode scopeRow = P4kReducedRecords.row(root, SCOPES, GUID, GUILD_SCOPE.toString());
+    ((ObjectNode) scopeRow.get("standingMap")).put(ENCRYPTED_MARKER, true);
+
+    runs.previewWithReport(P4kTestCatalogues.bytes(root));
+
+    ReputationStanding steward = stored(standingRepository, GUILD_STEWARD);
+    assertThat(steward.getP4kValueOrigins().originOf("min_reputation", steward.getMinReputation()))
+        .isEqualTo(UNENCRYPTED);
+    ReputationScope scope = stored(scopeRepository, GUILD_SCOPE);
+    assertThat(scope.getP4kValueOrigins().originOf("standing_ids", scope.getStandingIds()))
+        .isEqualTo(UNENCRYPTED);
   }
 
   @Test
