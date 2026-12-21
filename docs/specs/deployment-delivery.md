@@ -4590,8 +4590,8 @@ connection with Keycloak stays classical while the other internal hops prefer `X
 - **A bundled library with a fixed finding is replaced.** When the newest Keycloak release bundles a
   library with a fixed HIGH or CRITICAL finding, the image replaces that jar with a fixed release of
   the same package set from Maven Central, pinned by SHA-256 and under the shipped file name, and the
-  build fails once the distribution ships another file there (ADR-0443 Amendment 1). Today that is
-  Guava (`lib/lib/main/com.google.guava.guava-33.6.0-jre.jar` holds Guava 33.8.0).
+  build fails once the distribution ships another file there (ADR-0443 Amendment 1). Today no jar is
+  replaced: Keycloak 26.8.3 ships Guava 33.7.2, the release that fixes CVE-2026-102554.
 - **The operating system is UBI 10 Micro** (`registry.access.redhat.com/ubi10-micro`, pinned) plus
   only what `kc.sh` calls beyond it: `grep`, `sed`, `findutils` and `glibc-langpack-en`, installed
   from the pinned UBI 10 image into the micro root after that root is upgraded to the UBI 10
