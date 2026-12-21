@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueAttested;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemMountFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemPortFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemStatValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueLoadoutPortFacts;
@@ -61,6 +62,11 @@ class CatalogueItemReaderService implements CatalogueItemReader {
       Comparator.comparing(CatalogueItemStatValue::property)
           .thenComparing(CatalogueItemStatValue::source);
 
+  /** Orders declared ports by container, then ordinal. */
+  private static final Comparator<CatalogueItemPortFacts> DECLARED_PORT_ORDER =
+      Comparator.comparingInt(CatalogueItemPortFacts::container)
+          .thenComparingInt(CatalogueItemPortFacts::ordinal);
+
   /** Orders mounts by the vehicle GUID's text. */
   private static final Comparator<CatalogueItemMountFacts> MOUNT_ORDER =
       Comparator.comparing(mount -> mount.vehicleGuid().toString());
@@ -68,6 +74,8 @@ class CatalogueItemReaderService implements CatalogueItemReader {
   private final CatalogueItemFactsRepository items;
   private final GameItemLoadoutPortRepository ports;
   private final GameItemDefaultMountRepository mounts;
+  private final GameItemPortRepository declaredPorts;
+  private final GameItemTagsRepository tags;
 
   @NotNull
   @Override
@@ -77,13 +85,18 @@ class CatalogueItemReaderService implements CatalogueItemReader {
     Map<UUID, List<CatalogueItemStatValue>> stats = statsByItem();
     Map<UUID, List<CatalogueLoadoutPortFacts>> loadouts = loadoutsByItem();
     Map<UUID, List<CatalogueItemMountFacts>> mountsByItem = mountsByItem();
+    Map<UUID, List<CatalogueItemPortFacts>> declared = declaredPortsByItem();
+    Map<UUID, GameItemTags> tagsByItem = tagsByItem();
     return rows.stream()
         .map(row ->
             facts(
                 row,
-                stats.getOrDefault(row.getId(), List.of()),
-                loadouts.getOrDefault(row.getId(), List.of()),
-                mountsByItem.getOrDefault(row.getId(), List.of())))
+                new Related(
+                    stats.getOrDefault(row.getId(), List.of()),
+                    loadouts.getOrDefault(row.getId(), List.of()),
+                    mountsByItem.getOrDefault(row.getId(), List.of()),
+                    declared.getOrDefault(row.getId(), List.of()),
+                    tagsByItem.get(row.getId()))))
         .toList();
   }
 
@@ -91,17 +104,12 @@ class CatalogueItemReaderService implements CatalogueItemReader {
    * Builds one item's facts.
    *
    * @param row the item
-   * @param stats its stat values, ordered
-   * @param loadout its default loadout ports, ordered
-   * @param itemMounts its default mounts, ordered
+   * @param related the item's rows in the tables beside {@code game_item}
    * @return the facts
    */
   @NotNull
-  private static CatalogueItemFacts facts(
-      @NotNull GameItem row,
-      @NotNull List<CatalogueItemStatValue> stats,
-      @NotNull List<CatalogueLoadoutPortFacts> loadout,
-      @NotNull List<CatalogueItemMountFacts> itemMounts) {
+  private static CatalogueItemFacts facts(@NotNull GameItem row, @NotNull Related related) {
+    GameItemTags itemTags = related.tags();
     P4kValueOrigins origins = row.getP4kValueOrigins();
     Manufacturer manufacturer = row.getManufacturer();
     ShipComponentClass itemClass = row.getItemClass();
@@ -129,10 +137,70 @@ class CatalogueItemReaderService implements CatalogueItemReader {
         row.getScwikiDeletedAt(),
         row.getScwikiSyncedAt(),
         row.getUnobtainableSince(),
-        stats,
-        loadout,
-        itemMounts);
+        related.stats(),
+        related.loadout(),
+        related.mounts(),
+        related.ports(),
+        itemTags == null ? List.of() : itemTags.getTags(),
+        itemTags == null ? List.of() : itemTags.getRequiredTags(),
+        itemTags == null ? P4kValueOrigin.ENCRYPTED : orEncrypted(itemTags.getP4kValueOrigin()));
   }
+
+  /**
+   * Reads every port the items' definitions declare, grouped by item, without the display names.
+   *
+   * @return the ports ordered by container and ordinal, by item id
+   */
+  @NotNull
+  private Map<UUID, List<CatalogueItemPortFacts>> declaredPortsByItem() {
+    Map<UUID, List<CatalogueItemPortFacts>> byItem = new HashMap<>();
+    for (GameItemPort port : declaredPorts.findAll()) {
+      byItem
+          .computeIfAbsent(port.getGameItemId(), _ -> new ArrayList<>())
+          .add(
+              new CatalogueItemPortFacts(
+                  port.getContainer(),
+                  port.getOrdinal(),
+                  port.getName(),
+                  port.getMinSize(),
+                  port.getMaxSize(),
+                  port.getTypes(),
+                  port.getFlags(),
+                  port.getPortTags(),
+                  port.getRequiredTags(),
+                  orEncrypted(port.getP4kValueOrigin())));
+    }
+    byItem.replaceAll((_, owned) -> owned.stream().sorted(DECLARED_PORT_ORDER).toList());
+    return byItem;
+  }
+
+  /**
+   * Reads every item's stored tags.
+   *
+   * @return the tag rows by item id
+   */
+  @NotNull
+  private Map<UUID, GameItemTags> tagsByItem() {
+    Map<UUID, GameItemTags> byItem = new HashMap<>();
+    tags.findAll().forEach(row -> byItem.put(row.getGameItemId(), row));
+    return byItem;
+  }
+
+  /**
+   * An item's rows in the tables beside {@code game_item}.
+   *
+   * @param stats its stat values, ordered
+   * @param loadout its default loadout ports, ordered
+   * @param mounts its default mounts, ordered
+   * @param ports its declared ports, ordered
+   * @param tags its tags, or {@code null} when none are stored
+   */
+  private record Related(
+      @NotNull List<CatalogueItemStatValue> stats,
+      @NotNull List<CatalogueLoadoutPortFacts> loadout,
+      @NotNull List<CatalogueItemMountFacts> mounts,
+      @NotNull List<CatalogueItemPortFacts> ports,
+      @Nullable GameItemTags tags) {}
 
   /**
    * Pairs a column's stored value with its attested origin.
@@ -175,19 +243,36 @@ class CatalogueItemReaderService implements CatalogueItemReader {
   }
 
   /**
-   * Reads every stat value, grouped by item; an SC Wiki value counts as encrypted.
+   * Reads every stat value and item fact (REQ-P4K-111), grouped by item; an SC Wiki value counts as
+   * encrypted, an item fact has the P4K as its source.
    *
    * @return the ordered stat values by item id
    */
   @NotNull
   private Map<UUID, List<CatalogueItemStatValue>> statsByItem() {
-    return items.findAllStats().stream()
-        .collect(
-            Collectors.groupingBy(
-                StoredItemStat::gameItemId,
-                Collectors.collectingAndThen(
-                    Collectors.mapping(CatalogueItemReaderService::statValue, Collectors.toList()),
-                    values -> values.stream().sorted(STAT_ORDER).toList())));
+    Map<UUID, List<CatalogueItemStatValue>> byItem = new HashMap<>();
+    items
+        .findAllStats()
+        .forEach(stat ->
+            byItem.computeIfAbsent(stat.gameItemId(), _ -> new ArrayList<>()).add(statValue(stat)));
+    items
+        .findAllFacts()
+        .forEach(fact ->
+            byItem.computeIfAbsent(fact.gameItemId(), _ -> new ArrayList<>()).add(factValue(fact)));
+    byItem.replaceAll((_, values) -> values.stream().sorted(STAT_ORDER).toList());
+    return byItem;
+  }
+
+  /**
+   * Maps a stored item fact to a stat value.
+   *
+   * @param fact the row
+   * @return the value with the P4K as its source and the row's origin
+   */
+  @NotNull
+  private static CatalogueItemStatValue factValue(@NotNull StoredItemFact fact) {
+    return new CatalogueItemStatValue(
+        fact.fact().name(), fact.value(), GameItemStatSource.P4K.name(), fact.p4kValueOrigin());
   }
 
   /**

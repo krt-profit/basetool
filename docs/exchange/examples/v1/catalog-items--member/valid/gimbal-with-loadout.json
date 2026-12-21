@@ -43,5 +43,24 @@
       "itemGuid": null
     }
   ],
-  "defaultMounts": []
+  "defaultMounts": [],
+  "ports": [
+    {
+      "container": 0,
+      "ordinal": 0,
+      "name": "hardpoint_class_2",
+      "minSize": 2,
+      "maxSize": 3,
+      "types": [
+        "WeaponGun.Gun"
+      ],
+      "flags": [
+        "uneditable"
+      ],
+      "portTags": [],
+      "requiredTags": []
+    }
+  ],
+  "tags": [],
+  "requiredTags": []
 }

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFactGroup;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStat;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponMode;
@@ -28,11 +29,13 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemWeaponModeRep
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemStats;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -49,11 +52,11 @@ import org.springframework.stereotype.Component;
 /**
  * Writes the blueprint stat base values of every catalogue item the run matched or created from the
  * item's {@code stats} (REQ-P4K-030, ADR-0342), each with the origin of the datasets it is read
- * from (REQ-P4K-085), and a weapon's base values per fire mode and ammunition (ADR-0449); runs
- * after the items are reconciled and only on an APPLY. A GUID the catalogue repeats is written from
- * its first record. A stored P4K value the item no longer carries is removed only when the
- * catalogue's items are complete and the item's stats do not leave the property unstated; a weapon
- * whose ammunition the catalogue lacks keeps its stored fire modes.
+ * from (REQ-P4K-085), a weapon's base values per fire mode and ammunition (ADR-0449) and the item's
+ * facts (REQ-P4K-111); runs after the items are reconciled and only on an APPLY. A GUID the
+ * catalogue repeats is written from its first record. A stored P4K value the item no longer carries
+ * is removed only when the catalogue's items are complete and the item's stats or facts do not
+ * leave it unstated; a weapon whose ammunition the catalogue lacks keeps its stored fire modes.
  */
 @Component
 @RequiredArgsConstructor
@@ -74,6 +77,12 @@ public class P4kItemStatReconciler {
   /** Stores the fire modes. */
   private final GameItemWeaponModeWriter weaponModeWriter;
 
+  /** Reads the stored item facts of the run's items. */
+  private final GameItemFactValueRepository factRepository;
+
+  /** Stores the item facts. */
+  private final GameItemFactWriter factWriter;
+
   /**
    * Writes the values of every item the run matched or created.
    *
@@ -85,12 +94,15 @@ public class P4kItemStatReconciler {
       return;
     }
     boolean removeMissing = catalogue.head().isComplete(P4kKind.ITEM);
+    Set<GameItemFactGroup> completeFacts = completeFactGroups(catalogue.head(), removeMissing);
     Map<UUID, P4kKeyedRow> rows = context.stampedRows(P4kKind.ITEM);
     List<UUID> ids = itemIds(rows);
     Map<UUID, List<GameItemStat>> stored =
         byItem(ids, statRepository::findByGameItemIdIn, stat -> stat.getGameItem().getId());
     Map<UUID, List<GameItemWeaponMode>> storedModes =
         byItem(ids, weaponModeRepository::findByGameItemIdIn, mode -> mode.getGameItem().getId());
+    Map<UUID, List<GameItemFactValue>> storedFacts =
+        byItem(ids, factRepository::findByGameItemIdIn, fact -> fact.getGameItem().getId());
     Set<UUID> written = new HashSet<>();
     for (P4kItemDto item : catalogue.items()) {
       UUID guid = P4kGuids.parse(item.guid());
@@ -107,7 +119,32 @@ public class P4kItemStatReconciler {
       }
       P4kValueOrigin origin = stats == null ? P4kValueOrigin.ENCRYPTED : stats.origin();
       writeFireModes(row, stats, origin, storedOf(storedModes, row), removeMissing);
+      List<GameItemFactValue> currentFacts = storedOf(storedFacts, row);
+      if (item.facts() != null || !currentFacts.isEmpty()) {
+        factWriter.write(row, item.facts(), currentFacts, completeFacts);
+      }
     }
+  }
+
+  /**
+   * Names the fact groups whose missing values are facts: every group when the items are complete,
+   * the vehicle armour only when its own dataset is complete as well.
+   *
+   * @param head the catalogue's head
+   * @param itemsComplete whether the catalogue's items are complete
+   * @return the complete groups
+   */
+  @NotNull
+  static Set<GameItemFactGroup> completeFactGroups(
+      @NotNull P4kCatalogueHead head, boolean itemsComplete) {
+    Set<GameItemFactGroup> complete = EnumSet.noneOf(GameItemFactGroup.class);
+    if (itemsComplete) {
+      complete.addAll(EnumSet.allOf(GameItemFactGroup.class));
+      if (!head.isComplete(P4kCatalogue.VEHICLE_ARMOR)) {
+        complete.remove(GameItemFactGroup.VEHICLE_ARMOR);
+      }
+    }
+    return complete;
   }
 
   /**

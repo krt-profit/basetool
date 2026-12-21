@@ -63,6 +63,18 @@ public final class CatalogueMetricNames {
       "basetool.catalogue.weapons.with.fire.modes";
 
   /**
+   * Untagged gauge {@code basetool_catalogue_items_with_facts}: the game items with a stored item
+   * fact (REQ-P4K-111, REQ-OBS-023).
+   */
+  public static final String CATALOGUE_ITEMS_WITH_FACTS = "basetool.catalogue.items.with.facts";
+
+  /**
+   * Untagged gauge {@code basetool_catalogue_items_with_ports}: the game items with a stored port
+   * definition (REQ-P4K-112, REQ-OBS-023).
+   */
+  public static final String CATALOGUE_ITEMS_WITH_PORTS = "basetool.catalogue.items.with.ports";
+
+  /**
    * Gauge {@code basetool_catalogue_weapon_projectile_modes} — tag {@code flight_distance} ({@link
    * #FLIGHT_DISTANCE_STATED} or {@link #FLIGHT_DISTANCE_UNSTATED}): the fire-mode entries stating a
    * projectile's damage, by whether they state its flight distance (REQ-P4K-030, REQ-OBS-023).

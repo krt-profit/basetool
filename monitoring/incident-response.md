@@ -308,6 +308,14 @@ The SC-Wiki page walk came back INCOMPLETE on three consecutive daily runs. Sinc
 
 `max(basetool_catalogue_weapons_with_fire_modes) == 0` for 48h while P4K stat base values exist: no weapon has a row in `game_item_weapon_mode`, so the recipe view falls back to one damage and one fire rate per weapon. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `projections.weaponCombatBases` rows of model `nominalBullet` carry values and that `P4kReducedWeaponModes` reads them (REQ-P4K-030, REQ-OBS-023, ADR-0449).
 
+### P4kItemFactsMissing
+
+`max(basetool_catalogue_items_with_facts) == 0` for 48h while P4K stat base values exist: no item has a row in `game_item_fact`, so the exchange catalogue's items carry no shield, quantum drive, armour or resource flow values. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `configurations.shieldGenerators`, `configurations.quantumDrives`, `configurations.resourceComponents`, `configurations.vehicleArmor` and `definitions.damageResistanceMacros` rows still carry their fields and that `P4kReducedItemFacts` reads them (REQ-P4K-111, REQ-OBS-023).
+
+### P4kItemPortsMissing
+
+`max(basetool_catalogue_items_with_ports) == 0` for 48h while items with a stored fact exist: no item has a row in `game_item_port`, so the exchange catalogue's items carry no ports. The import writes them only while `configurations.itemPorts` is complete. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export lists `configurations.itemPorts` with selection `all`, that the run reports no `UNKNOWN_VALUE` rows with the field `itemPorts`, and that `P4kReducedItemPorts` reads them (REQ-P4K-112, REQ-OBS-023).
+
 ### P4kWeaponFlightDistanceMissing
 
 `basetool_catalogue_weapon_projectile_modes{flight_distance="stated"}` is 0 for 48h while entries with a projectile's damage exist (`flight_distance="unstated"` above 0): no projectile carries its flight distance, so the recipe view shows no range for a projectile weapon. Re-apply the current Build (REQ-P4K-004 allows it); if it stays missing, check that the export's `projections.weaponCombatBases` rows of model `nominalBullet` state `nominalFlightDistance` and that `P4kReducedWeaponModes` reads it (REQ-P4K-030, REQ-OBS-023, ADR-0449).
@@ -397,6 +405,18 @@ More than 30 change sets of over 100 ops were refused `503 RELAY_BUSY` in 15 min
 ### ExchangeClientRefusalsSpike
 
 One registered client (`client_id`) was refused more than 30 times in 15 minutes for a reason other than its own limits (`rate_limited`, `quota_exceeded`, `idempotency_in_progress`, `relay_busy`) — typically a release below the minimum version, an ungranted capability, revoked keys or broken DPoP proofs. Check the per-client panel on the operations dashboard, then contact the client's author or suspend it under *Administration → Verbundene Anwendungen* (REQ-XCH-028).
+
+### ExchangeCatalogSnapshotBuildFailing
+
+The snapshot build of one catalogue domain (`domain`) failed at least twice in an hour; clients keep the last good version (REQ-CATX-012). The backend log names the cause in the ERROR line `Exchange catalogue snapshot build of <domain> failed`: a single row over the 1 MiB page cap fails every build until the row is fixed (a P4K correction) or the cap changes; a database error usually clears with the next fifteen-minute tick. The *Catalogue* row of the Exchange dashboard shows the builds by outcome.
+
+### ExchangeCatalogSnapshotStale
+
+The catalogue changed more than an hour ago (`basetool_exchange_catalog_source_changed_timestamp_seconds`: the later of the latest applied P4K import and the last P4K correction change), and no build of `domain` has finished without failing since (`basetool_exchange_catalog_snapshot_checked_timestamp_seconds`). Clients still read the snapshot from before the change. The build fails (**ExchangeCatalogSnapshotBuildFailing**), has stopped (**ScheduledJobStale** for `exchange_catalog_snapshot_build`), or keeps finding the catalogue locked: the INFO line `Exchange catalogue snapshot build skipped` in the backend log means a sync or import holds the catalogue lock across every tick (REQ-CATX-006). Silent until the first applied import.
+
+### ExchangeCatalogPageNearRelayCap
+
+The largest current page of `domain` is over 1.5 MiB, 75 % of the 2 MiB answer the ingest gateway relays (`app.ingest.max-payload-bytes`). The build caps a page at 1 MiB (`ExchangeCatalogPacker.MAX_PAGE_BYTES`), so this fires only when that cap was raised past the gateway's headroom; a page over 2 MiB is refused at the gateway and no client can finish the transfer. Lower the page cap again, or raise the gateway's cap in the same release (REQ-CATX-005).
 
 ### ExchangeCatalogLimitSustained
 

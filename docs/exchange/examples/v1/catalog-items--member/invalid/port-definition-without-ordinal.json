@@ -1,0 +1,65 @@
+{
+  "bt": "7c8d9e0f-1a2b-4c3d-9e4f-5a6b7c8d9e0f",
+  "guid": "1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e",
+  "retired": null,
+  "visibleInBasetool": true,
+  "sources": [
+    "P4K"
+  ],
+  "className": "MRCK_S03_ANVL_Gimbal",
+  "name": null,
+  "manufacturerBt": null,
+  "manufacturerGuid": null,
+  "type": "Turret",
+  "subType": "GunTurret",
+  "size": 3,
+  "grade": null,
+  "itemClass": null,
+  "mass": 310.5,
+  "kind": "VEHICLE_ITEM",
+  "unobtainableSince": "2026-11-02T10:00:00Z",
+  "stats": [],
+  "defaultLoadout": [
+    {
+      "path": "hardpoint_class_2",
+      "minSize": 2,
+      "maxSize": 3,
+      "types": [
+        "WeaponGun.Gun"
+      ],
+      "flags": [
+        "uneditable"
+      ],
+      "itemBt": "9e0f1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b",
+      "itemGuid": "4f5e6d7c-8b9a-4a0b-9c1d-2e3f4a5b6c7d"
+    },
+    {
+      "path": "hardpoint_class_2/magazine_attach",
+      "minSize": null,
+      "maxSize": null,
+      "types": [],
+      "flags": [],
+      "itemBt": null,
+      "itemGuid": null
+    }
+  ],
+  "defaultMounts": [],
+  "ports": [
+    {
+      "container": 0,
+      "name": "hardpoint_class_2",
+      "minSize": 2,
+      "maxSize": 3,
+      "types": [
+        "WeaponGun.Gun"
+      ],
+      "flags": [
+        "uneditable"
+      ],
+      "portTags": [],
+      "requiredTags": []
+    }
+  ],
+  "tags": [],
+  "requiredTags": []
+}

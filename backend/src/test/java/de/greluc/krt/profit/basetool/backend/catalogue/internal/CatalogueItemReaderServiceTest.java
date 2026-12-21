@@ -28,9 +28,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueAttested;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemMountFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemPortFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemStatValue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueLoadoutPortFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
@@ -56,6 +58,8 @@ class CatalogueItemReaderServiceTest {
   @Mock private CatalogueItemFactsRepository items;
   @Mock private GameItemLoadoutPortRepository ports;
   @Mock private GameItemDefaultMountRepository mounts;
+  @Mock private GameItemPortRepository declaredPorts;
+  @Mock private GameItemTagsRepository tags;
 
   @InjectMocks private CatalogueItemReaderService service;
 
@@ -155,6 +159,43 @@ class CatalogueItemReaderServiceTest {
   }
 
   @Test
+  void itemFactsJoinTheStats_orderedByProperty_withTheP4kAsSourceAndTheirOwnOrigin() {
+    GameItem row = item();
+    stub(row);
+    when(items.findAllStats())
+        .thenReturn(
+            List.of(
+                new StoredItemStat(
+                    row.getId(),
+                    BlueprintStatProperty.SHIELD_MAX_HEALTH,
+                    3000.0,
+                    GameItemStatSource.P4K,
+                    P4kValueOrigin.UNENCRYPTED)));
+    when(items.findAllFacts())
+        .thenReturn(
+            List.of(
+                new StoredItemFact(
+                    row.getId(), GameItemFact.SHIELD_MAX_REGEN, 50.0, P4kValueOrigin.ENCRYPTED),
+                new StoredItemFact(
+                    row.getId(), GameItemFact.SHIELD_DECAY_RATIO, 0.0, P4kValueOrigin.UNENCRYPTED),
+                new StoredItemFact(
+                    UUID.randomUUID(),
+                    GameItemFact.SHIELD_MAX_REGEN,
+                    1.0,
+                    P4kValueOrigin.UNENCRYPTED)));
+
+    CatalogueItemFacts facts = service.allItems().getFirst();
+
+    assertThat(facts.stats())
+        .containsExactly(
+            new CatalogueItemStatValue(
+                "SHIELD_DECAY_RATIO", 0.0, "P4K", P4kValueOrigin.UNENCRYPTED),
+            new CatalogueItemStatValue(
+                "SHIELD_MAX_HEALTH", 3000.0, "P4K", P4kValueOrigin.UNENCRYPTED),
+            new CatalogueItemStatValue("SHIELD_MAX_REGEN", 50.0, "P4K", P4kValueOrigin.ENCRYPTED));
+  }
+
+  @Test
   void loadoutPortsArePathedFromTheRootAndOrderedByPath() {
     GameItem row = item();
     stub(row);
@@ -223,6 +264,77 @@ class CatalogueItemReaderServiceTest {
   }
 
   @Test
+  void declaredPortsAreOrderedByContainerThenOrdinal_withoutDisplayNames_unattestedEncrypted() {
+    GameItem row = item();
+    stub(row);
+    GameItemPort later = declaredPort(row.getId(), 1, 0, P4kValueOrigin.UNENCRYPTED);
+    GameItemPort first = declaredPort(row.getId(), 0, 2, null);
+    GameItemPort foreign = declaredPort(UUID.randomUUID(), 0, 0, P4kValueOrigin.UNENCRYPTED);
+    when(declaredPorts.findAll()).thenReturn(List.of(later, foreign, first));
+
+    CatalogueItemFacts facts = service.allItems().getFirst();
+
+    assertThat(facts.ports())
+        .containsExactly(
+            new CatalogueItemPortFacts(
+                0,
+                2,
+                "hardpoint_weapon",
+                1,
+                3,
+                List.of("WeaponGun.Gun"),
+                List.of("uneditable"),
+                List.of("$tagA"),
+                List.of("$compatible"),
+                P4kValueOrigin.ENCRYPTED),
+            new CatalogueItemPortFacts(
+                1,
+                0,
+                "hardpoint_weapon",
+                1,
+                3,
+                List.of("WeaponGun.Gun"),
+                List.of("uneditable"),
+                List.of("$tagA"),
+                List.of("$compatible"),
+                P4kValueOrigin.UNENCRYPTED));
+  }
+
+  @Test
+  void tagsCarryTheirRowsOrigin_andAnItemWithoutTagsHasNone() {
+    GameItem tagged = item();
+    GameItem bare = item();
+    stub(tagged, bare);
+    when(tags.findAll())
+        .thenReturn(
+            List.of(
+                new GameItemTags(
+                    tagged.getId(),
+                    List.of("$VNCL", "LaserCannon"),
+                    List.of("flightReady"),
+                    P4kValueOrigin.UNENCRYPTED)));
+
+    List<CatalogueItemFacts> facts = service.allItems();
+
+    assertThat(facts.getFirst().tags()).containsExactly("$VNCL", "LaserCannon");
+    assertThat(facts.getFirst().requiredTags()).containsExactly("flightReady");
+    assertThat(facts.getFirst().tagOrigin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(facts.get(1).tags()).isEmpty();
+    assertThat(facts.get(1).requiredTags()).isEmpty();
+    assertThat(facts.get(1).tagOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
+  void unattestedTags_areEncrypted() {
+    GameItem row = item();
+    stub(row);
+    when(tags.findAll())
+        .thenReturn(List.of(new GameItemTags(row.getId(), List.of("a"), List.of(), null)));
+
+    assertThat(service.allItems().getFirst().tagOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+  }
+
+  @Test
   void eachTableIsReadOnceWhateverTheItemCount() {
     stub(item(), item(), item());
 
@@ -230,9 +342,31 @@ class CatalogueItemReaderServiceTest {
 
     verify(items).findAllWithManufacturer();
     verify(items).findAllStats();
+    verify(items).findAllFacts();
     verify(ports).findAll();
     verify(mounts).findAllMounts();
-    verifyNoMoreInteractions(items, ports, mounts);
+    verify(declaredPorts).findAll();
+    verify(tags).findAll();
+    verifyNoMoreInteractions(items, ports, mounts, declaredPorts, tags);
+  }
+
+  private static GameItemPort declaredPort(
+      UUID item, int container, int ordinal, @Nullable P4kValueOrigin origin) {
+    return new GameItemPort(
+        item,
+        container,
+        ordinal,
+        "hardpoint_weapon",
+        "@item_port_weapon",
+        "Weapon",
+        "Waffe",
+        1,
+        3,
+        List.of("WeaponGun.Gun"),
+        List.of("uneditable"),
+        List.of("$tagA"),
+        List.of("$compatible"),
+        origin);
   }
 
   private void stub(GameItem... rows) {

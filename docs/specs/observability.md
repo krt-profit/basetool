@@ -1996,6 +1996,21 @@ reports.
   business-metrics interval; the `unstated` series is how the import reports an ammunition whose
   speed or lifetime the export leaves unread. Backs `P4kWeaponFlightDistanceMissing` (`stated` == 0
   while `unstated` > 0, for 48h, warning).
+- `basetool_catalogue_items_with_facts` gauge (untagged, `CatalogueStatBusinessGauges`), the number
+  of game items with a row in `game_item_fact`, their shield, quantum drive, armour or resource
+  flow facts (REQ-P4K-111). Registered at zero when the backend starts and sampled on the
+  business-metrics interval. Only the P4K import writes the rows, so a renamed field of the shield
+  generator, quantum drive, resource component, vehicle armour or damage resistance macro rows
+  empties them while the import keeps succeeding.
+  Backs `P4kItemFactsMissing` (== 0 while `basetool_catalogue_items_with_stats{source="P4K"}` > 0,
+  for 48h, warning).
+- `basetool_catalogue_items_with_ports` gauge (untagged, `CatalogueStatBusinessGauges`), the number
+  of game items with a row in `game_item_port`, the ports their definitions declare
+  (REQ-P4K-112). Registered at zero when the backend starts and sampled on the business-metrics
+  interval. Only the P4K import writes the rows, and only while `configurations.itemPorts` is
+  complete, so a partial or renamed dataset leaves them empty while the import keeps succeeding.
+  Backs `P4kItemPortsMissing` (== 0 while `basetool_catalogue_items_with_facts` > 0, for 48h,
+  warning).
 - `basetool_redis_fanout_subscribed{fanout}` gauge (the backend's `NotificationRedisConfig`, the
   frontend's `LiveSyncRedisConfig`), 1 while the cross-instance pub/sub container is listening on
   `redis-shared` and 0 while it is not; `fanout` is the two-valued literal `livesync` (frontend,
@@ -2372,14 +2387,29 @@ reports.
   instead of following the feed (REQ-XCH-042).
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counter — catalogue snapshot
   builds per domain (`manufacturers`, `items`) and outcome (`new_version`, `unchanged`, `failed`),
-  counted by `ExchangeCatalogMetrics`
-  each time `exchange_catalog_snapshot_build` runs (every 15 minutes, REQ-CATX-006). The job's
-  staleness is covered by `ScheduledJobStale`.
+  counted by `ExchangeCatalogMetrics` each time `exchange_catalog_snapshot_build` runs (every 15
+  minutes, REQ-CATX-006), registered at zero for every domain and outcome so the first failure
+  shows in `increase()`. The job's staleness is covered by `ScheduledJobStale`;
+  `ExchangeCatalogSnapshotBuildFailing` (warning, 15 m) fires when a domain fails at least twice in
+  an hour.
 - `basetool_exchange_catalog_snapshot_version{domain,variant}` gauge — the current snapshot version
   of each catalogue domain and variant (`member`, `public`); `0` until the first build
   (REQ-CATX-005).
 - `basetool_exchange_catalog_page_bytes_max{domain}` gauge — the body size of the largest current
   page of a catalogue domain over both variants, against the 1 MiB page cap (REQ-CATX-005).
+  `ExchangeCatalogPageNearRelayCap` (warning, 15 m) fires above 1.5 MiB, 75 % of the ingest
+  gateway's 2 MiB relay cap (`app.ingest.max-payload-bytes`); it guards a raised page cap.
+- `basetool_exchange_catalog_snapshot_checked_timestamp_seconds{domain}` gauge — epoch seconds of
+  the start of the domain's last build tick that did not fail; `0` before the first.
+- `basetool_exchange_catalog_source_changed_timestamp_seconds` gauge — epoch seconds of the later of
+  the latest applied P4K import and the last P4K correction change, read through
+  `CatalogueFreshnessReader` on every build tick; `0` before the first applied import.
+  `ExchangeCatalogSnapshotStale` (warning, 15 m) fires when a domain's checked time stays before
+  the catalogue's last change for over an hour, and stays silent while no change is known
+  (`exchange_catalog_snapshot_alerts_test.yml`, REQ-CATX-012). The four catalogue meters are shown
+  in the row „Catalogue" of the „Exchange" dashboard: versions by domain and variant, builds per
+  hour by outcome, the largest page against the 1 MiB and 2 MiB lines, and the checked and changed
+  ages.
 - `basetool_exchange_hangar_reads_total{client_id,route}` counter — hangar pages the backend served
   through the exchange, by registered client and route (`ships`: the snapshot and the feed of the
   member's own ships; `loaners`: those of the member's loaners, REQ-XCH-058; `loaner_matrix`: the
@@ -4518,9 +4548,10 @@ the presented token (REQ-OBS-004).
 is probed every 30 s expecting a 401 — that is the whole point of the `http_2xx_or_401` module
 (below). Until ADR-0268 three further jobs probed
 `https://api.profit-base.online/api/v1/terms/status` the same way; they went with the vhost, so the
-backend's own share of this floor is gone. The exchange service document `GET /exchange/v1` is probed every 30 s as well, with the
+backend's own share of this floor is gone. The exchange service document `GET /exchange/v1` and
+the member catalogue route `GET /exchange/v1/catalog/manufacturers` are probed every 30 s as well, with the
 stricter `http_401` module (`blackbox-http-401`, REQ-XCH-028): a `200` there would mean the
-exchange answers without a token. It adds about 0.03/s of `no_credentials` in the `exchange`
+exchange answers without a token. Each adds about 0.03/s of `no_credentials` in the `exchange`
 scope and of `unauthenticated` with `client_id="none"` to the exchange refusals, far below
 `IngestUnauthenticatedFlood`'s 1/s. Of 601 401s sampled at the edge in one hour, **600 carried `Blackbox-Exporter/0.28.0`** and
 one was an outside scanner. With the API host probes the floor under the backend's 401 rate was
@@ -4978,6 +5009,12 @@ These meters show where that precedence meets values it cannot place:
   `unstated`: an entry whose ammunition speed or lifetime the export leaves unread counts as
   `unstated`. `P4kWeaponFlightDistanceMissing` fires when no entry has one for 48h while entries
   without one exist.
+- **Item facts.** `basetool_catalogue_items_with_facts` (untagged) counts the items with a stored
+  shield, quantum drive, armour or resource flow fact (REQ-P4K-111); `P4kItemFactsMissing` fires
+  when none has any for 48h while P4K stat base values exist.
+- **Item ports.** `basetool_catalogue_items_with_ports` (untagged) counts the items with a stored
+  port (REQ-P4K-112); `P4kItemPortsMissing` fires when none has any for 48h while items with a
+  stored fact exist.
 
 **Acceptance**
 
@@ -4991,12 +5028,18 @@ These meters show where that precedence meets values it cannot place:
 - [x] `basetool_catalogue_weapon_projectile_modes` carries `flight_distance` with exactly
   `stated` and `unstated`; `P4kWeaponFlightDistanceMissing` stays silent while any projectile
   entry has a flight distance and fires when none has for two days (promtool rule test).
+- [x] `P4kItemFactsMissing` stays silent while items carry facts or no P4K value exists, and fires
+  when P4K values exist but no item has a fact for two days (promtool rule test).
+- [x] `P4kItemPortsMissing` stays silent while items carry ports or no item has a fact, and fires
+  when items carry facts but no item has a port for two days (promtool rule test).
 
 **Enforced by:** `P4kItemPrecedenceTest`, `ScWikiItemFieldWriterTest` (unknown class and grade);
 `CatalogueStatBusinessGaugesTest`, `BusinessMetricsCollectorTest`,
 `monitoring/prometheus/tests/scwiki_item_stats_missing_test.yml` (stat sources);
 `monitoring/prometheus/tests/p4k_weapon_fire_modes_missing_test.yml` (fire modes),
-`monitoring/prometheus/tests/p4k_weapon_flight_distance_missing_test.yml` (flight distance) · **Related:** REQ-OBS-011, REQ-OBS-022 · **Issues:** #2889, #2927, #3040
+`monitoring/prometheus/tests/p4k_weapon_flight_distance_missing_test.yml` (flight distance),
+`monitoring/prometheus/tests/p4k_item_facts_missing_test.yml` (item facts),
+`monitoring/prometheus/tests/p4k_item_ports_missing_test.yml` (item ports) · **Related:** REQ-OBS-011, REQ-OBS-022 · **Issues:** #2889, #2927, #3040
 
 ### REQ-OBS-024 — The bank on the exchange is measured and alerted
 

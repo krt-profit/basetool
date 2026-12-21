@@ -40,6 +40,8 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueStatBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ConceptOverrideBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ExternalSyncRunRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemFactValueRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.GameItemPortRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueBusinessGauges;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kCatalogueRevision;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.P4kImportBusinessGauges;
@@ -126,6 +128,8 @@ class BusinessMetricsCollectorTest {
   @Mock private MaterialExchangeRequestRepository materialExchangeRequestRepository;
   @Mock private GameItemStatRepository gameItemStatRepository;
   @Mock private GameItemWeaponModeRepository gameItemWeaponModeRepository;
+  @Mock private GameItemFactValueRepository gameItemFactValueRepository;
+  @Mock private GameItemPortRepository gameItemPortRepository;
   @Mock private ShipTypeRepository shipTypeRepository;
   @Mock private LoanerMatrixTextRepository loanerMatrixTextRepository;
   @Mock private LoanerPairsService loanerPairsService;
@@ -160,7 +164,10 @@ class BusinessMetricsCollectorTest {
                 new MaterialExchangeBusinessGauges(
                     materialExchangeOfferRepository, materialExchangeRequestRepository),
                 new CatalogueStatBusinessGauges(
-                    gameItemStatRepository, gameItemWeaponModeRepository),
+                    gameItemStatRepository,
+                    gameItemWeaponModeRepository,
+                    gameItemFactValueRepository,
+                    gameItemPortRepository),
                 new UnobtainableItemBusinessGauges(gameItemRepository),
                 new ConceptOverrideBusinessGauges(shipTypeRepository),
                 new LoanerMatrixFlagGauges(

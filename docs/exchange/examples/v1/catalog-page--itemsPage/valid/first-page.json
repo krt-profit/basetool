@@ -39,7 +39,13 @@
           "editable": 1,
           "fixed": 0
         }
-      ]
+      ],
+      "ports": [],
+      "tags": [
+        "ACOM",
+        "PowerPlant"
+      ],
+      "requiredTags": []
     },
     {
       "bt": "7c8d9e0f-1a2b-4c3d-9e4f-5a6b7c8d9e0f",
@@ -86,7 +92,26 @@
           "itemGuid": null
         }
       ],
-      "defaultMounts": []
+      "defaultMounts": [],
+      "ports": [
+        {
+          "container": 0,
+          "ordinal": 0,
+          "name": "hardpoint_class_2",
+          "minSize": 2,
+          "maxSize": 3,
+          "types": [
+            "WeaponGun.Gun"
+          ],
+          "flags": [
+            "uneditable"
+          ],
+          "portTags": [],
+          "requiredTags": []
+        }
+      ],
+      "tags": [],
+      "requiredTags": []
     }
   ]
 }

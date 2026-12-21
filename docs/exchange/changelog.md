@@ -5,6 +5,12 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-12-20
 
+- **New: an item's declared ports and tags.** A row of the catalogue domain `items` carries
+  `ports`, the ports the item's definition declares with their sizes, types, flags and tags, and
+  `tags` and `requiredTags`, the item's own tags; the public variant leaves out the flags and every
+  value the unencrypted game files do not attest ([catalogue domains](resources/catalog-domains.md)).
+  Additive: new fields of `catalog-items` and the definitions `portDefinition` and
+  `portDefinitionPublic`.
 - **New: the catalogue domain `items`.** `GET /exchange/v1/catalog/items` and its pages deliver one
   row per game item with its values, stat base values, default loadout ports and default mounts,
   behind the scope `exchange.catalog.items.read`

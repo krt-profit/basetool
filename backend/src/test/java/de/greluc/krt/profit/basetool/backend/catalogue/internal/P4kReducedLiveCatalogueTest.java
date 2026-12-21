@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintStatProperty;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponAmmunitionRole;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.WeaponFireModeKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue;
@@ -65,6 +66,15 @@ class P4kReducedLiveCatalogueTest {
 
   /** The Build of the fixture. */
   private static final String CHANGE_NUMBER = "13220821";
+
+  /** The fixture's shield generator. */
+  private static final String SHIELD = "ca41d9be-bbcc-450f-ad08-1bb88c957bf8";
+
+  /** The fixture's quantum drive, whose jump range has no limit and which has no boost. */
+  private static final String QUANTUM_DRIVE = "d8c217a9-531a-4b02-90bc-3cb48f169149";
+
+  /** The fixture's suit armour. */
+  private static final String SUIT_ARMOR = "8f053253-5bc0-4a89-a9ca-86887a09f5a7";
 
   /** An exosuit, which the reduced catalogue lists as a vehicle. */
   private static final String EXOSUIT = "09c9fa95-5b5a-4200-9ff8-3b288df9925b";
@@ -197,6 +207,46 @@ class P4kReducedLiveCatalogueTest {
               BlueprintStatProperty.HULL_SCRAPING_SPEED,
               BlueprintStatProperty.HULL_SCRAPING_EFFICIENCY);
     }
+  }
+
+  @Test
+  void theShieldQuantumDriveAndSuitArmourRows_giveTheirItemFacts() {
+    Map<String, P4kItemDto> items = byGuid(read().items(), P4kItemDto::guid);
+
+    assertThat(items.get(SHIELD).facts().values())
+        .containsKeys(
+            GameItemFact.SHIELD_MAX_REGEN,
+            GameItemFact.SHIELD_RESISTANCE_PHYSICAL_MAX,
+            GameItemFact.SHIELD_ABSORPTION_STUN_MIN);
+    assertThat(items.get(SHIELD).facts().unstated()).isEmpty();
+    assertThat(items.get(QUANTUM_DRIVE).facts().values())
+        .as("an unlimited jump range and an absent boost give no value")
+        .containsKeys(GameItemFact.QUANTUM_SPOOL_UP_TIME, GameItemFact.QUANTUM_SPLINE_DRIVE_SPEED)
+        .doesNotContainKeys(GameItemFact.QUANTUM_JUMP_RANGE, GameItemFact.QUANTUM_BOOST_MAX_SPEED);
+    assertThat(items.get(SUIT_ARMOR).facts().values())
+        .containsKeys(
+            GameItemFact.ARMOR_MITIGATION_ENERGY, GameItemFact.ARMOR_STUN_DAMAGE_CAP_LIMIT);
+  }
+
+  @Test
+  void theResourceComponentRows_giveTheirFlowFacts() {
+    Map<String, P4kItemDto> items = byGuid(read().items(), P4kItemDto::guid);
+
+    assertThat(items.get(SHIELD).facts().values())
+        .containsEntry(GameItemFact.POWER_CONSUMPTION_SEGMENTS, 6.0)
+        .containsEntry(GameItemFact.POWER_MIN_CONSUMPTION_FRACTION, 0.5)
+        .containsEntry(GameItemFact.COOLANT_CONSUMPTION, 0.0)
+        .containsEntry(GameItemFact.POWER_RANGE_MEDIUM_START, 4.0)
+        .containsEntry(GameItemFact.POWER_RANGE_MEDIUM_MODIFIER, 0.85);
+    assertThat(items.get(QUANTUM_DRIVE).facts().values())
+        .containsEntry(GameItemFact.POWER_CONSUMPTION_SRU, 6.0)
+        .containsEntry(GameItemFact.POWER_CONSUMPTION_TRAVELLING_SRU, 6.0)
+        .containsEntry(GameItemFact.QUANTUM_FUEL_CONSUMPTION_MICRO_SRU, 53.0);
+  }
+
+  @Test
+  void theVehicleArmourDataset_hasItsOwnCompleteness() {
+    assertThat(read().head().isComplete(P4kCatalogue.VEHICLE_ARMOR)).isTrue();
   }
 
   @Test

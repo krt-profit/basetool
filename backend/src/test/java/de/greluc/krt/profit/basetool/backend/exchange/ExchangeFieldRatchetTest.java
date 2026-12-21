@@ -44,6 +44,8 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBluep
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogEntryDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemMountDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPortDefinitionDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPortDefinitionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemStatDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortDto;
@@ -220,7 +222,13 @@ class ExchangeFieldRatchetTest {
           Map.entry(
               ExchangeCatalogLoadoutPortPublicDto.class,
               "catalog-items.schema.json#/$defs/portPublic"),
-          Map.entry(ExchangeCatalogItemMountDto.class, "catalog-items.schema.json#/$defs/mount"));
+          Map.entry(ExchangeCatalogItemMountDto.class, "catalog-items.schema.json#/$defs/mount"),
+          Map.entry(
+              ExchangeCatalogItemPortDefinitionDto.class,
+              "catalog-items.schema.json#/$defs/portDefinition"),
+          Map.entry(
+              ExchangeCatalogItemPortDefinitionPublicDto.class,
+              "catalog-items.schema.json#/$defs/portDefinitionPublic"));
 
   /** Records of the exchange DTO packages that never reach a client, each with the reason. */
   private static final Map<Class<?>, String> UNPUBLISHED =

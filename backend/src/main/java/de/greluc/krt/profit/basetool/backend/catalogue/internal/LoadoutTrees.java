@@ -361,7 +361,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
    * @return the stored types, in stored order
    */
   @NotNull
-  private static List<String> types(@NotNull List<P4kPortTypeDto> types) {
+  static List<String> types(@NotNull List<P4kPortTypeDto> types) {
     List<String> flat = new ArrayList<>();
     for (P4kPortTypeDto type : types) {
       if (type.type() == null) {
