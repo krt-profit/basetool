@@ -189,6 +189,29 @@ Read from `origin/main` on 2026-12-21; paths below are under
 - **Shops:** the item lists of the shops (inventory stem and item GUIDs); no prices or stock from
   `definitions.shopInventories`.
 
+## Cargo completeness on production
+
+A read-only query on the production database (2026-12-21) answers the open freight count. The import
+writes a ship's `scu` from the P4K, and attests its origin in `ship_type.p4k_value_origins` under
+`scu`, only when the catalogue states `cargo.scuComplete` (REQ-P4K-031, REQ-P4K-085); an attested
+`scu` therefore marks a complete cargo total. The last APPLY was the LIVE 5.0.0 build
+(5.0.205.33738, change 13468618) on 2026-12-19.
+
+| Vehicle kind | With a P4K GUID | `scu` complete from the P4K | Not complete |
+|---|---|---|---|
+| Spaceship | 259 | 252 | 7 |
+| Ground vehicle | 30 | 24 | 6 |
+| Exosuit | 9 | 9 | 0 |
+| Unknown kind | 5 | 0 | 5 |
+| **All** | **303** | **285** | **18** |
+
+- Of the 40 types UEX flags `is_cargo`, 39 are complete; only the MISC Hull A (64 SCU, kept) is not.
+- All 7 types UEX flags `is_mining` are complete: ATLS GEO, Golem, ROC, ROC-DS and Prospector at
+  0 SCU, MOLE and Hyun at 32 SCU. Mining pods are resource containers, not grids, so the ore
+  capacity UEX lists (MOLE 96, Golem 32) is not in the P4K total.
+- The stored value is the total, not `cargo.freight`. Whether the 32 SCU of the MOLE and the Hyun
+  are freight or a mining-only grid needs `cargo.freight`, which the import does not read yet.
+
 ## Impact on the trade-route map
 
 No decision of the map is reopened: every p4kx fact a decision rests on still holds at 0.5.4, or
