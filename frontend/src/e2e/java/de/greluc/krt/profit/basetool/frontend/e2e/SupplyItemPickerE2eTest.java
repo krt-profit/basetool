@@ -29,8 +29,11 @@ import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.assertions.LocatorAssertions;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -40,8 +43,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * The item picker of the supply need form (REQ-SUP-003, REQ-FE-016): it searches the items the
- * Lager books on the server, a form set to an item asks for one before it sends anything, and a
- * reopened form starts with an empty picker.
+ * Lager books on the server and shows only the answer to the term typed last, a form set to an item
+ * asks for one before it sends anything, and a reopened form starts with an empty picker.
  */
 @Tag("e2e")
 class SupplyItemPickerE2eTest {
@@ -53,6 +56,15 @@ class SupplyItemPickerE2eTest {
   private static final String PASSWORD = System.getProperty("e2e.password", "test-admin-pw");
 
   private static final String IRIDIUM_ID = "00000000-0000-0000-0000-000000000001";
+
+  private static final String ITEM_PICKER = ".krt-combobox:has(#supply-need-item)";
+  private static final String ITEM_SEARCH = "/inventory/item-search?q=";
+  private static final String TYPED_TERM = "Supply Railgun";
+
+  /** The answer to the empty query: one item the catalogue never returns. */
+  private static final String STALE_ANSWER =
+      "[{\"id\":\"00000000-0000-4000-8000-0000000000aa\","
+          + "\"name\":\"E2E Stale Row\",\"label\":\"E2E Stale Row\"}]";
 
   private static Playwright playwright;
   private static Browser browser;
@@ -126,8 +138,7 @@ class SupplyItemPickerE2eTest {
           }
         });
 
-        page.getByTestId("supply-raise-need").click();
-        page.locator("#supply-need-kind").selectOption("item");
+        openItemNeedForm(page);
         page.locator("#supply-need-amount").fill("1");
         page.getByTestId("supply-need-submit").click();
 
@@ -135,16 +146,15 @@ class SupplyItemPickerE2eTest {
             .isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(10_000));
         assertEquals(0, needPosts.get(), "a need without its item must not be sent");
 
-        Locator itemPicker =
-            page.locator(".krt-combobox:has(#supply-need-item) .krt-combobox__input");
-        E2eSupport.selectComboboxByValue(itemPicker, railgunId, "Supply Railgun");
-        assertEquals(railgunId, itemValue(page));
+        Locator itemPicker = page.locator(ITEM_PICKER + " .krt-combobox__input");
+        Locator item = page.locator("#supply-need-item");
+        E2eSupport.selectComboboxByValue(itemPicker, railgunId, TYPED_TERM);
+        assertThat(item).hasValue(railgunId);
 
         page.locator("#supply-need-modal .btn-ghost[data-trigger='close-modal-display']").click();
-        page.getByTestId("supply-raise-need").click();
-        page.locator("#supply-need-kind").selectOption("item");
+        openItemNeedForm(page);
 
-        assertEquals("", itemValue(page), "a reopened form must not keep the last item");
+        assertThat(item).hasValue("");
         assertThat(itemPicker).hasValue("");
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "supply-item-picker");
@@ -154,12 +164,66 @@ class SupplyItemPickerE2eTest {
   }
 
   /**
-   * Reads the item the need form would send.
+   * Holds the answers to the empty query the picker sends on opening and to the typed term, then
+   * lets the empty query's answer arrive after the term is typed: the listbox must keep its loading
+   * notice instead of showing that late answer, and a pick from the typed term's answer must be
+   * committed.
+   */
+  @Test
+  void theItemPickerDropsTheLateAnswerToTheEmptyQueryOnceATermIsTyped() {
+    assumeTrue(STACK.managesStack(), "needs the JDBC-seeded game-item catalog");
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      try {
+        E2eSupport.navigate(page, baseUrl + "/supply/needs");
+        page.waitForLoadState();
+        openItemNeedForm(page);
+        List<Route> emptyQuery = new ArrayList<>();
+        List<Route> typedTerm = new ArrayList<>();
+        page.route(url -> url.endsWith(ITEM_SEARCH), emptyQuery::add);
+        page.route(url -> url.contains(ITEM_SEARCH) && !url.endsWith(ITEM_SEARCH), typedTerm::add);
+
+        Locator itemPicker = page.locator(ITEM_PICKER + " .krt-combobox__input");
+        Locator options = page.locator(ITEM_PICKER + " li[role='option']");
+        itemPicker.click();
+        page.waitForCondition(() -> !emptyQuery.isEmpty());
+        itemPicker.fill(TYPED_TERM);
+        page.waitForResponse(
+            response -> response.url().endsWith(ITEM_SEARCH),
+            () ->
+                emptyQuery.forEach(route ->
+                    route.fulfill(
+                        new Route.FulfillOptions()
+                            .setContentType("application/json")
+                            .setBody(STALE_ANSWER))));
+        page.waitForCondition(() -> !typedTerm.isEmpty());
+
+        assertThat(page.locator(ITEM_PICKER + " .krt-combobox__notice")).hasCount(1);
+        assertThat(options).hasCount(0);
+
+        typedTerm.forEach(Route::resume);
+        page.locator(ITEM_PICKER + " li[role='option'][data-value='" + railgunId + "']").click();
+        assertThat(page.locator("#supply-need-item")).hasValue(railgunId);
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "supply-item-picker-late-answer");
+        throw failure;
+      }
+    }
+  }
+
+  /**
+   * Opens the need form and sets it to an item, which shows the item picker.
    *
    * @param page the needs page
-   * @return the value of the picker's hidden input
    */
-  private static String itemValue(Page page) {
-    return (String) page.evaluate("() => document.getElementById('supply-need-item').value");
+  private static void openItemNeedForm(Page page) {
+    page.getByTestId("supply-raise-need").click();
+    page.locator("#supply-need-kind").selectOption("item");
   }
 }

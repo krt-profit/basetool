@@ -40,7 +40,7 @@ Ein Mitglied sagt eine Spende zu, die Einheit bestätigt den Empfang, wechselt d
 
 ### Item-Picker des Bedarfsformulars (`SupplyItemPickerE2eTest`, REQ-SUP-003, REQ-FE-016)
 
-5. Auf `/supply/needs` das Bedarfsformular auf ein Item stellen, ohne Auswahl absenden, im Picker suchen, dann das Formular schließen und wieder öffnen.
+5. Auf `/supply/needs` das Bedarfsformular auf ein Item stellen, ohne Auswahl absenden, im Picker suchen, dann das Formular schließen und wieder öffnen. In einem zweiten Lauf die Antworten auf die leere Suche beim Öffnen und auf den getippten Begriff anhalten und die leere erst nach dem Tippen eintreffen lassen.
 
 ### Tabellen-Layout (`SupplyNeedsTableLayoutE2eTest`, REQ-SUP-021)
 
@@ -51,7 +51,7 @@ Ein Mitglied sagt eine Spende zu, die Einheit bestätigt den Empfang, wechselt d
 - **Zusage und Empfang:** Beide Seiten aktualisieren sich in place, ohne Reload.
 - **Einheitenwechsel:** Die Liste tauscht in place, die Seite wechselt in den Live-Raum der neuen Einheit, und die Adresse zieht mit — ohne Reload.
 - **Statistik:** Die Statistikseite der zweiten Sitzung aktualisiert sich in place.
-- **Item-Picker:** Der Picker sucht die vom Lager buchbaren Items auf dem Server; ein auf Item gestelltes Formular verlangt eine Auswahl, bevor es etwas sendet; ein wieder geöffnetes Formular startet mit leerem Picker.
+- **Item-Picker:** Der Picker sucht die vom Lager buchbaren Items auf dem Server; ein auf Item gestelltes Formular verlangt eine Auswahl, bevor es etwas sendet; ein wieder geöffnetes Formular startet mit leerem Picker. Die verspätete Antwort auf die leere Suche erscheint nicht unter dem getippten Begriff: Die Liste zeigt den Ladehinweis, bis die Antwort auf den Begriff da ist, und die Auswahl daraus wird übernommen.
 - **Tabellen-Layout:** Zeilenaktionen, angeheftete Spaltenköpfe und das nach oben öffnende Menü bleiben im Blick; auf dem Tablet bleiben langer Materialname und Zeilenaktionen im Inhaltsbereich.
 
 ## Sonderfälle & Lehren
