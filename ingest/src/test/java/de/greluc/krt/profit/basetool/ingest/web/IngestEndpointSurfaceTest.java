@@ -156,7 +156,9 @@ class IngestEndpointSurfaceTest {
           new Call(HttpMethod.GET, "/catalog/v1/public/ships"),
           new Call(HttpMethod.GET, "/catalog/v1/public/ships/v/x/x"),
           new Call(HttpMethod.GET, "/catalog/v1/public/loadouts"),
-          new Call(HttpMethod.GET, "/catalog/v1/public/loadouts/v/x/x"));
+          new Call(HttpMethod.GET, "/catalog/v1/public/loadouts/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/starmap"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/starmap/v/x/x"));
 
   /**
    * Boot's {@code BasicErrorController}: the target of the container's error dispatch, not an

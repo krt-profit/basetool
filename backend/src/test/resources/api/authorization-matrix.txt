@@ -266,6 +266,8 @@ GET /api/v1/exchange/public/catalog/domains/manufacturers | ExchangePublicCatalo
 GET /api/v1/exchange/public/catalog/domains/manufacturers/v/{version}/{page} | ExchangePublicCatalogSnapshotController#publicManufacturersPage | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
 GET /api/v1/exchange/public/catalog/domains/ships | ExchangePublicCatalogSnapshotController#publicShips | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
 GET /api/v1/exchange/public/catalog/domains/ships/v/{version}/{page} | ExchangePublicCatalogSnapshotController#publicShipsPage | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
+GET /api/v1/exchange/public/catalog/domains/starmap | ExchangePublicCatalogSnapshotController#publicStarmap | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
+GET /api/v1/exchange/public/catalog/domains/starmap/v/{version}/{page} | ExchangePublicCatalogSnapshotController#publicStarmapPage | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
 GET /api/v1/frequency-types | FrequencyTypeController#getAllFrequencyTypes | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/frequency-types | FrequencyTypeController#createFrequencyType | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/frequency-types/reorder | FrequencyTypeController#reorderFrequencyTypes | pre=hasRole('ADMIN') | url=anyRequest -> authenticated

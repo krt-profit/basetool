@@ -65,6 +65,10 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
   `GET`/`HEAD /catalog/v1/public/ships` and `/catalog/v1/public/loadouts` and their pages deliver
   each domain's public variant without a token
   ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
+- **New: `starmap` on the public catalogue route.**
+  `GET`/`HEAD /catalog/v1/public/starmap` and its pages deliver the domain's public variant
+  without a token; `shops` is members-only and has no public route
+  ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
 
 ## 2026-12-20
 

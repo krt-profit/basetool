@@ -69,10 +69,13 @@ public final class PublicCatalogRoutes {
   /** The loadouts domain's public entry point (REQ-CATX-025). */
   public static final String LOADOUTS = GATEWAY + "/loadouts";
 
+  /** The starmap domain's public entry point (REQ-CATX-026); shops have none (REQ-CATX-027). */
+  public static final String STARMAP = GATEWAY + "/starmap";
+
   /** One snapshot page below a domain's public entry point (REQ-CATX-005). */
   public static final String PAGE = "/v/{version}/{page}";
 
-  /** The twenty public routes, as their mappings spell them. */
+  /** The twenty-two public routes, as their mappings spell them. */
   public static final @Unmodifiable List<String> ROUTES =
       List.of(
           MANUFACTURERS,
@@ -94,7 +97,9 @@ public final class PublicCatalogRoutes {
           SHIPS,
           SHIPS + PAGE,
           LOADOUTS,
-          LOADOUTS + PAGE);
+          LOADOUTS + PAGE,
+          STARMAP,
+          STARMAP + PAGE);
 
   /** The methods a public route answers. */
   public static final @Unmodifiable List<String> METHODS = List.of("GET", "HEAD");

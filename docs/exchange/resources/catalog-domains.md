@@ -432,6 +432,7 @@ Basetool account. It is switched off unless the Basetool says otherwise; while i
 | `GET`/`HEAD /catalog/v1/public/<domain>` | the entry point, `catalog-entry#/$defs/public` |
 | `GET`/`HEAD /catalog/v1/public/<domain>/v/<version>/<n>` | a page, the domain's public page |
 
+- A members-only domain such as `shops` has no public route; its path answers `404`.
 - Send no `Authorization`, `DPoP` or query string; the gateway ignores them.
 - The entry point and pages have the member route's shape. `variant` is `PUBLIC`, the page URLs
   start with `/catalog/v1/public/`, and `attribution` lists the P4K entry only.

@@ -292,8 +292,9 @@ The ingest gateway serves the `public` variant without a token (ADR-0467):
 
 - `GET` and `HEAD` `/catalog/v1/public/<domain>` answer the entry point
   (`catalog-entry.schema.json#/$defs/public`), `…/v/<version>/<n>` its pages (the domain's
-  `*PublicPage` schema), for the domains of REQ-CATX-001. Every other path or method below
-  `/catalog` answers `404`. Query strings are never read.
+  `*PublicPage` schema), for the domains of REQ-CATX-001 that have a public variant, so every one
+  but the member-only `shops` (REQ-CATX-027). Every other path or method below `/catalog`, the
+  shops' included, answers `404`. Query strings are never read.
 - The route has its own security chain without the resource server, session or CORS, with CSRF
   protection on; an `Authorization` or `DPoP` header is ignored, never answered with `401`.
 - The switch `app.exchange.public-catalog.enabled` (`BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED`) is
@@ -567,10 +568,10 @@ and stays unmarked; `hideInStarmap` and `entityName` are not delivered and stay 
 
 The domain `shops` lists the shops (`shop`, REQ-P4K-044), read under `exchange.catalog.shops.read`.
 It is member-only: the builder stores no public version, `catalog-shops.schema.json` has no
-`$defs/public`, `catalog-page.schema.json` no `shopsPublicPage`, and the public route of #3109 does
-not serve it. Only the P4K knows a shop, so `sources` is `P4K`; `guid` is the GUID the P4K import
-keys the shop by, a name-based UUID of its `key`, and the domain has no redirects. A row carries,
-besides REQ-CATX-003:
+`$defs/public`, `catalog-page.schema.json` no `shopsPublicPage`, and the public route
+(REQ-CATX-016) does not serve it. Only the P4K knows a shop, so `sources` is `P4K`; `guid` is the
+GUID the P4K import keys the shop by, a name-based UUID of its `key`, and the domain has no
+redirects. A row carries, besides REQ-CATX-003:
 
 | Field | Value |
 | --- | --- |

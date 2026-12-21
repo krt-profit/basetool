@@ -152,7 +152,9 @@ class ExchangeContractTest {
           "/catalog/v1/public/ships",
           "/catalog/v1/public/ships/v/{version}/{page}",
           "/catalog/v1/public/loadouts",
-          "/catalog/v1/public/loadouts/v/{version}/{page}");
+          "/catalog/v1/public/loadouts/v/{version}/{page}",
+          "/catalog/v1/public/starmap",
+          "/catalog/v1/public/starmap/v/{version}/{page}");
 
   /**
    * Narrowings within v1 the owner accepted as corrections, each with the reason: the schema now

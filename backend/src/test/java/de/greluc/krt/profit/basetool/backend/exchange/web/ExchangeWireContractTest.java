@@ -585,6 +585,9 @@ class ExchangeWireContractTest {
     Map<String, Long> versionBySlug = new TreeMap<>();
     for (ExchangeCatalogRowSource source : catalogSources) {
       catalogBuilder.build(source);
+      if (!source.domain().isPublicVariant()) {
+        continue;
+      }
       versionBySlug.put(
           source.domain().getSlug(),
           catalogVersions

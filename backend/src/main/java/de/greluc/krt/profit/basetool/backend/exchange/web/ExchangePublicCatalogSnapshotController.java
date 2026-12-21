@@ -36,9 +36,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The public variant of the catalogue snapshots, one entry point and one page route per domain;
- * reachable only from the ingest gateway in its own name, never acting for a member, and only while
- * the global exchange switch is on (REQ-CATX-002, REQ-CATX-016).
+ * The public variant of the catalogue snapshots, one entry point and one page route per domain that
+ * has a public variant, so none for the shops (REQ-CATX-027); reachable only from the ingest
+ * gateway in its own name, never acting for a member, and only while the global exchange switch is
+ * on (REQ-CATX-002, REQ-CATX-016).
  */
 @RestController
 @RequestMapping(ExchangePublicCatalogSnapshotController.PATH)
@@ -550,6 +551,55 @@ public class ExchangePublicCatalogSnapshotController {
   public ResponseEntity<byte[]> publicLoadoutsPage(
       @PathVariable long version, @PathVariable int page) {
     return page(ExchangeCatalogDomain.LOADOUTS, version, page);
+  }
+
+  /**
+   * Returns the entry point of the starmap's current public snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/starmap", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: the public starmap catalogue's entry point",
+      description =
+          "Gateway-only, in the gateway's own name. The current public snapshot version with its"
+              + " page URLs, freshness, P4K attribution and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> publicStarmap() {
+    return entry(ExchangeCatalogDomain.STARMAP);
+  }
+
+  /**
+   * Returns one page of a public starmap snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(value = "/starmap/v/{version}/{page}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: a page of the public starmap catalogue",
+      description =
+          "Gateway-only, in the gateway's own name. One immutable page of a current or recently"
+              + " superseded public snapshot version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> publicStarmapPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.STARMAP, version, page);
   }
 
   /**
