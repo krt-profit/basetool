@@ -300,3 +300,13 @@ shows.
 | **Weiterflug-Schätzung (onward estimate)** | The best single hop from a candidate stop, added to its value so that a stop is also judged by what it offers for the next leg. |
 | **bisherige Fracht halten (holding earlier cargo)** | Appending a stop while every loading job up to the second-to-last stop stays as it is. |
 | **Stoppindex (stop index)** | The phone bar of stop-number chips that jumps to a stop of a long route. |
+| **gespeicherte Route (saved route)** | A route a member keeps: its route request and a route snapshot, with a name and an optional note. |
+| **Momentaufnahme (route snapshot)** | The stops, cargo plan, prices, duration and data version of a route as last computed. |
+| **Abweichung (deviation)** | A difference the tool marks between a route recomputed on current data and its stored snapshot or plan. |
+| **geteilte Route (shared route)** | A frozen copy of a route, without member data, that any signed-in member opens with its share code. |
+| **Freigabecode (share code)** | The ten-character code that opens a shared route. |
+| **Einheitsroute (unit route)** | A route an org unit keeps in its unit route list, contributed by one of its members. |
+| **Einsatzroute (mission route)** | A route attached to a mission whose stored plan is the briefing for its route fleet. |
+| **Routenflotte (route fleet)** | The mission units chosen to carry cargo on a mission route. |
+| **Routenkette (route chain)** | The mission routes one mission unit flies, in the mission's route order. |
+| **Leerflug (transfer leg)** | The empty flight from the last stop of one route to the first stop of the next in a route chain. |
