@@ -1,0 +1,185 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 5m
+
+tests:
+  - name: the route's expectation is off
+    interval: 5m
+    promql_expr_test:
+      - expr: basetool:catalog_public_route_expected
+        eval_time: 5m
+        exp_samples:
+          - labels: 'basetool:catalog_public_route_expected'
+            value: 0
+
+  - name: fires - the gateway reports the route's switch on while it is expected off
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_catalog_public_enabled{application="basetool-ingest", instance="ingest:11272", job="basetool-ingest"}'
+        values: "1x6"
+      - series: 'probe_success{job="blackbox-public-catalog-off", instance="https://ingest.profit-base.online/catalog/v1/public/manufacturers"}'
+        values: "1x6"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: CataloguePublicRouteEnabledUnexpectedly
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations: &enabled-unexpectedly
+              summary: "The anonymous public catalogue route answers although it is expected off"
+              description: "The ingest gateway reports its public catalogue switch on (basetool_ingest_catalog_public_enabled 1), or https://ingest.profit-base.online/catalog/v1/public/manufacturers no longer answers 404 from the internet while the gateway's contract document does, but the recording rule basetool:catalog_public_route_expected is 0 (REQ-CATX-016, ADR-0467). Anyone can read the catalogue's public variant without a token. If the route was not meant to be on, set BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED=false, render env.d and restart ingest; if it was, set the recording rule to vector(1) and drop the blackbox-public-catalog-off probe in the same change."
+
+  - name: fires - the route no longer answers 404 from the internet while the gateway does answer
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_catalog_public_enabled{application="basetool-ingest", instance="ingest:11272", job="basetool-ingest"}'
+        values: "0x6"
+      - series: 'probe_success{job="blackbox-public-catalog-off", instance="https://ingest.profit-base.online/catalog/v1/public/manufacturers"}'
+        values: "0x6"
+      - series: 'probe_success{job="blackbox-http", instance="https://ingest.profit-base.online/exchange/v1/openapi.json"}'
+        values: "1x6"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: CataloguePublicRouteEnabledUnexpectedly
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations: *enabled-unexpectedly
+
+  - name: silent - the switch is off and the route answers 404
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_catalog_public_enabled{application="basetool-ingest", instance="ingest:11272", job="basetool-ingest"}'
+        values: "0x6"
+      - series: 'probe_success{job="blackbox-public-catalog-off", instance="https://ingest.profit-base.online/catalog/v1/public/manufacturers"}'
+        values: "1x6"
+      - series: 'probe_success{job="blackbox-http", instance="https://ingest.profit-base.online/exchange/v1/openapi.json"}'
+        values: "1x6"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: CataloguePublicRouteEnabledUnexpectedly
+        exp_alerts: []
+
+  - name: silent - a failing probe while the whole gateway is unreachable is no open route
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_catalog_public_enabled{application="basetool-ingest", instance="ingest:11272", job="basetool-ingest"}'
+        values: "0x6"
+      - series: 'probe_success{job="blackbox-public-catalog-off", instance="https://ingest.profit-base.online/catalog/v1/public/manufacturers"}'
+        values: "0x6"
+      - series: 'probe_success{job="blackbox-http", instance="https://ingest.profit-base.online/exchange/v1/openapi.json"}'
+        values: "0x6"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: CataloguePublicRouteEnabledUnexpectedly
+        exp_alerts: []
+
+  - name: silent - the route is on and expected on
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_catalog_public_enabled{application="basetool-ingest", instance="ingest:11272", job="basetool-ingest"}'
+        values: "1x6"
+      - series: 'probe_success{job="blackbox-public-catalog-off", instance="https://ingest.profit-base.online/catalog/v1/public/manufacturers"}'
+        values: "0x6"
+      - series: 'probe_success{job="blackbox-http", instance="https://ingest.profit-base.online/exchange/v1/openapi.json"}'
+        values: "1x6"
+      - series: 'basetool:catalog_public_route_expected{source="test"}'
+        values: "1x6"
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: CataloguePublicRouteEnabledUnexpectedly
+        exp_alerts: []
+
+  - name: fires - per-IP limits and the daily cap together refuse more than 100 an hour for two hours
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="items", outcome="rate_limited"}'
+        values: "0+5x48"
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="manufacturers", outcome="quota_exceeded"}'
+        values: "0+5x48"
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="items", outcome="ok"}'
+        values: "0+50x48"
+    alert_rule_test:
+      - eval_time: 3h30m
+        alertname: CataloguePublicCapSustained
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "The public catalogue route keeps refusing callers at their limits"
+              description: "For two hours the public catalogue route refused more than 100 requests an hour with 429 RATE_LIMITED (120 a minute per network) or 429 QUOTA_EXCEEDED (50 transfers per network, domain and UTC day) (REQ-CATX-017). A client that ignores Retry-After or re-downloads the catalogue instead of sending If-None-Match, or a scraper rotating through its limits, looks like this. Split by outcome on the Exchange dashboard's Public catalogue row and read the source addresses of the 429s in the edge log; switch the route off if it does not stop."
+
+  - name: silent - refusals at the limits below 100 an hour, a one-hour burst and other outcomes
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="items", outcome="rate_limited"}'
+        values: "0+7x48"
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="manufacturers", outcome="quota_exceeded"}'
+        values: "0x24 0+40x12 480x12"
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="items", outcome="busy"}'
+        values: "0+50x48"
+    alert_rule_test:
+      - eval_time: 3h30m
+        alertname: CataloguePublicCapSustained
+        exp_alerts: []
+
+  - name: fires - the global budget refuses a request
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="items", outcome="busy"}'
+        values: "0x3 1x6"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CataloguePublicBudgetExhausted
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "The public catalogue route's global budget is exhausted"
+              description: "The public catalogue route answered 503 PUBLIC_CATALOG_BUSY: all anonymous callers together used up its global budget of 1200 requests a minute (REQ-CATX-017). Legitimate clients are refused with them. Usually a flood from many addresses, which the per-network limits cannot stop; read the source addresses in the edge log and switch the route off if it does not stop."
+      - eval_time: 45m
+        alertname: CataloguePublicBudgetExhausted
+        exp_alerts: []
+
+  - name: silent - the global budget holds while the per-IP limits refuse
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="items", outcome="busy"}'
+        values: "0x9"
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="items", outcome="rate_limited"}'
+        values: "0+20x9"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CataloguePublicBudgetExhausted
+        exp_alerts: []
+
+  - name: fires - the day counter is unreachable and the route fails closed
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="manufacturers", outcome="unavailable"}'
+        values: "0x3 2x6"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CataloguePublicCapUnavailable
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: "The public catalogue route cannot reach its day counter and fails closed"
+              description: "The public catalogue route answered 503 SERVICE_UNAVAILABLE because the ingest gateway could not read or count the daily transfer cap in redis-shared; it refuses every transfer until it can (fail-closed, REQ-CATX-017). Check redis-shared (RedisDown, RedisMemoryHigh, RedisAclDenials) and the ingest ACL user's grant on the counter keys ingest:pubcat:* (INCR, EXPIRE)."
+      - eval_time: 45m
+        alertname: CataloguePublicCapUnavailable
+        exp_alerts: []
+
+  - name: silent - other relay failures are not the day counter
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="manufacturers", outcome="unavailable"}'
+        values: "0x9"
+      - series: 'basetool_ingest_catalog_public_requests_total{application="basetool-ingest", domain="manufacturers", outcome="failed"}'
+        values: "0+3x9"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: CataloguePublicCapUnavailable
+        exp_alerts: []

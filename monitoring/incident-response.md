@@ -484,6 +484,30 @@ The mass-change guard held back more than 10 distinct change sets of one client 
 
 A growing audience raises the baseline, so only a wave beyond the client's recent peak fires; silence it in Alertmanager while a known promotion runs. Check the notifications and the admin page (REQ-XCH-007).
 
+### CataloguePublicRouteEnabledUnexpectedly
+
+The anonymous public catalogue route (`/catalog/v1/public/`, REQ-CATX-016, ADR-0467) answers while `basetool:catalog_public_route_expected` in `prometheus/alerts/business.yml` is `0`: either the gateway reports its switch on (`basetool_ingest_catalog_public_enabled` 1) or the `blackbox-public-catalog-off` probe no longer gets `404` from the internet while the gateway's contract document does. If the route was switched on deliberately, set the recording rule to `vector(1)` and drop the probe job in the same change; otherwise cut it off. Every step on the production host is a gated write ([`docs/agents/production-host-access.md`](../docs/agents/production-host-access.md)).
+
+**Cut-off procedure**, in this order, each step on its own enough to stop new answers from the gateway:
+
+1. **Switch the route off.** Set `BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED=false` in `/etc/basetool/basetool.env`, render `env.d` with `render-env-d.py` and `${UCTL} restart ingest.service`. Every `/catalog/**` request then answers `404` with `Cache-Control: no-store`; `basetool_ingest_catalog_public_enabled` reads `0` and the `disabled` outcome counts the refusals.
+2. **The global exchange switch** under *Administration → Verbundene Anwendungen* is the second lever when the gateway cannot be restarted: the route then answers `503 EXCHANGE_DISABLED` — but so does every exchange client of every member, so use it only while step 1 is not possible.
+3. **Purge the edge cache.** The edge keeps version pages it already fetched for up to an hour and serves them without asking the gateway. `${UCTL} restart edge.service` empties its tmpfs cache at once; it interrupts every vhost for the restart, so take it only when the pages must not be served for the rest of that hour.
+
+Check afterwards: the probe `probe_success{job="blackbox-public-catalog-off"}` is `1` again and the Exchange dashboard's *Public catalogue* row shows no `ok` answers.
+
+### CataloguePublicCapSustained
+
+For two hours the public catalogue route refused more than 100 requests an hour at the per-network limits (`429 RATE_LIMITED`, 120 a minute) or the daily transfer cap (`429 QUOTA_EXCEEDED`, 50 transfers per network, domain and UTC day). A client that ignores `Retry-After`, re-downloads the entry point without `If-None-Match`, or a scraper rotating through its limits. Split `basetool_ingest_catalog_public_requests_total` by `outcome` and `domain` on the Exchange dashboard's *Public catalogue* row and read the source addresses of the 429s in `{app="edge"}` (the ingest vhost); the metrics carry no address. If it does not stop, cut the route off (**CataloguePublicRouteEnabledUnexpectedly** → *Cut-off procedure*).
+
+### CataloguePublicBudgetExhausted
+
+The route's global budget of 1200 requests a minute for all anonymous callers together ran out, and it answered `503 PUBLIC_CATALOG_BUSY` — to legitimate clients as well. The per-network limits did not stop it, so it is many networks at once: read them in `{app="edge"}`, compare with `rate_limited` on the *Public catalogue* row, and cut the route off if it does not stop (**CataloguePublicRouteEnabledUnexpectedly** → *Cut-off procedure*). Members' exchange routes are not affected; the budget is the public route's own.
+
+### CataloguePublicCapUnavailable
+
+The gateway could not read or count the daily transfer cap in `redis-shared` and answered `503 SERVICE_UNAVAILABLE`: the route fails closed and refuses every transfer until it can. Check `redis-shared` (**RedisDown**, **RedisMemoryHigh**, **RedisAclDenials**) and the ingest ACL user's grant on the counter keys `ingest:pubcat:*` (`INCR`, `EXPIRE`). Nothing needs to be cut off; the route recovers by itself once `redis-shared` answers.
+
 ## Notifications, identity and ingest
 
 ### NotificationExecutorRejected

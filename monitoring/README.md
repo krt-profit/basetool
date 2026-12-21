@@ -170,9 +170,10 @@ deliberately not pins opts out with an `image-pin-gate: ignore-file` marker in i
 - **`grafana/provisioning/{datasources,dashboards}`** + **`grafana/dashboards/*.json`** — 15
   dashboards, provisioned **read-only** (see the sandbox-export workflow below). `15-exchange.json`
   („Exchange") is the per-client view of the third-party exchange, with a `client_id` variable
-  that filters its metrics and its gateway log panel, and a row „Hangar" for the hangar reads (see
-  *Dashboard 15: the Hangar row* below); the operations dashboard keeps its cross-client exchange
-  panels. `12-p4k-catalogue.json` („P4K catalogue") shows whether a P4K
+  that filters its metrics and its gateway log panel, a row „Hangar" for the hangar reads (see
+  *Dashboard 15: the Hangar row* below) and a row „Public catalogue" for the anonymous catalogue
+  route, which that variable does not filter; the operations dashboard keeps its cross-client
+  exchange panels. `12-p4k-catalogue.json` („P4K catalogue") shows whether a P4K
   import is due, the last APPLY run, the stamped rows, the open review cases, the items an admin hid
   as not obtainable (REQ-P4K-048), the open storage-place proposals (panel 28, REQ-P4K-086), the
   refused uploads (REQ-OBS-022) and, in its row „Loaner", the
@@ -327,6 +328,19 @@ The row „Hangar" of `15-exchange.json` watches the hangar reads of connected a
 | Panel | Query | Reads as |
 | --- | --- | --- |
 | 46 Hangar reads/hour per client and route | `basetool_exchange_hangar_reads_total` by `client_id`, `route` | Snapshot and feed pages of the member's ships (`ships`) and loaners (`loaners`), and reads of the loaner matrix (`loaner_matrix`). A step after a concept mark, a P4K GUID arriving or a matrix revision is expected, since the type's ships or the touched loaners of every member come into the feed again; a steady climb of one client is a client re-reading the snapshot instead of following the feed, or reading the matrix more than once per session. |
+
+## Dashboard 15: the Public catalogue row
+
+The row „Public catalogue" of `15-exchange.json` watches the anonymous public catalogue route
+`/catalog/v1/public/` (REQ-CATX-016, REQ-OBS-027). The route is anonymous, so the `client_id`
+variable does not filter it, and no metric carries an address.
+
+| Panel | Query | Reads as |
+| --- | --- | --- |
+| 48 Public catalogue requests/min by outcome | `basetool_ingest_catalog_public_requests_total` by `outcome` | Every answer of the route. `rate_limited` and `quota_exceeded` sustained above 100 an hour are `CataloguePublicCapSustained`, any `busy` is `CataloguePublicBudgetExhausted`, any `unavailable` is `CataloguePublicCapUnavailable`; `disabled` is the switch or the exchange's global switch off. |
+| 49 Public catalogue transfers/hour by domain | `basetool_ingest_catalog_public_transfers_total` by `domain` | `200` answers on a domain's entry point; a `304` is free. |
+| 50 Public catalogue bytes/hour by domain | `basetool_ingest_catalog_public_bytes_total` by `domain` | Response bytes of the gateway's `200` answers; pages the edge serves from its cache are not counted. |
+| 51 Public catalogue route switch | `basetool_ingest_catalog_public_enabled` beside `basetool:catalog_public_route_expected` | The switch against its expectation; on while expected off is `CataloguePublicRouteEnabledUnexpectedly`. |
 
 ## Operating procedures
 

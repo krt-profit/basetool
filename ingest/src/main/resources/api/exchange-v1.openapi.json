@@ -5869,6 +5869,32 @@
               }
             }
           },
+          "429": {
+            "description": "`RATE_LIMITED`: the network sent more than its requests per minute; `QUOTA_EXCEEDED`: the network fetched the entry point as often as it may this UTC day, a `304` is still answered.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until a request slot frees, or until midnight UTC for `QUOTA_EXCEEDED`.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
           "502": {
             "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
             "headers": {
@@ -5889,7 +5915,7 @@
             }
           },
           "503": {
-            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once; `PUBLIC_CATALOG_BUSY`: the route spent its budget of requests for this minute (`Retry-After: 60`); `SERVICE_UNAVAILABLE`: the daily transfer cap cannot be counted (`Retry-After: 30`).",
             "headers": {
               "Cache-Control": {
                 "description": "`no-store`.",
@@ -5899,7 +5925,7 @@
                 }
               },
               "Retry-After": {
-                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "description": "Seconds until the switch is checked again, the next snapshot build, the next minute or the counter is retried.",
                 "schema": {
                   "type": "integer",
                   "minimum": 1
@@ -6015,6 +6041,32 @@
               }
             }
           },
+          "429": {
+            "description": "`RATE_LIMITED`: the network sent more than its requests per minute.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until a request slot frees.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
           "502": {
             "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
             "headers": {
@@ -6035,7 +6087,7 @@
             }
           },
           "503": {
-            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once; `PUBLIC_CATALOG_BUSY`: the route spent its budget of requests for this minute (`Retry-After: 60`).",
             "headers": {
               "Cache-Control": {
                 "description": "`no-store`.",
@@ -6045,7 +6097,7 @@
                 }
               },
               "Retry-After": {
-                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "description": "Seconds until the switch is checked again, the next snapshot build, the next minute or the counter is retried.",
                 "schema": {
                   "type": "integer",
                   "minimum": 1
@@ -6178,6 +6230,32 @@
               }
             }
           },
+          "429": {
+            "description": "`RATE_LIMITED`: the network sent more than its requests per minute; `QUOTA_EXCEEDED`: the network fetched the entry point as often as it may this UTC day, a `304` is still answered.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until a request slot frees, or until midnight UTC for `QUOTA_EXCEEDED`.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
           "502": {
             "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
             "headers": {
@@ -6198,7 +6276,7 @@
             }
           },
           "503": {
-            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once; `PUBLIC_CATALOG_BUSY`: the route spent its budget of requests for this minute (`Retry-After: 60`); `SERVICE_UNAVAILABLE`: the daily transfer cap cannot be counted (`Retry-After: 30`).",
             "headers": {
               "Cache-Control": {
                 "description": "`no-store`.",
@@ -6208,7 +6286,7 @@
                 }
               },
               "Retry-After": {
-                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "description": "Seconds until the switch is checked again, the next snapshot build, the next minute or the counter is retried.",
                 "schema": {
                   "type": "integer",
                   "minimum": 1
@@ -6324,6 +6402,32 @@
               }
             }
           },
+          "429": {
+            "description": "`RATE_LIMITED`: the network sent more than its requests per minute.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until a request slot frees.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
           "502": {
             "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
             "headers": {
@@ -6344,7 +6448,7 @@
             }
           },
           "503": {
-            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once; `PUBLIC_CATALOG_BUSY`: the route spent its budget of requests for this minute (`Retry-After: 60`).",
             "headers": {
               "Cache-Control": {
                 "description": "`no-store`.",
@@ -6354,7 +6458,7 @@
                 }
               },
               "Retry-After": {
-                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "description": "Seconds until the switch is checked again, the next snapshot build, the next minute or the counter is retried.",
                 "schema": {
                   "type": "integer",
                   "minimum": 1

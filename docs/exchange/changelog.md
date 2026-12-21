@@ -87,6 +87,11 @@ the one narrowing on a transition named in [versioning](versioning.md).
   ([catalogue domains](resources/catalog-domains.md#public-route)). The member entry point now
   refers to `catalog-entry#/$defs/member`. Additive: new routes, the definitions `member` and
   `public` of `catalog-entry`, and `variant` pinned in each page definition.
+- **New: limits of the public catalogue route.** 120 requests per minute per network,
+  1200 per minute for the whole route (`503 PUBLIC_CATALOG_BUSY`) and 50 entry-point transfers per
+  network, domain and UTC day (`429 QUOTA_EXCEEDED`); a `304` is free
+  ([public route limits](resources/catalog-domains.md#public-route-limits)). Additive: the new code
+  `PUBLIC_CATALOG_BUSY` and the `429` answers of the public routes.
 - **New: markers of corrected catalogue values.** Every catalogue row carries `corrections`, one
   entry per delivered value a curator or scmdb corrected: where the row holds it, where the game
   files hold it, their raw value and whether it changed since; the member variant adds the reason,

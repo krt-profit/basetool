@@ -4,7 +4,7 @@
 - **Date:** 2026-12-20
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`catalogue-exchange.md`](../specs/catalogue-exchange.md) (REQ-CATX-002,
-  REQ-CATX-014, REQ-CATX-015, REQ-CATX-016) ·
+  REQ-CATX-014, REQ-CATX-015, REQ-CATX-016, REQ-CATX-017) · REQ-OBS-027 ·
   [ADR-0344](0344-game-texts-and-game-media-never-leave-the-basetool-to-third-parties.md) ·
   [ADR-0465](0465-the-catalogue-reaches-clients-in-a-member-and-a-public-variant.md) ·
   [ADR-0466](0466-catalogue-domains-are-delivered-as-versioned-snapshots.md) · #3073 · #3087 ·
@@ -31,8 +31,9 @@ hold responsible.
    `/catalog` is `404`.
 3. **A switch, off by default and off in production.** `app.exchange.public-catalog.enabled`
    (`BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED`). Switched off, every `/catalog/**` request is
-   `404` with `Cache-Control: no-store` before anything is relayed. Only the owner switches it on,
-   and not before the limits of the follow-up slice ship.
+   `404` with `Cache-Control: no-store` before anything is relayed. Only the owner switches it on;
+   it may be turned on once the limits of decision 9 (REQ-CATX-017) and the correction markers of
+   #3100 have shipped.
 4. **The registry's global exchange switch applies.** Switched off there, the backend answers
    `503 EXCHANGE_DISABLED`, passed on with `no-store`.
 5. **The gateway relays as itself.** The backend serves the public variant only to the gateway's
@@ -48,17 +49,28 @@ hold responsible.
    `502` and `503` are `no-store`. Edge caches keep only pages. Query strings are never read.
 8. **#3100 merges before any #3109 change.** The public rows carry the correction markers of
    #3100; without them a corrected value would reach anonymous clients unmarked.
+9. **The gateway limits the route per network and in total** (REQ-CATX-017): 120 requests per
+   minute per network (IPv4 `/32`, IPv6 `/64`) in memory, 1200 per minute for the whole route,
+   and 50 entry-point transfers per network, domain and UTC day, counted in Redis under a
+   day-salted HMAC pseudonym of the network with a key only the gateway holds. A `304` is free;
+   the cap fails closed when Redis cannot count. The address never reaches Redis, a log or a metric.
+   The route's metrics, alerts and the probe of the switched-off route are REQ-OBS-027.
 
 ## Consequences
 
 - The public variant's page paths start with `/catalog/v1/public/`; versions built with the member
   prefix are deleted and rebuilt.
-- The per-IP and global limits, the daily transfer cap with its IP pseudonym, the edge cache and
-  the monitoring of the route are a follow-up slice; the switch stays off until they ship.
+- The edge cache is a slice of its own; the switch stays off until the limits (decision 9), their
+  monitoring and #3100 have shipped.
+- The network pseudonym is personal data under the GDPR: it is listed in the record of processing
+  activities and the privacy notice, kept at most 25 hours in Redis and 31 days in the logs.
 - Accepted residual risks:
   - anyone can copy the public P4K facts, which the CIG fan-content terms address and the owner
     accepted (#3106);
-  - an anonymous route invites load; the bulkhead, the switch and the later limits bound it.
+  - an anonymous route invites load; the bulkhead, the switch and the limits of decision 9 bound
+    it;
+  - a carrier-grade NAT shares one IPv4 address among many users, who then share one limit and one
+    cap; the conditional `304` stays free for them.
 
 ## Alternatives considered
 

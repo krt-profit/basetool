@@ -440,9 +440,26 @@ Basetool account. It is switched off unless the Basetool says otherwise; while i
   `sources`.
 - Caching: the entry point is `public, max-age=300` with the version as `ETag`, `304` on a
   matching `If-None-Match`; a page is `public, max-age=604800, immutable`; `410` is
-  `public, max-age=3600`; `404`, `502` and `503` are `no-store`.
+  `public, max-age=3600`; `404`, `429`, `502` and `503` are `no-store`.
 - No CORS headers are sent; a browser page cannot read the route across origins.
 - `503 EXCHANGE_DISABLED` means the exchange is switched off; wait for `Retry-After`.
+
+### Public route limits
+
+The gateway counts per network: your IPv4 address, or the `/64` of your IPv6 address.
+
+| Limit | Value | Over it |
+| --- | --- | --- |
+| requests per network | 120 per minute | `429 RATE_LIMITED`, `Retry-After` until a slot frees |
+| requests to the whole route | 1200 per minute | `503 PUBLIC_CATALOG_BUSY`, `Retry-After: 60` |
+| transfers per network and domain | 50 per UTC day | `429 QUOTA_EXCEEDED`, `Retry-After` until midnight UTC |
+
+- A transfer is an entry point answered `200`. A page and a `304` are free.
+- Over the daily cap, `If-None-Match` with the version you hold still gets `304`; only a new
+  version is refused until midnight UTC. Poll with `If-None-Match` and the cap rarely matters.
+- `503 SERVICE_UNAVAILABLE` with `Retry-After: 30` means the gateway cannot count transfers just
+  now; it refuses a `200` rather than skip the cap.
+- Every refusal is `no-store` and carries `Retry-After`; wait for it before you retry.
 
 ## Recommended client behaviour
 
@@ -463,5 +480,9 @@ Basetool account. It is switched off unless the Basetool says otherwise; while i
 | `429` | `QUOTA_EXCEEDED` | the day's transfers are used up; `Retry-After` runs to midnight UTC |
 | `503` | `CATALOG_NOT_READY` | no snapshot of the domain exists yet |
 | `503` | `SERVICE_UNAVAILABLE` | the transfers cannot be counted; `Retry-After: 30` |
+| `429` | `RATE_LIMITED` | public route: the network sent more than 120 requests this minute |
+| `429` | `QUOTA_EXCEEDED` | public route: the network spent its 50 transfers of the domain today |
+| `503` | `PUBLIC_CATALOG_BUSY` | public route: the route's budget of the minute is spent |
+| `503` | `SERVICE_UNAVAILABLE` | public route: the daily cap cannot be counted |
 
 The gateway's general errors are in [Errors](../errors.md).

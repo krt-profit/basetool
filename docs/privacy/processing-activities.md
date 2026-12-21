@@ -25,6 +25,7 @@ requires it and duplicating it into further files spreads personal data for no g
 | **External trade partners** | Entered by a trade delegate as a partner of a purchasing deal; individuals by handle, organisations by name (A12) |
 | **Non-registered third parties** | Named by a member as an external mission participant, handover recipient, aUEC holder or settlement beneficiary |
 | **Visitors**                     | Reach the landing page, Impressum, terms and privacy pages without an account — the only pages without a login (ADR-0159)  |
+| **Users of the public catalogue** | Read the public catalogue route of the ingest gateway without an account, through an exchange client (A14) |
 
 ---
 
@@ -414,6 +415,31 @@ and a granted erasure request clears matching names (REQ-SEC-062).
 - **Recipients:** none; the client receives the catalogue, not these records.
 - **Related:** A7 (logs, metrics, traces) and A11 (connected applications).
 
+### A14 — Public catalogue route: network pseudonym for abuse defence and the daily cap
+
+- **Purpose:** defend the anonymous public catalogue route (`/catalog/v1/public/**` on the ingest
+  gateway) against overload and bulk copying: a per-minute limit per network, a daily cap of entry
+  point transfers per network and domain, and an access log to investigate abuse (REQ-CATX-016,
+  REQ-CATX-017, ADR-0467). The route only serves while it is switched on.
+- **Data:** the caller's IP address, held only in the gateway's memory while the request runs and,
+  reduced to its network (IPv4 address, IPv6 `/64`), in the bounded in-memory per-minute limit for
+  at most an hour of inactivity. Only a pseudonym leaves memory: the first 16 hex digits of an
+  HMAC-SHA256 over the UTC day and the network, keyed with a secret only the gateway holds
+  (`BASETOOL_INGEST_PUBLIC_CATALOG_PSEUDONYM_KEY`). The pseudonym changes every UTC day, so days
+  cannot be linked. Stored with it: the day, the domain and a count (Redis); per request the route
+  kind, the domain, the status, the outcome and the duration (log). No address reaches Redis, a log
+  line or a metric; metrics carry only the domain and the outcome.
+- **Legal basis:** Art. 6(1)(f) GDPR — the legitimate interest in keeping a public, account-free
+  service available and fair for everyone and in detecting abuse of it.
+- **Where:** `redis-shared`, key `ingest:pubcat:<yyyymmdd>:<domain>:<pseudonym>`; the ingest
+  application log (journald, Loki).
+- **Retention:** a counter expires one hour after the end of its UTC day, at most 25 hours; a log
+  line is kept for the 31 days of the application logs. The key is never logged or shared.
+- **Data-subject rights:** the controller cannot tell which pseudonym belongs to whom without the
+  caller's address and the day's key; a request under Art. 15–21 is answered once the caller
+  provides both (Art. 11(2) GDPR).
+- **Recipients:** none beyond the hosting provider.
+
 ---
 
 ## Retention
@@ -437,6 +463,9 @@ The single table every other statement about retention must agree with.
 | Ingest handoff (companion import)       | **30 minutes**, single use                                                     | `redis-shared` key expiry (REQ-INGEST-003)                                 | `app.ingest.handoff-ttl`                                |
 | Exchange: disconnected installation with its label | **90 days** after the disconnection | `ExchangeConnectionRetentionTask` (REQ-XCH-035) | `app.exchange.connection-retention.max-age` |
 | Exchange: client revocation | **90 days** after the revocation | `ExchangeConnectionRetentionTask` (REQ-XCH-035) | `app.exchange.connection-retention.max-age` |
+| Public catalogue: day counter per network pseudonym (Redis) | Until **one hour after the end of its UTC day**, at most 25 hours | Redis key expiry (REQ-CATX-017) | `PublicCatalogTransferCap.GRACE` (ingest) |
+| Public catalogue: access-log line with the network pseudonym | **31 days**, as the application logs | Loki compactor retention; journald (REQ-CATX-017) | — |
+| Public catalogue: network in the per-minute limit (memory) | At most **1 hour** without a request, never written | Bounded in-memory LRU (REQ-CATX-017) | `RateLimitBuckets.IDLE_EXPIRY` (ingest) |
 | Exchange: connected installation, ship links | While connected; a ship link until its ship is deleted, at the latest with the account | Disconnection, then the sweep above; `ON DELETE CASCADE` (REQ-DATA-008) | — |
 | Exchange change sequence, write journal, bulk-undo runs | **90 days** | `ExchangeChangeRetentionTask` (REQ-XCH-013/-022/-034) | `app.exchange.change-retention.max-age` |
 | Exchange refinery-order keys | While the order exists, then until no journal or change-sequence entry refers to it | `ExchangeChangeRetentionTask` (REQ-XCH-056); `ON DELETE CASCADE` with the account (REQ-DATA-008) | `app.exchange.change-retention.max-age` |

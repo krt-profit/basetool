@@ -50,6 +50,7 @@ services:
       KEYCLOAK_ISSUER_URI: http://host.docker.internal:18080/auth/realms/basetool
       FRONTEND_URL: http://localhost:18081
       APP_EXCHANGE_PUBLICCATALOG_ENABLED: "true"
+      APP_EXCHANGE_PUBLICCATALOG_PSEUDONYMKEY: basetool-test-public-catalogue-pseudonym-key
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes: !override

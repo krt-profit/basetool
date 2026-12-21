@@ -78,14 +78,15 @@ class SecurityFilterChainOrderTest {
           "AuthorizationFilter");
 
   /**
-   * The public catalogue's chain: no credential, no CSRF, no CORS, no request cache, its switch
-   * right before authorization.
+   * The public catalogue's chain: no credential, no CSRF, no CORS, no request cache, and right
+   * before authorization its access log, its switch and its limits.
    */
   static final String PUBLIC_CATALOG_CHAIN =
       "Or [PathPattern [/catalog/**]] -> DisableEncodeUrlFilter,"
           + " WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter,"
           + " ContentSecurityPolicyNonceGeneratingFilter, HeaderWriterFilter,"
-          + " PublicCatalogSwitchFilter, CsrfFilter, LogoutFilter,"
+          + " PublicCatalogAccessLogFilter, PublicCatalogSwitchFilter, PublicCatalogLimitFilter,"
+          + " CsrfFilter, LogoutFilter,"
           + " SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter,"
           + " SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter";
 

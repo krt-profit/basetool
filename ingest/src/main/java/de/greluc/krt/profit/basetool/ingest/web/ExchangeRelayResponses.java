@@ -592,14 +592,27 @@ class ExchangeRelayResponses {
   @NotNull
   ResponseEntity<?> unavailable(
       @NotNull String code, @NotNull String detail, long retryAfterSeconds) {
+    return refused(HttpStatus.SERVICE_UNAVAILABLE, code, detail, retryAfterSeconds);
+  }
+
+  /**
+   * Answers a refusal the caller may retry after a known wait.
+   *
+   * @param status the status
+   * @param code the code
+   * @param detail the detail
+   * @param retryAfterSeconds the {@code Retry-After}
+   * @return the problem with {@code Retry-After}
+   */
+  @NotNull
+  ResponseEntity<?> refused(
+      @NotNull HttpStatus status,
+      @NotNull String code,
+      @NotNull String detail,
+      long retryAfterSeconds) {
     ProblemDetail problem =
-        Problems.of(
-            loggingProperties,
-            HttpStatus.SERVICE_UNAVAILABLE,
-            HttpStatus.SERVICE_UNAVAILABLE.getReasonPhrase(),
-            code,
-            detail);
-    return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+        Problems.of(loggingProperties, status, status.getReasonPhrase(), code, detail);
+    return ResponseEntity.status(status)
         .header(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfterSeconds))
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(problem);

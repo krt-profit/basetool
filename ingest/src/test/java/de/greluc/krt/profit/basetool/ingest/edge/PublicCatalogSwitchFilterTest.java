@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.ingest.config.ExchangePublicCatalogProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.PublicCatalogRoutes;
+import de.greluc.krt.profit.basetool.ingest.observability.PublicCatalogOutcome;
+import de.greluc.krt.profit.basetool.ingest.support.PublicCatalogTestProperties;
 import de.greluc.krt.profit.basetool.ingest.support.TestLoggingProperties;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
@@ -73,6 +75,19 @@ class PublicCatalogSwitchFilterTest {
     assertThat(response.getHeader(HttpHeaders.CACHE_CONTROL)).isNull();
   }
 
+  @Test
+  void aRefusalNamesWhetherTheRouteIsOffOrThePathUnknown() throws Exception {
+    MockHttpServletRequest off = new MockHttpServletRequest("GET", PublicCatalogRoutes.ITEMS);
+    MockHttpServletRequest unknown =
+        new MockHttpServletRequest("GET", "/catalog/v1/public/hangars");
+
+    filter(false, off, new MockFilterChain());
+    filter(true, unknown, new MockFilterChain());
+
+    assertThat(PublicCatalogOutcome.of(off, 404)).isEqualTo(PublicCatalogOutcome.DISABLED);
+    assertThat(PublicCatalogOutcome.of(unknown, 404)).isEqualTo(PublicCatalogOutcome.NOT_FOUND);
+  }
+
   /**
    * Sends one {@code GET} through the filter.
    *
@@ -84,10 +99,23 @@ class PublicCatalogSwitchFilterTest {
    */
   private static MockHttpServletResponse filter(boolean enabled, String path, MockFilterChain chain)
       throws Exception {
-    MockHttpServletRequest request = new MockHttpServletRequest("GET", path);
+    return filter(enabled, new MockHttpServletRequest("GET", path), chain);
+  }
+
+  /**
+   * Sends a request through the filter.
+   *
+   * @param enabled the switch
+   * @param request the request
+   * @param chain the chain behind the filter
+   * @return the response
+   * @throws Exception if the filter fails
+   */
+  private static MockHttpServletResponse filter(
+      boolean enabled, MockHttpServletRequest request, MockFilterChain chain) throws Exception {
     MockHttpServletResponse response = new MockHttpServletResponse();
     new PublicCatalogSwitchFilter(
-            new ExchangePublicCatalogProperties(enabled),
+            PublicCatalogTestProperties.of(enabled),
             JsonMapper.builder().build(),
             TestLoggingProperties.defaults())
         .doFilter(request, response, chain);

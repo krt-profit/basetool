@@ -2664,6 +2664,228 @@
           }
         }
       ]
+    },
+    {
+      "id": 60,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 224
+      },
+      "type": "row",
+      "title": "Public catalogue",
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 61,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 225
+      },
+      "type": "timeseries",
+      "title": "Public catalogue requests/min by outcome",
+      "description": "Requests on the anonymous public catalogue route /catalog/v1/public/ per minute by outcome (REQ-CATX-016, ADR-0467): ok 200, not_modified 304, not_found an unknown public path, gone 410, rate_limited the per-IP limit, quota_exceeded the daily transfer cap, busy the route's global budget, disabled the route's switch or the exchange's global switch off, unavailable the Redis day counter unreachable (fail-closed), failed any other relay failure, contract_broken a backend answer that broke the public schema. Sustained rate_limited and quota_exceeded fire CataloguePublicCapSustained, any busy CataloguePublicBudgetExhausted, any unavailable CataloguePublicCapUnavailable. Not filtered by client: the route is anonymous.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqpm",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (outcome) (rate(basetool_ingest_catalog_public_requests_total[5m])) * 60",
+          "refId": "A",
+          "legendFormat": "{{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 62,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 225
+      },
+      "type": "timeseries",
+      "title": "Public catalogue transfers/hour by domain",
+      "description": "Transfers on the public catalogue route per hour by domain: a 200 on a domain's entry point; a 304 is free. Each IP may make 50 transfers per domain and UTC day before it is refused 429 QUOTA_EXCEEDED (REQ-CATX-016).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (domain) (increase(basetool_ingest_catalog_public_transfers_total[1h]))",
+          "refId": "A",
+          "legendFormat": "{{domain}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 63,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 233
+      },
+      "type": "timeseries",
+      "title": "Public catalogue bytes/hour by domain",
+      "description": "Response bytes of every 200 on the public catalogue route per hour by domain, entry points and version pages together, before the edge's cache. Pages the edge serves from its cache are not counted (REQ-CATX-016).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (domain) (increase(basetool_ingest_catalog_public_bytes_total[1h]))",
+          "refId": "A",
+          "legendFormat": "{{domain}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 64,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 233
+      },
+      "type": "stat",
+      "title": "Public catalogue route switch",
+      "description": "The ingest gateway's switch app.exchange.public-catalog.enabled (BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED): 1 the route answers, 0 every /catalog path is 404. While the recording rule basetool:catalog_public_route_expected is 0, an on switch fires CataloguePublicRouteEnabledUnexpectedly (REQ-CATX-016).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "off"
+                },
+                "1": {
+                  "text": "on"
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {},
+      "targets": [
+        {
+          "expr": "max(basetool_ingest_catalog_public_enabled)",
+          "refId": "A",
+          "legendFormat": "switch",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "max(basetool:catalog_public_route_expected)",
+          "refId": "B",
+          "legendFormat": "expected",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
     }
   ]
 }

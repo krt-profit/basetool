@@ -341,10 +341,43 @@ The ingest gateway serves the `public` variant without a token (ADR-0467):
   `502 BACKEND_RELAY_FAILED`.
 - Caching: the entry point `public, max-age=300` with the version as strong `ETag` and `304` for a
   matching `If-None-Match`; pages `public, max-age=604800, immutable`; `410` `public, max-age=3600`;
-  `404`, `502` and `503` `no-store`.
+  `404`, `429`, `502` and `503` `no-store`.
 
-The per-IP and global limits, the daily transfer cap and the route's monitoring follow before the
-switch may be turned on.
+The route is limited by REQ-CATX-017 and watched by REQ-OBS-027. The switch may be turned on once
+those and the correction markers of REQ-CATX-015 (#3100) have shipped.
+
+### REQ-CATX-017 — the public route is limited per network and in total
+
+The gateway limits the public route (REQ-CATX-016, ADR-0467) by the client's network: the remote
+address Tomcat resolved from the edge's forwarded header, an IPv4 address as itself (`/32`), an
+IPv6 address reduced to its `/64` in the gateway.
+
+- **Per network:** 120 requests per minute (`app.exchange.public-catalog.per-ip-per-minute`), held
+  in memory in a bounded LRU of 50 000 networks; over it `429 RATE_LIMITED` with `Retry-After`
+  until the bucket refills.
+- **In total:** 1200 requests per minute for the whole route (`global-per-minute`); over it
+  `503 PUBLIC_CATALOG_BUSY` with `Retry-After: 60`. A request refused per network takes nothing
+  from this budget.
+- **Daily transfer cap:** 50 transfers per network, domain and UTC day (`transfers-per-day`). A
+  transfer is an entry point answered `200`; a page and a `304` are free. Over the cap a
+  conditional request still gets its `304`, and only a would-be `200` becomes `429 QUOTA_EXCEEDED`
+  with `Retry-After` until the next UTC midnight.
+- The cap counts in Redis with `INCR` and `EXPIRE` under
+  `ingest:pubcat:<yyyymmdd>:<domain>:<pseudonym>`, kept until one hour past the end of its UTC
+  day. The pseudonym is the first 16 hex digits of `HMAC-SHA256(key, "pubcat|" + day + "|" +
+  network)` with the gateway's own key `app.exchange.public-catalog.pseudonym-key`
+  (`BASETOOL_INGEST_PUBLIC_CATALOG_PSEUDONYM_KEY`). The gateway refuses to start with the route on
+  and the key blank or shorter than 32 characters.
+- When Redis cannot count, the would-be transfer fails closed: `503 SERVICE_UNAVAILABLE` with
+  `Retry-After: 30`.
+- Every limit is configurable within validated bounds (each at least 1). Every refusal carries
+  `Cache-Control: no-store`.
+- The address never reaches Redis, a log line or a metric. The route writes one access-log line per
+  request with the route kind, the domain, the status, the outcome and the pseudonym, never the
+  version, the query or the address.
+
+The switch may be turned on once this requirement and the correction markers of REQ-CATX-015
+(#3100) have shipped.
 
 ### REQ-CATX-018 — the blueprints domain
 
