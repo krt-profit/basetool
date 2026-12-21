@@ -217,7 +217,9 @@ class PublicCatalogRouteTest {
         "blueprint-pools",
         "contracts",
         "contract-scenarios",
-        "factions"
+        "factions",
+        "ships",
+        "loadouts"
       })
   void everyDomainsEntryIsRelayedToItsOwnBackendPath(String slug) throws Exception {
     when(forwarded(slug))
@@ -245,7 +247,9 @@ class PublicCatalogRouteTest {
     "blueprint-pools, catalog-page--blueprintPoolsPublicPage/valid/first-page.json",
     "contracts, catalog-page--contractsPublicPage/valid/first-page.json",
     "contract-scenarios, catalog-page--contractScenariosPublicPage/valid/first-page.json",
-    "factions, catalog-page--factionsPublicPage/valid/first-page.json"
+    "factions, catalog-page--factionsPublicPage/valid/first-page.json",
+    "ships, catalog-page--shipsPublicPage/valid/first-page.json",
+    "loadouts, catalog-page--loadoutsPublicPage/valid/first-page.json"
   })
   void everyDomainsPageIsRelayedToItsOwnBackendPathAndChecked(String slug, String example)
       throws Exception {
@@ -268,7 +272,9 @@ class PublicCatalogRouteTest {
         "blueprint-pools",
         "contracts",
         "contract-scenarios",
-        "factions"
+        "factions",
+        "ships",
+        "loadouts"
       })
   void anotherDomainsPageIsARelayFailure(String slug) throws Exception {
     when(forwarded(slug + "/v/3/1")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_PAGE)));
@@ -329,7 +335,7 @@ class PublicCatalogRouteTest {
         List.of(
             "/catalog",
             "/catalog/v1/public",
-            "/catalog/v1/public/ships",
+            "/catalog/v1/public/hangars",
             "/catalog/v1/public/items/",
             "/catalog/v1/public/items/v/7",
             "/catalog/v2/public/items")) {

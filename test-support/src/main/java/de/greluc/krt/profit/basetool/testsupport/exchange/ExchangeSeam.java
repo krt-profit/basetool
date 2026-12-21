@@ -579,7 +579,7 @@ public final class ExchangeSeam {
   public static final String PUBLIC_RELAY_PREFIX = RELAY_PREFIX + "/public/catalog/domains";
 
   /**
-   * The sixteen operations of the public catalogue route (REQ-CATX-016): the gateway relays each in
+   * The twenty operations of the public catalogue route (REQ-CATX-016): the gateway relays each in
    * its own name, with no member, client or capability, and checks the answer against its public
    * schema.
    */
@@ -614,8 +614,14 @@ public final class ExchangeSeam {
               "catalog-page.schema.json#/$defs/contractScenariosPublicPage"),
           new PublicOperation("/factions", "catalog-entry.schema.json#/$defs/public"),
           new PublicOperation(
-              "/factions/v/{version}/{page}",
-              "catalog-page.schema.json#/$defs/factionsPublicPage"));
+              "/factions/v/{version}/{page}", "catalog-page.schema.json#/$defs/factionsPublicPage"),
+          new PublicOperation("/ships", "catalog-entry.schema.json#/$defs/public"),
+          new PublicOperation(
+              "/ships/v/{version}/{page}", "catalog-page.schema.json#/$defs/shipsPublicPage"),
+          new PublicOperation("/loadouts", "catalog-entry.schema.json#/$defs/public"),
+          new PublicOperation(
+              "/loadouts/v/{version}/{page}",
+              "catalog-page.schema.json#/$defs/loadoutsPublicPage"));
 
   /** The relay header naming the member the gateway acts for. */
   public static final String ON_BEHALF_OF_HEADER = "X-Ingest-On-Behalf-Of";

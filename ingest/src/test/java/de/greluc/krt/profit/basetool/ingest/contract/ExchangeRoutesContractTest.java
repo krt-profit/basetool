@@ -105,9 +105,11 @@ class ExchangeRoutesContractTest {
     assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/contract-scenarios/v/7/1"))
         .isTrue();
     assertThat(PublicCatalogRoutes.serves("HEAD", "/catalog/v1/public/factions")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/ships")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/loadouts/v/7/1")).isTrue();
     assertThat(PublicCatalogRoutes.serves("POST", "/catalog/v1/public/items")).isFalse();
     assertThat(PublicCatalogRoutes.serves("OPTIONS", "/catalog/v1/public/items")).isFalse();
-    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/ships")).isFalse();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/hangars")).isFalse();
     assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/items/")).isFalse();
     assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/items/v/7")).isFalse();
   }

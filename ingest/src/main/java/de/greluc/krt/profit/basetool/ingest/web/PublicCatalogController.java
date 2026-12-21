@@ -331,6 +331,72 @@ public class PublicCatalogController {
   }
 
   /**
+   * Reads the ships domain's public entry point.
+   *
+   * @param request the request
+   * @param ifNoneMatch the entity tags the caller holds, or {@code null}
+   * @return the entry point, {@code 304} when the caller holds its version, or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.SHIPS)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> ships(
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+          String ifNoneMatch) {
+    return entry(CatalogDomain.SHIPS, request, ifNoneMatch);
+  }
+
+  /**
+   * Reads one page of a public ships snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number
+   * @param request the request
+   * @return the page or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.SHIPS + PublicCatalogRoutes.PAGE)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> shipsPage(
+      @NotNull @PathVariable String version,
+      @NotNull @PathVariable String page,
+      @NotNull HttpServletRequest request) {
+    return page(CatalogDomain.SHIPS, version, page, request);
+  }
+
+  /**
+   * Reads the loadouts domain's public entry point.
+   *
+   * @param request the request
+   * @param ifNoneMatch the entity tags the caller holds, or {@code null}
+   * @return the entry point, {@code 304} when the caller holds its version, or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.LOADOUTS)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> loadouts(
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+          String ifNoneMatch) {
+    return entry(CatalogDomain.LOADOUTS, request, ifNoneMatch);
+  }
+
+  /**
+   * Reads one page of a public loadouts snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number
+   * @param request the request
+   * @return the page or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.LOADOUTS + PublicCatalogRoutes.PAGE)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> loadoutsPage(
+      @NotNull @PathVariable String version,
+      @NotNull @PathVariable String page,
+      @NotNull HttpServletRequest request) {
+    return page(CatalogDomain.LOADOUTS, version, page, request);
+  }
+
+  /**
    * Relays a domain's public entry point, checks it and tags it with its version.
    *
    * @param domain the domain
