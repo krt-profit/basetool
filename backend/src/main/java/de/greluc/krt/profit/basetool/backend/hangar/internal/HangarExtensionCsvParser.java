@@ -93,7 +93,7 @@ final class HangarExtensionCsvParser {
   static @NotNull List<FleetExportParser.FleetImportEntry> parse(@NotNull String text) {
     List<List<String>> records = readRecords(text);
     if (records.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     Map<String, Integer> columns = new HashMap<>();
     List<String> header = records.getFirst();

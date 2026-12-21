@@ -61,7 +61,7 @@ public class JobOrderStockLevelDemand implements StockLevelDemandSource {
       @NotNull Collection<UUID> unitIds, @NotNull Collection<UUID> subjectIds) {
     List<JobOrder> orders = jobOrderRepository.findRequestedBy(OPEN_STATUSES, unitIds);
     if (orders.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     Set<UUID> subjects = Set.copyOf(subjectIds);
     OrderLinkedStockIndex stockIndex =

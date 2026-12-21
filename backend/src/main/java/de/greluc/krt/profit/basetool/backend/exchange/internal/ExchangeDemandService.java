@@ -303,7 +303,7 @@ public class ExchangeDemandService {
     List<JobOrder> itemOrders =
         orders.stream().filter(o -> o.getType() == JobOrderType.ITEM).toList();
     if (itemOrders.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     Set<String> exact = new HashSet<>();
     Set<String> families = new HashSet<>();
@@ -470,7 +470,7 @@ public class ExchangeDemandService {
   private static @NotNull List<ExchangeDemandOrderItemDto> orderItems(
       @NotNull JobOrder order, @NotNull Map<UUID, Map<UUID, Double>> earmarked) {
     if (order.getType() != JobOrderType.ITEM) {
-      return List.of();
+      return new ArrayList<>();
     }
     Map<UUID, GameItem> gameItems = new HashMap<>();
     for (JobOrderItem line : order.getItems()) {
