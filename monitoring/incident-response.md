@@ -406,6 +406,18 @@ More than 30 change sets of over 100 ops were refused `503 RELAY_BUSY` in 15 min
 
 One registered client (`client_id`) was refused more than 30 times in 15 minutes for a reason other than its own limits (`rate_limited`, `quota_exceeded`, `idempotency_in_progress`, `relay_busy`) — typically a release below the minimum version, an ungranted capability, revoked keys or broken DPoP proofs. Check the per-client panel on the operations dashboard, then contact the client's author or suspend it under *Administration → Verbundene Anwendungen* (REQ-XCH-028).
 
+### ExchangeCatalogSnapshotBuildFailing
+
+The snapshot build of one catalogue domain (`domain`) failed at least twice in an hour; clients keep the last good version (REQ-CATX-012). The backend log names the cause in the ERROR line `Exchange catalogue snapshot build of <domain> failed`: a single row over the 1 MiB page cap fails every build until the row is fixed (a P4K correction) or the cap changes; a database error usually clears with the next fifteen-minute tick. The *Catalogue* row of the Exchange dashboard shows the builds by outcome.
+
+### ExchangeCatalogSnapshotStale
+
+The catalogue changed more than an hour ago (`basetool_exchange_catalog_source_changed_timestamp_seconds`: the later of the latest applied P4K import and the last P4K correction change), and no build of `domain` has finished without failing since (`basetool_exchange_catalog_snapshot_checked_timestamp_seconds`). Clients still read the snapshot from before the change. The build fails (**ExchangeCatalogSnapshotBuildFailing**), has stopped (**ScheduledJobStale** for `exchange_catalog_snapshot_build`), or keeps finding the catalogue locked: the INFO line `Exchange catalogue snapshot build skipped` in the backend log means a sync or import holds the catalogue lock across every tick (REQ-CATX-006). Silent until the first applied import.
+
+### ExchangeCatalogPageNearRelayCap
+
+The largest current page of `domain` is over 1.5 MiB, 75 % of the 2 MiB answer the ingest gateway relays (`app.ingest.max-payload-bytes`). The build caps a page at 1 MiB (`ExchangeCatalogPacker.MAX_PAGE_BYTES`), so this fires only when that cap was raised past the gateway's headroom; a page over 2 MiB is refused at the gateway and no client can finish the transfer. Lower the page cap again, or raise the gateway's cap in the same release (REQ-CATX-005).
+
 ### ExchangeClientDeviceLoginSurge
 
 Members confirmed device codes for one client (`client_id`) more than three times as often in the last hour as in its busiest hour of the seven days before the last day, and at least 5 times. Evening peaks and a steadily growing audience raise that baseline and stay silent; a first promotion wave beyond anything the client saw that week still fires once, so silence the alert in Alertmanager while a known promotion runs. For a client with a browser-extension build its Keycloak Web Origins are `*`, so a page can drive its device flow in members' browsers (ADR-0303). Open the Exchange dashboard's *Keycloak sign-in events per client* panel and the connected-apps audit trail: new connections from members who did not ask for them point to phishing, so suspend the client under *Administration → Verbundene Anwendungen* and tell its developer; a client release or a promotion that brings many members at once is the harmless reading. A device flow that is only started or polled emits no Keycloak event, so this alert sees only confirmed codes.
