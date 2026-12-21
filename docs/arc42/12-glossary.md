@@ -236,3 +236,56 @@ and [material contributions](../specs/orders-material-claims.md).
 A historically recorded credited subset proves that contribution only; it does not establish a
 complete original provision quantity or its actual quality. The owning material contribution
 specification defines how this limited evidence may be used.
+
+## 12.10 Trade routes
+
+The route tool of [trade-routes.md](../specs/trade-routes.md). The German name is the one the UI
+shows.
+
+| Term | Means |
+| --- | --- |
+| **Kaufseite / Verkaufsseite (buy side / sell side)** | Always from the member's view: on the buy side the member buys and the terminal sells. „Angebot“ stays the Materialbörse's term. |
+| **Lagerstufe (inventory grade)** | UEX's 0–7 stock band per side of a commodity at a terminal; 0 means the side is not traded. |
+| **frisch / veraltet / abgelaufen (fresh / stale / expired)** | A price's age band by UEX's report time: up to 7 days, up to 15 days, beyond. |
+| **wahrscheinlich verfügbar (probably available)** | A fresh price row whose grade leaves room to buy or sell. |
+| **ausverkauft / keine Nachfrage (sold out / no demand)** | A planned commodity that can no longer be bought, or sold, at a stop. |
+| **Routenanfrage (route request)** | The ships, shape, filters and objective a member asks a route for. |
+| **Stopp (stop)** | A commodity terminal on a route where the member buys, sells or both. |
+| **Startterminal / Zielterminal (start / end terminal)** | The stop a route must begin / end with. |
+| **Rundreise (round trip)** | A route that ends at its first stop. |
+| **Optimierungsziel (objective)** | Maximum profit, profit per hour, or fastest. |
+| **Startkapital (starting capital)** | The aUEC a ship may spend at its first stop; its sales along the route add to it. |
+| **Ortsart (location kind)** | Space station, city, outpost or other: the kind of a terminal's place. |
+| **Lademodus (loading mode)** | Auto-load, loading dock or freight elevator. |
+| **erzwungenes / ausgeschlossenes Terminal (forced / excluded terminal)** | A terminal a route must / must not include. |
+| **Warnware (warning commodity)** | A commodity UEX flags as volatile in quantum travel, decaying, explosive or buggy. |
+| **Routendauer (route duration)** | The estimated time from the first stop to the last, loading included. |
+| **Etappe (leg)** | The travel between two consecutive stops: one or more quantum jumps and any tunnel crossing. |
+| **Quantensprung (quantum jump)** | One straight quantum-travel segment. |
+| **Sprung-Zuschlag (jump overhead)** | Spool, calibration, alignment and cooldown time of a quantum jump. |
+| **Stopp-Zuschlag (stop overhead)** | The time at a stop besides loading: ship retrieval, take-off, ATC, atmosphere, landing. |
+| **Tunnelquerung (jump-tunnel crossing)** | The passage from one system to another through a jump point. |
+| **Ladeauftrag (loading job)** | One auto-load or auto-unload order at a commodity kiosk. |
+| **geschätzt (estimated)** | A time that rests on a substitute or a coarse input, shown with its reason. |
+| **Routenschiff / Schiffsliste (route ship / ship list)** | The ships a route is planned for, each with its drive, reserved cargo and starting capital. |
+| **reservierte Fracht (reserved cargo)** | The SCU a ship keeps free; the route plans with the capacity minus it. |
+| **wirksamer Quantenantrieb (effective quantum drive)** | The drive whose values a ship's travel time uses: the request's, else the stored loadout's, else the default. |
+| **Konvoi (convoy)** | A route flown by two or more ships together along one stop sequence. |
+| **Schiffsanteil (ship share)** | The part of a convoy's cargo plan one ship buys, carries and sells. |
+| **Konvoi-Aufschlag (convoy surcharge)** | The extra stop time for each further ship that loads or unloads at a stop. |
+| **Systemgraph (system graph)** | The systems and the jump connections between them. |
+| **Sprungverbindung (jump connection)** | A jump tunnel between a gateway in one system and a gateway in another. |
+| **gemiedene Sprungverbindung (avoided jump connection)** | A connection the member marks as blockaded; a route uses neither its tunnel nor its gateways. |
+| **Gateway** | The jump point at one end of a jump connection, with its station. |
+| **Transitsystem (transit system)** | A system a leg crosses without a stop in it. |
+| **gemiedenes System (avoided system)** | A system a route neither stops in nor crosses. |
+| **Umleitungshinweis (detour marker)** | The note on a leg that names the way the pilot must not take, the way instead and the extra time. |
+| **Frachtplan (cargo plan)** | The quantity of each commodity bought and sold at each stop. |
+| **Alternativroute (alternative route)** | A route ranked below the best whose set of stop terminals differs from every better-ranked one. |
+| **fixierter Stopp (pinned stop)** | A stop held at its position while the engine re-plans the rest. |
+| **geplante / reichende Durchläufe (planned / covered runs)** | How often a member wants to fly a route in a row / how often today's stock and demand cover it. |
+| **Nachfrage unbekannt (demand unknown)** | A sale whose terminal reports no demand; only the hold limits it. |
+| **Routenjob (route job)** | One computation of the route engine, a search or an edit step, whose status and result its member fetches. |
+| **Datenstand (data version)** | The state of prices, geometry and ratings a route was computed on. |
+| **Suchgrenze / Routengrenze (search limit / route limit)** | The most stops a search plans / the most stops a route holds. |
+| **langer Job (long job)** | A search over more than 5 stops, run on the search lane's long slot. |

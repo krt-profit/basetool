@@ -536,3 +536,8 @@ either end.
 | [0467](0467-the-catalogue-has-an-anonymous-public-route.md) | The catalogue has an anonymous public route | Accepted |
 | [0468](0468-members-get-the-english-display-names-of-contracts-and-factions.md) | Members get the English display names of contracts and factions | Accepted |
 | [0469](0469-catalogue-routes-narrow-to-their-domain-scopes-after-a-transition.md) | Catalogue routes narrow to their domain scopes after a transition | Accepted |
+| [0470](0470-trade-routes-run-on-an-own-engine-over-the-synced-uex-prices.md) | Trade routes run on an own engine over the synced UEX prices | Accepted |
+| [0471](0471-route-durations-come-from-an-own-travel-time-model-on-p4k-drive-data.md) | Route durations come from an own travel-time model on P4K drive data | Accepted |
+| [0472](0472-the-route-search-is-pure-java-without-a-native-solver.md) | The route search is pure Java without a native solver | Accepted |
+| [0473](0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md) | Route computations are Redis-held jobs with a shared result cache | Accepted |
+| [0474](0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md) | Convoy routes share one stop sequence with cash per ship | Accepted |
