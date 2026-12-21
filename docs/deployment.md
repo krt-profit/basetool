@@ -1853,6 +1853,14 @@ since the extractor's DPoP rollout; a host that runs the `prod` profile without 
 included — must set it **before** deploying a release that carries the guard, or the gateway stays
 down.
 
+It refuses to start under `prod` as well while `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY` is blank or
+shorter than 32 characters (REQ-CATX-014, `CatalogPseudonymKeyGuard`): it keys the member pseudonym of
+the catalogue access log. Generate it once per host with `openssl rand -hex 32`, put it into the
+host `basetool.env`, re-render `env.d` and keep it: a new key starts new pseudonyms, so the
+log lines of one member before and after the change no longer match. Every host that runs the
+`prod` profile — a testing host included — sets it **before** deploying a release that carries the
+guard.
+
 ### Pre-cut report for the OFFICER retirement
 
 The release that retires the Keycloak role `OFFICER` (ADR-0300, REQ-SEC-004) is promoted only when

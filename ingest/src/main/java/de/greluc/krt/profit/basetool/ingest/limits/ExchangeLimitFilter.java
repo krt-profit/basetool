@@ -25,6 +25,7 @@ import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes;
 import de.greluc.krt.profit.basetool.ingest.edge.RateLimitBuckets;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
+import de.greluc.krt.profit.basetool.ingest.observability.ExchangeAnswerCode;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
 import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.problem.ProblemResponseWriter;
@@ -175,12 +176,12 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
         consume(
             "m|" + context.clientId() + "|" + context.member() + "|" + memberLimit, memberLimit);
     if (!member.isConsumed()) {
-      rateLimited(context.clientId(), response, member);
+      rateLimited(context.clientId(), request, response, member);
       return false;
     }
     ConsumptionProbe client = consume("c|" + context.clientId(), properties.clientPerMinute());
     if (!client.isConsumed()) {
-      rateLimited(context.clientId(), response, client);
+      rateLimited(context.clientId(), request, response, client);
       return false;
     }
     if (route.accountCheck()) {
@@ -191,7 +192,7 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
                   HOUR)
               .tryConsumeAndReturnRemaining(1);
       if (!check.isConsumed()) {
-        rateLimited(context.clientId(), response, check);
+        rateLimited(context.clientId(), request, response, check);
         return false;
       }
     }
@@ -227,12 +228,12 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
         consume(
             "km|" + context.clientId() + "|" + context.member() + "|" + memberLimit, memberLimit);
     if (!member.isConsumed()) {
-      rateLimited(context.clientId(), response, member);
+      rateLimited(context.clientId(), request, response, member);
       return false;
     }
     ConsumptionProbe client = consume("kc|" + context.clientId() + "|" + clientLimit, clientLimit);
     if (!client.isConsumed()) {
-      rateLimited(context.clientId(), response, client);
+      rateLimited(context.clientId(), request, response, client);
       return false;
     }
     describe(response, memberLimit, member);
@@ -263,11 +264,14 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
       count = counted.count();
     } catch (ExchangeUnavailableException _) {
       unavailable(
-          context.clientId(), response, "The write quota cannot be counted; try again later.");
+          context.clientId(),
+          request,
+          response,
+          "The write quota cannot be counted; try again later.");
       return false;
     }
     if (count > limit) {
-      quotaExceeded(context.clientId(), response, "The daily write quota is exhausted.");
+      quotaExceeded(context.clientId(), request, response, "The daily write quota is exhausted.");
       return false;
     }
     return true;
@@ -303,12 +307,14 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
     } catch (ExchangeUnavailableException _) {
       unavailable(
           context.clientId(),
+          request,
           response,
           "The catalogue transfers cannot be counted; try again later.");
       return false;
     }
     if (admission == ExchangeCatalogTransfers.Admission.EXHAUSTED) {
-      quotaExceeded(context.clientId(), response, "The daily catalogue transfer cap is exhausted.");
+      quotaExceeded(
+          context.clientId(), request, response, "The daily catalogue transfer cap is exhausted.");
       return false;
     }
     return true;
@@ -373,12 +379,14 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
    * Refuses a request over a per-period limit.
    *
    * @param client the admitted request's registry client id
+   * @param request the refused request
    * @param response the response
    * @param probe the exhausted bucket's probe
    * @throws IOException if writing fails
    */
   private void rateLimited(
       @NotNull String client,
+      @NotNull HttpServletRequest request,
       @NotNull HttpServletResponse response,
       @NotNull ConsumptionProbe probe)
       throws IOException {
@@ -387,6 +395,7 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
     response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(retryAfter));
     refuse(
         client,
+        request,
         response,
         HttpStatus.TOO_MANY_REQUESTS,
         ExchangeRefusals.RATE_LIMITED,
@@ -397,31 +406,46 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
    * Refuses a request over a daily limit until the next UTC day.
    *
    * @param client the admitted request's registry client id
+   * @param request the refused request
    * @param response the response
    * @param detail the detail
    * @throws IOException if writing fails
    */
   private void quotaExceeded(
-      @NotNull String client, @NotNull HttpServletResponse response, @NotNull String detail)
+      @NotNull String client,
+      @NotNull HttpServletRequest request,
+      @NotNull HttpServletResponse response,
+      @NotNull String detail)
       throws IOException {
     response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(quotas.secondsUntilTomorrow()));
-    refuse(client, response, HttpStatus.TOO_MANY_REQUESTS, ExchangeRefusals.QUOTA_EXCEEDED, detail);
+    refuse(
+        client,
+        request,
+        response,
+        HttpStatus.TOO_MANY_REQUESTS,
+        ExchangeRefusals.QUOTA_EXCEEDED,
+        detail);
   }
 
   /**
    * Refuses a request whose daily count cannot be taken, failing closed.
    *
    * @param client the admitted request's registry client id
+   * @param request the refused request
    * @param response the response
    * @param detail the detail
    * @throws IOException if writing fails
    */
   private void unavailable(
-      @NotNull String client, @NotNull HttpServletResponse response, @NotNull String detail)
+      @NotNull String client,
+      @NotNull HttpServletRequest request,
+      @NotNull HttpServletResponse response,
+      @NotNull String detail)
       throws IOException {
     response.setHeader(HttpHeaders.RETRY_AFTER, UNAVAILABLE_RETRY_AFTER_SECONDS);
     refuse(
         client,
+        request,
         response,
         HttpStatus.SERVICE_UNAVAILABLE,
         ExchangeRefusals.SERVICE_UNAVAILABLE,
@@ -429,9 +453,10 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
   }
 
   /**
-   * Writes and counts one refusal.
+   * Writes and counts one refusal and notes its code on the request as {@link ExchangeAnswerCode}.
    *
    * @param client the {@code client_id} label of the refused request
+   * @param request the refused request
    * @param response the response
    * @param status the status
    * @param code the problem code
@@ -440,11 +465,13 @@ public class ExchangeLimitFilter extends OncePerRequestFilter {
    */
   private void refuse(
       @NotNull String client,
+      @NotNull HttpServletRequest request,
       @NotNull HttpServletResponse response,
       @NotNull HttpStatus status,
       @NotNull String code,
       @NotNull String detail)
       throws IOException {
+    ExchangeAnswerCode.note(request, code);
     refusals.count(code, client);
     meterRegistry.counter(MetricNames.HTTP_ERROR, MetricNames.TAG_CODE, code).increment();
     ProblemResponseWriter.write(

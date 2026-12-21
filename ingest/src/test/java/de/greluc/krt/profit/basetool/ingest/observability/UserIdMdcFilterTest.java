@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.ingest.observability;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.ingest.config.ExchangeCatalogAccessProperties;
 import de.greluc.krt.profit.basetool.ingest.edge.CorrelationIdFilter;
 import de.greluc.krt.profit.basetool.ingest.support.TestLoggingProperties;
 import jakarta.servlet.FilterChain;
@@ -42,11 +43,19 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 /**
  * Unit tests for the {@code userId} MDC refinement (REQ-OBS-001/-002/-004): the authenticated JWT
  * {@code sub} replaces the {@code anonymous} seed, every other authentication shape leaves the seed
- * alone, and no claim other than {@code sub} is ever read.
+ * alone, no claim other than {@code sub} is ever read, and a catalogue read carries the member's
+ * pseudonym instead (REQ-CATX-014).
  */
 class UserIdMdcFilterTest {
 
-  private final UserIdMdcFilter filter = new UserIdMdcFilter(TestLoggingProperties.defaults());
+  private static final String SUB = "2b9f1c3e-0000-4000-8000-abcdefabcdef";
+
+  private final CatalogMemberPseudonyms pseudonyms =
+      new CatalogMemberPseudonyms(
+          new ExchangeCatalogAccessProperties("test-key-test-key-test-key-test-key-test"));
+
+  private final UserIdMdcFilter filter =
+      new UserIdMdcFilter(TestLoggingProperties.defaults(), pseudonyms);
 
   @AfterEach
   void reset() {
@@ -79,6 +88,10 @@ class UserIdMdcFilterTest {
   }
 
   private String runWith(Jwt token) throws Exception {
+    return runWith(token, "POST", "/exchange/v1/me/drafts/refinery-orders");
+  }
+
+  private String runWith(Jwt token, String method, String path) throws Exception {
     MDC.put("userId", CorrelationIdFilter.ANONYMOUS);
     if (token != null) {
       SecurityContextHolder.getContext()
@@ -86,10 +99,7 @@ class UserIdMdcFilterTest {
               new JwtAuthenticationToken(token, AuthorityUtils.NO_AUTHORITIES, "ignored"));
     }
     MdcCapturingChain chain = new MdcCapturingChain();
-    filter.doFilter(
-        new MockHttpServletRequest("POST", "/exchange/v1/me/drafts/refinery-orders"),
-        new MockHttpServletResponse(),
-        chain);
+    filter.doFilter(new MockHttpServletRequest(method, path), new MockHttpServletResponse(), chain);
     return chain.userId;
   }
 
@@ -140,5 +150,27 @@ class UserIdMdcFilterTest {
     runWith(jwt("2b9f1c3e-0000-4000-8000-abcdefabcdef", "Falcon"));
 
     assertThat(MDC.get("userId")).isEqualTo("2b9f1c3e-0000-4000-8000-abcdefabcdef");
+  }
+
+  @Test
+  void aCatalogueReadCarriesThePseudonymInsteadOfTheSubject() throws Exception {
+    for (String path :
+        List.of(
+            "/exchange/v1/catalog/items",
+            "/exchange/v1/catalog/items/v/7/1",
+            "/exchange/v1/catalog/manufacturers",
+            "/exchange/v1/catalog/manufacturers/v/7/1")) {
+      String userId = runWith(jwt(SUB, "Falcon"), "GET", path);
+
+      assertThat(userId)
+          .isEqualTo(UserIdMdcFilter.PSEUDONYM_PREFIX + pseudonyms.of(SUB))
+          .doesNotContain(SUB);
+    }
+  }
+
+  @Test
+  void otherExchangeRoutesKeepTheSubject() throws Exception {
+    assertThat(runWith(jwt(SUB, "Falcon"), "GET", "/exchange/v1/me/stock")).isEqualTo(SUB);
+    assertThat(runWith(jwt(SUB, "Falcon"), "POST", "/exchange/v1/catalog/resolve")).isEqualTo(SUB);
   }
 }
