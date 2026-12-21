@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-21.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-22.
 > **Owner area:** TRADE · **Related ADRs:** [ADR-0470](../adr/0470-trade-routes-run-on-an-own-engine-over-the-synced-uex-prices.md),
 > [ADR-0471](../adr/0471-route-durations-come-from-an-own-travel-time-model-on-p4k-drive-data.md),
 > [ADR-0472](../adr/0472-the-route-search-is-pure-java-without-a-native-solver.md),
@@ -426,7 +426,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 #### REQ-TRADE-028 — The system graph comes from UEX jump points
 
-- The graph is read from UEX `/jump_points` in the daily UEX sync. Each directed edge is bound to
+- The graph is read from UEX `/jump_points` by a daily job of its own (REQ-TRADE-169). Each directed edge is bound to
   the synced orbits by its two gateway orbit ids; an edge with an unknown orbit is skipped and
   counted. A failed sync keeps the last graph; a change is a new data version (REQ-TRADE-043).
 - A **jump connection** is the pair of edges between the same two gateways, named by its systems.
@@ -1695,7 +1695,7 @@ Recorded in
   fleet search, a write-back from the planner) sends the "Routenplan geändert" notice through
   `MissionNotices` to the registered participants of the fleet's units (the hangar-ship owners and
   the crew), on the pattern of `HANGAR_SHIP_ASSIGNED` (REQ-HANGAR-005). Guests without an account
-  get none. The notice type is specified with the permissions.
+  get none. The notice type is REQ-TRADE-176.
 
 **Acceptance**
 
@@ -1937,9 +1937,10 @@ go to one column.
 Members rate what they meet at a stop: how dangerous a place is, how often a terminal's kiosk
 fails, and whether the stock or demand UEX shows was really there. The decision is
 [ADR-0478](../adr/0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md).
-Who may report and reset, the audit of the reset and the cleanup, the metrics and the live-sync
-rooms are in the permissions, audit and monitoring section; the exchange contract reports under
-the same rules (REQ-TXCH-017 of the exchange spec).
+Who may report and reset (REQ-TRADE-166), the audit of the reset and the cleanup (REQ-TRADE-170,
+REQ-TRADE-175), the metrics (REQ-TRADE-177) and the live-sync rooms (REQ-TRADE-183, REQ-TRADE-186)
+follow below; the exchange contract reports under the same rules (REQ-TXCH-017 of the exchange
+spec).
 
 #### REQ-TRADE-115 — Three scales rate a place, a terminal and a commodity on one side
 
@@ -2446,8 +2447,8 @@ route under its rights; a shared route only "Als meine Route speichern"; a missi
   mission ends (REQ-TRADE-136). **Expired:** no write for 7 days (`traderoute.flight.expiry`).
 - An ended flight takes no write; its entry follows (REQ-TRADE-150, REQ-TRADE-152).
 - The flight books nothing: route profit stays outside the ledger.
-- Mission-flight state changes are audited in `MISSION`; personal flights and the history are a
-  documented exception to REQ-AUDIT-001. Both are specified with the permissions.
+- Mission-flight state changes are audited in `MISSION` (REQ-TRADE-173); personal flights and the
+  history are a documented exception to REQ-AUDIT-001 (REQ-TRADE-175).
 
 **Acceptance**
 
@@ -2505,8 +2506,8 @@ ship); it enters no pilot's history and is deleted with its mission route or its
 #### REQ-TRADE-154 — A daily job ends expired flights and deletes old history entries
 
 The scheduled job `traderoute_flight_cleanup` runs daily, whatever the switch: it ends the flights
-past their expiry and deletes the history entries past their retention. Its monitoring is specified
-with the permissions.
+past their expiry and deletes the history entries past their retention. Its monitoring is
+REQ-TRADE-177.
 
 **Acceptance**
 
@@ -2647,3 +2648,406 @@ and the mission-flight card goes to one column.
 
 - [ ] The flight view, the end screen and "Meine Flüge" render on a 360 px phone without sideways
   scrolling.
+
+### Access and the tool switch
+
+The rows of these rules stand in the role matrix, area "Handelsrouten" of
+[`ROLES_AND_PERMISSIONS.md`](../../ROLES_AND_PERMISSIONS.md), and the gates in the authorization
+golden `authorization-matrix.txt` (REQ-SEC-074).
+
+#### REQ-TRADE-165 — The route tool is a member tool without a role of its own
+
+- Every surface of the route tool is gated `hasAnyRole('KRT_MEMBER','ADMIN')`, the gate of
+  `/materials/profit-calculation`: the planner and its route jobs, saved routes, shares and opening
+  a code, unit and mission routes, stop ratings and the stop ratings page, flights and the flight
+  history, and the exchange family `/exchange/v1/trade-routes/**` (on top of its scopes,
+  REQ-TXCH-002). An account without `KRT_MEMBER`, e.g. with bank roles only, has no access.
+- No new role and no new grant. Creating a share has no rate budget; the lookup budget of
+  REQ-TRADE-090 stays.
+
+**Acceptance**
+
+- [ ] An account with bank roles only is refused every route-tool endpoint, web and exchange.
+- [ ] The authorization golden lists every route-tool endpoint with this gate or a narrower one.
+
+#### REQ-TRADE-166 — Unit routes, mission routes, flights and the rating reset narrow the member gate
+
+On top of REQ-TRADE-165:
+
+- **Unit routes:** a member of the unit saves into its list and edits or deletes their own entries;
+  officer reach in the unit (`canActAsOfficerIn`) and its Mission Managers (`canManageMissionsOf`)
+  manage every entry (REQ-TRADE-095).
+- **Mission routes:** read with `canSeeMission`, write with `canManageMission` (REQ-TRADE-097).
+- **Mission flights:** the fleet crews fly and edit, `canManageMission` abandons and writes back,
+  every reader with `canSeeMission` watches (REQ-TRADE-137).
+- **Personal flights and the history:** their member alone (REQ-TRADE-135, REQ-TRADE-150).
+- **Stop ratings:** every member reports and deletes their own reports; the admin reset
+  (REQ-TRADE-120) is `ADMIN` only, since the pool is organisation-wide and no unit owns it.
+
+**Acceptance**
+
+- [ ] A unit member who did not contribute an entry is refused its update and its deletion.
+- [ ] A member without `ADMIN` is refused the rating reset by the backend.
+
+#### REQ-TRADE-167 — The switch `traderoutes.enabled` is a system setting, off by default
+
+- `traderoutes.enabled` is a runtime system setting on the pattern of `supply.enabled`
+  ([ADR-0253](../adr/0253-material-supply-and-purchasing-are-two-modules.md)), **off by default**,
+  with its own version; no migration turns it on.
+- The state read `GET /api/v1/trade-routes/state` answers whatever the switch.
+- An admin flips it on the page "Handelsrouten" (`/admin/trade-routes`, group "Betrieb", `ADMIN`):
+  the switch "Handelsrouten einschalten" with what off means and the current state, CTA
+  "Speichern"; switching off asks first in the confirm dialog that names the consequence. Below, the
+  card "Datenjobs" lists the price, distance and jump-point jobs and the rating and flight cleanups
+  (REQ-TRADE-177) with interval, status, last run and result, and notes that the route snapshot is
+  built only while the switch is on.
+- Every flip is audited (`TRADE_ROUTE_SETTINGS_CHANGED`, REQ-TRADE-170).
+
+**Acceptance**
+
+- [ ] A fresh database starts with the switch off.
+- [ ] A flip records one audit event; a save without a change records none.
+- [ ] A stale version of the setting answers `409`.
+
+#### REQ-TRADE-168 — While the switch is off the route tool answers `404` and hides, and its data stays
+
+- Every route-tool endpoint except the state read and the admin endpoints answers
+  `404 TRADE_ROUTES_DISABLED`: route jobs, saved, shared, unit and mission routes, stop ratings,
+  flights and the history, web and exchange (REQ-TXCH-001).
+- The navigation group "Handel" shows none of the route tool's pages, the quick access included;
+  the mission page shows no tab "Routen"; no running-flight bar shows.
+- Every route-tool address shows "Signal verloren – Der Routenplaner ist derzeit nicht
+  eingeschaltet." with "Zurück zur Basis", as the supply surface does.
+- Stored routes, shares, reports, flights and the history stay; switching on shows them again.
+
+**Acceptance**
+
+- [ ] With the switch off a saved-route list answers `404 TRADE_ROUTES_DISABLED`, the state read
+  answers, and the navigation shows no route-tool entry.
+- [ ] Switching off and on again keeps every stored route, report and flight.
+
+#### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
+
+- The hourly price job (REQ-TRADE-002, it also serves `/materials`), the daily orbit-distance job
+  (REQ-TRADE-010), the daily jump-point job (REQ-TRADE-028), the rating cleanup (REQ-TRADE-123) and
+  the flight cleanup (REQ-TRADE-154) run whatever the switch, so the data is current the moment the
+  tool is switched on.
+- The route snapshot (REQ-TRADE-043) and with it the hourly rating aggregation (REQ-TRADE-127) are
+  built and monitored only while the switch is on; switching on builds the first one.
+
+**Acceptance**
+
+- [ ] With the switch off the price job still runs and stores prices, and no snapshot is built.
+- [ ] Switching on builds a snapshot before the first route job runs.
+
+### Audit
+
+These rules are the trade-route part of REQ-AUDIT-001's coverage list
+([`audit.md`](audit.md#the-trade-route-area-req-trade-170)).
+
+#### REQ-TRADE-170 — Saved, shared and unit routes, the switch and the rating admin are audited in `TRADE_ROUTE`
+
+A new `AuditDomain` `TRADE_ROUTE` ("Handelsrouten"), `ADMIN` only like every area, with its enum
+`TradeRouteAuditEventType` (ADR-0430):
+
+| Event type | When | Details beyond the subject |
+| --- | --- | --- |
+| `SAVED_ROUTE_CREATED`, `SAVED_ROUTE_LABEL_CHANGED`, `SAVED_ROUTE_CONTENT_REPLACED`, `SAVED_ROUTE_DELETED` | a saved route is created, renamed or given a new note, given new content (REQ-TRADE-106), deleted | stop and ship counts; the version written |
+| `SHARED_ROUTE_CREATED`, `SHARED_ROUTE_REVOKED` | a share is created, revoked | stop and ship counts; never the code (REQ-TRADE-089) |
+| `UNIT_ROUTE_CREATED`, `UNIT_ROUTE_LABEL_CHANGED`, `UNIT_ROUTE_CONTENT_REPLACED`, `UNIT_ROUTE_DELETED` | a unit route is created, relabelled, given new content, deleted | the owning unit as `kind:id`; stop and ship counts; the version written |
+| `TRADE_ROUTE_SETTINGS_CHANGED` | the switch is flipped (REQ-TRADE-167) | `enabled` before and after |
+| `STOP_RATINGS_RESET` | an admin resets one object on one scale (REQ-TRADE-120) | `scale`, `objectKind`, `side` for availability, the object's ids, `removed` |
+| `STOP_RATING_CLEANUP_FINISHED` | a cleanup run deleted reports (REQ-TRADE-123), actor `system` | `endedByAge`, `endedByPatch` |
+| `TRADE_ROUTES_PURGED_ON_USER_DELETION` | an account's deletion removed its saved routes and shares and cleared it as contributor of unit routes, one summary per account | `savedRoutes`, `shares`, `unitRoutesUncredited` |
+| `TRADE_ROUTE_AUDIT_EXPORTED`, `TRADE_ROUTE_AUDIT_PURGED` | the area's export and purge, as every area | as every area |
+
+- The subject of a route event is the route or the share; of a reset the rated object, labelled by
+  its catalogue name; the cleanup and the purge summary have none.
+- A cleanup run that deleted nothing records nothing. The purge summary counts before the rows go
+  and is written in the erasure's transaction.
+- A client's write carries the client id (REQ-AUDIT-005, REQ-TXCH-017).
+- The viewer offers every type in the area's event-type filter with DE/EN labels
+  (`admin.audit.domain.TRADE_ROUTE`, `admin.audit.event.*`, `pdf.audit.title.TRADE_ROUTE`); both
+  exhaustive domain switches carry the case. The area is exempt from `AuditDomainSilenceAnomaly`,
+  since the switch is off by default.
+
+**Acceptance**
+
+- [ ] Each write of the table records exactly one event of its type, in the transaction of the write.
+- [ ] A saved-route write from a client records its event with the client id.
+- [ ] A cleanup run that deleted nothing records no event.
+- [ ] Deleting an account with saved routes and shares records one purge summary with both counts.
+- [ ] The Handelsrouten tab offers every type of the area with a label in both languages.
+
+#### REQ-TRADE-171 — A route's subject label is its stop sequence; no member free text enters a row
+
+- The subject label of a saved, shared or unit route is its stop sequence of UEX terminal names,
+  shortened by REQ-TRADE-079 to 255 characters; never the route's name.
+- A route's name and note, a share code and a recipient never enter a row. Details carry ids,
+  counts, enums, versions and amounts only.
+
+**Acceptance**
+
+- [ ] A route named with a member's handle records no handle in its label or details.
+
+#### REQ-TRADE-172 — Mission routes are audited in `MISSION`
+
+`MissionAuditEventType` gains:
+
+| Event type | When | Details |
+| --- | --- | --- |
+| `MISSION_ROUTE_ADDED` | a route is pulled into a mission (REQ-TRADE-097) | the mission route's id, its `source` kind, stop and ship counts |
+| `MISSION_ROUTE_LABEL_CHANGED` | its name or note changes | the mission route's id, the label version |
+| `MISSION_ROUTE_PLAN_UPDATED` | its stored plan changes (REQ-TRADE-100) | the mission route's id, `cause` (`RECOMPUTATION`, `STOP_OVERHEADS`, `FLEET_SEARCH`, `WRITE_BACK`), the content version |
+| `MISSION_ROUTE_FLEET_CHANGED` | the route fleet or a fleet entry changes (REQ-TRADE-099) | the mission route's id; per fleet entry the mission unit's id, starting capital, reserve and drive values as numbers and ids |
+| `MISSION_ROUTES_REORDERED` | the route order changes (REQ-TRADE-098) | the route ids in their new order |
+| `MISSION_ROUTE_REMOVED` | a route is removed from the mission | the mission route's id |
+
+- The subject is the mission, labelled as every mission event; the mission route's name and note
+  never enter a row.
+- The "fleet changed" marker of a crew-board change (REQ-TRADE-102) is no event of its own; the
+  crew-board change is audited already. Deleting a mission records no per-route event.
+
+**Acceptance**
+
+- [ ] Each mission-route write records exactly one event of its type with the mission as subject.
+- [ ] A crew-board change records no mission-route event.
+
+#### REQ-TRADE-173 — Every state change of a mission flight is audited in `MISSION`
+
+`MissionAuditEventType` gains:
+
+| Event type | When | Details |
+| --- | --- | --- |
+| `MISSION_FLIGHT_STARTED` | a mission flight starts (REQ-TRADE-136) | flight and mission route ids, stop and ship counts |
+| `MISSION_FLIGHT_POSITION_STEPPED` | the position moves (REQ-TRADE-138) | flight id, from and to step |
+| `MISSION_FLIGHT_LOADING_JOB_CHANGED` | a loading-job row is ticked, changed or unticked (REQ-TRADE-139) | flight id, stop index, commodity id, side, actual quantity and price |
+| `MISSION_FLIGHT_MARK_SET`, `MISSION_FLIGHT_MARK_CLEARED` | a sold-out or no-demand mark (REQ-TRADE-141) | flight id, stop index, commodity id, mark kind |
+| `MISSION_FLIGHT_EDIT_APPLIED` | an edit result is applied, an append included (REQ-TRADE-146) | flight id, the building block, stop count after |
+| `MISSION_FLIGHT_EDIT_UNDONE`, `MISSION_FLIGHT_EDIT_REDONE` | the server-held undo or redo (REQ-TRADE-147) | flight id, stop count after |
+| `MISSION_FLIGHT_ENDED` | the flight ends (REQ-TRADE-149) | flight id, `outcome` (`FINISHED`, `ABANDONED`, `EXPIRED`, `MISSION_ENDED`), the stop reached, earned and planned amount |
+
+- The subject is the mission, as above; the actor of an expiry is `system`, of `MISSION_ENDED` the
+  one who ended the mission.
+- A write-back from a mission flight records `MISSION_ROUTE_PLAN_UPDATED` with cause `WRITE_BACK`.
+
+**Acceptance**
+
+- [ ] Each mission-flight write records exactly one event of its type; an expiry records one with
+  the system as actor.
+
+#### REQ-TRADE-174 — The trade data jobs record their runs in `CATALOGUE`
+
+Every finished run of the price, orbit-distance and jump-point jobs (REQ-TRADE-169) records one
+`CATALOGUE_SYNC_RUN_FINISHED`, as each UEX sync run does, with the detail `job` = `prices`,
+`distances` or `jump_points` beside the existing details. About 26 rows a day, under the 730-day
+ceiling of REQ-AUDIT-006.
+
+**Acceptance**
+
+- [ ] An hourly price run records one `CATALOGUE_SYNC_RUN_FINISHED` with `job=prices`.
+
+#### REQ-TRADE-175 — Route jobs, reading, personal settings, single reports and personal flights are not audited
+
+Each is a documented exception of REQ-AUDIT-001:
+
+- **Route jobs** of every lane and channel (searches, edit steps, building, candidates): they are
+  computations, as the profit calculation is; the metrics count them. So are a working state's edits
+  and marks.
+- **The automatic snapshot refresh and "last opened"** of an opened saved route (REQ-TRADE-086): a
+  consequence of reading.
+- **A member's stop overheads and convoy surcharges** (REQ-TRADE-027): personal settings, like the
+  navigation preferences.
+- **Single rating reports** (a report, its same-day replacement, deleting one's own), from the web
+  or a client: an audit row stores the actor's handle, and ratings are anonymous to everyone, admins
+  included (REQ-TRADE-118). A report's stored origin finds a misbehaving client's reports.
+- **Personal flights and the flight history** (ticks, marks, edits, ends, deletions): a member's own
+  working state, where a trail would record personal habits; the metrics count them.
+
+**Acceptance**
+
+- [ ] A search, a report and a personal flight's tick each record no audit row.
+
+### Notice
+
+#### REQ-TRADE-176 — "Routenplan geändert" tells the fleet's participants of a new plan
+
+- Every change of a mission route's stored plan (REQ-TRADE-100) raises the notification event type
+  `MISSION_ROUTE_PLAN_CHANGED` through `MissionNotices`, on the pattern of `HANGAR_SHIP_ASSIGNED`
+  (REQ-HANGAR-005).
+- Its seeded rule of the same name is on by default; recipients are the registered participants of
+  the route fleet's units (`EVENT_RECIPIENTS`, the hangar-ship owners and the crew); guests without
+  an account get none. A new notice replaces the recipient's unread one of the same mission route
+  (REQ-NOTIF-017).
+- The notice names the mission and the route's position in its order, never the route's name, and
+  opens `/missions/{id}?tab=routes`.
+
+**Acceptance**
+
+- [ ] Adopting a recomputation notifies each registered participant of the fleet's units once; a
+  guest without an account gets nothing.
+- [ ] A second plan change replaces the unread first notice.
+
+### Monitoring
+
+These rules are the trade-route part of the business metrics
+([`observability.md`](observability.md#req-obs-028--the-route-tool-is-measured-and-alerted),
+REQ-OBS-028). No metric carries a member, unit, mission, route, flight or job id as a label
+(REQ-OBS-006).
+
+#### REQ-TRADE-177 — Five scheduled jobs report through `TaskMetrics`
+
+| `ScheduledJob` | Schedule | Items |
+| --- | --- | --- |
+| `uex_price_sync` | hourly (`traderoute.prices.interval`) | price rows stored |
+| `uex_distance_sync` | daily | orbit distances stored |
+| `uex_jump_point_sync` | daily | jump edges stored |
+| `stop_rating_cleanup` | daily | reports deleted |
+| `traderoute_flight_cleanup` | daily | flights ended plus history entries deleted |
+
+Each reports executions, duration, last success, items, step failures and `enabled` through
+`TaskMetrics`. The price step leaves `uex_sync`.
+
+**Acceptance**
+
+- [ ] Each job publishes its executions, duration, items and enabled gauge after its first run.
+
+#### REQ-TRADE-178 — Route jobs are counted by lane, building block, length, channel and outcome
+
+- `basetool_traderoute_jobs_total{lane,type,length,channel,outcome}`:
+  - `lane` = `search`, `fast`;
+  - `type` = `search`, `optimise_pinned`, `replan_cargo`, `candidates`, `alternatives` (the
+    building block, REQ-TRADE-044); the build start and an append run under `candidates`, an edit
+    job in flight under its block;
+  - `length` = `short` (2–5 stops), `long` (6–10), by the stops the job plans, the boundary being
+    the long-job constant of REQ-TRADE-042;
+  - `channel` = `web`, `exchange`;
+  - `outcome` = `completed`, `deadline`, `stopped`, `discarded` (replaced by a newer job of the
+    member, channel or tab), `lease_expired`, `failed`, `cache_hit`, `joined`.
+- `basetool_traderoute_job_duration_seconds{lane,type,length}`, a timer with bounded histogram
+  buckets up to the deadline.
+- `basetool_traderoute_job_refusals_total{reason}`, `reason` = `search_lane_full`,
+  `long_slot_full`, `exchange_slot_busy`, `budget`, `daily_cap`; every reason registered at zero.
+- Exchange clients count here with `channel="exchange"` and in the generic per-client counters of
+  REQ-XCH-028 (REQ-TXCH-020); the family has no per-route meter of its own.
+
+**Acceptance**
+
+- [ ] A web search cut by the deadline counts once with `outcome="deadline"` and `length` by its n.
+- [ ] Each refusal of REQ-TRADE-042 counts once under its reason; every reason exists at zero.
+
+#### REQ-TRADE-179 — Gauges show the switch, the snapshot's age and the prices' freshness
+
+- `basetool_traderoute_enabled`, `1` while the switch is on, else `0`; the guard of the engine
+  alerts.
+- `basetool_traderoute_snapshot_age_seconds`, per replica, the age of the data version it computes
+  on; published only while the switch is on.
+- `basetool_uex_price_rows{freshness}`, `freshness` = `fresh`, `stale`, `expired` by
+  REQ-TRADE-004.
+
+**Acceptance**
+
+- [ ] With the switch off the enabled gauge reads `0` and no snapshot age is published.
+
+#### REQ-TRADE-180 — Flights are counted by kind and outcome, their conflicts by part
+
+- `basetool_traderoute_flights_total{kind,outcome}`, `kind` = `personal`, `mission`, `outcome` =
+  `started`, `finished`, `abandoned`, `expired`.
+- `basetool_traderoute_flight_conflicts_total{part}`, `part` = `position`, `loading`, `route`, one
+  per `409` of REQ-TRADE-143 and REQ-TRADE-146.
+- No new alert.
+
+**Acceptance**
+
+- [ ] A stale tick counts one conflict with `part="loading"`.
+
+#### REQ-TRADE-181 — Warnings watch the data jobs and, while the switch is on, the engine
+
+All `warning`, each with a promtool rule test that fires and stays silent.
+
+- **Data jobs**, each guarded by its own `basetool_scheduled_job_enabled`, independent of the tool
+  switch:
+  - `TradeRoutePriceSyncStale`: no successful `uex_price_sync` for 3 hours. `ExternalSyncStale` no
+    longer covers prices.
+  - `uex_distance_sync`, `uex_jump_point_sync`, `stop_rating_cleanup` and
+    `traderoute_flight_cleanup` join `ScheduledJobStale`.
+- **Engine**, only while `basetool_traderoute_enabled == 1`:
+  - `TradeRouteSnapshotStale`: a replica's snapshot older than 2 hours, for 10 minutes.
+  - `TradeRouteJobFailures`: `failed` plus `lease_expired` above 5 % of all route jobs over
+    30 minutes.
+  - `TradeRouteSearchLaneSaturated`: more than 20 `search_lane_full` refusals in 15 minutes,
+    sustained for 15 minutes.
+  - `TradeRouteDeadlineHits`: more than 25 % of the `length="short"` searches ending at the
+    deadline over 1 hour.
+- Long jobs raise no alert; their deadline share and the long slot's refusals show on the dashboard.
+
+**Acceptance**
+
+- [ ] Every engine alert stays silent while the switch is off, whatever its metrics.
+- [ ] `TradeRoutePriceSyncStale` stays silent while the price job is disabled.
+
+#### REQ-TRADE-182 — The dashboard `16-trade-routes` shows jobs, route jobs and data age
+
+`monitoring/grafana/dashboards/16-trade-routes.json`, with the rows:
+
+- **Data jobs:** last success, duration and items of the five jobs.
+- **Route jobs:** rate by type and outcome, split by length and channel; p95 duration by type and
+  length; deadline share and cache hits.
+- **Refusals:** by reason, the long slot's apart.
+- **Data:** snapshot age per replica, price rows by freshness, the switch.
+- **Flights:** flights by kind and outcome, conflicts by part.
+
+**Acceptance**
+
+- [ ] Every panel queries a metric of REQ-TRADE-177…180.
+
+### Live update
+
+Each room below is in the frontend's `LiveSyncTopicClass` with its section keys, and in the
+backend's registry where the backend publishes, under the section-map parity of REQ-FE-015.
+
+#### REQ-TRADE-183 — `traderoutes:{userId}` carries a member's own route-tool state
+
+- Sections: `jobs` (route-job status, REQ-TRADE-041), `saved` (the saved-route list), `shares`
+  ("meine geteilten Routen"), `overheads` (stop overheads and convoy surcharges), `reports` ("Meine
+  Meldungen"), `flight` and `flight-history` (REQ-TRADE-144).
+- Authorized by a local subject check: the member whose id it is.
+- A client's write publishes here as a web write does (REQ-XCH-030).
+
+**Acceptance**
+
+- [ ] Saving a route in one tab adds it to the open list of another tab of the member in place.
+- [ ] Another member's subscribe to the room is refused.
+
+#### REQ-TRADE-184 — `traderoutes-unit:{orgUnitId}` carries a unit's route list
+
+- Section `list`. Authorized by probing the backend's unit-route list read, on the pattern of
+  `mission-templates:{orgUnitId}`.
+
+**Acceptance**
+
+- [ ] A unit route saved by one member appears in place in another member's open unit list.
+
+#### REQ-TRADE-185 — `mission:{id}` gains the sections `routes` and `flight`
+
+- `routes`: a mission's routes, their order and fleets (REQ-TRADE-112); `flight`: its mission
+  flights (REQ-TRADE-144). Authorized as the room is.
+
+**Acceptance**
+
+- [ ] A reorder by one manager reorders the open "Routen" tab of every viewer in place.
+
+#### REQ-TRADE-186 — `traderoutes-data` announces a new data version
+
+- A global room with the section `data`, published when a replica builds a new data version
+  (prices, geometry, rating aggregates). Authorized by a local role check (`KRT_MEMBER` or
+  `ADMIN`).
+- An open route page shows "new prices – check route" and changes nothing by itself
+  (REQ-TRADE-008); the stop ratings page swaps its aggregates in place.
+- A shared route is a frozen copy and has no room; a revoke does not touch a recipient's open page.
+- While the switch is off nothing publishes into these four rooms' trade-route sections.
+
+**Acceptance**
+
+- [ ] A price sync shows the hint on an open route page and swaps the aggregates on an open stop
+  ratings page.

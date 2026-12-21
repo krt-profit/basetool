@@ -538,6 +538,10 @@ after-commit or asynchronous method records an audit row, no listener reads the 
 or security context, and an observer SPI implementation (`@ObserverSpi`) joins the caller's
 transaction as `MANDATORY` (`REQ-AUDIT-007`).
 
+The specified route tool adds the area Handelsrouten (`TRADE_ROUTE`) and five documented exceptions
+— route jobs, reading, personal settings, single rating reports and personal flights
+([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-170…175).
+
 Authority: [`audit.md`](../specs/audit.md) (`REQ-AUDIT-001`, `REQ-AUDIT-007`).
 
 ## 8.9 Observability
@@ -554,6 +558,9 @@ attributes, without resolving anything afresh (since 2026-09-25, `REQ-OBS-001`).
 Monitoring moves with every feature: a new scheduled job needs task metrics, a new audited area its
 event counter, a new status enum its queue gauge, a new public surface its probe. A renamed or
 removed metric that breaks a dashboard or an alert rule is an incomplete change.
+
+A feature behind a switch guards its engine alerts with a gauge of the switch, while its data jobs
+stay watched whatever the switch; the route tool is the example (REQ-OBS-028).
 
 Authority: [`observability.md`](../specs/observability.md) (`REQ-OBS-*`), `monitoring/`.
 

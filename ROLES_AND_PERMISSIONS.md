@@ -1249,6 +1249,45 @@ it, only there. Whether they read the report does not: `canReadReport` counts th
 every unit, so the „Bericht" tab stays offered under any selection, and the report lists the deals
 of the selection (ADR-0329, REQ-PUR-023).
 
+### 3.15 Handelsrouten (trade routes, REQ-TRADE-\*)
+
+> **Specified, not implemented** ([`trade-routes.md`](docs/specs/trade-routes.md), REQ-TRADE-165…168).
+> The rows below are the target the implementing slices pin in the authorization golden
+> (`authorization-matrix.txt`, REQ-SEC-074).
+
+The route tool (`/trade-routes/...`, group „Handel", and the exchange family
+`/exchange/v1/trade-routes/**`) is off until an admin sets `traderoutes.enabled` on
+`/admin/trade-routes`; while it is off every endpoint except the state read and the admin endpoints
+answers `404 TRADE_ROUTES_DISABLED`. Every surface is gated `hasAnyRole('KRT_MEMBER','ADMIN')`, the gate
+of the profit calculation, so an account with bank roles only has no access; there is no role of its
+own. Unit routes, mission routes and mission flights narrow that gate as below. A route holds no member
+data; stop ratings are anonymous to everyone, admins included.
+
+| Action | Member | Unit member | Officer / MM of the unit | Mission reader | Mission manager | Fleet crew | Admin |
+|:---|:---|:---|:---|:---|:---|:---|:---|
+| Compute and edit routes, build stop by stop (route jobs) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Save, rename, update and delete own saved routes | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
+| Share a route, list and revoke own shares | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
+| Open a share code (lookup budget) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Read a unit's route list | — | ✅ (own unit) | ✅ | — | — | — | ✅ ¹ |
+| Save into a unit's list, edit and delete own entries | — | ✅ | ✅ | — | — | — | ✅ ¹ |
+| Edit and delete every entry of a unit's list | — | — | ✅ | — | — | — | ✅ ¹ |
+| Read a mission's routes, watch a mission flight (`canSeeMission`) | — | — | — | ✅ | ✅ | ✅ | ✅ ¹ |
+| Add, edit, reorder, remove mission routes, set the fleet, adopt a plan (`canManageMission`) | — | — | — | — | ✅ | — | ✅ ¹ |
+| Fly and edit a mission flight | — | — | — | — | ✅ | ✅ | ✅ ¹ |
+| Abandon a mission flight, write it back into the mission route | — | — | — | — | ✅ | — | ✅ ¹ |
+| Fly a personal flight, read and delete own flight history | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
+| Report a stop rating, list and delete own reports | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) | ✅ (own) |
+| Reset every report of one object on one scale | — | — | — | — | — | — | ✅ |
+| Switch the tool on, see the data jobs | — | — | — | — | — | — | ✅ |
+
+¹ As every admin right, within the active context (REQ-ORG-032). The leadership above a unit reads its
+route list by the downward cascade (REQ-TRADE-094). „Fleet crew" is a responsible user or
+crew member of a mission unit in the route fleet (REQ-TRADE-137). Saved, shared and unit routes, the
+switch, the rating reset and the cleanup are audited under `AuditDomain.TRADE_ROUTE`, mission routes
+and mission flights under `AuditDomain.MISSION`; route jobs, single rating reports and personal flights
+are documented exceptions (REQ-TRADE-170…175).
+
 ---
 
 ## 4. Multi-OrgUnit visibility (scoping)

@@ -435,6 +435,15 @@ The platform modules reach the domains only through SPIs they own and the domain
 > `UserReassignmentParticipant` (REQ-SEC-058, REQ-SEC-046), both in `platform.api`. Access is
 > owner-only and not audited. Its declaration follows REQ-MOD-006
 > ([`module-boundaries.md`](../specs/module-boundaries.md)).
+
+> **The `traderoute` module** (specified, not built). The route tool's engine is a framework-free
+> core of the module, fed by an in-memory snapshot per data version and run as Redis-held route jobs
+> in a search lane and a fast lane ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-032,
+> REQ-TRADE-039…044; [ADR-0472](../adr/0472-the-route-search-is-pure-java-without-a-native-solver.md),
+> [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md)). Its
+> data jobs, its audit domain `TRADE_ROUTE`, its switch and its live-sync rooms are REQ-TRADE-165…186;
+> the exchange family is [`trade-routes-exchange.md`](../specs/trade-routes-exchange.md).
+
 ## 5.3 Level 2 — inside `frontend`
 
 Mission writes use focused participant, leadership, unit/crew, frequency, plan and core adapters.
