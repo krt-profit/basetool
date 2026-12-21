@@ -1,0 +1,135 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 5m
+
+tests:
+  - name: fires - two failed builds of a domain within an hour
+    interval: 5m
+    input_series:
+      - series: 'basetool_exchange_catalog_snapshot_builds_total{application="basetool-backend", domain="manufacturers", outcome="failed"}'
+        values: "0 0 1 2x10"
+      - series: 'basetool_exchange_catalog_snapshot_builds_total{application="basetool-backend", domain="manufacturers", outcome="unchanged"}'
+        values: "0 1 1x11"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: ExchangeCatalogSnapshotBuildFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              domain: manufacturers
+            exp_annotations:
+              summary: "The exchange catalogue snapshot build of manufacturers keeps failing"
+              description: "The snapshot build of catalogue domain manufacturers failed at least twice in the last hour (REQ-CATX-012). Exchange clients keep getting the last good version, so the catalogue they see falls behind every import and correction. Read the ERROR line 'Exchange catalogue snapshot build of manufacturers failed' in the backend log: a row larger than a 1 MiB page fails the build until the row or the page cap changes; a database error usually clears with the next tick."
+
+  - name: silent - one failed build in an hour
+    interval: 5m
+    input_series:
+      - series: 'basetool_exchange_catalog_snapshot_builds_total{application="basetool-backend", domain="manufacturers", outcome="failed"}'
+        values: "0 0 1x11"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: ExchangeCatalogSnapshotBuildFailing
+        exp_alerts: []
+
+  - name: silent - builds that do not fail
+    interval: 5m
+    input_series:
+      - series: 'basetool_exchange_catalog_snapshot_builds_total{application="basetool-backend", domain="manufacturers", outcome="failed"}'
+        values: "0x12"
+      - series: 'basetool_exchange_catalog_snapshot_builds_total{application="basetool-backend", domain="manufacturers", outcome="new_version"}'
+        values: "0+1x12"
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: ExchangeCatalogSnapshotBuildFailing
+        exp_alerts: []
+
+  - name: fires - no domain build finished since a catalogue change over an hour ago
+    interval: 5m
+    input_series:
+      - series: 'basetool_exchange_catalog_source_changed_timestamp_seconds{application="basetool-backend"}'
+        values: "600x20"
+      - series: 'basetool_exchange_catalog_snapshot_checked_timestamp_seconds{application="basetool-backend", domain="manufacturers"}'
+        values: "300x20"
+    alert_rule_test:
+      - eval_time: 95m
+        alertname: ExchangeCatalogSnapshotStale
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              domain: manufacturers
+            exp_annotations:
+              summary: "The exchange catalogue snapshot of manufacturers is older than the catalogue"
+              description: "The catalogue changed (a P4K import was applied or a P4K correction changed) more than an hour ago, and no snapshot build of catalogue domain manufacturers has finished without failing since (REQ-CATX-006, REQ-CATX-012). Exchange clients still read the snapshot from before the change. Check ExchangeCatalogSnapshotBuildFailing and ScheduledJobStale for exchange_catalog_snapshot_build, and the INFO line 'Exchange catalogue snapshot build skipped' in the backend log: a catalogue sync or import that holds the catalogue lock for a long time skips every tick."
+
+  - name: silent - the domain was checked after the catalogue change
+    interval: 5m
+    input_series:
+      - series: 'basetool_exchange_catalog_source_changed_timestamp_seconds{application="basetool-backend"}'
+        values: "600x20"
+      - series: 'basetool_exchange_catalog_snapshot_checked_timestamp_seconds{application="basetool-backend", domain="manufacturers"}'
+        values: "300 300 900x18"
+    alert_rule_test:
+      - eval_time: 95m
+        alertname: ExchangeCatalogSnapshotStale
+        exp_alerts: []
+
+  - name: silent - the catalogue changed less than an hour and a quarter ago
+    interval: 5m
+    input_series:
+      - series: 'basetool_exchange_catalog_source_changed_timestamp_seconds{application="basetool-backend"}'
+        values: "600x20"
+      - series: 'basetool_exchange_catalog_snapshot_checked_timestamp_seconds{application="basetool-backend", domain="manufacturers"}'
+        values: "300x20"
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: ExchangeCatalogSnapshotStale
+        exp_alerts: []
+
+  - name: silent - no catalogue change is known yet
+    interval: 5m
+    input_series:
+      - series: 'basetool_exchange_catalog_source_changed_timestamp_seconds{application="basetool-backend"}'
+        values: "0x20"
+      - series: 'basetool_exchange_catalog_snapshot_checked_timestamp_seconds{application="basetool-backend", domain="manufacturers"}'
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 95m
+        alertname: ExchangeCatalogSnapshotStale
+        exp_alerts: []
+
+  - name: fires - the largest page stays above 1.5 MiB
+    interval: 5m
+    input_series:
+      - series: 'basetool_exchange_catalog_page_bytes_max{application="basetool-backend", domain="manufacturers"}'
+        values: "1600000x6"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ExchangeCatalogPageNearRelayCap
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              domain: manufacturers
+            exp_annotations:
+              summary: "An exchange catalogue page of manufacturers nears the gateway's relay cap"
+              description: "The largest current snapshot page of catalogue domain manufacturers is over 1.5 MiB, 75 % of the 2 MiB answer the ingest gateway relays (app.ingest.max-payload-bytes, REQ-CATX-005). A page past that cap is refused at the gateway and clients cannot finish the transfer. Lower the page cap of the snapshot build (ExchangeCatalogPacker.MAX_PAGE_BYTES) back under 1.5 MiB, or raise the gateway's cap with the backend's, before the next build."
+
+  - name: silent - a full 1 MiB page
+    interval: 5m
+    input_series:
+      - series: 'basetool_exchange_catalog_page_bytes_max{application="basetool-backend", domain="manufacturers"}'
+        values: "1048576x6"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ExchangeCatalogPageNearRelayCap
+        exp_alerts: []
+
+  - name: silent - a large page shorter than fifteen minutes
+    interval: 5m
+    input_series:
+      - series: 'basetool_exchange_catalog_page_bytes_max{application="basetool-backend", domain="manufacturers"}'
+        values: "1600000x1 1000000x4"
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: ExchangeCatalogPageNearRelayCap
+        exp_alerts: []
