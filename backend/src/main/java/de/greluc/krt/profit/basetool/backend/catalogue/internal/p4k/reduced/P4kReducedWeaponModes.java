@@ -384,7 +384,7 @@ final class P4kReducedWeaponModes {
       @NotNull List<Base> rows,
       @NotNull Map<String, WeaponAmmunitionRole> actionRoles) {
     if (rows.isEmpty()) {
-      return List.of(new Entry(null, Values.NONE));
+      return new ArrayList<>(List.of(new Entry(null, Values.NONE)));
     }
     Map<Long, List<Base>> byAmmunition = new LinkedHashMap<>();
     rows.forEach(

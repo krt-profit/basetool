@@ -236,7 +236,7 @@ public class MaterialClaimService implements ClaimBucketSource {
   public Map<UUID, List<ClaimBucketDto>> getClaimBucketsForOrders(
       @NotNull Collection<JobOrder> orders) {
     if (orders.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     List<UUID> orderIds = orders.stream().map(JobOrder::getId).toList();
     Map<UUID, List<MaterialClaim>> claimsByOrder =

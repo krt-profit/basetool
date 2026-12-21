@@ -188,7 +188,7 @@ class ExchangeJobOrderShaper {
             .flatMap(read -> read.assigneeIds().stream())
             .collect(Collectors.toCollection(HashSet::new));
     if (ids.isEmpty()) {
-      return Map.of();
+      return new LinkedHashMap<>();
     }
     ids.removeAll(nameWithholdings.withholding(ids));
     Map<UUID, ExchangeOrgStockRoster.Holder> named = new LinkedHashMap<>();

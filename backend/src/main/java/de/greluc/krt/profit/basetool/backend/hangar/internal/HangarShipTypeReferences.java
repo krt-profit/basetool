@@ -61,7 +61,7 @@ public class HangarShipTypeReferences
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull Set<UUID> referencedShipTypes(@NotNull Collection<UUID> shipTypeIds) {
     if (shipTypeIds.isEmpty()) {
-      return Set.of();
+      return new HashSet<>();
     }
     return new HashSet<>(
         entityManager

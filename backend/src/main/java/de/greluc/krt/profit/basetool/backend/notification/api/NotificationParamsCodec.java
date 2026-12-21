@@ -78,7 +78,7 @@ public class NotificationParamsCodec {
   @NotNull
   public Map<String, String> deserialize(@Nullable String json) {
     if (json == null || json.isBlank()) {
-      return Map.of();
+      return new LinkedHashMap<>();
     }
     try {
       return objectMapper.readValue(json, MAP_TYPE);
@@ -86,7 +86,7 @@ public class NotificationParamsCodec {
       log.warn(
           "Failed to parse notification params JSON; returning empty map ({})",
           ParseFailures.describe(e));
-      return Map.of();
+      return new LinkedHashMap<>();
     }
   }
 }
