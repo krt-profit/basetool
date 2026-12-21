@@ -225,7 +225,7 @@ final class P4kReducedContracts {
     P4kSourced<String> minStanding = fieldText(row, "minStandingGuid");
     P4kSourced<String> maxStanding = fieldText(row, "maxStandingGuid");
     P4kSourced<Double> timeToComplete = P4kReducedCells.sourcedNumber(row.get("timeToComplete"));
-    P4kSourced<Long> buyIn = sourcedWhole(row.get("buyInAmount"));
+    P4kSourced<Long> buyIn = P4kReducedCells.sourcedWhole(row.get("buyInAmount"));
     return texts ->
         new P4kContractDto(
             subContractGuid != null ? subContractGuid : contractGuid,
@@ -485,38 +485,46 @@ final class P4kReducedContracts {
   }
 
   /**
-   * Reads the location queries, opaque links.
+   * Reads the location queries, opaque links, each with the strictest origin of its cells; an entry
+   * written as plain JSON has none and reads as encrypted.
    *
    * @param node the list, or {@code null}
    * @return the queries in the catalogue's order
    */
   @NotNull
   private static List<LocationQuery> locationQueries(@Nullable JsonNode node) {
-    return P4kReducedCells.list(node).stream()
-        .map(query ->
-            new LocationQuery(
-                P4kReducedCells.text(query.get(VARIABLE)),
-                P4kReducedCells.text(query.get(TOKEN)),
-                P4kReducedCells.text(query.get(LEVEL)),
-                P4kReducedCells.text(query.get("queryGuid"))))
+    return P4kReducedCells.elements(node).stream()
+        .map(cell -> {
+          JsonNode query = P4kReducedCells.value(cell);
+          return new LocationQuery(
+              P4kReducedCells.text(query.get(VARIABLE)),
+              P4kReducedCells.text(query.get(TOKEN)),
+              P4kReducedCells.text(query.get(LEVEL)),
+              P4kReducedCells.text(query.get("queryGuid")),
+              P4kReducedCells.strictest(cell));
+        })
         .toList();
   }
 
   /**
-   * Reads the location prerequisites, opaque links.
+   * Reads the location prerequisites, opaque links, each with the strictest origin of its cells; an
+   * entry written as plain JSON has none and reads as encrypted.
    *
    * @param node the list, or {@code null}
    * @return the prerequisites in the catalogue's order
    */
   @NotNull
   private static List<LocationPrerequisite> locationPrerequisites(@Nullable JsonNode node) {
-    return P4kReducedCells.list(node).stream()
-        .map(prerequisite ->
-            new LocationPrerequisite(
-                P4kReducedCells.text(prerequisite.get(VARIABLE)),
-                P4kReducedCells.text(prerequisite.get(TOKEN)),
-                P4kReducedCells.text(prerequisite.get(LEVEL)),
-                P4kReducedCells.text(prerequisite.get("locationLevelType"))))
+    return P4kReducedCells.elements(node).stream()
+        .map(cell -> {
+          JsonNode prerequisite = P4kReducedCells.value(cell);
+          return new LocationPrerequisite(
+              P4kReducedCells.text(prerequisite.get(VARIABLE)),
+              P4kReducedCells.text(prerequisite.get(TOKEN)),
+              P4kReducedCells.text(prerequisite.get(LEVEL)),
+              P4kReducedCells.text(prerequisite.get("locationLevelType")),
+              P4kReducedCells.strictest(cell));
+        })
         .toList();
   }
 
@@ -544,17 +552,6 @@ final class P4kReducedContracts {
   private static P4kSourced<Boolean> fieldBool(@NotNull JsonNode row, @NotNull String field) {
     return P4kSourced.of(
         P4kReducedCells.bool(row.get(field)), P4kReducedCells.fieldOrigin(row, "/" + field));
-  }
-
-  /**
-   * Reads a whole number with the origin of its cell.
-   *
-   * @param node the cell, or {@code null}
-   * @return the number with its origin
-   */
-  @NotNull
-  private static P4kSourced<Long> sourcedWhole(@Nullable JsonNode node) {
-    return P4kSourced.of(P4kReducedCells.whole(node), P4kReducedCells.origin(node));
   }
 
   /**

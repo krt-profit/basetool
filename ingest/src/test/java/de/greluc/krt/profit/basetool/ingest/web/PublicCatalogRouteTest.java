@@ -209,7 +209,16 @@ class PublicCatalogRouteTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"items", "blueprints", "commodities", "blueprint-pools"})
+  @ValueSource(
+      strings = {
+        "items",
+        "blueprints",
+        "commodities",
+        "blueprint-pools",
+        "contracts",
+        "contract-scenarios",
+        "factions"
+      })
   void everyDomainsEntryIsRelayedToItsOwnBackendPath(String slug) throws Exception {
     when(forwarded(slug))
         .thenReturn(
@@ -233,7 +242,10 @@ class PublicCatalogRouteTest {
     "items, catalog-page--itemsPublicPage/valid/first-page.json",
     "blueprints, catalog-page--blueprintsPublicPage/valid/first-page.json",
     "commodities, catalog-page--commoditiesPublicPage/valid/first-page.json",
-    "blueprint-pools, catalog-page--blueprintPoolsPublicPage/valid/first-page.json"
+    "blueprint-pools, catalog-page--blueprintPoolsPublicPage/valid/first-page.json",
+    "contracts, catalog-page--contractsPublicPage/valid/first-page.json",
+    "contract-scenarios, catalog-page--contractScenariosPublicPage/valid/first-page.json",
+    "factions, catalog-page--factionsPublicPage/valid/first-page.json"
   })
   void everyDomainsPageIsRelayedToItsOwnBackendPathAndChecked(String slug, String example)
       throws Exception {
@@ -249,7 +261,15 @@ class PublicCatalogRouteTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"blueprints", "commodities", "blueprint-pools"})
+  @ValueSource(
+      strings = {
+        "blueprints",
+        "commodities",
+        "blueprint-pools",
+        "contracts",
+        "contract-scenarios",
+        "factions"
+      })
   void anotherDomainsPageIsARelayFailure(String slug) throws Exception {
     when(forwarded(slug + "/v/3/1")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_PAGE)));
 

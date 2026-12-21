@@ -2387,12 +2387,12 @@ reports.
   instead of following the feed (REQ-XCH-042).
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counter — catalogue snapshot
   builds per domain (`manufacturers`, `items`, `blueprints`, `commodities`,
-  `blueprint-pools`) and outcome (`new_version`, `unchanged`, `failed`), counted by
-  `ExchangeCatalogMetrics` each time `exchange_catalog_snapshot_build` runs (every 15
-  minutes, REQ-CATX-006), registered at zero for every domain and outcome so the first failure
-  shows in `increase()`. The job's staleness is covered by `ScheduledJobStale`;
-  `ExchangeCatalogSnapshotBuildFailing` (warning, 15 m) fires when a domain fails at least twice in
-  an hour.
+  `blueprint-pools`, `contracts`, `contract-scenarios`, `factions`) and outcome
+  (`new_version`, `unchanged`, `failed`), counted by `ExchangeCatalogMetrics` each time
+  `exchange_catalog_snapshot_build` runs (every 15 minutes, REQ-CATX-006), registered at zero
+  for every domain and outcome so the first failure shows in `increase()`. The job's staleness
+  is covered by `ScheduledJobStale`; `ExchangeCatalogSnapshotBuildFailing` (warning, 15 m)
+  fires when a domain fails at least twice in an hour.
 - `basetool_exchange_catalog_snapshot_version{domain,variant}` gauge — the current snapshot version
   of each catalogue domain and variant (`member`, `public`); `0` until the first build
   (REQ-CATX-005).

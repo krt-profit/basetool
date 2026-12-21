@@ -183,6 +183,8 @@ EXCHANGE_SCOPES: list[tuple[str, str]] = [
     ("exchange.catalog.items.read", "xchConsentCatalogRead"),
     ("exchange.catalog.blueprints.read", "xchConsentCatalogRead"),
     ("exchange.catalog.commodities.read", "xchConsentCatalogRead"),
+    ("exchange.catalog.contracts.read", "xchConsentCatalogRead"),
+    ("exchange.catalog.factions.read", "xchConsentCatalogRead"),
 ]
 EXCHANGE_SCOPE_NAMES = [name for name, _ in EXCHANGE_SCOPES]
 

@@ -254,6 +254,132 @@
           }
         }
       ]
+    },
+    "contractsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-contracts.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "contractsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-contracts.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "contractScenariosPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-contract-scenarios.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "contractScenariosPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-contract-scenarios.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "factionsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-factions.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "factionsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-factions.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

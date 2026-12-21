@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-contract-scenarios.schema.json",
+  "title": "Catalogue contract scenario row",
+  "description": "One contract scenario of the catalogue domain contract-scenarios, in the member and in the public variant, with its reward tiers in the catalogue's order.",
+  "$defs": {
+    "member": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/member"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "recordPath": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000
+            },
+            "tiers": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/tier"
+              }
+            }
+          },
+          "required": [
+            "className",
+            "recordPath",
+            "tiers"
+          ]
+        }
+      ]
+    },
+    "public": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/public"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "recordPath": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000
+            },
+            "tiers": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/tier"
+              }
+            }
+          },
+          "required": [
+            "className",
+            "recordPath",
+            "tiers"
+          ]
+        }
+      ]
+    },
+    "tier": {
+      "type": "object",
+      "description": "One reward tier with its faction and progression; faction, progression and tier are their positions in the scenario.",
+      "properties": {
+        "faction": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gameFactionGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "factionBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "factionGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "pointsAsPercent": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "progression": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "completionType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "minMultiplierThreshold": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "tier": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "minPoints": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "globalPointsMultiplier": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "badgeToAward": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "blueprintPools": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/poolLink"
+          }
+        }
+      },
+      "required": [
+        "faction",
+        "gameFactionGuid",
+        "factionBt",
+        "factionGuid",
+        "pointsAsPercent",
+        "progression",
+        "completionType",
+        "minMultiplierThreshold",
+        "tier",
+        "minPoints",
+        "globalPointsMultiplier",
+        "badgeToAward",
+        "blueprintPools"
+      ]
+    },
+    "poolLink": {
+      "type": "object",
+      "description": "A blueprint pool the tier rewards from.",
+      "properties": {
+        "poolBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "poolGuid": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "poolBt",
+        "poolGuid"
+      ]
+    }
+  }
+}

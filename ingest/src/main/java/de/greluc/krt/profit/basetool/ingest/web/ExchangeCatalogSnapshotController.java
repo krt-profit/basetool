@@ -264,6 +264,128 @@ public class ExchangeCatalogSnapshotController {
   }
 
   /**
+   * Reads the contracts domain's entry point.
+   *
+   * @param request the admitted request
+   * @param ifNoneMatch the entity tags the client holds, or {@code null}
+   * @param acceptLanguage the caller's language
+   * @return the entry point, {@code 304} when the client holds its version, or a problem
+   */
+  @GetMapping(ExchangeRoutes.GATEWAY + ExchangeRoutes.CATALOG_CONTRACTS)
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> contracts(
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+          String ifNoneMatch,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return entry(CatalogDomain.CONTRACTS, request, ifNoneMatch, acceptLanguage);
+  }
+
+  /**
+   * Reads one page of a contracts snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return the page or a problem
+   */
+  @GetMapping(
+      ExchangeRoutes.GATEWAY + ExchangeRoutes.CATALOG_CONTRACTS + ExchangeRoutes.CATALOG_PAGE)
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> contractsPage(
+      @NotNull @PathVariable String version,
+      @NotNull @PathVariable String page,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return page(CatalogDomain.CONTRACTS, version, page, request, acceptLanguage);
+  }
+
+  /**
+   * Reads the contract scenarios domain's entry point.
+   *
+   * @param request the admitted request
+   * @param ifNoneMatch the entity tags the client holds, or {@code null}
+   * @param acceptLanguage the caller's language
+   * @return the entry point, {@code 304} when the client holds its version, or a problem
+   */
+  @GetMapping(ExchangeRoutes.GATEWAY + ExchangeRoutes.CATALOG_CONTRACT_SCENARIOS)
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> contractScenarios(
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+          String ifNoneMatch,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return entry(CatalogDomain.CONTRACT_SCENARIOS, request, ifNoneMatch, acceptLanguage);
+  }
+
+  /**
+   * Reads one page of a contract scenarios snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return the page or a problem
+   */
+  @GetMapping(
+      ExchangeRoutes.GATEWAY
+          + ExchangeRoutes.CATALOG_CONTRACT_SCENARIOS
+          + ExchangeRoutes.CATALOG_PAGE)
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> contractScenariosPage(
+      @NotNull @PathVariable String version,
+      @NotNull @PathVariable String page,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return page(CatalogDomain.CONTRACT_SCENARIOS, version, page, request, acceptLanguage);
+  }
+
+  /**
+   * Reads the factions domain's entry point.
+   *
+   * @param request the admitted request
+   * @param ifNoneMatch the entity tags the client holds, or {@code null}
+   * @param acceptLanguage the caller's language
+   * @return the entry point, {@code 304} when the client holds its version, or a problem
+   */
+  @GetMapping(ExchangeRoutes.GATEWAY + ExchangeRoutes.CATALOG_FACTIONS)
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> factions(
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+          String ifNoneMatch,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return entry(CatalogDomain.FACTIONS, request, ifNoneMatch, acceptLanguage);
+  }
+
+  /**
+   * Reads one page of a factions snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number
+   * @param request the admitted request
+   * @param acceptLanguage the caller's language
+   * @return the page or a problem
+   */
+  @GetMapping(
+      ExchangeRoutes.GATEWAY + ExchangeRoutes.CATALOG_FACTIONS + ExchangeRoutes.CATALOG_PAGE)
+  @PreAuthorize("isAuthenticated()")
+  public @NotNull ResponseEntity<?> factionsPage(
+      @NotNull @PathVariable String version,
+      @NotNull @PathVariable String page,
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
+          String acceptLanguage) {
+    return page(CatalogDomain.FACTIONS, version, page, request, acceptLanguage);
+  }
+
+  /**
    * Relays a domain's entry point, checks it and tags it with its version.
    *
    * @param domain the domain

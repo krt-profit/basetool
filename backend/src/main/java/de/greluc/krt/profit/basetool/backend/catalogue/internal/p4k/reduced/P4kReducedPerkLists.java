@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerk;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
@@ -30,8 +31,9 @@ import org.jetbrains.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Builds the perk lists of {@code definitions.reputationPerks} (REQ-P4K-090); a perk's display name
- * and description are game-text ids resolved once every text table is read.
+ * Builds the perk lists of {@code definitions.reputationPerks} (REQ-P4K-090), each perk with the
+ * origin of its values (REQ-P4K-114); a perk's display name and description are game-text ids
+ * resolved once every text table is read.
  */
 final class P4kReducedPerkLists {
 
@@ -49,12 +51,14 @@ final class P4kReducedPerkLists {
     String guid = P4kReducedCells.text(row.get("guid"));
     String className = P4kReducedCells.text(row.get("className"));
     String recordPath = P4kReducedCells.text(row.get("recordPath"));
+    P4kValueOrigin identityOrigin = P4kReducedCells.identityOrigin(row);
     List<Function<P4kReducedTexts, P4kReputationPerk>> perks = perks(row.get("perks"));
     lists.add(texts ->
         new P4kReputationPerkListDto(
             guid,
             className,
             recordPath,
+            identityOrigin,
             perks == null ? null : perks.stream().map(perk -> perk.apply(texts)).toList()));
   }
 
@@ -81,11 +85,16 @@ final class P4kReducedPerkLists {
     if (!P4kReducedCells.value(node).isArray()) {
       return null;
     }
+    P4kValueOrigin listOrigin = P4kReducedCells.origin(node);
     List<Function<P4kReducedTexts, P4kReputationPerk>> perks = new ArrayList<>();
-    for (JsonNode entry : P4kReducedCells.list(node)) {
-      JsonNode perk = P4kReducedCells.field(entry, "perk");
+    for (JsonNode cell : P4kReducedCells.elements(node)) {
+      JsonNode entry = P4kReducedCells.value(cell);
+      JsonNode perkCell = P4kReducedCells.child(entry, "perk");
+      JsonNode perk = P4kReducedCells.value(perkCell);
       if (perk.isObject()) {
-        perks.add(perk(entry, perk));
+        P4kValueOrigin entryOrigin =
+            listOrigin.and(P4kReducedCells.origin(cell)).and(P4kReducedCells.origin(perkCell));
+        perks.add(perk(entry, perk, entryOrigin));
       }
     }
     return perks;
@@ -96,27 +105,41 @@ final class P4kReducedPerkLists {
    *
    * @param entry the list entry naming the scope and the standing
    * @param perk the entry's perk
+   * @param entryOrigin the origin of the list, the entry and the perk's own cell
    * @return the perk, once the texts are known
    */
   @NotNull
   private static Function<P4kReducedTexts, P4kReputationPerk> perk(
-      @NotNull JsonNode entry, @NotNull JsonNode perk) {
-    String scope = P4kReducedCells.link(entry.get("scope"));
-    String standing = P4kReducedCells.link(entry.get("standing"));
-    String perkType = P4kReducedCells.text(perk.get("sourceType"));
-    String perkName = P4kReducedCells.text(perk.get("name"));
+      @NotNull JsonNode entry, @NotNull JsonNode perk, @NotNull P4kValueOrigin entryOrigin) {
+    JsonNode scopeNode = entry.get("scope");
+    JsonNode standingNode = entry.get("standing");
+    JsonNode rewardNode = P4kReducedCells.child(perk.get("details"), "rewardItem");
+    String scope = P4kReducedCells.link(scopeNode);
+    String standing = P4kReducedCells.link(standingNode);
+    P4kSourced<String> perkType = P4kReducedCells.sourcedText(perk.get("sourceType"));
+    P4kSourced<String> perkName = P4kReducedCells.sourcedText(perk.get("name"));
     P4kSourced<String> nameId = P4kReducedCells.sourcedText(perk.get("displayName"));
     P4kSourced<String> descriptionId = P4kReducedCells.sourcedText(perk.get("displayDescription"));
-    String rewardItem =
-        P4kReducedCells.link(P4kReducedCells.child(perk.get("details"), "rewardItem"));
+    String rewardItem = P4kReducedCells.link(rewardNode);
+    P4kValueOrigin origin =
+        entryOrigin
+            .and(P4kReducedCells.strictest(scopeNode))
+            .and(P4kReducedCells.strictest(standingNode))
+            .and(perkType.origin())
+            .and(perkName.origin())
+            .and(
+                rewardItem == null
+                    ? P4kValueOrigin.UNENCRYPTED
+                    : P4kReducedCells.strictest(rewardNode));
     return texts ->
         new P4kReputationPerk(
             scope,
             standing,
-            perkType,
-            perkName,
+            perkType.value(),
+            perkName.value(),
             texts.resolve(nameId),
             texts.resolve(descriptionId),
-            rewardItem);
+            rewardItem,
+            origin);
   }
 }

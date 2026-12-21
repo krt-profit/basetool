@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLocalisedText;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerk;
@@ -78,7 +79,8 @@ public class P4kPerkListReconciler {
   }
 
   /**
-   * Sets a list's perks.
+   * Sets a list's perks, each with its origin, and, in an APPLY, attests the origin of the list's
+   * class name (REQ-P4K-114).
    *
    * @param pending the list of the run
    * @param targets the rows of the run the perks name
@@ -87,12 +89,22 @@ public class P4kPerkListReconciler {
       @NotNull P4kGuidRows.Pending<P4kReputationPerkListDto, ReputationPerkList> pending,
       @NotNull Targets targets) {
     ReputationPerkList row = pending.row();
-    List<P4kReputationPerk> incoming = pending.record().perks();
+    P4kReputationPerkListDto record = pending.record();
+    List<P4kReputationPerk> incoming = record.perks();
     pending.links(
         "perks",
         row.getPerks().stream().map(targets::stored).toList(),
         incoming == null ? null : incoming.stream().map(targets::incoming).toList(),
         perks -> row.setPerks(perks.stream().map(targets::toRow).toList()));
+    if (pending.context().isApply()) {
+      row.setP4kValueOrigins(
+          row.getP4kValueOrigins()
+              .confirm(
+                  P4kReportColumns.CLASS_NAME,
+                  row.getClassName(),
+                  record.className(),
+                  record.identityOrigin()));
+    }
   }
 
   /**
@@ -124,7 +136,8 @@ public class P4kPerkListReconciler {
           perk.nameDe(),
           perk.description(),
           perk.descriptionDe(),
-          perk.rewardItemId());
+          perk.rewardItemId(),
+          perk.p4kValueOrigin());
     }
 
     /**
@@ -144,7 +157,8 @@ public class P4kPerkListReconciler {
           P4kFields.germanName(perk.name()),
           P4kLocalisedText.enOf(perk.description()),
           P4kFields.germanName(perk.description()),
-          items.id(perk.rewardItemGuid()));
+          items.id(perk.rewardItemGuid()),
+          perk.origin());
     }
 
     /**
@@ -164,7 +178,8 @@ public class P4kPerkListReconciler {
           perk.nameDe(),
           perk.description(),
           perk.descriptionDe(),
-          perk.rewardItemId());
+          perk.rewardItemId(),
+          perk.origin());
     }
   }
 
@@ -181,6 +196,8 @@ public class P4kPerkListReconciler {
    * @param description the English description, or {@code null}
    * @param descriptionDe the German description, or {@code null}
    * @param rewardItemId the {@code game_item} id of the reward, or {@code null}
+   * @param origin the strictest origin of the perk's values other than its game texts, or {@code
+   *     null} for a stored perk without one
    */
   private record PerkByGuid(
       @Nullable UUID scope,
@@ -191,5 +208,6 @@ public class P4kPerkListReconciler {
       @Nullable String nameDe,
       @Nullable String description,
       @Nullable String descriptionDe,
-      @Nullable UUID rewardItemId) {}
+      @Nullable UUID rewardItemId,
+      @Nullable P4kValueOrigin origin) {}
 }

@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -27,6 +29,9 @@ import org.jetbrains.annotations.Nullable;
  *
  * @param reaction the reaction the override applies to, as the catalogue writes it
  * @param allowFriendlyFire whether the faction tolerates the fire
+ * @param origin the strictest origin of the override's values (REQ-P4K-114)
  */
 public record P4kFriendlyFireOverride(
-    @Nullable String reaction, @Nullable Boolean allowFriendlyFire) {}
+    @Nullable String reaction,
+    @Nullable Boolean allowFriendlyFire,
+    @NotNull P4kValueOrigin origin) {}

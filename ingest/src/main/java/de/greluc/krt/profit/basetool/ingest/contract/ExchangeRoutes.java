@@ -85,6 +85,15 @@ public final class ExchangeRoutes {
   /** The blueprint pools catalogue domain, read under the blueprints' scope (REQ-CATX-020). */
   public static final String CATALOG_BLUEPRINT_POOLS = "/catalog/blueprint-pools";
 
+  /** The contracts catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-021). */
+  public static final String CATALOG_CONTRACTS = "/catalog/contracts";
+
+  /** The contract scenarios catalogue domain, read under the contracts' scope (REQ-CATX-022). */
+  public static final String CATALOG_CONTRACT_SCENARIOS = "/catalog/contract-scenarios";
+
+  /** The factions catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-023). */
+  public static final String CATALOG_FACTIONS = "/catalog/factions";
+
   /** One snapshot page below a catalogue domain's entry point (REQ-CATX-005). */
   public static final String CATALOG_PAGE = "/v/{version}/{page}";
 
@@ -109,6 +118,15 @@ public final class ExchangeRoutes {
   /** The blueprint pools domain's name in the catalogue limits (REQ-CATX-014). */
   public static final String CATALOG_DOMAIN_BLUEPRINT_POOLS = "blueprint-pools";
 
+  /** The contracts domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_CONTRACTS = "contracts";
+
+  /** The contract scenarios domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_CONTRACT_SCENARIOS = "contract-scenarios";
+
+  /** The factions domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_FACTIONS = "factions";
+
   /** Every catalogue domain a route serves, the bounded {@code domain} metric label. */
   public static final @Unmodifiable List<String> CATALOG_DOMAINS =
       List.of(
@@ -116,7 +134,10 @@ public final class ExchangeRoutes {
           CATALOG_DOMAIN_ITEMS,
           CATALOG_DOMAIN_BLUEPRINTS,
           CATALOG_DOMAIN_COMMODITIES,
-          CATALOG_DOMAIN_BLUEPRINT_POOLS);
+          CATALOG_DOMAIN_BLUEPRINT_POOLS,
+          CATALOG_DOMAIN_CONTRACTS,
+          CATALOG_DOMAIN_CONTRACT_SCENARIOS,
+          CATALOG_DOMAIN_FACTIONS);
 
   /** The snapshot variant the member's catalogue routes serve (REQ-CATX-002). */
   public static final String CATALOG_MEMBER_VARIANT = "member";
@@ -200,6 +221,36 @@ public final class ExchangeRoutes {
               GATEWAY + CATALOG_BLUEPRINT_POOLS + CATALOG_PAGE,
               "exchange.catalog.blueprints.read",
               CATALOG_DOMAIN_BLUEPRINT_POOLS,
+              true),
+          catalog(
+              GATEWAY + CATALOG_CONTRACTS,
+              "exchange.catalog.contracts.read",
+              CATALOG_DOMAIN_CONTRACTS,
+              false),
+          catalog(
+              GATEWAY + CATALOG_CONTRACTS + CATALOG_PAGE,
+              "exchange.catalog.contracts.read",
+              CATALOG_DOMAIN_CONTRACTS,
+              true),
+          catalog(
+              GATEWAY + CATALOG_CONTRACT_SCENARIOS,
+              "exchange.catalog.contracts.read",
+              CATALOG_DOMAIN_CONTRACT_SCENARIOS,
+              false),
+          catalog(
+              GATEWAY + CATALOG_CONTRACT_SCENARIOS + CATALOG_PAGE,
+              "exchange.catalog.contracts.read",
+              CATALOG_DOMAIN_CONTRACT_SCENARIOS,
+              true),
+          catalog(
+              GATEWAY + CATALOG_FACTIONS,
+              "exchange.catalog.factions.read",
+              CATALOG_DOMAIN_FACTIONS,
+              false),
+          catalog(
+              GATEWAY + CATALOG_FACTIONS + CATALOG_PAGE,
+              "exchange.catalog.factions.read",
+              CATALOG_DOMAIN_FACTIONS,
               true),
           route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),

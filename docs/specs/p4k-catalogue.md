@@ -3223,7 +3223,8 @@ reputations; a link to a record the catalogue does not list is left out. A chang
 `CHANGED` row named by the GUID it points at, a changed list by its length. The sweep stamps a row a
 complete catalogue no longer lists (REQ-P4K-011), and the report names a row by its class name. The
 import opens no review case for the standings, scopes and contexts; a faction reputation links to a
-UEX faction, or opens a link case, as REQ-P4K-110 says.
+UEX faction, or opens a link case, as REQ-P4K-110 says. Each row attests the origins of its values
+and links in `p4k_value_origins` (REQ-P4K-114).
 
 The faction and scope descriptions, the faction background, icons and marker settings are not
 stored; the factions and the perk lists follow in REQ-P4K-090. The kinds count in the run's result, its report filter and the per-kind gauges
@@ -3273,7 +3274,9 @@ Matching, mirroring, links and the sweep work as for the records of REQ-P4K-089:
 are written after the scopes and the standings and before the faction reputations, the factions
 last; a link to a record the catalogue does not list, a reward item included, is left out, and an
 item merge moves a perk's reward onto the surviving item. A
-changed perk list or friendly-fire list is one `CHANGED` row logged by its length. The import opens
+changed perk list or friendly-fire list is one `CHANGED` row logged by its length. A faction and a
+perk list attest their origins in `p4k_value_origins`, and a perk and a friendly-fire override
+carry their own `p4k_value_origin` (REQ-P4K-114). The import opens
 no review case for these kinds. The faction description is not stored. The kinds count in the
 run's result, its report filter and the per-kind gauges. V501 creates the tables and adds the kinds
 to `p4k_import_run_kind`, `p4k_import_change` and `p4k_review_case`.
@@ -4656,7 +4659,10 @@ import alone.
   `game_contract_scenario_tier`, one row per tier with its faction, progression and tier index, its
   minimum points, multiplier, badge and blueprint pool GUIDs.
 - **Origins.** A column or list entry is attested with the strictest origin of the cells it is read
-  from (REQ-P4K-085); a plain value without an origin marker counts as encrypted.
+  from (REQ-P4K-085); a plain value without an origin marker counts as encrypted. A location query
+  and a location prerequisite carry their `origin` in the JSONB entry, the strictest of the
+  entry's cells; an entry the catalogue writes without cells, or one stored without an origin,
+  reads as encrypted.
 - **Runs.** A matched contract's lists are replaced when the catalogue states them; contracts and
   scenarios are stamped and swept like the other kinds (REQ-P4K-011), open no review case and can
   be corrected on the corrections page (REQ-P4K-108).
@@ -4868,6 +4874,55 @@ the selection `all`), keyed by the type's GUID, in `resource_type` (`V536`).
 `P4kEnumCheckConstraintTest` · **Code:** `P4kReducedResources`, `P4kResourceTypeDto`,
 `P4kResourceTypeCargoContainer`, `P4kResourceTypeReconciler`, `ResourceType`,
 `ResourceTypeCargoContainer`, V536 · **Issues:** #3102
+
+### REQ-P4K-114 — the reputation records, the perk lists and the game factions keep their origins
+
+The records of REQ-P4K-089 and REQ-P4K-090 keep, beside their values, whether each value comes
+from unencrypted files (REQ-P4K-085, `V538`). An APPLY attests a column in the row's
+`p4k_value_origins` with the origin of the cells it is read from, confirmed against the value
+stored after the write; a column whose stored value differs from the stated one, or is none, has
+no attestation. A value without an origin marker counts as encrypted, and so does a row the
+import has not attested yet.
+
+- **Identity.** `class_name` carries the origin of the record's GUID, class name and path.
+- **Values.** `reputation_standing`: `record_name`, `min_reputation`, `gated`,
+  `drift_reputation`, `drift_time_hours`. `reputation_scope`: `scope_name`,
+  `initial_reputation`, `reputation_ceiling`. `reputation_context`: `sort_order_scope`.
+  `faction_reputation`: `record_name`, `lawful`, `npc`. `game_faction`: `faction_type`,
+  `default_reaction`, `able_to_arrest`, `polices_lawful_trespass`, `polices_criminality`,
+  `no_legal_rights`.
+- **Links.** A link or a link list carries the strictest origin of every cell of its list or
+  link: `standing_ids` of a scope; `primary_scope_id` and `scope_ids` of a context;
+  `context_id`, `hostility`, `allied`, `ally_ids`, `enemy_ids` and `perk_list_ids` of a faction
+  reputation; `faction_reputation_id`, `ally_ids` and `enemy_ids` of a game faction.
+- **Earned scopes.** A faction reputation's `earned_scope_ids` carries the strictest origin of
+  every contract gain that names the faction, released or not, joined with the origins of each
+  such contract's release flags; a faction no gain names has the origin `ENCRYPTED`. Earned
+  scopes the run does not state (REQ-P4K-089) lose their attestation.
+- **Entries.** A perk carries in `reputation_perk.p4k_value_origin` the strictest origin of its
+  list, its entry, its scope and standing links, its type, its own name and its reward link; a
+  friendly-fire override carries in `game_faction_friendly_fire.p4k_value_origin` that of its
+  list and its cells. A changed origin is a changed entry, so its list is replaced.
+- **Texts.** The display names, the perk texts and the descriptions are game texts
+  (REQ-P4K-033) and carry no origin.
+- **Preview.** A preview attests nothing.
+
+**Acceptance**
+
+- [x] The reader gives every value, link list and entry the origin of its cells; one encrypted
+  cell makes its value, list or entry encrypted and leaves its neighbours unencrypted.
+- [x] An APPLY attests each column of the standings, scopes, contexts, faction reputations, perk
+  lists and game factions with the origin of its cells; an encrypted cell is attested
+  `ENCRYPTED`.
+- [x] A faction reputation's earned scopes are attested from the gains naming it; with no such
+  gain they are `ENCRYPTED`.
+- [x] A perk and a friendly-fire override are stored with their own origin.
+- [x] A preview attests nothing.
+
+**Enforced by:** `P4kReducedCatalogueReaderTest`, `P4kReputationImportTest`,
+`P4kGameFactionImportTest` · **Code:** `P4kReducedReputation`, `P4kReducedPerkLists`,
+`P4kReducedGameFactions`, `P4kReputationReconciler`, `P4kPerkListReconciler`,
+`P4kGameFactionReconciler`, `ReputationPerk`, `GameFactionFriendlyFire`, V538 · **Issues:** #3104
 
 ## Out of scope
 

@@ -65,7 +65,7 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `POST /exchange/v1/me/account-check` | `exchange.connect` | RSI-handle check (REQ-XCH-031) |
 | `POST /exchange/v1/catalog/resolve` | any exchange scope | resolve item references (REQ-XCH-012) |
 | `GET /exchange/v1/catalog/locations` | any exchange scope | the Lager's non-hidden locations (REQ-XCH-018) |
-| `GET /exchange/v1/catalog/<domain>` · `…/v/<version>/<n>` | `exchange.catalog.<domain>.read` | a catalogue domain's snapshot entry point and pages (REQ-CATX-001…020, [catalogue-exchange.md](catalogue-exchange.md)) |
+| `GET /exchange/v1/catalog/<domain>` · `…/v/<version>/<n>` | `exchange.catalog.<domain>.read` | a catalogue domain's snapshot entry point and pages (REQ-CATX-001…023, [catalogue-exchange.md](catalogue-exchange.md)) |
 | `GET /exchange/v1/loaner-matrix` | `exchange.hangar.read` | the loaner pairs the Basetool grants and the possible loaners (REQ-XCH-059) |
 | `GET /exchange/v1/me/blueprints` · `POST …/changes` | `exchange.blueprints.read` / `.write` | REQ-XCH-015 |
 | `GET /exchange/v1/me/stock` · `POST …/changes` | `exchange.stock.read` / `.write` | REQ-XCH-016 |
@@ -3807,6 +3807,12 @@ joins the first two:
 1. **Getter rule.** An ArchUnit rule fails the build when code of an outbound integration — today
    the backend's `exchange` module — calls the getter of a `@GameText` or `@GameMedia` field
    (`getX()`, `isX()` or a record-style `x()` of a field `x` in the owner or a superclass).
+   **Owner-approved exception** ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)):
+   English display names reach the **member** variant of the catalogue domains `contracts`,
+   `contract-scenarios` and `factions` through one seam, `CatalogueDisplayNameReaderService`,
+   the only class exempt, and only for the getters of `name`, `title`, `contractor` and
+   `missionType`. Descriptions and German texts never leave; no public variant carries a
+   display name.
 2. **Field ratchet.** A ratchet test lists every leaf property of the published v1 schemas and the
    inline schemas of the OpenAPI document by its JSON Pointer
    (`backend/src/test/resources/exchange/field-classes.txt`), each with a green class (identifier,

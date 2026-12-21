@@ -41,7 +41,16 @@ public enum ExchangeCatalogDomain {
   COMMODITIES("commodities"),
 
   /** The blueprint pools, read under the blueprints' scope (REQ-CATX-020). */
-  BLUEPRINT_POOLS("blueprint-pools");
+  BLUEPRINT_POOLS("blueprint-pools"),
+
+  /** The contracts and sub contracts (REQ-CATX-021). */
+  CONTRACTS("contracts"),
+
+  /** The contract scenarios, read under the contracts' scope (REQ-CATX-022). */
+  CONTRACT_SCENARIOS("contract-scenarios"),
+
+  /** The faction reputations with their scopes and standings (REQ-CATX-023). */
+  FACTIONS("factions");
 
   /** The domain's name in paths, metric tags and the snapshot documents. */
   @NotNull private final String slug;

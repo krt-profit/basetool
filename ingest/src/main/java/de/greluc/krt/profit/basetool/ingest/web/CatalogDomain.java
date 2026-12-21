@@ -59,7 +59,25 @@ enum CatalogDomain {
   BLUEPRINT_POOLS(
       "blueprint-pools",
       "catalog-page.schema.json#/$defs/blueprintPoolsPage",
-      "catalog-page.schema.json#/$defs/blueprintPoolsPublicPage");
+      "catalog-page.schema.json#/$defs/blueprintPoolsPublicPage"),
+
+  /** The contracts (REQ-CATX-021). */
+  CONTRACTS(
+      "contracts",
+      "catalog-page.schema.json#/$defs/contractsPage",
+      "catalog-page.schema.json#/$defs/contractsPublicPage"),
+
+  /** The contract scenarios (REQ-CATX-022). */
+  CONTRACT_SCENARIOS(
+      "contract-scenarios",
+      "catalog-page.schema.json#/$defs/contractScenariosPage",
+      "catalog-page.schema.json#/$defs/contractScenariosPublicPage"),
+
+  /** The factions (REQ-CATX-023). */
+  FACTIONS(
+      "factions",
+      "catalog-page.schema.json#/$defs/factionsPage",
+      "catalog-page.schema.json#/$defs/factionsPublicPage");
 
   /** The domain's name in the backend's paths. */
   private final @NotNull String slug;

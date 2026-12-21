@@ -19,16 +19,19 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * A perk list of the catalogue ({@code definitions.reputationPerks}): the rewards a faction grants
- * at a standing of a scope (REQ-P4K-090).
+ * at a standing of a scope (REQ-P4K-090), each perk with its origin (REQ-P4K-114).
  *
  * @param guid the Record GUID
  * @param className the Record name
  * @param recordPath the record path without {@code .xml}
+ * @param identityOrigin the origin of the GUID, the class name and the record path
  * @param perks the perks, entries without a perk left out; {@code null} when the catalogue states
  *     no list
  */
@@ -36,6 +39,7 @@ public record P4kReputationPerkListDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
+    @NotNull P4kValueOrigin identityOrigin,
     @Nullable List<P4kReputationPerk> perks)
     implements P4kRecord {
 

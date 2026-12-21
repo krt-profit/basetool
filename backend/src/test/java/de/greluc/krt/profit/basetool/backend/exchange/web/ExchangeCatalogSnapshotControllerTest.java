@@ -243,9 +243,12 @@ class ExchangeCatalogSnapshotControllerTest {
   @CsvSource({
     "BLUEPRINTS, blueprints, CATALOG_BLUEPRINTS_READ",
     "COMMODITIES, commodities, CATALOG_COMMODITIES_READ",
-    "BLUEPRINT_POOLS, blueprint-pools, CATALOG_BLUEPRINTS_READ"
+    "BLUEPRINT_POOLS, blueprint-pools, CATALOG_BLUEPRINTS_READ",
+    "CONTRACTS, contracts, CATALOG_CONTRACTS_READ",
+    "CONTRACT_SCENARIOS, contract-scenarios, CATALOG_CONTRACTS_READ",
+    "FACTIONS, factions, CATALOG_FACTIONS_READ"
   })
-  void theBlueprintAndCommodityDomainsAreServedBehindTheirOwnCapability(
+  void theLaterDomainsAreServedBehindTheirCapability(
       ExchangeCatalogDomain domain, String slug, ExchangeCapability capability) throws Exception {
     version(domain, 1L, null);
     String path = "/api/v1/exchange/catalog/domains/" + slug;

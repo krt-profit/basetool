@@ -232,6 +232,105 @@ public class PublicCatalogController {
   }
 
   /**
+   * Reads the contracts domain's public entry point.
+   *
+   * @param request the request
+   * @param ifNoneMatch the entity tags the caller holds, or {@code null}
+   * @return the entry point, {@code 304} when the caller holds its version, or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.CONTRACTS)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> contracts(
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+          String ifNoneMatch) {
+    return entry(CatalogDomain.CONTRACTS, request, ifNoneMatch);
+  }
+
+  /**
+   * Reads one page of a public contracts snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number
+   * @param request the request
+   * @return the page or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.CONTRACTS + PublicCatalogRoutes.PAGE)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> contractsPage(
+      @NotNull @PathVariable String version,
+      @NotNull @PathVariable String page,
+      @NotNull HttpServletRequest request) {
+    return page(CatalogDomain.CONTRACTS, version, page, request);
+  }
+
+  /**
+   * Reads the contract scenarios domain's public entry point.
+   *
+   * @param request the request
+   * @param ifNoneMatch the entity tags the caller holds, or {@code null}
+   * @return the entry point, {@code 304} when the caller holds its version, or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.CONTRACT_SCENARIOS)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> contractScenarios(
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+          String ifNoneMatch) {
+    return entry(CatalogDomain.CONTRACT_SCENARIOS, request, ifNoneMatch);
+  }
+
+  /**
+   * Reads one page of a public contract scenarios snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number
+   * @param request the request
+   * @return the page or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.CONTRACT_SCENARIOS + PublicCatalogRoutes.PAGE)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> contractScenariosPage(
+      @NotNull @PathVariable String version,
+      @NotNull @PathVariable String page,
+      @NotNull HttpServletRequest request) {
+    return page(CatalogDomain.CONTRACT_SCENARIOS, version, page, request);
+  }
+
+  /**
+   * Reads the factions domain's public entry point.
+   *
+   * @param request the request
+   * @param ifNoneMatch the entity tags the caller holds, or {@code null}
+   * @return the entry point, {@code 304} when the caller holds its version, or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.FACTIONS)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> factions(
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+          String ifNoneMatch) {
+    return entry(CatalogDomain.FACTIONS, request, ifNoneMatch);
+  }
+
+  /**
+   * Reads one page of a public factions snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number
+   * @param request the request
+   * @return the page or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.FACTIONS + PublicCatalogRoutes.PAGE)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> factionsPage(
+      @NotNull @PathVariable String version,
+      @NotNull @PathVariable String page,
+      @NotNull HttpServletRequest request) {
+    return page(CatalogDomain.FACTIONS, version, page, request);
+  }
+
+  /**
    * Relays a domain's public entry point, checks it and tags it with its version.
    *
    * @param domain the domain

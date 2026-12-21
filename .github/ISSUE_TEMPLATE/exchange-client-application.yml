@@ -111,6 +111,8 @@ body:
         - label: exchange.catalog.items.read
         - label: exchange.catalog.blueprints.read
         - label: exchange.catalog.commodities.read
+        - label: exchange.catalog.contracts.read
+        - label: exchange.catalog.factions.read
 
   - type: textarea
     id: purpose

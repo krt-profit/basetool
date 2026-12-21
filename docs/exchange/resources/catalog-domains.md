@@ -12,10 +12,13 @@ cursor.
 | `blueprints` | `exchange.catalog.blueprints.read` | one per blueprint |
 | `commodities` | `exchange.catalog.commodities.read` | one per commodity |
 | `blueprint-pools` | `exchange.catalog.blueprints.read` | one per blueprint pool |
+| `contracts` | `exchange.catalog.contracts.read` | one per contract and sub contract |
+| `contract-scenarios` | `exchange.catalog.contracts.read` | one per contract scenario |
+| `factions` | `exchange.catalog.factions.read` | one per faction reputation |
 
-A route needs its domain's scope — `blueprint-pools` is read with the blueprints' scope; without
-it the answer is `403 SCOPE_MISSING`. The [catalogue routes](catalog.md) `resolve` and
-`locations` are separate.
+A route needs its domain's scope — `blueprint-pools` is read with the blueprints' scope,
+`contract-scenarios` with the contracts' scope; without it the answer is `403 SCOPE_MISSING`.
+The [catalogue routes](catalog.md) `resolve` and `locations` are separate.
 
 The Basetool is an unofficial fan project, not affiliated with Cloud Imperium Games. The catalogue
 holds structured facts of the game and display names, never descriptions or media.
@@ -223,6 +226,68 @@ size slot (e.g. `oneSCU`), each naming the entity class of the box; `validateDef
 says whether the game checks the default box. A commodity an administrator hid is delivered with
 `visibleInBasetool: false`. `redirects` lists commodities an administrator merged.
 
+### `contracts`
+
+| Field | Meaning |
+| --- | --- |
+| `contractGuid`, `subContractGuid`, `debugName`, `handler` | the contract's identity in the game files |
+| `title`, `contractor`, `missionType` | the English title, contractor and mission type the game shows |
+| `generatorGuid`, `generatorRecordPath`, `templateGuid`, `brokerEntryGuid`, `missionTypeGuid` | the records the contract comes from |
+| `factionBt`, `factionGuid` | the faction reputation the contract counts for, a row of `factions` |
+| `giverFactionBt`, `giverFactionGuid`, `giverFactionSource` | the faction reputation that gives it |
+| `minStandingGuid`, `maxStandingGuid` | the standing band the contract needs |
+| `release` | `{notForRelease, workInProgress, handlerNotForRelease, handlerWorkInProgress}` |
+| `cooldowns` | `{hasPersonalCooldown, personalCooldownTime, personalCooldownTimeVariation, abandonedCooldownTime, abandonedCooldownTimeVariation, layer}` |
+| `timeToComplete`, `buyInAmount` | the time limit and the buy-in |
+| `rules` | `canBeShared`, `illegal`, `onceOnly`, `maxPlayersPerInstance`, `availableInPrison`, `canReacceptAfterAbandoning`, `canReacceptAfterFailing`, `hideInMobiGlas`, each `{value, layer}` |
+| `offer` | `{localityGuids, brokerFallback, places}`, where the contract is offered |
+| `pickupPlaces` | `[{starmapObjectGuid, objectType, name}]`, where cargo is picked up |
+| `blueprintRewards` | `[{poolBt, poolGuid, source, chance}]`, a row of `blueprint-pools` each |
+| `reputationGains` | `[{factionBt, factionGuid, scopeGuid, amount}]` |
+| `standingRequirements` | `[{level, exclude, includePrerequisiteWhenSharing, factionBt, factionGuid, scopeGuid, minStandingGuid, maxStandingGuid}]` |
+| `fixedRewards` | `[{currency, amount, maxAmount, plusBonuses}]` |
+| `locationQueries` | `[{variable, placeholder, level, queryGuid}]`, the location queries that pick the contract's places |
+| `locationPrerequisites` | `[{variable, placeholder, level, locationLevelType}]`, the location kinds those places must be |
+
+A rule's `layer` names the layer of the contract definition that set it. An offer place is
+`{starmapObjectGuid, objectType, name}` as above. `title`, `contractor`, `missionType`, the
+places' `name` and `offer.localityGuids` are member-only; descriptions are not delivered.
+
+### `contract-scenarios`
+
+| Field | Meaning |
+| --- | --- |
+| `className`, `recordPath` | the scenario's record in the game files |
+| `tiers` | the scenario's tiers in order, each with its faction, points and blueprint pools |
+
+A tier is `{faction, gameFactionGuid, factionBt, factionGuid, pointsAsPercent, progression,
+completionType, minMultiplierThreshold, tier, minPoints, globalPointsMultiplier, badgeToAward,
+blueprintPools}`, a pool `{poolBt, poolGuid}`.
+
+### `factions`
+
+| Field | Meaning |
+| --- | --- |
+| `className`, `recordName` | the faction reputation's record in the game files |
+| `name` | the English display name |
+| `lawful`, `npc` | whether the faction is lawful and whether it is run by the game |
+| `contextGuid` | the reputation context its scopes come from |
+| `hostility`, `allied` | `{sourceType, scopeGuid, standingGuid}`, from which standing on the faction is hostile or allied, or `null` |
+| `allies`, `enemies` | `[{bt, guid}]`, other rows of `factions` |
+| `earnedScopeGuids` | the scopes a player earns reputation in |
+| `scopes` | `[{guid, className, name, scopeName, initialReputation, reputationCeiling, primary, standings}]` |
+| `perkLists` | `[{guid, className, perks}]`, the faction's perk lists |
+| `gameFactions` | the game factions that use this faction reputation, ordered by `guid` |
+
+A standing is `{guid, className, recordName, name, minReputation, gated, driftReputation,
+driftTimeHours}`, in the ladder's order. A perk is `{scopeGuid, standingGuid, perkType,
+perkName, name, rewardItemBt, rewardItemGuid}`, `rewardItemBt` a row of `items` or `null`. A
+game faction is `{guid, className, name, factionType, defaultReaction, ableToArrest,
+policesLawfulTrespass, policesCriminality, noLegalRights, allyGuids, enemyGuids,
+friendlyFire}`, an override `{reaction, allowFriendlyFire}`. Every `name` is member-only;
+descriptions are not delivered. The public variant carries the values the game files hold
+unencrypted; a list whose membership is not attested is empty there.
+
 ### Correction markers
 
 Curators and scmdb correct values the game files get wrong. Each entry of a row's `corrections`
@@ -251,7 +316,8 @@ the export's integer while the row shows the letter.
 A pointer into `stats`, `defaultMounts`, `ports`, `slots`, `resourceGroups` or `cargoContainers`
 is only valid for the row it arrives with, since the list order can change between versions. A
 corrected value of a blueprint's recipe marks `/recipe` as a whole. A commodity row also marks
-the corrections of its resource groups and its resource type, after its own.
+the corrections of its resource groups and its resource type, after its own; a faction row those
+of its scopes, then of its standings, after its own.
 Only corrections of delivered values are marked: none for names, descriptions or loadouts, and
 none while a row is retired as `P4K_DELETED`.
 

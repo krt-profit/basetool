@@ -1,0 +1,948 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-factions.schema.json",
+  "title": "Catalogue faction row",
+  "description": "One faction reputation of the catalogue domain factions with the scopes of its context, its perk lists and the game factions it rates; the member variant with the English display names, the public variant with the values attested as unencrypted and no game text.",
+  "$defs": {
+    "member": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/member"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "recordName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000
+            },
+            "lawful": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "npc": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "contextGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "hostility": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/standingRule"
+                }
+              ]
+            },
+            "allied": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/standingRule"
+                }
+              ]
+            },
+            "allies": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/factionLink"
+              }
+            },
+            "enemies": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/factionLink"
+              }
+            },
+            "earnedScopeGuids": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "scopes": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/scope"
+              }
+            },
+            "perkLists": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/perkList"
+              }
+            },
+            "gameFactions": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/gameFaction"
+              }
+            }
+          },
+          "required": [
+            "className",
+            "recordName",
+            "name",
+            "lawful",
+            "npc",
+            "contextGuid",
+            "hostility",
+            "allied",
+            "allies",
+            "enemies",
+            "earnedScopeGuids",
+            "scopes",
+            "perkLists",
+            "gameFactions"
+          ]
+        }
+      ]
+    },
+    "public": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/public"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "recordName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "lawful": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "npc": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "contextGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "hostility": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/standingRule"
+                }
+              ]
+            },
+            "allied": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/standingRule"
+                }
+              ]
+            },
+            "allies": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/factionLink"
+              }
+            },
+            "enemies": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/factionLink"
+              }
+            },
+            "earnedScopeGuids": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "type": "string",
+                "format": "uuid"
+              }
+            },
+            "scopes": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/publicScope"
+              }
+            },
+            "perkLists": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/publicPerkList"
+              }
+            },
+            "gameFactions": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/publicGameFaction"
+              }
+            }
+          },
+          "required": [
+            "className",
+            "recordName",
+            "lawful",
+            "npc",
+            "contextGuid",
+            "hostility",
+            "allied",
+            "allies",
+            "enemies",
+            "earnedScopeGuids",
+            "scopes",
+            "perkLists",
+            "gameFactions"
+          ]
+        }
+      ]
+    },
+    "standingRule": {
+      "type": "object",
+      "description": "A threshold of the faction: a standing of a scope.",
+      "properties": {
+        "sourceType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "scopeGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "standingGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "sourceType",
+        "scopeGuid",
+        "standingGuid"
+      ]
+    },
+    "factionLink": {
+      "type": "object",
+      "description": "A link to another faction of the domain.",
+      "properties": {
+        "bt": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "guid": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "bt",
+        "guid"
+      ]
+    },
+    "scope": {
+      "type": "object",
+      "description": "A reputation scope of the faction's context with its ladder, lowest standing first, in the member variant.",
+      "properties": {
+        "guid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "className": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "scopeName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "initialReputation": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reputationCeiling": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "primary": {
+          "type": "boolean"
+        },
+        "standings": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/standing"
+          }
+        }
+      },
+      "required": [
+        "guid",
+        "className",
+        "name",
+        "scopeName",
+        "initialReputation",
+        "reputationCeiling",
+        "primary",
+        "standings"
+      ]
+    },
+    "publicScope": {
+      "type": "object",
+      "description": "A reputation scope of the faction's context with its ladder, in the public variant: each value when attested as unencrypted, else null.",
+      "properties": {
+        "guid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "className": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "scopeName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "initialReputation": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reputationCeiling": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "primary": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "standings": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/publicStanding"
+          }
+        }
+      },
+      "required": [
+        "guid",
+        "className",
+        "scopeName",
+        "initialReputation",
+        "reputationCeiling",
+        "primary",
+        "standings"
+      ]
+    },
+    "standing": {
+      "type": "object",
+      "description": "One rung of a scope's ladder, in the member variant.",
+      "properties": {
+        "guid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "className": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "recordName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "minReputation": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "gated": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "driftReputation": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "driftTimeHours": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "guid",
+        "className",
+        "recordName",
+        "name",
+        "minReputation",
+        "gated",
+        "driftReputation",
+        "driftTimeHours"
+      ]
+    },
+    "publicStanding": {
+      "type": "object",
+      "description": "One rung of a scope's ladder, in the public variant: each value when attested as unencrypted, else null.",
+      "properties": {
+        "guid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "className": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "recordName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "minReputation": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "gated": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "driftReputation": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "driftTimeHours": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "guid",
+        "className",
+        "recordName",
+        "minReputation",
+        "gated",
+        "driftReputation",
+        "driftTimeHours"
+      ]
+    },
+    "perkList": {
+      "type": "object",
+      "description": "A perk list the faction rewards from, in the member variant.",
+      "properties": {
+        "guid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "className": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "perks": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/perk"
+          }
+        }
+      },
+      "required": [
+        "guid",
+        "className",
+        "perks"
+      ]
+    },
+    "publicPerkList": {
+      "type": "object",
+      "description": "A perk list the faction rewards from, in the public variant: the perks attested as unencrypted.",
+      "properties": {
+        "guid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "className": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "perks": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/publicPerk"
+          }
+        }
+      },
+      "required": [
+        "guid",
+        "className",
+        "perks"
+      ]
+    },
+    "perk": {
+      "type": "object",
+      "description": "The reward a player earns at a standing of a scope, in the member variant.",
+      "properties": {
+        "scopeGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "standingGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "perkType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "perkName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "rewardItemBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "rewardItemGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "scopeGuid",
+        "standingGuid",
+        "perkType",
+        "perkName",
+        "name",
+        "rewardItemBt",
+        "rewardItemGuid"
+      ]
+    },
+    "publicPerk": {
+      "type": "object",
+      "description": "The reward a player earns at a standing of a scope, in the public variant.",
+      "properties": {
+        "scopeGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "standingGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "perkType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "perkName": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "rewardItemBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "rewardItemGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "scopeGuid",
+        "standingGuid",
+        "perkType",
+        "perkName",
+        "rewardItemBt",
+        "rewardItemGuid"
+      ]
+    },
+    "gameFaction": {
+      "type": "object",
+      "description": "A game faction the faction reputation rates, in the member variant.",
+      "properties": {
+        "guid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "className": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        },
+        "factionType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "defaultReaction": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "ableToArrest": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "policesLawfulTrespass": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "policesCriminality": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "noLegalRights": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "allyGuids": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "enemyGuids": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "friendlyFire": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/friendlyFire"
+          }
+        }
+      },
+      "required": [
+        "guid",
+        "className",
+        "name",
+        "factionType",
+        "defaultReaction",
+        "ableToArrest",
+        "policesLawfulTrespass",
+        "policesCriminality",
+        "noLegalRights",
+        "allyGuids",
+        "enemyGuids",
+        "friendlyFire"
+      ]
+    },
+    "publicGameFaction": {
+      "type": "object",
+      "description": "A game faction the faction reputation rates, in the public variant: each value when attested as unencrypted, else null or empty.",
+      "properties": {
+        "guid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "className": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "factionType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "defaultReaction": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "ableToArrest": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "policesLawfulTrespass": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "policesCriminality": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "noLegalRights": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "allyGuids": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "enemyGuids": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "friendlyFire": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/friendlyFire"
+          }
+        }
+      },
+      "required": [
+        "guid",
+        "className",
+        "factionType",
+        "defaultReaction",
+        "ableToArrest",
+        "policesLawfulTrespass",
+        "policesCriminality",
+        "noLegalRights",
+        "allyGuids",
+        "enemyGuids",
+        "friendlyFire"
+      ]
+    },
+    "friendlyFire": {
+      "type": "object",
+      "description": "A friendly-fire override of a game faction.",
+      "properties": {
+        "reaction": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "allowFriendlyFire": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "reaction",
+        "allowFriendlyFire"
+      ]
+    }
+  }
+}

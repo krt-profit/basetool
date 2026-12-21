@@ -19,32 +19,38 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import java.util.List;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
  * A reputation scope of the catalogue: one track of reputation with its ladder of standings
- * (REQ-P4K-089).
+ * (REQ-P4K-089), each value with its origin (REQ-P4K-114).
  *
  * @param guid the Record GUID
  * @param className the Record name
  * @param recordPath the record path without {@code .xml}
+ * @param identityOrigin the origin of the GUID, the class name and the record path
  * @param scopeName the scope's own name in the game data
  * @param name the display name, a game text
  * @param initialReputation the reputation a player starts the scope with
  * @param reputationCeiling the highest reputation the scope reaches
  * @param standingGuids the GUIDs of the scope's standings in ladder order, a dangling link read as
  *     {@code null}; {@code null} when the catalogue states no ladder
+ * @param standingsOrigin the strictest origin of the ladder and its links
  */
 public record P4kReputationScopeDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
-    @Nullable String scopeName,
+    @NotNull P4kValueOrigin identityOrigin,
+    @NotNull P4kSourced<String> scopeName,
     @Nullable P4kLocalisedText name,
-    @Nullable Long initialReputation,
-    @Nullable Long reputationCeiling,
-    @Nullable List<String> standingGuids)
+    @NotNull P4kSourced<Long> initialReputation,
+    @NotNull P4kSourced<Long> reputationCeiling,
+    @Nullable List<String> standingGuids,
+    @NotNull P4kValueOrigin standingsOrigin)
     implements P4kRecord {
 
   /**
