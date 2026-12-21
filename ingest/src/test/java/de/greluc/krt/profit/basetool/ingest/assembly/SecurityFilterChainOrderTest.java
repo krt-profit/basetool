@@ -83,10 +83,11 @@ class SecurityFilterChainOrderTest {
   static final String PUBLIC_CATALOG_CHAIN =
       "Or [PathPattern [/catalog/**]] -> DisableEncodeUrlFilter,"
           + " WebAsyncManagerIntegrationFilter, SecurityContextHolderFilter,"
-          + " ContentSecurityPolicyNonceGeneratingFilter, HeaderWriterFilter, LogoutFilter,"
+          + " ContentSecurityPolicyNonceGeneratingFilter, HeaderWriterFilter,"
+          + " PublicCatalogAccessLogFilter, PublicCatalogSwitchFilter, PublicCatalogLimitFilter,"
+          + " CsrfFilter, LogoutFilter,"
           + " SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter,"
-          + " SessionManagementFilter, ExceptionTranslationFilter, PublicCatalogAccessLogFilter,"
-          + " PublicCatalogSwitchFilter, PublicCatalogLimitFilter, AuthorizationFilter";
+          + " SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter";
 
   /** The chains in the order the proxy consults them, each with its filters, outermost first. */
   private static final List<String> EXPECTED =

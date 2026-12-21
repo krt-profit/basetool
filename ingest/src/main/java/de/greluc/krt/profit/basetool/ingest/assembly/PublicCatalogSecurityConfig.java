@@ -37,7 +37,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.csrf.CsrfFilter;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -45,10 +45,10 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>Ordered after the management and scrape chains and before {@link SecurityConfig}, it reads no
  * credential at all: no resource server, so an {@code Authorization} or {@code DPoP} header is
- * ignored and never answered with {@code 401}. It is stateless, has no CSRF and no CORS, and sends
- * the main chain's security headers. Before authorization runs, {@link
+ * ignored and never answered with {@code 401}. It is stateless, keeps CSRF protection, has no CORS,
+ * and sends the main chain's security headers. Before the CSRF check, {@link
  * PublicCatalogAccessLogFilter} logs and counts every request, {@link PublicCatalogSwitchFilter}
- * refuses every request the switch or the route table does not admit, and {@link
+ * refuses every request the switch or the route table does not admit with {@code 404}, and {@link
  * PublicCatalogLimitFilter} applies the per-network and global limits (REQ-CATX-017).
  */
 @Configuration
@@ -77,7 +77,6 @@ public class PublicCatalogSecurityConfig {
       @NotNull PublicCatalogMetrics metrics)
       throws Exception {
     http.securityMatcher(PublicCatalogRoutes.SURFACE)
-        .csrf(AbstractHttpConfigurer::disable)
         .cors(AbstractHttpConfigurer::disable)
         .requestCache(RequestCacheConfigurer::disable)
         .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -85,13 +84,13 @@ public class PublicCatalogSecurityConfig {
         .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
         .addFilterBefore(
             new PublicCatalogAccessLogFilter(pseudonyms, metrics, Clock.systemUTC()),
-            AuthorizationFilter.class)
+            CsrfFilter.class)
         .addFilterBefore(
             new PublicCatalogSwitchFilter(properties, objectMapper, loggingProperties),
-            AuthorizationFilter.class)
+            CsrfFilter.class)
         .addFilterBefore(
             new PublicCatalogLimitFilter(properties, objectMapper, loggingProperties),
-            AuthorizationFilter.class);
+            CsrfFilter.class);
     return http.build();
   }
 }

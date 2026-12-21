@@ -231,8 +231,8 @@ The ingest gateway serves the `public` variant without a token (ADR-0467):
   (`catalog-entry.schema.json#/$defs/public`), `…/v/<version>/<n>` its pages (the domain's
   `*PublicPage` schema), for the domains of REQ-CATX-001. Every other path or method below
   `/catalog` answers `404`. Query strings are never read.
-- The route has its own security chain without the resource server, CSRF, session or CORS; an
-  `Authorization` or `DPoP` header is ignored, never answered with `401`.
+- The route has its own security chain without the resource server, session or CORS, with CSRF
+  protection on; an `Authorization` or `DPoP` header is ignored, never answered with `401`.
 - The switch `app.exchange.public-catalog.enabled` (`BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED`) is
   off by default and in production; switched off, every `/catalog/**` request answers `404` with
   `Cache-Control: no-store` before anything is relayed. With the registry's global exchange switch

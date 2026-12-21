@@ -25,7 +25,8 @@ hold responsible.
    `/catalog/v1/public/{domain}` (entry point) and `/catalog/v1/public/{domain}/v/{version}/{page}`
    (pages), `GET` and `HEAD` only, for the built domains (`manufacturers`, `items`).
 2. **Its own filter chain.** `/catalog/**` has a security chain of its own, without the resource
-   server: no CSRF, no session, no CORS, the gateway's security headers. An `Authorization` or
+   server: no session, no CORS, the gateway's security headers; CSRF protection stays on, which
+   only GET and HEAD pass. An `Authorization` or
    `DPoP` header is ignored, never answered with `401`. Every other path or method below
    `/catalog` is `404`.
 3. **A switch, off by default and off in production.** `app.exchange.public-catalog.enabled`
