@@ -23,8 +23,7 @@ This spec is the single home of trade routes on the exchange. The route tool its
 route jobs, editing, saved and shared routes, stop ratings and flights, stays in
 [`trade-routes.md`](trade-routes.md); the exchange's gateway, registry, limits and error contract
 stay in [`external-exchange.md`](external-exchange.md) and
-[`docs/exchange/errors.md`](../exchange/errors.md). Where a rule of the route tool has no
-`REQ-TRADE` number yet, this spec names it by its section in `trade-routes.md`.
+[`docs/exchange/errors.md`](../exchange/errors.md).
 
 The guiding rules:
 
@@ -299,7 +298,7 @@ aggregates at every stop, the detour markers with their gateway sequence and ext
   data (fast lane), with the deviations against the stored snapshot marked, as the web opens them.
 - An optional ship list replaces the stored one ("compute with my ship"); it changes no stop.
 - Opening a saved route refreshes its snapshot and "last opened" with the conditional write-back of
-  the saved-routes section of `trade-routes.md`; opening a shared route writes nothing.
+  REQ-TRADE-086; opening a shared route writes nothing.
 - The share-code lookup budget is shared by the web and the exchange. An unknown or revoked code
   answers `404 TRADE_ROUTE_SHARE_NOT_FOUND`, an unknown or foreign saved route
   `404 TRADE_ROUTE_NOT_FOUND`.
@@ -370,7 +369,7 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
 
 #### REQ-TXCH-017 — Saved routes and stop ratings are single writes under the write quota
 
-**Saved routes** (the saved-routes section of `trade-routes.md`):
+**Saved routes** (REQ-TRADE-080…086):
 
 | Route | Scope | Body |
 | --- | --- | --- |
@@ -388,7 +387,7 @@ one search), `…/jobs/candidates` (candidates for a position, optionally for on
   member free text and never enter audit details or logs.
 - Audited in the `TRADE_ROUTE` domain with the client id (REQ-AUDIT-005).
 
-**Stop ratings** (the stop-ratings section of `trade-routes.md`):
+**Stop ratings** (REQ-TRADE-115…128):
 
 - `GET …/stop-ratings` (`exchange.stopratings.read`) answers the aggregates per place and terminal,
   the data of the stop ratings page; `GET …/stop-ratings/mine` the member's own reports.
@@ -415,8 +414,8 @@ can delete saved routes with no undo), and the live update of the member's web p
 
 #### REQ-TXCH-018 — The member's personal flight and flight history at parity with the web
 
-Under `exchange.traderoutes.fly`, for the personal flight of the flights section of
-`trade-routes.md`:
+Under `exchange.traderoutes.fly`, for the member's personal flight
+(REQ-TRADE-133…154):
 
 | Route | Body or answer |
 | --- | --- |
@@ -484,8 +483,8 @@ Under `exchange.traderoutes.fly`, for the personal flight of the flights section
 - The generic per-client counters of REQ-XCH-028 cover the family; the daily cap and the busy
   exchange search slot are refusal reasons there (`daily_cap`, `exchange_slot_busy`). The family has
   no per-route meter of its own.
-- Route jobs of a client count in the route-job metrics with `channel="exchange"`; the monitoring
-  section of `trade-routes.md` specifies them.
+- Route jobs of a client count in the route-job metrics with `channel="exchange"`
+  (REQ-TRADE-178).
 
 **Acceptance**
 

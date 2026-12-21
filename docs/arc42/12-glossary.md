@@ -265,7 +265,7 @@ shows.
 | **Sprung-Zuschlag (jump overhead)** | Spool, calibration, alignment and cooldown time of a quantum jump. |
 | **Stopp-Zuschlag (stop overhead)** | The time at a stop besides loading: ship retrieval, take-off, ATC, atmosphere, landing. |
 | **Tunnelquerung (jump-tunnel crossing)** | The passage from one system to another through a jump point. |
-| **Ladeauftrag (loading job)** | One auto-load or auto-unload order at a commodity kiosk. |
+| **Ladeauftrag (loading job)** | One purchase or sale of one commodity by one ship at one stop: one auto-load or auto-unload order at a commodity kiosk, ticked in a flight with its actual quantity and price. |
 | **geschätzt (estimated)** | A time that rests on a substitute or a coarse input, shown with its reason. |
 | **Routenschiff / Schiffsliste (route ship / ship list)** | The ships a route is planned for, each with its drive, reserved cargo and starting capital. |
 | **reservierte Fracht (reserved cargo)** | The SCU a ship keeps free; the route plans with the capacity minus it. |
@@ -289,4 +289,36 @@ shows.
 | **Datenstand (data version)** | The state of prices, geometry and ratings a route was computed on. |
 | **Suchgrenze / Routengrenze (search limit / route limit)** | The most stops a search plans / the most stops a route holds. |
 | **langer Job (long job)** | A search over more than 5 stops, run on the search lane's long slot. |
-| **Bearbeitungsbasis (edit base)** | The result of a readable route job, or the member's flight, that an edit step starts from. |
+| **Arbeitsstand (working state)** | A route being edited in the planner, with its working request, stops, cargo plan, marks and history, kept in the browser tab until it is saved, shared or flown. |
+| **Bearbeitungsschritt (edit step)** | One change of a working state, undone and redone as a whole. |
+| **Basis, Bearbeitungsbasis (base, edit base)** | The route job and route index, or the flight, that an edit step starts from. |
+| **Restplan (kept plan)** | The last full cargo plan applied to a new stop order, cut to what still works. |
+| **Ausverkauft-Markierung / Keine-Nachfrage-Markierung (sold-out mark / no-demand mark)** | A member's route-local note that a terminal sells or takes less of a commodity than planned, with the quantity still possible. |
+| **Alternativwaren (alternative commodities)** | Commodities that fill the hold and cash a sold-out mark freed at a stop and sell at later planned stops. |
+| **eingefrorener Teil (frozen part)** | The done stops and ticked loading jobs of a flight, which no edit changes. |
+| **Stopp-für-Stopp-Bau (building a route)** | Planning a route from a start terminal by appending one stop after another, each chosen from the planner's suggestions or named by the member. |
+| **Weiterflug-Schätzung (onward estimate)** | The best single hop from a candidate stop, added to its value so that a stop is also judged by what it offers for the next leg. |
+| **bisherige Fracht halten (holding earlier cargo)** | Appending a stop while every loading job up to the second-to-last stop stays as it is. |
+| **Stoppindex (stop index)** | The phone bar of stop-number chips that jumps to a stop of a long route. |
+| **gespeicherte Route (saved route)** | A route a member keeps: its route request and a route snapshot, with a name and an optional note. |
+| **Momentaufnahme (route snapshot)** | The stops, cargo plan, prices, duration and data version of a route as last computed. |
+| **Abweichung (deviation)** | A difference the tool marks between a route recomputed on current data and its stored snapshot or plan. |
+| **geteilte Route (shared route)** | A frozen copy of a route, without member data, that any signed-in member opens with its share code. |
+| **Freigabecode (share code)** | The ten-character code that opens a shared route. |
+| **Einheitsroute (unit route)** | A route an org unit keeps in its unit route list, contributed by one of its members. |
+| **Einsatzroute (mission route)** | A route attached to a mission whose stored plan is the briefing for its route fleet. |
+| **Routenflotte (route fleet)** | The mission units chosen to carry cargo on a mission route. |
+| **Routenkette (route chain)** | The mission routes one mission unit flies, in the mission's route order. |
+| **Leerflug (transfer leg)** | The empty flight from the last stop of one route to the first stop of the next in a route chain. |
+| **Meldung (rating report)** | One member's observation of danger, bugs or availability on one visit. |
+| **Ort (place)** | The starmap object of a terminal's space station, city, outpost or POI; danger rates it. |
+| **Gefahr (danger)** | How dangerous members find a place. |
+| **Bugs (bugs)** | How often members meet technical problems at a commodity terminal; not the same as a warning commodity UEX flags as buggy. |
+| **Verfügbarkeit (availability)** | Whether the stock or demand UEX shows for a commodity at a terminal on one side was really there. |
+| **Zuverlässigkeit (reliability)** | Aggregated availability in percent. |
+| **Bewertungsergebnis (rating aggregate)** | The decayed, member-weighted value of one scale for one object, with its member count. |
+| **Flug (flight)** | A server-held copy of a route that a member or a mission route's fleet follows stop by stop, with its progress. |
+| **Einsatzflug (mission flight)** | The one flight of a mission route that its whole route fleet flies together, with one convoy position. |
+| **Ist-Menge / Ist-Preis (actual quantity / actual price)** | What a ship really loaded or sold at a loading job, and at which price per SCU. |
+| **Ladung an Bord (cargo aboard)** | The commodities a flight's ships carry after their ticked loading jobs, already paid and still to be sold. |
+| **Flugverlauf (flight history)** | A member's list of ended personal flights, shown as „Meine Flüge“. |
