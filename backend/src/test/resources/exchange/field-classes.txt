@@ -464,6 +464,33 @@ catalog-row.schema.json#/$defs/public/properties/bt IDENTIFIER BASETOOL
 catalog-row.schema.json#/$defs/public/properties/guid IDENTIFIER UNENCRYPTED
 catalog-row.schema.json#/$defs/public/properties/retired/properties/at FACT_VALUE BASETOOL
 catalog-row.schema.json#/$defs/public/properties/retired/properties/reason FACT_VALUE BASETOOL
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/career DISPLAY_NAME PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/cargoScu FACT_VALUE PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/className IDENTIFIER PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/crewSize FACT_VALUE PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/hullHealth FACT_VALUE PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/manufacturerBt IDENTIFIER PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/manufacturerGuid IDENTIFIER PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/mass FACT_VALUE PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/name DISPLAY_NAME PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/role DISPLAY_NAME PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/size FACT_VALUE PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/variantOfBt IDENTIFIER PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/variantOfGuid IDENTIFIER PER_VALUE
+catalog-ships.schema.json#/$defs/member/allOf/1/properties/vehicleKind FACT_VALUE PER_VALUE
+catalog-ships.schema.json#/$defs/paint/properties/itemBt IDENTIFIER PER_VALUE
+catalog-ships.schema.json#/$defs/paint/properties/itemGuid IDENTIFIER PER_VALUE
+catalog-ships.schema.json#/$defs/public/allOf/1/properties/cargoScu FACT_VALUE UNENCRYPTED
+catalog-ships.schema.json#/$defs/public/allOf/1/properties/className IDENTIFIER UNENCRYPTED
+catalog-ships.schema.json#/$defs/public/allOf/1/properties/crewSize FACT_VALUE UNENCRYPTED
+catalog-ships.schema.json#/$defs/public/allOf/1/properties/hullHealth FACT_VALUE UNENCRYPTED
+catalog-ships.schema.json#/$defs/public/allOf/1/properties/manufacturerBt IDENTIFIER UNENCRYPTED
+catalog-ships.schema.json#/$defs/public/allOf/1/properties/manufacturerGuid IDENTIFIER UNENCRYPTED
+catalog-ships.schema.json#/$defs/public/allOf/1/properties/mass FACT_VALUE UNENCRYPTED
+catalog-ships.schema.json#/$defs/public/allOf/1/properties/size FACT_VALUE UNENCRYPTED
+catalog-ships.schema.json#/$defs/public/allOf/1/properties/variantOfBt IDENTIFIER UNENCRYPTED
+catalog-ships.schema.json#/$defs/public/allOf/1/properties/variantOfGuid IDENTIFIER UNENCRYPTED
+catalog-ships.schema.json#/$defs/public/allOf/1/properties/vehicleKind FACT_VALUE UNENCRYPTED
 change-result.schema.json#/$defs/warnings/items/properties/code IDENTIFIER
 change-result.schema.json#/$defs/warnings/items/properties/pointer IDENTIFIER
 change-result.schema.json#/properties/applied FACT_VALUE

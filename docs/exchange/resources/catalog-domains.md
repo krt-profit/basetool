@@ -15,6 +15,8 @@ cursor.
 | `contracts` | `exchange.catalog.contracts.read` | one per contract and sub contract |
 | `contract-scenarios` | `exchange.catalog.contracts.read` | one per contract scenario |
 | `factions` | `exchange.catalog.factions.read` | one per faction reputation |
+| `ships` | `exchange.catalog.ships.read` | one per ship or vehicle type |
+| `loadouts` | `exchange.catalog.loadouts.read` | one per type with a default loadout |
 
 A route needs its domain's scope — `blueprint-pools` is read with the blueprints' scope,
 `contract-scenarios` with the contracts' scope; without it the answer is `403 SCOPE_MISSING`.
@@ -288,6 +290,37 @@ friendlyFire}`, an override `{reaction, allowFriendlyFire}`. Every `name` is mem
 descriptions are not delivered. The public variant carries the values the game files hold
 unencrypted; a list whose membership is not attested is empty there.
 
+### `ships`
+
+| Field | Meaning |
+| --- | --- |
+| `className` | the type's class name in the game files |
+| `name` | the English display name |
+| `role`, `career` | the English role and career, e.g. `Light Freight` and `Transporter` |
+| `manufacturerBt`, `manufacturerGuid` | the manufacturer, a row of `manufacturers` |
+| `vehicleKind` | `SPACESHIP`, `GROUND_VEHICLE`, `EXOSUIT` or `UNKNOWN` |
+| `variantOfBt`, `variantOfGuid` | the base of the type's variant group, or `null` |
+| `size`, `crewSize` | the size class and the crew the type seats |
+| `mass`, `hullHealth` | the mass in kilograms and the hull's health |
+| `cargoScu`, `cargoContainerScu` | the cargo capacity in SCU and its grids' container sizes |
+| `itemPortTags`, `requiredItemTags` | the tags the type offers its ports and the tags it requires |
+| `paints` | `[{itemBt, itemGuid}]`, the paints that fit the type, each a row of `items` |
+
+`variantOfBt` is `null` when the Basetool holds no type of the base's GUID. A list is `null` when
+it is not known. `name`, `role` and `career` are member-only; the description, insurance and
+fuel are not delivered.
+
+### `loadouts`
+
+| Field | Meaning |
+| --- | --- |
+| `ports` | `[{path, minSize, maxSize, types, flags, itemBt, itemGuid}]`, the default loadout |
+
+A row's `bt` and `guid` are those of the type's row in `ships`; a type without a default loadout
+has no row. A port has the shape of an item's `defaultLoadout`: `path` joins the port names from
+the type's root with `/`, the ports are ordered by `path`, `itemBt` is a row of `items`. Port
+display names are not delivered, and the public variant carries no `flags`.
+
 ### Correction markers
 
 Curators and scmdb correct values the game files get wrong. Each entry of a row's `corrections`
@@ -306,8 +339,9 @@ marks one value the row delivers that a correction replaced:
 | `confirmedBuild` | `{version, changeNumber}`, the latest build the correction applied to |
 
 `reason`, `evidence`, `source` and `confirmedBuild` are member-only. A correction of one entry of
-a list (`tags`, `requiredTags`, or a port's `portTags`, `requiredTags` and `flags`) points at the
-list and names the entry in `index`. A port's `name`, `container`, `ordinal`, sizes and tag lists
+a list (`tags`, `requiredTags`, a ship's `itemPortTags`, `requiredItemTags` and
+`cargoContainerScu`, or a port's `portTags`, `requiredTags` and `flags`) points at the list and
+names the entry in `index`. A port's `name`, `container`, `ordinal`, sizes and tag lists
 are marked, e.g. `/ports/2/maxSize`, its `flags` only for members, its `types` not at all.
 
 `raw` is always the raw value of the game-file export, not the row's form of it: for `grade` it is
@@ -317,7 +351,8 @@ A pointer into `stats`, `defaultMounts`, `ports`, `slots`, `resourceGroups` or `
 is only valid for the row it arrives with, since the list order can change between versions. A
 corrected value of a blueprint's recipe marks `/recipe` as a whole. A commodity row also marks
 the corrections of its resource groups and its resource type, after its own; a faction row those
-of its scopes, then of its standings, after its own.
+of its scopes, then of its standings, after its own. A ship's corrected `variantOf` marks
+`/variantOfGuid`.
 Only corrections of delivered values are marked: none for names, descriptions or loadouts, and
 none while a row is retired as `P4K_DELETED`.
 

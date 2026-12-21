@@ -87,6 +87,21 @@ class CatalogueCorrectionReaderServiceTest {
   }
 
   @Test
+  void theShipKindReadsTheCorrectionsOfTheP4kShipRecords() {
+    P4kCorrection correction = correction(RECORD, "mass", null, P4kCorrectionSource.CURATOR);
+    correction.setCorrectedValue("46000.0");
+    correction.setRawValue("45600.0");
+    correction.setLastSeenRawValue("45600.0");
+    givenLive(P4kKind.SHIP, correction);
+    givenRun();
+
+    Map<UUID, List<CatalogueCorrection>> applied = read(CatalogueCorrectionReader.Kind.SHIP);
+
+    assertThat(applied).containsOnlyKeys(RECORD);
+    assertThat(applied.get(RECORD).getFirst().exportPath()).isEqualTo("mass");
+  }
+
+  @Test
   void aRawValueOtherThanTheOneTheCuratorCorrectedIsRawChanged() {
     P4kCorrection correction = correction(RECORD, "type", null, P4kCorrectionSource.CURATOR);
     correction.setCorrectedValue("\"PowerPlant\"");

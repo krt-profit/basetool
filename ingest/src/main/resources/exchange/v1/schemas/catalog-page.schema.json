@@ -332,6 +332,78 @@
           }
         }
       ]
+    },
+    "shipsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-ships.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "shipsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-ships.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "loadoutsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-loadouts.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "loadoutsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-loadouts.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

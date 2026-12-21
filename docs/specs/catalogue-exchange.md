@@ -14,7 +14,7 @@ The developer reference is
 [`docs/exchange/resources/catalog-domains.md`](../exchange/resources/catalog-domains.md).
 
 The decisions come from epic #2900, the wayfinder map #3072 and its tickets (#3073, #3074, #3078,
-#3080, #3081, #3084–#3089, #3106).
+#3080, #3081, #3084–#3089, #3101, #3106).
 
 ## Requirements
 
@@ -36,6 +36,8 @@ consent line, `xchConsentCatalogRead` (REQ-XCH-005). The domains served:
 | `contracts` | `exchange.catalog.contracts.read` | one per contract record |
 | `contract-scenarios` | `exchange.catalog.contracts.read` | one per contract scenario |
 | `factions` | `exchange.catalog.factions.read` | one per faction reputation |
+| `ships` | `exchange.catalog.ships.read` | one per ship or vehicle type |
+| `loadouts` | `exchange.catalog.loadouts.read` | one per ship or vehicle type with a stored default loadout |
 
 No client is granted a catalogue scope before the limits of #3099 are in force.
 
@@ -51,8 +53,10 @@ built for the public route of #3109 and not served yet.
   `visibleInBasetool` and no `sources`.
 - **`member`** adds the values of origin `ENCRYPTED`, the SC Wiki values and the display names (the
   English `name`, never `name_de`). In the domains `contracts`, `contract-scenarios` and
-  `factions` the display names are game texts, delivered to members by exception ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)):
-  only the English names REQ-CATX-021 and REQ-CATX-023 list, never a description.
+  `factions` the display names, and in `ships` the role and career, are game texts,
+  delivered to members by exception ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)):
+  only the English names REQ-CATX-021 and REQ-CATX-023 list and the English role and career
+  of REQ-CATX-024, never a description.
 - **Never**, in either variant: UEX-only columns, bookkeeping (sync stamps, run ids, `version`,
   timestamps of the row itself), raw admin columns, evidence JSONs (a correction's evidence link is
   REQ-CATX-015's), game texts other than display names, media, the author of a correction.
@@ -123,8 +127,9 @@ When two rows of a domain are merged, the retired id stays as an alias of the su
 kind's redirect table (`game_item_redirect`, `manufacturer_redirect`, `ship_type_redirect`,
 `material_redirect`); a later merge of the survivor repoints its aliases. The entry point lists the
 domain's redirects as `{fromBt, toBt}`, each naming the final survivor, so a client's stored
-references keep working. The `commodities` domain lists the `material_redirect` aliases;
-blueprints are never merged, so the `blueprints` entry point lists none.
+references keep working. The `commodities` domain lists the `material_redirect` aliases, the
+`ships` and `loadouts` domains the `ship_type_redirect` aliases; blueprints are never merged,
+so the `blueprints` entry point lists none.
 
 ### REQ-CATX-009 — every entry point carries its attribution
 
@@ -145,10 +150,11 @@ blueprints are never merged, so the `blueprints` entry point lists none.
 - The classes `DISPLAY_NAME` and `CURATOR_TEXT` are member-only; a correction's reasons and evidence
   are `CURATOR_TEXT`.
 - The English display names that are game texts (contract titles, contractors, mission types,
-  place names, the names of faction reputations, scopes, standings, perks and game factions)
-  reach the builder only through `catalogue.api.CatalogueDisplayNameReader`. Its implementation is
-  the one class the getter rule of REQ-XCH-050 exempts, and only for the fields `name`, `title`,
-  `contractor` and `missionType` ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)).
+  place names, the names of faction reputations, scopes, standings, perks and game factions, a
+  ship type's role and career) reach the builder only through
+  `catalogue.api.CatalogueDisplayNameReader`. Its implementation is the one class the getter
+  rule of REQ-XCH-050 exempts, and only for the fields `name`, `title`, `contractor`,
+  `missionType`, `role` and `career` ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)).
 - A contract test proves each `$defs/public` row schema a strict subset of its `$defs/member` row
   schema, without a member-only class and without origin `ENCRYPTED`.
 - Enums are `UPPER_SNAKE_CASE` and know `UNKNOWN`; timestamps are RFC 3339 UTC; GUIDs are lower
@@ -168,8 +174,8 @@ A manufacturer row carries, besides REQ-CATX-003:
 
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counts the builds per domain
   (`manufacturers`, `items`, `blueprints`, `commodities`, `blueprint-pools`, `contracts`,
-  `contract-scenarios`, `factions`) by outcome (`new_version`, `unchanged`, `failed`),
-  registered at zero for every domain and outcome.
+  `contract-scenarios`, `factions`, `ships`, `loadouts`) by outcome (`new_version`, `unchanged`,
+  `failed`), registered at zero for every domain and outcome.
 - `basetool_exchange_catalog_snapshot_version{domain,variant}` holds the current version.
 - `basetool_exchange_catalog_page_bytes_max{domain}` holds the largest page of the current member
   version.
@@ -413,3 +419,48 @@ entry at its list (`/allies`) with `index`; corrections of a scope mark
 `/scopes/<n>/<field>`, of a standing `/scopes/<n>/standings/<m>/<field>`, of a game faction
 `/gameFactions/<n>/<field>` — the faction's first, then each scope's, each standing's and each
 game faction's. A perk list's corrections are not marked.
+
+### REQ-CATX-024 — the ships domain
+
+The domain `ships` lists the ship and vehicle types (`ship_type`), read under
+`exchange.catalog.ships.read`. A row carries, besides REQ-CATX-003 (the SC Wiki counts as a source
+once it synced the type; a UEX-only type is `UNKNOWN`):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `className` | the P4K class name | public when attested `UNENCRYPTED`, else member |
+| `name` | the English display name | member |
+| `role`, `career` | the English role and career, e.g. `Light Freight` and `Transporter`, game texts read through the display-name seam ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)) | member |
+| `manufacturerBt`, `manufacturerGuid` | the manufacturer | public when `manufacturer_id` is attested `UNENCRYPTED`, else member |
+| `vehicleKind` | `SPACESHIP`, `GROUND_VEHICLE` or `EXOSUIT`, `UNKNOWN` for a kind the catalogue holds that the schema does not name | public when attested `UNENCRYPTED`, else member |
+| `variantOfBt`, `variantOfGuid` | the base of the type's variant group (REQ-P4K-032), `variantOfBt` `null` when the Basetool holds no type of that GUID; both `null` for a type that is no variant | public when the variant row is attested `UNENCRYPTED`, else member |
+| `size`, `crewSize`, `mass`, `hullHealth`, `cargoScu` | the type's values (`size_class`, `crew_max`, `mass`, `health`, `scu`) | each public when attested `UNENCRYPTED`, else member |
+| `cargoContainerScu[]`, `itemPortTags[]`, `requiredItemTags[]` | the container sizes of the cargo grids and the type's tags, `null` when unknown | each list public when attested `UNENCRYPTED`, else `null` |
+| `paints[]` | `{itemBt, itemGuid}`, the paint items that fit the type (REQ-P4K-041), ordered by `itemGuid`, an item without GUID last | each paint public when its link is attested `UNENCRYPTED` |
+
+The description, the German texts, insurance, fuel and every UEX-only column are not
+delivered. A type
+an administrator hid has `visibleInBasetool` `false` and is left out of the public variant, as is a
+type the P4K review hid, a type retired other than by the P4K deletion, and a type with no public
+value and no public paint.
+
+Corrections of the P4K ship record mark `/className`, `/manufacturerGuid`, `/vehicleKind`,
+`/variantOfGuid` (for `variantOf`), `/size`, `/crewSize`, `/mass`, `/hullHealth` and `/cargoScu`,
+and a list entry at its list (`/itemPortTags`, `/requiredItemTags`, `/cargoContainerScu`) with
+`index`. Corrections of the localised `name`, `role` and `career` are game-text corrections
+the correction reader never exposes, so they stay unmarked (REQ-CATX-015).
+
+### REQ-CATX-025 — the loadouts domain
+
+The domain `loadouts` lists the stored default loadout of each ship and vehicle type
+(REQ-P4K-040), read under `exchange.catalog.loadouts.read`. Its rows share `bt`, `guid`, `retired`,
+`visibleInBasetool` and `sources` with the type's row in `ships`, and its redirects are the
+`ship_type_redirect` aliases. A type without a stored loadout has no row. A row carries:
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `ports[]` | `{path, minSize, maxSize, types, flags, itemBt, itemGuid}`, the shape of REQ-CATX-013's `defaultLoadout[]`: `path` the port names from the type's root joined with `/`, ordered by `path`; no display names | each port public when attested `UNENCRYPTED`, without `flags` |
+
+The public variant leaves out a loadout whose type an administrator or the review hid, whose type
+is retired other than by the P4K deletion, or that has no public port. A loadout carries no
+correction markers, since no P4K correction addresses a loadout port.

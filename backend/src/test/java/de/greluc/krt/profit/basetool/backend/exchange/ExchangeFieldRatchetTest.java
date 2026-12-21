@@ -107,6 +107,11 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogPoolLinkDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogResourceGroupDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogResourceTypeDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipLoadoutPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipPaintDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChoiceRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChosenDto;
@@ -431,6 +436,14 @@ class ExchangeFieldRatchetTest {
           Map.entry(
               ExchangeCatalogGameFactionFriendlyFireDto.class,
               "catalog-factions.schema.json#/$defs/friendlyFire"),
+          Map.entry(ExchangeCatalogShipDto.class, "catalog-ships.schema.json#/$defs/member"),
+          Map.entry(ExchangeCatalogShipPublicDto.class, "catalog-ships.schema.json#/$defs/public"),
+          Map.entry(ExchangeCatalogShipPaintDto.class, "catalog-ships.schema.json#/$defs/paint"),
+          Map.entry(
+              ExchangeCatalogShipLoadoutDto.class, "catalog-loadouts.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogShipLoadoutPublicDto.class,
+              "catalog-loadouts.schema.json#/$defs/public"),
           Map.entry(
               ExchangeCatalogCorrectionDto.class, "catalog-correction.schema.json#/$defs/member"),
           Map.entry(
@@ -499,7 +512,9 @@ class ExchangeFieldRatchetTest {
             "catalog-commodities.schema.json",
             "catalog-contracts.schema.json",
             "catalog-contract-scenarios.schema.json",
-            "catalog-factions.schema.json");
+            "catalog-factions.schema.json",
+            "catalog-ships.schema.json",
+            "catalog-loadouts.schema.json");
     for (String file : variants) {
       Set<String> member = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/member");
       Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/public");
@@ -523,7 +538,9 @@ class ExchangeFieldRatchetTest {
             "catalog-commodities.schema.json",
             "catalog-contracts.schema.json",
             "catalog-contract-scenarios.schema.json",
-            "catalog-factions.schema.json")) {
+            "catalog-factions.schema.json",
+            "catalog-ships.schema.json",
+            "catalog-loadouts.schema.json")) {
       Set<String> member = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/member");
       Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/public");
       assertThat(pub)

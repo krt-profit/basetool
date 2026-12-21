@@ -50,7 +50,13 @@ public enum ExchangeCatalogDomain {
   CONTRACT_SCENARIOS("contract-scenarios"),
 
   /** The faction reputations with their scopes and standings (REQ-CATX-023). */
-  FACTIONS("factions");
+  FACTIONS("factions"),
+
+  /** The ship and vehicle types with their variant groups and paints (REQ-CATX-024). */
+  SHIPS("ships"),
+
+  /** The default loadouts of the ship and vehicle types (REQ-CATX-025). */
+  LOADOUTS("loadouts");
 
   /** The domain's name in paths, metric tags and the snapshot documents. */
   @NotNull private final String slug;

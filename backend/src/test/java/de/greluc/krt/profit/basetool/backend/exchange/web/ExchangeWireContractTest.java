@@ -67,6 +67,10 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipLoadoutPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChosenDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeInstallationDto;
@@ -280,6 +284,10 @@ class ExchangeWireContractTest {
               "catalog-contract-scenarios--public", ExchangeCatalogContractScenarioPublicDto.class),
           Map.entry("catalog-factions--member", ExchangeCatalogFactionDto.class),
           Map.entry("catalog-factions--public", ExchangeCatalogFactionPublicDto.class),
+          Map.entry("catalog-ships--member", ExchangeCatalogShipDto.class),
+          Map.entry("catalog-ships--public", ExchangeCatalogShipPublicDto.class),
+          Map.entry("catalog-loadouts--member", ExchangeCatalogShipLoadoutDto.class),
+          Map.entry("catalog-loadouts--public", ExchangeCatalogShipLoadoutPublicDto.class),
           Map.entry("catalog-correction--member", ExchangeCatalogCorrectionDto.class),
           Map.entry("catalog-correction--public", ExchangeCatalogCorrectionPublicDto.class));
 
@@ -345,7 +353,8 @@ class ExchangeWireContractTest {
     jdbc.update(
         "DELETE FROM exchange_catalog_version"
             + " WHERE domain IN ('MANUFACTURERS', 'ITEMS', 'BLUEPRINTS', 'COMMODITIES',"
-            + " 'BLUEPRINT_POOLS', 'CONTRACTS', 'CONTRACT_SCENARIOS', 'FACTIONS')");
+            + " 'BLUEPRINT_POOLS', 'CONTRACTS', 'CONTRACT_SCENARIOS', 'FACTIONS', 'SHIPS',"
+            + " 'LOADOUTS')");
     jdbc.update("DELETE FROM personal_blueprint WHERE owner_user_id = ?", member);
     jdbc.update("DELETE FROM material_exchange_offer WHERE owner_id = ?", member);
     jdbc.update("DELETE FROM inventory_item WHERE user_id = ?", member);

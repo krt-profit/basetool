@@ -135,7 +135,13 @@ public enum ExchangeCapability {
   CATALOG_CONTRACTS_READ("exchange.catalog.contracts.read"),
 
   /** Reading the catalogue domain {@code factions} (REQ-CATX-001, REQ-CATX-023). */
-  CATALOG_FACTIONS_READ("exchange.catalog.factions.read");
+  CATALOG_FACTIONS_READ("exchange.catalog.factions.read"),
+
+  /** Reading the catalogue domain {@code ships} (REQ-CATX-001, REQ-CATX-024). */
+  CATALOG_SHIPS_READ("exchange.catalog.ships.read"),
+
+  /** Reading the catalogue domain {@code loadouts} (REQ-CATX-001, REQ-CATX-025). */
+  CATALOG_LOADOUTS_READ("exchange.catalog.loadouts.read");
 
   /** The OAuth scope that carries this capability. */
   @Getter(onMethod_ = @__(@JsonValue))

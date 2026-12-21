@@ -100,7 +100,9 @@ public class AdminExchangeClientsPageController {
           "exchange.catalog.blueprints.read",
           "exchange.catalog.commodities.read",
           "exchange.catalog.contracts.read",
-          "exchange.catalog.factions.read");
+          "exchange.catalog.factions.read",
+          "exchange.catalog.ships.read",
+          "exchange.catalog.loadouts.read");
 
   /** Talks to the backend. */
   private final ExchangeBackendClient exchangeClient;

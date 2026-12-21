@@ -27,7 +27,6 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemMountFac
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemPortFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemStatValue;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueLoadoutPortFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemStatSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
@@ -37,8 +36,6 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPortDefinitionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemStatDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogRetiredDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogRow;
 import java.util.ArrayList;
@@ -152,7 +149,7 @@ public class ExchangeCatalogItemRows implements ExchangeCatalogRowSource {
         item.kind(),
         item.unobtainableSince(),
         item.stats().stream().map(ExchangeCatalogItemRows::stat).toList(),
-        item.defaultLoadout().stream().map(ExchangeCatalogItemRows::memberPort).toList(),
+        ExchangeCatalogLoadoutPorts.member(item.defaultLoadout()),
         item.defaultMounts().stream().map(ExchangeCatalogItemRows::mount).toList(),
         item.ports().stream().map(ExchangeCatalogItemRows::memberDeclaredPort).toList(),
         item.tags(),
@@ -209,10 +206,7 @@ public class ExchangeCatalogItemRows implements ExchangeCatalogRowSource {
             publicValue(item.itemClass()),
             publicValue(item.mass()),
             stats.stream().map(ExchangeCatalogItemRows::stat).toList(),
-            item.defaultLoadout().stream()
-                .filter(port -> port.origin() == P4kValueOrigin.UNENCRYPTED)
-                .map(ExchangeCatalogItemRows::publicPort)
-                .toList(),
+            ExchangeCatalogLoadoutPorts.publicOf(item.defaultLoadout()),
             mounts.stream().map(ExchangeCatalogItemRows::mount).toList(),
             declaredPorts.stream().map(ExchangeCatalogItemRows::publicDeclaredPort).toList(),
             tagsPublic ? item.tags() : List.of(),
@@ -283,37 +277,6 @@ public class ExchangeCatalogItemRows implements ExchangeCatalogRowSource {
   @NotNull
   private static ExchangeCatalogItemStatDto stat(@NotNull CatalogueItemStatValue stat) {
     return new ExchangeCatalogItemStatDto(stat.property(), stat.value());
-  }
-
-  /**
-   * Maps a loadout port to its member form.
-   *
-   * @param port the port
-   * @return its wire form with the flags
-   */
-  @NotNull
-  private static ExchangeCatalogLoadoutPortDto memberPort(@NotNull CatalogueLoadoutPortFacts port) {
-    return new ExchangeCatalogLoadoutPortDto(
-        port.path(),
-        port.minSize(),
-        port.maxSize(),
-        port.types(),
-        port.flags(),
-        port.itemId(),
-        port.itemGuid());
-  }
-
-  /**
-   * Maps a loadout port to its public form.
-   *
-   * @param port the port
-   * @return its wire form without the flags
-   */
-  @NotNull
-  private static ExchangeCatalogLoadoutPortPublicDto publicPort(
-      @NotNull CatalogueLoadoutPortFacts port) {
-    return new ExchangeCatalogLoadoutPortPublicDto(
-        port.path(), port.minSize(), port.maxSize(), port.types(), port.itemId(), port.itemGuid());
   }
 
   /**

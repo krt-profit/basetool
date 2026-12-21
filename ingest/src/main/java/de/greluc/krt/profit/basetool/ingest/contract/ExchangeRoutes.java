@@ -93,6 +93,12 @@ public final class ExchangeRoutes {
   /** The factions catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-023). */
   public static final String CATALOG_FACTIONS = "/catalog/factions";
 
+  /** The ships catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-024). */
+  public static final String CATALOG_SHIPS = "/catalog/ships";
+
+  /** The loadouts catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-025). */
+  public static final String CATALOG_LOADOUTS = "/catalog/loadouts";
+
   /** One snapshot page below a catalogue domain's entry point (REQ-CATX-005). */
   public static final String CATALOG_PAGE = "/v/{version}/{page}";
 
@@ -172,6 +178,16 @@ public final class ExchangeRoutes {
               HttpMethod.GET,
               GATEWAY + CATALOG_FACTIONS + CATALOG_PAGE,
               "exchange.catalog.factions.read"),
+          route(HttpMethod.GET, GATEWAY + CATALOG_SHIPS, "exchange.catalog.ships.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_SHIPS + CATALOG_PAGE,
+              "exchange.catalog.ships.read"),
+          route(HttpMethod.GET, GATEWAY + CATALOG_LOADOUTS, "exchange.catalog.loadouts.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_LOADOUTS + CATALOG_PAGE,
+              "exchange.catalog.loadouts.read"),
           route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),
           write(

@@ -405,6 +405,16 @@
             "memberToken": [
               "exchange.catalog.factions.read"
             ]
+          },
+          {
+            "memberToken": [
+              "exchange.catalog.ships.read"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.catalog.loadouts.read"
+            ]
           }
         ],
         "responses": {
@@ -608,6 +618,16 @@
           {
             "memberToken": [
               "exchange.catalog.factions.read"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.catalog.ships.read"
+            ]
+          },
+          {
+            "memberToken": [
+              "exchange.catalog.loadouts.read"
             ]
           }
         ],
@@ -2699,6 +2719,546 @@
               "application/json": {
                 "schema": {
                   "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/factionsPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token or its DPoP proof was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SCOPE_MISSING`: the token or the client lacks the domain's scope.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`CATALOG_NOT_READY`: the domain has no snapshot yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the next snapshot build, 900.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a snapshot version, rows ordered by `bt`. A version stays readable until seven days after a newer one replaced it, so a client reads every page of the version the entry point named.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
+      }
+    },
+    "/exchange/v1/catalog/ships": {
+      "get": {
+        "operationId": "catalog_ships_entry",
+        "summary": "The current snapshot version of the ships catalogue.",
+        "tags": [
+          "catalog"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.catalog.ships.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The client holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, max-age=300"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token or its DPoP proof was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SCOPE_MISSING`: the token or the client lacks the domain's scope.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the gateway serves no such domain.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`CATALOG_NOT_READY`: the domain has no snapshot yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the next snapshot build, 900.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the ships domain in its member variant: the current version with the relative URLs of its pages, the freshness of the catalogue (game build, patch, import run, completeness per kind, last correction change), the attribution of every source whose values the pages carry and the redirects of merged rows. The version is the strong `ETag`; a client that sends it back in `If-None-Match` gets `304` while the version is current.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the client holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/exchange/v1/catalog/ships/v/{version}/{page}": {
+      "get": {
+        "operationId": "catalog_ships_page",
+        "summary": "One immutable page of a ships snapshot version.",
+        "tags": [
+          "catalog"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.catalog.ships.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`private, max-age=604800, immutable`: a page never changes within its version.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/shipsPage"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token or its DPoP proof was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SCOPE_MISSING`: the token or the client lacks the domain's scope.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`CATALOG_NOT_READY`: the domain has no snapshot yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the next snapshot build, 900.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a snapshot version, rows ordered by `bt`. A version stays readable until seven days after a newer one replaced it, so a client reads every page of the version the entry point named.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
+      }
+    },
+    "/exchange/v1/catalog/loadouts": {
+      "get": {
+        "operationId": "catalog_loadouts_entry",
+        "summary": "The current snapshot version of the loadouts catalogue.",
+        "tags": [
+          "catalog"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.catalog.loadouts.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The client holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`private, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, max-age=300"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The token or its DPoP proof was refused.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`SCOPE_MISSING`: the token or the client lacks the domain's scope.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the gateway serves no such domain.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`CATALOG_NOT_READY`: the domain has no snapshot yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the next snapshot build, 900.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the loadouts domain in its member variant: the current version with the relative URLs of its pages, the freshness of the catalogue (game build, patch, import run, completeness per kind, last correction change), the attribution of every source whose values the pages carry and the redirects of merged rows. The version is the strong `ETag`; a client that sends it back in `If-None-Match` gets `304` while the version is current.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/DPoP"
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the client holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/exchange/v1/catalog/loadouts/v/{version}/{page}": {
+      "get": {
+        "operationId": "catalog_loadouts_page",
+        "summary": "One immutable page of a loadouts snapshot version.",
+        "tags": [
+          "catalog"
+        ],
+        "security": [
+          {
+            "memberToken": [
+              "exchange.catalog.loadouts.read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`private, max-age=604800, immutable`: a page never changes within its version.",
+                "schema": {
+                  "type": "string",
+                  "const": "private, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/loadoutsPage"
                 }
               }
             }

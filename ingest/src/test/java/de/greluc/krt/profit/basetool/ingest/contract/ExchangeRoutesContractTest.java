@@ -90,7 +90,9 @@ class ExchangeRoutesContractTest {
             "blueprint-pools", "exchange.catalog.blueprints.read",
             "contracts", "exchange.catalog.contracts.read",
             "contract-scenarios", "exchange.catalog.contracts.read",
-            "factions", "exchange.catalog.factions.read");
+            "factions", "exchange.catalog.factions.read",
+            "ships", "exchange.catalog.ships.read",
+            "loadouts", "exchange.catalog.loadouts.read");
     scopes.forEach((domain, scope) -> {
       for (String path :
           List.of("/exchange/v1/catalog/" + domain, "/exchange/v1/catalog/" + domain + "/v/7/1")) {
@@ -99,7 +101,7 @@ class ExchangeRoutesContractTest {
         assertThat(route.write()).as(path).isFalse();
       }
     });
-    assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/ships")).isEmpty();
+    assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/vehicles")).isEmpty();
     assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/manufacturers/v/7")).isEmpty();
     assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/items/v/7")).isEmpty();
     assertThat(ExchangeRoutes.find("POST", "/exchange/v1/catalog/manufacturers")).isEmpty();

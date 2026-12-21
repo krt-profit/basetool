@@ -5,6 +5,15 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-12-21
 
+- **New: the catalogue domains `ships` and `loadouts`.**
+  `GET /exchange/v1/catalog/ships` and its pages deliver one row per ship and vehicle type with
+  its manufacturer, vehicle kind, variant group, size, crew, mass, hull health, cargo, tags and
+  the paints that fit it, for members with its English name, role and career, behind the scope
+  `exchange.catalog.ships.read`. `GET /exchange/v1/catalog/loadouts` and its pages deliver the
+  default loadout of each type, keyed by the type's ids, behind the scope
+  `exchange.catalog.loadouts.read` ([catalogue domains](resources/catalog-domains.md)).
+  Additive: new routes, the new schemas `catalog-ships` and `catalog-loadouts`, and the page
+  definitions `shipsPage`, `shipsPublicPage`, `loadoutsPage` and `loadoutsPublicPage`.
 - **New: the catalogue domains `contracts`, `contract-scenarios` and `factions`.**
   `GET /exchange/v1/catalog/contracts` and its pages deliver one row per contract and sub contract
   with its identity, factions, standing band, release flags, cooldowns, layered rules, places,

@@ -1398,9 +1398,12 @@ class ArchitectureTest {
           "the catalogue's display-name reader",
           javaClass -> javaClass.getName().equals(CATALOGUE_DISPLAY_NAME_READER_CLASS));
 
-  /** The game-text fields that hold an English display name; every other game text stays out. */
+  /**
+   * The game-text fields that hold an English display name or a ship's English role or career;
+   * every other game text stays out.
+   */
   static final Set<String> ENGLISH_DISPLAY_NAME_FIELDS =
-      Set.of("name", "title", "contractor", "missionType");
+      Set.of("name", "title", "contractor", "missionType", "role", "career");
 
   @Test
   void catalogueExchangeReadersNeverReadAGameTextOrGameMedia() {

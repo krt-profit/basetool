@@ -1,0 +1,47 @@
+{
+  "domain": "ships",
+  "variant": "PUBLIC",
+  "version": 7,
+  "page": 1,
+  "pageCount": 1,
+  "rows": [
+    {
+      "bt": "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d",
+      "guid": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
+      "retired": null,
+      "className": "AEGS_Avenger_Titan",
+      "manufacturerBt": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      "manufacturerGuid": "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2918",
+      "vehicleKind": null,
+      "variantOfBt": null,
+      "variantOfGuid": null,
+      "size": 2,
+      "crewSize": 1,
+      "mass": null,
+      "hullHealth": null,
+      "cargoScu": 8.0,
+      "cargoContainerScu": [
+        1.0,
+        2.0
+      ],
+      "itemPortTags": null,
+      "requiredItemTags": null,
+      "paints": [
+        {
+          "itemBt": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+          "itemGuid": "a3b4c5d6-e7f8-4a9b-8c0d-1e2f3a4b5c6d"
+        }
+      ],
+      "corrections": [
+        {
+          "pointer": "/size",
+          "exportPath": "size",
+          "index": null,
+          "raw": 1,
+          "since": "2026-12-12T10:30:00Z",
+          "state": "ACTIVE"
+        }
+      ]
+    }
+  ]
+}

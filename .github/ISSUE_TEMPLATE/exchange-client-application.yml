@@ -113,6 +113,8 @@ body:
         - label: exchange.catalog.commodities.read
         - label: exchange.catalog.contracts.read
         - label: exchange.catalog.factions.read
+        - label: exchange.catalog.ships.read
+        - label: exchange.catalog.loadouts.read
 
   - type: textarea
     id: purpose

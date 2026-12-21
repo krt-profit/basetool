@@ -195,11 +195,13 @@ public class ShipType extends AbstractEntity<UUID> implements P4kKeyedRow {
   /** English role label from the P4K catalogue, e.g. {@code Light Freight} (REQ-P4K-031). */
   @Column(name = "role")
   @Nullable
+  @GameText
   private String role;
 
   /** English career label from the P4K catalogue, e.g. {@code Transporter} (REQ-P4K-031). */
   @Column(name = "career")
   @Nullable
+  @GameText
   private String career;
 
   /** The item size of the ship's attach definition from the P4K catalogue (REQ-P4K-031). */

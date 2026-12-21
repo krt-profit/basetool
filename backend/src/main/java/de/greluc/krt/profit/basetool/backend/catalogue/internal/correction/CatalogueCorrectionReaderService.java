@@ -123,6 +123,7 @@ class CatalogueCorrectionReaderService implements CatalogueCorrectionReader {
       case REPUTATION_SCOPE -> P4kKind.REPUTATION_SCOPE;
       case REPUTATION_STANDING -> P4kKind.REPUTATION_STANDING;
       case GAME_FACTION -> P4kKind.GAME_FACTION;
+      case SHIP -> P4kKind.SHIP;
     };
   }
 

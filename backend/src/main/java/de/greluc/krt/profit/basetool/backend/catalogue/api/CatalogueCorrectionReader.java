@@ -68,7 +68,10 @@ public interface CatalogueCorrectionReader {
     REPUTATION_STANDING,
 
     /** The P4K game faction records. */
-    GAME_FACTION
+    GAME_FACTION,
+
+    /** The P4K ship and vehicle records. */
+    SHIP
   }
 
   /**

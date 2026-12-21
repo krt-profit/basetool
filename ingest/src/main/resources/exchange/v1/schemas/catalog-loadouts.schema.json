@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-loadouts.schema.json",
+  "title": "Catalogue loadout row",
+  "description": "The default loadout of one ship or vehicle type of the catalogue domain loadouts, in the member and in the public variant; bt and guid are those of the type's row in the ships domain, and each port's path joins the port names from the type's root with a slash.",
+  "$defs": {
+    "member": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/member"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ports": {
+              "type": "array",
+              "maxItems": 8192,
+              "items": {
+                "$ref": "catalog-items.schema.json#/$defs/port"
+              }
+            }
+          },
+          "required": [
+            "ports"
+          ]
+        }
+      ]
+    },
+    "public": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/public"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ports": {
+              "type": "array",
+              "maxItems": 8192,
+              "items": {
+                "$ref": "catalog-items.schema.json#/$defs/portPublic"
+              }
+            }
+          },
+          "required": [
+            "ports"
+          ]
+        }
+      ]
+    }
+  }
+}
