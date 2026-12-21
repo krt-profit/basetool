@@ -443,7 +443,7 @@ public class JobOrderQueryService {
   private List<JobOrderGameItemNeedDto> gameItemNeedsOf(
       @NotNull JobOrder order, @NotNull Map<UUID, Map<UUID, Double>> itemStockByOrder) {
     if (order.getItems() == null || order.getItems().isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     Map<UUID, int[]> lineTotals = new LinkedHashMap<>();
     for (JobOrderItem line : order.getItems()) {

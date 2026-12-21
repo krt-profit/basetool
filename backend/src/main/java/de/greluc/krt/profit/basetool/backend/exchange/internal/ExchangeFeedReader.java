@@ -294,7 +294,7 @@ public class ExchangeFeedReader {
   private @NotNull Map<String, Removal> removals(
       @NotNull UUID member, @NotNull List<ExchangeChangeRepository.ChangedKey> delivered) {
     if (delivered.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Map<Long, ExchangeChangeRepository.Origin> latest =
         changeRepository

@@ -228,7 +228,7 @@ public class BlueprintImportService implements BlueprintImports {
   @NotNull
   public List<NameResolution> resolveNames(@NotNull List<String> names) {
     if (names.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     Products products = products();
     BlueprintFuzzySearch fuzzy =

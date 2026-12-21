@@ -737,7 +737,7 @@ public class InventoryOrderWrites {
 
   private Map<UUID, RowSnapshot> readSnapshots(@NotNull Collection<UUID> rowIds) {
     if (rowIds.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Map<UUID, Set<AllocationSnapshot>> allocations = new HashMap<>();
     for (InventoryOrderAllocationQueries.OrderAllocationFact fact :

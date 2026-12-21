@@ -97,7 +97,7 @@ public class ReputationUnitOverviewService {
    */
   private @NotNull Map<StepKey, List<ReputationUnitHolderDto>> holdersByStep(@NotNull Reach reach) {
     if (reach.holdings().isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Map<UUID, String> names = names(reach.holdings());
     Map<StepKey, List<ReputationUnitHolderDto>> holders = new HashMap<>();

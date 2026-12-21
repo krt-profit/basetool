@@ -190,7 +190,7 @@ public class BlueprintProductService implements BlueprintProducts {
   @NotNull
   public Map<String, UUID> outputItemIdsByProductKey(@NotNull Collection<String> productKeys) {
     if (productKeys.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Map<String, ProductAccumulator> products =
         buildProductMap(blueprintRepository.findActiveProductRows(""));
@@ -380,7 +380,7 @@ public class BlueprintProductService implements BlueprintProducts {
       }
     }
     if (wanted.isEmpty()) {
-      return Map.of();
+      return new LinkedHashMap<>();
     }
     Map<String, UUID> firstId = new LinkedHashMap<>();
     for (BlueprintIdNameRow row : blueprintRepository.findActiveIdNameRows()) {
@@ -393,7 +393,7 @@ public class BlueprintProductService implements BlueprintProducts {
       }
     }
     if (firstId.isEmpty()) {
-      return Map.of();
+      return new LinkedHashMap<>();
     }
     Map<UUID, Blueprint> byId = new HashMap<>();
     for (Blueprint blueprint : blueprintRepository.findAllById(firstId.values())) {
@@ -598,7 +598,7 @@ public class BlueprintProductService implements BlueprintProducts {
   @NotNull
   private Set<String> ownedKeys(UUID ownerUserId, List<String> keys) {
     if (keys.isEmpty()) {
-      return Set.of();
+      return new HashSet<>();
     }
     Set<String> out = new HashSet<>();
     for (PersonalBlueprint pb :

@@ -375,12 +375,12 @@ public class MaterialRequestBoardService {
   @NotNull
   private Map<UUID, List<OrgUnitReferenceDto>> ownerOrgUnitBadges(Set<UUID> ownerIds) {
     if (ownerIds.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     List<OrgUnitMembership> rows =
         orgUnitMembershipRepository.findAllByIdUserIdInAndKindIn(ownerIds, BADGE_KINDS);
     if (rows.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Set<UUID> orgUnitIds =
         rows.stream().map(row -> row.getId().getOrgUnitId()).collect(Collectors.toSet());

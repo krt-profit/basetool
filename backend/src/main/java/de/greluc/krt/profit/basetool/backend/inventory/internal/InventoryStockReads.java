@@ -174,12 +174,12 @@ public class InventoryStockReads
   public @NotNull List<ExchangeOrgStockEntryRow> exchangeOrgEntries(
       @NotNull Collection<UUID> units, @NotNull Collection<String> keys) {
     if (units.isEmpty() || keys.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     List<InventoryItemRepository.ExchangeOrgEntryKey> entryKeys =
         inventoryRepository.findExchangeOrgEntryKeys(units, keys);
     if (entryKeys.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     Map<UUID, InventoryItem> rows =
         inventoryRepository

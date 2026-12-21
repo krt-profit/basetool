@@ -240,7 +240,7 @@ public class PersonalBlueprintOverviewService {
       userIds =
           orgUnitMembershipRepository.findDistinctUserIdsByOrgUnitIdIn(scope.memberOrgUnitIds());
     } else {
-      return Set.of();
+      return new LinkedHashSet<>();
     }
     return new LinkedHashSet<>(userIds);
   }
