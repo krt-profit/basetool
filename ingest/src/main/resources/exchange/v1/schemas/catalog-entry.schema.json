@@ -7,7 +7,8 @@
   "properties": {
     "domain": {
       "type": "string",
-      "pattern": "^[a-z]{1,32}$"
+      "maxLength": 32,
+      "pattern": "^[a-z]+(-[a-z]+)*$"
     },
     "variant": {
       "type": "string",
@@ -41,7 +42,7 @@
       "items": {
         "type": "string",
         "maxLength": 200,
-        "pattern": "^(/exchange/v1/catalog|/catalog/v1/public)/[a-z]{1,32}/v/[1-9][0-9]{0,17}/[1-9][0-9]{0,5}$"
+        "pattern": "^(/exchange/v1/catalog|/catalog/v1/public)/[a-z]{1,32}(-[a-z]{1,32})*/v/[1-9][0-9]{0,17}/[1-9][0-9]{0,5}$"
       }
     },
     "build": {
@@ -215,7 +216,7 @@
             },
             "pages": {
               "items": {
-                "pattern": "^/exchange/v1/catalog/[a-z]{1,32}/v/[1-9][0-9]{0,17}/[1-9][0-9]{0,5}$"
+                "pattern": "^/exchange/v1/catalog/[a-z]{1,32}(-[a-z]{1,32})*/v/[1-9][0-9]{0,17}/[1-9][0-9]{0,5}$"
               }
             }
           }
@@ -236,7 +237,7 @@
             },
             "pages": {
               "items": {
-                "pattern": "^/catalog/v1/public/[a-z]{1,32}/v/[1-9][0-9]{0,17}/[1-9][0-9]{0,5}$"
+                "pattern": "^/catalog/v1/public/[a-z]{1,32}(-[a-z]{1,32})*/v/[1-9][0-9]{0,17}/[1-9][0-9]{0,5}$"
               }
             },
             "attribution": {

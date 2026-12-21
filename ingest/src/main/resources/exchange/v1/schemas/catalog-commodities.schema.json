@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-commodities.schema.json",
+  "title": "Catalogue commodity row",
+  "description": "One commodity of the catalogue domain commodities, in the member and in the public variant, with its resource group path and its resource type.",
+  "$defs": {
+    "member": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/member"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255
+            },
+            "type": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "RAW",
+                "REFINED",
+                "NO_REFINE",
+                "UNKNOWN",
+                null
+              ]
+            },
+            "density": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "resourceTypeGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "refinedCommodityBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "refinedCommodityGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "resourceGroups": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/resourceGroup"
+              }
+            },
+            "resourceType": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/resourceType"
+                }
+              ]
+            }
+          },
+          "required": [
+            "name",
+            "type",
+            "density",
+            "resourceTypeGuid",
+            "refinedCommodityBt",
+            "refinedCommodityGuid",
+            "resourceGroups",
+            "resourceType"
+          ]
+        }
+      ]
+    },
+    "public": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/public"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "RAW",
+                "REFINED",
+                "NO_REFINE",
+                "UNKNOWN",
+                null
+              ]
+            },
+            "density": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "resourceTypeGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "refinedCommodityBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "refinedCommodityGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "resourceGroups": {
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "$ref": "#/$defs/resourceGroup"
+              }
+            },
+            "resourceType": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/resourceType"
+                }
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "density",
+            "resourceTypeGuid",
+            "refinedCommodityBt",
+            "refinedCommodityGuid",
+            "resourceGroups",
+            "resourceType"
+          ]
+        }
+      ]
+    },
+    "resourceGroup": {
+      "type": "object",
+      "description": "One resource group on the commodity's path, its own group first.",
+      "properties": {
+        "bt": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "guid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "className": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "bt",
+        "guid",
+        "className"
+      ]
+    },
+    "resourceType": {
+      "type": "object",
+      "description": "The commodity's ResourceType record with its default cargo containers.",
+      "properties": {
+        "bt": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "guid": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "className": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "validateDefaultCargoBox": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "cargoContainers": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/cargoContainer"
+          }
+        }
+      },
+      "required": [
+        "bt",
+        "guid",
+        "className",
+        "validateDefaultCargoBox",
+        "cargoContainers"
+      ]
+    },
+    "cargoContainer": {
+      "type": "object",
+      "description": "One default cargo container: its size slot, e.g. oneSCU, and its entity class.",
+      "properties": {
+        "slot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "entityClassGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "slot",
+        "entityClassGuid"
+      ]
+    }
+  }
+}

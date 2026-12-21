@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-20.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-21.
 > **Owner area:** CATX · **Related ADRs:** ADR-0344, ADR-0448, ADR-0454, ADR-0465, ADR-0466, ADR-0467
 
 # Catalogue exchange
@@ -18,10 +18,10 @@ The decisions come from epic #2900, the wayfinder map #3072 and its tickets (#30
 
 ## Requirements
 
-### REQ-CATX-001 — each catalogue domain is granted by its own read scope
+### REQ-CATX-001 — each catalogue domain is granted by a read scope
 
-The member route `GET /exchange/v1/catalog/<domain>` and its pages need the scope
-`exchange.catalog.<domain>.read`, granted per client in the registry (default deny). The gateway's
+The member route `GET /exchange/v1/catalog/<domain>` and its pages need the domain's scope, in
+general `exchange.catalog.<domain>.read` (the table below), granted per client in the registry (default deny). The gateway's
 route table and the backend's `@exchangeGate` both check it; a client without it gets
 `403 SCOPE_MISSING`, with no hint which other domains it holds. Every catalogue scope shows one
 consent line, `xchConsentCatalogRead` (REQ-XCH-005). The domains served:
@@ -30,6 +30,9 @@ consent line, `xchConsentCatalogRead` (REQ-XCH-005). The domains served:
 | --- | --- | --- |
 | `manufacturers` | `exchange.catalog.manufacturers.read` | one per manufacturer |
 | `items` | `exchange.catalog.items.read` | one per game item |
+| `blueprints` | `exchange.catalog.blueprints.read` | one per blueprint |
+| `commodities` | `exchange.catalog.commodities.read` | one per commodity |
+| `blueprint-pools` | `exchange.catalog.blueprints.read` | one per blueprint pool |
 
 A client gets a catalogue scope only with the limits, the access log and the alert of REQ-CATX-014 in force.
 
@@ -115,7 +118,8 @@ When two rows of a domain are merged, the retired id stays as an alias of the su
 kind's redirect table (`game_item_redirect`, `manufacturer_redirect`, `ship_type_redirect`,
 `material_redirect`); a later merge of the survivor repoints its aliases. The entry point lists the
 domain's redirects as `{fromBt, toBt}`, each naming the final survivor, so a client's stored
-references keep working.
+references keep working. The `commodities` domain lists the `material_redirect` aliases;
+blueprints are never merged, so the `blueprints` entry point lists none.
 
 ### REQ-CATX-009 — every entry point carries its attribution
 
@@ -153,8 +157,8 @@ A manufacturer row carries, besides REQ-CATX-003:
 ### REQ-CATX-012 — the snapshot builder is measured
 
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counts the builds per domain
-  (`manufacturers`, `items`) by outcome (`new_version`, `unchanged`, `failed`), registered at zero
-  for every domain and outcome.
+  (`manufacturers`, `items`, `blueprints`, `commodities`, `blueprint-pools`) by outcome
+  (`new_version`, `unchanged`, `failed`), registered at zero for every domain and outcome.
 - `basetool_exchange_catalog_snapshot_version{domain,variant}` holds the current version.
 - `basetool_exchange_catalog_page_bytes_max{domain}` holds the largest page of the current member
   version.
@@ -284,6 +288,10 @@ never leave the Basetool, and the display name `name` stays unmarked although `m
 it. A correction of a record the P4K deletion retired is not marked either, since it rests.
 Marking needs no scope or consent beyond the domain's own (REQ-CATX-001).
 
+A row whose values come from several P4K records — a commodity with its resource groups and its
+resource type — lists the markers of its own record first, then those of each other record
+in the order the row delivers it.
+
 ### REQ-CATX-016 — the public variant has an anonymous route
 
 The ingest gateway serves the `public` variant without a token (ADR-0467):
@@ -311,3 +319,88 @@ The ingest gateway serves the `public` variant without a token (ADR-0467):
 
 The per-IP and global limits, the daily transfer cap and the route's monitoring follow before the
 switch may be turned on.
+
+### REQ-CATX-018 — the blueprints domain
+
+A blueprint row carries, besides REQ-CATX-003 (the SC Wiki counts as a source once it synced the
+blueprint; UEX knows no blueprint):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `key` | the record's class name, or the SC Wiki's key | public when attested `UNENCRYPTED`, else member |
+| `name` | the English display name of the produced item | member |
+| `itemBt`, `itemGuid` | the produced item, each from its own column | each public when attested `UNENCRYPTED`, else member |
+| `categoryBt`, `categoryGuid` | the blueprint category, identity only | public when `category_id` is attested `UNENCRYPTED`, else member |
+| `craftTimeSeconds`, `availableByDefault`, `dismantleTimeSeconds`, `dismantleEfficiency` | the blueprint's values | each public when attested `UNENCRYPTED`, else member |
+| `recipe` | the stored recipe, `null` when the blueprint stores none: `requiredGroupCount`, the recipe-wide `modifiers[]` and the requirement `groups[]` in recipe order, each `{key, optional, requiredCount, modifiers[], ingredients[]}` | public as one unit when the P4K import attested the whole recipe `UNENCRYPTED`, else `null` |
+| `dismantleReturns[]` | `{resourceGuid, commodityBt, quantityScu}`, the stored dismantle returns in order | public as one unit when attested `UNENCRYPTED`, else empty |
+
+A modifier is `{propertyGuid, propertyKey, valueKind, qualityMin, qualityMax, atMinQuality,
+atMaxQuality, segments[]}`, a segment `{qualityMin, qualityMax, atStart, atEnd}`, an ingredient
+`{kind, resourceGuid, itemGuid, commodityBt, itemBt, quantityScu, quantityUnits, minQuality}` —
+`kind` `RESOURCE` (a commodity in SCU) or `ITEM` (an item in units). The public variant leaves out
+what no attestation covers: the stat key `propertyKey` and the Basetool links `commodityBt` and
+`itemBt` are `null`. Group names, modifier labels and ingredient or return names are game texts and
+never delivered, nor is any media (ADR-0344). A recipe or return list the SC Wiki wrote has no
+attestation and is member only.
+
+A public blueprint row is left out when the P4K review hid it, when it is retired other than by the
+P4K deletion, or when none of its public fields, its recipe and its dismantle returns is attested
+`UNENCRYPTED`. `visibleInBasetool` is `false` for a retired blueprint. The blueprint pools are their
+own domain (REQ-CATX-020).
+
+Corrections of the blueprint record mark `/craftTimeSeconds`, `/availableByDefault`,
+`/categoryGuid` and `/itemGuid`; a correction of a value of the first tier's costs
+(`tiers[0].mandatory…`, `tiers[0].optional…`) marks `/recipe` as a whole while the row delivers the
+recipe. The dismantle returns come from the blueprint's dismantle process record and carry no
+marker.
+
+### REQ-CATX-019 — the commodities domain
+
+A commodity row carries, besides REQ-CATX-003 (the SC Wiki counts as a source once it synced the
+commodity):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `name` | the English display name | member |
+| `type` | `RAW`, `REFINED` or `NO_REFINE` | public when attested `UNENCRYPTED`, else member |
+| `density` | grams per cubic centimetre | public when attested `UNENCRYPTED`, else member |
+| `resourceTypeGuid` | the GUID of the commodity's `ResourceType` record | public when attested `UNENCRYPTED`, else member |
+| `refinedCommodityBt`, `refinedCommodityGuid` | the commodity it refines into | public when `refined_material_id` is attested `UNENCRYPTED`, else member |
+| `resourceGroups[]` | `{bt, guid, className}`, the commodity's resource group, then each parent group up to the root | public while every link up to a group is attested `UNENCRYPTED`: no group without an attested group link of the commodity, and a group only when its own parent link (an absent parent included) is attested; `className` public when attested `UNENCRYPTED`, else `null` |
+| `resourceType` | `{bt, guid, className, validateDefaultCargoBox, cargoContainers[]}`, the imported `ResourceType` record of `resourceTypeGuid` (REQ-P4K-113), `null` when the Basetool holds none; a container is `{slot, entityClassGuid}` in the catalogue's order | public when `resourceTypeGuid` is attested `UNENCRYPTED` and the review did not hide the type; `className` and `validateDefaultCargoBox` each public when attested `UNENCRYPTED`, else `null`; each container public when its own origin is `UNENCRYPTED` |
+
+Volatility is not delivered: the game files carry none, and the Basetool holds only UEX volatility
+flags. UEX-only columns (codes, prices, UEX flags) and mining evidence never leave the Basetool, nor
+do thumbnails (ADR-0344).
+
+A public commodity row is left out when an administrator hid it, when the P4K review hid it, when
+it is retired other than by the P4K deletion, or when none of its public fields is attested
+`UNENCRYPTED`. `visibleInBasetool` is `false` for a commodity an administrator hid and for a retired
+one.
+
+Corrections of the commodity record mark `/density`, `/resourceTypeGuid`, `/refinedCommodityGuid`
+and its group at `/resourceGroups/0`; corrections of a resource group record mark its `className`
+at its entry and its parent at the next entry; corrections of the resource type record mark
+`/resourceType/validateDefaultCargoBox` and a container's `slot` or `entityClassGuid` at the row's
+entry for that container — each only while the row delivers it.
+
+### REQ-CATX-020 — the blueprint pools domain
+
+The domain `blueprint-pools` lists the blueprint pools (reward tables), read under the blueprints'
+scope `exchange.catalog.blueprints.read`; it has no scope of its own. A pool row carries, besides
+REQ-CATX-003 (only the P4K knows a pool):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `className` | the pool record's class name | public when attested `UNENCRYPTED`, else `null` |
+| `totalWeight` | the sum of the slot weights | public when attested `UNENCRYPTED`, else `null` |
+| `slots[]` | `{slot, blueprintBt, blueprintGuid, weight}`, every slot in the pool's list order, `slot` its index there; a blueprint named twice appears twice; `blueprintBt` is `null` for a blueprint the Basetool does not hold | each slot public when its own origin is `UNENCRYPTED`, keeping its index |
+
+`weight / totalWeight` is a slot's share of the pool. A pool the P4K deletion or the review retired
+stays in the member variant with its `retired`; the public variant leaves out a pool the review hid
+and a pool with no public value and no public slot.
+
+Corrections of a pool record mark `/totalWeight` and a slot's `weight` or `blueprintGuid` at the
+row's entry for that slot (`/slots/<n>/weight`, `/slots/<n>/blueprintGuid`), each only while the row
+delivers it.

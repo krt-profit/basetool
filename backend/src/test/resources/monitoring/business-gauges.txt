@@ -41,6 +41,7 @@ GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=REPUTATION_PERK_LIST}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=REPUTATION_SCOPE}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=REPUTATION_STANDING}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=RESOURCE_GROUP}|null
+GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=RESOURCE_TYPE}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=SHIP_PLEDGE}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=SHIP}|null
 GAUGE|basetool.p4k.catalogue.stamped.rows|{kind=SHOP}|null
@@ -142,6 +143,12 @@ GAUGE|basetool.p4k.import.last.run.rows|{kind=RESOURCE_GROUP, outcome=matched}|n
 GAUGE|basetool.p4k.import.last.run.rows|{kind=RESOURCE_GROUP, outcome=reappeared}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=RESOURCE_GROUP, outcome=unmatched}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=RESOURCE_GROUP, outcome=vanished}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=RESOURCE_TYPE, outcome=added}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=RESOURCE_TYPE, outcome=changed}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=RESOURCE_TYPE, outcome=matched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=RESOURCE_TYPE, outcome=reappeared}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=RESOURCE_TYPE, outcome=unmatched}|null
+GAUGE|basetool.p4k.import.last.run.rows|{kind=RESOURCE_TYPE, outcome=vanished}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP, outcome=added}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP, outcome=changed}|null
 GAUGE|basetool.p4k.import.last.run.rows|{kind=SHIP, outcome=matched}|null
@@ -184,6 +191,7 @@ GAUGE|basetool.p4k.review.cases.open|{kind=REPUTATION_PERK_LIST}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=REPUTATION_SCOPE}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=REPUTATION_STANDING}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=RESOURCE_GROUP}|null
+GAUGE|basetool.p4k.review.cases.open|{kind=RESOURCE_TYPE}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=SHIP_PLEDGE}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=SHIP}|null
 GAUGE|basetool.p4k.review.cases.open|{kind=SHOP}|null

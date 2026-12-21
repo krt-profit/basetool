@@ -41,7 +41,25 @@ enum CatalogDomain {
   ITEMS(
       "items",
       "catalog-page.schema.json#/$defs/itemsPage",
-      "catalog-page.schema.json#/$defs/itemsPublicPage");
+      "catalog-page.schema.json#/$defs/itemsPublicPage"),
+
+  /** The blueprints with their recipes (REQ-CATX-018). */
+  BLUEPRINTS(
+      "blueprints",
+      "catalog-page.schema.json#/$defs/blueprintsPage",
+      "catalog-page.schema.json#/$defs/blueprintsPublicPage"),
+
+  /** The commodities with their resource groups (REQ-CATX-019). */
+  COMMODITIES(
+      "commodities",
+      "catalog-page.schema.json#/$defs/commoditiesPage",
+      "catalog-page.schema.json#/$defs/commoditiesPublicPage"),
+
+  /** The blueprint pools (REQ-CATX-020). */
+  BLUEPRINT_POOLS(
+      "blueprint-pools",
+      "catalog-page.schema.json#/$defs/blueprintPoolsPage",
+      "catalog-page.schema.json#/$defs/blueprintPoolsPublicPage");
 
   /** The domain's name in the backend's paths. */
   private final @NotNull String slug;

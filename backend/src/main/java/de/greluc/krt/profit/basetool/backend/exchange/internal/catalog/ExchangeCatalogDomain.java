@@ -23,7 +23,7 @@ import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 
-/** A catalogue domain delivered as snapshots, each granted by its own read scope (REQ-CATX-001). */
+/** A catalogue domain delivered as snapshots, each granted by a read scope (REQ-CATX-001). */
 @Getter
 @RequiredArgsConstructor
 public enum ExchangeCatalogDomain {
@@ -32,7 +32,16 @@ public enum ExchangeCatalogDomain {
   MANUFACTURERS("manufacturers"),
 
   /** The game items (REQ-CATX-013). */
-  ITEMS("items");
+  ITEMS("items"),
+
+  /** The blueprints with their recipes (REQ-CATX-018). */
+  BLUEPRINTS("blueprints"),
+
+  /** The commodities with their resource groups (REQ-CATX-019). */
+  COMMODITIES("commodities"),
+
+  /** The blueprint pools, read under the blueprints' scope (REQ-CATX-020). */
+  BLUEPRINT_POOLS("blueprint-pools");
 
   /** The domain's name in paths, metric tags and the snapshot documents. */
   @NotNull private final String slug;

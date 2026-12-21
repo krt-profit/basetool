@@ -85,7 +85,8 @@ public class ExchangeCatalogSnapshotBuilder {
   public ExchangeCatalogBuildOutcome build(@NotNull ExchangeCatalogRowSource source) {
     Instant now = clock.instant();
     Optional<CatalogueFreshness> freshness = freshnessReader.latestApplied();
-    List<CatalogueRedirectPair> redirects = redirectReader.redirects(source.redirectKind());
+    List<CatalogueRedirectPair> redirects =
+        source.redirectKind().map(redirectReader::redirects).orElse(List.of());
     boolean changed = false;
     for (ExchangeCatalogVariant variant : ExchangeCatalogVariant.values()) {
       changed |= buildVariant(source, variant, freshness.orElse(null), redirects, now);

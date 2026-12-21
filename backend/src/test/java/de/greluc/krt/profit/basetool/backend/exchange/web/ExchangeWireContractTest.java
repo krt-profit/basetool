@@ -48,6 +48,12 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankB
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankQueueDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankRequestPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPoolDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPoolPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCommodityDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCommodityPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogEntryDto;
@@ -258,6 +264,12 @@ class ExchangeWireContractTest {
           Map.entry("catalog-manufacturers--public", ExchangeCatalogManufacturerPublicDto.class),
           Map.entry("catalog-items--member", ExchangeCatalogItemDto.class),
           Map.entry("catalog-items--public", ExchangeCatalogItemPublicDto.class),
+          Map.entry("catalog-blueprints--member", ExchangeCatalogBlueprintDto.class),
+          Map.entry("catalog-blueprints--public", ExchangeCatalogBlueprintPublicDto.class),
+          Map.entry("catalog-blueprint-pools--member", ExchangeCatalogBlueprintPoolDto.class),
+          Map.entry("catalog-blueprint-pools--public", ExchangeCatalogBlueprintPoolPublicDto.class),
+          Map.entry("catalog-commodities--member", ExchangeCatalogCommodityDto.class),
+          Map.entry("catalog-commodities--public", ExchangeCatalogCommodityPublicDto.class),
           Map.entry("catalog-correction--member", ExchangeCatalogCorrectionDto.class),
           Map.entry("catalog-correction--public", ExchangeCatalogCorrectionPublicDto.class));
 
@@ -320,7 +332,10 @@ class ExchangeWireContractTest {
   @AfterEach
   void tearDown() {
     jdbc.update("DELETE FROM exchange_client WHERE client_id = ?", client);
-    jdbc.update("DELETE FROM exchange_catalog_version WHERE domain IN ('MANUFACTURERS', 'ITEMS')");
+    jdbc.update(
+        "DELETE FROM exchange_catalog_version"
+            + " WHERE domain IN ('MANUFACTURERS', 'ITEMS', 'BLUEPRINTS', 'COMMODITIES',"
+            + " 'BLUEPRINT_POOLS')");
     jdbc.update("DELETE FROM personal_blueprint WHERE owner_user_id = ?", member);
     jdbc.update("DELETE FROM material_exchange_offer WHERE owner_id = ?", member);
     jdbc.update("DELETE FROM inventory_item WHERE user_id = ?", member);

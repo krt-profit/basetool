@@ -76,6 +76,15 @@ public final class ExchangeRoutes {
   /** The items catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-013). */
   public static final String CATALOG_ITEMS = "/catalog/items";
 
+  /** The blueprints catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-018). */
+  public static final String CATALOG_BLUEPRINTS = "/catalog/blueprints";
+
+  /** The commodities catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-019). */
+  public static final String CATALOG_COMMODITIES = "/catalog/commodities";
+
+  /** The blueprint pools catalogue domain, read under the blueprints' scope (REQ-CATX-020). */
+  public static final String CATALOG_BLUEPRINT_POOLS = "/catalog/blueprint-pools";
+
   /** One snapshot page below a catalogue domain's entry point (REQ-CATX-005). */
   public static final String CATALOG_PAGE = "/v/{version}/{page}";
 
@@ -91,9 +100,23 @@ public final class ExchangeRoutes {
   /** The items domain's name in the catalogue limits (REQ-CATX-014). */
   public static final String CATALOG_DOMAIN_ITEMS = "items";
 
+  /** The blueprints domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_BLUEPRINTS = "blueprints";
+
+  /** The commodities domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_COMMODITIES = "commodities";
+
+  /** The blueprint pools domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_BLUEPRINT_POOLS = "blueprint-pools";
+
   /** Every catalogue domain a route serves, the bounded {@code domain} metric label. */
   public static final @Unmodifiable List<String> CATALOG_DOMAINS =
-      List.of(CATALOG_DOMAIN_MANUFACTURERS, CATALOG_DOMAIN_ITEMS);
+      List.of(
+          CATALOG_DOMAIN_MANUFACTURERS,
+          CATALOG_DOMAIN_ITEMS,
+          CATALOG_DOMAIN_BLUEPRINTS,
+          CATALOG_DOMAIN_COMMODITIES,
+          CATALOG_DOMAIN_BLUEPRINT_POOLS);
 
   /** The snapshot variant the member's catalogue routes serve (REQ-CATX-002). */
   public static final String CATALOG_MEMBER_VARIANT = "member";
@@ -147,6 +170,36 @@ public final class ExchangeRoutes {
               GATEWAY + CATALOG_ITEMS + CATALOG_PAGE,
               "exchange.catalog.items.read",
               CATALOG_DOMAIN_ITEMS,
+              true),
+          catalog(
+              GATEWAY + CATALOG_BLUEPRINTS,
+              "exchange.catalog.blueprints.read",
+              CATALOG_DOMAIN_BLUEPRINTS,
+              false),
+          catalog(
+              GATEWAY + CATALOG_BLUEPRINTS + CATALOG_PAGE,
+              "exchange.catalog.blueprints.read",
+              CATALOG_DOMAIN_BLUEPRINTS,
+              true),
+          catalog(
+              GATEWAY + CATALOG_COMMODITIES,
+              "exchange.catalog.commodities.read",
+              CATALOG_DOMAIN_COMMODITIES,
+              false),
+          catalog(
+              GATEWAY + CATALOG_COMMODITIES + CATALOG_PAGE,
+              "exchange.catalog.commodities.read",
+              CATALOG_DOMAIN_COMMODITIES,
+              true),
+          catalog(
+              GATEWAY + CATALOG_BLUEPRINT_POOLS,
+              "exchange.catalog.blueprints.read",
+              CATALOG_DOMAIN_BLUEPRINT_POOLS,
+              false),
+          catalog(
+              GATEWAY + CATALOG_BLUEPRINT_POOLS + CATALOG_PAGE,
+              "exchange.catalog.blueprints.read",
+              CATALOG_DOMAIN_BLUEPRINT_POOLS,
               true),
           route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),

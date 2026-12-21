@@ -35,7 +35,22 @@ public interface CatalogueCorrectionReader {
     MANUFACTURER,
 
     /** The P4K item records. */
-    ITEM
+    ITEM,
+
+    /** The P4K blueprint records. */
+    BLUEPRINT,
+
+    /** The P4K blueprint pool records. */
+    BLUEPRINT_POOL,
+
+    /** The P4K commodity records. */
+    COMMODITY,
+
+    /** The P4K resource group records. */
+    RESOURCE_GROUP,
+
+    /** The P4K resource type records. */
+    RESOURCE_TYPE
   }
 
   /**

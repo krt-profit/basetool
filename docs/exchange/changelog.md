@@ -3,6 +3,27 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive
 ([versioning](versioning.md)).
 
+## 2026-12-21
+
+- **New: the catalogue domains `blueprints`, `blueprint-pools` and `commodities`.**
+  `GET /exchange/v1/catalog/blueprints` and its pages deliver one row per blueprint with its
+  produced item, category, craft and dismantle values, its recipe and its dismantle returns;
+  `GET /exchange/v1/catalog/blueprint-pools` and its pages one row per blueprint pool with every
+  slot; both behind the scope `exchange.catalog.blueprints.read`.
+  `GET /exchange/v1/catalog/commodities` and its pages deliver one row per commodity with its
+  type, density, resource type with its default cargo containers, refining target and resource
+  group path, behind the scope `exchange.catalog.commodities.read`
+  ([catalogue domains](resources/catalog-domains.md)). Additive: new routes, the new schemas
+  `catalog-blueprints`, `catalog-blueprint-pools` and `catalog-commodities`, the page definitions
+  `blueprintsPage`, `blueprintsPublicPage`, `blueprintPoolsPage`, `blueprintPoolsPublicPage`,
+  `commoditiesPage` and `commoditiesPublicPage`, and a `domain` in `catalog-entry` and
+  `catalog-page` that may now contain hyphens.
+- **New: the three domains on the public catalogue route.** `GET`/`HEAD
+  /catalog/v1/public/blueprints`, `/catalog/v1/public/blueprint-pools` and
+  `/catalog/v1/public/commodities` and their pages deliver each domain's public variant without a
+  token, as the route does for `manufacturers` and `items`
+  ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
+
 ## 2026-12-20
 
 - **New: the anonymous public catalogue route.** `GET`/`HEAD /catalog/v1/public/<domain>` and its

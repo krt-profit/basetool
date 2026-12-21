@@ -78,6 +78,12 @@ class ExchangeContractTest {
           "/exchange/v1/catalog/manufacturers/v/{version}/{page}",
           "/exchange/v1/catalog/items",
           "/exchange/v1/catalog/items/v/{version}/{page}",
+          "/exchange/v1/catalog/blueprints",
+          "/exchange/v1/catalog/blueprints/v/{version}/{page}",
+          "/exchange/v1/catalog/commodities",
+          "/exchange/v1/catalog/commodities/v/{version}/{page}",
+          "/exchange/v1/catalog/blueprint-pools",
+          "/exchange/v1/catalog/blueprint-pools/v/{version}/{page}",
           "/exchange/v1/loaner-matrix",
           "/exchange/v1/me/blueprints",
           "/exchange/v1/me/blueprints/changes",
@@ -116,7 +122,13 @@ class ExchangeContractTest {
           "/catalog/v1/public/manufacturers",
           "/catalog/v1/public/manufacturers/v/{version}/{page}",
           "/catalog/v1/public/items",
-          "/catalog/v1/public/items/v/{version}/{page}");
+          "/catalog/v1/public/items/v/{version}/{page}",
+          "/catalog/v1/public/blueprints",
+          "/catalog/v1/public/blueprints/v/{version}/{page}",
+          "/catalog/v1/public/commodities",
+          "/catalog/v1/public/commodities/v/{version}/{page}",
+          "/catalog/v1/public/blueprint-pools",
+          "/catalog/v1/public/blueprint-pools/v/{version}/{page}");
 
   /**
    * Narrowings within v1 the owner accepted as corrections, each with the reason: the schema now

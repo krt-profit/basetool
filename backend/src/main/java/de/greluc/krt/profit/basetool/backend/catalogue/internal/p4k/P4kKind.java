@@ -118,7 +118,13 @@ public enum P4kKind {
    * {@code contractScenarios}, the faction reward tiers of a contract scenario, imported into
    * {@code game_contract_scenario} (REQ-P4K-109).
    */
-  CONTRACT_SCENARIO("contractScenarios");
+  CONTRACT_SCENARIO("contractScenarios"),
+
+  /**
+   * {@code resourceTypes}, the resource types with their default cargo containers, imported into
+   * {@code resource_type} (REQ-P4K-113).
+   */
+  RESOURCE_TYPE("resourceTypes");
 
   /** The top-level field of the catalogue that holds this kind, also its completeness key. */
   @Getter @NotNull private final String catalogueField;

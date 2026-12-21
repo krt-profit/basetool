@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeCargoContainer;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
@@ -129,6 +130,10 @@ final class P4kReducedResources {
         JsonNode groupsNode = row.get("groupGuids");
         List<String> groupGuids = P4kReducedCells.links(groupsNode);
         P4kValueOrigin groupsOrigin = P4kReducedCells.strictest(groupsNode);
+        P4kSourced<Boolean> validateDefaultCargoBox =
+            P4kReducedCells.sourcedBool(row.get("validateDefaultCargoBox"));
+        List<P4kResourceTypeCargoContainer> containers =
+            cargoContainers(row.get("defaultCargoContainers"));
         types.add(texts ->
             new P4kResourceTypeDto(
                 identity.guid(),
@@ -137,7 +142,9 @@ final class P4kReducedResources {
                 identity.origin(),
                 texts.resolve(identity.nameId()),
                 groupGuids,
-                groupsOrigin));
+                groupsOrigin,
+                validateDefaultCargoBox,
+                containers));
       }
       default -> throw new IllegalArgumentException("Not a resource dataset: " + path);
     }
@@ -202,5 +209,29 @@ final class P4kReducedResources {
   @NotNull
   List<P4kResourceTypeDto> types(@NotNull P4kReducedTexts texts) {
     return types.stream().map(type -> type.apply(texts)).toList();
+  }
+
+  /**
+   * Reads the default cargo containers of a resource type, keeping a slot without an entity class
+   * and the GUID of an entity class the catalogue lacks.
+   *
+   * @param node the type's container list, or {@code null}
+   * @return the containers in the catalogue's order; {@code null} when the catalogue states no list
+   */
+  @Nullable
+  private static List<P4kResourceTypeCargoContainer> cargoContainers(@Nullable JsonNode node) {
+    if (!P4kReducedCells.value(node).isArray()) {
+      return null;
+    }
+    List<P4kResourceTypeCargoContainer> containers = new ArrayList<>();
+    for (JsonNode cell : P4kReducedCells.elements(node)) {
+      JsonNode entry = P4kReducedCells.value(cell);
+      containers.add(
+          new P4kResourceTypeCargoContainer(
+              P4kReducedCells.sourcedText(entry.get("slot")),
+              P4kReducedCells.sourcedText(P4kReducedCells.child(entry.get("entityClass"), GUID)),
+              P4kReducedCells.strictest(cell)));
+    }
+    return containers;
   }
 }

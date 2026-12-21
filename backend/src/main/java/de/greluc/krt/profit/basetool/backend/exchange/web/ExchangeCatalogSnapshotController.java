@@ -140,6 +140,144 @@ public class ExchangeCatalogSnapshotController {
   }
 
   /**
+   * Returns the entry point of the blueprints' current snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/blueprints", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.blueprints.read', authentication)")
+  @Operation(
+      summary = "Exchange: the blueprints catalogue's entry point",
+      description =
+          "Gateway-only. The current snapshot version with its page URLs, freshness, attribution"
+              + " and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> blueprints() {
+    return entry(ExchangeCatalogDomain.BLUEPRINTS);
+  }
+
+  /**
+   * Returns one page of a blueprints snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(value = "/blueprints/v/{version}/{page}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.blueprints.read', authentication)")
+  @Operation(
+      summary = "Exchange: a page of the blueprints catalogue",
+      description =
+          "Gateway-only. One immutable page of a current or recently superseded snapshot"
+              + " version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> blueprintsPage(@PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.BLUEPRINTS, version, page);
+  }
+
+  /**
+   * Returns the entry point of the blueprint pools' current snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/blueprint-pools", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.blueprints.read', authentication)")
+  @Operation(
+      summary = "Exchange: the blueprint pools catalogue's entry point",
+      description =
+          "Gateway-only. The current snapshot version with its page URLs, freshness, attribution"
+              + " and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> blueprintPools() {
+    return entry(ExchangeCatalogDomain.BLUEPRINT_POOLS);
+  }
+
+  /**
+   * Returns one page of a blueprint pools snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(
+      value = "/blueprint-pools/v/{version}/{page}",
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.blueprints.read', authentication)")
+  @Operation(
+      summary = "Exchange: a page of the blueprint pools catalogue",
+      description =
+          "Gateway-only. One immutable page of a current or recently superseded snapshot"
+              + " version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> blueprintPoolsPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.BLUEPRINT_POOLS, version, page);
+  }
+
+  /**
+   * Returns the entry point of the commodities' current snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/commodities", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.commodities.read', authentication)")
+  @Operation(
+      summary = "Exchange: the commodities catalogue's entry point",
+      description =
+          "Gateway-only. The current snapshot version with its page URLs, freshness, attribution"
+              + " and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> commodities() {
+    return entry(ExchangeCatalogDomain.COMMODITIES);
+  }
+
+  /**
+   * Returns one page of a commodities snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(
+      value = "/commodities/v/{version}/{page}",
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.commodities.read', authentication)")
+  @Operation(
+      summary = "Exchange: a page of the commodities catalogue",
+      description =
+          "Gateway-only. One immutable page of a current or recently superseded snapshot"
+              + " version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> commoditiesPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.COMMODITIES, version, page);
+  }
+
+  /**
    * Answers a domain's entry point.
    *
    * @param domain the domain
