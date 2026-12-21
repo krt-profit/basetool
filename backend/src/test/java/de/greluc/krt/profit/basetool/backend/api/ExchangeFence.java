@@ -48,10 +48,10 @@ public final class ExchangeFence {
   public static final String PREFIX = "/api/v1/exchange/";
 
   /**
-   * How many operations the relay document holds: the 52 member relay operations and the four of
-   * the public catalogue route.
+   * How many operations the relay document holds: the 52 member relay operations and the ten of the
+   * public catalogue route.
    */
-  public static final int RELAY_OPERATIONS = 56;
+  public static final int RELAY_OPERATIONS = 62;
 
   /** The relay document's title. */
   public static final String RELAY_TITLE = "KRT Basetool Backend exchange relay API (internal)";

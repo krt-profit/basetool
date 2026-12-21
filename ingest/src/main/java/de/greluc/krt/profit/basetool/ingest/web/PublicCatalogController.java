@@ -133,6 +133,105 @@ public class PublicCatalogController {
   }
 
   /**
+   * Reads the blueprints domain's public entry point.
+   *
+   * @param request the request
+   * @param ifNoneMatch the entity tags the caller holds, or {@code null}
+   * @return the entry point, {@code 304} when the caller holds its version, or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.BLUEPRINTS)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> blueprints(
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+          String ifNoneMatch) {
+    return entry(CatalogDomain.BLUEPRINTS, request, ifNoneMatch);
+  }
+
+  /**
+   * Reads one page of a public blueprints snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number
+   * @param request the request
+   * @return the page or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.BLUEPRINTS + PublicCatalogRoutes.PAGE)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> blueprintsPage(
+      @NotNull @PathVariable String version,
+      @NotNull @PathVariable String page,
+      @NotNull HttpServletRequest request) {
+    return page(CatalogDomain.BLUEPRINTS, version, page, request);
+  }
+
+  /**
+   * Reads the commodities domain's public entry point.
+   *
+   * @param request the request
+   * @param ifNoneMatch the entity tags the caller holds, or {@code null}
+   * @return the entry point, {@code 304} when the caller holds its version, or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.COMMODITIES)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> commodities(
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+          String ifNoneMatch) {
+    return entry(CatalogDomain.COMMODITIES, request, ifNoneMatch);
+  }
+
+  /**
+   * Reads one page of a public commodities snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number
+   * @param request the request
+   * @return the page or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.COMMODITIES + PublicCatalogRoutes.PAGE)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> commoditiesPage(
+      @NotNull @PathVariable String version,
+      @NotNull @PathVariable String page,
+      @NotNull HttpServletRequest request) {
+    return page(CatalogDomain.COMMODITIES, version, page, request);
+  }
+
+  /**
+   * Reads the blueprint pools domain's public entry point.
+   *
+   * @param request the request
+   * @param ifNoneMatch the entity tags the caller holds, or {@code null}
+   * @return the entry point, {@code 304} when the caller holds its version, or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.BLUEPRINT_POOLS)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> blueprintPools(
+      @NotNull HttpServletRequest request,
+      @Nullable @RequestHeader(value = HttpHeaders.IF_NONE_MATCH, required = false)
+          String ifNoneMatch) {
+    return entry(CatalogDomain.BLUEPRINT_POOLS, request, ifNoneMatch);
+  }
+
+  /**
+   * Reads one page of a public blueprint pools snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number
+   * @param request the request
+   * @return the page or a problem
+   */
+  @GetMapping(PublicCatalogRoutes.BLUEPRINT_POOLS + PublicCatalogRoutes.PAGE)
+  @PreAuthorize("permitAll()")
+  public @NotNull ResponseEntity<?> blueprintPoolsPage(
+      @NotNull @PathVariable String version,
+      @NotNull @PathVariable String page,
+      @NotNull HttpServletRequest request) {
+    return page(CatalogDomain.BLUEPRINT_POOLS, version, page, request);
+  }
+
+  /**
    * Relays a domain's public entry point, checks it and tags it with its version.
    *
    * @param domain the domain
