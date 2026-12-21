@@ -98,11 +98,20 @@ class ExchangeBackendClientTest {
 
     client.createClient(
         new ExchangeClientCreateRequest(
-            "fleet-tool", "Fleet Tool", List.of("exchange.connect"), "1.0", null, 60, 100));
+            "fleet-tool",
+            "Fleet Tool",
+            List.of("exchange.connect"),
+            "1.0",
+            null,
+            60,
+            100,
+            30,
+            300,
+            5));
     client.updateClient(
         ID,
         new ExchangeClientUpdateRequest(
-            "Fleet Tool", List.of("exchange.connect"), null, null, null, null, 3L));
+            "Fleet Tool", List.of("exchange.connect"), null, null, null, null, null, null, 20, 3L));
     client.suspendClient(ID, new ExchangeClientStatusRequest(4L));
     client.activateClient(ID, new ExchangeClientStatusRequest(5L));
     client.updateSettings(new ExchangeSettingsUpdateRequest(Boolean.FALSE, 6L));
@@ -112,13 +121,16 @@ class ExchangeBackendClientTest {
         "/api/v1/connected-apps/admin/clients",
         "{\"clientId\":\"fleet-tool\",\"displayName\":\"Fleet Tool\",\"capabilities\":"
             + "[\"exchange.connect\"],\"minClientVersion\":\"1.0\",\"contactUrl\":null,"
-            + "\"requestsPerMinute\":60,\"writesPerDay\":100}");
+            + "\"requestsPerMinute\":60,\"writesPerDay\":100,\"catalogMemberRequestsPerMinute\":30,"
+            + "\"catalogClientRequestsPerMinute\":300,\"catalogTransfersPerDay\":5}");
     backend.expect(
         "PUT",
         "/api/v1/connected-apps/admin/clients/" + ID,
         "{\"displayName\":\"Fleet Tool\",\"capabilities\":[\"exchange.connect\"],"
             + "\"minClientVersion\":null,\"contactUrl\":null,\"requestsPerMinute\":null,"
-            + "\"writesPerDay\":null,\"version\":3}");
+            + "\"writesPerDay\":null,\"catalogMemberRequestsPerMinute\":null,"
+            + "\"catalogClientRequestsPerMinute\":null,\"catalogTransfersPerDay\":20,"
+            + "\"version\":3}");
     backend.expect(
         "POST", "/api/v1/connected-apps/admin/clients/" + ID + "/suspend", "{\"version\":4}");
     backend.expect(

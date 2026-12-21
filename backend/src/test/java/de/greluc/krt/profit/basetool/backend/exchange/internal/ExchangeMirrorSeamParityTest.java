@@ -132,13 +132,19 @@ class ExchangeMirrorSeamParityTest {
             List.of("exchange.stock.read", "exchange.connect"),
             "2.0.0",
             120,
-            500));
+            500,
+            30,
+            300,
+            5));
     clients.put(
         "sx-tool",
         new ExchangeRegistrySnapshot.Client(
             "SC Extractor",
             ExchangeClientStatus.SUSPENDED,
             List.of("exchange.connect"),
+            null,
+            null,
+            null,
             null,
             null,
             null));

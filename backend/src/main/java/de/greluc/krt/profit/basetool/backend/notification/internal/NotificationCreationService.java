@@ -61,7 +61,7 @@ public class NotificationCreationService {
   @Transactional
   public @NotNull Set<UUID> createFromEvent(@NotNull NotificationEvent event) {
     if (!event.reconcileRecipients().isEmpty() && !isCurrent(event)) {
-      return Set.of();
+      return new HashSet<>();
     }
     var candidate = eventPreparation.resolve(event);
     var prepared =

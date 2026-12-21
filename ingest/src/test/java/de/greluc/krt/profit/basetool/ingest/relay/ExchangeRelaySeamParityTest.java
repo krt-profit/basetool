@@ -169,7 +169,7 @@ class ExchangeRelaySeamParityTest {
       assertReadDiffers(renamed, "clients.versekit." + field);
       read.add(field);
     }
-    assertThat(read).hasSize(13);
+    assertThat(read).hasSize(16);
     assertThat(UNREAD_REGISTRY_FIELDS.keySet()).isSubsetOf(ExchangeSeam.REGISTRY_DOCUMENT_FIELDS);
   }
 
@@ -318,10 +318,21 @@ class ExchangeRelaySeamParityTest {
                 Set.of("exchange.connect", "exchange.stock.read"),
                 "2.0.0",
                 120,
-                500),
+                500,
+                30,
+                300,
+                5),
             "sx-tool",
             new ExchangeRegistry.Client(
-                "SC Extractor", false, Set.of("exchange.connect"), null, null, null)));
+                "SC Extractor",
+                false,
+                Set.of("exchange.connect"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null)));
   }
 
   /**

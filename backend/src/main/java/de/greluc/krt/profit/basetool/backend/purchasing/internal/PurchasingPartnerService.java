@@ -293,7 +293,7 @@ public class PurchasingPartnerService {
   private @NotNull Map<UUID, Long> counts(
       @NotNull List<PurchasingPartner> partners, boolean cleanSettledOnly) {
     if (partners.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     List<UUID> ids = new ArrayList<>();
     for (PurchasingPartner partner : partners) {

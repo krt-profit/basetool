@@ -52,7 +52,9 @@ class ExchangeRegistryReaderTest {
       "{\"schemaVersion\":1,\"revision\":7,\"writtenAt\":\"2026-09-27T12:00:00Z\",\"enabled\":true,"
           + "\"clients\":{\"versekit\":{\"displayName\":\"VerseKit\",\"status\":\"ACTIVE\","
           + "\"capabilities\":[\"exchange.connect\",\"exchange.stock.read\"],"
-          + "\"minClientVersion\":\"2.4.0\",\"requestsPerMinute\":120,\"writesPerDay\":null},"
+          + "\"minClientVersion\":\"2.4.0\",\"requestsPerMinute\":120,\"writesPerDay\":null,"
+          + "\"catalogMemberRequestsPerMinute\":30,\"catalogClientRequestsPerMinute\":null,"
+          + "\"catalogTransfersPerDay\":4},"
           + "\"old\":{\"displayName\":\"Old\",\"status\":\"SUSPENDED\",\"capabilities\":[]}}}";
 
   @Mock private ValueOperations<String, String> values;
@@ -107,7 +109,11 @@ class ExchangeRegistryReaderTest {
     assertThat(client.minClientVersion()).isEqualTo("2.4.0");
     assertThat(client.requestsPerMinute()).isEqualTo(120);
     assertThat(client.writesPerDay()).isNull();
+    assertThat(client.catalogMemberRequestsPerMinute()).isEqualTo(30);
+    assertThat(client.catalogClientRequestsPerMinute()).isNull();
+    assertThat(client.catalogTransfersPerDay()).isEqualTo(4);
     assertThat(registry.clients().get("old").active()).isFalse();
+    assertThat(registry.clients().get("old").catalogTransfersPerDay()).isNull();
   }
 
   @Test

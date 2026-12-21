@@ -401,7 +401,7 @@ final class P4kReducedItemPorts {
       @Nullable
       private List<String> subTypes(@NotNull JsonNode cell) {
         if (P4kReducedCells.isUnstated(cell)) {
-          return List.of();
+          return new ArrayList<>();
         }
         if (!P4kReducedCells.value(cell).isArray()) {
           fail(TYPES);

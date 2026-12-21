@@ -125,7 +125,8 @@ class ExchangeRegistryNoticeTest {
   }
 
   private ExchangeClientUpdateRequest update(String minVersion, Set<ExchangeCapability> caps) {
-    return new ExchangeClientUpdateRequest("Trade Helper", caps, minVersion, null, null, null, 1L);
+    return new ExchangeClientUpdateRequest(
+        "Trade Helper", caps, minVersion, null, null, null, null, null, null, 1L);
   }
 
   @Test

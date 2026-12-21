@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.relay.ServiceAccountTokenProvider;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeBudget;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeCatalogTransfers;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
@@ -174,6 +175,7 @@ class ExchangeGoldenAnswerTest {
   @MockitoBean private ExchangeRegistryReader registryReader;
   @MockitoBean private ExchangeRevocationReader revocationReader;
   @MockitoBean private ExchangeQuotas quotas;
+  @MockitoBean private ExchangeCatalogTransfers catalogTransfers;
   @MockitoBean private ExchangeIdempotency idempotency;
   @MockitoBean private ExchangeBudget budget;
   @MockitoBean private ServiceAccountTokenProvider tokenProvider;

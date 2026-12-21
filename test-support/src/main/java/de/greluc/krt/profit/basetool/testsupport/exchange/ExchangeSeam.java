@@ -652,7 +652,10 @@ public final class ExchangeSeam {
           "capabilities",
           "minClientVersion",
           "requestsPerMinute",
-          "writesPerDay");
+          "writesPerDay",
+          "catalogMemberRequestsPerMinute",
+          "catalogClientRequestsPerMinute",
+          "catalogTransfersPerDay");
 
   /**
    * The registry mirror document the backend writes for {@link #REGISTRY_SAMPLE_REVISION}, {@link
@@ -666,10 +669,12 @@ public final class ExchangeSeam {
       "clients":{\
       "sx-tool":{"displayName":"SC Extractor","status":"SUSPENDED",\
       "capabilities":["exchange.connect"],"minClientVersion":null,\
-      "requestsPerMinute":null,"writesPerDay":null},\
+      "requestsPerMinute":null,"writesPerDay":null,"catalogMemberRequestsPerMinute":null,\
+      "catalogClientRequestsPerMinute":null,"catalogTransfersPerDay":null},\
       "versekit":{"displayName":"VerseKit","status":"ACTIVE",\
       "capabilities":["exchange.connect","exchange.stock.read"],"minClientVersion":"2.0.0",\
-      "requestsPerMinute":120,"writesPerDay":500}}}\
+      "requestsPerMinute":120,"writesPerDay":500,"catalogMemberRequestsPerMinute":30,\
+      "catalogClientRequestsPerMinute":300,"catalogTransfersPerDay":5}}}\
       """;
 
   /** The revision {@link #REGISTRY_SAMPLE} carries. */
