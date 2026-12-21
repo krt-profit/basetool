@@ -41,7 +41,7 @@ consent line, `xchConsentCatalogRead` (REQ-XCH-005). The domains served:
 | `starmap` | `exchange.catalog.starmap.read` | one per starmap object |
 | `shops` | `exchange.catalog.shops.read` | one per shop, member variant only |
 
-No client is granted a catalogue scope before the limits of #3099 are in force.
+A client gets a catalogue scope only with the limits, the access log and the alert of REQ-CATX-014 in force.
 
 ### REQ-CATX-002 — each domain has a member and a public variant
 
@@ -192,7 +192,7 @@ A manufacturer row carries, besides REQ-CATX-003:
   `ExchangeCatalogPageNearRelayCap` alert on them, and the row „Catalogue" of the Exchange
   dashboard shows them.
 - The build and the retention job are scheduled jobs (`ScheduledJob`, `TaskMetrics`) and join the
-  `ScheduledJobStale` alert. The limits and the access log are #3099's.
+  `ScheduledJobStale` alert. The reads of the catalogue are measured by REQ-CATX-014.
 
 ### REQ-CATX-013 — the items domain
 
@@ -247,6 +247,37 @@ client):
   following UTC day and inside the byte budget of REQ-XCH-023.
 - The service document names a client's overrides as `catalogMemberRequestsPerMinute`,
   `catalogClientRequestsPerMinute` and `catalogTransfersPerDay` under `limits`.
+
+**Every catalogue read is logged under a member pseudonym and measured per client.**
+
+- The gateway writes one `INFO` line per read of an entry point or a page:
+  `catalog read domain=… variant=… version=… page=… status=… bytes=…`, with `-` for a version or
+  page the route does not carry. Its `userId` is `p:` and the member pseudonym, the first 16 hex
+  characters of HMAC-SHA256 over the member's `sub` (UTF-8), keyed by
+  `app.exchange.catalog-access.pseudonym-key` (`BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY`). No line
+  of a catalogue read carries the `sub` or a token; `resolve` and every other exchange route keep the
+  `sub` (REQ-OBS-001). The lines are kept 31 days, like every gateway log line.
+- Under `prod` the gateway refuses to start while the key is blank or shorter than 32 characters;
+  elsewhere a blank key draws a random key per process and logs a `WARN`, so pseudonyms do not
+  survive a restart there.
+- `basetool_ingest_exchange_catalog_requests_total{client_id,domain,variant,outcome}` counts the
+  reads by outcome (`ok`, `not_modified`, `rate_limited`, `quota_exceeded`, `expired`,
+  `not_found`, `not_ready`, `failed`), `basetool_ingest_exchange_catalog_transfers_total{client_id,domain}`
+  the charged transfers, `resolve` included, and `basetool_ingest_exchange_catalog_bytes_total{client_id,domain}`
+  the body bytes of reads answered `200`. Neither the member nor its pseudonym is a label
+  (REQ-OBS-006).
+- `ExchangeCatalogLimitSustained` (warning) fires per `client_id` when more than 10 catalogue reads
+  an hour are refused `rate_limited` or `quota_exceeded` for two hours; a single burst stays
+  silent. Its runbook lists the cut-offs from a lower limit to the global switch
+  ([`monitoring/incident-response.md`](../../monitoring/incident-response.md#exchangecataloglimitsustained)).
+- The Exchange dashboard's *Catalogue requests* row shows requests by domain and outcome,
+  transfers per client and domain, the `304` share, refusals by reason and bytes per client.
+- Privacy: processing activity A13 *Catalogue interface* ([`docs/privacy/processing-activities.md`](../privacy/processing-activities.md))
+  and §3.10 of the privacy notice.
+
+*`ExchangeCatalogAccessFilterTest`, `ExchangeCatalogOutcomeTest`, `CatalogMemberPseudonymsTest`,
+`CatalogPseudonymKeyGuardTest`, `UserIdMdcFilterTest`, `ExchangeLimitFilterTest`,
+`exchange_catalog_alerts_test.yml`.*
 
 ### REQ-CATX-015 — every row marks its corrected values
 

@@ -1,0 +1,62 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: fires - one client is refused at a steady rate for three hours
+    interval: 1m
+    input_series:
+      - series: 'basetool_ingest_exchange_catalog_requests_total{application="basetool-ingest", client_id="versekit", domain="items", variant="member", outcome="rate_limited"}'
+        values: "0+1x240"
+      - series: 'basetool_ingest_exchange_catalog_requests_total{application="basetool-ingest", client_id="versekit", domain="manufacturers", variant="member", outcome="quota_exceeded"}'
+        values: "0+0.1x240"
+      - series: 'basetool_ingest_exchange_catalog_requests_total{application="basetool-ingest", client_id="other", domain="items", variant="member", outcome="ok"}'
+        values: "0+50x240"
+    alert_rule_test:
+      - eval_time: 90m
+        alertname: ExchangeCatalogLimitSustained
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: ExchangeCatalogLimitSustained
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              client_id: versekit
+            exp_annotations:
+              summary: "Exchange client versekit keeps hitting the catalogue limits"
+              description: "For two hours the ingest gateway has refused more than 10 catalogue reads an hour of client versekit with 429 RATE_LIMITED or QUOTA_EXCEEDED (60 reads a minute per member, 600 per client, 10 transfers per member and domain a UTC day, REQ-CATX-014). A sync that ignores Retry-After, refetches whole snapshots instead of sending If-None-Match, or a scraper behind one client looks like this; a single burst stays silent. Check the Catalogue requests row of the Exchange dashboard and the pseudonymous catalog read log lines of the client, contact its author, and cut it off as the runbook lists if it does not stop."
+
+  - name: silent - a single burst of refusals
+    interval: 1m
+    input_series:
+      - series: 'basetool_ingest_exchange_catalog_requests_total{application="basetool-ingest", client_id="versekit", domain="items", variant="member", outcome="rate_limited"}'
+        values: "0x30 500x210"
+    alert_rule_test:
+      - eval_time: 1h
+        alertname: ExchangeCatalogLimitSustained
+        exp_alerts: []
+      - eval_time: 2h
+        alertname: ExchangeCatalogLimitSustained
+        exp_alerts: []
+      - eval_time: 3h
+        alertname: ExchangeCatalogLimitSustained
+        exp_alerts: []
+      - eval_time: 4h
+        alertname: ExchangeCatalogLimitSustained
+        exp_alerts: []
+
+  - name: silent - steady refusals below ten an hour
+    interval: 1m
+    input_series:
+      - series: 'basetool_ingest_exchange_catalog_requests_total{application="basetool-ingest", client_id="versekit", domain="items", variant="member", outcome="rate_limited"}'
+        values: "0+0.05x240"
+      - series: 'basetool_ingest_exchange_catalog_requests_total{application="basetool-ingest", client_id="versekit", domain="items", variant="member", outcome="quota_exceeded"}'
+        values: "0+0.05x240"
+    alert_rule_test:
+      - eval_time: 3h
+        alertname: ExchangeCatalogLimitSustained
+        exp_alerts: []
+      - eval_time: 4h
+        alertname: ExchangeCatalogLimitSustained
+        exp_alerts: []

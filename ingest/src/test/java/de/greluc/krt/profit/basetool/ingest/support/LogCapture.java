@@ -58,7 +58,33 @@ public final class LogCapture {
    * @throws IllegalStateException wrapping any checked exception the block throws
    */
   public static List<ILoggingEvent> capture(Class<?> source, Level level, ThrowingRunnable block) {
-    Logger logger = (Logger) LoggerFactory.getLogger(source);
+    return capture((Logger) LoggerFactory.getLogger(source), level, block);
+  }
+
+  /**
+   * Runs {@code block} with a list appender attached to the root logger and returns every event any
+   * logger emitted.
+   *
+   * @param level the level the root logger is temporarily set to
+   * @param block the code to run while capturing
+   * @return the captured events, in emission order
+   * @throws IllegalStateException wrapping any checked exception the block throws
+   */
+  public static List<ILoggingEvent> captureAll(Level level, ThrowingRunnable block) {
+    return capture(
+        (Logger) LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME), level, block);
+  }
+
+  /**
+   * Runs {@code block} with a list appender attached to {@code logger}.
+   *
+   * @param logger the captured logger
+   * @param level the level the logger is temporarily set to
+   * @param block the code to run while capturing
+   * @return the captured events, in emission order
+   * @throws IllegalStateException wrapping any checked exception the block throws
+   */
+  private static List<ILoggingEvent> capture(Logger logger, Level level, ThrowingRunnable block) {
     Level original = logger.getLevel();
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
     appender.start();
