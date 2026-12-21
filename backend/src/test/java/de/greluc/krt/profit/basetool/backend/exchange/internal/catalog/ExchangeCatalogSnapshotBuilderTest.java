@@ -28,6 +28,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshness;
@@ -46,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -218,21 +220,43 @@ class ExchangeCatalogSnapshotBuilderTest {
     }
   }
 
+  @Test
+  void aDomainWhoseRowsAreNeverMergedListsNoRedirects() {
+    when(versions.findByDomainAndVariantAndSupersededAtIsNull(any(), any()))
+        .thenReturn(Optional.empty());
+
+    builder().build(source(ExchangeCatalogDomain.BLUEPRINTS, null));
+
+    ArgumentCaptor<ExchangeCatalogVersion> saved =
+        ArgumentCaptor.forClass(ExchangeCatalogVersion.class);
+    verify(versions, times(2)).save(saved.capture());
+    for (ExchangeCatalogVersion version : saved.getAllValues()) {
+      assertThat(version.getDomain()).isEqualTo(ExchangeCatalogDomain.BLUEPRINTS);
+      assertThat(MAPPER.readTree(version.getEntry()).get("redirects").isEmpty()).isTrue();
+    }
+    verifyNoInteractions(redirects);
+  }
+
   private ExchangeCatalogSnapshotBuilder builder() {
     return new ExchangeCatalogSnapshotBuilder(
         freshness, redirects, versions, pages, MAPPER, Clock.fixed(NOW, ZoneOffset.UTC));
   }
 
   private ExchangeCatalogRowSource source() {
+    return source(ExchangeCatalogDomain.MANUFACTURERS, CatalogueRedirectKind.MANUFACTURER);
+  }
+
+  private ExchangeCatalogRowSource source(
+      ExchangeCatalogDomain domain, @Nullable CatalogueRedirectKind redirectKind) {
     return new ExchangeCatalogRowSource() {
       @Override
       public ExchangeCatalogDomain domain() {
-        return ExchangeCatalogDomain.MANUFACTURERS;
+        return domain;
       }
 
       @Override
-      public CatalogueRedirectKind redirectKind() {
-        return CatalogueRedirectKind.MANUFACTURER;
+      public Optional<CatalogueRedirectKind> redirectKind() {
+        return Optional.ofNullable(redirectKind);
       }
 
       @Override

@@ -38,6 +38,7 @@ export const P4K_KINDS = [
     'BLUEPRINT_POOL',
     'CONTRACT',
     'CONTRACT_SCENARIO',
+    'RESOURCE_TYPE',
 ];
 
 /** The one kind no correction can address (REQ-P4K-091). */

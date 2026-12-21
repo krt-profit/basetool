@@ -75,6 +75,15 @@ public final class ExchangeRoutes {
   /** The items catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-013). */
   public static final String CATALOG_ITEMS = "/catalog/items";
 
+  /** The blueprints catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-018). */
+  public static final String CATALOG_BLUEPRINTS = "/catalog/blueprints";
+
+  /** The commodities catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-019). */
+  public static final String CATALOG_COMMODITIES = "/catalog/commodities";
+
+  /** The blueprint pools catalogue domain, read under the blueprints' scope (REQ-CATX-020). */
+  public static final String CATALOG_BLUEPRINT_POOLS = "/catalog/blueprint-pools";
+
   /** One snapshot page below a catalogue domain's entry point (REQ-CATX-005). */
   public static final String CATALOG_PAGE = "/v/{version}/{page}";
 
@@ -118,6 +127,24 @@ public final class ExchangeRoutes {
               HttpMethod.GET,
               GATEWAY + CATALOG_ITEMS + CATALOG_PAGE,
               "exchange.catalog.items.read"),
+          route(HttpMethod.GET, GATEWAY + CATALOG_BLUEPRINTS, "exchange.catalog.blueprints.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_BLUEPRINTS + CATALOG_PAGE,
+              "exchange.catalog.blueprints.read"),
+          route(HttpMethod.GET, GATEWAY + CATALOG_COMMODITIES, "exchange.catalog.commodities.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_COMMODITIES + CATALOG_PAGE,
+              "exchange.catalog.commodities.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_BLUEPRINT_POOLS,
+              "exchange.catalog.blueprints.read"),
+          route(
+              HttpMethod.GET,
+              GATEWAY + CATALOG_BLUEPRINT_POOLS + CATALOG_PAGE,
+              "exchange.catalog.blueprints.read"),
           route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),
           write(

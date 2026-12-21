@@ -41,6 +41,20 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankR
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintDraftDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintGroupDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintIngredientDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintModifierDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPoolDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPoolPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPoolSlotDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintRecipeDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintReturnDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintSegmentDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCargoContainerDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCommodityDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCommodityPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogEntryDto;
@@ -55,6 +69,8 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogResourceGroupDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogResourceTypeDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChoiceRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChosenDto;
@@ -237,6 +253,52 @@ class ExchangeFieldRatchetTest {
               ExchangeCatalogItemPortDefinitionPublicDto.class,
               "catalog-items.schema.json#/$defs/portDefinitionPublic"),
           Map.entry(
+              ExchangeCatalogBlueprintDto.class, "catalog-blueprints.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogBlueprintPublicDto.class,
+              "catalog-blueprints.schema.json#/$defs/public"),
+          Map.entry(
+              ExchangeCatalogBlueprintRecipeDto.class,
+              "catalog-blueprints.schema.json#/$defs/recipe"),
+          Map.entry(
+              ExchangeCatalogBlueprintGroupDto.class,
+              "catalog-blueprints.schema.json#/$defs/group"),
+          Map.entry(
+              ExchangeCatalogBlueprintModifierDto.class,
+              "catalog-blueprints.schema.json#/$defs/modifier"),
+          Map.entry(
+              ExchangeCatalogBlueprintSegmentDto.class,
+              "catalog-blueprints.schema.json#/$defs/segment"),
+          Map.entry(
+              ExchangeCatalogBlueprintIngredientDto.class,
+              "catalog-blueprints.schema.json#/$defs/ingredient"),
+          Map.entry(
+              ExchangeCatalogBlueprintReturnDto.class,
+              "catalog-blueprints.schema.json#/$defs/dismantleReturn"),
+          Map.entry(
+              ExchangeCatalogBlueprintPoolDto.class,
+              "catalog-blueprint-pools.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogBlueprintPoolPublicDto.class,
+              "catalog-blueprint-pools.schema.json#/$defs/public"),
+          Map.entry(
+              ExchangeCatalogBlueprintPoolSlotDto.class,
+              "catalog-blueprint-pools.schema.json#/$defs/slot"),
+          Map.entry(
+              ExchangeCatalogCommodityDto.class, "catalog-commodities.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogCommodityPublicDto.class,
+              "catalog-commodities.schema.json#/$defs/public"),
+          Map.entry(
+              ExchangeCatalogResourceGroupDto.class,
+              "catalog-commodities.schema.json#/$defs/resourceGroup"),
+          Map.entry(
+              ExchangeCatalogResourceTypeDto.class,
+              "catalog-commodities.schema.json#/$defs/resourceType"),
+          Map.entry(
+              ExchangeCatalogCargoContainerDto.class,
+              "catalog-commodities.schema.json#/$defs/cargoContainer"),
+          Map.entry(
               ExchangeCatalogCorrectionDto.class, "catalog-correction.schema.json#/$defs/member"),
           Map.entry(
               ExchangeCatalogCorrectionPublicDto.class,
@@ -298,7 +360,10 @@ class ExchangeFieldRatchetTest {
             "catalog-row.schema.json",
             "catalog-correction.schema.json",
             "catalog-manufacturers.schema.json",
-            "catalog-items.schema.json");
+            "catalog-items.schema.json",
+            "catalog-blueprints.schema.json",
+            "catalog-blueprint-pools.schema.json",
+            "catalog-commodities.schema.json");
     for (String file : variants) {
       Set<String> member = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/member");
       Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/public");
@@ -316,7 +381,10 @@ class ExchangeFieldRatchetTest {
         List.of(
             "catalog-row.schema.json",
             "catalog-manufacturers.schema.json",
-            "catalog-items.schema.json")) {
+            "catalog-items.schema.json",
+            "catalog-blueprints.schema.json",
+            "catalog-blueprint-pools.schema.json",
+            "catalog-commodities.schema.json")) {
       Set<String> member = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/member");
       Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/public");
       assertThat(pub)

@@ -33,11 +33,37 @@ import org.jetbrains.annotations.Nullable;
 public record CatalogueAttested<T>(@Nullable T value, @NotNull P4kValueOrigin origin) {
 
   /**
+   * Reads a column's stored value with its attested origin, fail-closed.
+   *
+   * @param origins the row's attestations
+   * @param column the column name
+   * @param stored the stored value; an entity's id counts as the entity
+   * @param <T> the value's type
+   * @return the value with its origin, {@link P4kValueOrigin#ENCRYPTED} when none is attested
+   */
+  @NotNull
+  public static <T> CatalogueAttested<T> of(
+      @NotNull P4kValueOrigins origins, @NotNull String column, @Nullable T stored) {
+    P4kValueOrigin origin = origins.originOf(column, stored);
+    return new CatalogueAttested<>(stored, origin == null ? P4kValueOrigin.ENCRYPTED : origin);
+  }
+
+  /**
    * Tells whether the value is attested as coming from unencrypted game files only.
    *
    * @return {@code true} for {@link P4kValueOrigin#UNENCRYPTED}
    */
   public boolean unencrypted() {
     return origin == P4kValueOrigin.UNENCRYPTED;
+  }
+
+  /**
+   * Returns the value only when it is attested as coming from unencrypted game files only.
+   *
+   * @return the value, or {@code null} for any other origin
+   */
+  @Nullable
+  public T unencryptedValue() {
+    return unencrypted() ? value : null;
   }
 }

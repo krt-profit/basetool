@@ -506,6 +506,7 @@ function createdTotal(result) {
         result.blueprintPools,
         result.contracts,
         result.contractScenarios,
+        result.resourceTypes,
     ];
     let sum = 0;
     blocks.forEach((c) => {
@@ -744,6 +745,10 @@ function renderResult(result) {
         [
             krtI18nText(i18n().rowContractScenarios, 'krtP4kImportI18n.rowContractScenarios'),
             result.contractScenarios || undefined,
+        ],
+        [
+            krtI18nText(i18n().rowResourceTypes, 'krtP4kImportI18n.rowResourceTypes'),
+            result.resourceTypes || undefined,
         ],
     ];
     const body = $('krt-p4k-rows');

@@ -516,6 +516,12 @@ class ExchangeGoldenAnswerTest {
     routes.put("route-get-catalog-manufacturers-page", get("/catalog/manufacturers/v/7/1"));
     routes.put("route-get-catalog-items", get("/catalog/items"));
     routes.put("route-get-catalog-items-page", get("/catalog/items/v/7/1"));
+    routes.put("route-get-catalog-blueprints", get("/catalog/blueprints"));
+    routes.put("route-get-catalog-blueprints-page", get("/catalog/blueprints/v/7/1"));
+    routes.put("route-get-catalog-commodities", get("/catalog/commodities"));
+    routes.put("route-get-catalog-commodities-page", get("/catalog/commodities/v/7/1"));
+    routes.put("route-get-catalog-blueprint-pools", get("/catalog/blueprint-pools"));
+    routes.put("route-get-catalog-blueprint-pools-page", get("/catalog/blueprint-pools/v/7/1"));
     routes.put("route-get-loaner-matrix", get("/loaner-matrix"));
     routes.put("route-get-blueprints", get("/me/blueprints?cursor=c-17&limit=50"));
     routes.put(
@@ -658,6 +664,18 @@ class ExchangeGoldenAnswerTest {
             fixture("catalog-entry/valid/items-member.json");
         case "GET /api/v1/exchange/catalog/domains/items/v/{version}/{page}" ->
             fixture("catalog-page--itemsPage/valid/first-page.json");
+        case "GET /api/v1/exchange/catalog/domains/blueprints" ->
+            fixture("catalog-entry/valid/blueprints-member.json");
+        case "GET /api/v1/exchange/catalog/domains/blueprints/v/{version}/{page}" ->
+            fixture("catalog-page--blueprintsPage/valid/first-page.json");
+        case "GET /api/v1/exchange/catalog/domains/commodities" ->
+            fixture("catalog-entry/valid/commodities-member.json");
+        case "GET /api/v1/exchange/catalog/domains/commodities/v/{version}/{page}" ->
+            fixture("catalog-page--commoditiesPage/valid/first-page.json");
+        case "GET /api/v1/exchange/catalog/domains/blueprint-pools" ->
+            fixture("catalog-entry/valid/blueprint-pools-member.json");
+        case "GET /api/v1/exchange/catalog/domains/blueprint-pools/v/{version}/{page}" ->
+            fixture("catalog-page--blueprintPoolsPage/valid/first-page.json");
         case "GET /api/v1/exchange/loaner-matrix" ->
             fixture("loaner-matrix/valid/granted-and-possible.json");
         case "GET /api/v1/exchange/me/blueprints" -> fixture("page--blueprintPage/valid/feed.json");

@@ -214,7 +214,7 @@ class CatalogueItemReaderService implements CatalogueItemReader {
   @NotNull
   private static <T> CatalogueAttested<T> attested(
       @NotNull P4kValueOrigins origins, @NotNull String column, @Nullable T stored) {
-    return new CatalogueAttested<>(stored, originOf(origins, column, stored));
+    return CatalogueAttested.of(origins, column, stored);
   }
 
   /**

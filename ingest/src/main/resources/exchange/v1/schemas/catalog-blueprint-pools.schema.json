@@ -1,0 +1,121 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-blueprint-pools.schema.json",
+  "title": "Catalogue blueprint pool row",
+  "description": "One blueprint pool of the catalogue domain blueprint-pools, in the member and in the public variant, with its slots in the catalogue's order.",
+  "$defs": {
+    "member": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/member"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "totalWeight": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "slots": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/slot"
+              }
+            }
+          },
+          "required": [
+            "className",
+            "totalWeight",
+            "slots"
+          ]
+        }
+      ]
+    },
+    "public": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/public"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "totalWeight": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "slots": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/slot"
+              }
+            }
+          },
+          "required": [
+            "className",
+            "totalWeight",
+            "slots"
+          ]
+        }
+      ]
+    },
+    "slot": {
+      "type": "object",
+      "description": "One slot of the pool; slot is its index in the pool's slot list.",
+      "properties": {
+        "slot": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "blueprintBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "blueprintGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "weight": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "slot",
+        "blueprintBt",
+        "blueprintGuid",
+        "weight"
+      ]
+    }
+  }
+}

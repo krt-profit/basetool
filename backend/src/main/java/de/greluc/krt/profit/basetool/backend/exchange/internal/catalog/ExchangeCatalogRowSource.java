@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal.catalog;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueRedirectKind;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogRow;
 import java.util.List;
+import java.util.Optional;
 import org.jetbrains.annotations.NotNull;
 
 /** Supplies the rows of one catalogue domain to the snapshot build (REQ-CATX-005). */
@@ -38,10 +39,10 @@ public interface ExchangeCatalogRowSource {
   /**
    * Returns the kind of the catalogue merges the domain publishes as redirects.
    *
-   * @return the redirect kind
+   * @return the redirect kind, empty for a domain whose rows are never merged
    */
   @NotNull
-  CatalogueRedirectKind redirectKind();
+  Optional<CatalogueRedirectKind> redirectKind();
 
   /**
    * Reads the rows of one variant inside the build's transaction.

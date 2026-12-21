@@ -86,7 +86,13 @@ class ExchangeRoutesContractTest {
             "/exchange/v1/catalog/manufacturers", "exchange.catalog.manufacturers.read",
             "/exchange/v1/catalog/manufacturers/v/7/1", "exchange.catalog.manufacturers.read",
             "/exchange/v1/catalog/items", "exchange.catalog.items.read",
-            "/exchange/v1/catalog/items/v/7/1", "exchange.catalog.items.read");
+            "/exchange/v1/catalog/items/v/7/1", "exchange.catalog.items.read",
+            "/exchange/v1/catalog/blueprints", "exchange.catalog.blueprints.read",
+            "/exchange/v1/catalog/blueprints/v/7/1", "exchange.catalog.blueprints.read",
+            "/exchange/v1/catalog/commodities", "exchange.catalog.commodities.read",
+            "/exchange/v1/catalog/commodities/v/7/1", "exchange.catalog.commodities.read",
+            "/exchange/v1/catalog/blueprint-pools", "exchange.catalog.blueprints.read",
+            "/exchange/v1/catalog/blueprint-pools/v/7/1", "exchange.catalog.blueprints.read");
     scopes.forEach((path, scope) -> {
       ExchangeRoutes.Route route = ExchangeRoutes.find("GET", path).orElseThrow();
       assertThat(route.capability()).as(path).isEqualTo(scope);
@@ -97,6 +103,8 @@ class ExchangeRoutesContractTest {
     assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/items/v/7")).isEmpty();
     assertThat(ExchangeRoutes.find("POST", "/exchange/v1/catalog/manufacturers")).isEmpty();
     assertThat(ExchangeRoutes.find("POST", "/exchange/v1/catalog/items")).isEmpty();
+    assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/blueprints/v/7")).isEmpty();
+    assertThat(ExchangeRoutes.find("POST", "/exchange/v1/catalog/commodities")).isEmpty();
   }
 
   @Test

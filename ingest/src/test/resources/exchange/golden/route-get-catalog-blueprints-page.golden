@@ -1,0 +1,27 @@
+=== request
+GET /exchange/v1/catalog/blueprints/v/7/1
+=== relayed
+GET /api/v1/exchange/catalog/domains/blueprints/v/7/1
+accept: application/json, application/problem+json
+accept-encoding: gzip, deflate
+authorization: Bearer gateway-service-token
+x-correlation-id: <correlation-id>
+x-exchange-capabilities: exchange.bank.queue,exchange.bank.read,exchange.bank.request,exchange.blueprints.read,exchange.blueprints.write,exchange.catalog.blueprints.read,exchange.catalog.commodities.read,exchange.catalog.items.read,exchange.catalog.manufacturers.read,exchange.connect,exchange.demand.details,exchange.demand.read,exchange.drafts.blueprints,exchange.drafts.refinery,exchange.hangar.read,exchange.hangar.write,exchange.joborders.read,exchange.joborders.write,exchange.orgstock.details,exchange.orgstock.read,exchange.orgstock.write,exchange.orgunits.read,exchange.patch.read,exchange.patch.write,exchange.refinery.read,exchange.refinery.store,exchange.refinery.write,exchange.stock.read,exchange.stock.write
+x-exchange-client: versekit
+x-exchange-connected-at: <connected-at>
+x-exchange-installation: <thumbprint>
+x-ingest-on-behalf-of: 6f1c2e7a-3b4d-4c5e-8f60-718293a4b5c6
+=== response
+200
+cache-control: private, max-age=604800, immutable
+content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+content-type: application/json
+dpop-nonce: <dpop-nonce>
+ratelimit: limit=1000, remaining=<remaining>, reset=<reset>
+ratelimit-policy: 1000;w=60
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+x-content-type-options: nosniff
+x-correlation-id: <correlation-id>
+x-frame-options: DENY
+x-xss-protection: 0
+{"domain":"blueprints","variant":"MEMBER","version":7,"page":1,"pageCount":1,"rows":[{"bt":"1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b","guid":"a0b1c2d3-e4f5-4a6b-9c7d-8e9f0a1b2c3d","retired":null,"visibleInBasetool":true,"sources":["P4K","SC_WIKI"],"key":"BP_CRAFT_MiningHead_Helix_S1","name":"Helix I Mining Laser","itemBt":"6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d","itemGuid":"d4c3b2a1-f6e5-4d7c-9b8a-1f0e2d3c4b5a","categoryBt":"7e8f9a0b-1c2d-4e3f-9a4b-5c6d7e8f9a0b","categoryGuid":"e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a8b","craftTimeSeconds":180,"availableByDefault":false,"dismantleTimeSeconds":45,"dismantleEfficiency":0.5,"recipe":{"requiredGroupCount":null,"modifiers":[],"groups":[{"key":"FRAME","optional":false,"requiredCount":1,"modifiers":[{"propertyGuid":"9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d","propertyKey":"mining_laser_power","valueKind":"MULTIPLIER","qualityMin":0.0,"qualityMax":1000.0,"atMinQuality":0.9,"atMaxQuality":1.15,"segments":[]}],"ingredients":[{"kind":"RESOURCE","resourceGuid":"0f1e2d3c-4b5a-4697-9887-a6b5c4d3e2f1","itemGuid":null,"commodityBt":"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e","itemBt":null,"quantityScu":0.6,"quantityUnits":null,"minQuality":0}]},{"key":"LENS","optional":true,"requiredCount":1,"modifiers":[],"ingredients":[{"kind":"ITEM","resourceGuid":null,"itemGuid":"b7c8d9e0-f1a2-4b3c-8d4e-5f6a7b8c9d0e","commodityBt":null,"itemBt":"c8d9e0f1-a2b3-4c4d-9e5f-6a7b8c9d0e1f","quantityScu":null,"quantityUnits":1,"minQuality":null}]}]},"dismantleReturns":[{"resourceGuid":"0f1e2d3c-4b5a-4697-9887-a6b5c4d3e2f1","commodityBt":"2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e","quantityScu":0.3}],"corrections":[{"pointer":"/recipe","exportPath":"tiers[0].mandatory[0].quantity","index":null,"raw":0.5,"since":"2026-12-12T10:30:00Z","state":"ACTIVE","reason":{"de":"Menge laut Spieltest.","en":"Quantity per playtest."},"evidence":null,"source":"CURATOR","confirmedBuild":{"version":"4.5.0-live.10144571","changeNumber":10144571}}]}]}

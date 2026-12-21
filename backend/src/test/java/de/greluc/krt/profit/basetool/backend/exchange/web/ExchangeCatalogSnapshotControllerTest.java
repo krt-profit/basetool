@@ -56,6 +56,8 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
@@ -233,6 +235,37 @@ class ExchangeCatalogSnapshotControllerTest {
     mockMvc.perform(relayed(items + "/v/1/1", itemsScope)).andExpect(status().isOk());
     mockMvc
         .perform(relayed(PATH, itemsScope))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "BLUEPRINTS, blueprints, CATALOG_BLUEPRINTS_READ",
+    "COMMODITIES, commodities, CATALOG_COMMODITIES_READ",
+    "BLUEPRINT_POOLS, blueprint-pools, CATALOG_BLUEPRINTS_READ"
+  })
+  void theBlueprintAndCommodityDomainsAreServedBehindTheirOwnCapability(
+      ExchangeCatalogDomain domain, String slug, ExchangeCapability capability) throws Exception {
+    version(domain, 1L, null);
+    String path = "/api/v1/exchange/catalog/domains/" + slug;
+    String scope = "exchange.connect," + capability.getScope();
+
+    mockMvc
+        .perform(relayed(path, scope))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+
+    client.setCapabilities(EnumSet.of(ExchangeCapability.CONNECT, capability));
+    clientRepository.saveAndFlush(client);
+
+    mockMvc
+        .perform(relayed(path, scope))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.version").value(1));
+    mockMvc.perform(relayed(path + "/v/1/1", scope)).andExpect(status().isOk());
+    mockMvc
+        .perform(relayed(PATH, scope))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
   }

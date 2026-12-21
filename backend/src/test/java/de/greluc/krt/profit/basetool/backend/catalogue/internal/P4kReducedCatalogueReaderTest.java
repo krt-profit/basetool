@@ -47,8 +47,11 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kPledgeSna
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerk;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationPerkListDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeCargoContainer;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledge;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipStorePledges;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStorageRegistration;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStreamedRowLimit;
@@ -111,6 +114,9 @@ class P4kReducedCatalogueReaderTest {
   /** A field of a contract row that no part keeps. */
   private static final String SKIPPED_CONTRACT_FIELD = "cooldownLayers";
 
+  private static final String ORE_TUNGSTEN = "addc9aa4-5d2d-4c0d-b01b-ad2b2e50a5d6";
+  private static final String ENCRYPTED_MARKER = "containsEncryptedSource";
+
   /** The zeros of a padding array: 16 MiB of JSON, an array of eight million nodes as a tree. */
   private static final int PADDING_ELEMENTS = 8 * 1024 * 1024;
 
@@ -146,7 +152,6 @@ class P4kReducedCatalogueReaderTest {
         .allSatisfy(kind -> assertThat(head.isComplete(kind)).as(kind.name()).isTrue());
     assertThat(head.isComplete(P4kCatalogue.LOADOUTS)).isTrue();
     assertThat(head.isComplete(P4kCatalogue.PAINTS)).isTrue();
-    assertThat(head.isComplete(P4kCatalogue.RESOURCE_TYPES)).isTrue();
     assertThat(head.isComplete(P4kCatalogue.STORAGE_REGISTRATIONS)).isTrue();
     assertThat(head.isComplete(P4kCatalogue.EARNED_SCOPES)).isTrue();
   }
@@ -469,6 +474,88 @@ class P4kReducedCatalogueReaderTest {
     assertThat(P4kLocalisedText.enOf(helmet.name())).isEqualTo("Expo-hall Day 01");
     assertThat(P4kLocalisedText.enOf(helmet.description())).isNull();
     assertThat(helmet.rewardItemGuid()).isEqualTo("6e0b78ef-3bab-49d1-abb0-aa8f092918de");
+  }
+
+  @Test
+  void theResourceTypes_areReadWithTheirCargoBoxCheckAndContainersInOrder() {
+    P4kResourceTypeDto ore = oreTungsten(P4kTestCatalogues.reducedTree());
+
+    assertThat(ore.className()).isEqualTo("Ore_Tungsten");
+    assertThat(ore.validateDefaultCargoBox())
+        .isEqualTo(new P4kSourced<>(true, P4kValueOrigin.UNENCRYPTED));
+    List<P4kResourceTypeCargoContainer> containers = Objects.requireNonNull(ore.cargoContainers());
+    assertThat(containers)
+        .extracting(container -> container.slot().value())
+        .containsExactly(
+            "one_eighthSCU",
+            "one_quarterSCU",
+            "one_halfSCU",
+            "oneSCU",
+            "twoSCU",
+            "fourSCU",
+            "eightSCU",
+            "sixteenSCU",
+            "twentyFourSCU",
+            "thirtyTwoSCU");
+    assertThat(containers.getFirst().entityClassGuid().value())
+        .as("a slot the catalogue states without an entity class reads without one")
+        .isNull();
+    assertThat(containers.getFirst().origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+    assertThat(containers.get(3).entityClassGuid().value())
+        .isEqualTo("ffea8c03-60a0-4d6f-b2ee-d847e084a8f6");
+    assertThat(containers.get(3).origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void anEncryptedCargoBoxCheckOrContainerSlot_isReadWithTheEncryptedOrigin() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ObjectNode row = oreTungstenRow(root);
+    ((ObjectNode) row.get("validateDefaultCargoBox")).put(ENCRYPTED_MARKER, true);
+    JsonNode oneScu = row.get("defaultCargoContainers").get("value").get(3);
+    ((ObjectNode) oneScu.get("value").get("slot")).put(ENCRYPTED_MARKER, true);
+
+    P4kResourceTypeDto ore = oreTungsten(root);
+
+    assertThat(ore.validateDefaultCargoBox().origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    List<P4kResourceTypeCargoContainer> containers = Objects.requireNonNull(ore.cargoContainers());
+    assertThat(containers.get(3).origin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(containers.get(4).origin()).isEqualTo(P4kValueOrigin.UNENCRYPTED);
+  }
+
+  @Test
+  void aResourceTypeWithoutAContainerList_readsNone() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    ObjectNode row = oreTungstenRow(root);
+    row.remove("defaultCargoContainers");
+    row.remove("validateDefaultCargoBox");
+
+    P4kResourceTypeDto ore = oreTungsten(root);
+
+    assertThat(ore.cargoContainers()).isNull();
+    assertThat(ore.validateDefaultCargoBox().value()).isNull();
+  }
+
+  /**
+   * Reads the resource type {@code Ore_Tungsten} of a catalogue.
+   *
+   * @param root the envelope
+   * @return the type as read
+   */
+  private P4kResourceTypeDto oreTungsten(@NotNull JsonNode root) {
+    return read(root).resourceTypes().stream()
+        .filter(type -> ORE_TUNGSTEN.equals(type.guid()))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  /**
+   * Finds the row of the resource type {@code Ore_Tungsten}.
+   *
+   * @param root the envelope
+   * @return the mutable row
+   */
+  private static ObjectNode oreTungstenRow(@NotNull ObjectNode root) {
+    return P4kReducedRecords.row(root, P4kReducedRecords.RESOURCE_TYPES, "guid", ORE_TUNGSTEN);
   }
 
   @Test

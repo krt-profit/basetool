@@ -7,7 +7,8 @@
   "properties": {
     "domain": {
       "type": "string",
-      "pattern": "^[a-z]{1,32}$"
+      "maxLength": 32,
+      "pattern": "^[a-z]+(-[a-z]+)*$"
     },
     "variant": {
       "type": "string",
@@ -110,6 +111,114 @@
               "type": "array",
               "items": {
                 "$ref": "catalog-items.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "blueprintsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-blueprints.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "blueprintsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-blueprints.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "commoditiesPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-commodities.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "commoditiesPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-commodities.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "blueprintPoolsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-blueprint-pools.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "blueprintPoolsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-blueprint-pools.schema.json#/$defs/public"
               }
             }
           }

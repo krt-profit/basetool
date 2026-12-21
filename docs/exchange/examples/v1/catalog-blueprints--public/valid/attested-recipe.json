@@ -1,0 +1,84 @@
+{
+  "bt": "1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b",
+  "guid": "a0b1c2d3-e4f5-4a6b-9c7d-8e9f0a1b2c3d",
+  "retired": null,
+  "key": "BP_CRAFT_MiningHead_Helix_S1",
+  "itemBt": null,
+  "itemGuid": null,
+  "categoryBt": "7e8f9a0b-1c2d-4e3f-9a4b-5c6d7e8f9a0b",
+  "categoryGuid": "e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a8b",
+  "craftTimeSeconds": 180,
+  "availableByDefault": null,
+  "dismantleTimeSeconds": null,
+  "dismantleEfficiency": null,
+  "recipe": {
+    "requiredGroupCount": null,
+    "modifiers": [],
+    "groups": [
+      {
+        "key": "FRAME",
+        "optional": false,
+        "requiredCount": 1,
+        "modifiers": [
+          {
+            "propertyGuid": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+            "propertyKey": null,
+            "valueKind": "MULTIPLIER",
+            "qualityMin": 0.0,
+            "qualityMax": 1000.0,
+            "atMinQuality": 0.9,
+            "atMaxQuality": 1.15,
+            "segments": []
+          }
+        ],
+        "ingredients": [
+          {
+            "kind": "RESOURCE",
+            "resourceGuid": "0f1e2d3c-4b5a-4697-9887-a6b5c4d3e2f1",
+            "itemGuid": null,
+            "commodityBt": null,
+            "itemBt": null,
+            "quantityScu": 0.6,
+            "quantityUnits": null,
+            "minQuality": 0
+          }
+        ]
+      },
+      {
+        "key": "LENS",
+        "optional": true,
+        "requiredCount": 1,
+        "modifiers": [],
+        "ingredients": [
+          {
+            "kind": "ITEM",
+            "resourceGuid": null,
+            "itemGuid": "b7c8d9e0-f1a2-4b3c-8d4e-5f6a7b8c9d0e",
+            "commodityBt": null,
+            "itemBt": null,
+            "quantityScu": null,
+            "quantityUnits": 1,
+            "minQuality": null
+          }
+        ]
+      }
+    ]
+  },
+  "dismantleReturns": [
+    {
+      "resourceGuid": "0f1e2d3c-4b5a-4697-9887-a6b5c4d3e2f1",
+      "commodityBt": null,
+      "quantityScu": 0.3
+    }
+  ],
+  "corrections": [
+    {
+      "pointer": "/recipe",
+      "exportPath": "tiers[0].mandatory[0].quantity",
+      "index": null,
+      "raw": 0.5,
+      "since": "2026-12-12T10:30:00Z",
+      "state": "ACTIVE"
+    }
+  ]
+}

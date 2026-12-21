@@ -35,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputatio
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationScopeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kReputationStandingDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShipDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kStarmapObjectDto;
@@ -87,6 +88,7 @@ final class P4kCorrectableKinds {
       case BLUEPRINT_POOL -> P4kBlueprintPoolDto.class;
       case CONTRACT -> P4kContractDto.class;
       case CONTRACT_SCENARIO -> P4kContractScenarioDto.class;
+      case RESOURCE_TYPE -> P4kResourceTypeDto.class;
       case SHIP_PLEDGE ->
           throw new IllegalArgumentException("The pledge dataset is not correctable.");
     };

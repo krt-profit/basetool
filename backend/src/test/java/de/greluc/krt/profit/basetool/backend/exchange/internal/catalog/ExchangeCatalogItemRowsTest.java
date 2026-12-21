@@ -86,7 +86,7 @@ class ExchangeCatalogItemRowsTest {
 
     assertThat(rows.domain()).isEqualTo(ExchangeCatalogDomain.ITEMS);
     assertThat(rows.domain().getSlug()).isEqualTo("items");
-    assertThat(rows.redirectKind()).isEqualTo(CatalogueRedirectKind.ITEM);
+    assertThat(rows.redirectKind()).contains(CatalogueRedirectKind.ITEM);
   }
 
   @Test

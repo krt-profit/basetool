@@ -1776,7 +1776,8 @@ conflict with the real one's row and the second "Man-made" group's (`Bulk_Suppli
 The import reads the catalogue's `resourceTypes` when it lists them (`P4kResourceTypeDto`: GUID,
 class name, name and the `groupGuids` that list the type; every type of LIVE 4.10.200 has exactly
 one); a catalogue without the kind is read as before, and a type a commodity names is then known
-by that record's `typeGuid`. A live material no commodity record of the run reconciles, whose
+by that record's `typeGuid`. The import also stores the types as rows of their own
+(REQ-P4K-113). A live material no commodity record of the run reconciles, whose
 group is none or an admin category, takes the group of the type it stands for:
 
 - **G1:** the type of its SC Wiki UUID, else of its stored `p4k_subtype_uuid`;
@@ -4827,6 +4828,46 @@ their leading `$`, the port's tags and its required tags as the catalogue spells
 `P4kItemPorts`, `P4kItemPort`, `P4kItemPortReconciler`, `GameItemPort`, `GameItemPortRepository`,
 `CatalogueItemReassignmentRepository#itemPorts`, `CatalogueItemReaderService`, V532 · **Issues:**
 #3098
+
+### REQ-P4K-113 — a resource type is imported with its default cargo containers
+
+The reduced catalogue lists the `ResourceType` records in `definitions.resourceTypes`. Beside the
+commodity joins that read them in memory (REQ-P4K-024, REQ-P4K-073), the import stores each as the
+kind `RESOURCE_TYPE` (completeness key `resourceTypes`, complete while the dataset is listed with
+the selection `all`), keyed by the type's GUID, in `resource_type` (`V536`).
+
+- **Columns.** The class name and `validate_default_cargo_box`, the record's
+  `validateDefaultCargoBox` mirrored as the catalogue states it; a type without one stores none.
+  p4kx states no volatility, and the import stores none.
+- **Default cargo containers.** `resource_type_cargo_container` keeps every entry of
+  `defaultCargoContainers` in the catalogue's order: its size slot (e.g. `oneSCU`) and the GUID of
+  the entity class the game spawns for it. A slot that names no entity class stays a slot without
+  one, and an entity the Basetool lacks keeps its GUID; the container carries no foreign key. An
+  entry without a slot is not stored.
+- **Left out.** The thumbnails (`defaultThumbnailPath`, `defaultThumbnailPathSVG`,
+  `rttThumbnailEntityClass`) are game media and are not read (ADR-0344); `properties`, the density,
+  the refined version and the name are not stored with the row.
+- **Origins.** The class name and `validate_default_cargo_box` are attested in
+  `p4k_value_origins` with the origin of their cells; a container carries the strictest origin of
+  its cells, so a container whose slot or entity link is encrypted carries `ENCRYPTED`
+  (REQ-P4K-085).
+- **Runs.** A matched type's containers are replaced when the catalogue states a list; the type is
+  stamped and swept like the other kinds (REQ-P4K-011), opens no review case and can be corrected
+  on the corrections page (REQ-P4K-108).
+
+**Acceptance**
+
+- [x] A type is read with its default cargo box check and its containers in order, a slot without
+  an entity class read without one, each with its origin.
+- [x] An APPLY stores every type with its containers in order and attests its columns.
+- [x] A second APPLY matches every type and changes none.
+- [x] A complete catalogue without a type stamps its row.
+- [x] An encrypted default cargo box check or container is stored with the origin `ENCRYPTED`.
+
+**Enforced by:** `P4kReducedCatalogueReaderTest`, `P4kResourceTypeImportTest`,
+`P4kEnumCheckConstraintTest` · **Code:** `P4kReducedResources`, `P4kResourceTypeDto`,
+`P4kResourceTypeCargoContainer`, `P4kResourceTypeReconciler`, `ResourceType`,
+`ResourceTypeCargoContainer`, V536 · **Issues:** #3102
 
 ## Out of scope
 

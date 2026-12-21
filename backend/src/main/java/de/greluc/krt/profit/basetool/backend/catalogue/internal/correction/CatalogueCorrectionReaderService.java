@@ -112,6 +112,11 @@ class CatalogueCorrectionReaderService implements CatalogueCorrectionReader {
     return switch (kind) {
       case MANUFACTURER -> P4kKind.MANUFACTURER;
       case ITEM -> P4kKind.ITEM;
+      case BLUEPRINT -> P4kKind.BLUEPRINT;
+      case BLUEPRINT_POOL -> P4kKind.BLUEPRINT_POOL;
+      case COMMODITY -> P4kKind.COMMODITY;
+      case RESOURCE_GROUP -> P4kKind.RESOURCE_GROUP;
+      case RESOURCE_TYPE -> P4kKind.RESOURCE_TYPE;
     };
   }
 

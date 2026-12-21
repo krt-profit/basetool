@@ -2361,8 +2361,9 @@ reports.
   DPoP replay refusals. A steep rise is a client polling too often or re-reading the snapshot
   instead of following the feed (REQ-XCH-042).
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counter — catalogue snapshot
-  builds per domain (`manufacturers`, `items`) and outcome (`new_version`, `unchanged`, `failed`),
-  counted by `ExchangeCatalogMetrics`
+  builds per domain (`manufacturers`, `items`, `blueprints`, `commodities`,
+  `blueprint-pools`) and outcome (`new_version`, `unchanged`, `failed`), counted by
+  `ExchangeCatalogMetrics`
   each time `exchange_catalog_snapshot_build` runs (every 15 minutes, REQ-CATX-006). The job's
   staleness is covered by `ScheduledJobStale`.
 - `basetool_exchange_catalog_snapshot_version{domain,variant}` gauge — the current snapshot version
@@ -4776,7 +4777,8 @@ alerts never carry `source="P4K"`.
   `kind="REPUTATION_STANDING"`, `"REPUTATION_SCOPE"`, `"REPUTATION_CONTEXT"`,
   `"FACTION_REPUTATION"` (REQ-P4K-089), `"REPUTATION_PERK_LIST"` and `"GAME_FACTION"`
   (REQ-P4K-090); the blueprint pools are `kind="BLUEPRINT_POOL"` (REQ-P4K-106); the contracts and contract
-  scenarios are `kind="CONTRACT"` and `kind="CONTRACT_SCENARIO"` (REQ-P4K-109). None of them opens a review case, so their
+  scenarios are `kind="CONTRACT"` and `kind="CONTRACT_SCENARIO"` (REQ-P4K-109); the resource types
+  are `kind="RESOURCE_TYPE"` (REQ-P4K-113). None of them opens a review case, so their
   `basetool_p4k_review_cases_open` reads 0. The pledge dataset is `kind="SHIP_PLEDGE"`
   (REQ-P4K-087): its rows count the dataset's entries, `basetool_p4k_review_cases_open` its open
   review cases (`PLEDGE_AMBIGUOUS`, `PLEDGE_NOT_CREATABLE`, `PLEDGE_PLAYABLE_SHIP`,

@@ -286,6 +286,8 @@ contracts that draw from them (`BlueprintPool`, REQ-P4K-106).
 `P4kContractReconciler` and `P4kContractScenarioReconciler` store the contracts and sub contracts
 with their texts, rules and lists, and the contract scenarios with their reward tiers
 (`GameContract`, `GameContractScenario`, REQ-P4K-109).
+`P4kResourceTypeReconciler` stores the resource types with their default cargo containers
+(`ResourceType`, REQ-P4K-113).
 `P4kItemTagReconciler` stores the tags of each item's attachment (`GameItemTags`), and the loadout
 ports keep the tags they offer beside those they require (REQ-P4K-102).
 These three keep one row per item and share `P4kItemRowReconciler`, which owns the unknown-value

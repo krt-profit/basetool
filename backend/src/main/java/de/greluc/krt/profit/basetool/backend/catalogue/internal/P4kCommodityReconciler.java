@@ -71,13 +71,13 @@ import org.springframework.stereotype.Component;
 public class P4kCommodityReconciler {
 
   /** The column of the material type. */
-  private static final String TYPE = "type";
+  static final String TYPE = "type";
 
   /** The column of the density. */
-  private static final String DENSITY = "density_g_per_cc";
+  static final String DENSITY = "density_g_per_cc";
 
   /** The column of the {@code subtypeGuid}. */
-  private static final String SUBTYPE = "p4k_subtype_uuid";
+  static final String SUBTYPE = "p4k_subtype_uuid";
 
   /** The column of the description. */
   private static final String DESCRIPTION = "description";

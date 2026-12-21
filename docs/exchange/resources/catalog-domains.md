@@ -9,9 +9,13 @@ cursor.
 | --- | --- | --- |
 | `manufacturers` | `exchange.catalog.manufacturers.read` | one per manufacturer |
 | `items` | `exchange.catalog.items.read` | one per game item |
+| `blueprints` | `exchange.catalog.blueprints.read` | one per blueprint |
+| `commodities` | `exchange.catalog.commodities.read` | one per commodity |
+| `blueprint-pools` | `exchange.catalog.blueprints.read` | one per blueprint pool |
 
-A route needs its domain's scope; without it the answer is `403 SCOPE_MISSING`. The
-[catalogue routes](catalog.md) `resolve` and `locations` are separate.
+A route needs its domain's scope — `blueprint-pools` is read with the blueprints' scope; without
+it the answer is `403 SCOPE_MISSING`. The [catalogue routes](catalog.md) `resolve` and
+`locations` are separate.
 
 The Basetool is an unofficial fan project, not affiliated with Cloud Imperium Games. The catalogue
 holds structured facts of the game and display names, never descriptions or media.
@@ -164,6 +168,61 @@ flow values state each draw in the unit the game uses for it, named by the prope
 standard resource units per second, `_CENTI_SRU` in hundredths and `_MICRO_SRU` in millionths
 of one.
 
+### `blueprints`
+
+| Field | Meaning |
+| --- | --- |
+| `key` | the blueprint's record name in the game files, e.g. `BP_CRAFT_MiningHead_Helix_S1` |
+| `name` | the English display name of the item it produces |
+| `itemBt`, `itemGuid` | the item it produces, a row of `items` |
+| `categoryBt`, `categoryGuid` | the blueprint's category |
+| `craftTimeSeconds` | how long crafting takes, in seconds |
+| `availableByDefault` | whether every player holds the blueprint from the start |
+| `dismantleTimeSeconds`, `dismantleEfficiency` | how long dismantling takes, in seconds, and the share of the inputs it returns, a fraction of one |
+| `recipe` | `{requiredGroupCount, modifiers, groups}`, the recipe, or `null` |
+| `dismantleReturns` | `[{resourceGuid, commodityBt, quantityScu}]`, what dismantling returns |
+
+A recipe's `groups` are its requirement groups (build slots) in recipe order, each
+`{key, optional, requiredCount, modifiers, ingredients}`: `key` is the slot's name in the game
+files, e.g. `FRAME`, and a craft fills `requiredCount` of its ingredients. An ingredient is
+`{kind, resourceGuid, itemGuid, commodityBt, itemBt, quantityScu, quantityUnits, minQuality}`,
+`kind` `RESOURCE` (a commodity, in SCU) or `ITEM` (an item, in units); `commodityBt` and `itemBt`
+are rows of `commodities` and `items`. A modifier changes a stat of the crafted item by the
+quality of the inputs: `{propertyGuid, propertyKey, valueKind, qualityMin, qualityMax,
+atMinQuality, atMaxQuality, segments}`, `valueKind` `MULTIPLIER` or `ADDITIVE`, and `segments`
+`[{qualityMin, qualityMax, atStart, atEnd}]` for a modifier with several ranges. Names and labels
+are not delivered.
+
+### `blueprint-pools`
+
+| Field | Meaning |
+| --- | --- |
+| `className` | the pool's record name in the game files |
+| `totalWeight` | the sum of the slot weights |
+| `slots` | `[{slot, blueprintBt, blueprintGuid, weight}]`, every slot in the pool's order |
+
+A blueprint pool is a reward table: each of its slots names a blueprint with a weight. `slot` is
+the slot's index in the pool, so a pool that names a blueprint twice lists it twice;
+`weight / totalWeight` is the slot's share of the pool. `blueprintBt` is a row of `blueprints`,
+or `null` for a blueprint the Basetool does not hold.
+
+### `commodities`
+
+| Field | Meaning |
+| --- | --- |
+| `name` | the English display name |
+| `type` | `RAW`, `REFINED` or `NO_REFINE` |
+| `density` | grams per cubic centimetre |
+| `resourceTypeGuid` | the GUID of the commodity's resource type in the game files |
+| `refinedCommodityBt`, `refinedCommodityGuid` | the commodity it refines into, another row of `commodities` |
+| `resourceGroups` | `[{bt, guid, className}]`, the commodity's resource group, then each parent group up to the root |
+| `resourceType` | `{bt, guid, className, validateDefaultCargoBox, cargoContainers}`, the commodity's resource type, or `null` |
+
+A resource type's `cargoContainers` are `[{slot, entityClassGuid}]`, the default cargo boxes per
+size slot (e.g. `oneSCU`), each naming the entity class of the box; `validateDefaultCargoBox`
+says whether the game checks the default box. A commodity an administrator hid is delivered with
+`visibleInBasetool: false`. `redirects` lists commodities an administrator merged.
+
 ### Correction markers
 
 Curators and scmdb correct values the game files get wrong. Each entry of a row's `corrections`
@@ -189,9 +248,12 @@ are marked, e.g. `/ports/2/maxSize`, its `flags` only for members, its `types` n
 `raw` is always the raw value of the game-file export, not the row's form of it: for `grade` it is
 the export's integer while the row shows the letter.
 
-A pointer into `stats`, `defaultMounts` or `ports` is only valid for the row it arrives with, since
-the list order can change between versions. Only corrections of delivered values are marked: none
-for names, descriptions or loadouts, and none while a row is retired as `P4K_DELETED`.
+A pointer into `stats`, `defaultMounts`, `ports`, `slots`, `resourceGroups` or `cargoContainers`
+is only valid for the row it arrives with, since the list order can change between versions. A
+corrected value of a blueprint's recipe marks `/recipe` as a whole. A commodity row also marks
+the corrections of its resource groups and its resource type, after its own.
+Only corrections of delivered values are marked: none for names, descriptions or loadouts, and
+none while a row is retired as `P4K_DELETED`.
 
 ## Recommended client behaviour
 

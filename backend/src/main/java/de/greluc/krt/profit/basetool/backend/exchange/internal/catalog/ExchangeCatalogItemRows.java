@@ -78,8 +78,8 @@ public class ExchangeCatalogItemRows implements ExchangeCatalogRowSource {
 
   @NotNull
   @Override
-  public CatalogueRedirectKind redirectKind() {
-    return CatalogueRedirectKind.ITEM;
+  public Optional<CatalogueRedirectKind> redirectKind() {
+    return Optional.of(CatalogueRedirectKind.ITEM);
   }
 
   @NotNull
@@ -260,7 +260,7 @@ public class ExchangeCatalogItemRows implements ExchangeCatalogRowSource {
    */
   @Nullable
   private static <T> T publicValue(@NotNull CatalogueAttested<T> attested) {
-    return attested.unencrypted() ? attested.value() : null;
+    return attested.unencryptedValue();
   }
 
   /**

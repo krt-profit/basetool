@@ -204,6 +204,8 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "reputation_scope",
         "reputation_scope_standing",
         "reputation_standing",
+        "resource_type",
+        "resource_type_cargo_container",
         "ship_type",
         "ship_type_loadout_digest",
         "ship_type_loadout_port",

@@ -1,0 +1,512 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-blueprints.schema.json",
+  "title": "Catalogue blueprint row",
+  "description": "One blueprint of the catalogue domain blueprints, in the member and in the public variant, with its produced item, its category, its recipe and its dismantle returns.",
+  "$defs": {
+    "member": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/member"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "itemBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "itemGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "categoryBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "categoryGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "craftTimeSeconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "availableByDefault": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "dismantleTimeSeconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "dismantleEfficiency": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "recipe": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/recipe"
+                }
+              ]
+            },
+            "dismantleReturns": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/dismantleReturn"
+              }
+            }
+          },
+          "required": [
+            "key",
+            "name",
+            "itemBt",
+            "itemGuid",
+            "categoryBt",
+            "categoryGuid",
+            "craftTimeSeconds",
+            "availableByDefault",
+            "dismantleTimeSeconds",
+            "dismantleEfficiency",
+            "recipe",
+            "dismantleReturns"
+          ]
+        }
+      ]
+    },
+    "public": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/public"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "itemBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "itemGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "categoryBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "categoryGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "craftTimeSeconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "availableByDefault": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "dismantleTimeSeconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "dismantleEfficiency": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "recipe": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "$ref": "#/$defs/recipe"
+                }
+              ]
+            },
+            "dismantleReturns": {
+              "type": "array",
+              "maxItems": 256,
+              "items": {
+                "$ref": "#/$defs/dismantleReturn"
+              }
+            }
+          },
+          "required": [
+            "key",
+            "itemBt",
+            "itemGuid",
+            "categoryBt",
+            "categoryGuid",
+            "craftTimeSeconds",
+            "availableByDefault",
+            "dismantleTimeSeconds",
+            "dismantleEfficiency",
+            "recipe",
+            "dismantleReturns"
+          ]
+        }
+      ]
+    },
+    "recipe": {
+      "type": "object",
+      "description": "The recipe: the requirement groups in recipe order and the recipe-wide modifiers.",
+      "properties": {
+        "requiredGroupCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "modifiers": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/modifier"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/group"
+          }
+        }
+      },
+      "required": [
+        "requiredGroupCount",
+        "modifiers",
+        "groups"
+      ]
+    },
+    "group": {
+      "type": "object",
+      "description": "One requirement group; key is the group's key in the game data, e.g. CASING.",
+      "properties": {
+        "key": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "requiredCount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "modifiers": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/modifier"
+          }
+        },
+        "ingredients": {
+          "type": "array",
+          "maxItems": 256,
+          "items": {
+            "$ref": "#/$defs/ingredient"
+          }
+        }
+      },
+      "required": [
+        "key",
+        "optional",
+        "requiredCount",
+        "modifiers",
+        "ingredients"
+      ]
+    },
+    "modifier": {
+      "type": "object",
+      "description": "One stat modifier; propertyKey is null in the public variant.",
+      "properties": {
+        "propertyGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "propertyKey": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 128
+        },
+        "valueKind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "MULTIPLIER",
+            "ADDITIVE",
+            null
+          ]
+        },
+        "qualityMin": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "qualityMax": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "atMinQuality": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "atMaxQuality": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "segments": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/segment"
+          }
+        }
+      },
+      "required": [
+        "propertyGuid",
+        "propertyKey",
+        "valueKind",
+        "qualityMin",
+        "qualityMax",
+        "atMinQuality",
+        "atMaxQuality",
+        "segments"
+      ]
+    },
+    "segment": {
+      "type": "object",
+      "description": "One value range of a modifier with several.",
+      "properties": {
+        "qualityMin": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "qualityMax": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "atStart": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "atEnd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "qualityMin",
+        "qualityMax",
+        "atStart",
+        "atEnd"
+      ]
+    },
+    "ingredient": {
+      "type": "object",
+      "description": "One ingredient: a commodity in SCU or an item in units; the Basetool ids are null in the public variant.",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "RESOURCE",
+            "ITEM"
+          ]
+        },
+        "resourceGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "itemGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "commodityBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "itemBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "quantityScu": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "quantityUnits": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "minQuality": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "kind",
+        "resourceGuid",
+        "itemGuid",
+        "commodityBt",
+        "itemBt",
+        "quantityScu",
+        "quantityUnits",
+        "minQuality"
+      ]
+    },
+    "dismantleReturn": {
+      "type": "object",
+      "description": "One dismantle return; commodityBt is null in the public variant.",
+      "properties": {
+        "resourceGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "commodityBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "quantityScu": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "resourceGuid",
+        "commodityBt",
+        "quantityScu"
+      ]
+    }
+  }
+}

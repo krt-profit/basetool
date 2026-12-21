@@ -65,7 +65,7 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `POST /exchange/v1/me/account-check` | `exchange.connect` | RSI-handle check (REQ-XCH-031) |
 | `POST /exchange/v1/catalog/resolve` | any exchange scope | resolve item references (REQ-XCH-012) |
 | `GET /exchange/v1/catalog/locations` | any exchange scope | the Lager's non-hidden locations (REQ-XCH-018) |
-| `GET /exchange/v1/catalog/<domain>` · `…/v/<version>/<n>` | `exchange.catalog.<domain>.read` | a catalogue domain's snapshot entry point and pages (REQ-CATX-001…013, [catalogue-exchange.md](catalogue-exchange.md)) |
+| `GET /exchange/v1/catalog/<domain>` · `…/v/<version>/<n>` | `exchange.catalog.<domain>.read` | a catalogue domain's snapshot entry point and pages (REQ-CATX-001…020, [catalogue-exchange.md](catalogue-exchange.md)) |
 | `GET /exchange/v1/loaner-matrix` | `exchange.hangar.read` | the loaner pairs the Basetool grants and the possible loaners (REQ-XCH-059) |
 | `GET /exchange/v1/me/blueprints` · `POST …/changes` | `exchange.blueprints.read` / `.write` | REQ-XCH-015 |
 | `GET /exchange/v1/me/stock` · `POST …/changes` | `exchange.stock.read` / `.write` | REQ-XCH-016 |
