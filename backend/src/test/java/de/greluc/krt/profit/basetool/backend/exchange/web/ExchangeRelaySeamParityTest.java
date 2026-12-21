@@ -32,6 +32,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.CoreProblemCode;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.GlobalExceptionHandler;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
+import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.Arrays;
@@ -99,7 +100,7 @@ class ExchangeRelaySeamParityTest {
   @Test
   void thePublicControllerServesExactlyThePublicOperationsBehindTheGatewaysOwnGate() {
     assertThat(ExchangePublicCatalogSnapshotController.PATH)
-        .isEqualTo(ExchangeSeam.PUBLIC_RELAY_PREFIX);
+        .isEqualTo(PublicCatalogSeam.PUBLIC_RELAY_PREFIX);
     Set<String> served = new TreeSet<>();
     for (Method handler : ExchangePublicCatalogSnapshotController.class.getDeclaredMethods()) {
       RequestMapping mapping =
@@ -113,16 +114,16 @@ class ExchangeRelaySeamParityTest {
           .as(handler.getName())
           .isEqualTo(ExchangePublicCatalogSnapshotController.GATE);
       for (String path : mapping.path()) {
-        served.add(mapping.method()[0].name() + " " + ExchangeSeam.PUBLIC_RELAY_PREFIX + path);
+        served.add(mapping.method()[0].name() + " " + PublicCatalogSeam.PUBLIC_RELAY_PREFIX + path);
       }
     }
     assertThat(served)
         .isEqualTo(
-            ExchangeSeam.PUBLIC_OPERATIONS.stream()
-                .map(ExchangeSeam.PublicOperation::relayed)
+            PublicCatalogSeam.PUBLIC_OPERATIONS.stream()
+                .map(PublicCatalogSeam.PublicOperation::relayed)
                 .collect(Collectors.toCollection(TreeSet::new)));
     assertThat(ActingMemberFilter.ACTING_PATHS)
-        .noneMatch(path -> path.startsWith(ExchangeSeam.PUBLIC_RELAY_PREFIX));
+        .noneMatch(path -> path.startsWith(PublicCatalogSeam.PUBLIC_RELAY_PREFIX));
   }
 
   @Test
@@ -237,7 +238,7 @@ class ExchangeRelaySeamParityTest {
                 && !full.startsWith(ExchangeSeam.RELAY_PREFIX + "/")) {
               continue;
             }
-            if (full.startsWith(ExchangeSeam.PUBLIC_RELAY_PREFIX + "/")) {
+            if (full.startsWith(PublicCatalogSeam.PUBLIC_RELAY_PREFIX + "/")) {
               assertThat(controller)
                   .as("%s serves the public catalogue route", full)
                   .isEqualTo(ExchangePublicCatalogSnapshotController.class);

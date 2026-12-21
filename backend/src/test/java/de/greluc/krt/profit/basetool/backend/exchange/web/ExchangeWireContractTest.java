@@ -105,6 +105,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
+import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -596,7 +597,7 @@ class ExchangeWireContractTest {
               .orElseThrow()
               .getVersion());
     }
-    for (ExchangeSeam.PublicOperation operation : ExchangeSeam.PUBLIC_OPERATIONS) {
+    for (PublicCatalogSeam.PublicOperation operation : PublicCatalogSeam.PUBLIC_OPERATIONS) {
       long version =
           versionBySlug.entrySet().stream()
               .filter(domain -> operation.path().startsWith("/" + domain.getKey()))
@@ -604,7 +605,7 @@ class ExchangeWireContractTest {
               .findFirst()
               .orElseThrow();
       String path =
-          ExchangeSeam.PUBLIC_RELAY_PREFIX
+          PublicCatalogSeam.PUBLIC_RELAY_PREFIX
               + operation
                   .path()
                   .replace(CATALOG_VERSION, Long.toString(version))

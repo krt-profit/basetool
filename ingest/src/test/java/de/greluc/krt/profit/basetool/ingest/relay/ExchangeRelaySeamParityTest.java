@@ -39,6 +39,7 @@ import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
 import de.greluc.krt.profit.basetool.ingest.web.ExchangeController;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
+import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
 import java.lang.reflect.Field;
 import java.lang.reflect.RecordComponent;
 import java.time.Duration;
@@ -144,12 +145,12 @@ class ExchangeRelaySeamParityTest {
 
   @Test
   void thePublicRelayServesTheSeamsPublicOperationsBelowTheSeamsPrefixes() {
-    assertThat(PublicCatalogRelay.BACKEND).isEqualTo(ExchangeSeam.PUBLIC_RELAY_PREFIX + "/");
-    assertThat(PublicCatalogRoutes.GATEWAY).isEqualTo(ExchangeSeam.PUBLIC_GATEWAY_PREFIX);
+    assertThat(PublicCatalogRelay.BACKEND).isEqualTo(PublicCatalogSeam.PUBLIC_RELAY_PREFIX + "/");
+    assertThat(PublicCatalogRoutes.GATEWAY).isEqualTo(PublicCatalogSeam.PUBLIC_GATEWAY_PREFIX);
     assertThat(PublicCatalogRoutes.ROUTES)
         .containsExactlyInAnyOrderElementsOf(
-            ExchangeSeam.PUBLIC_OPERATIONS.stream()
-                .map(operation -> ExchangeSeam.PUBLIC_GATEWAY_PREFIX + operation.path())
+            PublicCatalogSeam.PUBLIC_OPERATIONS.stream()
+                .map(operation -> PublicCatalogSeam.PUBLIC_GATEWAY_PREFIX + operation.path())
                 .toList());
   }
 
