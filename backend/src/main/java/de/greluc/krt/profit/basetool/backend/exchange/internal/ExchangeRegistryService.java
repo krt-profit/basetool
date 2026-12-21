@@ -181,6 +181,9 @@ public class ExchangeRegistryService {
     client.setContactUrl(StringNormalization.trimToNull(request.contactUrl()));
     client.setRequestsPerMinute(request.requestsPerMinute());
     client.setWritesPerDay(request.writesPerDay());
+    client.setCatalogMemberRequestsPerMinute(request.catalogMemberRequestsPerMinute());
+    client.setCatalogClientRequestsPerMinute(request.catalogClientRequestsPerMinute());
+    client.setCatalogTransfersPerDay(request.catalogTransfersPerDay());
     ExchangeClient saved = clientRepository.saveAndFlush(client);
     mirrorSync.mirrorChange(before, mirrorSync.load());
     auditRecorder.record(
@@ -433,6 +436,35 @@ public class ExchangeRegistryService {
     if (!Objects.equals(request.writesPerDay(), client.getWritesPerDay())) {
       client.setWritesPerDay(request.writesPerDay());
       changed.add("writesPerDay");
+    }
+    changed.addAll(applyCatalogLimits(client, request));
+    return changed;
+  }
+
+  /**
+   * Copies the catalogue limit overrides onto the client (REQ-CATX-014).
+   *
+   * @param client the client to change
+   * @param request the new values
+   * @return the names of the fields that changed
+   */
+  @NotNull
+  private static List<String> applyCatalogLimits(
+      @NotNull ExchangeClient client, @NotNull ExchangeClientUpdateRequest request) {
+    List<String> changed = new ArrayList<>();
+    if (!Objects.equals(
+        request.catalogMemberRequestsPerMinute(), client.getCatalogMemberRequestsPerMinute())) {
+      client.setCatalogMemberRequestsPerMinute(request.catalogMemberRequestsPerMinute());
+      changed.add("catalogMemberRequestsPerMinute");
+    }
+    if (!Objects.equals(
+        request.catalogClientRequestsPerMinute(), client.getCatalogClientRequestsPerMinute())) {
+      client.setCatalogClientRequestsPerMinute(request.catalogClientRequestsPerMinute());
+      changed.add("catalogClientRequestsPerMinute");
+    }
+    if (!Objects.equals(request.catalogTransfersPerDay(), client.getCatalogTransfersPerDay())) {
+      client.setCatalogTransfersPerDay(request.catalogTransfersPerDay());
+      changed.add("catalogTransfersPerDay");
     }
     return changed;
   }

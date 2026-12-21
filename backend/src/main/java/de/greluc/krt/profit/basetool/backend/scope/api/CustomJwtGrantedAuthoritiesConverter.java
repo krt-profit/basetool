@@ -358,29 +358,32 @@ public class CustomJwtGrantedAuthoritiesConverter
    * @param value the claim value; may be {@code null}
    */
   private static void appendCanonical(@NonNull StringBuilder out, @Nullable Object value) {
-    if (value == null) {
-      out.append('n');
-    } else if (value instanceof Map<?, ?> map) {
-      Map<String, Object> sorted = new TreeMap<>();
-      map.forEach((k, v) -> sorted.put(String.valueOf(k), v));
-      out.append("m{");
-      sorted.forEach((k, v) -> {
-        appendCanonical(out, k);
-        out.append('=');
-        appendCanonical(out, v);
-        out.append(';');
-      });
-      out.append('}');
-    } else if (value instanceof Collection<?> collection) {
-      out.append("l[");
-      for (Object element : collection) {
-        appendCanonical(out, element);
-        out.append(';');
+    switch (value) {
+      case null -> out.append('n');
+      case Map<?, ?> map -> {
+        Map<String, Object> sorted = new TreeMap<>();
+        map.forEach((k, v) -> sorted.put(String.valueOf(k), v));
+        out.append("m{");
+        sorted.forEach((k, v) -> {
+          appendCanonical(out, k);
+          out.append('=');
+          appendCanonical(out, v);
+          out.append(';');
+        });
+        out.append('}');
       }
-      out.append(']');
-    } else {
-      String text = String.valueOf(value);
-      out.append('s').append(text.length()).append(':').append(text);
+      case Collection<?> collection -> {
+        out.append("l[");
+        for (Object element : collection) {
+          appendCanonical(out, element);
+          out.append(';');
+        }
+        out.append(']');
+      }
+      default -> {
+        String text = String.valueOf(value);
+        out.append('s').append(text.length()).append(':').append(text);
+      }
     }
   }
 
@@ -505,7 +508,7 @@ public class CustomJwtGrantedAuthoritiesConverter
       return List.of(new SimpleGrantedAuthority(Roles.NO_ROLE_MARKER));
     }
 
-    return authorities;
+    return List.copyOf(authorities);
   }
 
   /**

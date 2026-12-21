@@ -191,7 +191,7 @@ class OrgStockPlanner {
       }
     }
     if (refs.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Map<Integer, ExchangeLotCatalogue.Entry> byRef = lotCatalogue.resolve(refs);
     Map<Integer, ExchangeLotCatalogue.Entry> byOp = new HashMap<>();

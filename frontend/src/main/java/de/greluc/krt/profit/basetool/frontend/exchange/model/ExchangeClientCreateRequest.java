@@ -32,6 +32,12 @@ import java.util.List;
  * @param contactUrl the privacy statement and security contact, or {@code null}
  * @param requestsPerMinute the per-minute limit override, or {@code null}
  * @param writesPerDay the daily write quota override, or {@code null}
+ * @param catalogMemberRequestsPerMinute the catalogue requests per minute and member override, or
+ *     {@code null}
+ * @param catalogClientRequestsPerMinute the catalogue requests per minute over all members
+ *     override, or {@code null}
+ * @param catalogTransfersPerDay the catalogue transfers per day, member and domain override, or
+ *     {@code null}
  */
 @DtoMirror
 public record ExchangeClientCreateRequest(
@@ -41,4 +47,7 @@ public record ExchangeClientCreateRequest(
     String minClientVersion,
     String contactUrl,
     Integer requestsPerMinute,
-    Integer writesPerDay) {}
+    Integer writesPerDay,
+    Integer catalogMemberRequestsPerMinute,
+    Integer catalogClientRequestsPerMinute,
+    Integer catalogTransfersPerDay) {}

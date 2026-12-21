@@ -119,6 +119,9 @@ class AdminExchangeClientsPageControllerMvcTest {
             "https://versekit.example/privacy",
             240,
             null,
+            null,
+            null,
+            15,
             Instant.parse("2026-09-27T08:00:00Z"),
             null,
             3L);
@@ -150,6 +153,7 @@ class AdminExchangeClientsPageControllerMvcTest {
         .andExpect(content().string(containsString("data-enabled=\"true\"")))
         .andExpect(content().string(containsString("data-version=\"5\"")))
         .andExpect(content().string(containsString(">VerseKit<")))
+        .andExpect(content().string(containsString(">Katalog 15 Übertragungen/Tag<")))
         .andExpect(content().string(containsString("data-version=\"3\"")))
         .andExpect(content().string(containsString("href=\"https://versekit.example/privacy\"")))
         .andExpect(content().string(containsString("value=\"exchange.drafts.refinery\"")))
@@ -188,6 +192,19 @@ class AdminExchangeClientsPageControllerMvcTest {
             content().string(containsString("id=\"xc-requestsPerMinute\" min=\"1\" max=\"1200\"")))
         .andExpect(
             content().string(containsString("id=\"xc-writesPerDay\" min=\"1\" max=\"5000\"")))
+        .andExpect(
+            content()
+                .string(
+                    containsString(
+                        "id=\"xc-catalogMemberRequestsPerMinute\" min=\"1\" max=\"600\"")))
+        .andExpect(
+            content()
+                .string(
+                    containsString(
+                        "id=\"xc-catalogClientRequestsPerMinute\" min=\"1\" max=\"6000\"")))
+        .andExpect(
+            content()
+                .string(containsString("id=\"xc-catalogTransfersPerDay\" min=\"1\" max=\"100\"")))
         .andExpect(content().string(not(containsString("??exchange.capability"))))
         .andExpect(content().string(not(containsString("??admin.exchangeClients"))));
   }
@@ -378,7 +395,16 @@ class AdminExchangeClientsPageControllerMvcTest {
     assertThat(body.getValue())
         .isEqualTo(
             new ExchangeClientCreateRequest(
-                "versekit", "VerseKit", List.of("exchange.connect"), null, null, null, null));
+                "versekit",
+                "VerseKit",
+                List.of("exchange.connect"),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null));
   }
 
   @Test
@@ -716,6 +742,9 @@ class AdminExchangeClientsPageControllerMvcTest {
                 "VerseKit",
                 "SUSPENDED",
                 List.of("exchange.connect"),
+                null,
+                null,
+                null,
                 null,
                 null,
                 null,

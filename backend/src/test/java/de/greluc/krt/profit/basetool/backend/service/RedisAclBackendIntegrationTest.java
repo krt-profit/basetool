@@ -182,6 +182,9 @@ class RedisAclBackendIntegrationTest {
                         List.of("exchange.connect"),
                         null,
                         null,
+                        null,
+                        null,
+                        null,
                         null))));
 
     mirror.write(snapshot, 7L);

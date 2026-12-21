@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
 import de.greluc.krt.profit.basetool.ingest.relay.PublicCatalogRelay;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeCatalogTransfers;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
@@ -83,6 +84,7 @@ class PublicCatalogRouteTest {
   @MockitoBean private ExchangeRegistryReader registryReader;
   @MockitoBean private ExchangeRevocationReader revocationReader;
   @MockitoBean private ExchangeRelay relay;
+  @MockitoBean private ExchangeCatalogTransfers catalogTransfers;
 
   private MockMvc mockMvc;
 

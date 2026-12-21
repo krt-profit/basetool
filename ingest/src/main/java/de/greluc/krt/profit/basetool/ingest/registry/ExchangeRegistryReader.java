@@ -215,7 +215,10 @@ public class ExchangeRegistryReader {
         capabilities,
         text(node, "minClientVersion"),
         integer(node, "requestsPerMinute"),
-        integer(node, "writesPerDay"));
+        integer(node, "writesPerDay"),
+        integer(node, "catalogMemberRequestsPerMinute"),
+        integer(node, "catalogClientRequestsPerMinute"),
+        integer(node, "catalogTransfersPerDay"));
   }
 
   /**

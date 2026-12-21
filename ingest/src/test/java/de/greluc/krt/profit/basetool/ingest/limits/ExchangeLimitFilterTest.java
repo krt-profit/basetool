@@ -25,9 +25,11 @@ import static de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport.C
 import static de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport.STOCK;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -44,6 +46,8 @@ import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeBudget;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeCatalogTransfers;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeCatalogTransfers.Admission;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
@@ -69,8 +73,9 @@ import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * The exchange's limits end to end through the gates (REQ-XCH-023), on the probe routes and on the
- * member's loaner routes with the backend relay mocked (REQ-XCH-058, REQ-XCH-060).
+ * The exchange's limits end to end through the gates (REQ-XCH-023), on the probe routes, on the
+ * member's loaner routes and on the catalogue with the backend relay mocked (REQ-XCH-058,
+ * REQ-XCH-060, REQ-CATX-014).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 @Import(ExchangeTestSupport.ProbeRoutes.class)
@@ -79,7 +84,9 @@ import tools.jackson.databind.json.JsonMapper;
       "app.exchange.limits.member-per-minute=2",
       "app.exchange.limits.client-per-minute=1000",
       "app.exchange.limits.writes-per-day=1",
-      "app.exchange.limits.account-checks-per-hour=1"
+      "app.exchange.limits.account-checks-per-hour=1",
+      "app.exchange.limits.catalog-member-per-minute=3",
+      "app.exchange.limits.catalog-transfers-per-day=4"
     })
 class ExchangeLimitFilterTest {
 
@@ -90,7 +97,13 @@ class ExchangeLimitFilterTest {
           "exchange.stock.read",
           "exchange.blueprints.write",
           "exchange.hangar.read",
-          "exchange.hangar.write");
+          "exchange.hangar.write",
+          "exchange.catalog.manufacturers.read");
+  private static final String CATALOG_ENTRY = "/exchange/v1/catalog/manufacturers";
+  private static final String CATALOG_PAGE = CATALOG_ENTRY + "/v/7/1";
+  private static final String BACKEND_CATALOG_ENTRY =
+      "/api/v1/exchange/catalog/domains/manufacturers";
+  private static final String BACKEND_CATALOG_PAGE = BACKEND_CATALOG_ENTRY + "/v/7/1";
   private static final String LOANERS = "/exchange/v1/me/loaners";
   private static final String LOANER_CHANGES = LOANERS + "/changes";
   private static final String EMPTY_LOANER_PAGE =
@@ -105,6 +118,7 @@ class ExchangeLimitFilterTest {
   @MockitoBean private ExchangeRegistryReader registryReader;
   @MockitoBean private ExchangeRevocationReader revocationReader;
   @MockitoBean private ExchangeQuotas quotas;
+  @MockitoBean private ExchangeCatalogTransfers catalogTransfers;
   @MockitoBean private ExchangeIdempotency idempotency;
   @MockitoBean private ExchangeBudget budget;
   @MockitoBean private ExchangeRelay relay;
@@ -259,6 +273,106 @@ class ExchangeLimitFilterTest {
   }
 
   @Test
+  void catalogueReadsHaveTheirOwnBucketBesideTheGeneralOne() throws Exception {
+    relayCatalogPage();
+    when(catalogTransfers.admitVersion(any(), any(), anyString(), anyInt()))
+        .thenReturn(Admission.FREE);
+    call(HttpMethod.GET, STOCK).andExpect(status().isOk());
+    call(HttpMethod.GET, STOCK).andExpect(status().isOk());
+    call(HttpMethod.GET, STOCK).andExpect(status().isTooManyRequests());
+
+    call(HttpMethod.GET, CATALOG_PAGE)
+        .andExpect(status().isOk())
+        .andExpect(header().string(ExchangeLimitFilter.RATE_LIMIT_POLICY, "3;w=60"))
+        .andExpect(
+            header().string(ExchangeLimitFilter.RATE_LIMIT, "limit=3, remaining=2, reset=20"));
+    call(HttpMethod.GET, CATALOG_PAGE).andExpect(status().isOk());
+    call(HttpMethod.GET, CATALOG_PAGE).andExpect(status().isOk());
+    call(HttpMethod.GET, CATALOG_PAGE)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+        .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+  }
+
+  @Test
+  void theClientsCatalogueOverridesReplaceTheDefaults() throws Exception {
+    when(registryReader.current())
+        .thenReturn(ExchangeTestSupport.registryWithCatalogLimits(GRANTS, 1, 50, 7));
+    relayCatalogPage();
+    when(catalogTransfers.admitVersion(any(), any(), anyString(), anyInt()))
+        .thenReturn(Admission.COUNTED);
+
+    call(HttpMethod.GET, CATALOG_PAGE)
+        .andExpect(status().isOk())
+        .andExpect(header().string(ExchangeLimitFilter.RATE_LIMIT_POLICY, "1;w=60"));
+    call(HttpMethod.GET, CATALOG_PAGE).andExpect(status().isTooManyRequests());
+    verify(catalogTransfers).admitVersion(any(), any(), eq("7"), eq(7));
+  }
+
+  @Test
+  void aPageCountsItsVersionAgainstTheDomainsDailyCapAndTheEntryDoesNot() throws Exception {
+    relayCatalogPage();
+    when(relay.forward(eq(HttpMethod.GET), eq(BACKEND_CATALOG_ENTRY), isNull(), any(), any()))
+        .thenReturn(
+            ExchangeTestSupport.ok(
+                ExchangeTestSupport.example(
+                    "catalog-entry--member/valid/manufacturers-member.json")));
+    when(catalogTransfers.admitVersion(any(), any(), anyString(), anyInt()))
+        .thenReturn(Admission.COUNTED);
+
+    call(HttpMethod.GET, CATALOG_ENTRY).andExpect(status().isOk());
+    verify(catalogTransfers, never()).admitVersion(any(), any(), anyString(), anyInt());
+
+    call(HttpMethod.GET, CATALOG_PAGE).andExpect(status().isOk());
+    verify(catalogTransfers)
+        .admitVersion(
+            any(),
+            eq(new ExchangeCatalogTransfers.Scope(CLIENT, member, "manufacturers", "member")),
+            eq("7"),
+            eq(4));
+    verify(catalogTransfers, never()).refund(any());
+    verify(quotas, never()).countWrite(anyString(), anyString());
+  }
+
+  @Test
+  void anExhaustedCapIsQuotaExceededUntilTomorrowBeforeTheRelay() throws Exception {
+    when(catalogTransfers.admitVersion(any(), any(), anyString(), anyInt()))
+        .thenReturn(Admission.EXHAUSTED);
+
+    call(HttpMethod.GET, CATALOG_PAGE)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().string(HttpHeaders.RETRY_AFTER, "3600"))
+        .andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
+  void anUncountableCapFailsClosed() throws Exception {
+    when(catalogTransfers.admitVersion(any(), any(), anyString(), anyInt()))
+        .thenThrow(new ExchangeUnavailableException("down", null));
+
+    call(HttpMethod.GET, CATALOG_PAGE)
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(header().string(HttpHeaders.RETRY_AFTER, "30"))
+        .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"));
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
+  void aPageNotAnsweredWithOkGivesItsTransferBack() throws Exception {
+    when(catalogTransfers.admitVersion(any(), any(), anyString(), anyInt()))
+        .thenReturn(Admission.COUNTED);
+    when(relay.forward(eq(HttpMethod.GET), eq(BACKEND_CATALOG_PAGE), isNull(), any(), any()))
+        .thenReturn(
+            new ExchangeRelay.Result(
+                410, null, "CATALOG_VERSION_EXPIRED", "The catalogue version expired."));
+
+    call(HttpMethod.GET, CATALOG_PAGE).andExpect(status().isGone());
+
+    verify(catalogTransfers).refund(any());
+  }
+
+  @Test
   void theResetEstimateRoundsUp() {
     assertThat(ExchangeLimitFilter.secondsUntilFull(120, 120)).isZero();
     assertThat(ExchangeLimitFilter.secondsUntilFull(120, 119)).isEqualTo(1L);
@@ -276,6 +390,19 @@ class ExchangeLimitFilterTest {
   private @NotNull ResultActions call(@NotNull HttpMethod method, @NotNull String path)
       throws Exception {
     return ExchangeTestSupport.call(mockMvc, key, TOKEN, method, path, null, null);
+  }
+
+  /**
+   * Answers the manufacturers page of version 7 from the mocked backend with a published page.
+   *
+   * @throws Exception if the example cannot be read
+   */
+  private void relayCatalogPage() throws Exception {
+    when(relay.forward(eq(HttpMethod.GET), eq(BACKEND_CATALOG_PAGE), isNull(), any(), any()))
+        .thenReturn(
+            ExchangeTestSupport.ok(
+                ExchangeTestSupport.example(
+                    "catalog-page--manufacturersPage/valid/first-page.json")));
   }
 
   /**

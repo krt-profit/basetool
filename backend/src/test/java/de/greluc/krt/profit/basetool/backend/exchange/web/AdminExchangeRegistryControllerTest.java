@@ -278,6 +278,62 @@ class AdminExchangeRegistryControllerTest {
   }
 
   @Test
+  void catalogLimitOverridesAreBoundedStoredAndChanged() throws Exception {
+    String withLimits = VALID.replace("\"minClientVersion\"", "%s,\"minClientVersion\"");
+    for (String[] refused :
+        new String[][] {
+          {"catalogMemberRequestsPerMinute", "601"},
+          {"catalogClientRequestsPerMinute", "6001"},
+          {"catalogTransfersPerDay", "101"},
+          {"catalogTransfersPerDay", "0"}
+        }) {
+      mockMvc
+          .perform(
+              post(CLIENTS)
+                  .with(admin())
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(withLimits.formatted("\"" + refused[0] + "\":" + refused[1])))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.errors." + refused[0]).exists());
+    }
+    String created =
+        mockMvc
+            .perform(
+                post(CLIENTS)
+                    .with(admin())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        withLimits.formatted(
+                            "\"catalogMemberRequestsPerMinute\":600,"
+                                + "\"catalogClientRequestsPerMinute\":6000,"
+                                + "\"catalogTransfersPerDay\":100")))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.catalogMemberRequestsPerMinute").value(600))
+            .andExpect(jsonPath("$.catalogClientRequestsPerMinute").value(6000))
+            .andExpect(jsonPath("$.catalogTransfersPerDay").value(100))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = JsonPath.read(created, "$.id");
+    Number version = JsonPath.read(created, "$.version");
+
+    mockMvc
+        .perform(
+            put(CLIENTS + "/" + id)
+                .with(admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"displayName\":\"VerseKit\",\"capabilities\":[\"exchange.connect\"],"
+                        + "\"catalogTransfersPerDay\":20,\"version\":"
+                        + version
+                        + "}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.catalogMemberRequestsPerMinute").doesNotExist())
+        .andExpect(jsonPath("$.catalogClientRequestsPerMinute").doesNotExist())
+        .andExpect(jsonPath("$.catalogTransfersPerDay").value(20));
+  }
+
+  @Test
   void aStaleVersionIsAConflict() throws Exception {
     String created =
         mockMvc
