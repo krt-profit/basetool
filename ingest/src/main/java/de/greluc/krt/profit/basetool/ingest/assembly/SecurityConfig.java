@@ -35,7 +35,9 @@ import de.greluc.krt.profit.basetool.ingest.gate.CatalogScopeTransition;
 import de.greluc.krt.profit.basetool.ingest.gate.ClientVersions;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeGateFilter;
 import de.greluc.krt.profit.basetool.ingest.idempotency.ExchangeIdempotencyFilter;
+import de.greluc.krt.profit.basetool.ingest.limits.ExchangeCatalogAccessFilter;
 import de.greluc.krt.profit.basetool.ingest.limits.ExchangeLimitFilter;
+import de.greluc.krt.profit.basetool.ingest.observability.CatalogMemberPseudonyms;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
 import de.greluc.krt.profit.basetool.ingest.observability.UserIdMdcFilter;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
@@ -236,7 +238,9 @@ public class SecurityConfig {
    * @param exchangeCatalogTransfers counts the catalogue transfers the {@link ExchangeLimitFilter}
    *     caps
    * @param catalogScopeTransition lets the {@link ExchangeGateFilter} admit a route of the
-   *     catalogue scope transition (REQ-CATX-028)
+   *     catalogue scope transition (REQ-CATX-028,
+   * @param catalogMemberPseudonyms pseudonymises the member in the {@link UserIdMdcFilter} on
+   *     catalogue reads
    * @return the configured filter chain
    * @throws Exception propagated from {@link HttpSecurity#build()}
    */
@@ -259,7 +263,8 @@ public class SecurityConfig {
       CorsConfigurationSource corsConfigurationSource,
       ExchangeCorsProperties exchangeCorsProperties,
       ExchangeCatalogTransfers exchangeCatalogTransfers,
-      CatalogScopeTransition catalogScopeTransition)
+      CatalogScopeTransition catalogScopeTransition,
+      CatalogMemberPseudonyms catalogMemberPseudonyms)
       throws Exception {
     SecurityProblemResponseHandler securityProblems =
         new SecurityProblemResponseHandler(
@@ -312,7 +317,7 @@ public class SecurityConfig {
             org.springframework.security.oauth2.server.resource.web.authentication
                 .BearerTokenAuthenticationFilter.class)
         .addFilterAfter(
-            new UserIdMdcFilter(loggingProperties),
+            new UserIdMdcFilter(loggingProperties, catalogMemberPseudonyms),
             org.springframework.security.web.authentication.AuthenticationFilter.class)
         .addFilterAfter(
             new ExchangeTokenGateFilter(
@@ -329,6 +334,7 @@ public class SecurityConfig {
                 exchangeCorsProperties,
                 catalogScopeTransition),
             ExchangeTokenGateFilter.class)
+        .addFilterAfter(new ExchangeCatalogAccessFilter(meterRegistry), ExchangeGateFilter.class)
         .addFilterAfter(
             new ExchangeLimitFilter(
                 exchangeLimitProperties,
@@ -338,7 +344,7 @@ public class SecurityConfig {
                 objectMapper,
                 loggingProperties,
                 meterRegistry),
-            ExchangeGateFilter.class)
+            ExchangeCatalogAccessFilter.class)
         .addFilterAfter(
             new ExchangeIdempotencyFilter(
                 exchangeIdempotency,

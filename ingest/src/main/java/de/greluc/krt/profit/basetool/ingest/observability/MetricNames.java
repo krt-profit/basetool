@@ -156,6 +156,34 @@ public final class MetricNames {
       "basetool.ingest.exchange.mass.changes.repeated";
 
   /**
+   * Counter {@code basetool_ingest_exchange_catalog_requests_total{client_id,domain,variant,
+   * outcome}}: every admitted catalogue read by registry client, catalogue domain, snapshot variant
+   * and outcome (REQ-CATX-014). The member is never a label.
+   */
+  public static final String EXCHANGE_CATALOG_REQUESTS =
+      "basetool.ingest.exchange.catalog.requests";
+
+  /**
+   * Counter {@code basetool_ingest_exchange_catalog_transfers_total{client_id,domain}}: the daily
+   * catalogue transfers counted by requests answered {@code 200}, a new snapshot version or a
+   * {@code resolve}'s units (REQ-CATX-014).
+   */
+  public static final String EXCHANGE_CATALOG_TRANSFERS =
+      "basetool.ingest.exchange.catalog.transfers";
+
+  /**
+   * Counter {@code basetool_ingest_exchange_catalog_bytes_total{client_id,domain}}: the
+   * uncompressed body bytes of the catalogue reads answered {@code 200} (REQ-CATX-014).
+   */
+  public static final String EXCHANGE_CATALOG_BYTES = "basetool.ingest.exchange.catalog.bytes";
+
+  /** Tag key: the catalogue domain, one of {@code ExchangeRoutes#CATALOG_DOMAINS}. */
+  public static final String TAG_DOMAIN = "domain";
+
+  /** Tag key: the catalogue snapshot variant, such as {@code member}. */
+  public static final String TAG_VARIANT = "variant";
+
+  /**
    * {@link #TAG_CLIENT_ID} value on the exchange counters before a token names a client, and on the
    * zero registrations.
    */

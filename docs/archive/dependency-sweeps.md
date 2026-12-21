@@ -108,15 +108,17 @@ and image, a security release), keycloak-spi's `protobuf` floor 4.37.1 and `open
 `actions/upload-pages-artifact` v5.0.1, `peter-evans/create-pull-request` v8.1.4, hadolint 2.17.0,
 cosign v3.1.7, Redoc 3.4.1, the rebuilt `ubi10:10.3`, `ubi10-micro:10.3`,
 `eclipse-temurin:25-jre-ubi10-minimal`, `nginx-unprivileged:1.31.11-alpine`, `debian:trixie-slim`
-and `alpine:3` digests, Alloy v1.23.0 and the npm and pip lockfile patches. Keycloak 26.8.3 ships
+and `alpine:3` digests and the npm and pip lockfile patches. Keycloak 26.8.3 ships
 Guava 33.7.2, which fixes CVE-2026-102554, so the image no longer replaces the bundled Guava
 (ADR-0443 Amendment 1). Error Prone 2.54.0 reports `MixedMutabilityReturnType` and
 `IfChainToSwitch`; @greluc chose to fix their 54 findings in #4162 first. Alloy's pin follows
 the host package (REQ-OPS-032, ADR-0199), and production ran 1.22.1; @greluc chose to take v1.23.0
-and upgrade the hosts' package with it, so `host-exporter-versions` fails until both hosts run
-1.23.0. Gradle 9.9.4, the Temurin 27 images, PostgreSQL 18, Redis 8, lego v5.10.3, the other
-monitoring images, Trivy v0.77.0, actionlint 1.7.12, gitleaks 8.30.1, lokitool 3.7.11, the Ansible
-collections and every other action were already the newest stable release.
+and upgrade the hosts' package with it. The sweep merged with v1.23.0, but Grafana's RPM repository
+still ended at 1.22.1 (last refreshed 2026-12-11, three days before the v1.23.0 release), so
+`dnf upgrade` found no package; @greluc chose to set the pin back to v1.22.1 and take v1.23.0 once
+the repository carries it. Gradle 9.9.4, the Temurin 27 images, PostgreSQL 18, Redis 8, lego
+v5.10.3, the other monitoring images, Trivy v0.77.0, actionlint 1.7.12, gitleaks 8.30.1, lokitool
+3.7.11, the Ansible collections and every other action were already the newest stable release.
 
 Not taken:
 

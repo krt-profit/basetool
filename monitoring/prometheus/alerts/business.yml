@@ -401,6 +401,15 @@ groups:
           summary: "An exchange catalogue page of {{ $labels.domain }} nears the gateway's relay cap"
           description: "The largest current snapshot page of catalogue domain {{ $labels.domain }} is over 1.5 MiB, 75 % of the 2 MiB answer the ingest gateway relays (app.ingest.max-payload-bytes, REQ-CATX-005). A page past that cap is refused at the gateway and clients cannot finish the transfer. Lower the page cap of the snapshot build (ExchangeCatalogPacker.MAX_PAGE_BYTES) back under 1.5 MiB, or raise the gateway's cap with the backend's, before the next build."
 
+      - alert: ExchangeCatalogLimitSustained
+        expr: sum by (client_id) (increase(basetool_ingest_exchange_catalog_requests_total{outcome=~"rate_limited|quota_exceeded"}[1h])) > 10
+        for: 2h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Exchange client {{ $labels.client_id }} keeps hitting the catalogue limits"
+          description: "For two hours the ingest gateway has refused more than 10 catalogue reads an hour of client {{ $labels.client_id }} with 429 RATE_LIMITED or QUOTA_EXCEEDED (60 reads a minute per member, 600 per client, 10 transfers per member and domain a UTC day, REQ-CATX-014). A sync that ignores Retry-After, refetches whole snapshots instead of sending If-None-Match, or a scraper behind one client looks like this; a single burst stays silent. Check the Catalogue requests row of the Exchange dashboard and the pseudonymous catalog read log lines of the client, contact its author, and cut it off as the runbook lists if it does not stop."
+
       - alert: ExchangeScopeTransitionEndingInUse
         expr: (sum by (client_id) (increase(basetool_ingest_exchange_scope_transition_uses_total{client_id!="none"}[1d])) > 0) and on() ((max(basetool_ingest_exchange_scope_transition_end_timestamp_seconds) - time()) < 1209600) and on() ((max(basetool_ingest_exchange_scope_transition_end_timestamp_seconds) - time()) > 0)
         for: 1h
