@@ -60,6 +60,22 @@ public final class ExchangeMetricNames {
       "basetool.exchange.catalog.page.bytes.max";
 
   /**
+   * Gauge {@code basetool_exchange_catalog_snapshot_checked_timestamp_seconds} — tag {@code
+   * domain}; epoch seconds of the domain's last build tick that did not fail, 0 before the first
+   * (REQ-CATX-012).
+   */
+  public static final String EXCHANGE_CATALOG_SNAPSHOT_CHECKED =
+      "basetool.exchange.catalog.snapshot.checked.timestamp";
+
+  /**
+   * Gauge {@code basetool_exchange_catalog_source_changed_timestamp_seconds} — epoch seconds of the
+   * later of the latest applied P4K import and the last P4K correction change, 0 before the first
+   * import (REQ-CATX-012).
+   */
+  public static final String EXCHANGE_CATALOG_SOURCE_CHANGED =
+      "basetool.exchange.catalog.source.changed.timestamp";
+
+  /**
    * Counter {@code basetool_on_behalf_of_refused_total} — tag {@code reason} ({@link
    * #ON_BEHALF_OF_NOT_A_GATEWAY}, {@link #ON_BEHALF_OF_ENDPOINT_NOT_BOUND}, {@link
    * #ON_BEHALF_OF_NO_CALLER}, {@link #ON_BEHALF_OF_MALFORMED}, {@link
