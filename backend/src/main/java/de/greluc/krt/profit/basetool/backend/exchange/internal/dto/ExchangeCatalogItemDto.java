@@ -53,6 +53,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param ports the ports the item declares, ordered by container and ordinal
  * @param tags the item's own tags
  * @param requiredTags the tags the item requires of the port it is mounted on
+ * @param corrections the markers of the corrected values the row carries (REQ-CATX-015)
  */
 public record ExchangeCatalogItemDto(
     @NotNull UUID bt,
@@ -77,7 +78,8 @@ public record ExchangeCatalogItemDto(
     @NotNull @Unmodifiable List<ExchangeCatalogItemMountDto> defaultMounts,
     @NotNull @Unmodifiable List<ExchangeCatalogItemPortDefinitionDto> ports,
     @NotNull @Unmodifiable List<String> tags,
-    @NotNull @Unmodifiable List<String> requiredTags)
+    @NotNull @Unmodifiable List<String> requiredTags,
+    @NotNull @Unmodifiable List<ExchangeCatalogCorrectionDto> corrections)
     implements ExchangeCatalogRow {
 
   /** Copies the lists. */
@@ -89,5 +91,6 @@ public record ExchangeCatalogItemDto(
     ports = List.copyOf(ports);
     tags = List.copyOf(tags);
     requiredTags = List.copyOf(requiredTags);
+    corrections = List.copyOf(corrections);
   }
 }

@@ -19,9 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal.dto;
 
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * A manufacturer of the public variant, in the shape of {@code
@@ -32,10 +34,18 @@ import org.jetbrains.annotations.Nullable;
  * @param guid the P4K GUID, or {@code null}
  * @param retired the P4K deletion of the row, or {@code null}
  * @param code the short code attested as unencrypted, or {@code null}
+ * @param corrections the markers of the corrected values the row carries (REQ-CATX-015)
  */
 public record ExchangeCatalogManufacturerPublicDto(
     @NotNull UUID bt,
     @Nullable UUID guid,
     @Nullable ExchangeCatalogRetiredDto retired,
-    @Nullable String code)
-    implements ExchangeCatalogRow {}
+    @Nullable String code,
+    @NotNull @Unmodifiable List<ExchangeCatalogCorrectionPublicDto> corrections)
+    implements ExchangeCatalogRow {
+
+  /** Copies the markers. */
+  public ExchangeCatalogManufacturerPublicDto {
+    corrections = List.copyOf(corrections);
+  }
+}

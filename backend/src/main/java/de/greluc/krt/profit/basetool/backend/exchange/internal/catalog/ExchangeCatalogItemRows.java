@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.exchange.internal.catalog;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueAttested;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrection;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueCorrectionReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemMountFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemPortFacts;
@@ -42,7 +44,9 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -52,7 +56,8 @@ import org.springframework.stereotype.Component;
 /**
  * The rows of the catalogue domain {@code items} (REQ-CATX-013): the member variant carries every
  * row with every value, the public variant each value only when the unencrypted game data attests
- * it and only rows with at least one such value.
+ * it and only rows with at least one such value; each variant marks the corrected values it
+ * delivers (REQ-CATX-015).
  */
 @Component
 @RequiredArgsConstructor
@@ -63,6 +68,7 @@ public class ExchangeCatalogItemRows implements ExchangeCatalogRowSource {
       Comparator.comparing(row -> row.id().toString());
 
   private final CatalogueItemReader reader;
+  private final CatalogueCorrectionReader corrections;
 
   @NotNull
   @Override
@@ -81,26 +87,52 @@ public class ExchangeCatalogItemRows implements ExchangeCatalogRowSource {
   public List<? extends ExchangeCatalogRow> rows(@NotNull ExchangeCatalogVariant variant) {
     List<CatalogueItemFacts> sorted = new ArrayList<>(reader.allItems());
     sorted.sort(BY_ID_TEXT);
+    Map<UUID, List<CatalogueCorrection>> byRecord =
+        corrections.appliedCorrections(CatalogueCorrectionReader.Kind.ITEM);
     return switch (variant) {
-      case MEMBER -> sorted.stream().map(ExchangeCatalogItemRows::memberRow).toList();
+      case MEMBER ->
+          sorted.stream().map(item -> memberRow(item, correctionsOf(byRecord, item))).toList();
       case PUBLIC ->
           sorted.stream()
-              .map(ExchangeCatalogItemRows::publicRow)
+              .map(item -> publicRow(item, correctionsOf(byRecord, item)))
               .flatMap(Optional::stream)
               .toList();
     };
   }
 
   /**
+   * Reads the corrections an item's row may mark.
+   *
+   * @param byRecord the corrections by record GUID
+   * @param item the item
+   * @return the corrections of its P4K record, empty while the P4K deletion retired it
+   */
+  @NotNull
+  private static List<CatalogueCorrection> correctionsOf(
+      @NotNull Map<UUID, List<CatalogueCorrection>> byRecord, @NotNull CatalogueItemFacts item) {
+    return ExchangeCatalogCorrections.of(byRecord, item.p4kUuid(), item.p4kDeletedAt());
+  }
+
+  /**
    * Maps an item to its member row, every value whatever its origin.
    *
    * @param item the item
+   * @param itemCorrections the corrections of its P4K record
    * @return the member row
    */
   @NotNull
-  private static ExchangeCatalogItemDto memberRow(@NotNull CatalogueItemFacts item) {
+  private static ExchangeCatalogItemDto memberRow(
+      @NotNull CatalogueItemFacts item, @NotNull List<CatalogueCorrection> itemCorrections) {
     ExchangeCatalogRowState state = stateOf(item);
     ExchangeCatalogRetiredDto retired = state.retired();
+    ExchangeCatalogItemCorrectionPlacement placement =
+        new ExchangeCatalogItemCorrectionPlacement(
+            item,
+            false,
+            item.stats(),
+            item.defaultMounts(),
+            true,
+            new ExchangeCatalogItemPortPlacement(item.ports(), item.ports(), true));
     return new ExchangeCatalogItemDto(
         item.id(),
         item.p4kUuid(),
@@ -124,25 +156,44 @@ public class ExchangeCatalogItemRows implements ExchangeCatalogRowSource {
         item.defaultMounts().stream().map(ExchangeCatalogItemRows::mount).toList(),
         item.ports().stream().map(ExchangeCatalogItemRows::memberDeclaredPort).toList(),
         item.tags(),
-        item.requiredTags());
+        item.requiredTags(),
+        ExchangeCatalogCorrections.member(itemCorrections, placement));
   }
 
   /**
    * Maps an item to its public row: none for a row a review hid or a source other than the P4K
-   * deletion retired, or for a row without a single unencrypted value.
+   * deletion retired, or for a row without a single unencrypted value. The correction markers never
+   * make a row public.
    *
    * @param item the item
+   * @param itemCorrections the corrections of its P4K record
    * @return the public row, or empty when the row is not public
    */
   @NotNull
   private static Optional<ExchangeCatalogItemPublicDto> publicRow(
-      @NotNull CatalogueItemFacts item) {
+      @NotNull CatalogueItemFacts item, @NotNull List<CatalogueCorrection> itemCorrections) {
     ExchangeCatalogRowState state = stateOf(item);
     if (state.withheldFromPublic()) {
       return Optional.empty();
     }
     boolean manufacturerPublic = item.manufacturerId().unencrypted();
     boolean tagsPublic = item.tagOrigin() == P4kValueOrigin.UNENCRYPTED;
+    List<CatalogueItemStatValue> stats =
+        item.stats().stream().filter(ExchangeCatalogItemRows::publicStat).toList();
+    List<CatalogueItemMountFacts> mounts =
+        item.defaultMounts().stream()
+            .filter(mount -> mount.origin() == P4kValueOrigin.UNENCRYPTED)
+            .toList();
+    List<CatalogueItemPortFacts> declaredPorts =
+        item.ports().stream().filter(port -> port.origin() == P4kValueOrigin.UNENCRYPTED).toList();
+    ExchangeCatalogItemCorrectionPlacement placement =
+        new ExchangeCatalogItemCorrectionPlacement(
+            item,
+            true,
+            stats,
+            mounts,
+            tagsPublic,
+            new ExchangeCatalogItemPortPlacement(item.ports(), declaredPorts, false));
     ExchangeCatalogItemPublicDto row =
         new ExchangeCatalogItemPublicDto(
             item.id(),
@@ -157,24 +208,16 @@ public class ExchangeCatalogItemRows implements ExchangeCatalogRowSource {
             publicValue(item.grade()),
             publicValue(item.itemClass()),
             publicValue(item.mass()),
-            item.stats().stream()
-                .filter(ExchangeCatalogItemRows::publicStat)
-                .map(ExchangeCatalogItemRows::stat)
-                .toList(),
+            stats.stream().map(ExchangeCatalogItemRows::stat).toList(),
             item.defaultLoadout().stream()
                 .filter(port -> port.origin() == P4kValueOrigin.UNENCRYPTED)
                 .map(ExchangeCatalogItemRows::publicPort)
                 .toList(),
-            item.defaultMounts().stream()
-                .filter(mount -> mount.origin() == P4kValueOrigin.UNENCRYPTED)
-                .map(ExchangeCatalogItemRows::mount)
-                .toList(),
-            item.ports().stream()
-                .filter(port -> port.origin() == P4kValueOrigin.UNENCRYPTED)
-                .map(ExchangeCatalogItemRows::publicDeclaredPort)
-                .toList(),
+            mounts.stream().map(ExchangeCatalogItemRows::mount).toList(),
+            declaredPorts.stream().map(ExchangeCatalogItemRows::publicDeclaredPort).toList(),
             tagsPublic ? item.tags() : List.of(),
-            tagsPublic ? item.requiredTags() : List.of());
+            tagsPublic ? item.requiredTags() : List.of(),
+            ExchangeCatalogCorrections.publicOf(itemCorrections, placement));
     return hasPublicValue(item, row) ? Optional.of(row) : Optional.empty();
   }
 

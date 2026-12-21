@@ -5,6 +5,12 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-12-20
 
+- **New: markers of corrected catalogue values.** Every catalogue row carries `corrections`, one
+  entry per delivered value a curator or scmdb corrected: where the row holds it, where the game
+  files hold it, their raw value and whether it changed since; the member variant adds the reason,
+  evidence, source and confirming build ([catalogue domains](resources/catalog-domains.md)).
+  Additive within the unreleased catalogue routes: the required field `corrections` of
+  `catalog-row` and the new schema `catalog-correction`.
 - **New: an item's declared ports and tags.** A row of the catalogue domain `items` carries
   `ports`, the ports the item's definition declares with their sizes, types, flags and tags, and
   `tags` and `requiredTags`, the item's own tags; the public variant leaves out the flags and every

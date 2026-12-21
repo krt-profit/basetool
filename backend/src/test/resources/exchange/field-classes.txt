@@ -110,6 +110,18 @@ blueprint.schema.json#/properties/extensions CLIENT_DATA
 blueprint.schema.json#/properties/isDefault FACT_VALUE
 blueprint.schema.json#/properties/key IDENTIFIER
 blueprint.schema.json#/properties/note MEMBER_FREE_TEXT
+catalog-correction.schema.json#/$defs/member/allOf/1/properties/confirmedBuild/properties/changeNumber IDENTIFIER UNENCRYPTED
+catalog-correction.schema.json#/$defs/member/allOf/1/properties/confirmedBuild/properties/version IDENTIFIER UNENCRYPTED
+catalog-correction.schema.json#/$defs/member/allOf/1/properties/evidence CURATOR_TEXT BASETOOL
+catalog-correction.schema.json#/$defs/member/allOf/1/properties/reason/properties/de CURATOR_TEXT BASETOOL
+catalog-correction.schema.json#/$defs/member/allOf/1/properties/reason/properties/en CURATOR_TEXT BASETOOL
+catalog-correction.schema.json#/$defs/member/allOf/1/properties/source FACT_VALUE BASETOOL
+catalog-correction.schema.json#/$defs/public/properties/exportPath IDENTIFIER BASETOOL
+catalog-correction.schema.json#/$defs/public/properties/index IDENTIFIER BASETOOL
+catalog-correction.schema.json#/$defs/public/properties/pointer IDENTIFIER BASETOOL
+catalog-correction.schema.json#/$defs/public/properties/raw FACT_VALUE PER_VALUE
+catalog-correction.schema.json#/$defs/public/properties/since FACT_VALUE BASETOOL
+catalog-correction.schema.json#/$defs/public/properties/state FACT_VALUE BASETOOL
 catalog-entry.schema.json#/properties/build/properties/changeNumber IDENTIFIER UNENCRYPTED
 catalog-entry.schema.json#/properties/build/properties/version IDENTIFIER UNENCRYPTED
 catalog-entry.schema.json#/properties/completeness/items/properties/completeness FACT_VALUE BASETOOL

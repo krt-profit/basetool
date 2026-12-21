@@ -50,6 +50,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param tags the item's own tags when attested as unencrypted, else empty
  * @param requiredTags the tags the item requires of its port when attested as unencrypted, else
  *     empty
+ * @param corrections the markers of the corrected values the row carries (REQ-CATX-015)
  */
 public record ExchangeCatalogItemPublicDto(
     @NotNull UUID bt,
@@ -69,7 +70,8 @@ public record ExchangeCatalogItemPublicDto(
     @NotNull @Unmodifiable List<ExchangeCatalogItemMountDto> defaultMounts,
     @NotNull @Unmodifiable List<ExchangeCatalogItemPortDefinitionPublicDto> ports,
     @NotNull @Unmodifiable List<String> tags,
-    @NotNull @Unmodifiable List<String> requiredTags)
+    @NotNull @Unmodifiable List<String> requiredTags,
+    @NotNull @Unmodifiable List<ExchangeCatalogCorrectionPublicDto> corrections)
     implements ExchangeCatalogRow {
 
   /** Copies the lists. */
@@ -80,5 +82,6 @@ public record ExchangeCatalogItemPublicDto(
     ports = List.copyOf(ports);
     tags = List.copyOf(tags);
     requiredTags = List.copyOf(requiredTags);
+    corrections = List.copyOf(corrections);
   }
 }

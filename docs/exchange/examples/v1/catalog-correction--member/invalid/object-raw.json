@@ -1,0 +1,17 @@
+{
+  "pointer": "/defaultMounts/0/fixed",
+  "exportPath": "defaultMounts.vehicles[vehicleGuid=0e1f2a3b-4c5d-4e6f-8a7b-9c0d1e2f3a4b].fixed",
+  "index": null,
+  "raw": {
+    "fixed": 0
+  },
+  "since": "2026-12-10T08:00:00Z",
+  "state": "ACTIVE",
+  "reason": {
+    "de": "Die Halterung ist fest.",
+    "en": "The mount is fixed."
+  },
+  "evidence": null,
+  "source": "CURATOR",
+  "confirmedBuild": null
+}

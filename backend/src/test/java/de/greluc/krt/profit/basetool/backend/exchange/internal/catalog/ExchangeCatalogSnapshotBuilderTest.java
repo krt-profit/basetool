@@ -74,7 +74,7 @@ class ExchangeCatalogSnapshotBuilderTest {
 
   @BeforeEach
   void setUp() {
-    rows.add(new ExchangeCatalogManufacturerPublicDto(ROW, null, null, "AEGS"));
+    rows.add(new ExchangeCatalogManufacturerPublicDto(ROW, null, null, "AEGS", List.of()));
     lenient()
         .when(freshness.latestApplied())
         .thenReturn(
@@ -183,7 +183,8 @@ class ExchangeCatalogSnapshotBuilderTest {
     current.setContentDigest(new byte[32]);
     when(versions.findByDomainAndVariantAndSupersededAtIsNull(any(), any()))
         .thenReturn(Optional.of(current));
-    rows.add(new ExchangeCatalogManufacturerPublicDto(UUID.randomUUID(), null, null, "RSI"));
+    rows.add(
+        new ExchangeCatalogManufacturerPublicDto(UUID.randomUUID(), null, null, "RSI", List.of()));
 
     assertThat(builder().build(source())).isEqualTo(ExchangeCatalogBuildOutcome.NEW_VERSION);
 
