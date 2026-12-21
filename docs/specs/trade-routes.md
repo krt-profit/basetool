@@ -3,7 +3,9 @@
 > [ADR-0471](../adr/0471-route-durations-come-from-an-own-travel-time-model-on-p4k-drive-data.md),
 > [ADR-0472](../adr/0472-the-route-search-is-pure-java-without-a-native-solver.md),
 > [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md),
-> [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md)
+> [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md),
+> [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-member-only-share-code.md),
+> [ADR-0477](../adr/0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md)
 > **Status:** Specified, not implemented. The decisions come from the wayfinder map
 > [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
 > epic under the roadmap item [#2824](https://github.com/krt-profit/basetool/issues/2824).
@@ -1099,7 +1101,8 @@ Every edit of a convoy route re-plans the per-ship cargo plan with its fairness 
   for a saved route; only "save as my saved route" for a received share; "update unit route" for its
   contributor while a member of the unit and for officer reach and Mission Managers of the unit,
   otherwise a new unit route or an own saved route; "update mission route" with
-  `canManageMission`, whose crews edit a copy. Each target's rules are in its own section.
+  `canManageMission`, whose crews edit a copy. Each target's rules are in its own section; the
+  update itself is REQ-TRADE-106.
 - An update stores the whole content: the working request, the stops and the snapshot; it has no
   undo on the server.
 - A `409` on an update opens "Inzwischen geändert": the working state is kept, "Neu laden" discards
@@ -1329,3 +1332,596 @@ illegal commodity in the danger tint; "neu", "geändert", "gekürzt", "eingefüg
 **Acceptance**
 
 - [ ] Both fallbacks hold at their budgets and no output cuts a name.
+
+### Saved routes
+
+A saved route is personal. Its list, its dialogs and the deviation view are in the section on the
+routes page and route pages below.
+
+#### REQ-TRADE-080 — A saved route keeps the route request and a route snapshot
+
+- A **saved route** holds the **route request** as the member entered it and a **route snapshot**
+  of the chosen route: the stops in order, the cargo plan per ship, the prices, the duration and
+  the data version it was computed on. Recomputing needs the request and the stops; marking
+  deviations needs the snapshot.
+- Its content comes only from a readable route-job result of the member (job id and route index,
+  REQ-TRADE-039) or, for a copy, from a stored route the member may read; the server takes request,
+  stops and snapshot from there. No client sends a snapshot. A result whose job has expired is
+  re-planned first (REQ-TRADE-050).
+- The ship list stays as entered, hangar ships included. The member's sold-out and no-demand marks
+  are not saved; they belong to the working state (REQ-TRADE-059).
+- One list per member, ordered by last opened, with no favourite flag, star or manual order. The
+  navigation's favourites (REQ-UI-032) are another thing.
+
+**Acceptance**
+
+- [ ] A save without a readable job result of the member, or with a snapshot in the body, is
+  refused.
+- [ ] The stored snapshot equals the job result it was saved from.
+
+#### REQ-TRADE-081 — A saved route has a name, an optional note and a limit of 50
+
+- A **name** is required, prefilled with the stop sequence (REQ-TRADE-079), at most 80 characters,
+  not unique. An optional **note** of at most 500 characters is member free text: it never enters
+  audit details, logs, metrics or traces.
+- At most **50 saved routes** per member, a named constant; saving at the limit is refused with a
+  hint.
+- Deleting asks first and is then immediate and final; the route's shares stay (REQ-TRADE-092).
+
+**Acceptance**
+
+- [ ] The 51st save is refused and stores nothing.
+- [ ] A name over 80 or a note over 500 characters is refused.
+- [ ] A deleted saved route's shares still open.
+
+#### REQ-TRADE-082 — A saved route locks its label and its content apart
+
+- Two version counters: the **label** (name, note) and the **content** (request, stops, snapshot).
+  A rename echoes the label version; a content update and a delete echo the content version. A
+  stale echo answers `409`.
+- "Zuletzt geöffnet" is written outside both counters.
+
+**Acceptance**
+
+- [ ] A rename and a concurrent content update both succeed.
+- [ ] A content update or a delete on a stale content version answers `409` and changes nothing.
+
+#### REQ-TRADE-083 — A saved route belongs to its member alone
+
+- A saved route is keyed by its member, without an org-unit stamp; only that member reads, opens,
+  changes or deletes it. Another member's id answers `404`.
+- It goes with the account: `ON DELETE CASCADE` to `app_user` (REQ-DATA-008).
+
+**Acceptance**
+
+- [ ] Another member's saved route answers `404` on every verb.
+- [ ] Deleting an account deletes its saved routes.
+
+#### REQ-TRADE-084 — Opening a saved route re-plans its cargo with the request resolved again
+
+- Opening runs **re-plan cargo** (fast lane, REQ-TRADE-044) on the stored stops in their order, on
+  current data, and marks the deviations against the snapshot (REQ-TRADE-085). "Mit diesen
+  Einstellungen neu suchen" and "Mit festen Stopps optimieren" sit beside it.
+- The stored request is **resolved again**. Explicit choices stay: drives, reserves, starting
+  capitals, filters, lists, objective, planned runs, avoided connections and systems. References
+  resolve to today's state: a ship type's values, a hangar ship with its stored loadout once that
+  exists (#2820), the member's current stop overheads and convoy surcharges.
+- A hangar ship that no longer exists, or no longer belongs to the member, falls back to its type,
+  marked "Hangarschiff fehlt · als Typ gerechnet".
+- An avoided connection or system no longer in the system graph is passed over and named in a hint;
+  the stored request keeps it until the route is updated. A leg whose detour changed shows its
+  detour marker (REQ-TRADE-030) and the hint "Umleitung geändert".
+- The opened route is a working state in the planner with the saved route as its source
+  (REQ-TRADE-048).
+
+**Acceptance**
+
+- [ ] Opening starts one fast-lane job on the stored stops and no search.
+- [ ] A deleted hangar ship is computed as its type with the marker.
+- [ ] An avoidance gone from the graph yields a hint, and the stored request still holds it.
+
+#### REQ-TRADE-085 — Deviations stand old beside new and mark hard ones per stop
+
+- Profit, duration and aUEC/h always stand old beside new, absolute and in percent.
+- **Hard deviations** are marked at their stop: sold out (buy grade 1, sell grade 7, or the
+  member's own mark in the working state, REQ-TRADE-006), a commodity no longer sellable as planned,
+  a terminal missing or disabled, a stop no longer reachable, a price stale or expired, stock or
+  demand no longer covering the planned quantity, a hangar ship gone.
+- A **price change** is highlighted from 10 % (`traderoute.deviation.price-change-percent`); a
+  smaller one shows as numbers only.
+- New cargo lines, passed-over avoidances and changed detours are hints.
+- Saved, shared, unit and mission routes share this comparison; each compares with its own stored
+  snapshot or plan.
+
+**Acceptance**
+
+- [ ] Each hard case marks its stop.
+- [ ] A 9 % price change shows as numbers only; a 10 % change is highlighted.
+
+#### REQ-TRADE-086 — Opening refreshes a saved route's snapshot unless its content changed meanwhile
+
+- The snapshot is the baseline for deviations and is refreshed on every open, so the baseline is
+  always the last open.
+- Only the snapshot of the unchanged stops under the stored request is refreshed. When a stop
+  cannot be computed (terminal gone, unreachable), the old snapshot stays and the route is marked
+  "nicht berechenbar · alte Momentaufnahme".
+- The refresh is written only while the content version is the one read when the open started, and
+  bumps no counter. When the content changed meanwhile, the newer save wins and the refresh is
+  dropped.
+- Opening also sets "Zuletzt geöffnet".
+- Edits after opening enter the saved route only through "Gespeicherte Route aktualisieren" or "Als
+  neue speichern" (REQ-TRADE-106).
+
+**Acceptance**
+
+- [ ] A second open compares with the result of the first.
+- [ ] A content update between an open's start and its write-back stays, and the refresh is
+  dropped.
+- [ ] A refresh leaves both counters unchanged.
+
+### Shared routes
+
+Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-member-only-share-code.md).
+
+#### REQ-TRADE-087 — Sharing creates a frozen copy without member data
+
+- "Teilen" on a computed result, saved or not, or on a saved, unit or mission route creates a
+  **shared route**: a frozen copy, independent of its source. A later update or deletion of the
+  source leaves it as it is. Every "Teilen" creates a new copy and a new code.
+- It carries the request, the stops, the snapshot and a **name** (prefilled with the source's name
+  or the stop sequence, editable when sharing, at most 80 characters). It carries no note, no
+  sharer name and no member data.
+- Each ship travels as its type with its effective drive (REQ-TRADE-019) and its capacity
+  (REQ-TRADE-018) as explicit values, never as a hangar ship.
+- The content comes from a job result or a stored source, as in REQ-TRADE-080.
+
+**Acceptance**
+
+- [ ] A share made from a convoy with a hangar ship holds only types with their effective values.
+- [ ] Updating or deleting the source leaves the share unchanged.
+- [ ] A recipient's response carries no sharer, note or hangar ship.
+
+#### REQ-TRADE-088 — A share code of ten Crockford Base32 characters opens a shared route
+
+- The **share code** has 10 characters of Crockford Base32 from `SecureRandom` (about 50 bits) and
+  is unique. It shows in three groups (`R7KQ-2M9X-PD`); input ignores case, hyphens and spaces and
+  reads I and L as 1, O as 0.
+- The link `/trade-routes/code/<code>` opens it; "Code öffnen" on the planner and on the routes page
+  takes the code.
+- The link goes through sign-in like every page (ADR-0159, REQ-SEC-052): a signed-out recipient
+  reaches the route after signing in.
+- The frontend sends the code to the backend in the request body only, never in a path or a query
+  string.
+- "Link kopieren" and "Code kopieren" write to the clipboard under the frontend's
+  `clipboard-write=(self)` (REQ-SEC-064).
+
+**Acceptance**
+
+- [ ] Codes are unique, ten characters long and from the Crockford alphabet.
+- [ ] A code typed in lower case, with hyphens or spaces, or with I, L or O opens the same route.
+- [ ] A signed-out visitor of a link reaches the route after sign-in.
+
+#### REQ-TRADE-089 — A share code reaches no log, trace or audit detail
+
+- Every log line and trace attribute that records a request path or query (the edge's and the
+  frontend's access logs, REQ-OBS-001 and REQ-OBS-010; the MDC; the spans of REQ-OBS-009) masks the
+  code segment of `/trade-routes/code/…`.
+- No log line, metric, trace or audit detail carries a code.
+
+**Acceptance**
+
+- [ ] Opening a link leaves no code in the edge log, the frontend's access log or its span.
+
+#### REQ-TRADE-090 — Any signed-in member opens a shared route under a lookup budget
+
+- Any member who may use the route tool opens a shared route by its code, across all org units.
+- Every lookup, found or not, costs one token of a Bucket4j budget per member: 30 a minute
+  (`traderoute.share.lookup-budget`), shared by the web and the exchange. Beyond it the answer is
+  `429` with `Retry-After`.
+- An unknown and a revoked code answer alike: `404`, and the page "Signal verloren – Dieser Code
+  wurde widerrufen oder ist unbekannt." with a code field and "Zum Routenplaner".
+
+**Acceptance**
+
+- [ ] The 31st lookup within a minute answers `429`, web and exchange lookups counted together.
+- [ ] A revoked and an unknown code give the same answer.
+
+#### REQ-TRADE-091 — A recipient re-plans a shared route and writes nothing back
+
+- Opening re-plans the cargo on the shared stops with current data and the recipient's own stop
+  overheads and convoy surcharges, and marks the deviations against the shared snapshot. Nothing is
+  written back.
+- Actions: "Als meine Route speichern" (counts towards the recipient's 50), "Im Planer bearbeiten"
+  (the recipient's own working state, whose only write-back is saving as their own,
+  REQ-TRADE-067), "Mit meinem Schiff berechnen", "Für Einheit" and "Losfliegen" (flights section).
+- A recipient's saved copy is independent of the share.
+
+**Acceptance**
+
+- [ ] Opening a shared route changes nothing stored.
+- [ ] A recipient's saved copy stays after the share is revoked.
+
+#### REQ-TRADE-092 — Shares never expire, and their member revokes them at once
+
+- A share has no expiry and no count limit.
+- "Von mir geteilt" lists the member's shares. "Teilen widerrufen" deletes a share at once after a
+  confirmation, so no cleanup job exists. A revoke does not touch a recipient's open page.
+- Only the sharer lists or revokes a share. Shares go with the sharer's account
+  (`ON DELETE CASCADE`, REQ-DATA-008).
+
+**Acceptance**
+
+- [ ] A revoked code answers `404` at once.
+- [ ] Deleting an account deletes its shares; the recipients' saved copies stay.
+- [ ] Another member's share id answers `404` to a revoke.
+
+### Unit routes
+
+Recorded in
+[ADR-0477](../adr/0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md).
+
+#### REQ-TRADE-093 — A unit route is an independent copy in its unit's route list
+
+- A **unit route** holds the request, the stops and a snapshot as a saved route does, with a
+  required name and an optional note under the rules of REQ-TRADE-081, and the two counters of
+  REQ-TRADE-082.
+- Its source is a computed result or a saved, shared or mission route ("Für Einheit"). Changing or
+  deleting the source, or the contributor leaving the unit, leaves it as it is.
+- Its ship list holds types with their effective values, as a share does (REQ-TRADE-087); "Mit
+  meinem Schiff berechnen" sits beside it.
+- At most **100 unit routes** per org unit, a named constant; saving at the limit is refused with a
+  hint.
+
+**Acceptance**
+
+- [ ] A unit route made from a saved route with a hangar ship holds its type with the effective
+  values.
+- [ ] The 101st unit route of a unit is refused.
+
+#### REQ-TRADE-094 — A unit route belongs to one org unit and is seen down the cascade
+
+- One **owning org unit**, picked when saving and fixed afterwards: `@TenantScoped("owningOrgUnit")`,
+  stamped through `OrgUnitStampingService`, as mission templates are (REQ-MISSION-035).
+- Visible to the members of that unit and, by the downward cascade, to the leadership above it
+  (REQ-ORG-015, REQ-ORG-016), under the pin rule (REQ-ORG-032). There is no organisation-wide
+  switch: beyond its unit, a route travels as a share.
+- The list shows the active unit with its sub-units.
+
+**Acceptance**
+
+- [ ] A member of a sibling unit gets `404`; the leadership above the unit reads the route.
+- [ ] No request changes the owning unit.
+
+#### REQ-TRADE-095 — Every unit member contributes; officers and mission managers manage every entry
+
+- A member saves into a unit where they are a member or hold officer reach (`canActAsOfficerIn`) or
+  Mission Manager reach (`canManageMissionsOf`).
+- The **contributor** is recorded and shown. While a member of the unit, they rename, update and
+  delete their own entries. Officer reach and the unit's Mission Managers manage every entry. This
+  is deliberately wider than the mission-template gate.
+- Deleting the contributor's account clears the contributor (`ON DELETE SET NULL`, REQ-DATA-008);
+  the route stays with the unit.
+
+**Acceptance**
+
+- [ ] A contributor who left the unit can no longer change their entry; an officer of the unit can.
+- [ ] Deleting the contributor's account keeps the route without a contributor.
+
+#### REQ-TRADE-096 — Opening a unit route uses the opener's stop times and writes nothing back
+
+- Opening re-plans the cargo on the stored stops with the stored ship types and the opener's own
+  stop overheads and convoy surcharges, and marks the deviations against the stored snapshot.
+- Nothing is written back: the snapshot changes only through "Einheitsroute aktualisieren" by
+  someone who may manage the entry (REQ-TRADE-106).
+
+**Acceptance**
+
+- [ ] Opening a unit route changes neither its content nor its counters.
+
+### Mission routes
+
+Recorded in
+[ADR-0477](../adr/0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md).
+
+#### REQ-TRADE-097 — A mission holds up to ten mission routes, each an independent copy
+
+- A mission holds up to **10 mission routes**, a named constant. Each is pulled in from a computed
+  result, a saved or unit route, a share code, or a search for the fleet (REQ-TRADE-101), and is an
+  independent copy whose source may change or vanish.
+- Read: whoever sees the mission (`canSeeMission`). Write: whoever manages it (`canManageMission`).
+- Each mission route is its own row, deleted with its mission, with two counters: the **label**
+  (name, note) and the **content** (request, stops, stop overheads and convoy surcharges, route
+  fleet, plan).
+- Its stop overheads and convoy surcharges come from the source when it is pulled in (the puller's
+  own for a computed result); a mission manager may change them. A viewer's own never apply.
+- Mission templates carry no routes; a recurring run applies the template and pulls a unit route
+  in. A route shows the planned profit; earnings are booked as mission finance entries.
+
+**Acceptance**
+
+- [ ] The 11th route of a mission is refused.
+- [ ] Deleting a mission deletes its routes.
+- [ ] A reader who does not manage the mission is refused every write.
+
+#### REQ-TRADE-098 — A mission's route order is a section with its own counter
+
+- The order is set by hand (drag or ↑ ↓) and is a mission section with its own counter in the
+  `MissionSectionVersions` family, on the pattern of `stepsVersion`; adding, removing and
+  reordering echo it.
+- Editing one route's label or content collides neither with a reorder nor with another route's
+  edit.
+
+**Acceptance**
+
+- [ ] A reorder and a concurrent content update of one route both succeed.
+- [ ] Of two concurrent reorders, one answers `409`.
+
+#### REQ-TRADE-099 — The route fleet fills a mission route's ship list
+
+- A mission manager selects the **route fleet**: the mission units that carry cargo on the route,
+  at most 10. Preselected are the units whose ship the route tool offers (REQ-TRADE-017); a unit
+  without a ship or with one the tool does not offer cannot be selected and shows why, so escorts
+  stay out of the timetable.
+- A selected unit brings its assigned hangar ship (with its stored loadout once that exists),
+  otherwise its ship type.
+- The mission manager sets each fleet entry's starting capital, reserve and drive; pilots have no
+  write path into a mission route.
+- While no fleet is selected, the ship list the source brought applies, marked "keine Flotte
+  gewählt".
+- A mission unit may sit in the fleets of several routes of one mission.
+- Changing the fleet, a fleet entry or the stop overheads re-plans the cargo on the stored stops
+  (fast lane) and stores the plan (REQ-TRADE-100).
+
+**Acceptance**
+
+- [ ] A unit without a ship, or with a mining ship, cannot be selected.
+- [ ] A fleet change stores a re-planned plan and bumps the content counter.
+
+#### REQ-TRADE-100 — A mission route's stored plan is binding until a manager updates it
+
+- The stored plan (stops, cargo per ship, times) is the briefing and looks the same to every
+  reader.
+- Opening computes a plan on current data and the current fleet and only marks the deviations
+  against the stored one: price change, sold out, ship swapped, mission unit gone. Nothing is
+  written.
+- A mission manager adopts the recomputation with "Route aktualisieren"; other readers see that a
+  manager decides.
+- Every change of the stored plan (an adopted recomputation, a fleet or stop-time change, an adopted
+  fleet search, a write-back from the planner) sends the "Routenplan geändert" notice through
+  `MissionNotices` to the registered participants of the fleet's units (the hangar-ship owners and
+  the crew), on the pattern of `HANGAR_SHIP_ASSIGNED` (REQ-HANGAR-005). Guests without an account
+  get none. The notice type is specified with the permissions.
+
+**Acceptance**
+
+- [ ] Opening a mission route never changes its stored plan.
+- [ ] Adopting stores the recomputed plan and notifies each registered fleet participant once.
+
+#### REQ-TRADE-101 — A mission manager searches routes for the fleet
+
+- "Für die Flotte optimieren" runs the full route search with the fleet as the ship list and the
+  mission route's request (filters, objective, lists), for an existing route, pinned stops allowed,
+  or for a new one.
+- The result replaces the stored plan only when the manager adopts it ("In den Einsatz
+  übernehmen"); the notice of REQ-TRADE-100 follows.
+
+**Acceptance**
+
+- [ ] A fleet search changes nothing stored until it is adopted.
+
+#### REQ-TRADE-102 — Crew-board changes mark the fleet changed and recompute nothing
+
+- Deleting a mission unit, or swapping, removing or deleting its hangar ship, marks each route whose
+  fleet holds it "Flotte geändert" and recomputes nothing. A deleted mission unit leaves the fleet;
+  a new mission unit joins no fleet by itself.
+- "Flotte übernehmen" by a mission manager re-plans and stores the plan.
+
+**Acceptance**
+
+- [ ] Deleting a fleet unit removes it from the fleet, marks the route and leaves the plan as it
+  was.
+
+#### REQ-TRADE-103 — A route chain shows each ship's transfer legs
+
+- A mission unit in several fleets flies their routes in the mission's route order: its **route
+  chain**. For each ship the tool shows the **transfer leg** from the last stop of one route to the
+  first stop of the next, computed with the travel-time model and that ship's drive, and the
+  chain's total duration.
+- Information only: nothing is optimised, and the next route need not start where the last ended.
+
+**Acceptance**
+
+- [ ] A ship in two routes shows one transfer leg with its duration and the chain's total.
+
+#### REQ-TRADE-104 — Every reader sees all of a mission's routes
+
+- Every reader of the mission sees all its routes in full: stops, fleet, cargo per ship. A fleet
+  names hangar ships and their owners only as far as the reader's view of the mission's crew board
+  does (`MissionPeerRedactor`).
+- A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
+- An operation shows the routes of its linked missions read only, under the operation's visibility
+  (REQ-ORG-027); it has no routes of its own.
+
+**Acceptance**
+
+- [ ] A fleet shows the same redaction as the crew board for the same reader.
+- [ ] An operation lists its missions' routes and offers no write.
+
+#### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
+
+Any reader saves a unit or mission route as their own saved route, into a unit, or shares it. A
+copy out of a mission turns each hangar ship into its type with its effective drive and capacity.
+
+**Acceptance**
+
+- [ ] A copy out of a mission holds no hangar ship.
+
+### Writing back an edited route
+
+This completes REQ-TRADE-067 with each target's update.
+
+#### REQ-TRADE-106 — An update replaces a stored route's content on its content version
+
+- An update takes its content from the working state's current job result (REQ-TRADE-080):
+  "Gespeicherte Route aktualisieren" by its member; "Einheitsroute aktualisieren" by the contributor
+  while a member of the unit, officer reach or the unit's Mission Managers; "Einsatzroute
+  aktualisieren" with `canManageMission`, followed by the notice of REQ-TRADE-100.
+- A mission route opens in the planner with its fleet as the ship list and its stop overheads and
+  convoy surcharges. The fleet's units stay as selected; starting capital, reserve and drive changed
+  in the planner enter the fleet entries. Crews edit a copy.
+- An update echoes the content version the working state was opened or last saved with. A match
+  stores the content, bumps the counter and gives the working state the new version.
+- A `409` opens "Inzwischen geändert" (REQ-TRADE-067): "Neu laden" opens the stored route anew and
+  discards the steps; "Als neue speichern" keeps both, as a new saved route, a new unit route of
+  the same unit or a new mission route of the same mission, under that target's limit and right,
+  and otherwise as the member's own saved route.
+- A target deleted meanwhile answers `404`: the dialog reads "Inzwischen gelöscht" and offers only
+  "Als neue speichern".
+- A received share is never updated.
+
+**Acceptance**
+
+- [ ] An update on the working state's version succeeds, and the next update needs the new
+  version.
+- [ ] A conflicting update keeps the working state; "Als neue speichern" adds a second route of the
+  same kind beside the changed one.
+- [ ] An update of a deleted target offers only saving as new.
+
+### Routes page and route pages
+
+Each page follows the DAS KARTELL design system and updates in place (REQ-FE-001…010); every label is
+in both message bundles. Phone means up to 768 px.
+
+#### REQ-TRADE-107 — One page "Routen" lists saved, unit and shared routes in three tabs
+
+- Page head: eyebrow "Handel", title "Routen", ghost "Code öffnen", CTA "Neue Route" (to the
+  planner). The planner's "Gespeicherte Routen" leads here.
+- Tabs "Gespeichert n/50", "Einheitsrouten n" and "Von mir geteilt n", each a list table whose whole
+  row opens the route.
+- **Gespeichert:** last opened first; name, stop sequence (REQ-TRADE-079) and note; a marker when the
+  last open could not compute a stop or a hangar ship fell back to its type; ships; aUEC/h as of the
+  last open; last opened. Row actions Teilen, Umbenennen and Löschen. "n von 50 Plätzen", a warning
+  at 50.
+- **Einheitsrouten:** unit badge, "eingetragen von" ("(du)" for the viewer's own, "ehemaliges
+  Mitglied" without a contributor), ships as types, aUEC/h and the snapshot's age. Every reader gets
+  "Als meine Route speichern" and Teilen; whoever may manage the entry also Umbenennen and Löschen.
+  "n von 100" per unit, and the rights as a hint line.
+- **Von mir geteilt:** name, stop sequence, code, ships, shared at; "Link kopieren", "Code kopieren"
+  and "Teilen widerrufen".
+
+**Acceptance**
+
+- [ ] Each tab shows its count, and each row's actions match the viewer's right.
+
+#### REQ-TRADE-108 — An own saved route opens in the planner; unit and shared routes on a route page
+
+- An own saved route opens in the planner (REQ-TRADE-072): the stored request in the request box,
+  above the result a source bar with "Gespeicherte Route", name, note and "Alle gespeicherten".
+- A unit or shared route opens on a **route page**: eyebrow back to "Routen" (to the planner for a
+  code); the name as title with its kind as a chip and the unit badge; a left column with the facts
+  (unit, contributor, note, ships, snapshot time; or code, shared at and "Eingefrorene Kopie ohne
+  Notiz und ohne Namen") and the request as read-only one-line summaries; foot "Im Planer
+  bearbeiten". The route page carries no edit control.
+- In the planner a unit or shared route keeps a source bar with "Zur Routenseite".
+- On phones the route page's left column sits above the result.
+
+**Acceptance**
+
+- [ ] "Im Planer bearbeiten" opens a working state whose source is the route.
+
+#### REQ-TRADE-109 — An opened route's result shows its deviation view
+
+- A status "Fracht auf den n Stopps neu geplant · schnelle Spur · Datenstand <time>" says what
+  happens to the snapshot: "jetzt auf diesem Stand" (saved), "nichts zurückgeschrieben" (unit),
+  "verglichen mit dem Stand beim Teilen" (shared).
+- Three tiles Gewinn, Dauer and Pro Stunde: the new value, "vorher" and the change absolute and in
+  percent, green when better.
+- A deviation box: "Harte Abweichungen" in the danger tint, "Preise ab 10 % geändert" in the
+  warning tint, "Hinweise"; "Keine Abweichungen" in the success tint.
+- In the timeline a stop with a hard deviation has a danger frame; a cargo line shows "vorher
+  <price> · ±n %" (bold in the warning tint from 10 %) and "vorher <SCU>"; a removed line is struck
+  through with its reason, a new one reads "neu im Plan", an expired price "abgelaufen".
+
+**Acceptance**
+
+- [ ] Each deviation kind lands in its group of the box and on its timeline line.
+
+#### REQ-TRADE-110 — An opened route's actions follow its source
+
+- **Saved:** CTA Losfliegen, Teilen, Für Einheit, "Mit diesen Einstellungen neu suchen" and "Mit
+  festen Stopps optimieren"; after an edit CTA "Gespeicherte Route aktualisieren" and "Als neue
+  speichern".
+- **Unit:** CTA Losfliegen, "Als meine Route speichern", "Mit meinem Schiff berechnen", "Im Planer
+  bearbeiten" and Teilen; after an edit CTA "Einheitsroute aktualisieren" for whoever may manage the
+  entry, "Als neue Einheitsroute speichern" and "Als meine Route speichern" for everyone.
+- **Shared:** CTA "Als meine Route speichern", Losfliegen, "Im Planer bearbeiten", "Mit meinem
+  Schiff berechnen" and Für Einheit; after an edit only "Als meine Route speichern".
+- "Mit meinem Schiff berechnen" opens the planner with the ship group open.
+
+**Acceptance**
+
+- [ ] Each source shows exactly the actions of the viewer's right, before and after an edit.
+
+#### REQ-TRADE-111 — Dialogs save, rename, share, open a code and copy into a unit or mission
+
+- **Speichern:** the name prefilled (REQ-TRADE-079), a private note, "n von 50 Plätzen".
+- **Umbenennen:** name and note, with the hint that only the label changes.
+- **Teilen:** the frozen-copy hint (no note, no sharer name, hangar ships become types), the
+  editable name, then the code in three groups, the link, "Link kopieren" and CTA "Code kopieren";
+  "Teilen widerrufen" as a quiet danger action.
+- **Code öffnen:** one code field, CTA "Öffnen".
+- **Für Einheit:** the unit (membership or reach, "n von 100", fixed later), name and a note the
+  unit sees, with the hint that the unit gets an independent copy with ship types and the member
+  stays shown as contributor.
+- **Route hinzufügen** (mission): from saved routes, unit routes, a share code or a new search for
+  the fleet, with the hint that the mission gets an independent copy with the source's stop times.
+- Deleting, revoking and removing from a mission use the confirm dialog that names the consequence:
+  shares stay; code and link stop at once while recipients' copies stay; the route leaves the
+  briefing.
+
+**Acceptance**
+
+- [ ] Each dialog's limit counter matches the stored count.
+- [ ] Each confirmation names its consequence.
+
+#### REQ-TRADE-112 — A mission tab "Routen" holds the mission's routes in order
+
+- A tab "Routen n" after "Finanzen & Auszahlung"; head "Routen des Einsatzes", "n von 10" and the
+  note that the stored plan is the briefing; for a mission manager "Route hinzufügen".
+- A **route tile**: order number, name, stop sequence, the fleet as unit badges with ships, Gewinn,
+  Dauer and aUEC/h of the stored plan, markers ("Preis geändert −n %", "Flotte geändert", "keine
+  Flotte gewählt"); for managers ↑ and ↓; "Plan anzeigen".
+- **Expanded:** the stored plan beside the recomputation with the tiles and the deviation box,
+  "Route aktualisieren" for managers and the note that a manager decides for everyone else; the
+  route fleet as a table of all mission units (checkbox, unit, hangar ship with its owner or the
+  type, starting capital, reserve, drive; a unit that cannot be selected greyed with its reason; a
+  "Flotte geändert" or "Keine Flotte gewählt" line; "Flotte übernehmen" for managers); "Stoppzeiten
+  dieser Route", collapsible, editable for managers; Losfliegen ("Losfliegen (mein Teil)" for a
+  crew member), "Als meine Route speichern", Für Einheit and Teilen; the key figures, the per-ship
+  table and the timeline with per-ship lists; for managers "Im Planer bearbeiten", "Für die Flotte
+  optimieren" and "Aus dem Einsatz entfernen".
+- Besides the fleet table and the stop times the plan carries no edit control.
+
+**Acceptance**
+
+- [ ] A reader who does not manage the mission sees no write control.
+
+#### REQ-TRADE-113 — A crew's part is a card above the mission's routes
+
+A card "Dein Teil · <unit> <ship>" above the routes shows, per route in mission order, the stops
+with what the own ship buys and sells and "Losfliegen"; the transfer legs ("Leerflug A → B · ≈ n min
+· n Gm"); the chain's total and the note that the chain is not optimised. The own ship is
+highlighted in the plans.
+
+**Acceptance**
+
+- [ ] A crew member in two fleets sees both routes in order with the transfer leg between them.
+
+#### REQ-TRADE-114 — The route pages fit a phone
+
+Up to 768 px the lists stack as list tables, and the route page, the mission tiles and the crew card
+go to one column.
+
+**Acceptance**
+
+- [ ] Each page of this section renders on a 360 px phone without sideways scrolling.
