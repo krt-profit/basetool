@@ -410,6 +410,15 @@ groups:
           summary: "Exchange client {{ $labels.client_id }} keeps hitting the catalogue limits"
           description: "For two hours the ingest gateway has refused more than 10 catalogue reads an hour of client {{ $labels.client_id }} with 429 RATE_LIMITED or QUOTA_EXCEEDED (60 reads a minute per member, 600 per client, 10 transfers per member and domain a UTC day, REQ-CATX-014). A sync that ignores Retry-After, refetches whole snapshots instead of sending If-None-Match, or a scraper behind one client looks like this; a single burst stays silent. Check the Catalogue requests row of the Exchange dashboard and the pseudonymous catalog read log lines of the client, contact its author, and cut it off as the runbook lists if it does not stop."
 
+      - alert: ExchangeScopeTransitionEndingInUse
+        expr: (sum by (client_id) (increase(basetool_ingest_exchange_scope_transition_uses_total{client_id!="none"}[1d])) > 0) and on() ((max(basetool_ingest_exchange_scope_transition_end_timestamp_seconds) - time()) < 1209600) and on() ((max(basetool_ingest_exchange_scope_transition_end_timestamp_seconds) - time()) > 0)
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Exchange client {{ $labels.client_id }} still calls resolve or locations without the catalogue scope"
+          description: "In the last day exchange client {{ $labels.client_id }} called catalog/resolve or catalog/locations without the read scope of the catalogue domain they serve, and the catalogue scope transition ends in less than 14 days (app.exchange.scope-transition.end, REQ-CATX-028). From the end on these calls answer 403 SCOPE_MISSING. Grant the client the catalogue scopes under Administration - Verbundene Anwendungen and ask its author to request them, or move BASETOOL_EXCHANGE_SCOPE_TRANSITION_END for the backend and the gateway together."
+
       - alert: ExchangeRegistryUnreadableAtGateway
         expr: sum(increase(basetool_ingest_exchange_refused_total{reason="registry_unavailable"}[5m])) > 0
         for: 5m

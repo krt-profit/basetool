@@ -27,10 +27,11 @@ import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
- * Reads the English display names of the catalogue records the member variant of the catalogue
- * exchange names (REQ-CATX-021, REQ-CATX-023, ADR-0468); the only seam through which a game text
- * reaches the exchange. It never reads a description or a German text, and the public variant never
- * uses it. Every method runs inside the caller's read-only transaction.
+ * Reads the English display names, ship roles and careers the member variant of the catalogue
+ * exchange carries (REQ-CATX-021, REQ-CATX-023, REQ-CATX-024, REQ-CATX-026, ADR-0468); the only
+ * seam through which a game text reaches the exchange. It never reads a description or a German
+ * text, and the public variant never uses it. Every method runs inside the caller's read-only
+ * transaction.
  */
 public interface CatalogueDisplayNameReader {
 
@@ -51,6 +52,32 @@ public interface CatalogueDisplayNameReader {
    */
   @NotNull
   ReputationNames reputationNames();
+
+  /**
+   * Reads the English roles and careers of the ship types.
+   *
+   * @return the texts by the ship type's Basetool id; a type with neither is missing
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, ShipTexts> shipTexts();
+
+  /**
+   * Reads the English names of the starmap objects.
+   *
+   * @return the names by the object's P4K GUID; an object without a name is missing
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, String> starmapNames();
+
+  /**
+   * The English texts of one ship type.
+   *
+   * @param role the role, e.g. {@code Light Freight}, or {@code null}
+   * @param career the career, e.g. {@code Transporter}, or {@code null}
+   */
+  record ShipTexts(@Nullable String role, @Nullable String career) {}
 
   /**
    * The English texts of one contract.

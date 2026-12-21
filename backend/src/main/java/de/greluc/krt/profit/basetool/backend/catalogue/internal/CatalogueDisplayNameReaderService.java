@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueDisplayNameReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,9 +35,9 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Reads the English display names the member variant of the catalogue exchange carries (ADR-0468);
- * the one class that reads game texts for the exchange, and only English names, never a description
- * or a German text (ArchitectureTest).
+ * Reads the English display names, ship roles and careers the member variant of the catalogue
+ * exchange carries (ADR-0468); the one class that reads game texts for the exchange, and only those
+ * English texts, never a description or a German text (ArchitectureTest).
  */
 @Service
 @RequiredArgsConstructor
@@ -44,6 +45,8 @@ class CatalogueDisplayNameReaderService implements CatalogueDisplayNameReader {
 
   private final CatalogueContractFactsRepository contracts;
   private final CatalogueFactionFactsRepository factions;
+  private final CatalogueShipFactsRepository ships;
+  private final StarmapObjectRepository starmapObjects;
 
   @NotNull
   @Override
@@ -77,6 +80,35 @@ class CatalogueDisplayNameReaderService implements CatalogueDisplayNameReader {
         names(factions.findAllStandings(), ReputationStanding::getName),
         Map.copyOf(perks),
         names(factions.findAllGameFactions(), GameFaction::getName));
+  }
+
+  @NotNull
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Map<UUID, ShipTexts> shipTexts() {
+    Map<UUID, ShipTexts> texts = new HashMap<>();
+    for (ShipType ship : ships.findAllShipTypes()) {
+      String role = ship.getRole();
+      String career = ship.getCareer();
+      if (role != null || career != null) {
+        texts.put(ship.getId(), new ShipTexts(role, career));
+      }
+    }
+    return Map.copyOf(texts);
+  }
+
+  @NotNull
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Map<UUID, String> starmapNames() {
+    Map<UUID, String> names = new HashMap<>();
+    for (StarmapObject object : starmapObjects.findAll()) {
+      String name = object.getName();
+      if (name != null) {
+        names.put(object.getP4kUuid(), name);
+      }
+    }
+    return Map.copyOf(names);
   }
 
   /**

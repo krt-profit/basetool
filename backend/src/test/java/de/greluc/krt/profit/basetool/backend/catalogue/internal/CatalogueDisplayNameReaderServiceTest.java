@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueDisplayNameReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -33,12 +34,17 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
-/** The English display names the member variant of the catalogue exchange carries (ADR-0468). */
+/**
+ * The English display names, ship roles and careers the member variant of the catalogue exchange
+ * carries (ADR-0468).
+ */
 @ExtendWith(MockitoExtension.class)
 class CatalogueDisplayNameReaderServiceTest {
 
   @Mock private CatalogueContractFactsRepository contracts;
   @Mock private CatalogueFactionFactsRepository factions;
+  @Mock private CatalogueShipFactsRepository ships;
+  @Mock private StarmapObjectRepository starmapObjects;
 
   @InjectMocks private CatalogueDisplayNameReaderService service;
 
@@ -107,6 +113,47 @@ class CatalogueDisplayNameReaderServiceTest {
     assertThat(names.gameFactions())
         .containsExactlyEntriesOf(Map.of(gameFaction.getP4kUuid(), "Covalex"));
     assertThat(names.perks().get(perks.getP4kUuid())).containsExactly("Covalex Jacket", null);
+  }
+
+  @Test
+  void aShipTypeCarriesItsEnglishRoleAndCareerByIdAndATypeWithNeitherIsLeftOut() {
+    ShipType titan = new ShipType();
+    titan.setId(UUID.randomUUID());
+    titan.setRole("Light Freight");
+    titan.setCareer("Transporter");
+    titan.setDescriptionEn("A light freighter.");
+    ShipType roleOnly = new ShipType();
+    roleOnly.setId(UUID.randomUUID());
+    roleOnly.setRole("Snub Fighter");
+    ShipType bare = new ShipType();
+    bare.setId(UUID.randomUUID());
+    when(ships.findAllShipTypes()).thenReturn(List.of(titan, roleOnly, bare));
+
+    Map<UUID, CatalogueDisplayNameReader.ShipTexts> texts = service.shipTexts();
+
+    assertThat(texts)
+        .containsExactlyInAnyOrderEntriesOf(
+            Map.of(
+                titan.getId(),
+                new CatalogueDisplayNameReader.ShipTexts("Light Freight", "Transporter"),
+                roleOnly.getId(),
+                new CatalogueDisplayNameReader.ShipTexts("Snub Fighter", null)));
+  }
+
+  @Test
+  void aStarmapObjectCarriesItsEnglishNameByGuidAndAnUnnamedObjectIsLeftOut() {
+    StarmapObject station = new StarmapObject();
+    station.setId(UUID.randomUUID());
+    station.setP4kUuid(UUID.randomUUID());
+    station.setName("Port Olisar");
+    station.setNameDe("Port Olisar DE");
+    StarmapObject unnamed = new StarmapObject();
+    unnamed.setId(UUID.randomUUID());
+    unnamed.setP4kUuid(UUID.randomUUID());
+    when(starmapObjects.findAll()).thenReturn(List.of(station, unnamed));
+
+    assertThat(service.starmapNames())
+        .containsExactlyEntriesOf(Map.of(station.getP4kUuid(), "Port Olisar"));
   }
 
   private static ReputationPerk perk(@Nullable String name) {

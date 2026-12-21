@@ -28,6 +28,7 @@ import static de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes.MEMBE
 
 import de.greluc.krt.profit.basetool.ingest.config.ExchangeGatewayProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeSchemas;
+import de.greluc.krt.profit.basetool.ingest.gate.CatalogScopeTransition;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
 import jakarta.servlet.http.HttpServletRequest;
@@ -89,6 +90,13 @@ public class ExchangeController {
   /** The route of the Lager's locations, the same below the backend's relay prefix. */
   private static final String LOCATIONS = "/catalog/locations";
 
+  /** The deprecated feature the service document names while the scope transition runs. */
+  static final String SCOPE_TRANSITION_FEATURE =
+      "catalog/resolve and catalog/locations without the catalogue domain's read scope";
+
+  /** The documentation page of the scope transition, relative to the documentation root. */
+  private static final String SCOPE_TRANSITION_DOCS = "resources/catalog#scopes";
+
   /** The route of the member's units' open demand, the same below the backend's relay prefix. */
   private static final String ORG_DEMAND = "/me/org-demand";
 
@@ -119,12 +127,19 @@ public class ExchangeController {
   /** Counts a resolve of items against the daily catalogue transfer cap. */
   private final ExchangeResolveTransfers resolveTransfers;
 
+  /** Holds resolve and locations to their catalogue domain's read scope (REQ-CATX-028). */
+  private final ExchangeCatalogScopes catalogScopes;
+
+  /** Tells whether the catalogue scope transition still runs and when it ends. */
+  private final CatalogScopeTransition scopeTransition;
+
   /**
    * Returns the service document: what this token may do and what the server expects.
    *
    * <p>The document names {@code installationId} from the backend's installation lookup; when the
    * backend refuses that lookup with a code a client may see, such as {@code TERMS_NOT_ACCEPTED} or
-   * {@code CLIENT_SUSPENDED}, the refusal is answered instead of a document (REQ-XCH-007).
+   * {@code CLIENT_SUSPENDED}, the refusal is answered instead of a document (REQ-XCH-007). While
+   * the catalogue scope transition runs, {@code deprecations} names it with its end (REQ-CATX-028).
    *
    * @param request the admitted request
    * @param acceptLanguage the caller's language
@@ -166,7 +181,14 @@ public class ExchangeController {
         "catalogClientRequestsPerMinute",
         context.client().catalogClientRequestsPerMinute());
     putOverride(limits, "catalogTransfersPerDay", context.client().catalogTransfersPerDay());
-    document.putArray("deprecations");
+    ArrayNode deprecations = document.putArray("deprecations");
+    if (scopeTransition.open()) {
+      deprecations
+          .addObject()
+          .put("feature", SCOPE_TRANSITION_FEATURE)
+          .put("sunset", scopeTransition.end().toString())
+          .put("link", docsLink(SCOPE_TRANSITION_DOCS));
+    }
     document.put("docsUrl", properties.docsUrl());
     document.put("minClientVersion", context.client().minClientVersion());
     String schema = "service-document.schema.json";
@@ -190,6 +212,17 @@ public class ExchangeController {
     if (override != null) {
       limits.put(name, override);
     }
+  }
+
+  /**
+   * Returns the absolute link of a documentation page.
+   *
+   * @param page the page below the documentation root, such as {@code resources/catalog}
+   * @return the page below {@link ExchangeGatewayProperties#docsUrl()}
+   */
+  private @NotNull String docsLink(@NotNull String page) {
+    String root = properties.docsUrl();
+    return (root.endsWith("/") ? root : root + "/") + page;
   }
 
   /**
@@ -243,13 +276,14 @@ public class ExchangeController {
   }
 
   /**
-   * Resolves item references; a resolve of items counts against the daily catalogue transfer cap
+   * Resolves item references under the read scope of the catalogue domain the {@code kind} resolves
+   * (REQ-CATX-028); a resolve of items counts against the daily catalogue transfer cap
    * (REQ-CATX-014).
    *
    * @param body the references
    * @param request the admitted request
    * @param acceptLanguage the caller's language
-   * @return one result per reference, or the cap's refusal
+   * @return one result per reference, or the scope's or the cap's refusal
    */
   @PostMapping(value = "/catalog/resolve", consumes = MediaType.APPLICATION_JSON_VALUE)
   @PreAuthorize("isAuthenticated()")
@@ -258,7 +292,10 @@ public class ExchangeController {
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
-    ResponseEntity<?> refused = resolveTransfers.admit(body, request);
+    ResponseEntity<?> refused = catalogScopes.admitResolve(body, request);
+    if (refused == null) {
+      refused = resolveTransfers.admit(body, request);
+    }
     if (refused != null) {
       return refused;
     }
@@ -273,11 +310,11 @@ public class ExchangeController {
   }
 
   /**
-   * Lists the Lager's non-hidden locations.
+   * Lists the Lager's non-hidden locations under the starmap's read scope (REQ-CATX-028).
    *
    * @param request the admitted request
    * @param acceptLanguage the caller's language
-   * @return the locations
+   * @return the locations, or the scope's refusal
    */
   @GetMapping(LOCATIONS)
   @PreAuthorize("isAuthenticated()")
@@ -285,6 +322,10 @@ public class ExchangeController {
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
+    ResponseEntity<?> refused = catalogScopes.admitLocations(request);
+    if (refused != null) {
+      return refused;
+    }
     return responses.read(LOCATIONS, "location-list.schema.json", request, acceptLanguage);
   }
 

@@ -90,6 +90,14 @@ class ExchangeContractTest {
           "/exchange/v1/catalog/contract-scenarios/v/{version}/{page}",
           "/exchange/v1/catalog/factions",
           "/exchange/v1/catalog/factions/v/{version}/{page}",
+          "/exchange/v1/catalog/ships",
+          "/exchange/v1/catalog/ships/v/{version}/{page}",
+          "/exchange/v1/catalog/loadouts",
+          "/exchange/v1/catalog/loadouts/v/{version}/{page}",
+          "/exchange/v1/catalog/starmap",
+          "/exchange/v1/catalog/starmap/v/{version}/{page}",
+          "/exchange/v1/catalog/shops",
+          "/exchange/v1/catalog/shops/v/{version}/{page}",
           "/exchange/v1/loaner-matrix",
           "/exchange/v1/me/blueprints",
           "/exchange/v1/me/blueprints/changes",
@@ -140,7 +148,13 @@ class ExchangeContractTest {
           "/catalog/v1/public/contract-scenarios",
           "/catalog/v1/public/contract-scenarios/v/{version}/{page}",
           "/catalog/v1/public/factions",
-          "/catalog/v1/public/factions/v/{version}/{page}");
+          "/catalog/v1/public/factions/v/{version}/{page}",
+          "/catalog/v1/public/ships",
+          "/catalog/v1/public/ships/v/{version}/{page}",
+          "/catalog/v1/public/loadouts",
+          "/catalog/v1/public/loadouts/v/{version}/{page}",
+          "/catalog/v1/public/starmap",
+          "/catalog/v1/public/starmap/v/{version}/{page}");
 
   /**
    * Narrowings within v1 the owner accepted as corrections, each with the reason: the schema now

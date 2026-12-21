@@ -258,6 +258,34 @@ class ExchangeCatalogSnapshotBuilderTest {
     verifyNoInteractions(redirects);
   }
 
+  @Test
+  void aMemberOnlyDomainStoresNoPublicVersion() {
+    when(versions.findByDomainAndVariantAndSupersededAtIsNull(
+            ExchangeCatalogDomain.SHOPS, ExchangeCatalogVariant.MEMBER))
+        .thenReturn(Optional.empty());
+
+    builder().build(source(ExchangeCatalogDomain.SHOPS, null));
+
+    ArgumentCaptor<ExchangeCatalogVersion> saved =
+        ArgumentCaptor.forClass(ExchangeCatalogVersion.class);
+    verify(versions).save(saved.capture());
+    assertThat(saved.getValue().getVariant()).isEqualTo(ExchangeCatalogVariant.MEMBER);
+    verify(versions, never())
+        .findByDomainAndVariantAndSupersededAtIsNull(
+            ExchangeCatalogDomain.SHOPS, ExchangeCatalogVariant.PUBLIC);
+  }
+
+  @Test
+  void onlyTheShopsAreBuiltInTheMemberVariantAlone() {
+    assertThat(ExchangeCatalogDomain.SHOPS.variants())
+        .containsExactly(ExchangeCatalogVariant.MEMBER);
+    assertThat(ExchangeCatalogDomain.STARMAP.variants())
+        .containsExactly(ExchangeCatalogVariant.PUBLIC, ExchangeCatalogVariant.MEMBER);
+    assertThat(ExchangeCatalogDomain.values())
+        .filteredOn(domain -> domain.variants().size() == 1)
+        .containsExactly(ExchangeCatalogDomain.SHOPS);
+  }
+
   private ExchangeCatalogSnapshotBuilder builder() {
     return new ExchangeCatalogSnapshotBuilder(
         freshness, redirects, versions, pages, MAPPER, Clock.fixed(NOW, ZoneOffset.UTC));

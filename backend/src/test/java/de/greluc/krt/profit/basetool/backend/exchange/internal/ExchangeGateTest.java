@@ -26,10 +26,13 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogKind;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.SubjectAuthentication;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
@@ -56,6 +59,10 @@ class ExchangeGateTest {
   private static final Instant REVOKED_AT = Instant.parse("2026-09-27T10:00:00Z");
   private static final java.util.UUID CLIENT_ID =
       java.util.UUID.fromString("5f1d2c3b-0000-0000-0000-0000000000c1");
+  private static final Instant TRANSITION_END = Instant.parse("2027-03-21T00:00:00Z");
+  private static final String CONNECT = "exchange.connect";
+  private static final String STARMAP = "exchange.catalog.starmap.read";
+  private static final String ITEMS = "exchange.catalog.items.read";
 
   private final ExchangeClientRepository clientRepository = mock(ExchangeClientRepository.class);
   private final ExchangeSettingsRepository settingsRepository =
@@ -66,16 +73,7 @@ class ExchangeGateTest {
       mock(ExchangeClientRevocationRepository.class);
   private final ExchangeRevocationMirror revocationMirror = mock(ExchangeRevocationMirror.class);
   private final SimpleMeterRegistry meterRegistry = new SimpleMeterRegistry();
-  private final ExchangeGate gate =
-      new ExchangeGate(
-          clientRepository,
-          settingsRepository,
-          installationRepository,
-          clientRevocationRepository,
-          revocationMirror,
-          meterRegistry,
-          new ExchangeBankMetrics(meterRegistry),
-          new ExchangeJobOrderMetrics(meterRegistry));
+  private final ExchangeGate gate = gateAt(TRANSITION_END.minusSeconds(1));
 
   private ExchangeClient client;
   private ExchangeSettings settings;
@@ -99,7 +97,7 @@ class ExchangeGateTest {
   void allowsARelayedAndGrantedCapability() {
     assertThat(gate.allows("exchange.stock.read", acting("versekit", "exchange.stock.read")))
         .isTrue();
-    assertThat(gate.allowsAny(acting("versekit", "exchange.connect"))).isTrue();
+    assertThat(gate.allowsInTransition(STARMAP, acting("versekit", "exchange.connect"))).isTrue();
   }
 
   @Test
@@ -109,7 +107,7 @@ class ExchangeGateTest {
         HttpStatus.FORBIDDEN,
         "SCOPE_MISSING");
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", "exchange.stock.write")),
+        () -> gate.allowsInTransition(STARMAP, acting("versekit", "exchange.stock.write")),
         HttpStatus.FORBIDDEN,
         "SCOPE_MISSING");
     assertThat(refused(ExchangeGate.REASON_SCOPE_MISSING)).isEqualTo(2);
@@ -125,12 +123,13 @@ class ExchangeGateTest {
 
   @Test
   void refusesAnythingButARelayedActingMemberWithoutAnExchangeCode() {
-    assertThat(gate.allowsAny(null)).isFalse();
+    assertThat(gate.allows(CONNECT, null)).isFalse();
     assertThat(
-            gate.allowsAny(
+            gate.allows(
+                CONNECT,
                 new TestingAuthenticationToken("s", "c", "ROLE_EXCHANGE_MEMBER", "ROLE_ADMIN")))
         .isFalse();
-    assertThat(gate.allowsAny(acting(null, "exchange.connect"))).isFalse();
+    assertThat(gate.allows(CONNECT, acting(null, "exchange.connect"))).isFalse();
     assertThat(refused(ExchangeGate.REASON_NOT_RELAYED)).isEqualTo(3);
   }
 
@@ -139,7 +138,7 @@ class ExchangeGateTest {
     settings.setEnabled(false);
 
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
         HttpStatus.SERVICE_UNAVAILABLE,
         "EXCHANGE_DISABLED");
     assertThat(refused(ExchangeGate.REASON_SWITCH_OFF)).isEqualTo(1);
@@ -163,7 +162,7 @@ class ExchangeGateTest {
     onPath("/api/v1/exchange/bank/accounts");
 
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
         HttpStatus.SERVICE_UNAVAILABLE,
         "BANK_EXCHANGE_DISABLED");
     onPath("/api/v1/exchange/bank");
@@ -188,7 +187,7 @@ class ExchangeGateTest {
     onPath("/api/v1/exchange/bank/accounts");
 
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
         HttpStatus.SERVICE_UNAVAILABLE,
         "EXCHANGE_DISABLED");
     assertThat(refused(ExchangeGate.REASON_BANK_SWITCH_OFF)).isZero();
@@ -199,7 +198,7 @@ class ExchangeGateTest {
     settings.setBankEnabled(true);
     onPath("/api/v1/exchange/bank/accounts");
 
-    assertThat(gate.allowsAny(acting("versekit", "exchange.connect"))).isTrue();
+    assertThat(gate.allows(CONNECT, acting("versekit", "exchange.connect"))).isTrue();
   }
 
   @Test
@@ -208,7 +207,7 @@ class ExchangeGateTest {
     assertThat(gate.allows("exchange.stock.read", acting("versekit", "exchange.stock.read")))
         .isTrue();
     onPath("/api/v1/exchange/bankers");
-    assertThat(gate.allowsAny(acting("versekit", "exchange.connect"))).isTrue();
+    assertThat(gate.allows(CONNECT, acting("versekit", "exchange.connect"))).isTrue();
   }
 
   @Test
@@ -217,7 +216,7 @@ class ExchangeGateTest {
 
     onRequest("GET", "/api/v1/exchange/job-orders");
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
         HttpStatus.SERVICE_UNAVAILABLE,
         "JOB_ORDER_EXCHANGE_DISABLED");
     onRequest("POST", "/api/v1/exchange/job-orders/1/cancel");
@@ -227,7 +226,7 @@ class ExchangeGateTest {
         "JOB_ORDER_EXCHANGE_DISABLED");
     onRequest("GET", "/api/v1/exchange/job%2Dorders/feed");
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
         HttpStatus.SERVICE_UNAVAILABLE,
         "JOB_ORDER_EXCHANGE_DISABLED");
 
@@ -242,16 +241,16 @@ class ExchangeGateTest {
 
     onRequest("POST", "/api/v1/exchange/job-orders");
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
         HttpStatus.SERVICE_UNAVAILABLE,
         "JOB_ORDER_WRITES_DISABLED");
     onRequest("POST", "/api/v1/exchange/job-orders/1/target");
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
         HttpStatus.SERVICE_UNAVAILABLE,
         "JOB_ORDER_WRITES_DISABLED");
     onRequest("GET", "/api/v1/exchange/job-orders/create-options");
-    assertThat(gate.allowsAny(acting("versekit", "exchange.connect"))).isTrue();
+    assertThat(gate.allows(CONNECT, acting("versekit", "exchange.connect"))).isTrue();
 
     assertThat(refused(ExchangeGate.REASON_JOB_ORDER_WRITES_SWITCH_OFF)).isEqualTo(2);
     assertThat(jobOrderRefused("writes_switched_off")).isEqualTo(2);
@@ -264,7 +263,7 @@ class ExchangeGateTest {
     onRequest("POST", "/api/v1/exchange/job-orders");
 
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
         HttpStatus.SERVICE_UNAVAILABLE,
         "EXCHANGE_DISABLED");
     assertThat(refused(ExchangeGate.REASON_JOB_ORDER_SWITCH_OFF)).isZero();
@@ -277,24 +276,24 @@ class ExchangeGateTest {
     settings.setJobOrderWritesEnabled(true);
     onRequest("POST", "/api/v1/exchange/job-orders/1/comment");
 
-    assertThat(gate.allowsAny(acting("versekit", "exchange.connect"))).isTrue();
+    assertThat(gate.allows(CONNECT, acting("versekit", "exchange.connect"))).isTrue();
   }
 
   @Test
   void theJobOrderSwitchesLeaveEveryOtherRouteAlone() {
     onRequest("POST", "/api/v1/exchange/me/stock/changes");
-    assertThat(gate.allowsAny(acting("versekit", "exchange.connect"))).isTrue();
+    assertThat(gate.allows(CONNECT, acting("versekit", "exchange.connect"))).isTrue();
     onRequest("GET", "/api/v1/exchange/me/store-choices/job-orders");
-    assertThat(gate.allowsAny(acting("versekit", "exchange.connect"))).isTrue();
+    assertThat(gate.allows(CONNECT, acting("versekit", "exchange.connect"))).isTrue();
     onRequest("POST", "/api/v1/exchange/job-orders-archive");
-    assertThat(gate.allowsAny(acting("versekit", "exchange.connect"))).isTrue();
+    assertThat(gate.allows(CONNECT, acting("versekit", "exchange.connect"))).isTrue();
   }
 
   @Test
   void refusesAnUnknownOrSuspendedClientAsTheGatewayDoes() {
     when(clientRepository.findWithCapabilitiesByClientId("stranger")).thenReturn(Optional.empty());
     assertRefused(
-        () -> gate.allowsAny(acting("stranger", "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("stranger", "exchange.connect")),
         HttpStatus.FORBIDDEN,
         "CLIENT_NOT_ALLOWED");
 
@@ -316,7 +315,7 @@ class ExchangeGateTest {
         .thenReturn(Optional.of(revoked));
 
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
         HttpStatus.UNAUTHORIZED,
         "INSTALLATION_REVOKED");
     assertThat(refused(ExchangeGate.REASON_INSTALLATION_REVOKED)).isEqualTo(1);
@@ -328,11 +327,11 @@ class ExchangeGateTest {
     long second = REVOKED_AT.getEpochSecond();
 
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", second - 60, "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", second - 60, "exchange.connect")),
         HttpStatus.UNAUTHORIZED,
         "CLIENT_REVOKED");
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", second, "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", second, "exchange.connect")),
         HttpStatus.UNAUTHORIZED,
         "CLIENT_REVOKED");
     assertThat(refused(ExchangeGate.REASON_CLIENT_REVOKED)).isEqualTo(2);
@@ -342,19 +341,18 @@ class ExchangeGateTest {
   void allowsAConnectionMadeAfterTheDisconnect() {
     when(revocationMirror.revokedAt("versekit", MEMBER)).thenReturn(REVOKED_AT);
 
-    assertThat(
-            gate.allowsAny(acting("versekit", REVOKED_AT.getEpochSecond() + 1, "exchange.connect")))
+    assertThat(gate.allows(CONNECT, acting("versekit", REVOKED_AT.getEpochSecond() + 1, CONNECT)))
         .isTrue();
   }
 
   @Test
   void aRequestRelayedWithoutAConnectionTimeCountsAsConnectedBeforeTheDisconnect() {
-    assertThat(gate.allowsAny(acting("versekit", "exchange.connect"))).isTrue();
+    assertThat(gate.allows(CONNECT, acting("versekit", "exchange.connect"))).isTrue();
 
     when(revocationMirror.revokedAt("versekit", MEMBER)).thenReturn(REVOKED_AT);
 
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", "exchange.connect")),
         HttpStatus.UNAUTHORIZED,
         "CLIENT_REVOKED");
     assertThat(refused(ExchangeGate.REASON_CLIENT_REVOKED)).isEqualTo(1);
@@ -367,10 +365,10 @@ class ExchangeGateTest {
     long second = REVOKED_AT.getEpochSecond();
 
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", second, "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", second, "exchange.connect")),
         HttpStatus.UNAUTHORIZED,
         "CLIENT_REVOKED");
-    assertThat(gate.allowsAny(acting("versekit", second + 1, "exchange.connect"))).isTrue();
+    assertThat(gate.allows(CONNECT, acting("versekit", second + 1, "exchange.connect"))).isTrue();
     assertThat(refused(ExchangeGate.REASON_CLIENT_REVOKED)).isEqualTo(1);
   }
 
@@ -382,7 +380,7 @@ class ExchangeGateTest {
     storedRevocation(later);
 
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", between, "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", between, "exchange.connect")),
         HttpStatus.UNAUTHORIZED,
         "CLIENT_REVOKED");
 
@@ -390,10 +388,10 @@ class ExchangeGateTest {
     storedRevocation(REVOKED_AT);
 
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", between, "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", between, "exchange.connect")),
         HttpStatus.UNAUTHORIZED,
         "CLIENT_REVOKED");
-    assertThat(gate.allowsAny(acting("versekit", later.getEpochSecond() + 1, "exchange.connect")))
+    assertThat(gate.allows(CONNECT, acting("versekit", later.getEpochSecond() + 1, CONNECT)))
         .isTrue();
   }
 
@@ -403,15 +401,92 @@ class ExchangeGateTest {
         .thenThrow(new RedisConnectionFailureException("down"));
 
     assertRefused(
-        () -> gate.allowsAny(acting("versekit", REVOKED_AT.getEpochSecond(), "exchange.connect")),
+        () -> gate.allows(CONNECT, acting("versekit", REVOKED_AT.getEpochSecond(), CONNECT)),
         HttpStatus.SERVICE_UNAVAILABLE,
         "REGISTRY_UNAVAILABLE");
     assertThat(refused(ExchangeGate.REASON_REVOCATIONS_UNREADABLE)).isEqualTo(1);
   }
 
+  @Test
+  void aCatalogueReadWithItsDomainScopeIsAllowedOnEitherSideOfTheTransitionEnd() {
+    client.setCapabilities(
+        EnumSet.of(ExchangeCapability.CONNECT, ExchangeCapability.CATALOG_STARMAP_READ));
+
+    for (Instant now :
+        List.of(TRANSITION_END.minusSeconds(1), TRANSITION_END, TRANSITION_END.plusSeconds(1))) {
+      assertThat(gateAt(now).allowsInTransition(STARMAP, acting("versekit", STARMAP))).isTrue();
+    }
+  }
+
+  @Test
+  void anyOtherUsableScopeIsAllowedBeforeTheTransitionEndAndScopeMissingFromIt() {
+    assertThat(
+            gateAt(TRANSITION_END.minusSeconds(1))
+                .allowsInTransition(STARMAP, acting("versekit", CONNECT)))
+        .isTrue();
+
+    for (Instant now : List.of(TRANSITION_END, TRANSITION_END.plusSeconds(1))) {
+      ExchangeGate ended = gateAt(now);
+      assertRefused(
+          () -> ended.allowsInTransition(STARMAP, acting("versekit", CONNECT)),
+          HttpStatus.FORBIDDEN,
+          "SCOPE_MISSING");
+    }
+    assertThat(refused(ExchangeGate.REASON_SCOPE_MISSING)).isEqualTo(2);
+  }
+
+  @Test
+  void aResolveNeedsTheScopeOfTheDomainItsKindResolvesOnceTheTransitionEnded() {
+    client.setCapabilities(
+        EnumSet.of(ExchangeCapability.CONNECT, ExchangeCapability.CATALOG_ITEMS_READ));
+    ExchangeGate ended = gateAt(TRANSITION_END);
+
+    assertThat(ended.allowsResolve(ExchangeCatalogKind.ITEM, acting("versekit", ITEMS))).isTrue();
+    assertRefused(
+        () -> ended.allowsResolve(ExchangeCatalogKind.SHIP_TYPE, acting("versekit", ITEMS)),
+        HttpStatus.FORBIDDEN,
+        "SCOPE_MISSING");
+    assertRefused(
+        () -> ended.allowsResolve(null, acting("versekit", ITEMS)),
+        HttpStatus.FORBIDDEN,
+        "SCOPE_MISSING");
+    assertThat(
+            gateAt(TRANSITION_END.minusSeconds(1))
+                .allowsResolve(ExchangeCatalogKind.SHIP_TYPE, acting("versekit", ITEMS)))
+        .isTrue();
+  }
+
+  @Test
+  void theTransitionChecksStillRefuseACallerThatIsNotRelayed() {
+    assertThat(gate.allowsInTransition(STARMAP, null)).isFalse();
+    assertThat(gate.allowsResolve(ExchangeCatalogKind.ITEM, null)).isFalse();
+    assertThat(refused(ExchangeGate.REASON_NOT_RELAYED)).isEqualTo(2);
+  }
+
   @AfterEach
   void tearDown() {
     RequestContextHolder.resetRequestAttributes();
+  }
+
+  /**
+   * Builds the gate on a clock fixed at the given instant.
+   *
+   * @param now the instant the catalogue scope transition is judged at
+   * @return the gate
+   */
+  private @NotNull ExchangeGate gateAt(@NotNull Instant now) {
+    return new ExchangeGate(
+        clientRepository,
+        settingsRepository,
+        installationRepository,
+        clientRevocationRepository,
+        revocationMirror,
+        meterRegistry,
+        new ExchangeBankMetrics(meterRegistry),
+        new ExchangeJobOrderMetrics(meterRegistry),
+        new ExchangeScopeTransition(
+            new ExchangeScopeTransitionProperties(TRANSITION_END),
+            Clock.fixed(now, ZoneOffset.UTC)));
   }
 
   /**

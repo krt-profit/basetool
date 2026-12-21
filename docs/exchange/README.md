@@ -43,7 +43,9 @@ the registry grants it to the client.
 | `exchange.joborders.write` | reading create options and creating, cancelling, retargeting or commenting on aUEC orders within the member's authority |
 | `exchange.patch.read` / `.write` | reading the latest patch change with its wipe list and the member's home-location prompt, and making the member's home-location choice; `.write` only with `.read` |
 
-`catalog/resolve` and `catalog/locations` are open to any exchange scope.
+`catalog/locations` needs `exchange.catalog.starmap.read` and `catalog/resolve` the read scope of
+the catalogue domain its `kind` resolves; until the [transition](resources/catalog.md#scopes) ends,
+any exchange scope still passes.
 
 ## Pages
 

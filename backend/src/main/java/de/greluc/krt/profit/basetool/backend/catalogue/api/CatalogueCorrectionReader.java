@@ -68,7 +68,16 @@ public interface CatalogueCorrectionReader {
     REPUTATION_STANDING,
 
     /** The P4K game faction records. */
-    GAME_FACTION
+    GAME_FACTION,
+
+    /** The P4K ship and vehicle records. */
+    SHIP,
+
+    /** The P4K starmap object records. */
+    STARMAP_OBJECT,
+
+    /** The P4K shop records, keyed by the GUID derived from the shop's key. */
+    SHOP
   }
 
   /**

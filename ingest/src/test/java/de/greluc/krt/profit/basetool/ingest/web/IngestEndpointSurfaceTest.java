@@ -74,6 +74,14 @@ class IngestEndpointSurfaceTest {
           new Call(HttpMethod.GET, "/exchange/v1/catalog/contract-scenarios/v/x/x"),
           new Call(HttpMethod.GET, "/exchange/v1/catalog/factions"),
           new Call(HttpMethod.GET, "/exchange/v1/catalog/factions/v/x/x"),
+          new Call(HttpMethod.GET, "/exchange/v1/catalog/ships"),
+          new Call(HttpMethod.GET, "/exchange/v1/catalog/ships/v/x/x"),
+          new Call(HttpMethod.GET, "/exchange/v1/catalog/loadouts"),
+          new Call(HttpMethod.GET, "/exchange/v1/catalog/loadouts/v/x/x"),
+          new Call(HttpMethod.GET, "/exchange/v1/catalog/starmap"),
+          new Call(HttpMethod.GET, "/exchange/v1/catalog/starmap/v/x/x"),
+          new Call(HttpMethod.GET, "/exchange/v1/catalog/shops"),
+          new Call(HttpMethod.GET, "/exchange/v1/catalog/shops/v/x/x"),
           new Call(HttpMethod.GET, "/exchange/v1/loaner-matrix"),
           new Call(HttpMethod.GET, "/exchange/v1/me/blueprints"),
           new Call(HttpMethod.GET, "/exchange/v1/me/stock"),
@@ -144,7 +152,13 @@ class IngestEndpointSurfaceTest {
           new Call(HttpMethod.GET, "/catalog/v1/public/contract-scenarios"),
           new Call(HttpMethod.GET, "/catalog/v1/public/contract-scenarios/v/x/x"),
           new Call(HttpMethod.GET, "/catalog/v1/public/factions"),
-          new Call(HttpMethod.GET, "/catalog/v1/public/factions/v/x/x"));
+          new Call(HttpMethod.GET, "/catalog/v1/public/factions/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/ships"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/ships/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/loadouts"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/loadouts/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/starmap"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/starmap/v/x/x"));
 
   /**
    * Boot's {@code BasicErrorController}: the target of the container's error dispatch, not an

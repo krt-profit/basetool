@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.ingest.contract;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -40,8 +41,22 @@ public final class ExchangeRoutes {
   /** The base capability. */
   public static final String CONNECT = "exchange.connect";
 
-  /** Stands for "any granted exchange capability". */
-  public static final String ANY = "*";
+  /**
+   * Stands for the capability of {@code catalog/resolve}: the read scope of the catalogue domain
+   * the request's {@code kind} resolves, {@link #RESOLVE_KIND_SCOPES} (REQ-CATX-028).
+   */
+  public static final String PER_KIND = "kind";
+
+  /**
+   * The read scope each {@code catalog/resolve} kind needs (REQ-CATX-028); a new kind needs one
+   * entry here and one in the backend's {@code ExchangeGate}.
+   */
+  public static final @Unmodifiable Map<String, String> RESOLVE_KIND_SCOPES =
+      Map.of(
+          "BLUEPRINT", "exchange.catalog.blueprints.read",
+          "ITEM", "exchange.catalog.items.read",
+          "MATERIAL", "exchange.catalog.commodities.read",
+          "SHIP_TYPE", "exchange.catalog.ships.read");
 
   /** The gateway path every exchange route lies below. */
   public static final String GATEWAY = "/exchange/v1";
@@ -94,6 +109,18 @@ public final class ExchangeRoutes {
   /** The factions catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-023). */
   public static final String CATALOG_FACTIONS = "/catalog/factions";
 
+  /** The ships catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-024). */
+  public static final String CATALOG_SHIPS = "/catalog/ships";
+
+  /** The loadouts catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-025). */
+  public static final String CATALOG_LOADOUTS = "/catalog/loadouts";
+
+  /** The starmap catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-026). */
+  public static final String CATALOG_STARMAP = "/catalog/starmap";
+
+  /** The shops catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-027). */
+  public static final String CATALOG_SHOPS = "/catalog/shops";
+
   /** One snapshot page below a catalogue domain's entry point (REQ-CATX-005). */
   public static final String CATALOG_PAGE = "/v/{version}/{page}";
 
@@ -127,6 +154,18 @@ public final class ExchangeRoutes {
   /** The factions domain's name in the catalogue limits (REQ-CATX-014). */
   public static final String CATALOG_DOMAIN_FACTIONS = "factions";
 
+  /** The ships domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_SHIPS = "ships";
+
+  /** The loadouts domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_LOADOUTS = "loadouts";
+
+  /** The starmap domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_STARMAP = "starmap";
+
+  /** The shops domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_SHOPS = "shops";
+
   /** Every catalogue domain a route serves, the bounded {@code domain} metric label. */
   public static final @Unmodifiable List<String> CATALOG_DOMAINS =
       List.of(
@@ -137,7 +176,11 @@ public final class ExchangeRoutes {
           CATALOG_DOMAIN_BLUEPRINT_POOLS,
           CATALOG_DOMAIN_CONTRACTS,
           CATALOG_DOMAIN_CONTRACT_SCENARIOS,
-          CATALOG_DOMAIN_FACTIONS);
+          CATALOG_DOMAIN_FACTIONS,
+          CATALOG_DOMAIN_SHIPS,
+          CATALOG_DOMAIN_LOADOUTS,
+          CATALOG_DOMAIN_STARMAP,
+          CATALOG_DOMAIN_SHOPS);
 
   /** The snapshot variant the member's catalogue routes serve (REQ-CATX-002). */
   public static final String CATALOG_MEMBER_VARIANT = "member";
@@ -173,8 +216,9 @@ public final class ExchangeRoutes {
           route(HttpMethod.GET, GATEWAY, CONNECT),
           route(HttpMethod.POST, "/exchange/v1/me/installation", CONNECT),
           route(HttpMethod.POST, "/exchange/v1/me/account-check", CONNECT),
-          route(HttpMethod.POST, "/exchange/v1/catalog/resolve", ANY),
-          route(HttpMethod.GET, "/exchange/v1/catalog/locations", ANY),
+          transition(HttpMethod.POST, "/exchange/v1/catalog/resolve", PER_KIND),
+          transition(
+              HttpMethod.GET, "/exchange/v1/catalog/locations", "exchange.catalog.starmap.read"),
           catalog(
               GATEWAY + CATALOG_MANUFACTURERS,
               "exchange.catalog.manufacturers.read",
@@ -251,6 +295,40 @@ public final class ExchangeRoutes {
               GATEWAY + CATALOG_FACTIONS + CATALOG_PAGE,
               "exchange.catalog.factions.read",
               CATALOG_DOMAIN_FACTIONS,
+              true),
+          catalog(
+              GATEWAY + CATALOG_SHIPS, "exchange.catalog.ships.read", CATALOG_DOMAIN_SHIPS, false),
+          catalog(
+              GATEWAY + CATALOG_SHIPS + CATALOG_PAGE,
+              "exchange.catalog.ships.read",
+              CATALOG_DOMAIN_SHIPS,
+              true),
+          catalog(
+              GATEWAY + CATALOG_LOADOUTS,
+              "exchange.catalog.loadouts.read",
+              CATALOG_DOMAIN_LOADOUTS,
+              false),
+          catalog(
+              GATEWAY + CATALOG_LOADOUTS + CATALOG_PAGE,
+              "exchange.catalog.loadouts.read",
+              CATALOG_DOMAIN_LOADOUTS,
+              true),
+          catalog(
+              GATEWAY + CATALOG_STARMAP,
+              "exchange.catalog.starmap.read",
+              CATALOG_DOMAIN_STARMAP,
+              false),
+          catalog(
+              GATEWAY + CATALOG_STARMAP + CATALOG_PAGE,
+              "exchange.catalog.starmap.read",
+              CATALOG_DOMAIN_STARMAP,
+              true),
+          catalog(
+              GATEWAY + CATALOG_SHOPS, "exchange.catalog.shops.read", CATALOG_DOMAIN_SHOPS, false),
+          catalog(
+              GATEWAY + CATALOG_SHOPS + CATALOG_PAGE,
+              "exchange.catalog.shops.read",
+              CATALOG_DOMAIN_SHOPS,
               true),
           route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),
@@ -363,17 +441,53 @@ public final class ExchangeRoutes {
   }
 
   /**
+   * Returns the read scope a {@code catalog/resolve} kind needs.
+   *
+   * @param kind the request's {@code kind}, as sent
+   * @return the scope, or {@code null} for a missing or unknown kind, which the schema refuses
+   */
+  public static @Nullable String resolveScope(@Nullable String kind) {
+    return kind == null ? null : RESOLVE_KIND_SCOPES.get(kind);
+  }
+
+  /**
    * Builds one route that reads.
    *
    * @param method the method
    * @param path the path pattern
-   * @param capability the capability it needs, or {@link #ANY}
+   * @param capability the capability it needs
    * @return the route
    */
   private static @NotNull Route route(
       @NotNull HttpMethod method, @NotNull String path, @NotNull String capability) {
     return new Route(
-        method, PathPatternParser.defaultInstance.parse(path), capability, false, null, false);
+        method,
+        PathPatternParser.defaultInstance.parse(path),
+        capability,
+        false,
+        null,
+        false,
+        false);
+  }
+
+  /**
+   * Builds one read that takes part in the catalogue scope transition (REQ-CATX-028).
+   *
+   * @param method the method
+   * @param path the path pattern
+   * @param capability the catalogue domain's read scope, or {@link #PER_KIND}
+   * @return the route
+   */
+  private static @NotNull Route transition(
+      @NotNull HttpMethod method, @NotNull String path, @NotNull String capability) {
+    return new Route(
+        method,
+        PathPatternParser.defaultInstance.parse(path),
+        capability,
+        false,
+        null,
+        false,
+        true);
   }
 
   /**
@@ -393,7 +507,8 @@ public final class ExchangeRoutes {
         capability,
         false,
         domain,
-        page);
+        page,
+        false);
   }
 
   /**
@@ -407,7 +522,13 @@ public final class ExchangeRoutes {
   private static @NotNull Route write(
       @NotNull HttpMethod method, @NotNull String path, @NotNull String capability) {
     return new Route(
-        method, PathPatternParser.defaultInstance.parse(path), capability, true, null, false);
+        method,
+        PathPatternParser.defaultInstance.parse(path),
+        capability,
+        true,
+        null,
+        false,
+        false);
   }
 
   /**
@@ -415,11 +536,13 @@ public final class ExchangeRoutes {
    *
    * @param method the method
    * @param pattern the path pattern
-   * @param capability the capability it needs, or {@link #ANY}
+   * @param capability the capability it needs, or {@link #PER_KIND}
    * @param write whether the route writes, and so counts against the daily quota
    * @param catalogDomain the catalogue domain a catalogue read serves, or {@code null} for every
    *     other route; a catalogue read is limited by the catalogue limits alone (REQ-CATX-014)
    * @param catalogPage whether the route reads a catalogue snapshot page
+   * @param scopeTransition whether any other usable capability admits the route until the end of
+   *     the catalogue scope transition (REQ-CATX-028)
    */
   public record Route(
       @NotNull HttpMethod method,
@@ -427,7 +550,8 @@ public final class ExchangeRoutes {
       @NotNull String capability,
       boolean write,
       @Nullable String catalogDomain,
-      boolean catalogPage) {
+      boolean catalogPage,
+      boolean scopeTransition) {
 
     /** The account check's path, which has its own hourly limit. */
     static final String ACCOUNT_CHECK = "/exchange/v1/me/account-check";
@@ -492,13 +616,17 @@ public final class ExchangeRoutes {
      * Whether a set of capabilities admits this route.
      *
      * @param granted the capabilities both the token and the registry hold
-     * @return {@code true} when the route's capability is among them, or any is for {@link #ANY}
+     * @return {@code true} when the route's capability is among them; for {@link #PER_KIND} when
+     *     the scope of some kind is, the controller then checks the request's own kind
      */
     public boolean admits(@Nullable Set<String> granted) {
       if (granted == null || granted.isEmpty()) {
         return false;
       }
-      return ANY.equals(capability) || granted.contains(capability);
+      if (PER_KIND.equals(capability)) {
+        return RESOLVE_KIND_SCOPES.values().stream().anyMatch(granted::contains);
+      }
+      return granted.contains(capability);
     }
   }
 }

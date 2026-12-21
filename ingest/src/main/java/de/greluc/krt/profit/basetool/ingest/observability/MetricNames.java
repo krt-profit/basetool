@@ -203,6 +203,24 @@ public final class MetricNames {
       "basetool.ingest.exchange.idempotent.replays";
 
   /**
+   * Counter {@code basetool_ingest_exchange_scope_transition_uses_total{client_id,route}}: requests
+   * of {@code catalog/resolve} and {@code catalog/locations} admitted during the catalogue scope
+   * transition without the catalogue domain's read scope, registered at zero (REQ-CATX-028).
+   */
+  public static final String EXCHANGE_SCOPE_TRANSITION_USES =
+      "basetool.ingest.exchange.scope.transition.uses";
+
+  /**
+   * Gauge {@code basetool_ingest_exchange_scope_transition_end_timestamp_seconds}: the epoch
+   * seconds at which the catalogue scope transition ends (REQ-CATX-028).
+   */
+  public static final String EXCHANGE_SCOPE_TRANSITION_END =
+      "basetool.ingest.exchange.scope.transition.end.timestamp";
+
+  /** Tag key on {@link #EXCHANGE_SCOPE_TRANSITION_USES}: the route the transition admitted. */
+  public static final String TAG_ROUTE = "route";
+
+  /**
    * Gauge {@code basetool_exchange_registry_mirror_age_seconds}: the seconds since the gateway last
    * read the registry mirror successfully, {@code NaN} before the first read (REQ-XCH-028).
    */

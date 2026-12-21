@@ -1,12 +1,31 @@
 # Catalogue
 
-Two routes that turn a client's own names for things into the Basetool's. Either is open to a token
-with any exchange scope the registry grants, `exchange.connect` included, and neither is a write.
+Two routes that turn a client's own names for things into the Basetool's. Each needs the read scope
+of the catalogue domain it serves ([scopes](#scopes)), and neither is a write.
 Which loaners a ship type grants is no catalogue route: the
 [loaner matrix](loaners.md#the-loaner-matrix--get-exchangev1loaner-matrix) needs
 `exchange.hangar.read`.
 The catalogue itself, as versioned snapshots per domain, is in
 [catalogue domains](catalog-domains.md).
+
+## Scopes
+
+| Route | Scope |
+| --- | --- |
+| `GET /exchange/v1/catalog/locations` | `exchange.catalog.starmap.read` |
+| `POST /exchange/v1/catalog/resolve`, `kind` `BLUEPRINT` | `exchange.catalog.blueprints.read` |
+| `POST /exchange/v1/catalog/resolve`, `kind` `ITEM` | `exchange.catalog.items.read` |
+| `POST /exchange/v1/catalog/resolve`, `kind` `MATERIAL` | `exchange.catalog.commodities.read` |
+| `POST /exchange/v1/catalog/resolve`, `kind` `SHIP_TYPE` | `exchange.catalog.ships.read` |
+
+A resolve whose `kind` needs a scope the token lacks is `403 SCOPE_MISSING`; a body without a known
+`kind` stays `400 SCHEMA_INVALID`.
+
+**Transition.** Both routes used to be open to any exchange scope. Until the transition ends, a
+token with any other exchange scope still passes; the
+[service document](connect.md#service-document--get-exchangev1) lists this under
+`deprecations`, with the end as `sunset`. From that date such a token gets `403 SCOPE_MISSING`, so
+request the catalogue scopes your client uses now.
 
 ## Resolve references — `POST /exchange/v1/catalog/resolve`
 

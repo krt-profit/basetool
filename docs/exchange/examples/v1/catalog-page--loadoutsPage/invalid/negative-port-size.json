@@ -1,0 +1,57 @@
+{
+  "domain": "loadouts",
+  "variant": "MEMBER",
+  "version": 7,
+  "page": 1,
+  "pageCount": 1,
+  "rows": [
+    {
+      "bt": "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d",
+      "guid": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
+      "retired": null,
+      "visibleInBasetool": true,
+      "sources": [
+        "P4K",
+        "SC_WIKI"
+      ],
+      "ports": [
+        {
+          "path": "hardpoint_shield_generator",
+          "minSize": -1,
+          "maxSize": 1,
+          "types": [
+            "Shield"
+          ],
+          "flags": [],
+          "itemBt": null,
+          "itemGuid": null
+        },
+        {
+          "path": "hardpoint_weapon_left",
+          "minSize": 1,
+          "maxSize": 3,
+          "types": [
+            "WeaponGun.Gun"
+          ],
+          "flags": [],
+          "itemBt": "7e8f9a0b-1c2d-4e3f-8a4b-5c6d7e8f9a0b",
+          "itemGuid": "b4c5d6e7-f8a9-4b0c-9d1e-2f3a4b5c6d7e"
+        },
+        {
+          "path": "hardpoint_weapon_left/magazine",
+          "minSize": 1,
+          "maxSize": 1,
+          "types": [
+            "WeaponAttachment.Magazine"
+          ],
+          "flags": [
+            "uneditable"
+          ],
+          "itemBt": null,
+          "itemGuid": "c5d6e7f8-a9b0-4c1d-8e2f-3a4b5c6d7e8f"
+        }
+      ],
+      "corrections": []
+    }
+  ]
+}

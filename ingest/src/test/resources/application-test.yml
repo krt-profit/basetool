@@ -19,6 +19,8 @@ app:
       firefox-clients: other-extension
     public-catalog:
       enabled: true
+    scope-transition:
+      end: 2099-01-01T00:00:00Z
   ingest:
     backend-base-url: http://localhost:19999
     frontend-base-url: http://localhost:18081

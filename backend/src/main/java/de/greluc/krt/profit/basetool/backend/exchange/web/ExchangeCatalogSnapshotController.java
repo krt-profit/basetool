@@ -413,6 +413,183 @@ public class ExchangeCatalogSnapshotController {
   }
 
   /**
+   * Returns the entry point of the ships' current snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/ships", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.ships.read', authentication)")
+  @Operation(
+      summary = "Exchange: the ships catalogue's entry point",
+      description =
+          "Gateway-only. The current snapshot version with its page URLs, freshness, attribution"
+              + " and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> catalogShips() {
+    return entry(ExchangeCatalogDomain.SHIPS);
+  }
+
+  /**
+   * Returns one page of a ships snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(value = "/ships/v/{version}/{page}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.ships.read', authentication)")
+  @Operation(
+      summary = "Exchange: a page of the ships catalogue",
+      description =
+          "Gateway-only. One immutable page of a current or recently superseded snapshot"
+              + " version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> catalogShipsPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.SHIPS, version, page);
+  }
+
+  /**
+   * Returns the entry point of the loadouts' current snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/loadouts", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.loadouts.read', authentication)")
+  @Operation(
+      summary = "Exchange: the loadouts catalogue's entry point",
+      description =
+          "Gateway-only. The current snapshot version with its page URLs, freshness, attribution"
+              + " and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> loadouts() {
+    return entry(ExchangeCatalogDomain.LOADOUTS);
+  }
+
+  /**
+   * Returns one page of a loadouts snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(value = "/loadouts/v/{version}/{page}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.loadouts.read', authentication)")
+  @Operation(
+      summary = "Exchange: a page of the loadouts catalogue",
+      description =
+          "Gateway-only. One immutable page of a current or recently superseded snapshot"
+              + " version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> loadoutsPage(@PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.LOADOUTS, version, page);
+  }
+
+  /**
+   * Returns the entry point of the starmap objects' current snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/starmap", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.starmap.read', authentication)")
+  @Operation(
+      summary = "Exchange: the starmap catalogue's entry point",
+      description =
+          "Gateway-only. The current snapshot version with its page URLs, freshness, attribution"
+              + " and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> starmap() {
+    return entry(ExchangeCatalogDomain.STARMAP);
+  }
+
+  /**
+   * Returns one page of a starmap snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(value = "/starmap/v/{version}/{page}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.starmap.read', authentication)")
+  @Operation(
+      summary = "Exchange: a page of the starmap catalogue",
+      description =
+          "Gateway-only. One immutable page of a current or recently superseded snapshot"
+              + " version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> starmapPage(@PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.STARMAP, version, page);
+  }
+
+  /**
+   * Returns the entry point of the shops' current snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/shops", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.shops.read', authentication)")
+  @Operation(
+      summary = "Exchange: the shops catalogue's entry point",
+      description =
+          "Gateway-only. The current snapshot version with its page URLs, freshness, attribution"
+              + " and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> shops() {
+    return entry(ExchangeCatalogDomain.SHOPS);
+  }
+
+  /**
+   * Returns one page of a shops snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(value = "/shops/v/{version}/{page}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize("@exchangeGate.allows('exchange.catalog.shops.read', authentication)")
+  @Operation(
+      summary = "Exchange: a page of the shops catalogue",
+      description =
+          "Gateway-only. One immutable page of a current or recently superseded snapshot"
+              + " version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not relayed, or the domain is not granted")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(responseCode = "503", description = "No snapshot built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> shopsPage(@PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.SHOPS, version, page);
+  }
+
+  /**
    * Answers a domain's entry point.
    *
    * @param domain the domain

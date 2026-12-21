@@ -88,7 +88,7 @@ public class ExchangeCatalogSnapshotBuilder {
     List<CatalogueRedirectPair> redirects =
         source.redirectKind().map(redirectReader::redirects).orElse(List.of());
     boolean changed = false;
-    for (ExchangeCatalogVariant variant : ExchangeCatalogVariant.values()) {
+    for (ExchangeCatalogVariant variant : source.domain().variants()) {
       changed |= buildVariant(source, variant, freshness.orElse(null), redirects, now);
     }
     return changed

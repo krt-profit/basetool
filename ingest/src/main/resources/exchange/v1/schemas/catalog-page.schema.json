@@ -380,6 +380,153 @@
           }
         }
       ]
+    },
+    "shipsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-ships.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "shipsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-ships.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "loadoutsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-loadouts.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "loadoutsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-loadouts.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "starmapPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-starmap.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "starmapPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-starmap.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "shopsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-shops.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.ingest.web;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A catalogue domain the gateway serves, with its backend slug and the page schema of each variant
@@ -77,7 +78,28 @@ enum CatalogDomain {
   FACTIONS(
       "factions",
       "catalog-page.schema.json#/$defs/factionsPage",
-      "catalog-page.schema.json#/$defs/factionsPublicPage");
+      "catalog-page.schema.json#/$defs/factionsPublicPage"),
+
+  /** The ships and vehicles with their paints (REQ-CATX-024). */
+  SHIPS(
+      "ships",
+      "catalog-page.schema.json#/$defs/shipsPage",
+      "catalog-page.schema.json#/$defs/shipsPublicPage"),
+
+  /** The default loadouts of the ships and vehicles (REQ-CATX-025). */
+  LOADOUTS(
+      "loadouts",
+      "catalog-page.schema.json#/$defs/loadoutsPage",
+      "catalog-page.schema.json#/$defs/loadoutsPublicPage"),
+
+  /** The starmap objects (REQ-CATX-026). */
+  STARMAP(
+      "starmap",
+      "catalog-page.schema.json#/$defs/starmapPage",
+      "catalog-page.schema.json#/$defs/starmapPublicPage"),
+
+  /** The shops, member only (REQ-CATX-027). */
+  SHOPS("shops", "catalog-page.schema.json#/$defs/shopsPage", null);
 
   /** The domain's name in the backend's paths. */
   private final @NotNull String slug;
@@ -85,6 +107,6 @@ enum CatalogDomain {
   /** The schema of the domain's member pages. */
   private final @NotNull String memberPageSchema;
 
-  /** The schema of the domain's public pages. */
-  private final @NotNull String publicPageSchema;
+  /** The schema of the domain's public pages, {@code null} for a member-only domain. */
+  private final @Nullable String publicPageSchema;
 }

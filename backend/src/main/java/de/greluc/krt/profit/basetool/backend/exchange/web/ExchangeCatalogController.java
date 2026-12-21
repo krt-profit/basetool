@@ -52,17 +52,18 @@ public class ExchangeCatalogController {
   private final ExchangeResolveService resolveService;
 
   /**
-   * Lists the Lager's non-hidden locations.
+   * Lists the Lager's non-hidden locations under the starmap's read scope (REQ-CATX-028).
    *
    * @return the locations
    */
   @NotNull
   @GetMapping("/locations")
-  @PreAuthorize("@exchangeGate.allowsAny(authentication)")
+  @PreAuthorize("@exchangeGate.allowsInTransition('exchange.catalog.starmap.read', authentication)")
   @Operation(
       summary = "Exchange: the Lager's locations",
       description =
-          "Gateway-only. The non-hidden locations with their UEX city or space station, for any"
+          "Gateway-only. The non-hidden locations with their UEX city or space station, under"
+              + " exchange.catalog.starmap.read or, until the catalogue scope transition ends, any"
               + " exchange capability.")
   @ApiResponse(responseCode = "200", description = "The locations")
   @ApiResponse(responseCode = "403", description = "Not a relayed exchange request")
@@ -71,20 +72,22 @@ public class ExchangeCatalogController {
   }
 
   /**
-   * Resolves item references to catalogue entries.
+   * Resolves item references to catalogue entries under the read scope of the catalogue domain the
+   * request's kind resolves (REQ-CATX-028).
    *
    * @param request the catalogue and up to 500 references
    * @return one result per reference, in request order
    */
   @NotNull
   @PostMapping("/resolve")
-  @PreAuthorize("@exchangeGate.allowsAny(authentication)")
+  @PreAuthorize("@exchangeGate.allowsResolve(#request.kind(), authentication)")
   @Operation(
       summary = "Exchange: resolve item references",
       description =
           "Gateway-only. Resolves each reference to one blueprint product, item, material or ship"
               + " type, to several candidates, or to nothing; blueprint names go through the web"
-              + " import's matching.")
+              + " import's matching. Needs the read scope of the catalogue domain the kind resolves"
+              + " or, until the catalogue scope transition ends, any exchange capability.")
   @ApiResponse(responseCode = "200", description = "One result per reference")
   @ApiResponse(responseCode = "400", description = "The request does not validate")
   @ApiResponse(responseCode = "403", description = "Not a relayed exchange request")

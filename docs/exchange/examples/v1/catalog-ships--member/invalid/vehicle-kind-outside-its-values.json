@@ -1,0 +1,58 @@
+{
+  "bt": "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d",
+  "guid": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
+  "retired": null,
+  "visibleInBasetool": true,
+  "sources": [
+    "P4K",
+    "SC_WIKI"
+  ],
+  "className": "AEGS_Avenger_Titan",
+  "name": "Avenger Titan",
+  "role": "Light Freight",
+  "career": "Transporter",
+  "manufacturerBt": "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+  "manufacturerGuid": "7f6e5d4c-3b2a-4190-8f7e-6d5c4b3a2918",
+  "vehicleKind": "HOVERCRAFT",
+  "variantOfBt": "4b5c6d7e-8f9a-4b0c-9d1e-2f3a4b5c6d7e",
+  "variantOfGuid": "f2a3b4c5-d6e7-4f8a-9b0c-1d2e3f4a5b6c",
+  "size": 2,
+  "crewSize": 1,
+  "mass": 45600.0,
+  "hullHealth": 3500.0,
+  "cargoScu": 8.0,
+  "cargoContainerScu": [
+    1.0,
+    2.0
+  ],
+  "itemPortTags": [
+    "AEGS_Avenger"
+  ],
+  "requiredItemTags": [],
+  "paints": [
+    {
+      "itemBt": "5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f",
+      "itemGuid": "a3b4c5d6-e7f8-4a9b-8c0d-1e2f3a4b5c6d"
+    }
+  ],
+  "corrections": [
+    {
+      "pointer": "/hullHealth",
+      "exportPath": "hullHealth",
+      "index": null,
+      "raw": 3200.0,
+      "since": "2026-12-12T10:30:00Z",
+      "state": "ACTIVE",
+      "reason": {
+        "de": "Wert laut Spieltest.",
+        "en": "Value per playtest."
+      },
+      "evidence": null,
+      "source": "CURATOR",
+      "confirmedBuild": {
+        "version": "4.5.0-live.10144571",
+        "changeNumber": 10144571
+      }
+    }
+  ]
+}
