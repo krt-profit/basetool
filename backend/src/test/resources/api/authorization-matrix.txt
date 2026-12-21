@@ -226,6 +226,10 @@ GET /api/v1/exchange/org-stock | ExchangeOrgStockController#orgStock | pre=@exch
 POST /api/v1/exchange/org-stock/changes | ExchangeOrgStockController#orgStockChanges | pre=@exchangeGate.allows('exchange.orgstock.write', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/org-stock/members | ExchangeOrgStockController#orgStockMembers | pre=@exchangeGate.allows('exchange.orgstock.write', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/org-stock/targets | ExchangeOrgStockController#orgStockTargets | pre=@exchangeGate.allows('exchange.orgstock.write', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/public/catalog/domains/items | ExchangePublicCatalogSnapshotController#publicItems | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
+GET /api/v1/exchange/public/catalog/domains/items/v/{version}/{page} | ExchangePublicCatalogSnapshotController#publicItemsPage | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
+GET /api/v1/exchange/public/catalog/domains/manufacturers | ExchangePublicCatalogSnapshotController#publicManufacturers | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
+GET /api/v1/exchange/public/catalog/domains/manufacturers/v/{version}/{page} | ExchangePublicCatalogSnapshotController#publicManufacturersPage | pre=hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog() | url=anyRequest -> authenticated
 GET /api/v1/frequency-types | FrequencyTypeController#getAllFrequencyTypes | pre=isAuthenticated() | url=anyRequest -> authenticated
 POST /api/v1/frequency-types | FrequencyTypeController#createFrequencyType | pre=hasRole('ADMIN') | url=anyRequest -> authenticated
 POST /api/v1/frequency-types/reorder | FrequencyTypeController#reorderFrequencyTypes | pre=hasRole('ADMIN') | url=anyRequest -> authenticated

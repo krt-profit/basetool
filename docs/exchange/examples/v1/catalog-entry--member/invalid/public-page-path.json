@@ -1,0 +1,51 @@
+{
+  "domain": "manufacturers",
+  "variant": "MEMBER",
+  "version": 7,
+  "generatedAt": "2026-12-20T09:15:00Z",
+  "rowCount": 2,
+  "pageCount": 1,
+  "pages": [
+    "/catalog/v1/public/manufacturers/v/7/1"
+  ],
+  "build": {
+    "version": "4.5.0-live.10144571",
+    "changeNumber": 10144571
+  },
+  "patch": {
+    "version": "4.5.0",
+    "origin": "PUBLIC_PATCH"
+  },
+  "importRun": {
+    "id": "6f2c1d3e-8a4b-4c5d-9e6f-7a8b9c0d1e2f",
+    "exportedAt": "2026-12-19T21:40:00Z",
+    "appliedAt": "2026-12-19T22:05:12Z"
+  },
+  "completeness": [
+    {
+      "kind": "MANUFACTURER",
+      "completeness": "COMPLETE"
+    }
+  ],
+  "lastCorrectionChangeAt": "2026-12-18T17:02:44Z",
+  "attribution": [
+    {
+      "source": "P4K",
+      "credit": "Star Citizen®, Cloud Imperium Games",
+      "url": "https://support.robertsspaceindustries.com/hc/en-us/articles/360006895793-Star-Citizen-Fankit-and-Fandom-FAQ",
+      "license": "https://support.robertsspaceindustries.com/hc/en-us/articles/360006895793-Star-Citizen-Fankit-and-Fandom-FAQ"
+    },
+    {
+      "source": "SC_WIKI",
+      "credit": "Star Citizen Wiki contributors (star-citizen.wiki)",
+      "url": "https://api.star-citizen.wiki",
+      "license": "CC-BY-NC-SA-4.0"
+    }
+  ],
+  "redirects": [
+    {
+      "fromBt": "0b7a51c4-3d2e-4f10-8a9b-1c2d3e4f5a6b",
+      "toBt": "1e2d3c4b-5a69-4788-9a0b-c1d2e3f4a5b6"
+    }
+  ]
+}

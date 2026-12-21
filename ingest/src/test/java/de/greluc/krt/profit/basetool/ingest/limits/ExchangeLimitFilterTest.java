@@ -325,7 +325,8 @@ class ExchangeLimitFilterTest {
     when(relay.forward(eq(HttpMethod.GET), eq(BACKEND_CATALOG_ENTRY), isNull(), any(), any()))
         .thenReturn(
             ExchangeTestSupport.ok(
-                ExchangeTestSupport.example("catalog-entry/valid/manufacturers-member.json")));
+                ExchangeTestSupport.example(
+                    "catalog-entry--member/valid/manufacturers-member.json")));
     when(catalogTransfers.admitVersion(any(), any(), anyString(), anyInt()))
         .thenReturn(Admission.COUNTED);
 

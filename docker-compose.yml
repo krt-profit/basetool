@@ -419,6 +419,7 @@ x-ingest: &ingest-template
     APP_INGEST_PUBLIC_BASE_URL: ${BASETOOL_INGEST_PUBLIC_BASE_URL:-}
     APP_EXCHANGE_CORS_EXTENSIONORIGINS: ${BASETOOL_EXCHANGE_CORS_EXTENSION_ORIGINS:-}
     APP_EXCHANGE_CORS_FIREFOXCLIENTS: ${BASETOOL_EXCHANGE_CORS_FIREFOX_CLIENTS:-}
+    APP_EXCHANGE_PUBLICCATALOG_ENABLED: ${BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED:-false}
     APP_EXCHANGE_CATALOG_PSEUDONYM_KEY: ${BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY:-}
     APP_INGEST_SERVICE_ACCOUNT_TOKEN_URI: ${BASETOOL_INGEST_SERVICE_ACCOUNT_TOKEN_URI:-}
     APP_INGEST_SERVICE_ACCOUNT_CLIENT_ID: ${BASETOOL_INGEST_SERVICE_ACCOUNT_CLIENT_ID:-}
@@ -876,7 +877,7 @@ services:
 
   edge:
     profiles: ["prod"]
-    image: nginx/nginx-unprivileged:1.31.11-alpine@sha256:49e1d0154e09907c0042c8ac6c48b760c3f1a36d0859bbe29be7738134d794b8
+    image: nginx/nginx-unprivileged:1.31.11-alpine@sha256:7ed6972cf804e680256d3dabe6e60e74eb47ea5ca385e9bb82e49d534cc9d6c5
     container_name: edge
     restart: unless-stopped
     logging: *default-logging
@@ -897,10 +898,12 @@ services:
       - /tmp:rw,noexec,nosuid,size=64m
       # The runtime mounts a tmpfs root-owned; 1777 lets uid 101 create its body buffers here.
       - /var/cache/nginx:rw,noexec,nosuid,size=64m,mode=1777
+      # The public catalogue's version pages (proxy_cache_path, max_size 96m); counted in the limit.
+      - /var/cache/nginx-catalog:rw,noexec,nosuid,size=128m,mode=1777
     deploy:
       resources:
         limits:
-          memory: 192M
+          memory: 352M
           cpus: '1.0'
           pids: 512
     command: ["/bin/sh", "/etc/nginx/edge/render-and-run.sh"]

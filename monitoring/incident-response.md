@@ -800,7 +800,7 @@ An auditd watch hit inside `/etc/ssh/sshd_config(.d)` or `/root/.ssh`. Confirm t
 
 ### EdgeServerErrorSpike / EdgeRateLimitSpike
 
-Read `{app="edge"}` in Loki: upstream health and recent deploys for 5xx, source addresses for 429. If every line carries the same local address, the edge no longer sees the real client address — it must run in the host network namespace behind the kernel redirect, not published through a port forwarder (`check-conformance.py --only edge-host-network`, ADR-0439) — and the rate limiter sees one client.
+Read `{app="edge"}` in Loki: upstream health and recent deploys for 5xx, source addresses for 429. If every line carries the same local address, the edge no longer sees the real client address — it must run in the host network namespace behind the kernel redirect, not published through a port forwarder (`check-conformance.py --only edge-host-network`, ADR-0439) — and the rate limiter sees one client. `EdgeRateLimitSpike` does not count 429s on the public catalogue route (`/catalog/v1/public/`): its anonymous clients are expected to reach that route's limits.
 
 ### EdgeActuatorDenyBroken
 

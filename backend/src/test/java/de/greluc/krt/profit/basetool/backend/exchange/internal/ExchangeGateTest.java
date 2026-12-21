@@ -146,6 +146,19 @@ class ExchangeGateTest {
   }
 
   @Test
+  void allowsThePublicCatalogueOnlyWhileTheGlobalSwitchIsOn() {
+    onPath("/api/v1/exchange/public/catalog/domains/items");
+
+    assertThat(gate.allowsPublicCatalog()).isTrue();
+
+    settings.setEnabled(false);
+    assertRefused(gate::allowsPublicCatalog, HttpStatus.SERVICE_UNAVAILABLE, "EXCHANGE_DISABLED");
+    when(settingsRepository.findById(ExchangeSettings.SINGLETON_ID)).thenReturn(Optional.empty());
+    assertRefused(gate::allowsPublicCatalog, HttpStatus.SERVICE_UNAVAILABLE, "EXCHANGE_DISABLED");
+    assertThat(refused(ExchangeGate.REASON_SWITCH_OFF)).isEqualTo(2);
+  }
+
+  @Test
   void refusesTheBankRouteFamilyWhileTheBankSwitchIsOffAsTheGatewayDoes() {
     onPath("/api/v1/exchange/bank/accounts");
 

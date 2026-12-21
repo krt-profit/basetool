@@ -42,6 +42,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -452,9 +453,39 @@ public class ExchangeRelay {
       @NotNull ExchangeRequestContext context,
       @Nullable String acceptLanguage,
       @Nullable String idempotencyKey) {
+    return send(
+        () -> call(method, backendPath, body, context, acceptLanguage, idempotencyKey),
+        backendPath,
+        context.clientId());
+  }
+
+  /**
+   * Relays one {@code GET} in the gateway's own name, for no member and no client: it sends the
+   * gateway's bearer token, {@code Accept} and the correlation id, nothing else (REQ-CATX-016).
+   *
+   * @param backendPath the backend path, without a query
+   * @param breaker the circuit breaker of the route the read belongs to
+   * @return the backend's answer as the exchange contract allows it
+   */
+  public @NotNull Result forwardAsGateway(
+      @NotNull String backendPath, @NotNull CircuitBreaker breaker) {
+    return send(
+        () -> callAsGateway(backendPath, breaker), backendPath, MetricNames.EXCHANGE_CLIENT_NONE);
+  }
+
+  /**
+   * Sends one request and interprets the answer, counting a backend that cannot be reached.
+   *
+   * @param call sends the request and returns the backend's raw answer
+   * @param backendPath the backend path
+   * @param client the client id the outcome is counted for
+   * @return the backend's answer as the exchange contract allows it
+   */
+  private @NotNull Result send(
+      @NotNull Supplier<Raw> call, @NotNull String backendPath, @NotNull String client) {
     Raw raw;
     try {
-      raw = call(method, backendPath, body, context, acceptLanguage, idempotencyKey);
+      raw = call.get();
     } catch (RestClientException
         | CallNotPermittedException
         | ServiceAccountTokenProvider.ServiceAccountTokenException e) {
@@ -462,10 +493,38 @@ public class ExchangeRelay {
           "Exchange relay to {} could not reach the backend: {}",
           ObservationPrivacy.scrub(backendPath),
           e.getClass().getSimpleName());
-      count(OUTCOME_FAILED, context.clientId());
+      count(OUTCOME_FAILED, client);
       return Result.failed();
     }
-    return interpret(raw, backendPath, context.clientId());
+    return interpret(raw, backendPath, client);
+  }
+
+  /**
+   * Sends one {@code GET} in the gateway's own name through the given circuit breaker.
+   *
+   * @param backendPath the backend path
+   * @param breaker the circuit breaker
+   * @return the backend's raw answer
+   * @throws RestClientException if the backend cannot be reached or its answer read
+   * @throws CallNotPermittedException if the circuit breaker is open
+   * @throws ServiceAccountTokenProvider.ServiceAccountTokenException if the gateway has no token
+   */
+  private @NotNull Raw callAsGateway(@NotNull String backendPath, @NotNull CircuitBreaker breaker) {
+    String token = tokenProvider.currentToken();
+    String correlationId = MDC.get(loggingProperties.correlationIdMdcKey());
+    return breaker.executeSupplier(() ->
+        backendRestClient
+            .get()
+            .uri(backendPath)
+            .headers(headers -> {
+              headers.setBearerAuth(token);
+              headers.setAccept(
+                  List.of(MediaType.APPLICATION_JSON, MediaType.APPLICATION_PROBLEM_JSON));
+              if (correlationId != null && !correlationId.isBlank()) {
+                headers.set(loggingProperties.correlationIdHeader(), correlationId);
+              }
+            })
+            .exchange((_, res) -> new Raw(res.getStatusCode().value(), read(res.getBody()))));
   }
 
   /**
