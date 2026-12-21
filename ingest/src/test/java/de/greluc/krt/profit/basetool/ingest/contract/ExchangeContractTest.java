@@ -124,7 +124,11 @@ class ExchangeContractTest {
           "/exchange/v1/job-orders/create-options",
           "/exchange/v1/job-orders/{id}/cancel",
           "/exchange/v1/job-orders/{id}/target",
-          "/exchange/v1/job-orders/{id}/comment");
+          "/exchange/v1/job-orders/{id}/comment",
+          "/catalog/v1/public/manufacturers",
+          "/catalog/v1/public/manufacturers/v/{version}/{page}",
+          "/catalog/v1/public/items",
+          "/catalog/v1/public/items/v/{version}/{page}");
 
   /**
    * Narrowings within v1 the owner accepted as corrections, each with the reason: the schema now

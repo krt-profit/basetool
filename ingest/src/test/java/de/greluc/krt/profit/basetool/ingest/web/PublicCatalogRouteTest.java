@@ -1,0 +1,293 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.ingest.web;
+
+import static de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport.ok;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
+import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
+import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
+import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
+import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
+import de.greluc.krt.profit.basetool.ingest.relay.PublicCatalogRelay;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeCatalogTransfers;
+import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+/**
+ * The anonymous public catalogue, switched on in the test profile, with the backend relay mocked
+ * (REQ-CATX-016): the entry point and pages checked against the public schemas, their public
+ * caching, a member answer refused, any credential ignored, and every other path or method below
+ * {@code /catalog} refused before the relay.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+class PublicCatalogRouteTest {
+
+  private static final String ENTRY = "/catalog/v1/public/manufacturers";
+  private static final String PAGE = ENTRY + "/v/3/1";
+  private static final String ITEMS = "/catalog/v1/public/items";
+  private static final String PUBLIC_ENTRY =
+      "catalog-entry--public/valid/manufacturers-before-first-import.json";
+  private static final String MEMBER_ENTRY =
+      "catalog-entry--member/valid/manufacturers-member.json";
+  private static final String PUBLIC_PAGE =
+      "catalog-page--manufacturersPublicPage/valid/first-page.json";
+  private static final String MEMBER_PAGE = "catalog-page--manufacturersPage/valid/first-page.json";
+  private static final String ETAG = "\"1\"";
+
+  @Autowired private WebApplicationContext context;
+
+  @MockitoBean private JwtDecoder jwtDecoder;
+  @MockitoBean private HandoffStagingService handoffStagingService;
+  @MockitoBean private ExchangeRegistryReader registryReader;
+  @MockitoBean private ExchangeRevocationReader revocationReader;
+  @MockitoBean private ExchangeRelay relay;
+  @MockitoBean private ExchangeCatalogTransfers catalogTransfers;
+
+  private MockMvc mockMvc;
+
+  @BeforeEach
+  void setUp() {
+    mockMvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+  }
+
+  /**
+   * Names the relay of one public read, for stubbing within {@code when(...)}.
+   *
+   * @param path the path below the backend's public catalogue domains
+   * @return the stubbed call's result
+   */
+  private ExchangeRelay.Result forwarded(String path) {
+    return relay.forwardAsGateway(eq(PublicCatalogRelay.BACKEND + path), any());
+  }
+
+  @Test
+  void theEntryIsRelayedCheckedTaggedAndCachedPublicly() throws Exception {
+    when(forwarded("manufacturers")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_ENTRY)));
+
+    mockMvc
+        .perform(get(ENTRY))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.ETAG, ETAG))
+        .andExpect(
+            header().string(HttpHeaders.CACHE_CONTROL, PublicCatalogController.ENTRY_CACHE_CONTROL))
+        .andExpect(header().string("X-Frame-Options", "DENY"))
+        .andExpect(header().exists("Content-Security-Policy"))
+        .andExpect(jsonPath("$.variant").value("PUBLIC"))
+        .andExpect(jsonPath("$.pages[0]").value("/catalog/v1/public/manufacturers/v/1/1"));
+    verify(relay).countPassedOn(MetricNames.EXCHANGE_CLIENT_NONE);
+  }
+
+  @Test
+  void aMatchingIfNoneMatchIsAnsweredWithNotModified() throws Exception {
+    when(forwarded("manufacturers")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_ENTRY)));
+
+    mockMvc
+        .perform(get(ENTRY).header(HttpHeaders.IF_NONE_MATCH, ETAG))
+        .andExpect(status().isNotModified())
+        .andExpect(header().string(HttpHeaders.ETAG, ETAG))
+        .andExpect(
+            header().string(HttpHeaders.CACHE_CONTROL, PublicCatalogController.ENTRY_CACHE_CONTROL))
+        .andExpect(content().string(""));
+  }
+
+  @Test
+  void headIsAnsweredLikeGet() throws Exception {
+    when(forwarded("manufacturers")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_ENTRY)));
+
+    mockMvc
+        .perform(head(ENTRY))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.ETAG, ETAG));
+  }
+
+  @Test
+  void aCredentialSentAlongIsIgnoredAndNeverRefused() throws Exception {
+    when(forwarded("manufacturers")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_ENTRY)));
+
+    mockMvc
+        .perform(
+            get(ENTRY)
+                .header(HttpHeaders.AUTHORIZATION, "DPoP not-a-token")
+                .header("DPoP", "not-a-proof"))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(get(ENTRY).header(HttpHeaders.AUTHORIZATION, "Bearer not-a-token"))
+        .andExpect(status().isOk());
+    verify(jwtDecoder, never()).decode(anyString());
+  }
+
+  @Test
+  void theQueryStringIsNeverRelayedAndNoCorsHeaderIsSent() throws Exception {
+    when(forwarded("manufacturers")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_ENTRY)));
+
+    mockMvc
+        .perform(get(ENTRY + "?version=7&page=2").header(HttpHeaders.ORIGIN, "https://example.org"))
+        .andExpect(status().isOk())
+        .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+    verify(relay).forwardAsGateway(eq(PublicCatalogRelay.BACKEND + "manufacturers"), any());
+  }
+
+  @Test
+  void aMemberEntryIsARelayFailureThatIsNeverCached() throws Exception {
+    when(forwarded("manufacturers")).thenReturn(ok(ExchangeTestSupport.example(MEMBER_ENTRY)));
+
+    mockMvc
+        .perform(get(ENTRY))
+        .andExpect(status().isBadGateway())
+        .andExpect(header().doesNotExist(HttpHeaders.ETAG))
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.code").value(ExchangeRelay.RELAY_FAILED));
+    verify(relay).countContractBroken(MetricNames.EXCHANGE_CLIENT_NONE);
+  }
+
+  @Test
+  void aPageIsRelayedCheckedAndCachedAsImmutable() throws Exception {
+    when(forwarded("manufacturers/v/3/1")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_PAGE)));
+
+    mockMvc
+        .perform(get(PAGE))
+        .andExpect(status().isOk())
+        .andExpect(
+            header().string(HttpHeaders.CACHE_CONTROL, PublicCatalogController.PAGE_CACHE_CONTROL))
+        .andExpect(jsonPath("$.variant").value("PUBLIC"));
+  }
+
+  @Test
+  void aMemberPageIsARelayFailure() throws Exception {
+    when(forwarded("manufacturers/v/3/1")).thenReturn(ok(ExchangeTestSupport.example(MEMBER_PAGE)));
+
+    mockMvc
+        .perform(get(PAGE))
+        .andExpect(status().isBadGateway())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
+  }
+
+  @Test
+  void theItemsDomainIsRelayedToTheItemsPath() throws Exception {
+    when(forwarded("items"))
+        .thenReturn(
+            ok(
+                ExchangeTestSupport.example(PUBLIC_ENTRY)
+                    .replace("\"manufacturers\"", "\"items\"")
+                    .replace("/public/manufacturers/", "/public/items/")));
+
+    mockMvc
+        .perform(get(ITEMS))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.domain").value("items"));
+  }
+
+  @Test
+  void aMalformedVersionOrPageIsNotFoundBeforeTheRelay() throws Exception {
+    for (String path : List.of(ENTRY + "/v/0/1", ENTRY + "/v/07/1", ENTRY + "/v/7/x")) {
+      mockMvc
+          .perform(get(path))
+          .andExpect(status().isNotFound())
+          .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+          .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+    verify(relay, never()).forwardAsGateway(anyString(), any());
+  }
+
+  @Test
+  void anExpiredVersionIsCachedForAnHour() throws Exception {
+    when(forwarded("manufacturers/v/3/1"))
+        .thenReturn(
+            new ExchangeRelay.Result(
+                410,
+                null,
+                "CATALOG_VERSION_EXPIRED",
+                "The catalogue version expired; fetch the entry point again."));
+
+    mockMvc
+        .perform(get(PAGE))
+        .andExpect(status().isGone())
+        .andExpect(
+            header().string(HttpHeaders.CACHE_CONTROL, PublicCatalogController.GONE_CACHE_CONTROL))
+        .andExpect(jsonPath("$.code").value("CATALOG_VERSION_EXPIRED"));
+  }
+
+  @Test
+  void theBackendsGlobalSwitchIsPassedOnAndNeverCached() throws Exception {
+    when(forwarded("manufacturers"))
+        .thenReturn(
+            new ExchangeRelay.Result(503, null, "EXCHANGE_DISABLED", "The exchange is off."));
+
+    mockMvc
+        .perform(get(ENTRY))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+        .andExpect(jsonPath("$.code").value("EXCHANGE_DISABLED"));
+  }
+
+  @Test
+  void everyOtherPathOrMethodBelowTheSurfaceIsNotFoundBeforeTheRelay() throws Exception {
+    for (String path :
+        List.of(
+            "/catalog",
+            "/catalog/v1/public",
+            "/catalog/v1/public/ships",
+            "/catalog/v1/public/items/",
+            "/catalog/v1/public/items/v/7",
+            "/catalog/v2/public/items")) {
+      mockMvc
+          .perform(get(path))
+          .andExpect(status().isNotFound())
+          .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+          .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    }
+    mockMvc.perform(post(ENTRY)).andExpect(status().isNotFound());
+    mockMvc
+        .perform(
+            options(ENTRY)
+                .header(HttpHeaders.ORIGIN, "https://example.org")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
+        .andExpect(status().isNotFound())
+        .andExpect(header().doesNotExist(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN));
+    verify(relay, never()).forwardAsGateway(anyString(), any());
+  }
+}

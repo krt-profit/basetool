@@ -97,6 +97,35 @@ class ExchangeRelaySeamParityTest {
   }
 
   @Test
+  void thePublicControllerServesExactlyThePublicOperationsBehindTheGatewaysOwnGate() {
+    assertThat(ExchangePublicCatalogSnapshotController.PATH)
+        .isEqualTo(ExchangeSeam.PUBLIC_RELAY_PREFIX);
+    Set<String> served = new TreeSet<>();
+    for (Method handler : ExchangePublicCatalogSnapshotController.class.getDeclaredMethods()) {
+      RequestMapping mapping =
+          AnnotatedElementUtils.findMergedAnnotation(handler, RequestMapping.class);
+      if (mapping == null) {
+        continue;
+      }
+      PreAuthorize gate = AnnotatedElementUtils.findMergedAnnotation(handler, PreAuthorize.class);
+      assertThat(gate).as("%s has no @PreAuthorize", handler).isNotNull();
+      assertThat(gate.value())
+          .as(handler.getName())
+          .isEqualTo(ExchangePublicCatalogSnapshotController.GATE);
+      for (String path : mapping.path()) {
+        served.add(mapping.method()[0].name() + " " + ExchangeSeam.PUBLIC_RELAY_PREFIX + path);
+      }
+    }
+    assertThat(served)
+        .isEqualTo(
+            ExchangeSeam.PUBLIC_OPERATIONS.stream()
+                .map(ExchangeSeam.PublicOperation::relayed)
+                .collect(Collectors.toCollection(TreeSet::new)));
+    assertThat(ActingMemberFilter.ACTING_PATHS)
+        .noneMatch(path -> path.startsWith(ExchangeSeam.PUBLIC_RELAY_PREFIX));
+  }
+
+  @Test
   void theActingMemberFilterListsExactlyTheRelayPaths() {
     assertActingMemberPaths(ExchangeSeam.relayPaths());
   }
@@ -206,6 +235,12 @@ class ExchangeRelaySeamParityTest {
             String full = prefix + path;
             if (!full.equals(ExchangeSeam.RELAY_PREFIX)
                 && !full.startsWith(ExchangeSeam.RELAY_PREFIX + "/")) {
+              continue;
+            }
+            if (full.startsWith(ExchangeSeam.PUBLIC_RELAY_PREFIX + "/")) {
+              assertThat(controller)
+                  .as("%s serves the public catalogue route", full)
+                  .isEqualTo(ExchangePublicCatalogSnapshotController.class);
               continue;
             }
             assertThat(controller.getPackageName())

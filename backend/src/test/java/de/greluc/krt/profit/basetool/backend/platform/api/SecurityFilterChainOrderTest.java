@@ -51,10 +51,12 @@ class SecurityFilterChainOrderTest {
   @Autowired private List<SessionGate> sessionGates;
 
   /**
-   * The prefix of the catalogue snapshot routes, which serve pages the snapshot build rendered once
-   * and stored (REQ-CATX-005); a request reads a stored body and renders nothing.
+   * The prefixes of the member and the public catalogue snapshot routes, which serve pages the
+   * snapshot build rendered once and stored (REQ-CATX-005, REQ-CATX-016); a request reads a stored
+   * body and renders nothing.
    */
-  private static final String STORED_CATALOGUE_PAGES = "/api/v1/exchange/catalog/domains/";
+  private static final List<String> STORED_CATALOGUE_PAGES =
+      List.of("/api/v1/exchange/catalog/domains/", "/api/v1/exchange/public/catalog/domains/");
 
   @Test
   @DisplayName("the consent gate runs before the home-location gate")
@@ -129,7 +131,7 @@ class SecurityFilterChainOrderTest {
           }
           info.getPathPatternsCondition().getPatternValues().stream()
               .filter(pattern -> pattern.startsWith("/api/"))
-              .filter(pattern -> !pattern.startsWith(STORED_CATALOGUE_PAGES))
+              .filter(pattern -> STORED_CATALOGUE_PAGES.stream().noneMatch(pattern::startsWith))
               .forEach(documentPaths::add);
         });
 
