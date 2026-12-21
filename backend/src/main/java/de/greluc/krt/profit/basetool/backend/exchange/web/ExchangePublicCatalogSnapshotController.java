@@ -155,6 +155,157 @@ public class ExchangePublicCatalogSnapshotController {
   }
 
   /**
+   * Returns the entry point of the blueprints' current public snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/blueprints", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: the public blueprints catalogue's entry point",
+      description =
+          "Gateway-only, in the gateway's own name. The current public snapshot version with its"
+              + " page URLs, freshness, P4K attribution and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> publicBlueprints() {
+    return entry(ExchangeCatalogDomain.BLUEPRINTS);
+  }
+
+  /**
+   * Returns one page of a public blueprints snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(value = "/blueprints/v/{version}/{page}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: a page of the public blueprints catalogue",
+      description =
+          "Gateway-only, in the gateway's own name. One immutable page of a current or recently"
+              + " superseded public snapshot version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> publicBlueprintsPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.BLUEPRINTS, version, page);
+  }
+
+  /**
+   * Returns the entry point of the commodities' current public snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/commodities", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: the public commodities catalogue's entry point",
+      description =
+          "Gateway-only, in the gateway's own name. The current public snapshot version with its"
+              + " page URLs, freshness, P4K attribution and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> publicCommodities() {
+    return entry(ExchangeCatalogDomain.COMMODITIES);
+  }
+
+  /**
+   * Returns one page of a public commodities snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(
+      value = "/commodities/v/{version}/{page}",
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: a page of the public commodities catalogue",
+      description =
+          "Gateway-only, in the gateway's own name. One immutable page of a current or recently"
+              + " superseded public snapshot version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> publicCommoditiesPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.COMMODITIES, version, page);
+  }
+
+  /**
+   * Returns the entry point of the blueprint pools' current public snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/blueprint-pools", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: the public blueprint pools catalogue's entry point",
+      description =
+          "Gateway-only, in the gateway's own name. The current public snapshot version with its"
+              + " page URLs, freshness, P4K attribution and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> publicBlueprintPools() {
+    return entry(ExchangeCatalogDomain.BLUEPRINT_POOLS);
+  }
+
+  /**
+   * Returns one page of a public blueprint pools snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(
+      value = "/blueprint-pools/v/{version}/{page}",
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: a page of the public blueprint pools catalogue",
+      description =
+          "Gateway-only, in the gateway's own name. One immutable page of a current or recently"
+              + " superseded public snapshot version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> publicBlueprintPoolsPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.BLUEPRINT_POOLS, version, page);
+  }
+
+  /**
    * Answers a domain's public entry point.
    *
    * @param domain the domain

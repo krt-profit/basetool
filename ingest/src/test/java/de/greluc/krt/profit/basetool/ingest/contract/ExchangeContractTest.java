@@ -128,7 +128,13 @@ class ExchangeContractTest {
           "/catalog/v1/public/manufacturers",
           "/catalog/v1/public/manufacturers/v/{version}/{page}",
           "/catalog/v1/public/items",
-          "/catalog/v1/public/items/v/{version}/{page}");
+          "/catalog/v1/public/items/v/{version}/{page}",
+          "/catalog/v1/public/blueprints",
+          "/catalog/v1/public/blueprints/v/{version}/{page}",
+          "/catalog/v1/public/commodities",
+          "/catalog/v1/public/commodities/v/{version}/{page}",
+          "/catalog/v1/public/blueprint-pools",
+          "/catalog/v1/public/blueprint-pools/v/{version}/{page}");
 
   /**
    * Narrowings within v1 the owner accepted as corrections, each with the reason: the schema now

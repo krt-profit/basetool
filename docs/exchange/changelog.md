@@ -33,6 +33,11 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
   `blueprintsPage`, `blueprintsPublicPage`, `blueprintPoolsPage`, `blueprintPoolsPublicPage`,
   `commoditiesPage` and `commoditiesPublicPage`, and a `domain` in `catalog-entry` and
   `catalog-page` that may now contain hyphens.
+- **New: the three domains on the public catalogue route.** `GET`/`HEAD
+  /catalog/v1/public/blueprints`, `/catalog/v1/public/blueprint-pools` and
+  `/catalog/v1/public/commodities` and their pages deliver each domain's public variant without a
+  token, as the route does for `manufacturers` and `items`
+  ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
 
 ## 2026-12-20
 

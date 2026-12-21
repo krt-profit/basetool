@@ -36,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import de.greluc.krt.profit.basetool.ingest.contract.PublicCatalogRoutes;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
 import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
@@ -47,6 +48,9 @@ import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
@@ -67,7 +71,6 @@ class PublicCatalogRouteTest {
 
   private static final String ENTRY = "/catalog/v1/public/manufacturers";
   private static final String PAGE = ENTRY + "/v/3/1";
-  private static final String ITEMS = "/catalog/v1/public/items";
   private static final String PUBLIC_ENTRY =
       "catalog-entry--public/valid/manufacturers-before-first-import.json";
   private static final String MEMBER_ENTRY =
@@ -205,19 +208,55 @@ class PublicCatalogRouteTest {
         .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
   }
 
-  @Test
-  void theItemsDomainIsRelayedToTheItemsPath() throws Exception {
-    when(forwarded("items"))
+  @ParameterizedTest
+  @ValueSource(strings = {"items", "blueprints", "commodities", "blueprint-pools"})
+  void everyDomainsEntryIsRelayedToItsOwnBackendPath(String slug) throws Exception {
+    when(forwarded(slug))
         .thenReturn(
             ok(
                 ExchangeTestSupport.example(PUBLIC_ENTRY)
-                    .replace("\"manufacturers\"", "\"items\"")
-                    .replace("/public/manufacturers/", "/public/items/")));
+                    .replace("\"manufacturers\"", "\"" + slug + "\"")
+                    .replace("/public/manufacturers/", "/public/" + slug + "/")));
 
     mockMvc
-        .perform(get(ITEMS))
+        .perform(get(PublicCatalogRoutes.GATEWAY + "/" + slug))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.domain").value("items"));
+        .andExpect(
+            header().string(HttpHeaders.CACHE_CONTROL, PublicCatalogController.ENTRY_CACHE_CONTROL))
+        .andExpect(jsonPath("$.domain").value(slug))
+        .andExpect(jsonPath("$.pages[0]").value("/catalog/v1/public/" + slug + "/v/1/1"));
+    verify(relay).forwardAsGateway(eq(PublicCatalogRelay.BACKEND + slug), any());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "items, catalog-page--itemsPublicPage/valid/first-page.json",
+    "blueprints, catalog-page--blueprintsPublicPage/valid/first-page.json",
+    "commodities, catalog-page--commoditiesPublicPage/valid/first-page.json",
+    "blueprint-pools, catalog-page--blueprintPoolsPublicPage/valid/first-page.json"
+  })
+  void everyDomainsPageIsRelayedToItsOwnBackendPathAndChecked(String slug, String example)
+      throws Exception {
+    when(forwarded(slug + "/v/3/1")).thenReturn(ok(ExchangeTestSupport.example(example)));
+
+    mockMvc
+        .perform(get(PublicCatalogRoutes.GATEWAY + "/" + slug + "/v/3/1"))
+        .andExpect(status().isOk())
+        .andExpect(
+            header().string(HttpHeaders.CACHE_CONTROL, PublicCatalogController.PAGE_CACHE_CONTROL))
+        .andExpect(jsonPath("$.domain").value(slug))
+        .andExpect(jsonPath("$.variant").value("PUBLIC"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"blueprints", "commodities", "blueprint-pools"})
+  void anotherDomainsPageIsARelayFailure(String slug) throws Exception {
+    when(forwarded(slug + "/v/3/1")).thenReturn(ok(ExchangeTestSupport.example(PUBLIC_PAGE)));
+
+    mockMvc
+        .perform(get(PublicCatalogRoutes.GATEWAY + "/" + slug + "/v/3/1"))
+        .andExpect(status().isBadGateway())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"));
   }
 
   @Test
