@@ -896,10 +896,12 @@ services:
       - /tmp:rw,noexec,nosuid,size=64m
       # The runtime mounts a tmpfs root-owned; 1777 lets uid 101 create its body buffers here.
       - /var/cache/nginx:rw,noexec,nosuid,size=64m,mode=1777
+      # The public catalogue's version pages (proxy_cache_path, max_size 96m); counted in the limit.
+      - /var/cache/nginx-catalog:rw,noexec,nosuid,size=128m,mode=1777
     deploy:
       resources:
         limits:
-          memory: 192M
+          memory: 352M
           cpus: '1.0'
           pids: 512
     command: ["/bin/sh", "/etc/nginx/edge/render-and-run.sh"]
