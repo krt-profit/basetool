@@ -212,8 +212,8 @@ GET /api/v1/exchange/catalog/domains/shops | ExchangeCatalogSnapshotController#s
 GET /api/v1/exchange/catalog/domains/shops/v/{version}/{page} | ExchangeCatalogSnapshotController#shopsPage | pre=@exchangeGate.allows('exchange.catalog.shops.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/catalog/domains/starmap | ExchangeCatalogSnapshotController#starmap | pre=@exchangeGate.allows('exchange.catalog.starmap.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/catalog/domains/starmap/v/{version}/{page} | ExchangeCatalogSnapshotController#starmapPage | pre=@exchangeGate.allows('exchange.catalog.starmap.read', authentication) | url=anyRequest -> authenticated
-GET /api/v1/exchange/catalog/locations | ExchangeCatalogController#locations | pre=@exchangeGate.allowsAny(authentication) | url=anyRequest -> authenticated
-POST /api/v1/exchange/catalog/resolve | ExchangeCatalogController#resolve | pre=@exchangeGate.allowsAny(authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/catalog/locations | ExchangeCatalogController#locations | pre=@exchangeGate.allowsInTransition('exchange.catalog.starmap.read', authentication) | url=anyRequest -> authenticated
+POST /api/v1/exchange/catalog/resolve | ExchangeCatalogController#resolve | pre=@exchangeGate.allowsResolve(#request.kind(), authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/job-orders | ExchangeJobOrderController#jobOrders | pre=@exchangeGate.allows('exchange.joborders.read', authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/job-orders | ExchangeJobOrderWriteController#create | pre=@exchangeGate.allows('exchange.joborders.write', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/job-orders/create-options | ExchangeJobOrderWriteController#createOptions | pre=@exchangeGate.allows('exchange.joborders.write', authentication) | url=anyRequest -> authenticated

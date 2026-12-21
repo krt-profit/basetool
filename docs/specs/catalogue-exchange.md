@@ -562,3 +562,49 @@ Corrections of the P4K shop record mark `/entityGuid`, `/entityName`, `/registry
 `/starSystem` (for `system`), `/locationName` (for `location`), `/starmapObjectGuid`, `/kind`,
 `/brand`, `/commodityExchange` and `/inventory`, and an entry of `itemGuids` at `/items` with
 `index`.
+
+### REQ-CATX-028 — resolve and locations need their catalogue domain's scope
+
+`GET /exchange/v1/catalog/locations` requires `exchange.catalog.starmap.read`.
+`POST /exchange/v1/catalog/resolve` requires the read scope of the domain its `kind` resolves:
+
+| `kind` | Scope |
+| --- | --- |
+| `BLUEPRINT` | `exchange.catalog.blueprints.read` |
+| `ITEM` | `exchange.catalog.items.read` |
+| `MATERIAL` | `exchange.catalog.commodities.read` |
+| `SHIP_TYPE` | `exchange.catalog.ships.read` |
+
+One table on each side maps a kind to its scope (`ExchangeRoutes.RESOLVE_KIND_SCOPES` in the
+gateway, `ExchangeGate.resolveCapability` in the backend, both pinned to `ExchangeSeam`), so a new
+kind needs one entry there. A body without a known `kind` keeps its `400 SCHEMA_INVALID`. The
+gateway's filter, which does not read the body, passes a resolve holding any kind's scope; the
+controller then checks the scope of the body's `kind` before the request counts against the resolve
+budget (REQ-CATX-014).
+
+**Transition** ([ADR-0469](../adr/0469-catalogue-routes-narrow-to-their-domain-scopes-after-a-transition.md)).
+Until `app.exchange.scope-transition.end` (`BASETOOL_EXCHANGE_SCOPE_TRANSITION_END`, an ISO-8601
+instant, default `2027-03-21T00:00:00Z`, 90 days after the decision) a client that holds any other
+exchange capability, usable in the token and granted in the registry, but not the route's scope
+keeps the old admission. The gateway counts each such request on
+`basetool_ingest_exchange_scope_transition_uses_total{client_id,route}`, and the service document
+lists `{feature, sunset, link}` under `deprecations` while the transition runs, `sunset` the end and
+`link` the catalogue page's scope section. From the end both routes answer `403 SCOPE_MISSING`, at
+the gateway and at the backend alike, and `deprecations` no longer lists the feature. The backend
+and the gateway read the same property; the date decision runs on an injected `Clock`.
+
+**Acceptance**
+
+- [x] The route table and the seam give `catalog/locations` `exchange.catalog.starmap.read` and
+  `catalog/resolve` the kind table above, and only those two routes take part in the transition.
+  *`ExchangeRoutesContractTest`, both `ExchangeRelaySeamParityTest`s.*
+- [x] Before the end a client without the domain scope is admitted and counted per client and
+  route; with the scope it is admitted and not counted; at and after the end it is refused with
+  `403 SCOPE_MISSING` at the gateway and at the backend. *`CatalogScopeTransitionTest`,
+  `ExchangeControllerTest`, `ExchangeGateTest`, `ExchangeCatalogControllerTest`,
+  `ExchangeResolveControllerTest`.*
+- [x] After the end a resolve whose `kind` needs a scope the client lacks is refused before the
+  transfer counting, an unknown `kind` still answers `400 SCHEMA_INVALID`, and the service document
+  lists the deprecation only while the transition runs. *`ExchangeControllerTest`.*
+
+**Status:** built (#3105)

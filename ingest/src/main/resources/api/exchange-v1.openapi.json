@@ -253,141 +253,6 @@
         "security": [
           {
             "memberToken": [
-              "exchange.connect"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.blueprints.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.blueprints.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.stock.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.stock.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.hangar.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.hangar.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.demand.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.demand.details"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.orgunits.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.orgstock.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.orgstock.details"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.orgstock.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.refinery.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.refinery.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.refinery.store"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.drafts.blueprints"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.drafts.refinery"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.bank.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.bank.request"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.bank.queue"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.joborders.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.joborders.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.patch.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.patch.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.manufacturers.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.items.read"
-            ]
-          },
-          {
-            "memberToken": [
               "exchange.catalog.blueprints.read"
             ]
           },
@@ -398,32 +263,12 @@
           },
           {
             "memberToken": [
-              "exchange.catalog.contracts.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.factions.read"
+              "exchange.catalog.items.read"
             ]
           },
           {
             "memberToken": [
               "exchange.catalog.ships.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.loadouts.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.starmap.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.shops.read"
             ]
           }
         ],
@@ -449,7 +294,7 @@
             }
           }
         },
-        "description": "Any one exchange capability suffices.",
+        "description": "Needs the read scope of the catalogue domain the request's `kind` resolves: `BLUEPRINT` exchange.catalog.blueprints.read, `ITEM` exchange.catalog.items.read, `MATERIAL` exchange.catalog.commodities.read, `SHIP_TYPE` exchange.catalog.ships.read. Until the end of the scope transition the service document announces under `deprecations`, any other exchange capability is still admitted.",
         "parameters": [
           {
             "$ref": "#/components/parameters/DPoP"
@@ -477,177 +322,7 @@
         "security": [
           {
             "memberToken": [
-              "exchange.connect"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.blueprints.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.blueprints.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.stock.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.stock.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.hangar.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.hangar.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.demand.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.demand.details"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.orgunits.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.orgstock.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.orgstock.details"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.orgstock.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.refinery.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.refinery.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.refinery.store"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.drafts.blueprints"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.drafts.refinery"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.bank.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.bank.request"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.bank.queue"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.joborders.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.joborders.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.patch.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.patch.write"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.manufacturers.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.items.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.blueprints.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.commodities.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.contracts.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.factions.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.ships.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.loadouts.read"
-            ]
-          },
-          {
-            "memberToken": [
               "exchange.catalog.starmap.read"
-            ]
-          },
-          {
-            "memberToken": [
-              "exchange.catalog.shops.read"
             ]
           }
         ],
@@ -673,7 +348,7 @@
             }
           }
         },
-        "description": "Any one exchange capability suffices.",
+        "description": "Needs exchange.catalog.starmap.read. Until the end of the scope transition the service document announces under `deprecations`, any other exchange capability is still admitted.",
         "parameters": [
           {
             "$ref": "#/components/parameters/DPoP"

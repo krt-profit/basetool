@@ -35,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The gateway's route table and the committed OpenAPI document name the same authenticated routes
- * with the same capabilities (REQ-XCH-001, REQ-XCH-004).
+ * with the same capabilities (REQ-XCH-001, REQ-XCH-004, REQ-CATX-028).
  */
 class ExchangeRoutesContractTest {
 
@@ -68,7 +68,10 @@ class ExchangeRoutesContractTest {
         } else {
           assertThat(route.capability())
               .as(method + " " + path.getKey())
-              .isEqualTo(ExchangeRoutes.ANY);
+              .isEqualTo(ExchangeRoutes.PER_KIND);
+          assertThat(new TreeSet<>(scopes))
+              .as(method + " " + path.getKey())
+              .isEqualTo(new TreeSet<>(ExchangeRoutes.RESOLVE_KIND_SCOPES.values()));
         }
       }
     }
@@ -136,6 +139,42 @@ class ExchangeRoutesContractTest {
     assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/locations").orElseThrow())
         .extracting(ExchangeRoutes.Route::catalogDomain)
         .isNull();
+  }
+
+  @Test
+  void resolveAndLocationsNeedTheirDomainsScopeAndAloneTakePartInTheTransition() {
+    ExchangeRoutes.Route resolve =
+        ExchangeRoutes.find("POST", "/exchange/v1/catalog/resolve").orElseThrow();
+    ExchangeRoutes.Route locations =
+        ExchangeRoutes.find("GET", "/exchange/v1/catalog/locations").orElseThrow();
+
+    assertThat(resolve.capability()).isEqualTo(ExchangeRoutes.PER_KIND);
+    assertThat(locations.capability()).isEqualTo("exchange.catalog.starmap.read");
+    assertThat(ExchangeRoutes.ROUTES.stream().filter(ExchangeRoutes.Route::scopeTransition))
+        .containsExactlyInAnyOrder(resolve, locations);
+    assertThat(ExchangeRoutes.RESOLVE_KIND_SCOPES)
+        .containsExactlyInAnyOrderEntriesOf(
+            Map.of(
+                "BLUEPRINT", "exchange.catalog.blueprints.read",
+                "ITEM", "exchange.catalog.items.read",
+                "MATERIAL", "exchange.catalog.commodities.read",
+                "SHIP_TYPE", "exchange.catalog.ships.read"));
+  }
+
+  @Test
+  void theResolveRouteAdmitsAnyKindsScopeAndNothingElse() {
+    ExchangeRoutes.Route resolve =
+        ExchangeRoutes.find("POST", "/exchange/v1/catalog/resolve").orElseThrow();
+
+    ExchangeRoutes.RESOLVE_KIND_SCOPES
+        .values()
+        .forEach(scope -> assertThat(resolve.admits(Set.of(scope))).as(scope).isTrue());
+    assertThat(resolve.admits(Set.of("exchange.connect", "exchange.catalog.starmap.read")))
+        .isFalse();
+    assertThat(resolve.admits(Set.of())).isFalse();
+    assertThat(ExchangeRoutes.resolveScope("ITEM")).isEqualTo("exchange.catalog.items.read");
+    assertThat(ExchangeRoutes.resolveScope("SPACESHIP")).isNull();
+    assertThat(ExchangeRoutes.resolveScope(null)).isNull();
   }
 
   @Test

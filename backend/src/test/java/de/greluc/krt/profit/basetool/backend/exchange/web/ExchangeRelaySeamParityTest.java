@@ -26,7 +26,10 @@ import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemExcepti
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ActingMemberFilter;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.BankExchangeRoutes;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeGate;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeScopeTransitionProperties;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.JobOrderExchangeRoutes;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogKind;
 import de.greluc.krt.profit.basetool.backend.identity.api.PendingApprovalAccessFilter;
 import de.greluc.krt.profit.basetool.backend.kernel.CoreProblemCode;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
@@ -49,6 +52,7 @@ import java.util.stream.Collectors;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.core.type.filter.AnnotationTypeFilter;
@@ -74,7 +78,11 @@ class ExchangeRelaySeamParityTest {
   private static final Pattern ALLOWS =
       Pattern.compile("^@exchangeGate\\.allows\\('([a-z.]+)', authentication\\)$");
 
-  private static final String ALLOWS_ANY = "@exchangeGate.allowsAny(authentication)";
+  private static final Pattern ALLOWS_IN_TRANSITION =
+      Pattern.compile("^@exchangeGate\\.allowsInTransition\\('([a-z.]+)', authentication\\)$");
+
+  private static final String ALLOWS_RESOLVE =
+      "@exchangeGate.allowsResolve(#request.kind(), authentication)";
 
   @Test
   void theExchangeControllersServeExactlyTheRelayOperationsWithTheirCapabilities() {
@@ -94,6 +102,35 @@ class ExchangeRelaySeamParityTest {
     otherCapability.put("GET " + ExchangeSeam.RELAY_PREFIX + "/me/stock", "exchange.stock.write");
     assertThatThrownBy(() -> assertServedOperations(otherCapability))
         .isInstanceOf(AssertionError.class);
+  }
+
+  @Test
+  void exactlyTheSeamsTransitionOperationsAdmitTheCatalogueScopeTransition() {
+    Set<String> expected = new TreeSet<>();
+    ExchangeSeam.OPERATIONS.stream()
+        .filter(ExchangeSeam.RelayOperation::scopeTransition)
+        .forEach(operation -> expected.add(operation.relayed()));
+    assertThat(transitionOperations()).hasSize(2).isEqualTo(expected);
+  }
+
+  @Test
+  void everyResolveKindNeedsTheSeamsDomainScope() {
+    Map<String, String> scopes = new TreeMap<>();
+    for (ExchangeCatalogKind kind : ExchangeCatalogKind.values()) {
+      scopes.put(kind.name(), ExchangeGate.resolveCapability(kind).getScope());
+    }
+    assertThat(scopes).isEqualTo(new TreeMap<>(ExchangeSeam.RESOLVE_KIND_SCOPES));
+  }
+
+  @Test
+  void theScopeTransitionEndIsReadFromTheSeamsProperty() {
+    ConfigurationProperties prefix =
+        ExchangeScopeTransitionProperties.class.getAnnotation(ConfigurationProperties.class);
+    assertThat(
+            prefix.prefix()
+                + "."
+                + ExchangeScopeTransitionProperties.class.getRecordComponents()[0].getName())
+        .isEqualTo(ExchangeSeam.SCOPE_TRANSITION_END_PROPERTY);
   }
 
   @Test
@@ -185,7 +222,8 @@ class ExchangeRelaySeamParityTest {
    * prefix, from the exchange controllers only, each behind {@code @exchangeGate} with the given
    * capability.
    *
-   * @param expected {@code METHOD path} to capability, {@link ExchangeSeam#ANY_CAPABILITY} for any
+   * @param expected {@code METHOD path} to capability, {@link ExchangeSeam#PER_KIND_CAPABILITY} for
+   *     the route whose request's kind names it
    */
   private static void assertServedOperations(@NotNull Map<String, String> expected) {
     Map<String, String> served = new TreeMap<>();
@@ -227,19 +265,64 @@ class ExchangeRelaySeamParityTest {
    * Reads the capability an exchange handler's {@code @PreAuthorize} demands.
    *
    * @param handler the handler method
-   * @return the capability, or {@link ExchangeSeam#ANY_CAPABILITY} for {@code allowsAny}
+   * @return the capability, or {@link ExchangeSeam#PER_KIND_CAPABILITY} for {@code allowsResolve}
    */
   private static @NotNull String capability(@NotNull Method handler) {
+    String gate = gate(handler);
+    if (ALLOWS_RESOLVE.equals(gate)) {
+      return ExchangeSeam.PER_KIND_CAPABILITY;
+    }
+    Matcher transition = ALLOWS_IN_TRANSITION.matcher(gate);
+    if (transition.matches()) {
+      return transition.group(1);
+    }
+    Matcher matcher = ALLOWS.matcher(gate);
+    assertThat(matcher.matches()).as("%s is not behind @exchangeGate: %s", handler, gate).isTrue();
+    return matcher.group(1);
+  }
+
+  /**
+   * Reads an exchange handler's {@code @PreAuthorize} expression.
+   *
+   * @param handler the handler method
+   * @return the expression
+   */
+  private static @NotNull String gate(@NotNull Method handler) {
     PreAuthorize gate = AnnotatedElementUtils.findMergedAnnotation(handler, PreAuthorize.class);
     assertThat(gate).as("%s has no @PreAuthorize", handler).isNotNull();
-    if (ALLOWS_ANY.equals(gate.value())) {
-      return ExchangeSeam.ANY_CAPABILITY;
+    return gate.value();
+  }
+
+  /**
+   * Finds the exchange handlers whose gate admits the catalogue scope transition.
+   *
+   * @return {@code METHOD /api/v1/exchange/...} of each such handler
+   */
+  private static @NotNull Set<String> transitionOperations() {
+    Set<String> found = new TreeSet<>();
+    for (Class<?> controller : controllers(BACKEND_PACKAGE)) {
+      if (!controller.getPackageName().equals(EXCHANGE_CONTROLLERS)) {
+        continue;
+      }
+      RequestMapping type =
+          AnnotatedElementUtils.findMergedAnnotation(controller, RequestMapping.class);
+      String prefix = type == null || type.path().length == 0 ? "" : type.path()[0];
+      for (Method method : controller.getDeclaredMethods()) {
+        RequestMapping mapping =
+            AnnotatedElementUtils.findMergedAnnotation(method, RequestMapping.class);
+        if (mapping == null) {
+          continue;
+        }
+        PreAuthorize gate = AnnotatedElementUtils.findMergedAnnotation(method, PreAuthorize.class);
+        if (gate != null
+            && (ALLOWS_RESOLVE.equals(gate.value())
+                || ALLOWS_IN_TRANSITION.matcher(gate.value()).matches())) {
+          String path = mapping.path().length == 0 ? "" : mapping.path()[0];
+          found.add(mapping.method()[0].name() + " " + prefix + path);
+        }
+      }
     }
-    Matcher matcher = ALLOWS.matcher(gate.value());
-    assertThat(matcher.matches())
-        .as("%s is not behind @exchangeGate: %s", handler, gate.value())
-        .isTrue();
-    return matcher.group(1);
+    return found;
   }
 
   /**

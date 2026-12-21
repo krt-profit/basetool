@@ -63,7 +63,8 @@ import tools.jackson.databind.ObjectMapper;
  * while one is off, every path of its area answers its {@code 503} whether a route serves it or
  * not), the client be active in the registry, a browser origin be one approved for that client,
  * neither the installation key nor the client be revoked for this member, the route's capability be
- * both in the token and granted, and the client's version meet its minimum (REQ-XCH-001, -003,
+ * both in the token and granted (or, for a route of the catalogue scope transition before its end,
+ * any capability, REQ-CATX-028), and the client's version meet its minimum (REQ-XCH-001, -003,
  * -004, -008, -024, -027). An admitted request carries an {@link ExchangeRequestContext}, and every
  * request past the token gate is tagged in the log with its registry client and route ({@link
  * ExchangeLogContext}).
@@ -132,6 +133,9 @@ public class ExchangeGateFilter extends OncePerRequestFilter {
 
   /** Binds each approved browser-extension origin to its client (REQ-XCH-027, ADR-0303). */
   private final ExchangeCorsProperties corsProperties;
+
+  /** Lets a route of the catalogue scope transition through until its end (REQ-CATX-028). */
+  private final CatalogScopeTransition scopeTransition;
 
   /**
    * Admits or refuses one authenticated exchange request.
@@ -273,7 +277,7 @@ public class ExchangeGateFilter extends OncePerRequestFilter {
       return null;
     }
     granted.retainAll(client.capabilities());
-    if (!route.admits(granted)) {
+    if (!scopeTransition.passesGate(route, granted)) {
       refuse(
           label,
           response,

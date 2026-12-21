@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeProblemException;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogKind;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.SubjectAuthentication;
@@ -54,9 +55,11 @@ import org.springframework.web.context.request.ServletRequestAttributes;
  * on for a request of the job-order route family and the job-order writes switch for its writes
  * (REQ-OXCH-009, {@link JobOrderExchangeRoutes}), the client is active, the member has not
  * disconnected the installation or, after the connection was made, the client (REQ-XCH-008), and
- * the needed capability was both relayed and granted in the registry. Every refusal is counted; a
- * relayed request is refused with the code and status the gateway's own gate answers for the same
- * situation (REQ-XCH-025), so a client sees one code whichever side refuses it.
+ * the needed capability was both relayed and granted in the registry (for {@code catalog/resolve}
+ * and {@code catalog/locations}, until the catalogue scope transition ends, any usable capability,
+ * REQ-CATX-028). Every refusal is counted; a relayed request is refused with the code and status
+ * the gateway's own gate answers for the same situation (REQ-XCH-025), so a client sees one code
+ * whichever side refuses it.
  */
 @Slf4j
 @Component("exchangeGate")
@@ -105,6 +108,9 @@ public class ExchangeGate {
   private final ExchangeRevocationMirror revocationMirror;
   private final MeterRegistry meterRegistry;
 
+  /** Tells whether the catalogue scope transition still runs (REQ-CATX-028). */
+  private final ExchangeScopeTransition scopeTransition;
+
   /** How each switch refuses a request it stops, iterated in the switches' declaration order. */
   private final EnumMap<ExchangeSwitch, ExchangeSwitchRefusal> switchRefusals;
 
@@ -119,6 +125,7 @@ public class ExchangeGate {
    * @param meterRegistry holds the gate's refusal counter
    * @param bankMetrics counts a bank route refused while the bank switch is off
    * @param jobOrderMetrics counts a job-order route refused while a job-order switch is off
+   * @param scopeTransition tells whether the catalogue scope transition still runs
    */
   public ExchangeGate(
       ExchangeClientRepository clientRepository,
@@ -128,13 +135,15 @@ public class ExchangeGate {
       ExchangeRevocationMirror revocationMirror,
       MeterRegistry meterRegistry,
       ExchangeBankMetrics bankMetrics,
-      ExchangeJobOrderMetrics jobOrderMetrics) {
+      ExchangeJobOrderMetrics jobOrderMetrics,
+      ExchangeScopeTransition scopeTransition) {
     this.clientRepository = clientRepository;
     this.settingsRepository = settingsRepository;
     this.installationRepository = installationRepository;
     this.clientRevocationRepository = clientRevocationRepository;
     this.revocationMirror = revocationMirror;
     this.meterRegistry = meterRegistry;
+    this.scopeTransition = scopeTransition;
     this.switchRefusals = ExchangeSwitchRefusal.byArea(bankMetrics, jobOrderMetrics);
   }
 
@@ -179,21 +188,74 @@ public class ExchangeGate {
   }
 
   /**
-   * Allows a request that any exchange capability serves.
+   * Allows a request of the catalogue scope transition (REQ-CATX-028): it needs the catalogue
+   * domain's read scope, or, until the transition ends, any usable capability.
    *
+   * @param scope the catalogue domain's read scope
    * @param authentication the current authentication
-   * @return {@code true} when every condition holds for at least one capability, {@code false} when
-   *     the caller is not a relayed acting member
+   * @return {@code true} when every condition holds, {@code false} when the caller is not a relayed
+   *     acting member
    * @throws ExchangeProblemException with the gateway's code for a relayed request the registry,
    *     the revocations or the grants refuse
    */
   @Transactional(readOnly = true)
-  public boolean allowsAny(@Nullable Authentication authentication) {
+  public boolean allowsInTransition(
+      @NotNull String scope, @Nullable Authentication authentication) {
+    return allowsScopeOrTransition(scope, authentication);
+  }
+
+  /**
+   * Allows a {@code catalog/resolve} under the read scope of the catalogue domain its kind
+   * resolves, or, until the catalogue scope transition ends, any usable capability (REQ-CATX-028).
+   *
+   * @param kind the request's catalogue; without one only the transition can allow the request
+   * @param authentication the current authentication
+   * @return {@code true} when every condition holds, {@code false} when the caller is not a relayed
+   *     acting member
+   * @throws ExchangeProblemException with the gateway's code for a relayed request the registry,
+   *     the revocations or the grants refuse
+   */
+  @Transactional(readOnly = true)
+  public boolean allowsResolve(
+      @Nullable ExchangeCatalogKind kind, @Nullable Authentication authentication) {
+    return allowsScopeOrTransition(
+        kind == null ? null : resolveCapability(kind).getScope(), authentication);
+  }
+
+  /**
+   * Returns the capability a {@code catalog/resolve} of one kind needs: the read capability of the
+   * catalogue domain the kind resolves (REQ-CATX-028).
+   *
+   * @param kind the catalogue the references are looked up in
+   * @return the domain's read capability
+   */
+  public static @NotNull ExchangeCapability resolveCapability(@NotNull ExchangeCatalogKind kind) {
+    return switch (kind) {
+      case BLUEPRINT -> ExchangeCapability.CATALOG_BLUEPRINTS_READ;
+      case ITEM -> ExchangeCapability.CATALOG_ITEMS_READ;
+      case MATERIAL -> ExchangeCapability.CATALOG_COMMODITIES_READ;
+      case SHIP_TYPE -> ExchangeCapability.CATALOG_SHIPS_READ;
+    };
+  }
+
+  /**
+   * Allows a request that holds a scope or, until the catalogue scope transition ends, any usable
+   * capability.
+   *
+   * @param scope the scope the request needs, {@code null} when only the transition can allow it
+   * @param authentication the current authentication
+   * @return {@code true} when allowed, {@code false} when the caller is not a relayed acting member
+   * @throws ExchangeProblemException with the gateway's code for a relayed request the registry,
+   *     the revocations or the grants refuse
+   */
+  private boolean allowsScopeOrTransition(
+      @Nullable String scope, @Nullable Authentication authentication) {
     Optional<Set<String>> usable = usableScopes(authentication);
     if (usable.isEmpty()) {
       return false;
     }
-    if (usable.get().isEmpty()) {
+    boolean held = scope != null && usable.get().contains(scope);
+    if (!held && (!scopeTransition.open() || usable.get().isEmpty())) {
       throw refuse(REASON_SCOPE_MISSING, ExchangeProblemException.scopeMissing());
     }
     return true;

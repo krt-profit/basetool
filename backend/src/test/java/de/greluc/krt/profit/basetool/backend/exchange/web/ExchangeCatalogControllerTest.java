@@ -21,9 +21,11 @@ package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -38,6 +40,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientStatus;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeRevocationMirror;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeScopeTransition;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettings;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSettingsRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.ApprovalStatus;
@@ -60,6 +63,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -80,6 +84,7 @@ import org.springframework.web.context.WebApplicationContext;
 class ExchangeCatalogControllerTest {
 
   private static final String PATH = "/api/v1/exchange/catalog/locations";
+  private static final String RESOLVE_PATH = "/api/v1/exchange/catalog/resolve";
   private static final UUID MEMBER = UUID.fromString("44444444-4444-4444-4444-4444444440a1");
   private static final String GATEWAY = "55555555-5555-5555-5555-555555555555";
 
@@ -99,6 +104,7 @@ class ExchangeCatalogControllerTest {
   @Autowired private JdbcTemplate jdbc;
   @MockitoSpyBean private ExchangeCatalogService catalogService;
   @MockitoBean private ExchangeRevocationMirror revocationMirror;
+  @MockitoSpyBean private ExchangeScopeTransition scopeTransition;
 
   private MockMvc mockMvc;
   private ExchangeClient client;
@@ -354,6 +360,51 @@ class ExchangeCatalogControllerTest {
   }
 
   @Test
+  void aClientWithoutTheStarmapScopeReadsTheLocationsOnlyUntilTheTransitionEnds() throws Exception {
+    mockMvc.perform(relayed("exchange.connect")).andExpect(status().isOk());
+
+    doReturn(false).when(scopeTransition).open();
+    mockMvc
+        .perform(relayed("exchange.connect"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+  }
+
+  @Test
+  void theStarmapScopeReadsTheLocationsOnceTheTransitionEnded() throws Exception {
+    client.setCapabilities(
+        EnumSet.of(ExchangeCapability.CONNECT, ExchangeCapability.CATALOG_STARMAP_READ));
+    clientRepository.saveAndFlush(client);
+    doReturn(false).when(scopeTransition).open();
+
+    mockMvc
+        .perform(relayed("exchange.connect,exchange.catalog.starmap.read"))
+        .andExpect(status().isOk());
+  }
+
+  @Test
+  void aResolveNeedsItsKindsDomainScopeOnceTheTransitionEnded() throws Exception {
+    client.setCapabilities(
+        EnumSet.of(
+            ExchangeCapability.CONNECT,
+            ExchangeCapability.BLUEPRINTS_READ,
+            ExchangeCapability.CATALOG_ITEMS_READ));
+    clientRepository.saveAndFlush(client);
+    doReturn(false).when(scopeTransition).open();
+    String scopes = "exchange.blueprints.read,exchange.catalog.items.read";
+
+    mockMvc
+        .perform(
+            resolved("{\"kind\":\"ITEM\",\"refs\":[{\"name\":\"Xch Resolve Widget\"}]}", scopes))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            resolved("{\"kind\":\"MATERIAL\",\"refs\":[{\"name\":\"Xch Resolvium\"}]}", scopes))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("SCOPE_MISSING"));
+  }
+
+  @Test
   void aPendingMemberIsStoppedByTheApprovalGate() throws Exception {
     User member = userRepository.findById(MEMBER).orElseThrow();
     member.setApprovalStatus(ApprovalStatus.PENDING);
@@ -373,6 +424,25 @@ class ExchangeCatalogControllerTest {
    */
   private static @NotNull MockHttpServletRequestBuilder relayed(@NotNull String capabilities) {
     return get(PATH)
+        .with(gateway())
+        .header(ActingMemberHeader.ON_BEHALF_OF_HEADER, MEMBER.toString())
+        .header(ActingMemberHeader.EXCHANGE_CLIENT_HEADER, "versekit-test")
+        .header(ActingMemberHeader.EXCHANGE_CAPABILITIES_HEADER, capabilities)
+        .header(ActingMemberHeader.EXCHANGE_INSTALLATION_HEADER, "k".repeat(43));
+  }
+
+  /**
+   * Builds a gateway resolve request acting for the member, relayed for the test client.
+   *
+   * @param body the JSON body
+   * @param capabilities the relayed scopes, comma-separated
+   * @return the request
+   */
+  private static @NotNull MockHttpServletRequestBuilder resolved(
+      @NotNull String body, @NotNull String capabilities) {
+    return post(RESOLVE_PATH)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(body)
         .with(gateway())
         .header(ActingMemberHeader.ON_BEHALF_OF_HEADER, MEMBER.toString())
         .header(ActingMemberHeader.EXCHANGE_CLIENT_HEADER, "versekit-test")

@@ -1,0 +1,61 @@
+rule_files:
+  - ../alerts/business.yml
+
+evaluation_interval: 5m
+
+tests:
+  - name: fires - a client still uses the transition ten days before its end
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_exchange_scope_transition_uses_total{job="basetool-ingest", instance="ingest:11272", client_id="versekit", route="locations"}'
+        values: "0+1x30"
+      - series: 'basetool_ingest_exchange_scope_transition_end_timestamp_seconds{job="basetool-ingest", instance="ingest:11272"}'
+        values: "864000x30"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: ExchangeScopeTransitionEndingInUse
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              client_id: versekit
+            exp_annotations:
+              summary: "Exchange client versekit still calls resolve or locations without the catalogue scope"
+              description: "In the last day exchange client versekit called catalog/resolve or catalog/locations without the read scope of the catalogue domain they serve, and the catalogue scope transition ends in less than 14 days (app.exchange.scope-transition.end, REQ-CATX-028). From the end on these calls answer 403 SCOPE_MISSING. Grant the client the catalogue scopes under Administration - Verbundene Anwendungen and ask its author to request them, or move BASETOOL_EXCHANGE_SCOPE_TRANSITION_END for the backend and the gateway together."
+
+  - name: silent - the end is more than fourteen days away
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_exchange_scope_transition_uses_total{job="basetool-ingest", instance="ingest:11272", client_id="versekit", route="locations"}'
+        values: "0+1x30"
+      - series: 'basetool_ingest_exchange_scope_transition_end_timestamp_seconds{job="basetool-ingest", instance="ingest:11272"}'
+        values: "2592000x30"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: ExchangeScopeTransitionEndingInUse
+        exp_alerts: []
+
+  - name: silent - the transition has ended
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_exchange_scope_transition_uses_total{job="basetool-ingest", instance="ingest:11272", client_id="versekit", route="locations"}'
+        values: "0+1x30"
+      - series: 'basetool_ingest_exchange_scope_transition_end_timestamp_seconds{job="basetool-ingest", instance="ingest:11272"}'
+        values: "3600x30"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: ExchangeScopeTransitionEndingInUse
+        exp_alerts: []
+
+  - name: silent - no client used the transition in the last day
+    interval: 5m
+    input_series:
+      - series: 'basetool_ingest_exchange_scope_transition_uses_total{job="basetool-ingest", instance="ingest:11272", client_id="versekit", route="locations"}'
+        values: "7x30"
+      - series: 'basetool_ingest_exchange_scope_transition_uses_total{job="basetool-ingest", instance="ingest:11272", client_id="none", route="resolve"}'
+        values: "0x30"
+      - series: 'basetool_ingest_exchange_scope_transition_end_timestamp_seconds{job="basetool-ingest", instance="ingest:11272"}'
+        values: "864000x30"
+    alert_rule_test:
+      - eval_time: 2h
+        alertname: ExchangeScopeTransitionEndingInUse
+        exp_alerts: []

@@ -15,6 +15,11 @@ A breaking change becomes `/exchange/v2`, served beside `v1` for at least **12 m
 the old version then carry `Deprecation` and `Sunset` headers, and the service document lists the
 deprecation.
 
+One scope narrowing runs within `v1` on a transition instead: `catalog/resolve` and
+`catalog/locations` moved from any exchange scope to the catalogue domains' read scopes
+([catalogue](resources/catalog.md#scopes)). Until the end of the transition the old access keeps
+working; the service document's `deprecations` names that end as `sunset`.
+
 ## Reading tolerantly
 
 Write a client that keeps working as `v1` grows:

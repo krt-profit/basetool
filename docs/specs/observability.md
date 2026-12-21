@@ -2283,6 +2283,15 @@ reports.
   would break this counter's rule that the reason is the answer's code (load test of 2026-09-28,
   finding 6). `ExchangeRegistryUnreadableAtGateway` (warning,
   5 m) fires while the gateway fails closed on `registry_unavailable`.
+- `basetool_ingest_exchange_scope_transition_uses_total{client_id,route}` counter — every
+  `catalog/resolve` (`route="resolve"`) and `catalog/locations` (`route="locations"`) the gateway
+  admitted only because the catalogue scope transition still runs: the client held another
+  exchange capability but not the catalogue domain's read scope. Registered at zero per route with
+  `client_id="none"`. `basetool_ingest_exchange_scope_transition_end_timestamp_seconds` gauge holds
+  the configured end (`app.exchange.scope-transition.end`).
+  `ExchangeScopeTransitionEndingInUse` (warning, 1 h) fires per client that used the transition in
+  the last day while the end is less than 14 days away (REQ-CATX-028;
+  `exchange_scope_transition_alert_test.yml`; panels 52 and 53 of the Exchange dashboard).
 - `basetool_ingest_auth_failures_total{reason,path_scope}` carries `path_scope` (`exchange`,
   `other`) so the exchange's
   failures stay apart from scanner noise elsewhere, and four reasons:

@@ -1,10 +1,19 @@
 # Changelog
 
-Changes to the Exchange API contract, newest first. Every change within `v1` is additive
-([versioning](versioning.md)).
+Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
+the one narrowing on a transition named in [versioning](versioning.md).
 
 ## 2026-12-21
 
+- **Deprecated: `catalog/resolve` and `catalog/locations` under any exchange scope.**
+  `GET /exchange/v1/catalog/locations` now requires `exchange.catalog.starmap.read`, and
+  `POST /exchange/v1/catalog/resolve` the read scope of the catalogue domain its `kind` resolves:
+  `exchange.catalog.blueprints.read`, `.items.read`, `.commodities.read` or `.ships.read`
+  ([catalogue](resources/catalog.md#scopes)). Until the end of the transition, which the service
+  document names as the `sunset` of its `deprecations` entry, a token with any other exchange
+  scope keeps working. From that date it gets `403 SCOPE_MISSING`. Request the catalogue scopes
+  now. This is the one narrowing within `v1` that runs on a transition instead of a `v2`
+  ([versioning](versioning.md)).
 - **New: the catalogue domains `starmap` and `shops`.**
   `GET /exchange/v1/catalog/starmap` and its pages deliver one row per starmap object with its
   type, parent, star system, position and storage registration, for members with its English

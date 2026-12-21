@@ -63,8 +63,8 @@ The [bank contract](bank-exchange.md) specifies its accounts, bookings, requests
 | `GET /exchange/v1/schemas/<name>.schema.json` | anonymous | the committed JSON Schemas, served at their `$id` (REQ-XCH-011) |
 | `POST /exchange/v1/me/installation` | `exchange.connect` | label this installation (REQ-XCH-007) |
 | `POST /exchange/v1/me/account-check` | `exchange.connect` | RSI-handle check (REQ-XCH-031) |
-| `POST /exchange/v1/catalog/resolve` | any exchange scope | resolve item references (REQ-XCH-012) |
-| `GET /exchange/v1/catalog/locations` | any exchange scope | the Lager's non-hidden locations (REQ-XCH-018) |
+| `POST /exchange/v1/catalog/resolve` | the read scope of the catalogue domain its `kind` resolves (REQ-CATX-028) | resolve item references (REQ-XCH-012) |
+| `GET /exchange/v1/catalog/locations` | `exchange.catalog.starmap.read` (REQ-CATX-028) | the Lager's non-hidden locations (REQ-XCH-018) |
 | `GET /exchange/v1/catalog/<domain>` · `…/v/<version>/<n>` | `exchange.catalog.<domain>.read` | a catalogue domain's snapshot entry point and pages (REQ-CATX-001…027, [catalogue-exchange.md](catalogue-exchange.md)) |
 | `GET /exchange/v1/loaner-matrix` | `exchange.hangar.read` | the loaner pairs the Basetool grants and the possible loaners (REQ-XCH-059) |
 | `GET /exchange/v1/me/blueprints` · `POST …/changes` | `exchange.blueprints.read` / `.write` | REQ-XCH-015 |
@@ -365,15 +365,18 @@ store lines (REQ-XCH-053).
 - [x] Gate tests for a scope missing from the token, a scope not granted in the registry, and a
   wrong audience with the audience property blank. *The gateway requires `aud` ∋ `basetool-ingest`
   on exchange routes in code (`ExchangeDpopGateTest`); a route passes only when its capability is
-  both in the token and granted in the registry, and a route for "any exchange scope" needs at
-  least one such capability (`ExchangeGateTest`). `ExchangeRoutes` holds the route table,
+  both in the token and granted in the registry; `catalog/resolve` needs the scope of its `kind`,
+  and until the catalogue scope transition ends `catalog/resolve` and `catalog/locations` also
+  pass a client with any other such capability (REQ-CATX-028; `ExchangeGateTest`,
+  `CatalogScopeTransitionTest`). `ExchangeRoutes` holds the route table,
   `ExchangeRoutesContractTest` pins it to the committed OpenAPI document route for route and scope
   for scope, and a path or method it does not list is `404 NOT_FOUND`.*
 - [x] ArchUnit: every exchange controller method carries the exchange gate
   (`ArchitectureTest.everyExchangeControllerMethodCarriesTheExchangeGate`).
 
 **How the backend checks** (WP 3.1). `@exchangeGate.allows('<scope>', authentication)` — or
-`allowsAny(authentication)` for a route any exchange scope serves — passes only an acting member
+`allowsInTransition('<scope>', authentication)` and `allowsResolve(kind, authentication)` for
+the two routes of the catalogue scope transition (REQ-CATX-028) — passes only an acting member
 relayed for an external client whose authorities hold `ROLE_EXCHANGE_MEMBER`, while the global
 switch is on, the client is in the registry and `ACTIVE`, neither the installation nor — after the
 token was issued — the client is disconnected (REQ-XCH-008), and the scope was both relayed (the
@@ -951,7 +954,8 @@ personal blueprint (REQ-INV-070), never a Wiki UUID. It is the first field tried
 the products' keys; the other catalogues ignore it. Every blueprint entry the resolver answers
 carries it when the product is GUID-keyed ([ADR-0343](../adr/0343-a-personal-blueprint-is-keyed-by-its-produced-items-guid.md)).
 
-The backend answers on `POST /api/v1/exchange/catalog/resolve` for any exchange capability; the
+The backend answers on `POST /api/v1/exchange/catalog/resolve` under the read scope of the domain
+its `kind` resolves (REQ-CATX-028); the
 gateway reports unknown request fields as `UNKNOWN_FIELD` warnings (WP 3.2).
 
 **Acceptance**
@@ -1531,8 +1535,8 @@ units (REQ-XCH-047, ADR-0257); without it the answer is exactly as described her
 `GET /exchange/v1/catalog/locations` lists the non-hidden `location` rows with their UEX link and
 their starmap `guid`, each `name` cut to the 200 characters `location` allows (REQ-XCH-026).
 
-The backend serves the location list as `GET /api/v1/exchange/catalog/locations` (any exchange
-scope), one query, a city link winning over a space-station link.
+The backend serves the location list as `GET /api/v1/exchange/catalog/locations` (under
+`exchange.catalog.starmap.read`, REQ-CATX-028), one query, a city link winning over a space-station link.
 
 **A place linked to a P4K starmap object carries that object's `guid`** (REQ-P4K-037,
 [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) decision 7):
@@ -2371,6 +2375,13 @@ approved client it concerns and of every client whose application is open, befor
 production and naming the release that brings it; in a security emergency the notice comes with
 the change. The approval comment names the production issuer the client pins, and the application
 template's issuer checkbox carries it.
+
+**One narrowing of a route's scope runs on a configured transition instead of `v2`.**
+`catalog/resolve` and `catalog/locations` moved from any exchange scope to the catalogue domains'
+read scopes within `v1` (REQ-CATX-028, [ADR-0469](../adr/0469-catalogue-routes-narrow-to-their-domain-scopes-after-a-transition.md)):
+the old admission runs until `app.exchange.scope-transition.end` (90 days by default), every use of
+it is counted per client, and the service document lists it under `deprecations` with that end as
+`sunset`. The 12-month parallel run above stays the rule for every other breaking change.
 
 **The release baseline is mandatory in CI.** The *Fetch the previous release's exchange schemas*
 step of `ci.yml` copies the newest `vX.Y.Z` tag's v1 schemas to `ingest/build/exchange-baseline/`,
@@ -4485,7 +4496,7 @@ no member data and no paging. It holds two lists of the same shape.
   read per session is enough; the per-minute buckets of REQ-XCH-023 bound polling.
 - **Scope.** `exchange.hangar.read` only; a token without it is `403 SCOPE_MISSING`. The path sits
   beside `me/` and `catalog/`: not under `me/`, which holds the member's own data, and not under
-  `catalog/`, whose routes are open to any exchange scope. Every read counts on
+  `catalog/`, whose routes serve the catalogue domains. Every read counts on
   `basetool_exchange_hangar_reads_total{route="loaner_matrix"}`; reads are not audited.
 - **Compatibility.** Additive in `v1` (REQ-XCH-026): a new route and the schema `loaner-matrix`,
   with one dated entry in the Exchange changelog. ADR-0386 is unchanged.

@@ -4638,7 +4638,7 @@
     },
     "/api/v1/exchange/catalog/locations" : {
       "get" : {
-        "description" : "Gateway-only. The non-hidden locations with their UEX city or space station, for any exchange capability.",
+        "description" : "Gateway-only. The non-hidden locations with their UEX city or space station, under exchange.catalog.starmap.read or, until the catalogue scope transition ends, any exchange capability.",
         "operationId" : "locations",
         "responses" : {
           "200" : {
@@ -4760,7 +4760,7 @@
     },
     "/api/v1/exchange/catalog/resolve" : {
       "post" : {
-        "description" : "Gateway-only. Resolves each reference to one blueprint product, item, material or ship type, to several candidates, or to nothing; blueprint names go through the web import's matching.",
+        "description" : "Gateway-only. Resolves each reference to one blueprint product, item, material or ship type, to several candidates, or to nothing; blueprint names go through the web import's matching. Needs the read scope of the catalogue domain the kind resolves or, until the catalogue scope transition ends, any exchange capability.",
         "operationId" : "resolve",
         "requestBody" : {
           "content" : {

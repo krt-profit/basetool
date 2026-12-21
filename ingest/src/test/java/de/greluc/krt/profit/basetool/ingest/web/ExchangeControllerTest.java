@@ -40,14 +40,18 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.nimbusds.jose.jwk.ECKey;
+import de.greluc.krt.profit.basetool.ingest.gate.CatalogScopeTransition;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
+import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeCatalogTransfers;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
 import java.util.Set;
 import java.util.UUID;
@@ -70,7 +74,7 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * The first relayed exchange routes end to end through both gates, with the backend relay mocked
- * (REQ-XCH-001, REQ-XCH-011, REQ-XCH-026).
+ * (REQ-XCH-001, REQ-XCH-011, REQ-XCH-026, REQ-CATX-028).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class ExchangeControllerTest {
@@ -91,6 +95,7 @@ class ExchangeControllerTest {
   @MockitoBean private ExchangeRevocationReader revocationReader;
   @MockitoBean private ExchangeRelay relay;
   @MockitoBean private ExchangeCatalogTransfers catalogTransfers;
+  @Autowired private MeterRegistry meterRegistry;
 
   private MockMvc mockMvc;
   private ECKey key;
@@ -647,5 +652,114 @@ class ExchangeControllerTest {
             "VerseKit/2.1.0")
         .andExpect(status().isBadGateway())
         .andExpect(jsonPath("$.code").value("BACKEND_RELAY_FAILED"));
+  }
+
+  @Test
+  void locationsWithoutTheStarmapScopeAreAdmittedAndCountedWhileTheTransitionRuns()
+      throws Exception {
+    when(relay.forward(
+            eq(HttpMethod.GET), eq("/api/v1/exchange/catalog/locations"), any(), any(), any()))
+        .thenReturn(ok("{\"items\":[{\"name\":\"Area18\"}]}"));
+    double before = transitionUses(CatalogScopeTransition.ROUTE_LOCATIONS);
+
+    locations().andExpect(status().isOk());
+
+    assertThat(transitionUses(CatalogScopeTransition.ROUTE_LOCATIONS)).isEqualTo(before + 1);
+  }
+
+  @Test
+  void locationsWithTheStarmapScopeAreNotCountedAsATransitionUse() throws Exception {
+    grant("exchange.connect", "exchange.catalog.starmap.read");
+    when(relay.forward(
+            eq(HttpMethod.GET), eq("/api/v1/exchange/catalog/locations"), any(), any(), any()))
+        .thenReturn(ok("{\"items\":[{\"name\":\"Area18\"}]}"));
+    double before = transitionUses(CatalogScopeTransition.ROUTE_LOCATIONS);
+
+    locations().andExpect(status().isOk());
+
+    assertThat(transitionUses(CatalogScopeTransition.ROUTE_LOCATIONS)).isEqualTo(before);
+  }
+
+  @Test
+  void aResolveWithoutItsKindsScopeIsAdmittedAndCountedWhileTheTransitionRuns() throws Exception {
+    when(relay.forward(any(), anyString(), any(), any(), any()))
+        .thenReturn(ok("{\"results\":[{\"index\":0,\"status\":\"unmatched\"}]}"));
+    double before = transitionUses(CatalogScopeTransition.ROUTE_RESOLVE);
+
+    resolve("{\"kind\":\"MATERIAL\",\"refs\":[{\"name\":\"x\"}]}").andExpect(status().isOk());
+
+    assertThat(transitionUses(CatalogScopeTransition.ROUTE_RESOLVE)).isEqualTo(before + 1);
+  }
+
+  @Test
+  void theServiceDocumentAnnouncesTheTransitionWithItsEndWhileItRuns() throws Exception {
+    when(relay.forward(any(), anyString(), any(), any(), any()))
+        .thenReturn(ExchangeRelay.Result.failed());
+
+    ExchangeTestSupport.call(
+            mockMvc, key, TOKEN, HttpMethod.GET, "/exchange/v1", null, "VerseKit/2.1.0")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.deprecations.length()").value(1))
+        .andExpect(
+            jsonPath("$.deprecations[0].feature")
+                .value(ExchangeController.SCOPE_TRANSITION_FEATURE))
+        .andExpect(jsonPath("$.deprecations[0].sunset").value("2099-01-01T00:00:00Z"))
+        .andExpect(
+            jsonPath("$.deprecations[0].link")
+                .value("https://krt-profit.github.io/basetool/resources/catalog#scopes"));
+  }
+
+  /**
+   * Reads the member's locations.
+   *
+   * @return the result
+   * @throws Exception if the request fails
+   */
+  private ResultActions locations() throws Exception {
+    return ExchangeTestSupport.call(
+        mockMvc,
+        key,
+        TOKEN,
+        HttpMethod.GET,
+        "/exchange/v1/catalog/locations",
+        null,
+        "VerseKit/2.1.0");
+  }
+
+  /**
+   * Lets the token and the registry grant exactly the given scopes.
+   *
+   * @param scopes the scopes
+   * @throws Exception if the key's thumbprint cannot be computed
+   */
+  private void grant(String... scopes) throws Exception {
+    when(jwtDecoder.decode(TOKEN))
+        .thenReturn(
+            ExchangeTestSupport.token(
+                TOKEN,
+                "basetool-ingest",
+                ExchangeTestSupport.thumbprint(key),
+                member,
+                String.join(" ", scopes),
+                Instant.now().minusSeconds(30)));
+    when(registryReader.current())
+        .thenReturn(ExchangeTestSupport.registryWithLimits(Set.of(scopes), "2.0.0", 120));
+  }
+
+  /**
+   * Reads the scope transition's use counter of the test client on one route.
+   *
+   * @param route the {@code route} label
+   * @return the count so far
+   */
+  private double transitionUses(String route) {
+    return meterRegistry
+        .find(MetricNames.EXCHANGE_SCOPE_TRANSITION_USES)
+        .tag(MetricNames.TAG_CLIENT_ID, ExchangeTestSupport.CLIENT)
+        .tag(MetricNames.TAG_ROUTE, route)
+        .counters()
+        .stream()
+        .mapToDouble(Counter::count)
+        .sum();
   }
 }

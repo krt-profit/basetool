@@ -59,8 +59,29 @@ public final class ExchangeSeam {
    */
   public static final int AREA_SWITCH_RETRY_AFTER_SECONDS = 300;
 
-  /** Stands for a route any granted exchange capability admits. */
-  public static final String ANY_CAPABILITY = "*";
+  /**
+   * Stands for the capability of a route that needs the read scope of the catalogue domain its
+   * request's {@code kind} resolves, as {@link #RESOLVE_KIND_SCOPES} lists it (REQ-CATX-028).
+   */
+  public static final String PER_KIND_CAPABILITY = "kind";
+
+  /** The read scope each {@code catalog/resolve} kind needs on both sides (REQ-CATX-028). */
+  public static final @Unmodifiable Map<String, String> RESOLVE_KIND_SCOPES =
+      Map.of(
+          "BLUEPRINT", "exchange.catalog.blueprints.read",
+          "ITEM", "exchange.catalog.items.read",
+          "MATERIAL", "exchange.catalog.commodities.read",
+          "SHIP_TYPE", "exchange.catalog.ships.read");
+
+  /**
+   * The gateway routes below {@link #GATEWAY_PREFIX} that, until the end of the catalogue scope
+   * transition, also admit a client holding any other usable capability (REQ-CATX-028).
+   */
+  public static final @Unmodifiable Set<String> SCOPE_TRANSITION_PATHS =
+      Set.of("/catalog/resolve", "/catalog/locations");
+
+  /** The property both sides read the end of the catalogue scope transition from. */
+  public static final String SCOPE_TRANSITION_END_PROPERTY = "app.exchange.scope-transition.end";
 
   /** The base capability every client holds. */
   public static final String CONNECT = "exchange.connect";
@@ -100,7 +121,7 @@ public final class ExchangeSeam {
               "POST",
               "/catalog/resolve",
               "/catalog/resolve",
-              ANY_CAPABILITY,
+              PER_KIND_CAPABILITY,
               false,
               "resolve-request.schema.json",
               "resolve-response.schema.json"),
@@ -108,7 +129,7 @@ public final class ExchangeSeam {
               "GET",
               "/catalog/locations",
               "/catalog/locations",
-              ANY_CAPABILITY,
+              "exchange.catalog.starmap.read",
               false,
               null,
               "location-list.schema.json"),
@@ -885,7 +906,7 @@ public final class ExchangeSeam {
    * @param gatewayPath the gateway route below {@link #GATEWAY_PREFIX} that relays it, empty for
    *     the service document
    * @param relayPath the backend path below {@link #RELAY_PREFIX}
-   * @param capability the capability both sides demand, or {@link #ANY_CAPABILITY}
+   * @param capability the capability both sides demand, or {@link #PER_KIND_CAPABILITY}
    * @param paged whether the relay passes {@link #PAGE_PARAMETERS} on
    * @param requestSchema the published schema of the body, or {@code null} for none
    * @param responseSchema the published schema of the backend's answer, or of its {@code
@@ -909,7 +930,7 @@ public final class ExchangeSeam {
      * @param method the HTTP method on both sides
      * @param gatewayPath the gateway route below {@link #GATEWAY_PREFIX}
      * @param relayPath the backend path below {@link #RELAY_PREFIX}
-     * @param capability the capability both sides demand, or {@link #ANY_CAPABILITY}
+     * @param capability the capability both sides demand, or {@link #PER_KIND_CAPABILITY}
      * @param paged whether the relay passes {@link #PAGE_PARAMETERS} on
      * @param requestSchema the published schema of the body, or {@code null} for none
      * @param responseSchema the published schema of the answer, or {@code null} when it is staged
@@ -941,6 +962,16 @@ public final class ExchangeSeam {
      */
     public @NotNull String gateway() {
       return method + " " + GATEWAY_PREFIX + gatewayPath;
+    }
+
+    /**
+     * Tells whether the operation admits any other usable capability until the end of the catalogue
+     * scope transition.
+     *
+     * @return {@code true} when {@link #SCOPE_TRANSITION_PATHS} lists the gateway route
+     */
+    public boolean scopeTransition() {
+      return SCOPE_TRANSITION_PATHS.contains(gatewayPath);
     }
   }
 }

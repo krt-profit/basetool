@@ -401,6 +401,15 @@ groups:
           summary: "An exchange catalogue page of {{ $labels.domain }} nears the gateway's relay cap"
           description: "The largest current snapshot page of catalogue domain {{ $labels.domain }} is over 1.5 MiB, 75 % of the 2 MiB answer the ingest gateway relays (app.ingest.max-payload-bytes, REQ-CATX-005). A page past that cap is refused at the gateway and clients cannot finish the transfer. Lower the page cap of the snapshot build (ExchangeCatalogPacker.MAX_PAGE_BYTES) back under 1.5 MiB, or raise the gateway's cap with the backend's, before the next build."
 
+      - alert: ExchangeScopeTransitionEndingInUse
+        expr: (sum by (client_id) (increase(basetool_ingest_exchange_scope_transition_uses_total{client_id!="none"}[1d])) > 0) and on() ((max(basetool_ingest_exchange_scope_transition_end_timestamp_seconds) - time()) < 1209600) and on() ((max(basetool_ingest_exchange_scope_transition_end_timestamp_seconds) - time()) > 0)
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "Exchange client {{ $labels.client_id }} still calls resolve or locations without the catalogue scope"
+          description: "In the last day exchange client {{ $labels.client_id }} called catalog/resolve or catalog/locations without the read scope of the catalogue domain they serve, and the catalogue scope transition ends in less than 14 days (app.exchange.scope-transition.end, REQ-CATX-028). From the end on these calls answer 403 SCOPE_MISSING. Grant the client the catalogue scopes under Administration - Verbundene Anwendungen and ask its author to request them, or move BASETOOL_EXCHANGE_SCOPE_TRANSITION_END for the backend and the gateway together."
+
       - alert: ExchangeRegistryUnreadableAtGateway
         expr: sum(increase(basetool_ingest_exchange_refused_total{reason="registry_unavailable"}[5m])) > 0
         for: 5m
