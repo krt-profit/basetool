@@ -235,9 +235,10 @@ client):
   every `304` are free, so a full download, a retry or a resumed one costs one transfer.
 - **A read that does not end in `200`** gives its transfer back, so the version counts again on
   its next read.
-- **`resolve`** of kind `ITEM` counts against the `items` domain, one transfer per started block of
-  500 references; other kinds and the locations are not counted. Both stay on the general
-  per-minute buckets.
+- **`resolve`** counts against the domain its `kind` resolves (`ITEM` → `items`, `BLUEPRINT` →
+  `blueprints`, `MATERIAL` → `commodities`, `SHIP_TYPE` → `ships`; one table,
+  `ExchangeRoutes.RESOLVE_KIND_DOMAINS`), one transfer per started block of 500 references; the
+  locations are not counted. Both stay on the general per-minute buckets.
 - Over a per-minute limit the answer is `429 RATE_LIMITED`; over the daily cap `429
   QUOTA_EXCEEDED` with `Retry-After` until the next UTC midnight; a cap that cannot be counted is
   `503 SERVICE_UNAVAILABLE` with `Retry-After: 30`. `RateLimit` and `RateLimit-Policy` on a

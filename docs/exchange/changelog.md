@@ -5,6 +5,10 @@ the one narrowing on a transition named in [versioning](versioning.md).
 
 ## 2026-12-21
 
+- **Changed: `catalog/resolve` counts against the domain of every kind.** A resolve of
+  `BLUEPRINT`, `MATERIAL` or `SHIP_TYPE` now costs one transfer of `blueprints`,
+  `commodities` or `ships` per started block of 500 references, as `ITEM` already did for
+  `items` ([limits](resources/catalog-domains.md)).
 - **Deprecated: `catalog/resolve` and `catalog/locations` under any exchange scope.**
   `GET /exchange/v1/catalog/locations` now requires `exchange.catalog.starmap.read`, and
   `POST /exchange/v1/catalog/resolve` the read scope of the catalogue domain its `kind` resolves:

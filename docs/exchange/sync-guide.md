@@ -319,7 +319,7 @@ mass-change window of your client.
 | Writes (change sets and drafts; an org-stock change set counts each op) | 500 per UTC day, or `limits.writesPerDay` | client and member |
 | Catalogue domain requests, instead of the two request limits above ([catalogue limits](resources/catalog-domains.md#limits)) | 60 per minute, or `limits.catalogMemberRequestsPerMinute` | client and member |
 | Catalogue domain requests | 600 per minute, or `limits.catalogClientRequestsPerMinute` | client, over all its members |
-| Catalogue transfers (the first page read of a version; `resolve` of items counts per 500 references) | 10 per UTC day, or `limits.catalogTransfersPerDay` | client, member and domain |
+| Catalogue transfers (the first page read of a version; `resolve` counts per 500 references against the domain of its `kind`) | 10 per UTC day, or `limits.catalogTransfersPerDay` | client, member and domain |
 | Live DPoP proofs | 600 at a time, each live until just after 30 seconds past its `iat` (`429 DPOP_PROOF_LIMIT`, [details](authentication.md#live-proofs-per-member)) | member, over all clients |
 | Live DPoP proofs | 100 000 at a time (`503 SERVICE_UNAVAILABLE`) | gateway, over all members |
 

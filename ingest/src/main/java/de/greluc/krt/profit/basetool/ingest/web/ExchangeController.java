@@ -124,7 +124,7 @@ public class ExchangeController {
   /** Relays a read and turns the backend's answer or a refusal into the client's. */
   private final ExchangeRelayResponses responses;
 
-  /** Counts a resolve of items against the daily catalogue transfer cap. */
+  /** Counts a resolve against the daily transfer cap of its kind's catalogue domain. */
   private final ExchangeResolveTransfers resolveTransfers;
 
   /** Holds resolve and locations to their catalogue domain's read scope (REQ-CATX-028). */
@@ -277,8 +277,7 @@ public class ExchangeController {
 
   /**
    * Resolves item references under the read scope of the catalogue domain the {@code kind} resolves
-   * (REQ-CATX-028); a resolve of items counts against the daily catalogue transfer cap
-   * (REQ-CATX-014).
+   * (REQ-CATX-028) and counts against the daily transfer cap of that domain (REQ-CATX-014).
    *
    * @param body the references
    * @param request the admitted request

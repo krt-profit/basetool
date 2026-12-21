@@ -25,6 +25,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
@@ -40,6 +41,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.nimbusds.jose.jwk.ECKey;
+import de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes;
 import de.greluc.krt.profit.basetool.ingest.gate.CatalogScopeTransition;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
@@ -180,13 +182,20 @@ class ExchangeControllerTest {
   }
 
   @Test
-  void aResolveOfAnotherKindIsNotCounted() throws Exception {
+  void aResolveOfBlueprintsCountsAgainstTheBlueprintsDomain() throws Exception {
+    when(catalogTransfers.admitResolve(any(), any(), anyLong(), anyInt()))
+        .thenReturn(ExchangeCatalogTransfers.Admission.COUNTED);
     when(relay.forward(any(), anyString(), any(), any(), any()))
         .thenReturn(ok("{\"results\":[{\"index\":0,\"status\":\"unmatched\"}]}"));
 
     resolve("{\"kind\":\"BLUEPRINT\",\"refs\":[{\"name\":\"x\"}]}").andExpect(status().isOk());
 
-    verify(catalogTransfers, never()).admitResolve(any(), any(), anyLong(), anyInt());
+    verify(catalogTransfers)
+        .admitResolve(
+            any(),
+            argThat(scope -> ExchangeRoutes.CATALOG_DOMAIN_BLUEPRINTS.equals(scope.domain())),
+            eq(1L),
+            anyInt());
   }
 
   @Test
