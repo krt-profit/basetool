@@ -2,7 +2,7 @@ FROM quay.io/keycloak/keycloak:26.8@sha256:b12c63c23040beff917078db3d32acfefae21
 
 FROM eclipse-temurin:25-jre-ubi10-minimal@sha256:eb54ab9fe732eadbd68a10252d959cdc5be7bf568e3cb54f89fd8d9fedcf131c AS jre
 
-FROM registry.access.redhat.com/ubi10-micro:10.3@sha256:ac15ee06158c6e68d17dafba8725ffd865d06fa7f809e3ff62d87342d16709c5 AS micro
+FROM registry.access.redhat.com/ubi10-micro:10.3@sha256:1521ee33ad17174d49e378027232eaf0ca114288e4db3a1d9e6a1a73febfd805 AS micro
 
 FROM registry.access.redhat.com/ubi10:10.3@sha256:8af12a3b34033f8dc1fdfc60bbcec06f3443dcb20f38827cf788f1b16ea0d28f AS rootfs
 COPY --from=micro / /mnt/rootfs/
