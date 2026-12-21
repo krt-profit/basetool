@@ -152,8 +152,28 @@ the 0.5.1–0.5.4 milestones.
   the scope doc's LIVE readbacks (L886-L892, L945-L948) predate it. Needs a 0.5.4 export.
 - **Offline shop values vs 3.x shops** (21 files, 36 commodities, no Pyro): not checkable from docs;
   needs a 0.5.4 export of `definitions.shopInventories`.
-- **Units** of QT radii, `fuelRequirement`, `cargoDeckLoadingTimePerSCU`'s time and fuel-tank
-  `base`/`unknownUnit` capacities remain unstated by p4kx.
+- **Units** of `fuelRequirement`, `cargoDeckLoadingTimePerSCU`'s time and fuel-tank
+  `base`/`unknownUnit` capacities remain unstated by p4kx. The QT radii are settled below.
+
+## QT radius unit (p4kx#1234)
+
+p4kx commit [`9c22d75e`](https://github.com/p4kx-org/p4kx/commit/9c22d75e18d68083a76816d9b08cdb10c0b2cb83)
+on `codex/release-0.5.5` (not on `main`, not released; p4kx#1234 still open on 2026-12-21) documents
+the unit in `docs/catalog-starmap-definitions.md`, section "Quantum travel radius units":
+
+- `obstructionRadius`, `arrivalRadius` and `adoptionRadius` are **metres by consumer convention**,
+  compared directly with distances between `placements.starmapPlacements` positions of the same
+  system. DataForge declares no length unit; all three are `Single` fields, and the reduced export
+  keeps their original scale. The change is documentation only: exports of 0.5.4 carry the same
+  values.
+- Evidence on LIVE build 13468618 (1,642 of 2,134 `StarMapObject` Records have the travel data):
+  Lorville lies about 1,001 km from Hurston's centre, Hurston's obstruction and arrival radii read as
+  metres are about 1,009 km and 1,050 km, just beyond the surface location; each Stanton planet's
+  adoption radius is about 1.10 times the distance to its farthest placed moon (an observed scale,
+  not a travel rule).
+- Reading rule: take `definitions.starmapObjects.rows[].quantumTravelData.value`, use a radius cell's
+  `value.finite` only when the travel data and the radius are present and the number is finite, keep
+  an explicit zero, and leave a missing or non-finite radius unknown.
 - **Amenity names** (25 on LIVE) are only names; whether one stands for refuel, cargo or a pad is
   not settled by the docs.
 - **Schema file:** the generated reduced schema was not produced here (no binary run), so field
@@ -220,7 +240,7 @@ moved in the direction the decision already provided for.
 | Decision | p4kx fact it rests on | At 0.5.4 | Consequence |
 |---|---|---|---|
 | How long quantum travel and cargo loading take; Travel and loading time model | drive fields exported, acceleration without unit | fields present; acceleration documented as m/s² by convention (p4kx#1152); the import already stores the fields | holds; the drive-field import slice is done |
-| Travel and loading time model | QT obstruction radii and `validQuantumTravelDestination` (0.5.0) | present, unit unstated | holds; the unit is asked upstream in p4kx-org/p4kx#1234, which blocks the lock; the import must read the radii and flags |
+| Travel and loading time model | QT obstruction radii and `validQuantumTravelDestination` (0.5.0) | present; metres by consumer convention, with LIVE evidence (p4kx#1234, commit `9c22d75e`, release 0.5.5) | holds; the import must read the radii and flags by p4kx's reading rule (a missing or non-finite radius unknown, an explicit zero kept) |
 | Travel and loading time model | auto-load from the game's loading record via p4kx | `cargoLoadingGlobals` and `shopCommodityGlobals`, seconds and aUEC by convention | holds; the import must read both tables. `cargoDeckLoadingTimePerSCU` has no unit, but manual loading uses the Basetool's own per-box constant |
 | Travel and loading time model | static positions in metres | unchanged; imported | holds |
 | Ship, quantum drive and cargo capacity of a route | mining-only grids not separable (p4kx#1153) | separated: `freight` excludes `miningOnly`, complete from `scuComplete` (0.5.1) | the decision's own switch applies: P4K freight capacity decides when complete, the UEX mining exclusion stays the fallback (owner, 2026-12-21). The import reads the total `cargo.scu` today, so it must add `cargo.freight` |
