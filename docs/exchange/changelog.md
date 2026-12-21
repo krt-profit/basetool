@@ -21,6 +21,12 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-12-20
 
+- **New: the anonymous public catalogue route.** `GET`/`HEAD /catalog/v1/public/<domain>` and its
+  pages `…/v/<version>/<n>` deliver the public variant of each catalogue domain without a token,
+  cached publicly; the route is switched off until the Basetool announces it
+  ([catalogue domains](resources/catalog-domains.md#public-route)). The member entry point now
+  refers to `catalog-entry#/$defs/member`. Additive: new routes, the definitions `member` and
+  `public` of `catalog-entry`, and `variant` pinned in each page definition.
 - **New: markers of corrected catalogue values.** Every catalogue row carries `corrections`, one
   entry per delivered value a curator or scmdb corrected: where the row holds it, where the game
   files hold it, their raw value and whether it changed since; the member variant adds the reason,

@@ -195,6 +195,9 @@ catalog-correction.schema.json#/$defs/public/properties/pointer IDENTIFIER BASET
 catalog-correction.schema.json#/$defs/public/properties/raw FACT_VALUE PER_VALUE
 catalog-correction.schema.json#/$defs/public/properties/since FACT_VALUE BASETOOL
 catalog-correction.schema.json#/$defs/public/properties/state FACT_VALUE BASETOOL
+catalog-entry.schema.json#/$defs/member/allOf/1/properties/variant FACT_VALUE BASETOOL
+catalog-entry.schema.json#/$defs/public/allOf/1/properties/attribution/items/properties/source FACT_VALUE BASETOOL
+catalog-entry.schema.json#/$defs/public/allOf/1/properties/variant FACT_VALUE BASETOOL
 catalog-entry.schema.json#/properties/build/properties/changeNumber IDENTIFIER UNENCRYPTED
 catalog-entry.schema.json#/properties/build/properties/version IDENTIFIER UNENCRYPTED
 catalog-entry.schema.json#/properties/completeness/items/properties/completeness FACT_VALUE BASETOOL
@@ -264,6 +267,16 @@ catalog-manufacturers.schema.json#/$defs/member/allOf/1/properties/itemManufactu
 catalog-manufacturers.schema.json#/$defs/member/allOf/1/properties/name DISPLAY_NAME PER_VALUE
 catalog-manufacturers.schema.json#/$defs/member/allOf/1/properties/vehicleManufacturer FACT_VALUE PER_VALUE
 catalog-manufacturers.schema.json#/$defs/public/allOf/1/properties/code SHORT_NAME UNENCRYPTED
+catalog-page.schema.json#/$defs/itemsPage/allOf/1/properties/variant FACT_VALUE BASETOOL
+catalog-page.schema.json#/$defs/itemsPublicPage/allOf/1/properties/variant FACT_VALUE BASETOOL
+catalog-page.schema.json#/$defs/blueprintsPage/allOf/1/properties/variant FACT_VALUE BASETOOL
+catalog-page.schema.json#/$defs/blueprintsPublicPage/allOf/1/properties/variant FACT_VALUE BASETOOL
+catalog-page.schema.json#/$defs/commoditiesPage/allOf/1/properties/variant FACT_VALUE BASETOOL
+catalog-page.schema.json#/$defs/commoditiesPublicPage/allOf/1/properties/variant FACT_VALUE BASETOOL
+catalog-page.schema.json#/$defs/blueprintPoolsPage/allOf/1/properties/variant FACT_VALUE BASETOOL
+catalog-page.schema.json#/$defs/blueprintPoolsPublicPage/allOf/1/properties/variant FACT_VALUE BASETOOL
+catalog-page.schema.json#/$defs/manufacturersPage/allOf/1/properties/variant FACT_VALUE BASETOOL
+catalog-page.schema.json#/$defs/manufacturersPublicPage/allOf/1/properties/variant FACT_VALUE BASETOOL
 catalog-page.schema.json#/properties/domain IDENTIFIER BASETOOL
 catalog-page.schema.json#/properties/page FACT_VALUE BASETOOL
 catalog-page.schema.json#/properties/pageCount FACT_VALUE BASETOOL

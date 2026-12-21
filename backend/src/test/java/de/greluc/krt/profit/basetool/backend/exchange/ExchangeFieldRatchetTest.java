@@ -148,6 +148,9 @@ class ExchangeFieldRatchetTest {
   private static final Pattern MEMBER_ONLY_MARKER =
       Pattern.compile("corrections\\.\\[]\\.(reason|evidence|source|confirmedBuild)");
 
+  /** The catalogue entry point's schema, whose variants narrow one envelope. */
+  private static final String ENTRY = "catalog-entry.schema.json";
+
   /** The classes no public catalogue leaf carries. */
   private static final Set<FieldClass> MEMBER_ONLY =
       EnumSet.of(FieldClass.DISPLAY_NAME, FieldClass.CURATOR_TEXT);
@@ -352,6 +355,7 @@ class ExchangeFieldRatchetTest {
     List<String> variants =
         documents.entrySet().stream()
             .filter(entry -> entry.getKey().startsWith("catalog-"))
+            .filter(entry -> !ENTRY.equals(entry.getKey()))
             .filter(entry -> entry.getValue().at("/$defs/public").isObject())
             .map(Map.Entry::getKey)
             .toList();
@@ -372,6 +376,54 @@ class ExchangeFieldRatchetTest {
           .as(file + " member variant adds properties")
           .hasSizeGreaterThan(pub.size());
     }
+  }
+
+  @Test
+  void thePublicEntryPointDeclaresNothingTheMemberEntryPointDoesNotAndNarrowsItsValues()
+      throws IOException {
+    Map<String, JsonNode> documents = published();
+    Set<String> member = ExchangeFieldRatchet.propertyTree(documents, ENTRY + "#/$defs/member");
+    Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, ENTRY + "#/$defs/public");
+    assertThat(member).containsAll(pub);
+    JsonNode narrowing = documents.get(ENTRY).at("/$defs/public/allOf/1/properties");
+    assertThat(narrowing.at("/pages/items/pattern").asString()).startsWith("^/catalog/v1/public/");
+    assertThat(narrowing.at("/attribution/items/properties/source/const").asString())
+        .isEqualTo("P4K");
+    assertThat(narrowing.at("/attribution/maxItems").asInt()).isEqualTo(1);
+    assertThat(
+            documents
+                .get(ENTRY)
+                .at("/$defs/member/allOf/1/properties/pages/items/pattern")
+                .asString())
+        .startsWith("^/exchange/v1/catalog/");
+  }
+
+  @Test
+  void everyVariantOfTheEntryPointAndThePagesPinsItsVariant() throws IOException {
+    Map<String, JsonNode> documents = published();
+    Map<String, String> pinned = new TreeMap<>();
+    for (String file : List.of(ENTRY, "catalog-page.schema.json")) {
+      for (Map.Entry<String, JsonNode> definition :
+          documents.get(file).path("$defs").properties()) {
+        pinned.put(
+            file + "#/$defs/" + definition.getKey(),
+            definition.getValue().at("/allOf/1/properties/variant/const").asString(""));
+      }
+    }
+    assertThat(pinned)
+        .containsOnly(
+            Map.entry(ENTRY + "#/$defs/member", "MEMBER"),
+            Map.entry(ENTRY + "#/$defs/public", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/manufacturersPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/manufacturersPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/itemsPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/itemsPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/blueprintsPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/blueprintsPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/commoditiesPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/commoditiesPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/blueprintPoolsPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/blueprintPoolsPublicPage", "PUBLIC"));
   }
 
   @Test

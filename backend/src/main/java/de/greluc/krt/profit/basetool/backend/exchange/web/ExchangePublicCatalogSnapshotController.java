@@ -1,0 +1,185 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.exchange.web;
+
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogDomain;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogSnapshotReader;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.ExchangeCatalogVariant;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The public variant of the catalogue snapshots, one entry point and one page route per domain;
+ * reachable only from the ingest gateway in its own name, never acting for a member, and only while
+ * the global exchange switch is on (REQ-CATX-002, REQ-CATX-016).
+ */
+@RestController
+@RequestMapping(ExchangePublicCatalogSnapshotController.PATH)
+@RequiredArgsConstructor
+@Tag(name = "Exchange — catalogue", description = "Reference data for approved external clients")
+public class ExchangePublicCatalogSnapshotController {
+
+  /** The backend path the gateway relays the public catalogue route to. */
+  public static final String PATH = "/api/v1/exchange/public/catalog/domains";
+
+  /** The gate of every route: the gateway's own identity and the global switch. */
+  static final String GATE = "hasRole('INGEST_GATEWAY') and @exchangeGate.allowsPublicCatalog()";
+
+  private final ExchangeCatalogSnapshotReader reader;
+
+  /**
+   * Returns the entry point of the manufacturers' current public snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/manufacturers", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: the public manufacturers catalogue's entry point",
+      description =
+          "Gateway-only, in the gateway's own name. The current public snapshot version with its"
+              + " page URLs, freshness, P4K attribution and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> publicManufacturers() {
+    return entry(ExchangeCatalogDomain.MANUFACTURERS);
+  }
+
+  /**
+   * Returns one page of a public manufacturers snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(
+      value = "/manufacturers/v/{version}/{page}",
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: a page of the public manufacturers catalogue",
+      description =
+          "Gateway-only, in the gateway's own name. One immutable page of a current or recently"
+              + " superseded public snapshot version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> publicManufacturersPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.MANUFACTURERS, version, page);
+  }
+
+  /**
+   * Returns the entry point of the items' current public snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/items", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: the public items catalogue's entry point",
+      description =
+          "Gateway-only, in the gateway's own name. The current public snapshot version with its"
+              + " page URLs, freshness, P4K attribution and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> publicItems() {
+    return entry(ExchangeCatalogDomain.ITEMS);
+  }
+
+  /**
+   * Returns one page of a public items snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(value = "/items/v/{version}/{page}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: a page of the public items catalogue",
+      description =
+          "Gateway-only, in the gateway's own name. One immutable page of a current or recently"
+              + " superseded public snapshot version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> publicItemsPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.ITEMS, version, page);
+  }
+
+  /**
+   * Answers a domain's public entry point.
+   *
+   * @param domain the domain
+   * @return the entry point as JSON
+   */
+  @NotNull
+  private ResponseEntity<String> entry(@NotNull ExchangeCatalogDomain domain) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(reader.entry(domain, ExchangeCatalogVariant.PUBLIC));
+  }
+
+  /**
+   * Answers one page of a domain's public snapshot version.
+   *
+   * @param domain the domain
+   * @param version the snapshot version
+   * @param page the page number
+   * @return the page as JSON
+   */
+  @NotNull
+  private ResponseEntity<byte[]> page(
+      @NotNull ExchangeCatalogDomain domain, long version, int page) {
+    return ResponseEntity.ok()
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(reader.page(domain, ExchangeCatalogVariant.PUBLIC, version, page));
+  }
+}

@@ -121,13 +121,16 @@ class OpenApiDocumentAssertionsTest {
         .anySatisfy(problem -> assertThat(problem).contains("is not an exchange relay path"))
         .anySatisfy(problem -> assertThat(problem).contains("anonymous operations"))
         .anySatisfy(problem -> assertThat(problem).contains("not exchange only"))
-        .anySatisfy(problem -> assertThat(problem).contains("expected exactly 52"))
+        .anySatisfy(problem ->
+            assertThat(problem).contains("expected exactly " + ExchangeFence.RELAY_OPERATIONS))
         .anySatisfy(problem -> assertThat(problem).contains("lacks the component"));
 
     ObjectNode relay = (ObjectNode) CommittedOpenApi.relay().deepCopy();
     ((ObjectNode) relay.path("paths")).remove("/api/v1/exchange/me/org-demand");
     assertThat(OpenApiDocumentAssertions.relayProblems(relay))
-        .anySatisfy(problem -> assertThat(problem).contains("has 51 operations"));
+        .anySatisfy(problem ->
+            assertThat(problem)
+                .contains("has " + (ExchangeFence.RELAY_OPERATIONS - 1) + " operations"));
   }
 
   /**

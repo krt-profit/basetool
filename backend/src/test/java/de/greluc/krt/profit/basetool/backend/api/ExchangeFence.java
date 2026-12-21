@@ -47,8 +47,11 @@ public final class ExchangeFence {
   /** The backend path prefix the ingest gateway relays the exchange to. */
   public static final String PREFIX = "/api/v1/exchange/";
 
-  /** How many operations the relay document holds. */
-  public static final int RELAY_OPERATIONS = 52;
+  /**
+   * How many operations the relay document holds: the 52 member relay operations and the four of
+   * the public catalogue route.
+   */
+  public static final int RELAY_OPERATIONS = 56;
 
   /** The relay document's title. */
   public static final String RELAY_TITLE = "KRT Basetool Backend exchange relay API (internal)";

@@ -128,6 +128,32 @@ SIGNATURES: dict[str, tuple[list[str], list[str]]] = {
             ),
         ],
     ),
+    "EdgeRateLimitSpike": (
+        [
+            (
+                '203.0.113.7 - - [20/Dec/2026:20:00:00 +0000] "POST /missions HTTP/2.0" 429 18 "-" '
+                '"Mozilla/5.0" profit-base.online X25519MLKEM768'
+            ),
+            (
+                '203.0.113.8 - - [20/Dec/2026:20:00:01 +0000] "GET /exchange/v1/catalog/manufacturers '
+                'HTTP/2.0" 429 120 "-" "curl/8.18.0" ingest.profit-base.online X25519'
+            ),
+        ],
+        [
+            (
+                '203.0.113.9 - - [20/Dec/2026:20:00:02 +0000] "GET /catalog/v1/public/manufacturers '
+                'HTTP/2.0" 429 139 "-" "curl/8.18.0" ingest.profit-base.online X25519'
+            ),
+            (
+                '203.0.113.9 - - [20/Dec/2026:20:00:03 +0000] "HEAD /catalog/v1/public/manufacturers/v/3/1 '
+                'HTTP/1.1" 429 0 "-" "curl/8.18.0" ingest.profit-base.online X25519'
+            ),
+            (
+                '203.0.113.7 - - [20/Dec/2026:20:00:04 +0000] "GET /missions HTTP/2.0" 200 5120 "-" '
+                '"Mozilla/5.0" profit-base.online X25519MLKEM768'
+            ),
+        ],
+    ),
     "EdgePostQuantumKeyExchangeAbsent": (
         [
             (
