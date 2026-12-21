@@ -251,6 +251,15 @@ groups:
           summary: "No game item carries an item fact"
           description: "For two days game items carry P4K stat base values but none has a row in game_item_fact, so the exchange catalogue's items carry no shield, quantum drive, armour or resource flow values (REQ-P4K-111, REQ-OBS-023). The P4K import writes the facts from the reduced catalogue's configurations.shieldGenerators, configurations.quantumDrives, configurations.resourceComponents, configurations.vehicleArmor and definitions.damageResistanceMacros. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that those rows still carry their fields and that P4kReducedItemFacts reads them."
 
+      - alert: P4kItemPortsMissing
+        expr: max(basetool_catalogue_items_with_ports) == 0 and on() max(basetool_catalogue_items_with_facts) > 0
+        for: 48h
+        labels:
+          severity: warning
+        annotations:
+          summary: "No game item carries a port"
+          description: "For two days game items carry P4K item facts but none has a row in game_item_port, so the exchange catalogue's items carry no ports (REQ-P4K-112, REQ-OBS-023). The P4K import writes the ports from the reduced catalogue's configurations.itemPorts only while that dataset is complete. Re-apply the current Build, which REQ-P4K-004 allows; if the rows stay missing, check that the export lists configurations.itemPorts with selection all, that the run reports no UNKNOWN_VALUE rows with the field itemPorts, and that P4kReducedItemPorts reads them."
+
       - alert: P4kWeaponFlightDistanceMissing
         expr: max(basetool_catalogue_weapon_projectile_modes{flight_distance="stated"}) == 0 and on() max(basetool_catalogue_weapon_projectile_modes{flight_distance="unstated"}) > 0
         for: 48h

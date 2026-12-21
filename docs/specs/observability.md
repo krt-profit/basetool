@@ -1991,6 +1991,13 @@ reports.
   empties them while the import keeps succeeding.
   Backs `P4kItemFactsMissing` (== 0 while `basetool_catalogue_items_with_stats{source="P4K"}` > 0,
   for 48h, warning).
+- `basetool_catalogue_items_with_ports` gauge (untagged, `CatalogueStatBusinessGauges`), the number
+  of game items with a row in `game_item_port`, the ports their definitions declare
+  (REQ-P4K-112). Registered at zero when the backend starts and sampled on the business-metrics
+  interval. Only the P4K import writes the rows, and only while `configurations.itemPorts` is
+  complete, so a partial or renamed dataset leaves them empty while the import keeps succeeding.
+  Backs `P4kItemPortsMissing` (== 0 while `basetool_catalogue_items_with_facts` > 0, for 48h,
+  warning).
 - `basetool_redis_fanout_subscribed{fanout}` gauge (the backend's `NotificationRedisConfig`, the
   frontend's `LiveSyncRedisConfig`), 1 while the cross-instance pub/sub container is listening on
   `redis-shared` and 0 while it is not; `fanout` is the two-valued literal `livesync` (frontend,
@@ -4980,6 +4987,9 @@ These meters show where that precedence meets values it cannot place:
 - **Item facts.** `basetool_catalogue_items_with_facts` (untagged) counts the items with a stored
   shield, quantum drive, armour or resource flow fact (REQ-P4K-111); `P4kItemFactsMissing` fires
   when none has any for 48h while P4K stat base values exist.
+- **Item ports.** `basetool_catalogue_items_with_ports` (untagged) counts the items with a stored
+  port (REQ-P4K-112); `P4kItemPortsMissing` fires when none has any for 48h while items with a
+  stored fact exist.
 
 **Acceptance**
 
@@ -4995,13 +5005,16 @@ These meters show where that precedence meets values it cannot place:
   entry has a flight distance and fires when none has for two days (promtool rule test).
 - [x] `P4kItemFactsMissing` stays silent while items carry facts or no P4K value exists, and fires
   when P4K values exist but no item has a fact for two days (promtool rule test).
+- [x] `P4kItemPortsMissing` stays silent while items carry ports or no item has a fact, and fires
+  when items carry facts but no item has a port for two days (promtool rule test).
 
 **Enforced by:** `P4kItemPrecedenceTest`, `ScWikiItemFieldWriterTest` (unknown class and grade);
 `CatalogueStatBusinessGaugesTest`, `BusinessMetricsCollectorTest`,
 `monitoring/prometheus/tests/scwiki_item_stats_missing_test.yml` (stat sources);
 `monitoring/prometheus/tests/p4k_weapon_fire_modes_missing_test.yml` (fire modes),
 `monitoring/prometheus/tests/p4k_weapon_flight_distance_missing_test.yml` (flight distance),
-`monitoring/prometheus/tests/p4k_item_facts_missing_test.yml` (item facts) · **Related:** REQ-OBS-011, REQ-OBS-022 · **Issues:** #2889, #2927, #3040
+`monitoring/prometheus/tests/p4k_item_facts_missing_test.yml` (item facts),
+`monitoring/prometheus/tests/p4k_item_ports_missing_test.yml` (item ports) · **Related:** REQ-OBS-011, REQ-OBS-022 · **Issues:** #2889, #2927, #3040
 
 ### REQ-OBS-024 — The bank on the exchange is measured and alerted
 

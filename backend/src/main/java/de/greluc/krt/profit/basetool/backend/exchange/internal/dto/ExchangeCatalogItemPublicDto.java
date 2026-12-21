@@ -46,6 +46,10 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param stats the P4K stat base values attested as unencrypted
  * @param defaultLoadout the default loadout ports attested as unencrypted, ordered by path
  * @param defaultMounts the default mounts attested as unencrypted
+ * @param ports the declared ports attested as unencrypted, ordered by container and ordinal
+ * @param tags the item's own tags when attested as unencrypted, else empty
+ * @param requiredTags the tags the item requires of its port when attested as unencrypted, else
+ *     empty
  */
 public record ExchangeCatalogItemPublicDto(
     @NotNull UUID bt,
@@ -62,7 +66,10 @@ public record ExchangeCatalogItemPublicDto(
     @Nullable Double mass,
     @NotNull @Unmodifiable List<ExchangeCatalogItemStatDto> stats,
     @NotNull @Unmodifiable List<ExchangeCatalogLoadoutPortPublicDto> defaultLoadout,
-    @NotNull @Unmodifiable List<ExchangeCatalogItemMountDto> defaultMounts)
+    @NotNull @Unmodifiable List<ExchangeCatalogItemMountDto> defaultMounts,
+    @NotNull @Unmodifiable List<ExchangeCatalogItemPortDefinitionPublicDto> ports,
+    @NotNull @Unmodifiable List<String> tags,
+    @NotNull @Unmodifiable List<String> requiredTags)
     implements ExchangeCatalogRow {
 
   /** Copies the lists. */
@@ -70,5 +77,8 @@ public record ExchangeCatalogItemPublicDto(
     stats = List.copyOf(stats);
     defaultLoadout = List.copyOf(defaultLoadout);
     defaultMounts = List.copyOf(defaultMounts);
+    ports = List.copyOf(ports);
+    tags = List.copyOf(tags);
+    requiredTags = List.copyOf(requiredTags);
   }
 }

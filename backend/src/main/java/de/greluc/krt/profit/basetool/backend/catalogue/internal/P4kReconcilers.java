@@ -44,6 +44,7 @@ class P4kReconcilers {
   private final P4kFuelCapacityReconciler fuelCapacityReconciler;
   private final P4kMiningLaserReconciler miningLaserReconciler;
   private final P4kItemTagReconciler itemTagReconciler;
+  private final P4kItemPortReconciler itemPortReconciler;
   private final P4kShipReconciler shipReconciler;
   private final P4kResourceGroupReconciler resourceGroupReconciler;
   private final P4kCommodityReconciler commodityReconciler;
@@ -90,6 +91,7 @@ class P4kReconcilers {
     fuelCapacityReconciler.reconcile(catalogue, context);
     miningLaserReconciler.reconcile(catalogue, context);
     itemTagReconciler.reconcile(catalogue, context);
+    itemPortReconciler.reconcile(catalogue, context);
     final List<P4kShipBaseRepairs.Repair> shipRepairs =
         shipReconciler.reconcile(P4kShipFuels.attach(catalogue, loadouts), loadouts, context);
     manufacturerReconciler.finish(catalogue, context);

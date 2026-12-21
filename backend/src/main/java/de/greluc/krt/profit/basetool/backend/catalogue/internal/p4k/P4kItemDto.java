@@ -56,6 +56,8 @@ import org.jetbrains.annotations.Nullable;
  *     when the catalogue lists no mining laser of the item
  * @param facts the item facts of its shield generator, quantum drive or suit armour (REQ-P4K-111),
  *     or {@code null} when the catalogue states none
+ * @param ports the ports the item's definition declares (REQ-P4K-112), or {@code null} when the
+ *     catalogue lists no port container of the item
  */
 public record P4kItemDto(
     @Nullable String guid,
@@ -77,5 +79,6 @@ public record P4kItemDto(
     @Nullable P4kSourced<Double> fuelCapacityScu,
     @Nullable P4kItemTags tags,
     @Nullable P4kMiningLaser miningLaser,
-    @Nullable P4kItemFacts facts)
+    @Nullable P4kItemFacts facts,
+    @Nullable P4kItemPorts ports)
     implements P4kRecord {}

@@ -57,6 +57,7 @@ final class P4kReducedParts {
   private final P4kReducedItemStats stats = new P4kReducedItemStats();
   private final P4kReducedFuelTanks fuelTanks = new P4kReducedFuelTanks();
   private final P4kReducedMiningLasers miningLasers = new P4kReducedMiningLasers();
+  private final P4kReducedItemPorts itemPorts = new P4kReducedItemPorts();
   private final P4kReducedCargoGrids cargoGrids = new P4kReducedCargoGrids();
   private final P4kReducedShips ships = new P4kReducedShips();
   private final P4kReducedResources resources = new P4kReducedResources();
@@ -132,6 +133,8 @@ final class P4kReducedParts {
       fuelTanks.accept(row);
     } else if (P4kReducedMiningLasers.LASERS.equals(path)) {
       miningLasers.accept(row);
+    } else if (P4kReducedItemPorts.PORTS.equals(path)) {
+      itemPorts.accept(row);
     } else if (P4kReducedCargoGrids.PATHS.contains(path)) {
       cargoGrids.accept(path, row);
     } else if (P4kReducedShips.PATHS.contains(path)) {
@@ -181,7 +184,7 @@ final class P4kReducedParts {
         head.withCompleteness(
             P4kKind.SHIP_PLEDGE, shipStorePledges.isComplete(head.exportComplete())),
         listings.manufacturers(texts),
-        items.build(texts, stats, fuelTanks, miningLasers),
+        items.build(texts, stats, fuelTanks, miningLasers, itemPorts),
         ships.build(texts, guid -> cargoGrids.containerSizes(guid, containerShapes, cargoComplete)),
         resources.commodities(texts),
         blueprints.blueprints(texts),
@@ -227,6 +230,7 @@ final class P4kReducedParts {
     held.add(P4kReducedItemStats.Paths.VEHICLE_ARMOR);
     held.add(P4kReducedFuelTanks.CONTAINERS);
     held.add(P4kReducedMiningLasers.LASERS);
+    held.add(P4kReducedItemPorts.PORTS);
     held.addAll(P4kReducedCargoGrids.PATHS);
     held.addAll(P4kReducedShips.PATHS);
     held.addAll(P4kReducedPledges.PATHS);

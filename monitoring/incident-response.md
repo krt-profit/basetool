@@ -312,6 +312,10 @@ The SC-Wiki page walk came back INCOMPLETE on three consecutive daily runs. Sinc
 
 `max(basetool_catalogue_items_with_facts) == 0` for 48h while P4K stat base values exist: no item has a row in `game_item_fact`, so the exchange catalogue's items carry no shield, quantum drive, armour or resource flow values. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export's `configurations.shieldGenerators`, `configurations.quantumDrives`, `configurations.resourceComponents`, `configurations.vehicleArmor` and `definitions.damageResistanceMacros` rows still carry their fields and that `P4kReducedItemFacts` reads them (REQ-P4K-111, REQ-OBS-023).
 
+### P4kItemPortsMissing
+
+`max(basetool_catalogue_items_with_ports) == 0` for 48h while items with a stored fact exist: no item has a row in `game_item_port`, so the exchange catalogue's items carry no ports. The import writes them only while `configurations.itemPorts` is complete. Re-apply the current Build (REQ-P4K-004 allows it); if the rows stay missing, check that the export lists `configurations.itemPorts` with selection `all`, that the run reports no `UNKNOWN_VALUE` rows with the field `itemPorts`, and that `P4kReducedItemPorts` reads them (REQ-P4K-112, REQ-OBS-023).
+
 ### P4kWeaponFlightDistanceMissing
 
 `basetool_catalogue_weapon_projectile_modes{flight_distance="stated"}` is 0 for 48h while entries with a projectile's damage exist (`flight_distance="unstated"` above 0): no projectile carries its flight distance, so the recipe view shows no range for a projectile weapon. Re-apply the current Build (REQ-P4K-004 allows it); if it stays missing, check that the export's `projections.weaponCombatBases` rows of model `nominalBullet` state `nominalFlightDistance` and that `P4kReducedWeaponModes` reads it (REQ-P4K-030, REQ-OBS-023, ADR-0449).

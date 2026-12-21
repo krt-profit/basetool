@@ -73,6 +73,7 @@ import de.greluc.krt.profit.basetool.backend.bank.internal.OrgUnitBankVisibleAcc
 import de.greluc.krt.profit.basetool.backend.bank.web.OrgUnitBankController;
 import de.greluc.krt.profit.basetool.backend.blueprint.internal.PersonalBlueprintOverviewService;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintIngredientKind;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueItemReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CommodityMiningData;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemKind;
@@ -1364,6 +1365,29 @@ class ArchitectureTest {
     DescribedPredicate<JavaClass> selection = EXCHANGE_DOMAIN;
     assertClassFloor("outboundIntegrationsNeverReadAGameTextOrGameMedia", selection, 160);
     outboundIntegrationsNeverReadAGameTextOrGameMediaRule(selection).check(CLASSES);
+  }
+
+  /**
+   * The catalogue's implementations of the readers the catalogue exchange takes its rows from: a
+   * game text they read would reach a third party with the row (REQ-XCH-050, REQ-CATX-013).
+   */
+  static final DescribedPredicate<JavaClass> CATALOGUE_EXCHANGE_READERS =
+      DescribedPredicate.describe(
+          "implementations of a catalogue reader the exchange takes its rows from",
+          javaClass ->
+              !javaClass.isInterface()
+                  && javaClass.getAllRawInterfaces().stream()
+                      .anyMatch(type ->
+                          type.getPackageName().equals(CatalogueItemReader.class.getPackageName())
+                              && type.getSimpleName().startsWith("Catalogue")
+                              && type.getSimpleName().endsWith("Reader")));
+
+  @Test
+  void catalogueExchangeReadersNeverReadAGameTextOrGameMedia() {
+    assertClassFloor(
+        "catalogueExchangeReadersNeverReadAGameTextOrGameMedia", CATALOGUE_EXCHANGE_READERS, 4);
+    outboundIntegrationsNeverReadAGameTextOrGameMediaRule(CATALOGUE_EXCHANGE_READERS)
+        .check(CLASSES);
   }
 
   static ArchRule outboundIntegrationsNeverReadAGameTextOrGameMediaRule(

@@ -32,5 +32,11 @@
       "editable": 1,
       "fixed": 0
     }
-  ]
+  ],
+  "ports": [],
+  "tags": [
+    "ACOM",
+    "PowerPlant"
+  ],
+  "requiredTags": []
 }

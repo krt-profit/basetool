@@ -121,6 +121,13 @@ public record P4kCatalogue(
   public static final String ITEM_LOADOUTS = "itemLoadouts";
 
   /**
+   * The completeness key of the items' port definitions ({@link P4kItemDto#ports()}): complete when
+   * the catalogue lists the port containers of every item, so an item without one declares no port
+   * (REQ-P4K-112).
+   */
+  public static final String ITEM_PORTS = "itemPorts";
+
+  /**
    * The completeness key of the ships' container sizes ({@link P4kShipDto#cargoContainerScu()}):
    * complete when the catalogue lists every cargo grid, every facility mount and every item
    * definition, so a ship's sizes are every size its grids take (REQ-P4K-104).
