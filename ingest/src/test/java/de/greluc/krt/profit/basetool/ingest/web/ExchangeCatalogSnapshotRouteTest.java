@@ -183,7 +183,8 @@ class ExchangeCatalogSnapshotRouteTest {
 
   @Test
   void theEntryIsRelayedCheckedAndTaggedWithItsVersion() throws Exception {
-    relayEntry(ExchangeTestSupport.example("catalog-entry/valid/manufacturers-member.json"));
+    relayEntry(
+        ExchangeTestSupport.example("catalog-entry--member/valid/manufacturers-member.json"));
 
     call(TOKEN, ENTRY, null)
         .andExpect(status().isOk())
@@ -196,7 +197,8 @@ class ExchangeCatalogSnapshotRouteTest {
 
   @Test
   void aMatchingIfNoneMatchIsAnsweredWithNotModifiedAndNoBody() throws Exception {
-    relayEntry(ExchangeTestSupport.example("catalog-entry/valid/manufacturers-member.json"));
+    relayEntry(
+        ExchangeTestSupport.example("catalog-entry--member/valid/manufacturers-member.json"));
 
     for (String ifNoneMatch : List.of(ETAG, "*", "W/\"7\"", "\"3\", \"7\"")) {
       call(TOKEN, ENTRY, ifNoneMatch)
@@ -209,7 +211,8 @@ class ExchangeCatalogSnapshotRouteTest {
 
   @Test
   void anIfNoneMatchOfAnotherVersionGetsTheEntry() throws Exception {
-    relayEntry(ExchangeTestSupport.example("catalog-entry/valid/manufacturers-member.json"));
+    relayEntry(
+        ExchangeTestSupport.example("catalog-entry--member/valid/manufacturers-member.json"));
 
     call(TOKEN, ENTRY, "\"6\"")
         .andExpect(status().isOk())
@@ -220,7 +223,7 @@ class ExchangeCatalogSnapshotRouteTest {
   @Test
   void anEntryOutsideTheContractIsARelayFailureEvenForAMatchingIfNoneMatch() throws Exception {
     relayEntry(
-        ExchangeTestSupport.example("catalog-entry/valid/manufacturers-member.json")
+        ExchangeTestSupport.example("catalog-entry--member/valid/manufacturers-member.json")
             .replace("\"variant\": \"MEMBER\"", "\"variant\": \"EVERYONE\""));
 
     call(TOKEN, ENTRY, ETAG)
@@ -331,7 +334,8 @@ class ExchangeCatalogSnapshotRouteTest {
   @Test
   void theItemsEntryIsRelayedToTheItemsDomainAndTaggedWithItsVersion() throws Exception {
     when(relay.forward(eq(HttpMethod.GET), eq(BACKEND_ITEMS_ENTRY), isNull(), any(), any()))
-        .thenReturn(ok(ExchangeTestSupport.example("catalog-entry/valid/items-member.json")));
+        .thenReturn(
+            ok(ExchangeTestSupport.example("catalog-entry--member/valid/items-member.json")));
 
     call(ITEMS_TOKEN, ITEMS_ENTRY, null)
         .andExpect(status().isOk())
@@ -595,7 +599,9 @@ class ExchangeCatalogSnapshotRouteTest {
       String backend = "/api/v1/exchange/catalog/domains/" + domain;
       when(relay.forward(eq(HttpMethod.GET), eq(backend), isNull(), any(), any()))
           .thenReturn(
-              ok(ExchangeTestSupport.example("catalog-entry/valid/" + domain + "-member.json")));
+              ok(
+                  ExchangeTestSupport.example(
+                      "catalog-entry--member/valid/" + domain + "-member.json")));
       when(relay.forward(eq(HttpMethod.GET), eq(backend + "/v/7/1"), isNull(), any(), any()))
           .thenReturn(
               ok(

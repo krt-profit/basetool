@@ -110,6 +110,7 @@ public final class ApiDomains {
           Map.entry("ExchangeOrgStockController", "exchange"),
           Map.entry("ExchangeOrgUnitController", "exchange"),
           Map.entry("ExchangePatchChangeController", "exchange"),
+          Map.entry("ExchangePublicCatalogSnapshotController", "exchange"),
           Map.entry("ExchangeRefineryOrderController", "exchange"),
           Map.entry("ExchangeShipController", "exchange"),
           Map.entry("ExchangeStockController", "exchange"),

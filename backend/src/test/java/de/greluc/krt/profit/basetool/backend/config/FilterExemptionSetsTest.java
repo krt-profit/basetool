@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.config.PathControlInventory.Endpoint;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ActingMemberFilter;
+import de.greluc.krt.profit.basetool.backend.exchange.web.ExchangePublicCatalogSnapshotController;
 import de.greluc.krt.profit.basetool.backend.identity.api.PendingApprovalAccessFilter;
 import de.greluc.krt.profit.basetool.backend.identity.api.TermsAcceptanceGate;
 import java.util.ArrayList;
@@ -56,6 +57,12 @@ class FilterExemptionSetsTest {
   /** The mappings under {@code /api/v1/terms} reviewed as gated by consent: the administration. */
   private static final List<String> TERMS_GATED =
       List.of("/api/v1/terms/admin", "/api/v1/terms/admin/pending-count");
+
+  /**
+   * The public catalogue below {@code /api/v1/exchange}, served only to the gateway's own identity
+   * and never on behalf of a member, so none of it is an acting path (REQ-CATX-016).
+   */
+  private static final String GATEWAY_ONLY = ExchangePublicCatalogSnapshotController.PATH;
 
   /** The endpoints the ingest gateway may act on for a member. */
   private static final List<String> ACTING_PATHS =
@@ -174,11 +181,22 @@ class FilterExemptionSetsTest {
   }
 
   @Test
-  @DisplayName("every exchange mapping is an acting path")
+  @DisplayName("every exchange mapping is an acting path, the gateway-only public catalogue aside")
   void everyExchangeMappingIsAnActingPath() {
-    assertThat(
-            PathControlInventory.unlistedBelow(
-                "/api/v1/exchange", ACTING_PATHS, PathControlInventory.dispatcher(context)))
+    List<Endpoint> endpoints = PathControlInventory.dispatcher(context);
+    List<Endpoint> memberRoutes =
+        endpoints.stream()
+            .filter(e -> !PathControlInventory.isUnder(e.pattern(), GATEWAY_ONLY))
+            .toList();
+
+    assertThat(PathControlInventory.unlistedBelow("/api/v1/exchange", ACTING_PATHS, memberRoutes))
         .isEmpty();
+    assertThat(endpoints)
+        .filteredOn(e -> PathControlInventory.isUnder(e.pattern(), GATEWAY_ONLY))
+        .as("the gateway-only public catalogue is mapped")
+        .isNotEmpty();
+    assertThat(ActingMemberFilter.ACTING_PATHS)
+        .as("no member is ever acted for on the gateway-only public catalogue")
+        .noneMatch(path -> PathControlInventory.isUnder(path, GATEWAY_ONLY));
   }
 }

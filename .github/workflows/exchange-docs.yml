@@ -75,8 +75,8 @@ jobs:
 
       - name: reference / Add the pinned Redoc bundle
         env:
-          REDOC_VERSION: 3.3.0
-          REDOC_INTEGRITY: sha512-43NYwRMVq8I9W5pnEO1jNFst+1DNLDnRRxQpLP73gzz1vJfS361M8N0nL/Zy3tGgW1FEnFsdj8MX29GJdkJw6w==
+          REDOC_VERSION: 3.4.1
+          REDOC_INTEGRITY: sha512-ft9XKPfRgR7Bfr1w9U6mmDO5aKjr/SIqTWTR0Qb5TlmAE1wk/Qa8uINPi3WgfguNxABhzDauQOzSlcJO5boqLg==
         run: |
           set -euo pipefail
           mkdir -p build/redoc
@@ -108,7 +108,7 @@ jobs:
           destination: build/exchange-pages
 
       - name: site / Upload the Pages artifact
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
         with:
           path: build/exchange-pages
 

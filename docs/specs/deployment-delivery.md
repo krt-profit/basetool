@@ -1526,7 +1526,7 @@ both removed 2026-09-22. CPU quotas total 17.0 vCPU on 8 physical (overcommit is
 | ingest      | `memory`                                    | 576M                 | working set 337 MB (66 % of the 512M then, 2026-07-25); `rss` 69.9 %                                              | 77 % worst case (below); 512M → 576M for the healthcheck JVM (ADR-0439)                    |
 | ingest      | `MaxRAMPercentage` / `InitialRAMPercentage` | 53.3 / 44.4          | heap 248 committed / 118 used; overhead 89 MB                                                                     | ceiling 307 MB = 1.2× committed; 307 + 89 + 45 probe = 441 MB = 77 % of limit; initial 256 MB; Serial GC by choice |
 | ingest      | `cpus`                                      | 1.5                  | 452 s throttled in 7 days (0.245 % average, 76.7 % peak ratio); 5-minute peak 0.10 cores                          | burst room for handshake + JWT + relay                                                     |
-| edge        | `memory` / `cpus`                           | 192M / 1.0           | none recorded                                                                                                     | measure before the next change                                                             |
+| edge        | `memory` / `cpus`                           | 352M / 1.0           | none recorded; includes the 128m catalogue cache tmpfs                                                            | measure before the next change                                                             |
 | acme        | `memory` / `cpus`                           | 128M / 0.5           | none recorded                                                                                                     | measure before the next change                                                             |
 
 JVM overhead is `nonheap + other native` and is budgeted absolutely: `ceiling + overhead ≤ ~80 %` of
@@ -4590,8 +4590,8 @@ connection with Keycloak stays classical while the other internal hops prefer `X
 - **A bundled library with a fixed finding is replaced.** When the newest Keycloak release bundles a
   library with a fixed HIGH or CRITICAL finding, the image replaces that jar with a fixed release of
   the same package set from Maven Central, pinned by SHA-256 and under the shipped file name, and the
-  build fails once the distribution ships another file there (ADR-0443 Amendment 1). Today that is
-  Guava (`lib/lib/main/com.google.guava.guava-33.6.0-jre.jar` holds Guava 33.8.0).
+  build fails once the distribution ships another file there (ADR-0443 Amendment 1). Today no jar is
+  replaced: Keycloak 26.8.3 ships Guava 33.7.2, the release that fixes CVE-2026-102554.
 - **The operating system is UBI 10 Micro** (`registry.access.redhat.com/ubi10-micro`, pinned) plus
   only what `kc.sh` calls beyond it: `grep`, `sed`, `findutils` and `glibc-langpack-en`, installed
   from the pinned UBI 10 image into the micro root after that root is upgraded to the UBI 10

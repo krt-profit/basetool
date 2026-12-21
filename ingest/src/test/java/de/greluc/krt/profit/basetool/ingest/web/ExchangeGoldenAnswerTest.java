@@ -165,7 +165,8 @@ class ExchangeGoldenAnswerTest {
   private static final String SNAPSHOT_PAGE_TEMPLATE = "/v/{version}/{page}";
 
   /** The manufacturers catalogue entry the backend stub answers, at version 7. */
-  private static final String CATALOG_ENTRY = "catalog-entry/valid/manufacturers-member.json";
+  private static final String CATALOG_ENTRY =
+      "catalog-entry--member/valid/manufacturers-member.json";
 
   @Autowired private WebApplicationContext context;
   @Autowired private MeterRegistry meterRegistry;
@@ -674,39 +675,39 @@ class ExchangeGoldenAnswerTest {
         case "GET /api/v1/exchange/catalog/domains/manufacturers/v/{version}/{page}" ->
             fixture("catalog-page--manufacturersPage/valid/first-page.json");
         case "GET /api/v1/exchange/catalog/domains/items" ->
-            fixture("catalog-entry/valid/items-member.json");
+            fixture("catalog-entry--member/valid/items-member.json");
         case "GET /api/v1/exchange/catalog/domains/items/v/{version}/{page}" ->
             fixture("catalog-page--itemsPage/valid/first-page.json");
         case "GET /api/v1/exchange/catalog/domains/blueprints" ->
-            fixture("catalog-entry/valid/blueprints-member.json");
+            fixture("catalog-entry--member/valid/blueprints-member.json");
         case "GET /api/v1/exchange/catalog/domains/blueprints/v/{version}/{page}" ->
             fixture("catalog-page--blueprintsPage/valid/first-page.json");
         case "GET /api/v1/exchange/catalog/domains/commodities" ->
-            fixture("catalog-entry/valid/commodities-member.json");
+            fixture("catalog-entry--member/valid/commodities-member.json");
         case "GET /api/v1/exchange/catalog/domains/commodities/v/{version}/{page}" ->
             fixture("catalog-page--commoditiesPage/valid/first-page.json");
         case "GET /api/v1/exchange/catalog/domains/blueprint-pools" ->
-            fixture("catalog-entry/valid/blueprint-pools-member.json");
+            fixture("catalog-entry--member/valid/blueprint-pools-member.json");
         case "GET /api/v1/exchange/catalog/domains/blueprint-pools/v/{version}/{page}" ->
             fixture("catalog-page--blueprintPoolsPage/valid/first-page.json");
         case "GET /api/v1/exchange/catalog/domains/contracts" ->
-            fixture("catalog-entry/valid/contracts-member.json");
+            fixture("catalog-entry--member/valid/contracts-member.json");
         case "GET /api/v1/exchange/catalog/domains/contracts/v/{version}/{page}" ->
             fixture("catalog-page--contractsPage/valid/first-page.json");
         case "GET /api/v1/exchange/catalog/domains/contract-scenarios" ->
-            fixture("catalog-entry/valid/contract-scenarios-member.json");
+            fixture("catalog-entry--member/valid/contract-scenarios-member.json");
         case "GET /api/v1/exchange/catalog/domains/contract-scenarios/v/{version}/{page}" ->
             fixture("catalog-page--contractScenariosPage/valid/first-page.json");
         case "GET /api/v1/exchange/catalog/domains/factions" ->
-            fixture("catalog-entry/valid/factions-member.json");
+            fixture("catalog-entry--member/valid/factions-member.json");
         case "GET /api/v1/exchange/catalog/domains/factions/v/{version}/{page}" ->
             fixture("catalog-page--factionsPage/valid/first-page.json");
         case "GET /api/v1/exchange/catalog/domains/ships" ->
-            fixture("catalog-entry/valid/ships-member.json");
+            fixture("catalog-entry--member/valid/ships-member.json");
         case "GET /api/v1/exchange/catalog/domains/ships/v/{version}/{page}" ->
             fixture("catalog-page--shipsPage/valid/first-page.json");
         case "GET /api/v1/exchange/catalog/domains/loadouts" ->
-            fixture("catalog-entry/valid/loadouts-member.json");
+            fixture("catalog-entry--member/valid/loadouts-member.json");
         case "GET /api/v1/exchange/catalog/domains/loadouts/v/{version}/{page}" ->
             fixture("catalog-page--loadoutsPage/valid/first-page.json");
         case "GET /api/v1/exchange/loaner-matrix" ->

@@ -65,9 +65,6 @@ public class ExchangeCatalogSnapshotBuilder {
   /** Ends each row in the digested content. */
   private static final byte ROW_END = '\n';
 
-  /** The gateway path every page URL of the entry point starts with. */
-  private static final String PAGE_PATH = "/exchange/v1/catalog/";
-
   private final CatalogueFreshnessReader freshnessReader;
   private final CatalogueRedirectReader redirectReader;
   private final ExchangeCatalogVersionRepository versions;
@@ -216,7 +213,7 @@ public class ExchangeCatalogSnapshotBuilder {
       @NotNull List<CatalogueRedirectPair> redirects) {
     List<String> pageUrls = new ArrayList<>(pageCount);
     for (int page = 1; page <= pageCount; page++) {
-      pageUrls.add(PAGE_PATH + domain.getSlug() + "/v/" + version + "/" + page);
+      pageUrls.add(variant.getPagePath() + domain.getSlug() + "/v/" + version + "/" + page);
     }
     return new ExchangeCatalogEntryDto(
         domain.getSlug(),

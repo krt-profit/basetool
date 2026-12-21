@@ -119,7 +119,7 @@ public final class ExchangeSeam {
               "exchange.catalog.manufacturers.read",
               false,
               null,
-              "catalog-entry.schema.json"),
+              "catalog-entry.schema.json#/$defs/member"),
           new RelayOperation(
               "GET",
               "/catalog/manufacturers/v/{version}/{page}",
@@ -135,7 +135,7 @@ public final class ExchangeSeam {
               "exchange.catalog.items.read",
               false,
               null,
-              "catalog-entry.schema.json"),
+              "catalog-entry.schema.json#/$defs/member"),
           new RelayOperation(
               "GET",
               "/catalog/items/v/{version}/{page}",
@@ -572,6 +572,51 @@ public final class ExchangeSeam {
   /** The query parameters a paged relay operation passes on. */
   public static final @Unmodifiable List<String> PAGE_PARAMETERS = List.of("cursor", "limit");
 
+  /** The path prefix of the anonymous public catalogue route on the ingest gateway. */
+  public static final String PUBLIC_GATEWAY_PREFIX = "/catalog/v1/public";
+
+  /** The path prefix of the backend surface the gateway relays the public catalogue to. */
+  public static final String PUBLIC_RELAY_PREFIX = RELAY_PREFIX + "/public/catalog/domains";
+
+  /**
+   * The sixteen operations of the public catalogue route (REQ-CATX-016): the gateway relays each in
+   * its own name, with no member, client or capability, and checks the answer against its public
+   * schema.
+   */
+  public static final @Unmodifiable List<PublicOperation> PUBLIC_OPERATIONS =
+      List.of(
+          new PublicOperation("/manufacturers", "catalog-entry.schema.json#/$defs/public"),
+          new PublicOperation(
+              "/manufacturers/v/{version}/{page}",
+              "catalog-page.schema.json#/$defs/manufacturersPublicPage"),
+          new PublicOperation("/items", "catalog-entry.schema.json#/$defs/public"),
+          new PublicOperation(
+              "/items/v/{version}/{page}", "catalog-page.schema.json#/$defs/itemsPublicPage"),
+          new PublicOperation("/blueprints", "catalog-entry.schema.json#/$defs/public"),
+          new PublicOperation(
+              "/blueprints/v/{version}/{page}",
+              "catalog-page.schema.json#/$defs/blueprintsPublicPage"),
+          new PublicOperation("/commodities", "catalog-entry.schema.json#/$defs/public"),
+          new PublicOperation(
+              "/commodities/v/{version}/{page}",
+              "catalog-page.schema.json#/$defs/commoditiesPublicPage"),
+          new PublicOperation("/blueprint-pools", "catalog-entry.schema.json#/$defs/public"),
+          new PublicOperation(
+              "/blueprint-pools/v/{version}/{page}",
+              "catalog-page.schema.json#/$defs/blueprintPoolsPublicPage"),
+          new PublicOperation("/contracts", "catalog-entry.schema.json#/$defs/public"),
+          new PublicOperation(
+              "/contracts/v/{version}/{page}",
+              "catalog-page.schema.json#/$defs/contractsPublicPage"),
+          new PublicOperation("/contract-scenarios", "catalog-entry.schema.json#/$defs/public"),
+          new PublicOperation(
+              "/contract-scenarios/v/{version}/{page}",
+              "catalog-page.schema.json#/$defs/contractScenariosPublicPage"),
+          new PublicOperation("/factions", "catalog-entry.schema.json#/$defs/public"),
+          new PublicOperation(
+              "/factions/v/{version}/{page}",
+              "catalog-page.schema.json#/$defs/factionsPublicPage"));
+
   /** The relay header naming the member the gateway acts for. */
   public static final String ON_BEHALF_OF_HEADER = "X-Ingest-On-Behalf-Of";
 
@@ -907,6 +952,33 @@ public final class ExchangeSeam {
      */
     public @NotNull String gateway() {
       return method + " " + GATEWAY_PREFIX + gatewayPath;
+    }
+  }
+
+  /**
+   * One {@code GET} operation of the public catalogue route, the same path below either prefix.
+   *
+   * @param path the path below {@link #PUBLIC_GATEWAY_PREFIX} and {@link #PUBLIC_RELAY_PREFIX}
+   * @param responseSchema the public schema the gateway checks the backend's answer against
+   */
+  public record PublicOperation(@NotNull String path, @NotNull String responseSchema) {
+
+    /**
+     * Renders the backend side as {@code GET /api/v1/exchange/public/catalog/domains/items}.
+     *
+     * @return the method and the full backend path
+     */
+    public @NotNull String relayed() {
+      return "GET " + PUBLIC_RELAY_PREFIX + path;
+    }
+
+    /**
+     * Renders the gateway side as {@code GET /catalog/v1/public/items}.
+     *
+     * @return the method and the full gateway path
+     */
+    public @NotNull String gateway() {
+      return "GET " + PUBLIC_GATEWAY_PREFIX + path;
     }
   }
 }
