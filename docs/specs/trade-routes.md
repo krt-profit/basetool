@@ -5,7 +5,8 @@
 > [ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md),
 > [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md),
 > [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-member-only-share-code.md),
-> [ADR-0477](../adr/0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md)
+> [ADR-0477](../adr/0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md),
+> [ADR-0478](../adr/0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md)
 > **Status:** Specified, not implemented. The decisions come from the wayfinder map
 > [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
 > epic under the roadmap item [#2824](https://github.com/krt-profit/basetool/issues/2824).
@@ -395,10 +396,10 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 
 - **Probably available** (REQ-TRADE-005) is a switch, off by default. On, only probably available
   rows enter; off, stale rows and tight grades enter too, marked. Expired rows never enter.
-- **Rating thresholds**, all off by default: at most danger X, at most bugginess Y (per place or
+- **Rating thresholds**, all off by default: at most danger X (per place), at most bugs Y (per
   terminal), at least availability Z (per commodity at a terminal and side). A threshold excludes
   only where the aggregate reached its minimum number of members; the ratings are always shown.
-  Thresholds move in half steps. The ratings themselves are specified in the stop-ratings section.
+  Danger and bugs move in half steps, availability in steps of 10 % (REQ-TRADE-128).
 
 **Acceptance**
 
@@ -1925,3 +1926,268 @@ go to one column.
 **Acceptance**
 
 - [ ] Each page of this section renders on a 360 px phone without sideways scrolling.
+
+### Stop ratings
+
+Members rate what they meet at a stop: how dangerous a place is, how often a terminal's kiosk
+fails, and whether the stock or demand UEX shows was really there. The decision is
+[ADR-0478](../adr/0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md).
+Who may report and reset, the audit of the reset and the cleanup, the metrics and the live-sync
+rooms are in the permissions, audit and monitoring section; the exchange contract reports under
+the same rules (REQ-TXCH-017 of the exchange spec).
+
+#### REQ-TRADE-115 — Three scales rate a place, a terminal and a commodity on one side
+
+| Scale | Rates | Values |
+| --- | --- | --- |
+| **Gefahr** (danger) | a place (REQ-TRADE-116); every commodity terminal of the place shares it | 1 sicher · 2 gering · 3 mittel · 4 hoch · 5 sehr hoch |
+| **Bugs** | a commodity terminal | 1 funktioniert · 2 seltene Probleme · 3 häufige Probleme · 4 meist Probleme · 5 unbenutzbar |
+| **Verfügbarkeit** (availability) | one commodity at one terminal on one side: the stock on the buy side, the demand on the sell side | wie angezeigt oder mehr · weniger als angezeigt · nichts da |
+
+- The bug scale is named "Bugs" in both languages. The warning-commodity reason for UEX's
+  `is_buggy` (REQ-TRADE-025) reads "Fehlerhafte Ware" / "Faulty commodity", so the two never read
+  alike.
+- Availability is reported only for a side the terminal trades (its grade is not 0).
+
+**Acceptance**
+
+- [ ] A report outside its scale's values, or availability on an untraded side, is refused with
+  `400`.
+- [ ] The `is_buggy` reason and the bug scale carry different labels in both bundles.
+
+#### REQ-TRADE-116 — A place is the starmap object of a terminal's station, city, outpost or POI
+
+- A terminal's **place** is a starmap object (REQ-P4K-035): the terminal's own starmap link, else
+  the link of its UEX space station, city, outpost or POI, nearest first. A star system, planet,
+  moon or orbit is never a place, so the danger of one station never spreads over a whole body.
+- A terminal without such a link has **no place**: it shows "Ort nicht verknüpft" instead of a
+  danger rating, takes no danger report, and no danger threshold excludes it. An admin's starmap
+  link (REQ-P4K-035) gives it one.
+- Danger reports belong to the place, not the terminal: a relinked terminal shows its new place's
+  danger.
+
+**Acceptance**
+
+- [ ] Two terminals of one station show one danger aggregate.
+- [ ] A terminal whose station is unlinked shows "Ort nicht verknüpft" and stays in a route with a
+  danger threshold.
+
+#### REQ-TRADE-117 — A rating report is one member's observation on one visit
+
+- A **rating report** holds the object, the scale, the value, the member, the time and the
+  **origin** (web, app or the exchange client's id). It carries no route context and no free text.
+  No surface shows the origin; it finds the reports of a misbehaving client.
+- A member reports the same object and scale as often as they visit. A second report of the same
+  member on the same object, scale and side on the same **UTC calendar day** replaces the first: an
+  upsert on that key, so two concurrent reports of one member end as one row.
+- A member reports at most 60 times an hour on the web (`traderoute.ratings.report-budget`); beyond
+  it `429` with `Retry-After`. A client's reports count against the exchange write quota.
+- Reports go with the account (`ON DELETE CASCADE` to `app_user`, REQ-DATA-008) and with their
+  object: a deleted place, terminal or commodity takes its reports with it. A hidden terminal keeps
+  its reports until they end.
+
+**Acceptance**
+
+- [ ] A second report on the same UTC day replaces the first; one on the next UTC day adds a row.
+- [ ] The 61st report within an hour answers `429`.
+- [ ] Deleting a member deletes their reports.
+
+#### REQ-TRADE-118 — Ratings are one organisation-wide pool, anonymous to everyone
+
+- One pool across all org units; there is no unit view and no rating scope in the result cache
+  fingerprint (REQ-TRADE-040).
+- Other members, officers and admins see only aggregates. No read returns another member's report
+  or member id; the member id is kept for the weighting and the member's own list.
+- A report's age shows in whole days ("heute", "vor 2 Tagen"), so a visit's time cannot be read off
+  the newest report.
+
+**Acceptance**
+
+- [ ] No response of the rating reads, the stop ratings page or the route result holds a member id
+  or a single foreign report.
+- [ ] Two members of different org units see the same aggregate.
+
+#### REQ-TRADE-119 — A member lists their counting reports and deletes single ones
+
+- "Meine Meldungen" lists the member's **counting** reports (REQ-TRADE-121, -122): object, when,
+  scale, value, how much it still weighs and until when it counts. Only the member sees the list.
+- The member deletes a single report after a confirmation; there is no editing. A new report on the
+  same day replaces the old one, as the list's hint says.
+
+**Acceptance**
+
+- [ ] A member cannot read or delete another member's report; a foreign id answers `404`.
+- [ ] A report that stopped counting is gone from the list.
+
+#### REQ-TRADE-120 — An admin resets all reports of one object on one scale
+
+- The admin reset deletes every report of one object on one scale (for availability: one commodity
+  on one side at one terminal), e.g. after a hotfix or a rebuild of a place. It names the number of
+  reports removed and never who reported.
+- It sits on the place page (REQ-TRADE-129) behind the confirm dialog that names the consequence.
+  The new aggregate follows with the next data version.
+
+**Acceptance**
+
+- [ ] A reset removes exactly the reports of its object and scale.
+- [ ] A non-admin sees no reset and is refused by the backend.
+
+### Rating aggregate
+
+#### REQ-TRADE-121 — A report weighs less with age by its scale's half-life
+
+- A report weighs `0.5^(age / half-life)`, its age counted from its report time to the aggregate's
+  build. Half-lives: danger 14 days, bugs 30 days, availability 7 days
+  (`traderoute.ratings.half-life.danger`, `.bugs`, `.availability`).
+- After 4 half-lives (`traderoute.ratings.lifetime-half-lives`; weight below 1/16: danger 56, bugs
+  120, availability 28 days) a report stops counting.
+
+**Acceptance**
+
+- [ ] A danger report 14 days old weighs half of a new one; one 57 days old does not count.
+
+#### REQ-TRADE-122 — A patch change ends bug and availability reports, not danger
+
+- Bug and availability reports made before the live time (REQ-PATCH-003) of the latest patch
+  change whose live time has passed stop counting from that moment. A patch rebuilds kiosks and
+  restocks; a place's danger outlasts it and only decays.
+
+**Acceptance**
+
+- [ ] After a patch change goes live, a bug report from before it no longer counts; a danger report
+  from before it still does.
+
+#### REQ-TRADE-123 — A daily job deletes the reports that stopped counting
+
+- `stop_rating_cleanup`, a daily `ScheduledJob`, deletes the reports past their lifetime and the
+  bug and availability reports ended by a patch change, and counts each kind. It runs whatever the
+  tool switch, so the pool is clean when the tool is switched on.
+
+**Acceptance**
+
+- [ ] A run deletes exactly the reports that stopped counting and reports both counts.
+
+#### REQ-TRADE-124 — One member, one vote
+
+- A member's value on an object and scale is the decay-weighted mean of their counting reports.
+- The member weighs with the weight of their newest counting report.
+- The aggregate is the weighted mean of the members' values; its **member count** is the number of
+  members with a counting report.
+- The distribution spreads each member's weight over the values of their counting reports in
+  proportion to the reports' weights.
+- Availability maps "wie angezeigt oder mehr" to 100, "weniger" to 50 and "nichts da" to 0; its
+  aggregate is the **reliability** in percent.
+
+**Acceptance**
+
+- [ ] Ten reports of one member and one report of another weigh alike when their newest reports are
+  equally old.
+- [ ] A member's shares in the distribution sum to the member's weight.
+
+#### REQ-TRADE-125 — Below the minimum count an aggregate is shown, marked, and filters nothing
+
+- Minimum member counts: danger 3, bugs 3, availability 2 (`traderoute.ratings.min-members.danger`,
+  `.bugs`, `.availability`). Below it the aggregate is shown with the muted marker "wenige
+  Meldungen" (REQ-TRADE-077), and no threshold applies to it. An object without a counting report
+  shows "keine Meldungen".
+
+**Acceptance**
+
+- [ ] Two members' danger reports show the mean marked "wenige Meldungen" and exclude nothing.
+
+#### REQ-TRADE-126 — Danger and bugs show a mean; availability a reliability
+
+- Danger and bugs: the mean with one decimal, the member count and the age of the newest report
+  ("3,4 · 5 Mitglieder · vor 2 Tagen"); the detail shows the distribution over the five steps.
+- Availability: the reliability in percent with the member count and age; the detail shows the
+  three shares as a stacked bar.
+
+**Acceptance**
+
+- [ ] The shown mean, count and age match the aggregate of the data version.
+
+#### REQ-TRADE-127 — Aggregates are built hourly into the data version
+
+- The aggregates are computed hourly with the snapshot build and belong to the data version
+  (REQ-TRADE-043), so routes, the stop ratings page and the result cache see the same values.
+- A member's own new report shows at once beside the aggregate as "deine Meldung"; it enters the
+  aggregate with the next build.
+
+**Acceptance**
+
+- [ ] A new report changes no aggregate before the next build and shows at once as "deine Meldung".
+
+#### REQ-TRADE-128 — Rating thresholds exclude by place, terminal or commodity side
+
+- "Höchstens Gefahr X" and "höchstens Bugs Y" from 1 to 4.5 in half steps, compared with the mean;
+  "mindestens Verfügbarkeit Z" from 10 % to 90 % in steps of 10 %. All off by default (REQ-TRADE-026).
+- A threshold applies only to an aggregate at or above its minimum count (REQ-TRADE-125).
+- Danger excludes every terminal of the place, bugs the terminal, availability that commodity on
+  that side at that terminal; the terminal stays for its other offers.
+
+**Acceptance**
+
+- [ ] A danger threshold of 3 excludes both terminals of a place with danger 3.5 from 3 members.
+- [ ] An availability threshold removes only the one commodity side, not the terminal.
+
+### Rating surfaces
+
+#### REQ-TRADE-129 — The stop ratings page lists places and holds a page per place
+
+- Navigation group "Handel", page "Stoppbewertungen" with the tabs "Orte n" and "Meine Meldungen n".
+- **Orte:** toggles for system and location kind; a list table sortable by place, danger and bugs;
+  a row is the place (kind · body · system) with its danger aggregate and its terminals with their
+  bug aggregates, and opens the place page. A hint line on anonymity, the half-lives, one vote per
+  member and the minimum counts.
+- **Place page:** eyebrow back to "Stoppbewertungen", the place as title, a facts bar (kind,
+  body · system, armistice, monitored). A card "Gefahr am Ort": the aggregate, "Gefahr melden", the
+  member's last report and the distribution as bars. A card per commodity terminal: its bug
+  aggregate, "Bugs melden", the distribution, and per commodity and side the reliability with
+  "wenige Meldungen", the stacked bar, members, age and "Melden"; "Verfügbarkeit melden". Admins get
+  "Zurücksetzen" per object and scale (REQ-TRADE-120).
+- **Meine Meldungen:** the list of REQ-TRADE-119 with "Löschen" per row.
+- A new data version swaps the aggregates in place; the page does not reload.
+
+**Acceptance**
+
+- [ ] Sorting by danger puts places without a counting report last.
+- [ ] A report from the place page shows at once as "deine Meldung" without a reload.
+
+#### REQ-TRADE-130 — The report dialog offers the scales of what is reported
+
+- **"Melden"** on the place page: the scale's steps; for availability the commodity and the side
+  ("Kauf · Bestand", "Verkauf · Nachfrage").
+- **"Stopp bewerten"** at a route stop: the place's danger (five labelled steps), the terminal's
+  bugs (five) and the availability of each planned commodity on its side (three), each optional;
+  the anonymity hint; CTA "Melden" sends one report per filled scale.
+- The sold-out and no-demand mark (REQ-TRADE-059) offers "Melden: nichts da / weniger", prefilled
+  for that commodity and side; only the member's click sends it. The mark itself stays unshared.
+
+**Acceptance**
+
+- [ ] "Stopp bewerten" with two scales filled sends two reports.
+- [ ] Setting a mark sends nothing until the member clicks the offer.
+
+#### REQ-TRADE-131 — Every route stop and the terminal picker show the ratings
+
+- Every route stop in every route view (planner, saved, unit, shared and mission route) shows the
+  place's danger, the terminal's bugs and the availability of each planned commodity on its side,
+  with "Bewerten" and "Alle Bewertungen" (to the place page); a mission's plan carries "Bewerten"
+  only (REQ-TRADE-112).
+- The terminal picker of the request (forced and excluded terminals, REQ-TRADE-073) shows danger and
+  bugs per option and links to the place page.
+- The price pages under `/materials/…` stay as they are.
+
+**Acceptance**
+
+- [ ] Each route view shows the same aggregates for one stop on one data version.
+
+#### REQ-TRADE-132 — The rating pages fit a phone
+
+Up to 768 px the place list stacks as a list table, the place page goes to one column, and the
+report dialog's steps wrap.
+
+**Acceptance**
+
+- [ ] The stop ratings page, the place page and the report dialog render on a 360 px phone without
+  sideways scrolling.
