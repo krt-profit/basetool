@@ -390,15 +390,13 @@ class ExchangeCatalogFactionRowsTest {
   }
 
   private List<ExchangeCatalogFactionDto> memberRows() {
-    return rows().rows(ExchangeCatalogVariant.MEMBER).stream()
-        .map(ExchangeCatalogFactionDto.class::cast)
-        .toList();
+    return CatalogRowsOf.rowsOf(
+        rows(), ExchangeCatalogVariant.MEMBER, ExchangeCatalogFactionDto.class);
   }
 
   private List<ExchangeCatalogFactionPublicDto> publicRows() {
-    return rows().rows(ExchangeCatalogVariant.PUBLIC).stream()
-        .map(ExchangeCatalogFactionPublicDto.class::cast)
-        .toList();
+    return CatalogRowsOf.rowsOf(
+        rows(), ExchangeCatalogVariant.PUBLIC, ExchangeCatalogFactionPublicDto.class);
   }
 
   /** The names of the faction, its first scope, its neutral rung, one perk and the game faction. */
