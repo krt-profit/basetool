@@ -497,12 +497,13 @@ function krtSearchableSelect(select, config) {
     }
 
     /**
-     * Fetches the options for the query from the remote source and renders them.
+     * Fetches the options for the query from the remote source and renders them, unless a later
+     * query was scheduled after this one.
      *
      * @param {string} query the filter text
+     * @param {number} token the sequence number {@link openRemote} gave this query
      */
-    function loadRemote(query) {
-        const token = ++remoteSeq;
+    function loadRemote(query, token) {
         Promise.resolve(/** @type {KrtComboboxRemoteSource} */ (remoteSource)(query))
             .then((list) => {
                 if (token !== remoteSeq || !isOpen()) {
@@ -524,12 +525,15 @@ function krtSearchableSelect(select, config) {
     }
 
     /**
-     * Opens the listbox with a loading notice and fetches the options after the delay.
+     * Opens the listbox with a loading notice and fetches the options after the delay. The query
+     * supersedes every earlier one from this call on, so an answer still in flight is dropped
+     * instead of replacing the notice or the rows under the pointer (REQ-FE-016).
      *
      * @param {string} query the filter text
      * @param {number} delay the debounce in milliseconds
      */
     function openRemote(query, delay) {
+        const token = ++remoteSeq;
         renderLoading();
         listbox.hidden = false;
         input.setAttribute('aria-expanded', 'true');
@@ -537,7 +541,7 @@ function krtSearchableSelect(select, config) {
         attachReposition();
         window.clearTimeout(remoteTimer ?? undefined);
         remoteTimer = window.setTimeout(() => {
-            loadRemote(query);
+            loadRemote(query, token);
         }, delay || 0);
     }
 

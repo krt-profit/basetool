@@ -1902,6 +1902,15 @@ already used the component's `remoteSource` API. A native `form.reset()` keeps a
 value while it empties the visible text, so a form that resets before it opens clears its
 comboboxes through `setValue('')` as well (the supply forms' `resetForm`).
 
+**A picker shows only the answer to its latest query (binding).** Every fetch a remote combobox
+schedules — the empty query on opening, the debounced one per keystroke — supersedes every earlier
+one from the moment it is scheduled, not when its debounce ends. An earlier answer that arrives
+later is dropped, and the listbox keeps its loading notice until the latest query's answer
+arrives. Rendering such a late answer showed the unfiltered list under a typed term and replaced
+the rows again when the typed term's answer followed, so a press that began on the first rows
+ended on new ones and the pick was lost. `SupplyItemPickerE2eTest` holds both answers and checks
+the order.
+
 **Free-text terms cross the frontend→backend hop as URI-template variables, encoded exactly once
 (binding).** A page-controller relay that forwards a free-text search term (`q` / `query` /
 `search`) to a backend endpoint must pass it as a WebClient URI-template variable — `…?q={q}` plus
