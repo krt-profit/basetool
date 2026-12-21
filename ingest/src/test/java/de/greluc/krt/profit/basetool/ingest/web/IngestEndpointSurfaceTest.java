@@ -22,10 +22,12 @@ package de.greluc.krt.profit.basetool.ingest.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes;
+import de.greluc.krt.profit.basetool.ingest.contract.PublicCatalogRoutes;
 import de.greluc.krt.profit.basetool.ingest.edge.IngestPathScope;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
 import de.greluc.krt.profit.basetool.testsupport.web.Call;
 import de.greluc.krt.profit.basetool.testsupport.web.EndpointEnumeration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
@@ -38,10 +40,10 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * Pins the gateway's routed surface to exactly the exchange routes (REQ-INGEST-001, REQ-XCH-001),
- * since the protective filters scope themselves to {@code /exchange/**} via {@link
- * IngestPathScope}. Uses {@link EndpointEnumeration}; only Boot's {@code /error} is tolerated
- * besides.
+ * Pins the gateway's routed surface to exactly the exchange routes and the public catalogue
+ * (REQ-INGEST-001, REQ-XCH-001, REQ-CATX-016), since the protective filters scope themselves to
+ * {@code /exchange/**} via {@link IngestPathScope}. Uses {@link EndpointEnumeration}; only Boot's
+ * {@code /error} is tolerated besides.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
 class IngestEndpointSurfaceTest {
@@ -132,6 +134,32 @@ class IngestEndpointSurfaceTest {
           new Call(HttpMethod.POST, "/exchange/v1/me/drafts/blueprints"),
           new Call(HttpMethod.POST, "/exchange/v1/me/drafts/refinery-orders"));
 
+  /** The anonymous public catalogue, behind its own filter chain and switch (REQ-CATX-016). */
+  private static final Set<Call> PUBLIC_SURFACE =
+      Set.of(
+          new Call(HttpMethod.GET, "/catalog/v1/public/manufacturers"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/manufacturers/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/items"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/items/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/blueprints"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/blueprints/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/commodities"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/commodities/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/blueprint-pools"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/blueprint-pools/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/contracts"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/contracts/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/contract-scenarios"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/contract-scenarios/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/factions"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/factions/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/ships"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/ships/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/loadouts"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/loadouts/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/starmap"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/starmap/v/x/x"));
+
   /**
    * Boot's {@code BasicErrorController}: the target of the container's error dispatch, not an
    * application endpoint. Whether the dispatcher lists it depends on which auto-configurations the
@@ -151,11 +179,27 @@ class IngestEndpointSurfaceTest {
             .filter(call -> !call.path().equals(ERROR_PATH))
             .toList();
 
+    Set<Call> surface = new HashSet<>(INGEST_SURFACE);
+    surface.addAll(PUBLIC_SURFACE);
     assertThat(routed)
         .as(
-            "every endpoint outside /exchange is served WITHOUT the payload cap, rate"
-                + " limit and access log — add it there or extend IngestPathScope first")
-        .containsExactlyInAnyOrderElementsOf(INGEST_SURFACE);
+            "every endpoint outside /exchange and the public catalogue is served WITHOUT the"
+                + " payload cap, rate limit and access log — add it there or extend"
+                + " IngestPathScope first")
+        .containsExactlyInAnyOrderElementsOf(surface);
+  }
+
+  @Test
+  void everyRoutedPublicEndpointIsAPublicCatalogueRouteAndNoExchangeRoute() {
+    for (Call call : PUBLIC_SURFACE) {
+      assertThat(PublicCatalogRoutes.serves(call.method().name(), call.path()))
+          .as("%s must be in the public route table", call)
+          .isTrue();
+      MockHttpServletRequest request =
+          new MockHttpServletRequest(call.method().name(), call.path());
+      request.setRequestURI(call.path());
+      assertThat(IngestPathScope.isExchangeRequest(request)).as("%s", call).isFalse();
+    }
   }
 
   @Test

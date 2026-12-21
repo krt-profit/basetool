@@ -74,6 +74,8 @@ services:
         tmpfs:
           mode: 0o777
   ingest-dev:
+    environment:
+      APP_EXCHANGE_PUBLICCATALOG_ENABLED: "true"
     extra_hosts: !override {}
     networks:
       net-backend-keycloak:

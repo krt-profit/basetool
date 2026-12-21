@@ -2189,7 +2189,23 @@ edge ──mutual TLS 1.3──► 127.0.0.1: frontend 18081 · ingest 11262 · 
 - **Forwarding headers come from the edge alone** (REQ-SEC-091): `include/proxy-common.conf` sets
   `X-Forwarded-Host`, `-Proto` and `-For` itself and drops a client's `X-Forwarded-Port`, `-Prefix`,
   `-Ssl` and `Forwarded`; no vhost or location may set a `proxy_set_header` of its own, or it loses
-  the whole set.
+  the whole set. The one exception is `include/catalog-public-proxy.conf`, which includes
+  `upstream-ingest.conf` and, beside it, empties `Authorization`, `DPoP`, `Cookie` and
+  `Accept-Language`; `check-edge-nginx.sh` admits exactly those four.
+- **The public catalogue route** (`/catalog/v1/public/` on the ingest vhost,
+  `include/catalog-public.conf`, REQ-SEC-023) admits `GET` and `HEAD` only (`403` otherwise), cuts
+  the query string before the gateway and answers every other path below `/catalog/` with the
+  edge's own `404`. Version pages (`…/<domain>/v/<version>/<page>`) are cached for one hour, keyed
+  on host and path, in the `/var/cache/nginx-catalog` tmpfs (128m, `max_size=96m`; the edge's
+  memory limit is 352M to hold it). Only `200` and `410` are kept, a `404` never; the gateway's
+  `Cache-Control`, `Expires`, `X-Accel-Expires` and `Set-Cookie` are ignored and `Set-Cookie` is not
+  passed on. A stale page stands in for an unreachable gateway (`error`, `timeout`, `502`, `504`)
+  never for its `503` or `404`: once the route or the exchange is switched off, a page leaves the
+  edge at the latest when its hour runs out (`${UCTL} restart edge.service` empties the cache at
+  once — a gated production write).
+  `X-Cache-Status` names `HIT`, `MISS` or `STALE`. The entry point `…/<domain>` is never cached. The
+  cache is lost with the container; nothing needs to purge it, because a version's pages never
+  change.
 - **Compression happens at the edge only.** `nginx.conf` strips `Accept-Encoding` towards the
   upstreams and gzips on the way out: HTML plus the `gzip_types` list (CSS, both JavaScript
   labels, JSON, problem+json, the manifest, SVG, plain text), `gzip_vary on`, from 1 KB. The event
@@ -2289,8 +2305,12 @@ edge. It covers every vhost, including `/auth`: during a restart there is nothin
 the full IPv4 address or the IPv6 `/64` (REQ-SEC-023). Two locations of the frontend vhost count in
 a zone of their own instead (ADR-0256): the static asset trees `/js/`, `/css/`, `/fonts/`,
 `/images/` and `/logos/` (**200 r/s, burst 600**) and the token endpoint (**20 r/s, burst 10**).
+The public catalogue route on the ingest vhost counts in the general zone **and** in
+`krt_catalog_perip` (**2 r/s, burst 60**); its 429 is an `application/problem+json` document with
+code `RATE_LIMITED`, `Retry-After: 1` and `Cache-Control: no-store`.
 Rejections are **429**, never 503, or the maintenance intercept would answer a flood. Rejections
-land in the edge log at `warn`; a sustained flood raises `EdgeRateLimitSpike`.
+land in the edge log at `warn`; a sustained flood raises `EdgeRateLimitSpike`, which leaves the
+public catalogue route out: that route's anonymous clients are expected to reach its limits.
 
 A 429 on a hashed static asset in a member's browser console almost always means the browser cache
 is off (DevTools *Disable cache*): with it on, an `immutable` asset is requested once per release.

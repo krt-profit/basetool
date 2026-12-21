@@ -61,9 +61,32 @@ the one narrowing on a transition named in [versioning](versioning.md).
   `blueprintsPage`, `blueprintsPublicPage`, `blueprintPoolsPage`, `blueprintPoolsPublicPage`,
   `commoditiesPage` and `commoditiesPublicPage`, and a `domain` in `catalog-entry` and
   `catalog-page` that may now contain hyphens.
+- **New: the three domains on the public catalogue route.** `GET`/`HEAD
+  /catalog/v1/public/blueprints`, `/catalog/v1/public/blueprint-pools` and
+  `/catalog/v1/public/commodities` and their pages deliver each domain's public variant without a
+  token, as the route does for `manufacturers` and `items`
+  ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
+- **New: `contracts`, `contract-scenarios` and `factions` on the public catalogue route.**
+  `GET`/`HEAD /catalog/v1/public/contracts`, `/catalog/v1/public/contract-scenarios` and
+  `/catalog/v1/public/factions` and their pages deliver each domain's public variant without a
+  token ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
+- **New: `ships` and `loadouts` on the public catalogue route.**
+  `GET`/`HEAD /catalog/v1/public/ships` and `/catalog/v1/public/loadouts` and their pages deliver
+  each domain's public variant without a token
+  ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
+- **New: `starmap` on the public catalogue route.**
+  `GET`/`HEAD /catalog/v1/public/starmap` and its pages deliver the domain's public variant
+  without a token; `shops` is members-only and has no public route
+  ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
 
 ## 2026-12-20
 
+- **New: the anonymous public catalogue route.** `GET`/`HEAD /catalog/v1/public/<domain>` and its
+  pages `…/v/<version>/<n>` deliver the public variant of each catalogue domain without a token,
+  cached publicly; the route is switched off until the Basetool announces it
+  ([catalogue domains](resources/catalog-domains.md#public-route)). The member entry point now
+  refers to `catalog-entry#/$defs/member`. Additive: new routes, the definitions `member` and
+  `public` of `catalog-entry`, and `variant` pinned in each page definition.
 - **New: markers of corrected catalogue values.** Every catalogue row carries `corrections`, one
   entry per delivered value a curator or scmdb corrected: where the row holds it, where the game
   files hold it, their raw value and whether it changed since; the member variant adds the reason,

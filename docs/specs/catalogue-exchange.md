@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-21.
-> **Owner area:** CATX · **Related ADRs:** ADR-0344, ADR-0448, ADR-0454, ADR-0465, ADR-0466, ADR-0468
+> **Owner area:** CATX · **Related ADRs:** ADR-0344, ADR-0448, ADR-0454, ADR-0465, ADR-0466, ADR-0467, ADR-0468
 
 # Catalogue exchange
 
@@ -47,8 +47,8 @@ No client is granted a catalogue scope before the limits of #3099 are in force.
 
 Each domain is built in two variants (ADR-0465), except `shops`, which is built, stored and
 measured in `member` alone: it has no public variant, no public page schema and no public route
-(REQ-CATX-027). The member route serves `member`; `public` is built for the public route of #3109
-and not served yet.
+(REQ-CATX-027). The member route serves `member`; the anonymous public route serves `public`
+(REQ-CATX-016).
 
 - **`public`** takes a value only when the P4K import attested its origin `UNENCRYPTED` for the
   value the column holds now (REQ-P4K-085). A value without an attestation — a UEX or SC Wiki value,
@@ -285,6 +285,35 @@ REQ-CATX-027; a shop's records are keyed by the GUID derived from its key.
 A row whose values come from several P4K records — a commodity with its resource groups and its
 resource type, a faction with its scopes and standings — lists the markers of its own record first,
 then those of each other record in the order the row delivers it.
+
+### REQ-CATX-016 — the public variant has an anonymous route
+
+The ingest gateway serves the `public` variant without a token (ADR-0467):
+
+- `GET` and `HEAD` `/catalog/v1/public/<domain>` answer the entry point
+  (`catalog-entry.schema.json#/$defs/public`), `…/v/<version>/<n>` its pages (the domain's
+  `*PublicPage` schema), for the domains of REQ-CATX-001 that have a public variant, so every one
+  but the member-only `shops` (REQ-CATX-027). Every other path or method below `/catalog`, the
+  shops' included, answers `404`. Query strings are never read.
+- The route has its own security chain without the resource server, session or CORS, with CSRF
+  protection on; an `Authorization` or `DPoP` header is ignored, never answered with `401`.
+- The switch `app.exchange.public-catalog.enabled` (`BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED`) is
+  off by default and in production; switched off, every `/catalog/**` request answers `404` with
+  `Cache-Control: no-store` before anything is relayed. With the registry's global exchange switch
+  off, the route answers `503 EXCHANGE_DISABLED`.
+- The gateway relays as its own service identity to
+  `/api/v1/exchange/public/catalog/domains/<domain>`, which the backend serves only to that
+  identity, never to a member token or on behalf of a member. The relay sends the gateway bearer,
+  `Accept` and the correlation id, through its own circuit breaker and a bulkhead of 4 calls.
+- Every answer is checked against its public schema, which pins `variant` to `PUBLIC`, the page
+  paths to `/catalog/v1/public/` and the attribution to the P4K entry; any other body answers
+  `502 BACKEND_RELAY_FAILED`.
+- Caching: the entry point `public, max-age=300` with the version as strong `ETag` and `304` for a
+  matching `If-None-Match`; pages `public, max-age=604800, immutable`; `410` `public, max-age=3600`;
+  `404`, `502` and `503` `no-store`.
+
+The per-IP and global limits, the daily transfer cap and the route's monitoring follow before the
+switch may be turned on.
 
 ### REQ-CATX-018 — the blueprints domain
 
@@ -539,10 +568,10 @@ and stays unmarked; `hideInStarmap` and `entityName` are not delivered and stay 
 
 The domain `shops` lists the shops (`shop`, REQ-P4K-044), read under `exchange.catalog.shops.read`.
 It is member-only: the builder stores no public version, `catalog-shops.schema.json` has no
-`$defs/public`, `catalog-page.schema.json` no `shopsPublicPage`, and the public route of #3109 does
-not serve it. Only the P4K knows a shop, so `sources` is `P4K`; `guid` is the GUID the P4K import
-keys the shop by, a name-based UUID of its `key`, and the domain has no redirects. A row carries,
-besides REQ-CATX-003:
+`$defs/public`, `catalog-page.schema.json` no `shopsPublicPage`, and the public route
+(REQ-CATX-016) does not serve it. Only the P4K knows a shop, so `sources` is `P4K`; `guid` is the
+GUID the P4K import keys the shop by, a name-based UUID of its `key`, and the domain has no
+redirects. A row carries, besides REQ-CATX-003:
 
 | Field | Value |
 | --- | --- |

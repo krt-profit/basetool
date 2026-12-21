@@ -1,0 +1,79 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.ingest.assembly;
+
+import de.greluc.krt.profit.basetool.ingest.config.ExchangePublicCatalogProperties;
+import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
+import de.greluc.krt.profit.basetool.ingest.contract.PublicCatalogRoutes;
+import de.greluc.krt.profit.basetool.ingest.edge.PublicCatalogSwitchFilter;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfFilter;
+import tools.jackson.databind.ObjectMapper;
+
+/**
+ * The anonymous filter chain of the public catalogue, {@code /catalog/**} (REQ-CATX-016, ADR-0467).
+ *
+ * <p>Ordered after the management and scrape chains and before {@link SecurityConfig}, it reads no
+ * credential at all: no resource server, so an {@code Authorization} or {@code DPoP} header is
+ * ignored and never answered with {@code 401}. It is stateless, keeps CSRF protection, has no CORS,
+ * and sends the main chain's security headers. {@link PublicCatalogSwitchFilter} refuses every
+ * request the switch or the route table does not admit with {@code 404}, before the CSRF check.
+ */
+@Configuration
+public class PublicCatalogSecurityConfig {
+
+  /**
+   * Builds the public catalogue's chain.
+   *
+   * @param http the Spring Security builder for this chain
+   * @param properties the public catalogue's switch
+   * @param objectMapper writes the switch filter's problem body
+   * @param loggingProperties names the correlation id the problem carries
+   * @return the configured chain
+   * @throws Exception propagated from {@link HttpSecurity#build()}
+   */
+  @Bean
+  @Order(2)
+  public SecurityFilterChain publicCatalogFilterChain(
+      @NotNull HttpSecurity http,
+      @NotNull ExchangePublicCatalogProperties properties,
+      @NotNull ObjectMapper objectMapper,
+      @NotNull LoggingProperties loggingProperties)
+      throws Exception {
+    http.securityMatcher(PublicCatalogRoutes.SURFACE)
+        .cors(AbstractHttpConfigurer::disable)
+        .requestCache(RequestCacheConfigurer::disable)
+        .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .headers(SecurityConfig::securityHeaders)
+        .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+        .addFilterBefore(
+            new PublicCatalogSwitchFilter(properties, objectMapper, loggingProperties),
+            CsrfFilter.class);
+    return http.build();
+  }
+}

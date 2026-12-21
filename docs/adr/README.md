@@ -533,5 +533,6 @@ either end.
 | [0464](0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md) | Values by crafting quality follow the p4kx formula contract | Accepted |
 | [0465](0465-the-catalogue-reaches-clients-in-a-member-and-a-public-variant.md) | The catalogue reaches exchange clients in a member and a public variant | Accepted |
 | [0466](0466-catalogue-domains-are-delivered-as-versioned-snapshots.md) | Catalogue domains are delivered as versioned snapshots | Accepted |
+| [0467](0467-the-catalogue-has-an-anonymous-public-route.md) | The catalogue has an anonymous public route | Accepted |
 | [0468](0468-members-get-the-english-display-names-of-contracts-and-factions.md) | Members get the English display names of contracts and factions | Accepted |
 | [0469](0469-catalogue-routes-narrow-to-their-domain-scopes-after-a-transition.md) | Catalogue routes narrow to their domain scopes after a transition | Accepted |

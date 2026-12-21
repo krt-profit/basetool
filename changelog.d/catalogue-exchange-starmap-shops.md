@@ -5,4 +5,5 @@
   (Berechtigung `exchange.catalog.starmap.read`) und die Shops mit Ort, Art, Marke, Objekt der
   Sternenkarte und Artikelliste (Berechtigung `exchange.catalog.shops.read`) als versionierte
   Schnappschüsse lesen. Mitglieder erhalten zur Sternenkarte den englischen Anzeigenamen; die
-  Shops gibt es nur für Mitglieder und ohne Preise.
+  Shops gibt es nur für Mitglieder und ohne Preise. Die öffentliche Variante der Sternenkarte
+  liefert auch die öffentliche Katalog-Route `/catalog/v1/public/` ohne Token aus.

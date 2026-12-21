@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.ingest.config.ExchangeGatewayProperties;
 import de.greluc.krt.profit.basetool.ingest.config.ExchangeScopeTransitionProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.AreaSwitch;
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes;
+import de.greluc.krt.profit.basetool.ingest.contract.PublicCatalogRoutes;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffKind;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
 import de.greluc.krt.profit.basetool.ingest.handoff.StagedHandoff;
@@ -165,6 +166,17 @@ class ExchangeRelaySeamParityTest {
     Field backend = ExchangeController.class.getDeclaredField("BACKEND");
     backend.setAccessible(true);
     assertThat(backend.get(null)).isEqualTo(ExchangeSeam.RELAY_PREFIX);
+  }
+
+  @Test
+  void thePublicRelayServesTheSeamsPublicOperationsBelowTheSeamsPrefixes() {
+    assertThat(PublicCatalogRelay.BACKEND).isEqualTo(ExchangeSeam.PUBLIC_RELAY_PREFIX + "/");
+    assertThat(PublicCatalogRoutes.GATEWAY).isEqualTo(ExchangeSeam.PUBLIC_GATEWAY_PREFIX);
+    assertThat(PublicCatalogRoutes.ROUTES)
+        .containsExactlyInAnyOrderElementsOf(
+            ExchangeSeam.PUBLIC_OPERATIONS.stream()
+                .map(operation -> ExchangeSeam.PUBLIC_GATEWAY_PREFIX + operation.path())
+                .toList());
   }
 
   @Test
