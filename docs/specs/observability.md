@@ -1369,7 +1369,8 @@ abuse detection:
   questions are answered from the line's own host field, since NPM's per-proxy-host files are gone).
   Until 2026-09-20 this was the NPM access-log file tail. The access log uses the `krt_no_query`
   format (`docker/edge/nginx.conf`): the combined layout with the query string and fragment cut
-  from the request target and the referrer, plus `$host` at the end, so a search term — the admin
+  from the request target and the referrer, plus `$upstream_cache_status` (`-` outside the public
+  catalogue's page cache, REQ-OBS-027) and `$host` at the end, so a search term — the admin
   person search sends a name as `?q=` — never reaches the log. `scripts/check-edge-nginx.sh` fails
   when an `access_log` uses another format or the format names `$request`, `$request_uri`, `$args`,
   `$query_string` or `$http_referer`. The last field is the negotiated key-exchange group
@@ -5330,8 +5331,8 @@ ADR-0467) carries its own meters on the `basetool-ingest` job (`application="bas
 Every label is a fixed enumeration; no metric carries an address or a pseudonym (REQ-OBS-006).
 
 - **Requests.** `basetool_ingest_catalog_public_requests_total{domain, outcome}` counts every answer
-  of the route, every label pair registered at zero. `domain` is `manufacturers`, `items` or
-  `unknown`; `outcome` is `ok` (`200`), `not_modified` (`304`), `not_found` (`404`, an unknown
+  of the route, every label pair registered at zero. `domain` is a public domain of
+  `ExchangeRoutes.CATALOG_DOMAINS` or `unknown`; `outcome` is `ok` (`200`), `not_modified` (`304`), `not_found` (`404`, an unknown
   public path), `gone` (`410`, an expired version), `rate_limited` (`429 RATE_LIMITED`, 120 requests
   a minute per network), `quota_exceeded` (`429 QUOTA_EXCEEDED`, 50 transfers per network, domain
   and UTC day; REQ-CATX-017), `busy` (`503 PUBLIC_CATALOG_BUSY`, the route's global budget of 1200 requests a minute),
@@ -5343,6 +5344,10 @@ Every label is a fixed enumeration; no metric carries an address or a pseudonym 
   on a domain's entry point; a `304` is free.
 - **Bytes.** `basetool_ingest_catalog_public_bytes_total{domain}` counts the response bytes of every
   `200` on the route.
+- **Edge cache.** The edge access log's cache status field (`HIT`, `MISS`, `EXPIRED`,
+  `STALE`, `UPDATING`; `-` for an uncached answer) gives the hit ratio of the edge's page cache
+  on the route's version pages: `HIT` lines over every line with a cache status, read in Loki.
+  `scripts/check-edge-nginx.sh` fails when the `krt_no_query` format drops the field.
 - **Switch.** `basetool_ingest_catalog_public_enabled` is `1` while
   `app.exchange.public-catalog.enabled` (`BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED`) is on, else
   `0`.
@@ -5366,7 +5371,8 @@ note in `monitoring/incident-response.md`:
 - **`CataloguePublicCapUnavailable`**: any `unavailable` answer within 10 minutes.
 
 The row "Public catalogue" of the exchange dashboard (`15-exchange.json`) shows the requests by
-outcome, the transfers and bytes by domain, and the switch beside its expectation.
+outcome, the transfers and bytes by domain, the switch beside its expectation, and the edge
+cache's hit ratio and page answers by cache status.
 
 **Acceptance**
 
@@ -5375,11 +5381,13 @@ outcome, the transfers and bytes by domain, and the switch beside its expectatio
 - [x] Every alert above has a promtool rule test that fires and stays silent; the route alert stays
   silent while the expectation is `1` and while the probe fails because the gateway is unreachable.
 - [x] The probe job asserts `404` on the route's entry point.
-- [x] The exchange dashboard shows the four panels.
+- [x] The exchange dashboard shows the six panels.
+- [x] The edge access log carries the cache status before the host and the key-exchange group.
 
 **Enforced by:** `PublicCatalogMetricsTest`, `PublicCatalogAccessLogFilterTest`,
 `PublicCatalogRouteTest`, `monitoring/prometheus/alerts/business.yml`,
 `monitoring/prometheus/tests/catalog_public_route_alerts_test.yml`,
 `monitoring/prometheus/prometheus.yml` (`blackbox-public-catalog-off`),
-`monitoring/grafana/dashboards/15-exchange.json` · **Related:** REQ-CATX-016, REQ-CATX-017, REQ-OBS-006,
+`monitoring/grafana/dashboards/15-exchange.json`, `scripts/check-edge-nginx.sh` · **Related:**
+REQ-CATX-016, REQ-CATX-017, REQ-OBS-006,
 REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109

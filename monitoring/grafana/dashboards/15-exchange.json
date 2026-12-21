@@ -2886,6 +2886,109 @@
           }
         }
       ]
+    },
+    {
+      "id": 65,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 241
+      },
+      "type": "timeseries",
+      "title": "Public catalogue edge cache hit ratio",
+      "description": "Share of the public catalogue's version-page answers the edge served from its page cache (HIT) among all page answers that went through the cache, per hour, from the cache status field of the edge access log (REQ-OBS-027). The entry point is never cached and is not counted.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum(count_over_time({app=\"edge\"} |~ \"\\\"(GET|HEAD) /catalog/v1/public/[a-z][a-z0-9-]*/v/[0-9]+/[0-9]+ \" |~ \"\\\" HIT [^ ]+ [^ ]+$\" [1h])) / sum(count_over_time({app=\"edge\"} |~ \"\\\"(GET|HEAD) /catalog/v1/public/[a-z][a-z0-9-]*/v/[0-9]+/[0-9]+ \" |~ \"\\\" [A-Z]+ [^ ]+ [^ ]+$\" [1h]))",
+          "refId": "A",
+          "legendFormat": "hit ratio",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ]
+    },
+    {
+      "id": 66,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 241
+      },
+      "type": "timeseries",
+      "title": "Public catalogue page answers/hour by cache status",
+      "description": "Version-page answers of the public catalogue per hour by the edge's cache status: HIT from the cache, MISS and EXPIRED fetched from the gateway, STALE served from the cache while the gateway was unreachable, UPDATING while another request refreshed it (REQ-OBS-027).",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (cache_status) (count_over_time({app=\"edge\"} |~ \"\\\"(GET|HEAD) /catalog/v1/public/[a-z][a-z0-9-]*/v/[0-9]+/[0-9]+ \" | regexp \"\\\" (?P<cache_status>[A-Z]+) [^ ]+ [^ ]+$\" [1h]))",
+          "refId": "A",
+          "legendFormat": "{{cache_status}}",
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          }
+        }
+      ]
     }
   ]
 }

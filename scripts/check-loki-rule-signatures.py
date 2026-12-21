@@ -132,25 +132,25 @@ SIGNATURES: dict[str, tuple[list[str], list[str]]] = {
         [
             (
                 '203.0.113.7 - - [20/Dec/2026:20:00:00 +0000] "POST /missions HTTP/2.0" 429 18 "-" '
-                '"Mozilla/5.0" profit-base.online X25519MLKEM768'
+                '"Mozilla/5.0" - profit-base.online X25519MLKEM768'
             ),
             (
                 '203.0.113.8 - - [20/Dec/2026:20:00:01 +0000] "GET /exchange/v1/catalog/manufacturers '
-                'HTTP/2.0" 429 120 "-" "curl/8.18.0" ingest.profit-base.online X25519'
+                'HTTP/2.0" 429 120 "-" "curl/8.18.0" - ingest.profit-base.online X25519'
             ),
         ],
         [
             (
                 '203.0.113.9 - - [20/Dec/2026:20:00:02 +0000] "GET /catalog/v1/public/manufacturers '
-                'HTTP/2.0" 429 139 "-" "curl/8.18.0" ingest.profit-base.online X25519'
+                'HTTP/2.0" 429 139 "-" "curl/8.18.0" - ingest.profit-base.online X25519'
             ),
             (
                 '203.0.113.9 - - [20/Dec/2026:20:00:03 +0000] "HEAD /catalog/v1/public/manufacturers/v/3/1 '
-                'HTTP/1.1" 429 0 "-" "curl/8.18.0" ingest.profit-base.online X25519'
+                'HTTP/1.1" 429 0 "-" "curl/8.18.0" - ingest.profit-base.online X25519'
             ),
             (
                 '203.0.113.7 - - [20/Dec/2026:20:00:04 +0000] "GET /missions HTTP/2.0" 200 5120 "-" '
-                '"Mozilla/5.0" profit-base.online X25519MLKEM768'
+                '"Mozilla/5.0" - profit-base.online X25519MLKEM768'
             ),
         ],
     ),
@@ -163,7 +163,7 @@ SIGNATURES: dict[str, tuple[list[str], list[str]]] = {
             ),
             (
                 '203.0.113.8 - - [09/Dec/2026:20:00:01 +0000] "GET /exchange/v1/openapi.json HTTP/1.1" '
-                '200 20480 "-" "curl/8.18.0" ingest.profit-base.online prime256v1'
+                '200 20480 "-" "curl/8.18.0" - ingest.profit-base.online prime256v1'
             ),
             (
                 '203.0.113.9 - - [09/Dec/2026:20:00:02 +0000] "GET / HTTP/1.1" 200 512 "-" '
@@ -173,7 +173,7 @@ SIGNATURES: dict[str, tuple[list[str], list[str]]] = {
         [
             (
                 '203.0.113.7 - - [09/Dec/2026:20:00:03 +0000] "GET /.well-known/acme-challenge/x '
-                'HTTP/1.1" 200 87 "-" "Mozilla/5.0" profit-base.online -'
+                'HTTP/1.1" 200 87 "-" "Mozilla/5.0" - profit-base.online -'
             ),
             (
                 '203.0.113.7 - - [09/Dec/2026:20:00:04 +0000] "GET / HTTP/2.0" 200 512 "-" '
@@ -191,11 +191,11 @@ CLEARED_BY: dict[str, list[str]] = {
     "EdgePostQuantumKeyExchangeAbsent": [
         (
             '203.0.113.10 - - [09/Dec/2026:20:00:05 +0000] "GET / HTTP/3.0" 200 512 "-" '
-            '"Blackbox-Exporter/0.30.0" profit-base.online X25519MLKEM768'
+            '"Blackbox-Exporter/0.30.0" - profit-base.online X25519MLKEM768'
         ),
         (
             '203.0.113.11 - - [09/Dec/2026:20:00:06 +0000] "GET /login HTTP/2.0" 302 0 "-" '
-            '"Mozilla/5.0" grafana.profit-base.online SecP256r1MLKEM768'
+            '"Mozilla/5.0" - grafana.profit-base.online SecP256r1MLKEM768'
         ),
     ],
 }
@@ -206,7 +206,7 @@ WRITTEN_BY: dict[str, str] = {
     "Refused an internal client certificate: service {} is not admitted": (
         "tls-support/src/main/java/de/greluc/krt/profit/basetool/tls/ServiceAllowListTrustManager.java"
     ),
-    '"$http_user_agent" $host $ssl_curve\';': "docker/edge/nginx.conf",
+    "$upstream_cache_status $host $ssl_curve';": "docker/edge/nginx.conf",
 }
 
 FILTER = re.compile(r'(\|~|\|=|!~|!=)\s*"((?:[^"\\]|\\.)*)"')

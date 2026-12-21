@@ -648,8 +648,8 @@ redirects. A row carries, besides REQ-CATX-003:
 | `items[]` | `{itemBt, itemGuid}`, the items the shop's list names, rows of `items`, ordered by `itemGuid`, an item without GUID last; `null` while the list is unknown |
 
 `visibleInBasetool` is `false` for a retired shop. Prices are not delivered: UEX prices stay out,
-and the archive's designer prices are not imported yet. The UEX terminal link and every bookkeeping
-column stay out too.
+and the archive's designer prices (`definitions.shopInventories`, encrypted in the archive) are not
+imported. The UEX terminal link and every bookkeeping column stay out too.
 
 Corrections of the P4K shop record mark `/entityGuid`, `/entityName`, `/registryName`,
 `/starSystem` (for `system`), `/locationName` (for `location`), `/starmapObjectGuid`, `/kind`,

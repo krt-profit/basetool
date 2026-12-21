@@ -224,6 +224,10 @@ check_mode() {
   # shellcheck disable=SC2016
   grep -qE '\$(request|request_uri|args|query_string|http_referer)([^_a-z]|$)' <<<"${fmt}" \
     && fail "${mode}: the krt_no_query format logs the query string or the raw referrer"
+  # The public catalogue's cache hit ratio is read from this field (REQ-OBS-027).
+  # shellcheck disable=SC2016
+  grep -qF '$upstream_cache_status $host $ssl_curve' <<<"${fmt}" \
+    || fail "${mode}: the krt_no_query format does not log the cache status before the host and the key-exchange group"
 
   grep -qE '^[[:space:]]*error_log stderr warn;' "${dump}" \
     || fail "${mode}: the error log does not go to stderr, the redaction filter's FIFO"
@@ -866,12 +870,12 @@ check_runtime() {
   for kex in X25519MLKEM768 X25519; do
     for spec in "${kex_specs[@]}"; do
       read -r tag transport proto <<<"${spec}"
-      grep -qE "\"GET /kex-${kex}-${tag} ${proto}\" 200 [0-9]+ \"[^\"]*\" \"[^\"]*\" ${frontend} ${kex}\$" \
+      grep -qE "\"GET /kex-${kex}-${tag} ${proto}\" 200 [0-9]+ \"[^\"]*\" \"[^\"]*\" - ${frontend} ${kex}\$" \
         "${CERT_DIR}/rt-stdout" \
         || fail "runtime: a ${proto} request over ${kex} did not end its access line with ${kex}: $(grep -F "/kex-${kex}-${tag}" "${CERT_DIR}/rt-stdout")"
     done
   done
-  grep -qE "\"GET /kex-plain HTTP/1\.1\" [0-9]{3} [0-9]+ \"[^\"]*\" \"[^\"]*\" ${frontend} -\$" "${CERT_DIR}/rt-stdout" \
+  grep -qE "\"GET /kex-plain HTTP/1\.1\" [0-9]{3} [0-9]+ \"[^\"]*\" \"[^\"]*\" - ${frontend} -\$" "${CERT_DIR}/rt-stdout" \
     || fail "runtime: a plain-HTTP access line does not end with '-': $(grep -F /kex-plain "${CERT_DIR}/rt-stdout")"
 
   echo "==> runtime: an upstream leaf from another CA is refused"
