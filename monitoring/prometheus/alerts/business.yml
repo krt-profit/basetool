@@ -374,6 +374,33 @@ groups:
           summary: "A registered exchange client is refused unusually often"
           description: "The ingest gateway refused more than 30 requests of one registered client (client_id) in 15 minutes for a reason other than its own limits - typically a release below the minimum version, a capability the registry does not grant, revoked keys or broken DPoP proofs after a client update (REQ-XCH-028). Check the per-client panel and the refusal reasons on the operations dashboard, then contact the client's author or suspend it under Administration - Verbundene Anwendungen."
 
+      - alert: ExchangeCatalogSnapshotBuildFailing
+        expr: sum by (domain) (increase(basetool_exchange_catalog_snapshot_builds_total{outcome="failed"}[1h])) >= 2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The exchange catalogue snapshot build of {{ $labels.domain }} keeps failing"
+          description: "The snapshot build of catalogue domain {{ $labels.domain }} failed at least twice in the last hour (REQ-CATX-012). Exchange clients keep getting the last good version, so the catalogue they see falls behind every import and correction. Read the ERROR line 'Exchange catalogue snapshot build of {{ $labels.domain }} failed' in the backend log: a row larger than a 1 MiB page fails the build until the row or the page cap changes; a database error usually clears with the next tick."
+
+      - alert: ExchangeCatalogSnapshotStale
+        expr: (max by (domain) (basetool_exchange_catalog_snapshot_checked_timestamp_seconds) < on() group_left() max(basetool_exchange_catalog_source_changed_timestamp_seconds)) and on() ((time() - max(basetool_exchange_catalog_source_changed_timestamp_seconds > 0)) > 3600)
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The exchange catalogue snapshot of {{ $labels.domain }} is older than the catalogue"
+          description: "The catalogue changed (a P4K import was applied or a P4K correction changed) more than an hour ago, and no snapshot build of catalogue domain {{ $labels.domain }} has finished without failing since (REQ-CATX-006, REQ-CATX-012). Exchange clients still read the snapshot from before the change. Check ExchangeCatalogSnapshotBuildFailing and ScheduledJobStale for exchange_catalog_snapshot_build, and the INFO line 'Exchange catalogue snapshot build skipped' in the backend log: a catalogue sync or import that holds the catalogue lock for a long time skips every tick."
+
+      - alert: ExchangeCatalogPageNearRelayCap
+        expr: max by (domain) (basetool_exchange_catalog_page_bytes_max) > 1572864
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "An exchange catalogue page of {{ $labels.domain }} nears the gateway's relay cap"
+          description: "The largest current snapshot page of catalogue domain {{ $labels.domain }} is over 1.5 MiB, 75 % of the 2 MiB answer the ingest gateway relays (app.ingest.max-payload-bytes, REQ-CATX-005). A page past that cap is refused at the gateway and clients cannot finish the transfer. Lower the page cap of the snapshot build (ExchangeCatalogPacker.MAX_PAGE_BYTES) back under 1.5 MiB, or raise the gateway's cap with the backend's, before the next build."
+
       - alert: ExchangeRegistryUnreadableAtGateway
         expr: sum(increase(basetool_ingest_exchange_refused_total{reason="registry_unavailable"}[5m])) > 0
         for: 5m

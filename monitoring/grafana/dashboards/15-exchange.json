@@ -2047,7 +2047,7 @@
         "y": 174
       },
       "type": "row",
-      "title": "Public catalogue",
+      "title": "Catalogue",
       "collapsed": false,
       "panels": []
     },
@@ -2058,6 +2058,252 @@
         "w": 12,
         "x": 0,
         "y": 175
+      },
+      "type": "timeseries",
+      "title": "Catalogue snapshot versions by domain and variant",
+      "description": "The current snapshot version of each catalogue domain and variant (member, public); 0 until the first build. A step is a new version after an import or a correction changed the domain's rows (REQ-CATX-005, REQ-CATX-012).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "max by (domain, variant) (basetool_exchange_catalog_snapshot_version)",
+          "refId": "A",
+          "legendFormat": "{{domain}} {{variant}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 49,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 175
+      },
+      "type": "timeseries",
+      "title": "Catalogue snapshot builds/hour by outcome",
+      "description": "Snapshot builds per hour by domain and outcome (new_version, unchanged, failed); the build runs every 15 minutes while the catalogue is not locked. Two failures of a domain in an hour fire ExchangeCatalogSnapshotBuildFailing (REQ-CATX-012).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (domain, outcome) (increase(basetool_exchange_catalog_snapshot_builds_total[1h]))",
+          "refId": "A",
+          "legendFormat": "{{domain}} {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 50,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 183
+      },
+      "type": "timeseries",
+      "title": "Largest catalogue page",
+      "description": "The body size of the largest current page of each catalogue domain over both variants. The build caps a page at 1 MiB (orange line); the ingest gateway relays at most 2 MiB (red line), and ExchangeCatalogPageNearRelayCap fires above 1.5 MiB (REQ-CATX-005).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1048576
+              },
+              {
+                "color": "red",
+                "value": 2097152
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "max by (domain) (basetool_exchange_catalog_page_bytes_max)",
+          "refId": "A",
+          "legendFormat": "{{domain}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 51,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 183
+      },
+      "type": "timeseries",
+      "title": "Catalogue checked vs changed age",
+      "description": "How long ago each domain's snapshot build last finished without failing, beside how long ago the catalogue last changed (the later of the latest applied P4K import and the last P4K correction change). A domain whose checked age stays above the changed age for over an hour fires ExchangeCatalogSnapshotStale (REQ-CATX-012).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "time() - max by (domain) (basetool_exchange_catalog_snapshot_checked_timestamp_seconds > 0)",
+          "refId": "A",
+          "legendFormat": "{{domain}} checked",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        },
+        {
+          "expr": "time() - max(basetool_exchange_catalog_source_changed_timestamp_seconds > 0)",
+          "refId": "B",
+          "legendFormat": "catalogue changed",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 52,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 191
+      },
+      "type": "row",
+      "title": "Public catalogue",
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 53,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 192
       },
       "type": "timeseries",
       "title": "Public catalogue requests/min by outcome",
@@ -2103,12 +2349,12 @@
       ]
     },
     {
-      "id": 49,
+      "id": 54,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 175
+        "y": 192
       },
       "type": "timeseries",
       "title": "Public catalogue transfers/hour by domain",
@@ -2154,12 +2400,12 @@
       ]
     },
     {
-      "id": 50,
+      "id": 55,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 183
+        "y": 200
       },
       "type": "timeseries",
       "title": "Public catalogue bytes/hour by domain",
@@ -2205,12 +2451,12 @@
       ]
     },
     {
-      "id": 51,
+      "id": 56,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 183
+        "y": 200
       },
       "type": "stat",
       "title": "Public catalogue route switch",
