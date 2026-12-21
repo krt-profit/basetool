@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeSchemas;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.idempotency.ExchangeIdempotencyFilter;
+import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
 import de.greluc.krt.profit.basetool.ingest.problem.Problems;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
@@ -537,6 +538,27 @@ class ExchangeRelayResponses {
       answer.header(HttpHeaders.RETRY_AFTER, retryAfter);
     }
     return answer.body(problem);
+  }
+
+  /**
+   * Answers that a daily limit is exhausted until the next UTC day.
+   *
+   * @param detail the detail
+   * @return {@code 429 QUOTA_EXCEEDED} with {@code Retry-After} up to the next UTC day
+   */
+  @NotNull
+  ResponseEntity<?> quotaExceeded(@NotNull String detail) {
+    ProblemDetail problem =
+        Problems.of(
+            loggingProperties,
+            HttpStatus.TOO_MANY_REQUESTS,
+            "Refused",
+            ExchangeRefusals.QUOTA_EXCEEDED,
+            detail);
+    return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+        .header(HttpHeaders.RETRY_AFTER, String.valueOf(quotas.secondsUntilTomorrow()))
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
   }
 
   /**

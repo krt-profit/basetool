@@ -129,7 +129,15 @@ class ExchangeRegistrySnapshotTest {
                 Map.of(
                     "app",
                     new ExchangeRegistrySnapshot.Client(
-                        "Renamed", ExchangeClientStatus.ACTIVE, List.of("a"), "2.0.0", 5, 7))));
+                        "Renamed",
+                        ExchangeClientStatus.ACTIVE,
+                        List.of("a"),
+                        "2.0.0",
+                        5,
+                        7,
+                        3,
+                        30,
+                        2))));
 
     assertThat(ExchangeRegistrySnapshot.restricts(before, after)).isFalse();
     assertThat(ExchangeRegistrySnapshot.restrictiveMerge(before, after)).isEqualTo(before);
@@ -179,6 +187,6 @@ class ExchangeRegistrySnapshotTest {
   private static @NotNull ExchangeRegistrySnapshot.Client client(
       @NotNull ExchangeClientStatus status, String... capabilities) {
     return new ExchangeRegistrySnapshot.Client(
-        "App", status, List.of(capabilities), null, null, null);
+        "App", status, List.of(capabilities), null, null, null, null, null, null);
   }
 }

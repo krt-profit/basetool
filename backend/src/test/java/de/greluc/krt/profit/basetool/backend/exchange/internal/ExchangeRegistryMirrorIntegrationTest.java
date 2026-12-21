@@ -265,6 +265,9 @@ class ExchangeRegistryMirrorIntegrationTest {
                   null,
                   null,
                   null,
+                  null,
+                  null,
+                  null,
                   client.getVersion()));
           registryService.updateSwitch(ExchangeSwitch.GLOBAL, false, settings.getVersion());
           ExchangeRegistrySnapshot during = mirrored();
@@ -462,6 +465,9 @@ class ExchangeRegistryMirrorIntegrationTest {
             clientId,
             "VerseKit",
             Set.of(ExchangeCapability.CONNECT, ExchangeCapability.BLUEPRINTS_READ),
+            null,
+            null,
+            null,
             null,
             null,
             null,

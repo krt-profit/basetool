@@ -131,13 +131,13 @@ groups:
           description: "The edge access log shows an elevated 5xx rate — catches upstream failures app metrics cannot see."
 
       - alert: EdgeRateLimitSpike
-        expr: sum(rate({app="edge"} |~ " 429 " [5m])) > 1
+        expr: 'sum(rate({app="edge"} |~ " 429 " !~ "\"[A-Z]+ /catalog/v1/public/" [5m])) > 1'
         for: 10m
         labels:
           severity: warning
         annotations:
           summary: "Edge rate limiter engaged"
-          description: "The edge access log shows a sustained 429 rate — the per-IP limiter (or the backend rate limiter) is rejecting a flood. Check source IPs in the edge stream."
+          description: "The edge access log shows a sustained 429 rate — the per-IP limiter (or the backend rate limiter) is rejecting a flood. Check source IPs in the edge stream. The public catalogue route (/catalog/v1/public/) is left out: its anonymous clients are expected to run into that route's own limits, which are watched on the gateway's metrics rather than here."
 
       - alert: EdgePostQuantumKeyExchangeAbsent
         expr: '(sum(count_over_time({app="edge"} |~ "\" [0-9]{3} [0-9]+ \"" |~ " [0-9A-Za-z]+$" !~ "MLKEM[0-9]+$" [30m])) > 10) unless (sum(count_over_time({app="edge"} |~ "\" [0-9]{3} [0-9]+ \"" |~ " [0-9A-Za-z]*MLKEM[0-9]+$" [30m])) > 0)'
