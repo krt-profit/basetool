@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.ingest.observability;
 
 import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
+import de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -37,7 +38,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Sets the {@code userId} MDC field to the authenticated caller's JWT {@code sub}, never a name
- * (REQ-OBS-001/-004).
+ * (REQ-OBS-001/-004); on a catalogue read it is the member's pseudonym with the {@link
+ * #PSEUDONYM_PREFIX} instead (REQ-CATX-014).
  *
  * <p>Installed inside the security chain after {@code BearerTokenAuthenticationFilter}, not as a
  * component. It never removes the key; {@link
@@ -46,7 +48,13 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @RequiredArgsConstructor
 public class UserIdMdcFilter extends OncePerRequestFilter {
 
+  /** The prefix that marks a pseudonym in the {@code userId} field. */
+  public static final String PSEUDONYM_PREFIX = "p:";
+
   private final LoggingProperties loggingProperties;
+
+  /** Pseudonymises the member on catalogue reads. */
+  private final CatalogMemberPseudonyms pseudonyms;
 
   @Override
   protected void doFilterInternal(
@@ -56,7 +64,11 @@ public class UserIdMdcFilter extends OncePerRequestFilter {
       throws ServletException, IOException {
     String sub = authenticatedSubject();
     if (sub != null) {
-      MDC.put(loggingProperties.userIdMdcKey(), sub);
+      MDC.put(
+          loggingProperties.userIdMdcKey(),
+          ExchangeRoutes.isCatalog(request.getMethod(), request.getRequestURI())
+              ? PSEUDONYM_PREFIX + pseudonyms.of(sub)
+              : sub);
     }
     filterChain.doFilter(request, response);
   }

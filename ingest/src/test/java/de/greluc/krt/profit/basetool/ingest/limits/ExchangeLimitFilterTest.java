@@ -37,10 +37,16 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
 import com.nimbusds.jose.jwk.ECKey;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
+import de.greluc.krt.profit.basetool.ingest.observability.ExchangeAnswerCode;
+import de.greluc.krt.profit.basetool.ingest.observability.MetricNames;
+import de.greluc.krt.profit.basetool.ingest.observability.UserIdMdcFilter;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
@@ -51,7 +57,10 @@ import de.greluc.krt.profit.basetool.ingest.store.ExchangeCatalogTransfers.Admis
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
+import de.greluc.krt.profit.basetool.ingest.support.LogCapture;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -112,6 +121,7 @@ class ExchangeLimitFilterTest {
       "{\"dryRun\":false,\"applied\":4,\"unchanged\":0,\"notApplied\":0,\"results\":[]}";
 
   @Autowired private WebApplicationContext context;
+  @Autowired private MeterRegistry meterRegistry;
 
   @MockitoBean private JwtDecoder jwtDecoder;
   @MockitoBean private HandoffStagingService handoffStagingService;
@@ -373,10 +383,75 @@ class ExchangeLimitFilterTest {
   }
 
   @Test
+  void catalogueReadsAreCountedByOutcomeAndLoggedUnderThePseudonymOnly() throws Exception {
+    relayCatalogPage();
+    when(catalogTransfers.admitVersion(any(), any(), anyString(), anyInt()))
+        .thenReturn(Admission.FREE);
+    double okBefore = catalogRequests("ok");
+    double limitedBefore = catalogRequests("rate_limited");
+
+    List<ILoggingEvent> events =
+        LogCapture.captureAll(
+            Level.INFO,
+            () -> {
+              for (int i = 0; i < 4; i++) {
+                call(HttpMethod.GET, CATALOG_PAGE);
+              }
+            });
+
+    assertThat(catalogRequests("ok") - okBefore).isEqualTo(3.0);
+    assertThat(catalogRequests("rate_limited") - limitedBefore).isEqualTo(1.0);
+    assertThat(events)
+        .filteredOn(event -> event.getFormattedMessage().startsWith("catalog read"))
+        .hasSize(4)
+        .allSatisfy(event ->
+            assertThat(event.getMDCPropertyMap().get("userId"))
+                .matches(UserIdMdcFilter.PSEUDONYM_PREFIX + "[0-9a-f]{16}"));
+    assertThat(events)
+        .isNotEmpty()
+        .allSatisfy(event -> {
+          assertThat(event.getFormattedMessage()).doesNotContain(member);
+          assertThat(event.getMDCPropertyMap().values()).doesNotContain(member);
+        });
+  }
+
+  @Test
+  void aRefusalNotesItsCodeOnTheRequest() throws Exception {
+    when(catalogTransfers.admitVersion(any(), any(), anyString(), anyInt()))
+        .thenReturn(Admission.EXHAUSTED);
+
+    call(HttpMethod.GET, CATALOG_PAGE)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(request().attribute(ExchangeAnswerCode.ATTRIBUTE, "QUOTA_EXCEEDED"));
+  }
+
+  @Test
   void theResetEstimateRoundsUp() {
     assertThat(ExchangeLimitFilter.secondsUntilFull(120, 120)).isZero();
     assertThat(ExchangeLimitFilter.secondsUntilFull(120, 119)).isEqualTo(1L);
     assertThat(ExchangeLimitFilter.secondsUntilFull(2, 0)).isEqualTo(60L);
+  }
+
+  /**
+   * Reads the member's client's manufacturers catalogue requests of one outcome.
+   *
+   * @param outcome the outcome label
+   * @return the count so far
+   */
+  private double catalogRequests(@NotNull String outcome) {
+    return meterRegistry
+        .get(MetricNames.EXCHANGE_CATALOG_REQUESTS)
+        .tags(
+            MetricNames.TAG_CLIENT_ID,
+            CLIENT,
+            MetricNames.TAG_DOMAIN,
+            "manufacturers",
+            MetricNames.TAG_VARIANT,
+            "member",
+            MetricNames.TAG_OUTCOME,
+            outcome)
+        .counter()
+        .count();
   }
 
   /**
