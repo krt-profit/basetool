@@ -108,10 +108,10 @@ and image, a security release), keycloak-spi's `protobuf` floor 4.37.1 and `open
 `actions/upload-pages-artifact` v5.0.1, `peter-evans/create-pull-request` v8.1.4, hadolint 2.17.0,
 cosign v3.1.7, Redoc 3.4.1, the rebuilt `ubi10:10.3`, `ubi10-micro:10.3`,
 `eclipse-temurin:25-jre-ubi10-minimal`, `nginx-unprivileged:1.31.11-alpine`, `debian:trixie-slim`
-and `alpine:3` digests, Alloy v1.23.0 and the npm and pip lockfile patches. Keycloak 26.8.3 ships Guava 33.7.2,
-which fixes CVE-2026-102554, so the image no longer replaces the bundled Guava (ADR-0443
-Amendment 1). Error Prone 2.54.0 reports `MixedMutabilityReturnType` and `IfChainToSwitch`; the
-53 findings were fixed in a separate pull request first. Alloy's pin follows the host package
+and `alpine:3` digests, Alloy v1.23.0 and the npm and pip lockfile patches. Keycloak 26.8.3 ships
+Guava 33.7.2, which fixes CVE-2026-102554, so the image no longer replaces the bundled Guava
+(ADR-0443 Amendment 1). Error Prone 2.54.0 reports `MixedMutabilityReturnType` and
+`IfChainToSwitch`; @greluc chose to fix their 54 findings in #4162 first. Alloy's pin follows the host package
 (REQ-OPS-032, ADR-0199), and production ran 1.22.1; @greluc chose to take v1.23.0 and upgrade the
 hosts' package with it, so `host-exporter-versions` fails until both hosts run 1.23.0. Gradle
 9.9.4, the Temurin 27 images, PostgreSQL 18, Redis 8, lego v5.10.3, the other monitoring images,
