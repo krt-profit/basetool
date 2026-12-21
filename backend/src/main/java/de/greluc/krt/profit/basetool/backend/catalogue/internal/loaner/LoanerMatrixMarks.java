@@ -70,7 +70,7 @@ class LoanerMatrixMarks {
     Set<UUID> cleared = new HashSet<>(stored);
     cleared.removeAll(wanted);
     if (marked.isEmpty() && cleared.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     Set<UUID> touched = new HashSet<>(marked);
     touched.addAll(cleared);

@@ -19,14 +19,16 @@
 
 package de.greluc.krt.profit.basetool.ingest.config;
 
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * The exchange's default limits (REQ-XCH-023, owner decision 2026-09-27); a registry client's
- * {@code requestsPerMinute} and {@code writesPerDay} override the per-member ones.
+ * The exchange's default limits (REQ-XCH-023, REQ-CATX-014); a registry client's {@code
+ * requestsPerMinute}, {@code writesPerDay} and catalogue limits override the matching defaults.
  *
  * @param memberPerMinute requests per minute per client and member
  * @param clientPerMinute requests per minute per client, over all its members
@@ -36,6 +38,12 @@ import org.springframework.validation.annotation.Validated;
  * @param dpopProofsPerMember the most live DPoP proofs one member may hold in the replay cache of
  *     one path scope
  * @param dpopProofsTotal the most live DPoP proofs the replay cache of one path scope holds
+ * @param catalogMemberPerMinute catalogue requests per minute per client and member
+ * @param catalogClientPerMinute catalogue requests per minute per client, over all its members, at
+ *     least {@code catalogMemberPerMinute}
+ * @param catalogTransfersPerDay catalogue transfers per UTC day per client, member and domain
+ * @param catalogResolveRefsPerTransfer the references of a {@code resolve} that count as one
+ *     catalogue transfer
  */
 @Validated
 @ConfigurationProperties(prefix = "app.exchange.limits")
@@ -46,4 +54,20 @@ public record ExchangeLimitProperties(
     @Min(1) @DefaultValue("10") int accountChecksPerHour,
     @Min(100) @DefaultValue("50000") int trackedBuckets,
     @Min(1) @DefaultValue("600") int dpopProofsPerMember,
-    @Min(1000) @DefaultValue("100000") int dpopProofsTotal) {}
+    @Min(1000) @DefaultValue("100000") int dpopProofsTotal,
+    @Min(1) @DefaultValue("60") int catalogMemberPerMinute,
+    @Min(1) @DefaultValue("600") int catalogClientPerMinute,
+    @Min(1) @DefaultValue("10") int catalogTransfersPerDay,
+    @Min(1) @Max(500) @DefaultValue("500") int catalogResolveRefsPerTransfer) {
+
+  /**
+   * Tells whether one member's catalogue budget fits inside its client's.
+   *
+   * @return {@code true} when {@code catalogMemberPerMinute} is at most {@code
+   *     catalogClientPerMinute}
+   */
+  @AssertTrue(message = "catalog-member-per-minute must not exceed catalog-client-per-minute")
+  public boolean isCatalogMemberWithinClient() {
+    return catalogMemberPerMinute <= catalogClientPerMinute;
+  }
+}

@@ -50,7 +50,15 @@ class ExchangeRefusalsTest {
                 Map.of(
                     "versekit",
                     new ExchangeRegistry.Client(
-                        "VerseKit", true, Set.of("exchange.connect"), null, null, null))));
+                        "VerseKit",
+                        true,
+                        Set.of("exchange.connect"),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null))));
     refusals.register();
   }
 

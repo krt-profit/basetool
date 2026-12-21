@@ -196,7 +196,7 @@ public class OrgUnitBankResponsibilityService
             .map(Bereich::getId)
             .toList();
     if (profitBereichIds.isEmpty()) {
-      return Set.of();
+      return new LinkedHashSet<>();
     }
     return new LinkedHashSet<>(
         orgUnitMembershipRepository.findUserIdsByOrgUnitIdsAndRole(

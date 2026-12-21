@@ -111,6 +111,32 @@ class ExchangeRoutesContractTest {
   }
 
   @Test
+  void onlyTheCatalogueDomainsAreHeldToTheCatalogueLimitsAndOnlyTheirPagesCount() {
+    Map<String, String> domains =
+        Map.of(
+            "/exchange/v1/catalog/manufacturers", "manufacturers",
+            "/exchange/v1/catalog/manufacturers/v/7/1", "manufacturers",
+            "/exchange/v1/catalog/items", "items",
+            "/exchange/v1/catalog/items/v/7/1", "items");
+    domains.forEach((path, domain) -> {
+      ExchangeRoutes.Route route = ExchangeRoutes.find("GET", path).orElseThrow();
+      assertThat(route.catalogDomain()).as(path).isEqualTo(domain);
+      assertThat(route.catalogVersion(path))
+          .as(path)
+          .isEqualTo(path.endsWith("/v/7/1") ? "7" : null);
+    });
+    ExchangeRoutes.Route page =
+        ExchangeRoutes.find("GET", "/exchange/v1/catalog/items/v/7/1").orElseThrow();
+    assertThat(page.catalogVersion("/exchange/v1/catalog/items/v/07/1")).isNull();
+    assertThat(ExchangeRoutes.find("POST", "/exchange/v1/catalog/resolve").orElseThrow())
+        .extracting(ExchangeRoutes.Route::catalogDomain)
+        .isNull();
+    assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/locations").orElseThrow())
+        .extracting(ExchangeRoutes.Route::catalogDomain)
+        .isNull();
+  }
+
+  @Test
   void theChangeDraftBankRequestHomeLocationAndJobOrderRoutesAreTheWrites() {
     Set<String> writes = new TreeSet<>();
     for (ExchangeRoutes.Route route : ExchangeRoutes.ROUTES) {

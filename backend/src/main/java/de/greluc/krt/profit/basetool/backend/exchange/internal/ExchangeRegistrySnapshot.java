@@ -89,6 +89,12 @@ public record ExchangeRegistrySnapshot(
    * @param minClientVersion the oldest served release, or {@code null}
    * @param requestsPerMinute the per-minute limit override, or {@code null}
    * @param writesPerDay the daily write quota override, or {@code null}
+   * @param catalogMemberRequestsPerMinute the catalogue requests per minute and member override, or
+   *     {@code null}
+   * @param catalogClientRequestsPerMinute the catalogue requests per minute over all members
+   *     override, or {@code null}
+   * @param catalogTransfersPerDay the catalogue transfers per day, member and domain override, or
+   *     {@code null}
    */
   public record Client(
       @NotNull String displayName,
@@ -96,7 +102,10 @@ public record ExchangeRegistrySnapshot(
       @NotNull @Unmodifiable List<String> capabilities,
       @Nullable String minClientVersion,
       @Nullable Integer requestsPerMinute,
-      @Nullable Integer writesPerDay) {
+      @Nullable Integer writesPerDay,
+      @Nullable Integer catalogMemberRequestsPerMinute,
+      @Nullable Integer catalogClientRequestsPerMinute,
+      @Nullable Integer catalogTransfersPerDay) {
 
     /**
      * Sorts and copies the capabilities.
@@ -107,6 +116,12 @@ public record ExchangeRegistrySnapshot(
      * @param minClientVersion the oldest served release, or {@code null}
      * @param requestsPerMinute the per-minute limit override, or {@code null}
      * @param writesPerDay the daily write quota override, or {@code null}
+     * @param catalogMemberRequestsPerMinute the catalogue requests per minute and member override,
+     *     or {@code null}
+     * @param catalogClientRequestsPerMinute the catalogue requests per minute over all members
+     *     override, or {@code null}
+     * @param catalogTransfersPerDay the catalogue transfers per day, member and domain override, or
+     *     {@code null}
      */
     public Client {
       capabilities = capabilities.stream().sorted().distinct().toList();
@@ -134,7 +149,10 @@ public record ExchangeRegistrySnapshot(
               row.getCapabilities().stream().map(ExchangeCapability::getScope).toList(),
               row.getMinClientVersion(),
               row.getRequestsPerMinute(),
-              row.getWritesPerDay()));
+              row.getWritesPerDay(),
+              row.getCatalogMemberRequestsPerMinute(),
+              row.getCatalogClientRequestsPerMinute(),
+              row.getCatalogTransfersPerDay()));
     }
     if (settings == null) {
       return switchedOff(clients);
@@ -184,7 +202,10 @@ public record ExchangeRegistrySnapshot(
               capabilities,
               then.minClientVersion(),
               then.requestsPerMinute(),
-              then.writesPerDay()));
+              then.writesPerDay(),
+              then.catalogMemberRequestsPerMinute(),
+              then.catalogClientRequestsPerMinute(),
+              then.catalogTransfersPerDay()));
     }
     Set<ExchangeSwitch> on = EnumSet.noneOf(ExchangeSwitch.class);
     on.addAll(before.switchedOn());

@@ -36,6 +36,7 @@ import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeCatalogTransfers;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -98,6 +99,7 @@ class ExchangeOrgDemandRouteTest {
   @MockitoBean private ExchangeRegistryReader registryReader;
   @MockitoBean private ExchangeRevocationReader revocationReader;
   @MockitoBean private ExchangeRelay relay;
+  @MockitoBean private ExchangeCatalogTransfers catalogTransfers;
 
   private MockMvc mockMvc;
   private ECKey key;

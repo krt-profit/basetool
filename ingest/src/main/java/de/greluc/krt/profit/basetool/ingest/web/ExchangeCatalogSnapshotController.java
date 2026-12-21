@@ -57,9 +57,6 @@ public class ExchangeCatalogSnapshotController {
   /** The {@code Cache-Control} of a page, which never changes within its version. */
   static final String PAGE_CACHE_CONTROL = "private, max-age=604800, immutable";
 
-  /** A snapshot version: a positive integer of at most 18 digits, so it fits a {@code long}. */
-  private static final Pattern VERSION = Pattern.compile("^[1-9][0-9]{0,17}$");
-
   /** A page number: a positive integer of at most 6 digits. */
   private static final Pattern PAGE = Pattern.compile("^[1-9][0-9]{0,5}$");
 
@@ -529,7 +526,8 @@ public class ExchangeCatalogSnapshotController {
       @NotNull String page,
       @NotNull HttpServletRequest request,
       @Nullable String acceptLanguage) {
-    if (!VERSION.matcher(version).matches() || !PAGE.matcher(page).matches()) {
+    if (!ExchangeRoutes.CATALOG_VERSION.matcher(version).matches()
+        || !PAGE.matcher(page).matches()) {
       return responses.problem(
           HttpStatus.NOT_FOUND.value(), ExchangeRefusals.NOT_FOUND, NOT_FOUND_DETAIL);
     }

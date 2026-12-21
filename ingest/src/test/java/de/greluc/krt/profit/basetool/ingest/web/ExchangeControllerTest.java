@@ -22,6 +22,8 @@ package de.greluc.krt.profit.basetool.ingest.web;
 import static de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport.ok;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -42,7 +44,9 @@ import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.handoff.HandoffStagingService;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
+import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
 import de.greluc.krt.profit.basetool.ingest.relay.ExchangeRelay;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeCatalogTransfers;
 import de.greluc.krt.profit.basetool.ingest.support.ExchangeTestSupport;
 import java.time.Instant;
 import java.util.Set;
@@ -53,11 +57,13 @@ import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 import tools.jackson.databind.JsonNode;
@@ -84,6 +90,7 @@ class ExchangeControllerTest {
   @MockitoBean private ExchangeRegistryReader registryReader;
   @MockitoBean private ExchangeRevocationReader revocationReader;
   @MockitoBean private ExchangeRelay relay;
+  @MockitoBean private ExchangeCatalogTransfers catalogTransfers;
 
   private MockMvc mockMvc;
   private ECKey key;
@@ -144,6 +151,75 @@ class ExchangeControllerTest {
         .containsExactlyInAnyOrder("exchange.connect", "exchange.stock.read");
     assertThat(admitted.getValue().connectedAt())
         .isBetween(Instant.now().getEpochSecond() - 120L, Instant.now().getEpochSecond());
+  }
+
+  @Test
+  void aResolveOfItemsCountsAgainstTheItemsDailyCap() throws Exception {
+    when(catalogTransfers.admitResolve(any(), any(), anyLong(), anyInt()))
+        .thenReturn(ExchangeCatalogTransfers.Admission.COUNTED);
+    when(relay.forward(any(), anyString(), any(), any(), any()))
+        .thenReturn(ok("{\"results\":[{\"index\":0,\"status\":\"unmatched\"}]}"));
+
+    resolve("{\"kind\":\"ITEM\",\"refs\":[{\"name\":\"x\"},{\"name\":\"y\"}]}")
+        .andExpect(status().isOk());
+
+    verify(catalogTransfers)
+        .admitResolve(
+            any(),
+            eq(
+                new ExchangeCatalogTransfers.Scope(
+                    ExchangeTestSupport.CLIENT, member, "items", "member")),
+            eq(1L),
+            eq(10));
+    verify(catalogTransfers, never()).refund(any());
+  }
+
+  @Test
+  void aResolveOfAnotherKindIsNotCounted() throws Exception {
+    when(relay.forward(any(), anyString(), any(), any(), any()))
+        .thenReturn(ok("{\"results\":[{\"index\":0,\"status\":\"unmatched\"}]}"));
+
+    resolve("{\"kind\":\"BLUEPRINT\",\"refs\":[{\"name\":\"x\"}]}").andExpect(status().isOk());
+
+    verify(catalogTransfers, never()).admitResolve(any(), any(), anyLong(), anyInt());
+  }
+
+  @Test
+  void aResolveOfItemsPastTheCapIsQuotaExceededBeforeTheRelay() throws Exception {
+    when(catalogTransfers.admitResolve(any(), any(), anyLong(), anyInt()))
+        .thenReturn(ExchangeCatalogTransfers.Admission.EXHAUSTED);
+
+    resolve("{\"kind\":\"ITEM\",\"refs\":[{\"name\":\"x\"}]}")
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().exists(HttpHeaders.RETRY_AFTER))
+        .andExpect(jsonPath("$.code").value("QUOTA_EXCEEDED"));
+
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
+  void aResolveOfItemsThatCannotBeCountedFailsClosed() throws Exception {
+    when(catalogTransfers.admitResolve(any(), any(), anyLong(), anyInt()))
+        .thenThrow(new ExchangeUnavailableException("down", null));
+
+    resolve("{\"kind\":\"ITEM\",\"refs\":[{\"name\":\"x\"}]}")
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(header().string(HttpHeaders.RETRY_AFTER, "30"))
+        .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"));
+
+    verify(relay, never()).forward(any(), anyString(), any(), any(), any());
+  }
+
+  @Test
+  void aCountedResolveThatFailsGivesItsTransfersBack() throws Exception {
+    when(catalogTransfers.admitResolve(any(), any(), anyLong(), anyInt()))
+        .thenReturn(ExchangeCatalogTransfers.Admission.COUNTED);
+    when(relay.forward(any(), anyString(), any(), any(), any()))
+        .thenReturn(ExchangeRelay.Result.failed());
+
+    resolve("{\"kind\":\"ITEM\",\"refs\":[{\"name\":\"x\"}]}").andExpect(status().isBadGateway());
+
+    verify(catalogTransfers).refund(any());
   }
 
   @Test
@@ -401,7 +477,24 @@ class ExchangeControllerTest {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.installationId").doesNotExist())
         .andExpect(jsonPath("$.limits.requestsPerMinute").doesNotExist())
+        .andExpect(jsonPath("$.limits.catalogTransfersPerDay").doesNotExist())
         .andExpect(jsonPath("$.minClientVersion").isEmpty());
+  }
+
+  @Test
+  void theServiceDocumentNamesTheCatalogueOverrides() throws Exception {
+    when(registryReader.current())
+        .thenReturn(
+            ExchangeTestSupport.registryWithCatalogLimits(
+                Set.of("exchange.connect", "exchange.stock.read"), 30, 300, 5));
+    when(relay.forward(any(), anyString(), any(), any(), any()))
+        .thenReturn(ok("{\"firstSeenAt\":\"2026-09-27T10:00:00Z\"}"));
+
+    ExchangeTestSupport.call(mockMvc, key, TOKEN, HttpMethod.GET, "/exchange/v1", null, null)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.limits.catalogMemberRequestsPerMinute").value(30))
+        .andExpect(jsonPath("$.limits.catalogClientRequestsPerMinute").value(300))
+        .andExpect(jsonPath("$.limits.catalogTransfersPerDay").value(5));
   }
 
   @Test
@@ -440,6 +533,24 @@ class ExchangeControllerTest {
             "VerseKit/2.1.0")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.warnings").doesNotExist());
+  }
+
+  /**
+   * Posts a resolve as the member.
+   *
+   * @param body the resolve request
+   * @return the result
+   * @throws Exception if the request fails
+   */
+  private ResultActions resolve(String body) throws Exception {
+    return ExchangeTestSupport.call(
+        mockMvc,
+        key,
+        TOKEN,
+        HttpMethod.POST,
+        "/exchange/v1/catalog/resolve",
+        body,
+        "VerseKit/2.1.0");
   }
 
   @Test

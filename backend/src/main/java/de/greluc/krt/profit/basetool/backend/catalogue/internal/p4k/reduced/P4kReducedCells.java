@@ -486,7 +486,7 @@ final class P4kReducedCells {
   static List<JsonNode> list(@Nullable JsonNode node) {
     JsonNode value = value(node);
     if (!value.isArray()) {
-      return List.of();
+      return new ArrayList<>();
     }
     List<JsonNode> out = new ArrayList<>(value.size());
     value.values().forEach(element -> out.add(value(element)));
@@ -503,7 +503,7 @@ final class P4kReducedCells {
   static List<JsonNode> elements(@Nullable JsonNode node) {
     JsonNode value = value(node);
     if (!value.isArray()) {
-      return List.of();
+      return new ArrayList<>();
     }
     List<JsonNode> out = new ArrayList<>(value.size());
     value.values().forEach(out::add);

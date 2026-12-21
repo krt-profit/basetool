@@ -84,7 +84,7 @@ public final class BankBalanceSeriesCalculator {
       @NotNull Instant from,
       @NotNull Instant to) {
     if (from.isAfter(to)) {
-      return List.of();
+      return new ArrayList<>();
     }
     LocalDate startDate = from.atZone(ZoneOffset.UTC).toLocalDate();
     LocalDate endDate = to.atZone(ZoneOffset.UTC).toLocalDate();

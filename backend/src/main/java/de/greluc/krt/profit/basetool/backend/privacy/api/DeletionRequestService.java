@@ -387,7 +387,7 @@ public class DeletionRequestService {
   @Transactional(readOnly = true)
   public @NotNull Map<UUID, String> handlesOf(@NotNull Collection<UUID> userIds) {
     if (userIds.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Map<UUID, String> handles = new HashMap<>();
     for (User user : userRepository.findAllById(userIds)) {

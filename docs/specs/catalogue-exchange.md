@@ -213,6 +213,36 @@ attested `UNENCRYPTED`.
 `visibleInBasetool` is `false` for a retired item; an item an administrator marks unobtainable stays
 visible.
 
+### REQ-CATX-014 — the catalogue has its own limits
+
+A catalogue domain's entry point and pages are held to the catalogue limits alone, not to the
+general per-minute buckets of REQ-XCH-023 (`app.exchange.limits.*`, overridable per registry
+client):
+
+| Limit | Default | Override, at most |
+| --- | --- | --- |
+| catalogue requests per client and member | 60 per minute | `catalogMemberRequestsPerMinute`, 600 |
+| catalogue requests per client, over all its members | 600 per minute | `catalogClientRequestsPerMinute`, 6000 |
+| transfers per client, member and domain | 10 per UTC day | `catalogTransfersPerDay`, 100 |
+
+- **A transfer** is the first page read of a snapshot version by a client, member, domain and
+  variant on a UTC day. Every further page read of that version on that day, the entry point and
+  every `304` are free, so a full download, a retry or a resumed one costs one transfer.
+- **A read that does not end in `200`** gives its transfer back, so the version counts again on
+  its next read.
+- **`resolve`** of kind `ITEM` counts against the `items` domain, one transfer per started block of
+  500 references; other kinds and the locations are not counted. Both stay on the general
+  per-minute buckets.
+- Over a per-minute limit the answer is `429 RATE_LIMITED`; over the daily cap `429
+  QUOTA_EXCEEDED` with `Retry-After` until the next UTC midnight; a cap that cannot be counted is
+  `503 SERVICE_UNAVAILABLE` with `Retry-After: 30`. `RateLimit` and `RateLimit-Policy` on a
+  catalogue answer describe the member's catalogue bucket.
+- The daily counters live in Redis as `ingest:xch:catq:<client>:<member>:<domain>:<variant>:<day>`
+  with one mark per counted version, `ingest:xch:catv:…:<version>:<day>`, both until the end of the
+  following UTC day and inside the byte budget of REQ-XCH-023.
+- The service document names a client's overrides as `catalogMemberRequestsPerMinute`,
+  `catalogClientRequestsPerMinute` and `catalogTransfersPerDay` under `limits`.
+
 ### REQ-CATX-015 — every row marks its corrected values
 
 A row's `corrections` (`catalog-correction.schema.json`) list every live correction (REQ-P4K-093,

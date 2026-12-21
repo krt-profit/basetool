@@ -111,10 +111,10 @@ public class NotificationEventPreparation {
   Set<UUID> removeObsolete(@NotNull Prepared prepared) {
     NotificationEvent event = prepared.event();
     if (reconciling(event)) {
-      return validReconciliation(event) ? removeStaleReconciliation(prepared) : Set.of();
+      return validReconciliation(event) ? removeStaleReconciliation(prepared) : new HashSet<>();
     }
     if (event.entityType() == null || event.entityId() == null) {
-      return Set.of();
+      return new HashSet<>();
     }
     Set<UUID> changed = new HashSet<>(removeForEveryone(event));
     changed.addAll(removeForRecipients(event));
@@ -135,7 +135,7 @@ public class NotificationEventPreparation {
   @NotNull
   List<Notification> missing(@NotNull Prepared prepared) {
     if (prepared.recipients().isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     NotificationEvent event = prepared.event();
     Set<UUID> existing = reconciling(event) ? holders(event) : Set.of();
@@ -236,7 +236,7 @@ public class NotificationEventPreparation {
   private @NotNull Set<UUID> removeForEveryone(@NotNull NotificationEvent event) {
     Set<NotificationType> types = event.resolvesNotificationTypes();
     if (types.isEmpty()) {
-      return Set.of();
+      return new HashSet<>();
     }
     Set<UUID> changed =
         new HashSet<>(
@@ -251,7 +251,7 @@ public class NotificationEventPreparation {
   private @NotNull Set<UUID> removeForRecipients(@NotNull NotificationEvent event) {
     Set<NotificationType> types = event.resolvesNotificationTypesForRecipients();
     if (types.isEmpty() || event.supersedeRecipients().isEmpty()) {
-      return Set.of();
+      return new HashSet<>();
     }
     Set<UUID> changed =
         new HashSet<>(

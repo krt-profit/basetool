@@ -260,7 +260,8 @@ public final class ExchangeTestSupport {
         Set.of(),
         Map.of(
             CLIENT,
-            new ExchangeRegistry.Client("VerseKit", active, capabilities, minVersion, null, null)));
+            new ExchangeRegistry.Client(
+                "VerseKit", active, capabilities, minVersion, null, null, null, null, null)));
   }
 
   /**
@@ -298,7 +299,48 @@ public final class ExchangeTestSupport {
         Map.of(
             CLIENT,
             new ExchangeRegistry.Client(
-                "VerseKit", true, capabilities, minVersion, requestsPerMinute, null)));
+                "VerseKit",
+                true,
+                capabilities,
+                minVersion,
+                requestsPerMinute,
+                null,
+                null,
+                null,
+                null)));
+  }
+
+  /**
+   * Builds a registry holding the test client, active and switched on, with catalogue limit
+   * overrides.
+   *
+   * @param capabilities the granted capabilities
+   * @param memberPerMinute the catalogue requests per minute per member
+   * @param clientPerMinute the catalogue requests per minute per client
+   * @param transfersPerDay the catalogue transfers per day
+   * @return the registry
+   */
+  public static @NotNull ExchangeRegistry registryWithCatalogLimits(
+      @NotNull Set<String> capabilities,
+      int memberPerMinute,
+      int clientPerMinute,
+      int transfersPerDay) {
+    return new ExchangeRegistry(
+        1L,
+        true,
+        Set.of(),
+        Map.of(
+            CLIENT,
+            new ExchangeRegistry.Client(
+                "VerseKit",
+                true,
+                capabilities,
+                null,
+                null,
+                null,
+                memberPerMinute,
+                clientPerMinute,
+                transfersPerDay)));
   }
 
   /**
@@ -319,7 +361,15 @@ public final class ExchangeTestSupport {
         Map.of(
             CLIENT,
             new ExchangeRegistry.Client(
-                "VerseKit", true, capabilities, minVersion, requestsPerMinute, null)));
+                "VerseKit",
+                true,
+                capabilities,
+                minVersion,
+                requestsPerMinute,
+                null,
+                null,
+                null,
+                null)));
   }
 
   /**
