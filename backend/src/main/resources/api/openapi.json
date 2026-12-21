@@ -101752,6 +101752,24 @@
             "minItems" : 1,
             "uniqueItems" : true
           },
+          "catalogClientRequestsPerMinute" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0,
+            "maximum" : 6000
+          },
+          "catalogMemberRequestsPerMinute" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0,
+            "maximum" : 600
+          },
+          "catalogTransfersPerDay" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0,
+            "maximum" : 100
+          },
           "clientId" : {
             "type" : "string",
             "minLength" : 1,
@@ -101797,6 +101815,18 @@
               "type" : "string",
               "enum" : [ "exchange.connect", "exchange.blueprints.read", "exchange.blueprints.write", "exchange.stock.read", "exchange.stock.write", "exchange.hangar.read", "exchange.hangar.write", "exchange.demand.read", "exchange.demand.details", "exchange.orgunits.read", "exchange.orgstock.read", "exchange.orgstock.details", "exchange.orgstock.write", "exchange.refinery.read", "exchange.refinery.write", "exchange.refinery.store", "exchange.drafts.blueprints", "exchange.drafts.refinery", "exchange.bank.read", "exchange.bank.request", "exchange.bank.queue", "exchange.joborders.read", "exchange.joborders.write", "exchange.patch.read", "exchange.patch.write", "exchange.catalog.manufacturers.read", "exchange.catalog.items.read" ]
             }
+          },
+          "catalogClientRequestsPerMinute" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "catalogMemberRequestsPerMinute" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "catalogTransfersPerDay" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "clientId" : {
             "type" : "string"
@@ -101862,6 +101892,24 @@
             },
             "minItems" : 1,
             "uniqueItems" : true
+          },
+          "catalogClientRequestsPerMinute" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0,
+            "maximum" : 6000
+          },
+          "catalogMemberRequestsPerMinute" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0,
+            "maximum" : 600
+          },
+          "catalogTransfersPerDay" : {
+            "type" : "integer",
+            "format" : "int32",
+            "exclusiveMinimum" : 0,
+            "maximum" : 100
           },
           "contactUrl" : {
             "type" : "string",

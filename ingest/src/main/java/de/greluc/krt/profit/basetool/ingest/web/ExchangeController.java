@@ -116,6 +116,9 @@ public class ExchangeController {
   /** Relays a read and turns the backend's answer or a refusal into the client's. */
   private final ExchangeRelayResponses responses;
 
+  /** Counts a resolve of items against the daily catalogue transfer cap. */
+  private final ExchangeResolveTransfers resolveTransfers;
+
   /**
    * Returns the service document: what this token may do and what the server expects.
    *
@@ -152,12 +155,17 @@ public class ExchangeController {
     }
     ObjectNode limits = document.putObject("limits");
     limits.put("batchMaxOps", BATCH_MAX_OPS);
-    if (context.client().requestsPerMinute() != null) {
-      limits.put("requestsPerMinute", context.client().requestsPerMinute());
-    }
-    if (context.client().writesPerDay() != null) {
-      limits.put("writesPerDay", context.client().writesPerDay());
-    }
+    putOverride(limits, "requestsPerMinute", context.client().requestsPerMinute());
+    putOverride(limits, "writesPerDay", context.client().writesPerDay());
+    putOverride(
+        limits,
+        "catalogMemberRequestsPerMinute",
+        context.client().catalogMemberRequestsPerMinute());
+    putOverride(
+        limits,
+        "catalogClientRequestsPerMinute",
+        context.client().catalogClientRequestsPerMinute());
+    putOverride(limits, "catalogTransfersPerDay", context.client().catalogTransfersPerDay());
     document.putArray("deprecations");
     document.put("docsUrl", properties.docsUrl());
     document.put("minClientVersion", context.client().minClientVersion());
@@ -167,6 +175,21 @@ public class ExchangeController {
             ? answers.passesRelayed(document, schema, request, context)
             : answers.passes(document, schema, request);
     return passes ? responses.ok(document) : responses.failed();
+  }
+
+  /**
+   * Names a registry override in the service document's limits; a limit the registry does not set
+   * is left out.
+   *
+   * @param limits the document's limits
+   * @param name the limit's member name
+   * @param override the registry client's value, or {@code null}
+   */
+  private static void putOverride(
+      @NotNull ObjectNode limits, @NotNull String name, @Nullable Integer override) {
+    if (override != null) {
+      limits.put(name, override);
+    }
   }
 
   /**
@@ -220,12 +243,13 @@ public class ExchangeController {
   }
 
   /**
-   * Resolves item references.
+   * Resolves item references; a resolve of items counts against the daily catalogue transfer cap
+   * (REQ-CATX-014).
    *
    * @param body the references
    * @param request the admitted request
    * @param acceptLanguage the caller's language
-   * @return one result per reference
+   * @return one result per reference, or the cap's refusal
    */
   @PostMapping(value = "/catalog/resolve", consumes = MediaType.APPLICATION_JSON_VALUE)
   @PreAuthorize("isAuthenticated()")
@@ -234,6 +258,10 @@ public class ExchangeController {
       @NotNull HttpServletRequest request,
       @Nullable @RequestHeader(value = HttpHeaders.ACCEPT_LANGUAGE, required = false)
           String acceptLanguage) {
+    ResponseEntity<?> refused = resolveTransfers.admit(body, request);
+    if (refused != null) {
+      return refused;
+    }
     return responses.body(
         HttpMethod.POST,
         body,

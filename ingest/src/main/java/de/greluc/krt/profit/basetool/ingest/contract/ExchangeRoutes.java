@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.ingest.contract;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
@@ -78,6 +79,21 @@ public final class ExchangeRoutes {
   /** One snapshot page below a catalogue domain's entry point (REQ-CATX-005). */
   public static final String CATALOG_PAGE = "/v/{version}/{page}";
 
+  /** A snapshot version: a positive integer of at most 18 digits, so it fits a {@code long}. */
+  public static final Pattern CATALOG_VERSION = Pattern.compile("^[1-9][0-9]{0,17}$");
+
+  /** The manufacturers domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_MANUFACTURERS = "manufacturers";
+
+  /** The items domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_ITEMS = "items";
+
+  /** The snapshot variant the member's catalogue routes serve (REQ-CATX-002). */
+  public static final String CATALOG_MEMBER_VARIANT = "member";
+
+  /** The path variable of a catalogue page's snapshot version. */
+  private static final String VERSION_VARIABLE = "version";
+
   /** The change-set path below each of the member's feeds. */
   public static final String CHANGES = "/changes";
 
@@ -105,19 +121,23 @@ public final class ExchangeRoutes {
           route(HttpMethod.POST, "/exchange/v1/me/account-check", CONNECT),
           route(HttpMethod.POST, "/exchange/v1/catalog/resolve", ANY),
           route(HttpMethod.GET, "/exchange/v1/catalog/locations", ANY),
-          route(
-              HttpMethod.GET,
+          catalog(
               GATEWAY + CATALOG_MANUFACTURERS,
-              "exchange.catalog.manufacturers.read"),
-          route(
-              HttpMethod.GET,
+              "exchange.catalog.manufacturers.read",
+              CATALOG_DOMAIN_MANUFACTURERS,
+              false),
+          catalog(
               GATEWAY + CATALOG_MANUFACTURERS + CATALOG_PAGE,
-              "exchange.catalog.manufacturers.read"),
-          route(HttpMethod.GET, GATEWAY + CATALOG_ITEMS, "exchange.catalog.items.read"),
-          route(
-              HttpMethod.GET,
+              "exchange.catalog.manufacturers.read",
+              CATALOG_DOMAIN_MANUFACTURERS,
+              true),
+          catalog(
+              GATEWAY + CATALOG_ITEMS, "exchange.catalog.items.read", CATALOG_DOMAIN_ITEMS, false),
+          catalog(
               GATEWAY + CATALOG_ITEMS + CATALOG_PAGE,
-              "exchange.catalog.items.read"),
+              "exchange.catalog.items.read",
+              CATALOG_DOMAIN_ITEMS,
+              true),
           route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),
           write(
@@ -227,7 +247,28 @@ public final class ExchangeRoutes {
    */
   private static @NotNull Route route(
       @NotNull HttpMethod method, @NotNull String path, @NotNull String capability) {
-    return new Route(method, PathPatternParser.defaultInstance.parse(path), capability, false);
+    return new Route(
+        method, PathPatternParser.defaultInstance.parse(path), capability, false, null, false);
+  }
+
+  /**
+   * Builds one catalogue read, which only the catalogue limits apply to (REQ-CATX-014).
+   *
+   * @param path the path pattern
+   * @param capability the domain's read capability
+   * @param domain the domain's name in the catalogue limits
+   * @param page whether the route reads a snapshot page, which counts as a transfer
+   * @return the route
+   */
+  private static @NotNull Route catalog(
+      @NotNull String path, @NotNull String capability, @NotNull String domain, boolean page) {
+    return new Route(
+        HttpMethod.GET,
+        PathPatternParser.defaultInstance.parse(path),
+        capability,
+        false,
+        domain,
+        page);
   }
 
   /**
@@ -240,7 +281,8 @@ public final class ExchangeRoutes {
    */
   private static @NotNull Route write(
       @NotNull HttpMethod method, @NotNull String path, @NotNull String capability) {
-    return new Route(method, PathPatternParser.defaultInstance.parse(path), capability, true);
+    return new Route(
+        method, PathPatternParser.defaultInstance.parse(path), capability, true, null, false);
   }
 
   /**
@@ -250,12 +292,17 @@ public final class ExchangeRoutes {
    * @param pattern the path pattern
    * @param capability the capability it needs, or {@link #ANY}
    * @param write whether the route writes, and so counts against the daily quota
+   * @param catalogDomain the catalogue domain a catalogue read serves, or {@code null} for every
+   *     other route; a catalogue read is limited by the catalogue limits alone (REQ-CATX-014)
+   * @param catalogPage whether the route reads a catalogue snapshot page
    */
   public record Route(
       @NotNull HttpMethod method,
       @NotNull PathPattern pattern,
       @NotNull String capability,
-      boolean write) {
+      boolean write,
+      @Nullable String catalogDomain,
+      boolean catalogPage) {
 
     /** The account check's path, which has its own hourly limit. */
     static final String ACCOUNT_CHECK = "/exchange/v1/me/account-check";
@@ -267,6 +314,21 @@ public final class ExchangeRoutes {
      */
     public boolean accountCheck() {
       return ACCOUNT_CHECK.equals(pattern.getPatternString());
+    }
+
+    /**
+     * Returns the snapshot version a request of this catalogue page route names.
+     *
+     * @param path the request path the route matched
+     * @return the version, or {@code null} for another route or a malformed version
+     */
+    public @Nullable String catalogVersion(@NotNull String path) {
+      if (!catalogPage) {
+        return null;
+      }
+      PathPattern.PathMatchInfo match = pattern.matchAndExtract(PathContainer.parsePath(path));
+      String version = match == null ? null : match.getUriVariables().get(VERSION_VARIABLE);
+      return version != null && CATALOG_VERSION.matcher(version).matches() ? version : null;
     }
 
     /**

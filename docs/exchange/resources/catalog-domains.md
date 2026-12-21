@@ -193,6 +193,29 @@ A pointer into `stats`, `defaultMounts` or `ports` is only valid for the row it 
 the list order can change between versions. Only corrections of delivered values are marked: none
 for names, descriptions or loadouts, and none while a row is retired as `P4K_DELETED`.
 
+## Limits
+
+The entry points and pages have limits of their own, apart from the general
+[per-minute limits](../sync-guide.md#rate-limits-quota-and-back-off):
+
+| Limit | Default |
+| --- | --- |
+| catalogue requests per minute, per member of your client | 60 |
+| catalogue requests per minute, over all members of your client | 600 |
+| transfers per UTC day, per member and domain | 10 |
+
+- A **transfer** is the first page you read of a version on a UTC day. Every further page of that
+  version the same day is free, so a full download, a retry or a resumed one costs one transfer.
+- The entry point and every `304` are free. A page read that does not end in `200` costs nothing.
+- `resolve` of kind `ITEM` counts against `items`: one transfer per started block of 500 references.
+- `RateLimit` and `RateLimit-Policy` on a catalogue answer describe your catalogue bucket.
+- Your client's own limits, when the Basetool set any, are in the
+  [service document](connect.md) as `catalogMemberRequestsPerMinute`,
+  `catalogClientRequestsPerMinute` and `catalogTransfersPerDay`.
+
+A domain's version rises at most every 15 minutes. Poll the entry point, which is free, and fetch
+the pages only when its version changed.
+
 ## Recommended client behaviour
 
 - Keep the last complete snapshot of each domain, and replace it only once every page of a new
@@ -208,6 +231,9 @@ for names, descriptions or loadouts, and none while a row is retired as `P4K_DEL
 | `403` | `SCOPE_MISSING` | the token lacks the domain's scope |
 | `404` | `NOT_FOUND` | an unknown version or page |
 | `410` | `CATALOG_VERSION_EXPIRED` | the version expired |
+| `429` | `RATE_LIMITED` | a catalogue per-minute limit is exhausted; honour `Retry-After` |
+| `429` | `QUOTA_EXCEEDED` | the day's transfers are used up; `Retry-After` runs to midnight UTC |
 | `503` | `CATALOG_NOT_READY` | no snapshot of the domain exists yet |
+| `503` | `SERVICE_UNAVAILABLE` | the transfers cannot be counted; `Retry-After: 30` |
 
 The gateway's general errors are in [Errors](../errors.md).
