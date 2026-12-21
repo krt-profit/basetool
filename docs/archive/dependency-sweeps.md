@@ -116,7 +116,9 @@ the host package (REQ-OPS-032, ADR-0199), and production ran 1.22.1; @greluc cho
 and upgrade the hosts' package with it, so `host-exporter-versions` fails until both hosts run
 1.23.0. Gradle 9.9.4, the Temurin 27 images, PostgreSQL 18, Redis 8, lego v5.10.3, the other
 monitoring images, Trivy v0.77.0, actionlint 1.7.12, gitleaks 8.30.1, lokitool 3.7.11, the Ansible
-collections and every other action were already the newest stable release.
+collections and every other action were already the newest stable release. Keycloak 26.8.4, a
+further security release published while the sweep sat in the merge queue, followed in its own pull
+request; it bundles the same Guava, protobuf-java and grpc as 26.8.3.
 
 Not taken:
 
