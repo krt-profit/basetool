@@ -153,12 +153,12 @@ public class HangarUnitOverviewService {
   @NotNull
   private Map<UUID, List<ShipTypeDto>> grantsOf(@NotNull List<ShipType> conceptTypes) {
     if (conceptTypes.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Set<LoanerPair> pairs =
         loanerGrants.grantedBy(conceptTypes.stream().map(ShipType::getId).toList());
     if (pairs.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Map<UUID, List<UUID>> grantersByLoaner =
         pairs.stream()

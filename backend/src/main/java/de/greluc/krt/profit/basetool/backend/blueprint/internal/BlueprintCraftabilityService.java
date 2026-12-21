@@ -95,7 +95,7 @@ public class BlueprintCraftabilityService {
     List<PersonalBlueprintResponse> owned =
         personalBlueprintService.listOwn(userId, null, Pageable.unpaged()).getContent();
     if (owned.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
 
     Set<String> productKeys =
@@ -152,13 +152,13 @@ public class BlueprintCraftabilityService {
       }
     }
     if (itemGameItemIds.isEmpty()) {
-      return Map.of();
+      return new LinkedHashMap<>();
     }
     Set<UUID> craftable =
         new HashSet<>(blueprintRepository.findCraftableOutputItemIds(itemGameItemIds));
     List<UUID> bridgeable = itemGameItemIds.stream().filter(id -> !craftable.contains(id)).toList();
     if (bridgeable.isEmpty()) {
-      return Map.of();
+      return new LinkedHashMap<>();
     }
     Map<UUID, String> nameByGameItemId = new LinkedHashMap<>();
     Set<String> lowerNames = new LinkedHashSet<>();
@@ -170,7 +170,7 @@ public class BlueprintCraftabilityService {
       lowerNames.add(item.getName().toLowerCase(Locale.ROOT));
     }
     if (lowerNames.isEmpty()) {
-      return Map.of();
+      return new LinkedHashMap<>();
     }
     Map<String, Material> materialByLowerName = new HashMap<>();
     for (Material material : materialRepository.findByNameInIgnoreCase(lowerNames)) {

@@ -130,7 +130,7 @@ class UexItemTwinMerger {
       }
     }
     if (names.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     List<GameItem> candidates = new ArrayList<>(items.findAllByFoldedNameOrUexName(names));
     if (!uuids.isEmpty()) {

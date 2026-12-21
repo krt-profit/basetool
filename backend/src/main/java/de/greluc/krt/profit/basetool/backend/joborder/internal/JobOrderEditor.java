@@ -234,7 +234,7 @@ public class JobOrderEditor {
   @Transactional(propagation = Propagation.MANDATORY)
   List<JobOrder> lockMoneyOrdersForPatchChange(List<UUID> ids) {
     if (ids.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     profitHierarchy.lockForOrderWrite();
     List<JobOrder> locked = new ArrayList<>();

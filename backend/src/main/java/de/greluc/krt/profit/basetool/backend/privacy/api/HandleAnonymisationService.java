@@ -208,7 +208,7 @@ public class HandleAnonymisationService {
    */
   private static @NotNull Set<String> usableSpellings(@Nullable Collection<String> spellings) {
     if (spellings == null) {
-      return Set.of();
+      return new LinkedHashSet<>();
     }
     Set<String> out = new LinkedHashSet<>();
     spellings.stream()
