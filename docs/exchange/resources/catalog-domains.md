@@ -116,13 +116,15 @@ Every row carries:
 | `retired` | `null`, or `{reason, at}` for a row its leading source retired; still delivered in full |
 | `visibleInBasetool` | whether the Basetool shows the row |
 | `sources` | `P4K`, `SC_WIKI`, or `UNKNOWN` |
+| `corrections` | the markers of the row's corrected values, empty when there are none |
 
 `retired.reason` is `P4K_DELETED` (gone from the game files), `P4K_HIDDEN` (hidden after review),
 `SC_WIKI_DELETED`, `UEX_DELETED` or `UNKNOWN`. A reference to another domain's row is a pair
 `<target>Bt` and `<target>Guid`.
 
-Values are the corrected values the Basetool holds. Treat an unknown enum value as `UNKNOWN` and
-ignore fields you do not know: new fields and values arrive within `v1`.
+Values are the corrected values the Basetool holds; `corrections` marks them (see below). Treat an
+unknown enum value as `UNKNOWN` and ignore fields you do not know: new fields and values arrive
+within `v1`.
 
 ### `manufacturers`
 
@@ -161,6 +163,35 @@ flow values state each draw in the unit the game uses for it, named by the prope
 `_SEGMENTS` and a power range's `_START` in power segments, `_SRU` and an unsuffixed draw in
 standard resource units per second, `_CENTI_SRU` in hundredths and `_MICRO_SRU` in millionths
 of one.
+
+### Correction markers
+
+Curators and scmdb correct values the game files get wrong. Each entry of a row's `corrections`
+marks one value the row delivers that a correction replaced:
+
+| Field | Meaning |
+| --- | --- |
+| `pointer` | the JSON Pointer of the corrected field in the row, e.g. `/type` or `/stats/0/value` |
+| `exportPath`, `index` | where the game-file export holds the value; `index` names a list entry |
+| `raw` | the value the game files carry, a string, number, boolean or `null` |
+| `since` | when the correction was made |
+| `state` | `ACTIVE`, or `RAW_CHANGED` when the game files changed since the correction |
+| `reason` | `{de, en}`, why the value was corrected; scmdb gives at most an English note |
+| `evidence` | a link backing the correction, or `null` |
+| `source` | `CURATOR` or `SCMDB` |
+| `confirmedBuild` | `{version, changeNumber}`, the latest build the correction applied to |
+
+`reason`, `evidence`, `source` and `confirmedBuild` are member-only. A correction of one entry of
+a list (`tags`, `requiredTags`, or a port's `portTags`, `requiredTags` and `flags`) points at the
+list and names the entry in `index`. A port's `name`, `container`, `ordinal`, sizes and tag lists
+are marked, e.g. `/ports/2/maxSize`, its `flags` only for members, its `types` not at all.
+
+`raw` is always the raw value of the game-file export, not the row's form of it: for `grade` it is
+the export's integer while the row shows the letter.
+
+A pointer into `stats`, `defaultMounts` or `ports` is only valid for the row it arrives with, since
+the list order can change between versions. Only corrections of delivered values are marked: none
+for names, descriptions or loadouts, and none while a row is retired as `P4K_DELETED`.
 
 ## Limits
 
