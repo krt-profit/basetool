@@ -20,13 +20,16 @@
 package de.greluc.krt.profit.basetool.ingest.web;
 
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes;
+import de.greluc.krt.profit.basetool.ingest.observability.ExchangeAnswerCode;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
+import de.greluc.krt.profit.basetool.ingest.problem.Problems;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -278,7 +281,7 @@ public class ExchangeCatalogSnapshotController {
         responses.read(BACKEND_DOMAINS + domain.getSlug(), ENTRY_SCHEMA, request, acceptLanguage);
     return answer.getBody() instanceof JsonNode body
         ? CatalogSnapshots.entry(body, ifNoneMatch, ENTRY_CACHE_CONTROL)
-        : answer;
+        : noted(answer, request);
   }
 
   /**
@@ -311,6 +314,23 @@ public class ExchangeCatalogSnapshotController {
             acceptLanguage);
     return answer.getBody() instanceof JsonNode body
         ? CatalogSnapshots.page(body, PAGE_CACHE_CONTROL)
-        : answer;
+        : noted(answer, request);
+  }
+
+  /**
+   * Notes the problem code of a relayed refusal on the request, for the catalogue access metrics.
+   *
+   * @param answer the relayed answer that carries no document
+   * @param request the admitted request
+   * @return the answer unchanged
+   */
+  private static @NotNull ResponseEntity<?> noted(
+      @NotNull ResponseEntity<?> answer, @NotNull HttpServletRequest request) {
+    if (answer.getBody() instanceof ProblemDetail problem
+        && problem.getProperties() != null
+        && problem.getProperties().get(Problems.CODE_MEMBER) instanceof String code) {
+      ExchangeAnswerCode.note(request, code);
+    }
+    return answer;
   }
 }

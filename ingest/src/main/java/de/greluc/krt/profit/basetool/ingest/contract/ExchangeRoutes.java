@@ -91,6 +91,9 @@ public final class ExchangeRoutes {
   /** A snapshot version: a positive integer of at most 18 digits, so it fits a {@code long}. */
   public static final Pattern CATALOG_VERSION = Pattern.compile("^[1-9][0-9]{0,17}$");
 
+  /** A snapshot page number: a positive integer of at most 6 digits. */
+  public static final Pattern CATALOG_PAGE_NUMBER = Pattern.compile("^[1-9][0-9]{0,5}$");
+
   /** The manufacturers domain's name in the catalogue limits (REQ-CATX-014). */
   public static final String CATALOG_DOMAIN_MANUFACTURERS = "manufacturers";
 
@@ -106,11 +109,23 @@ public final class ExchangeRoutes {
   /** The blueprint pools domain's name in the catalogue limits (REQ-CATX-014). */
   public static final String CATALOG_DOMAIN_BLUEPRINT_POOLS = "blueprint-pools";
 
+  /** Every catalogue domain a route serves, the bounded {@code domain} metric label. */
+  public static final @Unmodifiable List<String> CATALOG_DOMAINS =
+      List.of(
+          CATALOG_DOMAIN_MANUFACTURERS,
+          CATALOG_DOMAIN_ITEMS,
+          CATALOG_DOMAIN_BLUEPRINTS,
+          CATALOG_DOMAIN_COMMODITIES,
+          CATALOG_DOMAIN_BLUEPRINT_POOLS);
+
   /** The snapshot variant the member's catalogue routes serve (REQ-CATX-002). */
   public static final String CATALOG_MEMBER_VARIANT = "member";
 
   /** The path variable of a catalogue page's snapshot version. */
   private static final String VERSION_VARIABLE = "version";
+
+  /** The path variable of a catalogue page's page number. */
+  private static final String PAGE_VARIABLE = "page";
 
   /** The change-set path below each of the member's feeds. */
   public static final String CHANGES = "/changes";
@@ -264,6 +279,17 @@ public final class ExchangeRoutes {
   }
 
   /**
+   * Tells whether a request reads a catalogue domain, its entry point or one of its pages.
+   *
+   * @param method the HTTP method
+   * @param path the request path
+   * @return {@code true} when the matched route serves a catalogue domain
+   */
+  public static boolean isCatalog(@NotNull String method, @NotNull String path) {
+    return find(method, path).map(Route::catalogDomain).isPresent();
+  }
+
+  /**
    * Tells whether a request path belongs to the bank route family, judged on the decoded segments
    * as {@link #find} matches them, so a percent-encoded spelling is in the family too.
    *
@@ -371,12 +397,35 @@ public final class ExchangeRoutes {
      * @return the version, or {@code null} for another route or a malformed version
      */
     public @Nullable String catalogVersion(@NotNull String path) {
+      return pageVariable(path, VERSION_VARIABLE, CATALOG_VERSION);
+    }
+
+    /**
+     * Returns the page number a request of this catalogue page route names.
+     *
+     * @param path the request path the route matched
+     * @return the page number, or {@code null} for another route or a malformed page number
+     */
+    public @Nullable String catalogPageNumber(@NotNull String path) {
+      return pageVariable(path, PAGE_VARIABLE, CATALOG_PAGE_NUMBER);
+    }
+
+    /**
+     * Returns a well-formed path variable of a catalogue page route.
+     *
+     * @param path the request path the route matched
+     * @param variable the variable's name
+     * @param format the variable's format
+     * @return the value, or {@code null} for another route or a value of another format
+     */
+    private @Nullable String pageVariable(
+        @NotNull String path, @NotNull String variable, @NotNull Pattern format) {
       if (!catalogPage) {
         return null;
       }
       PathPattern.PathMatchInfo match = pattern.matchAndExtract(PathContainer.parsePath(path));
-      String version = match == null ? null : match.getUriVariables().get(VERSION_VARIABLE);
-      return version != null && CATALOG_VERSION.matcher(version).matches() ? version : null;
+      String value = match == null ? null : match.getUriVariables().get(variable);
+      return value != null && format.matcher(value).matches() ? value : null;
     }
 
     /**
