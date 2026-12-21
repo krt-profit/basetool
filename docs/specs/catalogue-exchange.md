@@ -1,5 +1,5 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-20.
-> **Owner area:** CATX · **Related ADRs:** ADR-0344, ADR-0448, ADR-0465, ADR-0466
+> **Owner area:** CATX · **Related ADRs:** ADR-0344, ADR-0448, ADR-0454, ADR-0465, ADR-0466
 
 # Catalogue exchange
 
@@ -46,10 +46,11 @@ built for the public route of #3109 and not served yet.
 - **`member`** adds the values of origin `ENCRYPTED`, the SC Wiki values and the display names (the
   English `name`, never `name_de`).
 - **Never**, in either variant: UEX-only columns, bookkeeping (sync stamps, run ids, `version`,
-  timestamps of the row itself), raw admin columns, evidence JSONs, game texts other than display
-  names, media.
+  timestamps of the row itself), raw admin columns, evidence JSONs (a correction's evidence link is
+  REQ-CATX-015's), game texts other than display names, media, the author of a correction.
 
-Both variants carry the corrected values; there is no raw-only variant.
+Both variants carry the corrected values; there is no raw-only variant. Each row marks its corrected
+values (REQ-CATX-015).
 
 ### REQ-CATX-003 — every row carries the shared row parts
 
@@ -64,6 +65,8 @@ Both variants carry the corrected values; there is no raw-only variant.
 - `sources` (member) — `P4K` and `SC_WIKI` where the row carries that source's identity, else
   `UNKNOWN`; UEX is never named.
 - A reference to another domain's row is `<target>Bt` beside `<target>Guid`.
+- `corrections` — the markers of the row's corrected values (REQ-CATX-015), always present, empty
+  when the row delivers none.
 
 ### REQ-CATX-004 — the entry point names the current version
 
@@ -130,7 +133,8 @@ references keep working.
 - Every leaf of a `catalog-*` schema and of `attribution.schema.json` is listed in the field
   ratchet with its class and its `ORIGIN`: `UNENCRYPTED`, `ENCRYPTED`, `PER_VALUE` (decided per
   value by REQ-CATX-002) or `BASETOOL` (made by the Basetool itself).
-- The classes `DISPLAY_NAME` and `CURATOR_TEXT` are member-only.
+- The classes `DISPLAY_NAME` and `CURATOR_TEXT` are member-only; a correction's reasons and evidence
+  are `CURATOR_TEXT`.
 - A contract test proves each `$defs/public` row schema a strict subset of its `$defs/member` row
   schema, without a member-only class and without origin `ENCRYPTED`.
 - Enums are `UPPER_SNAKE_CASE` and know `UNKNOWN`; timestamps are RFC 3339 UTC; GUIDs are lower
@@ -187,3 +191,34 @@ deletion, or when none of its public fields, stats, loadout ports, mounts, decla
 attested `UNENCRYPTED`.
 `visibleInBasetool` is `false` for a retired item; an item an administrator marks unobtainable stays
 visible.
+
+### REQ-CATX-015 — every row marks its corrected values
+
+A row's `corrections` (`catalog-correction.schema.json`) list every live correction (REQ-P4K-093,
+ADR-0454) whose corrected value the row delivers in its variant, ordered by export path and index:
+
+- `pointer` — the JSON Pointer of the corrected field in the row, e.g. `/type`, `/stats/0/value`,
+  `/defaultMounts/1/fixed`, `/ports/2/maxSize`; a correction of one list entry points at the list
+  (`/tags`, `/requiredTags`, `/ports/2/portTags`) and names the entry in `index`. A declared
+  port is found by its position in the export's `ports.ports` or by a unique `container`,
+  `ordinal` or `name`; its `name`, `container`, `ordinal`, sizes and tag lists are marked, its
+  `flags` only in `member`, its `types` not at all.
+- `exportPath`, `index` — the correction's address in the p4kx export.
+- `raw` — the value the latest applying import saw in the export, a plain JSON value; always the
+  export's raw value, so for `grade` the export's integer while the row shows the letter.
+- `since` — when the correction was made.
+- `state` — `ACTIVE`, or `RAW_CHANGED` when the export's value moved away from the one the curator
+  corrected.
+
+The member variant adds `reason {de, en}` (an scmdb correction carries only scmdb's note in `en`, if
+any), `evidence`, `source` (`CURATOR` or `SCMDB`) and `confirmedBuild` — the build of the latest
+import that applied the correction. The author is never delivered. Where a curator and scmdb
+correct the same value, only the curator's correction is marked.
+
+A correction is marked only while the corrected value is in force: the latest applying import
+reached the path and saw a raw value other than the corrected one. A correction of a field the
+variant does not deliver — a loadout, a port or value the public variant withholds — is not
+marked, nor is a correction of a game text: corrected names, descriptions and port display names
+never leave the Basetool, and the display name `name` stays unmarked although `member` delivers
+it. A correction of a record the P4K deletion retired is not marked either, since it rests.
+Marking needs no scope or consent beyond the domain's own (REQ-CATX-001).

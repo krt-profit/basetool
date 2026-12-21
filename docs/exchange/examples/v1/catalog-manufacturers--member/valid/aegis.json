@@ -10,5 +10,6 @@
   "code": "AEGS",
   "name": "Aegis Dynamics",
   "itemManufacturer": false,
-  "vehicleManufacturer": true
+  "vehicleManufacturer": true,
+  "corrections": []
 }

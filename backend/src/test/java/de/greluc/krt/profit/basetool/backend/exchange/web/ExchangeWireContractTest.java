@@ -48,6 +48,8 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankB
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankQueueDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankRequestPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogEntryDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPublicDto;
@@ -252,7 +254,9 @@ class ExchangeWireContractTest {
           Map.entry("catalog-manufacturers--member", ExchangeCatalogManufacturerDto.class),
           Map.entry("catalog-manufacturers--public", ExchangeCatalogManufacturerPublicDto.class),
           Map.entry("catalog-items--member", ExchangeCatalogItemDto.class),
-          Map.entry("catalog-items--public", ExchangeCatalogItemPublicDto.class));
+          Map.entry("catalog-items--public", ExchangeCatalogItemPublicDto.class),
+          Map.entry("catalog-correction--member", ExchangeCatalogCorrectionDto.class),
+          Map.entry("catalog-correction--public", ExchangeCatalogCorrectionPublicDto.class));
 
   @Autowired private WebApplicationContext context;
   @Autowired private JsonMapper mapper;

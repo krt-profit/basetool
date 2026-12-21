@@ -1,0 +1,14 @@
+{
+  "pointer": "/mass",
+  "exportPath": "mass",
+  "index": null,
+  "raw": 1200.5,
+  "since": "2026-12-10T08:00:00Z",
+  "state": "ACTIVE",
+  "reason": {
+    "de": "Die Masse ist im Spiel höher.",
+    "en": "The mass is higher in game."
+  },
+  "evidence": null,
+  "confirmedBuild": null
+}
