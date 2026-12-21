@@ -7,7 +7,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EDGE_DIR="${REPO_ROOT}/docker/edge"
 IMAGE="$(sed -n 's/^[[:space:]]*image:[[:space:]]*\(nginx\/nginx-unprivileged:[^[:space:]]*\).*/\1/p' "${REPO_ROOT}/docker-compose.yml" | head -1)"
 # The request and handshake client; its openssl can still offer TLS 1.1 for the refusal check.
-CLIENT_IMAGE="debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
+CLIENT_IMAGE="debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"
 # Fedora's curl speaks HTTP/3 through ngtcp2. Debian's uses OpenSSL's QUIC client, which can send a
 # request referencing QPACK entries it never sends, so the request stalls.
 H3_CLIENT_IMAGE="fedora:45@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c"
@@ -268,6 +268,8 @@ check_mode() {
     /^[[:space:]]*#/ { next }
     /proxy_set_header/ && file != "/etc/nginx/edge/include/proxy-common.conf:" &&
       !(file == "/etc/nginx/edge/include/websocket.conf:" && /(Upgrade|Connection) /) &&
+      !(file == "/etc/nginx/edge/include/catalog-public-proxy.conf:" &&
+        /proxy_set_header +(Authorization|DPoP|Cookie|Accept-Language) +"";/) &&
       !(file == "/etc/nginx/edge/nginx.conf:" && /Accept-Encoding/) { print file " " $0 }
   ' "${config_dump}")"
   [[ -z "${stray}" ]] \
@@ -318,6 +320,8 @@ check_mode() {
     grep -qE "location = ${grafana_path}[[:space:]]+\{ return 404; \}" "${dump}" \
       || fail "${mode}: Grafana's ${grafana_path} is no longer denied at the edge"
   done
+
+  check_catalog_public "${mode}" "${dump}" "${config_dump}"
 
   local fonts
   fonts="$(awk '/location \^~ \/maintenance\/fonts\/ \{/,/\}/' "${dump}")"
@@ -383,6 +387,46 @@ check_transport() {
     || grep -qvE '^[[:space:]]*server 127\.0\.0\.1:[0-9]+;$' <<<"${servers}"; then
     fail "${mode}: an upstream is not one loopback port: ${servers}"
   fi
+}
+
+# The public catalogue route as configuration: version pages cached in a tmpfs of their own,
+# nothing else cached, no 404 kept and no stale page over a 503.
+check_catalog_public() {
+  local mode="$1" dump="$2" config_dump="$3"
+  local relay cache_dirs dir
+  relay="$(config_section /etc/nginx/edge/include/catalog-public-proxy.conf "${config_dump}")"
+  [[ -n "${relay}" ]] || fail "${mode}: include/catalog-public-proxy.conf is not part of the configuration"
+  local want
+  # shellcheck disable=SC2016
+  for want in 'limit_except GET \{ deny all; \}' 'rewrite \^\(\.\*\)\$ \$1\? break;' \
+    'include /etc/nginx/edge/include/limits\.conf;' 'limit_req zone=krt_catalog_perip burst=60 nodelay;' \
+    'error_page 429 @edge_catalog_429;' 'error_page 502 503 504 =503 @maintenance;' \
+    'include /etc/nginx/edge/include/upstream-ingest\.conf;'; do
+    grep -qE "^[[:space:]]*${want}\$" <<<"${relay}" \
+      || fail "${mode}: include/catalog-public-proxy.conf lacks ${want}"
+  done
+  [[ "$(grep -cF 'include /etc/nginx/edge/include/catalog-public.conf;' "${dump}")" == 1 ]] \
+    || fail "${mode}: the public catalogue route is not on exactly one vhost"
+  [[ "$(grep -cE '^[[:space:]]*proxy_cache[[:space:]]+krt_catalog_public;' "${dump}")" == 1 ]] \
+    || fail "${mode}: not exactly one location caches the public catalogue"
+  [[ "$(grep -cE '^[[:space:]]*proxy_cache[[:space:]]' "${dump}")" == 1 ]] \
+    || fail "${mode}: a location other than the public catalogue's version pages caches"
+  # shellcheck disable=SC2016
+  grep -qE '^[[:space:]]*proxy_cache_key[[:space:]]+\$host\$uri;' "${dump}" \
+    || fail "${mode}: the catalogue cache key is not \$host\$uri - a query string would split it"
+  grep -qE '^[[:space:]]*proxy_cache_valid[^;]*([^0-9]404|any)' "${dump}" \
+    && fail "${mode}: the edge caches a 404"
+  grep -qE '^[[:space:]]*proxy_cache_use_stale[^;]*(http_503|updating)' "${dump}" \
+    && fail "${mode}: a stale page could mask the gateway's 503"
+  grep -qE '^[[:space:]]*proxy_cache_use_stale[[:space:]]+error timeout http_502 http_504;' "${dump}" \
+    || fail "${mode}: a stale page no longer stands in for an unreachable gateway"
+  grep -qE '^[[:space:]]*proxy_cache_lock[[:space:]]+on;' "${dump}" || fail "${mode}: the catalogue cache does not lock a miss"
+  cache_dirs="$(sed -nE 's/^[[:space:]]*proxy_cache_path[[:space:]]+([^[:space:]]+).*/\1/p' "${dump}")"
+  [[ -n "${cache_dirs}" ]] || fail "${mode}: no proxy_cache_path"
+  for dir in ${cache_dirs}; do
+    grep -qE "^${dir}:" <<<"$(printf '%s\n' "${EDGE_TMPFS[@]}")" \
+      || fail "${mode}: the cache ${dir} is not a tmpfs of its own in the edge service"
+  done
 }
 
 refuses_admin() {
@@ -509,6 +553,81 @@ rt_refused_with_query() {
   [[ "${got}" == 413 ]] || fail "runtime: ${url} was answered ${got}, not 413"
 }
 
+# The public catalogue route against the echo upstream, which answers every /catalog/ path with
+# Cache-Control: no-store, a Set-Cookie and a per-request id, and answers 503 below .../down/.
+rt_catalog() {
+  local host="$1" got first second want p
+  local base="https://${host}/catalog/v1/public"
+  local entry="${base}/manufacturers" page="${base}/manufacturers/v/1/1"
+
+  first="$(rt_curl -D - "${page}?x=1" | tr -d '\r')"
+  grep -qE '^HTTP/1\.1 200' <<<"${first}" || fail "runtime: a catalogue page was not relayed: ${first}"
+  grep -qixF 'x-cache-status: MISS' <<<"${first}" || fail "runtime: the first page fetch was no cache miss: ${first}"
+  grep -qF 'uri=[/catalog/v1/public/manufacturers/v/1/1]' <<<"${first}" \
+    || fail "runtime: the gateway saw a query string or another path: ${first}"
+  grep -qi '^set-cookie:' <<<"${first}" && fail "runtime: a catalogue page passed the gateway's Set-Cookie on"
+  grep -qi '^strict-transport-security: max-age=' <<<"${first}" || fail "runtime: a catalogue page lacks HSTS: ${first}"
+  grep -qixF 'alt-svc: h3=":443"; ma=86400' <<<"${first}" || fail "runtime: a catalogue page lacks Alt-Svc: ${first}"
+  second="$(rt_curl -D - "${page}" | tr -d '\r')"
+  grep -qixF 'x-cache-status: HIT' <<<"${second}" \
+    || fail "runtime: the page without the query was not served from the cache entry with it: ${second}"
+  [[ "$(grep -F 'id=[' <<<"${first}")" == "$(grep -F 'id=[' <<<"${second}")" ]] \
+    || fail "runtime: the cache hit did not return the cached body"
+  [[ "$(rt_status -I "${page}")" == 200 ]] || fail "runtime: HEAD on a catalogue page was refused"
+
+  got="$(rt_curl -H 'Authorization: DPoP edgecheck' -H 'DPoP: edgecheck' -H 'Cookie: SESSION=edgecheck' \
+    -H 'Accept-Language: de' "${base}/manufacturers/v/1/2")"
+  for want in 'auth=[]' 'dpop=[]' 'cookie=[]' 'lang=[]'; do
+    grep -qF "${want}" <<<"${got}" || fail "runtime: a catalogue page passed ${want%%=*} to the gateway: ${got}"
+  done
+
+  first="$(rt_curl -D - -H 'Authorization: DPoP edgecheck' -H 'DPoP: edgecheck' -H 'Cookie: SESSION=edgecheck' \
+    -H 'Accept-Language: de' "${entry}?x=1" | tr -d '\r')"
+  for want in 'uri=[/catalog/v1/public/manufacturers]' 'auth=[]' 'dpop=[]' 'cookie=[]' 'lang=[]'; do
+    grep -qF "${want}" <<<"${first}" || fail "runtime: the entry point did not reach the gateway with ${want}: ${first}"
+  done
+  grep -qi '^x-cache-status:' <<<"${first}" && fail "runtime: the entry point went through the cache"
+  second="$(rt_curl "${entry}")"
+  [[ "$(grep -F 'id=[' <<<"${first}")" != "${second}" ]] || fail "runtime: the entry point was answered from a cache"
+
+  for p in "${entry}" "${page}"; do
+    [[ "$(rt_status -X POST -d x "${p}")" == 403 ]] || fail "runtime: a POST to ${p} was not refused with 403"
+  done
+  for p in /catalog /catalog/ /catalog/v1/public /catalog/v1/public/manufacturers/ /catalog/v1/members/manufacturers \
+    /catalog/v1/public/Manufacturers /catalog/v1/public/manufacturers/v/1 /catalog/v1/public/manufacturers/v/0/1 \
+    /catalog/v1/public/manufacturers/v/1/1/x; do
+    got="$(rt_curl -w ' %{http_code}' "https://${host}${p}")"
+    [[ "${got}" == $'Not Found\n 404' ]] || fail "runtime: ${p} was not refused by the edge itself: ${got}"
+  done
+
+  for p in 1 2; do
+    got="$(rt_curl -D - "${base}/down/v/1/1" | tr -d '\r')"
+    if ! grep -qE '^HTTP/1\.1 503' <<<"${got}" || ! grep -qx 'down' <<<"${got}" \
+      || ! grep -qixF 'x-cache-status: MISS' <<<"${got}" || grep -qi '^x-basetool-maintenance:' <<<"${got}"; then
+      fail "runtime: fetch ${p} of a page the gateway answers 503 was not that 503, uncached: ${got}"
+    fi
+  done
+
+  # The dozen catalogue requests above drain from the zone at 2 r/s; then 100 requests on one
+  # connection: the burst of 60 admits the first, the zone's 2 r/s hardly any of the rest.
+  sleep 8
+  docker exec "${RT_CLIENT}" sh -c 'edge="$1" url="$2"; set --; i=0
+    while [ "${i}" -lt 99 ]; do set -- "$@" -o /dev/null "${url}"; i=$((i + 1)); done
+    curl -sk --http1.1 --max-time 60 --connect-to "::${edge}:8443" -w "%{http_code}\n" "$@" \
+      -D /tmp/catalog-429.head -o /tmp/catalog-429.body "${url}" >/tmp/catalog-burst.codes' \
+    _ "${RT_EDGE}" "${entry}" || true
+  got="$(docker exec "${RT_CLIENT}" cat /tmp/catalog-burst.codes)"
+  (($(grep -c '^200$' <<<"${got}") >= 60)) || fail "runtime: the catalogue burst admitted fewer than 60 requests: $(sort <<<"${got}" | uniq -c | tr -s ' \n' ' ')"
+  grep -qx 429 <<<"${got}" || fail "runtime: the catalogue zone refused nothing of a 100-request burst"
+  got="$(docker exec "${RT_CLIENT}" cat /tmp/catalog-429.head /tmp/catalog-429.body | tr -d '\r')"
+  for want in 'content-type: application/problem+json' 'retry-after: 1' 'cache-control: no-store'; do
+    grep -qixF "${want}" <<<"${got}" || fail "runtime: the catalogue's 429 lacks ${want}: ${got}"
+  done
+  grep -qE '^HTTP/1\.1 429' <<<"${got}" || fail "runtime: the last request of the burst was not refused: ${got}"
+  grep -qF '"code":"RATE_LIMITED"' <<<"${got}" || fail "runtime: the catalogue's 429 is not the problem document: ${got}"
+  sleep 3
+}
+
 # The echo upstream: the four loopback ports of production, mutual TLS 1.3 over HTTP/2 against the
 # internal CA, Grafana without a client certificate. It accepts the hybrid post-quantum group alone,
 # so every hop that reaches it proves the edge offers that group to its upstreams.
@@ -562,7 +681,14 @@ check_runtime() {
     '  if ($arg_code) { return 444; }' \
     '  default_type text/plain;' \
     '  return 200 "host=[$http_host] xfh=[$http_x_forwarded_host] xfport=[$http_x_forwarded_port] xfproto=[$http_x_forwarded_proto] xff=[$http_x_forwarded_for] xrealip=[$http_x_real_ip] xfprefix=[$http_x_forwarded_prefix] xfssl=[$http_x_forwarded_ssl] fwd=[$http_forwarded] proto=[$server_protocol] tls=[$ssl_protocol] client=[$ssl_client_s_dn] upgrade=[$http_upgrade] conn=[$http_connection]\n";' \
-    '}' >"${CERT_DIR}/rt-echo-locations.conf"
+    '}' \
+    'location /catalog/ {' \
+    '  default_type application/json;' \
+    '  add_header Cache-Control "no-store" always;' \
+    '  add_header Set-Cookie "edgecheck=1" always;' \
+    '  return 200 "uri=[$request_uri] id=[$request_id] auth=[$http_authorization] dpop=[$http_dpop] cookie=[$http_cookie] lang=[$http_accept_language]\n";' \
+    '}' \
+    'location /catalog/v1/public/down/ { return 503 "down\n"; }' >"${CERT_DIR}/rt-echo-locations.conf"
   write_echo_conf upstream
   chmod a+r "${CERT_DIR}"/rt-echo*.conf
 
@@ -629,6 +755,9 @@ check_runtime() {
   if ! grep -qF 'proto=[HTTP/2.0]' <<<"${got}" || ! grep -qF 'upgrade=[]' <<<"${got}"; then
     fail "runtime: an upgrade outside a WebSocket location reached the upstream: ${got}"
   fi
+
+  echo "==> runtime: the public catalogue caches version pages alone, drops queries and credentials, limits and refuses"
+  rt_catalog "${ingest}"
 
   echo "==> runtime: clients speak HTTP/1.1, HTTP/2 and HTTP/3 over TLS 1.2 or 1.3, on X25519MLKEM768 or X25519"
   local version
@@ -815,7 +944,7 @@ check_runtime() {
     fail "runtime: the failed start did not say why: ${failed}"
   fi
 
-  echo "==> runtime: transport, forwarding, body limits, redaction, filter restart, reload and failure all hold"
+  echo "==> runtime: transport, forwarding, the catalogue route, body limits, redaction, filter restart, reload and failure all hold"
 }
 
 check_redaction_filter

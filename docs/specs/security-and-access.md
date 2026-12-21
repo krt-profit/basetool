@@ -1529,11 +1529,33 @@ inside the burst. Three zones share the key (ADR-0256):
 | `krt_req_perip` | every vhost (pages, fragments, ingest, Grafana, Keycloak pages) | 50 r/s | 150 |
 | `krt_static_perip` | the frontend's static asset trees `/js/`, `/css/`, `/fonts/`, `/images/`, `/logos/` | 200 r/s | 600 |
 | `krt_token_perip` | the Keycloak token endpoint | 20 r/s | 10 |
+| `krt_catalog_perip` | the public catalogue route `/catalog/v1/public/` on the ingest vhost, **in addition to** `krt_req_perip` | 2 r/s | 60 |
 
 The static asset trees are content-hashed and served `immutable` (REQ-FE-035), so a browser with a
 working cache requests each file once per release; their own zone keeps a cold load or a browser with
 its cache disabled from draining the bucket the pages and the API use. A `location` that declares its
-own `limit_req` replaces the vhost's, so a request is counted in exactly one zone. Two invariants:
+own `limit_req` replaces the vhost's, so a request is counted in exactly one zone — except on the
+public catalogue route, whose locations repeat the vhost's `limits.conf` and add their own zone.
+
+**The public catalogue route at the edge.** The anonymous route `/catalog/v1/public/` on the ingest
+vhost (`include/catalog-public.conf`, `include/catalog-public-proxy.conf`) is held to these rules:
+
+- Only a domain's entry point `/catalog/v1/public/<domain>` and its version pages
+  `/catalog/v1/public/<domain>/v/<version>/<page>` reach the gateway; every other path below
+  `/catalog/` is the edge's own `404`. Only `GET` and `HEAD` pass (`403` otherwise).
+- The query string is cut before the gateway and is never part of the cache key (`$host$uri`);
+  `Authorization`, `DPoP`, `Cookie` and `Accept-Language` never reach the gateway.
+- Version pages alone are cached, for one hour, in a tmpfs of their own
+  (`/var/cache/nginx-catalog`, 128m, `max_size=96m`; the edge's memory limit is 352M). Only
+  `200` and `410` are kept, never a `404`; the gateway's `Cache-Control`, `Expires`, `X-Accel-Expires` and
+  `Set-Cookie` are ignored and its `Set-Cookie` is not passed on; a miss is locked so one request
+  fills it; `X-Cache-Status` reports the outcome. The entry point is never cached.
+- A stale page answers only for an unreachable gateway (`error`, `timeout`, `502`, `504`), never
+  over its `503`, so a switched-off exchange or route is not masked.
+- The route's 429 is an `application/problem+json` document with code `RATE_LIMITED`,
+  `Retry-After: 1` and `Cache-Control: no-store`. `EdgeRateLimitSpike` leaves the route out.
+
+Two invariants:
 
 - **Rejections answer 429, never 503.** The nginx defaults would route rejected requests into the
   maintenance-page `error_page 502 503 504` intercept, serving a flooding client the maintenance
@@ -1593,9 +1615,17 @@ the precise, per-subject layer behind this coarse edge net.
   asset, and the static requests do not count against the pages' and the API's zone.
 - [ ] A burst against the token endpoint is refused after 10 requests, independent of the general
   zone.
-- [ ] A sustained 429 rate at the edge raises `EdgeRateLimitSpike`.
+- [ ] A sustained 429 rate at the edge raises `EdgeRateLimitSpike`; 429s of the public catalogue
+  route do not.
+- [ ] On the public catalogue route a second fetch of a version page is a cache `HIT`, also with a
+  query string; the gateway sees neither the query nor `Authorization`, `DPoP`, `Cookie` or
+  `Accept-Language`; the entry point is never cached; `POST` is refused; any other `/catalog/` path
+  is the edge's `404` without reaching the gateway; a burst gets the problem-document 429; and a
+  gateway `503` passes through uncached.
 
 **Enforced by:** `docker/edge/conf.d/00-maps.conf` (zones, `$krt_limit_key`) ·
+`docker/edge/conf.d/02-catalog-public.conf`, `docker/edge/include/catalog-public.conf`,
+`docker/edge/include/catalog-public-proxy.conf` (the public catalogue route) ·
 `docker/edge/include/limits.conf` (per-vhost application, 429 statuses) ·
 `scripts/check-edge-nginx.sh` (CI renders and starts the edge) ·
 `monitoring/loki/rules/fake/basetool-log-alerts.yml` (`EdgeRateLimitSpike`) ·

@@ -67,6 +67,7 @@ class SecurityFilterChainOrderTest {
           "UserIdMdcFilter",
           "ExchangeTokenGateFilter",
           "ExchangeGateFilter",
+          "ExchangeCatalogAccessFilter",
           "ExchangeLimitFilter",
           "ExchangeIdempotencyFilter",
           "RequestCacheAwareFilter",

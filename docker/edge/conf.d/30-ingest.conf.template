@@ -17,6 +17,8 @@ server {
 
   location /actuator { return 404; }
 
+  include /etc/nginx/edge/include/catalog-public.conf;
+
   location / {
     include /etc/nginx/edge/include/upstream-ingest.conf;
   }

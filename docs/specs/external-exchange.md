@@ -2578,6 +2578,13 @@ tombstones and journal reports task metrics.
   `OAUTH2_DEVICE_AUTH` for errors only), so the signal is the confirmed code, not the start
   (ADR-0303). *`exchange_signin_surge_*_test.yml`, one file per case so the week-long series
   evaluate in parallel.*
+- [x] Catalogue reads are counted per client, domain and outcome, with their charged transfers and
+  body bytes (`basetool_ingest_exchange_catalog_requests_total`, `…_transfers_total`,
+  `…_bytes_total`), and logged in one `catalog read` line under a member pseudonym, never the `sub`;
+  `ExchangeCatalogLimitSustained` alerts on a client that keeps hitting the catalogue limits, and the
+  „Exchange" dashboard's *Catalogue requests* row shows them (REQ-CATX-014).
+  *`ExchangeCatalogAccessFilterTest`, `UserIdMdcFilterTest`, `ExchangeLimitFilterTest`,
+  `exchange_catalog_alerts_test.yml`.*
 - `basetool_ingest_gate_enforcing` is not extended to the exchange gates, since they cannot be
   switched off (owner decision 2026-09-27).
 

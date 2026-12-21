@@ -12,6 +12,8 @@ spring:
 
 app:
   exchange:
+    catalog-access:
+      pseudonym-key: test-key-test-key-test-key-test-key-test
     cors:
       extension-origins: versekit=chrome-extension://abcdefghijklmnopabcdefghijklmnop,other-extension=chrome-extension://bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
       firefox-clients: other-extension

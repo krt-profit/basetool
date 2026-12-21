@@ -418,6 +418,20 @@ The catalogue changed more than an hour ago (`basetool_exchange_catalog_source_c
 
 The largest current page of `domain` is over 1.5 MiB, 75 % of the 2 MiB answer the ingest gateway relays (`app.ingest.max-payload-bytes`). The build caps a page at 1 MiB (`ExchangeCatalogPacker.MAX_PAGE_BYTES`), so this fires only when that cap was raised past the gateway's headroom; a page over 2 MiB is refused at the gateway and no client can finish the transfer. Lower the page cap again, or raise the gateway's cap in the same release (REQ-CATX-005).
 
+### ExchangeCatalogLimitSustained
+
+For two hours one registered client (`client_id`) had more than 10 catalogue reads an hour refused `429 RATE_LIMITED` or `429 QUOTA_EXCEEDED` (`basetool_ingest_exchange_catalog_requests_total{outcome=~"rate_limited|quota_exceeded"}`; 60 reads a minute per member, 600 per client, 10 transfers per member and domain a UTC day, REQ-CATX-014). A single burst, such as a first sync after a release, stays silent. Typical causes: a sync that ignores `Retry-After`, a client that fetches every page again instead of sending `If-None-Match` to the entry point, or one installation that scrapes the catalogue. Open the *Catalogue requests* row of the Exchange dashboard (refusals by reason, the share of `304`, transfers per client and domain) and the client's `catalog read` log lines in Loki (`client_id` structured metadata): the `userId` there is the member pseudonym `p:<16 hex>`, never the `sub`, so one member's reads group without naming them. The pseudonym is not reversible from the log; a member is only identified by computing the pseudonym of a known `sub` with the host's `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY`, and only when the cut-off needs it. Contact the client's author first. If it does not stop, cut it off with the narrowest step that ends it:
+
+| Cut-off | Reaches | Where | The client then gets |
+| --- | --- | --- | --- |
+| Lower the client's catalogue limits | the one client | *Administration → Verbundene Anwendungen*, the client's catalogue limit overrides (REQ-CATX-014) | `429` sooner; everything else unchanged |
+| Remove the catalogue scope | the one client, one domain | *Administration → Verbundene Anwendungen*, drop `exchange.catalog.items.read` or `exchange.catalog.manufacturers.read` from its capabilities (REQ-XCH-003) | `403 SCOPE_MISSING` on that domain; its other routes keep working |
+| Suspend the client | the one client, every route | *Administration → Verbundene Anwendungen*, suspend (audited `EXCHANGE_CLIENT_SUSPENDED`) | `403 CLIENT_SUSPENDED` |
+| Revoke an installation or a member's connection | one member of the client | the member disconnects the installation or the whole client (REQ-XCH-008) | `401 INSTALLATION_REVOKED` or `401 CLIENT_REVOKED` for that member |
+| Switch the exchange off | every client | *Administration → Verbundene Anwendungen*, the global exchange switch (REQ-XCH-003) | `503 EXCHANGE_DISABLED` |
+
+Restrictive registry changes reach the gateway before their commit, within its 5-second cache (REQ-XCH-003); the alert clears once the refusals stop.
+
 ### ExchangeClientDeviceLoginSurge
 
 Members confirmed device codes for one client (`client_id`) more than three times as often in the last hour as in its busiest hour of the seven days before the last day, and at least 5 times. Evening peaks and a steadily growing audience raise that baseline and stay silent; a first promotion wave beyond anything the client saw that week still fires once, so silence the alert in Alertmanager while a known promotion runs. For a client with a browser-extension build its Keycloak Web Origins are `*`, so a page can drive its device flow in members' browsers (ADR-0303). Open the Exchange dashboard's *Keycloak sign-in events per client* panel and the connected-apps audit trail: new connections from members who did not ask for them point to phishing, so suspend the client under *Administration → Verbundene Anwendungen* and tell its developer; a client release or a promotion that brings many members at once is the harmless reading. A device flow that is only started or polled emits no Keycloak event, so this alert sees only confirmed codes.
@@ -810,7 +824,7 @@ An auditd watch hit inside `/etc/ssh/sshd_config(.d)` or `/root/.ssh`. Confirm t
 
 ### EdgeServerErrorSpike / EdgeRateLimitSpike
 
-Read `{app="edge"}` in Loki: upstream health and recent deploys for 5xx, source addresses for 429. If every line carries the same local address, the edge no longer sees the real client address — it must run in the host network namespace behind the kernel redirect, not published through a port forwarder (`check-conformance.py --only edge-host-network`, ADR-0439) — and the rate limiter sees one client.
+Read `{app="edge"}` in Loki: upstream health and recent deploys for 5xx, source addresses for 429. If every line carries the same local address, the edge no longer sees the real client address — it must run in the host network namespace behind the kernel redirect, not published through a port forwarder (`check-conformance.py --only edge-host-network`, ADR-0439) — and the rate limiter sees one client. `EdgeRateLimitSpike` does not count 429s on the public catalogue route (`/catalog/v1/public/`): its anonymous clients are expected to reach that route's limits.
 
 ### EdgeActuatorDenyBroken
 

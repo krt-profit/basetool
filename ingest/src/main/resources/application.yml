@@ -87,6 +87,8 @@ app:
       username: ${MONITORING_SCRAPE_USER:}
       password: ${MONITORING_SCRAPE_PASSWORD:}
   exchange:
+    catalog-access:
+      pseudonym-key: ${APP_EXCHANGE_CATALOG_PSEUDONYM_KEY:}
     public-catalog:
       enabled: ${APP_EXCHANGE_PUBLICCATALOG_ENABLED:false}
       pseudonym-key: ${APP_EXCHANGE_PUBLICCATALOG_PSEUDONYMKEY:}

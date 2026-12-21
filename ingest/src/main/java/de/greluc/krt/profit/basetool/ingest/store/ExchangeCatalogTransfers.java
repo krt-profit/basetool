@@ -220,6 +220,16 @@ public class ExchangeCatalogTransfers {
   }
 
   /**
+   * Returns the transfers a request counted and still holds, that is, that no refund gave back.
+   *
+   * @param request the request
+   * @return the counted transfers, or {@code null} when the request counted none
+   */
+  public static @Nullable Counted counted(@NotNull HttpServletRequest request) {
+    return request.getAttribute(COUNTED) instanceof Counted counted ? counted : null;
+  }
+
+  /**
    * Plans the count of a version read, under the watch of its counter and mark.
    *
    * @param counter the day's counter
@@ -403,7 +413,7 @@ public class ExchangeCatalogTransfers {
    * @param mark the mark of the counted version, or {@code null} for a resolve
    * @param transfers how many were counted
    */
-  record Counted(
+  public record Counted(
       @NotNull Scope scope, @NotNull String counter, @Nullable String mark, long transfers) {}
 
   /**

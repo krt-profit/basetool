@@ -53,6 +53,17 @@ emits both, and Alloy attaches them to the ingest stream as Loki structured meta
 Tokens, key thumbprints, member subjects beyond `userId`, installation keys and payloads never
 enter the MDC.
 
+**Catalogue reads log a member pseudonym, never the subject (REQ-CATX-014).** On the four catalogue
+routes (`GET /exchange/v1/catalog/{domain}` and its snapshot pages) `UserIdMdcFilter` sets `userId`
+to `p:<pseudonym>` instead of the `sub`: the first 16 hex characters of HMAC-SHA256 over the `sub`,
+keyed by `app.exchange.catalog-access.pseudonym-key` (`BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY`,
+`CatalogMemberPseudonyms`). Every other exchange route, `resolve` included, keeps the `sub`. The
+pseudonym is neither its own MDC key nor a metric label. `ExchangeCatalogAccessFilter` writes one
+`INFO` line per catalogue read, `catalog read domain=… variant=… version=… page=… status=… bytes=…`
+(`-` for a version or page the route does not carry), so the line holds no subject and no token.
+Under `prod` the gateway refuses to start while the key is blank or shorter than 32 characters
+(`CatalogPseudonymKeyGuard`); elsewhere a blank key draws a random one per process and logs a `WARN`.
+
 A relayed backend failure is logged **exactly once, at the level its status warrants.** The
 frontend's `BackendApiClient` boundary logs every backend error once — a 5xx server fault at
 `ERROR`, a 4xx client error (validation `400`, conflict `409`, …) at `WARN` — with method, URI,
@@ -822,7 +833,9 @@ must come from **bounded, enumerable sets** (status enums, task names, HTTP stat
 cache names); per-user, per-entity-id or otherwise unbounded label values are forbidden —
 both as a privacy rule (metrics have 180-day retention) and as a cardinality guard for the
 Prometheus TSDB. This applies to every meter exposed on `/actuator/prometheus`, including
-the future `basetool_*` business metrics (epic #936 Phase 1c).
+the future `basetool_*` business metrics (epic #936 Phase 1c). A pseudonym of a member (the
+catalogue access log's HMAC of the `sub`, REQ-CATX-014) is a per-user value too and is never a
+label.
 
 **The `uri` tag is bounded by the route table, and its cap must sit above it.** Spring tags
 `http.server.requests` and `http.client.requests` with the route template, never the raw path, so
@@ -2326,6 +2339,18 @@ reports.
   line `Exchange answer breaks` names the schema, the route and the JSON Pointers, never a value. A
   large change set refused for want of a slot is not relayed and not counted here but as
   `relay_busy` on the refusal counter.
+- `basetool_ingest_exchange_catalog_requests_total{client_id,domain,variant,outcome}` counter —
+  every catalogue read (entry point and snapshot pages, REQ-CATX-014) by outcome: `ok`,
+  `not_modified`, `rate_limited`, `quota_exceeded`, `expired` (410 for a retired version),
+  `not_found`, `not_ready` (503 before the first snapshot) and `failed`; `variant` is `member`.
+  Registered at zero with `client_id="none"` per domain and outcome.
+  `basetool_ingest_exchange_catalog_transfers_total{client_id,domain}` counts the transfers charged
+  to the daily quota (snapshot transfers and `resolve`, refunded transfers not), and
+  `basetool_ingest_exchange_catalog_bytes_total{client_id,domain}` the body bytes of reads answered
+  200. `ExchangeCatalogLimitSustained` (warning) fires per `client_id` when more than 10 catalogue
+  reads an hour are refused `rate_limited` or `quota_exceeded` for two hours; the Exchange
+  dashboard's *Catalogue requests* row shows all three. No label carries the member, its pseudonym,
+  a version or a page.
 - The exchange relay's own Resilience4j circuit breaker `exchange` and its bulkhead
   `exchangeLargeChangeSets` (four change sets of more than 100 ops at once, REQ-XCH-023) report
   through `resilience4j_circuitbreaker_state{application="basetool-ingest",name}` and

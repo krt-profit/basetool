@@ -394,6 +394,26 @@ and a granted erasure request clears matching names (REQ-SEC-062).
 - **Recipients:** the delegates, the governing leadership, the raising unit's lead and Logisticians and
   the bank staff within the roles of REQ-PUR-021; partner notes only the delegates and the governing
   leadership.
+### A13 — Catalogue interface
+
+- **Purpose:** hand approved exchange clients the Basetool's game catalogue on a member's behalf,
+  and keep that interface stable and free of abuse: enforce the catalogue limits, find a client that
+  ignores them and cut it off (REQ-CATX-001, REQ-CATX-014,
+  [`catalogue-exchange.md`](../specs/catalogue-exchange.md)).
+- **Data:** per catalogue read one log line with the domain, variant, version, page, status and size,
+  the client and the member as a pseudonym — the first 16 hex characters of a keyed HMAC-SHA256 of
+  the account id, never the account id itself, a name or a token; per client, member, domain and UTC
+  day a transfer counter with one mark per counted version, holding the raw account id in the Redis
+  key. Metrics count per client and domain only, never per member. The catalogue rows themselves are
+  game data, not personal data.
+- **Legal basis:** Art. 6(1)(f) — operating the interface the member connected the client to, and
+  defending it against overload and scraping.
+- **Where:** the ingest gateway's log stream (Loki); the counters in `redis-shared`
+  (`ingest:xch:catq:*`, `ingest:xch:catv:*`).
+- **Retention:** log lines **31 days**; transfer counters until the end of the following UTC day, at
+  most **2 days**. See [Retention](#retention).
+- **Recipients:** none; the client receives the catalogue, not these records.
+- **Related:** A7 (logs, metrics, traces) and A11 (connected applications).
 
 ### A14 — Public catalogue route: network pseudonym for abuse defence and the daily cap
 
@@ -452,6 +472,8 @@ The single table every other statement about retention must agree with.
 | Exchange: creating member and key of a client-created job order | Until the order leaves the client set: **7 days** after closing, at most one nightly run later; an aUEC order not before its settlement closed; at the latest with the account | `JobOrderWindowTask` (REQ-OXCH-010); `ON DELETE SET NULL` | `app.exchange.job-order-window.cron` |
 | Exchange revocation and deny-list mirror (Redis) | **90 days** after the revocation | Redis key expiry (REQ-XCH-008) | `ExchangeRevocationMirror.RETENTION` |
 | Exchange idempotency results (Redis) | **1 hour** | Redis key expiry (REQ-XCH-020) | `app.exchange.store.idempotency-ttl` (ingest) |
+| Exchange catalogue transfer counters with the account id (Redis) | Until the end of the following UTC day, at most **2 days** | Redis key expiry (REQ-CATX-014) | `ExchangeCatalogTransfers` (ingest) |
+| Exchange catalogue read log lines (member pseudonym, A13) | **31 days** | Loki compactor retention, as the platform logs | `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY` keys the pseudonym |
 | Exchange staged mass change | **30 minutes** | Expiry of the staged change (REQ-XCH-021) | `ExchangeMassChangeService.STAGING_REACH` |
 | Exchange client session, online and offline (Keycloak) | **30 days** idle, **90 days** at most | Keycloak client attributes (REQ-XCH-005) | `EXCHANGE_OFFLINE_SESSION_*` and `EXCHANGE_SESSION_*` in `scripts/provision-keycloak-realm.py` |
 | Backups                                 | Up to ~6 months (7d/4w/6m)                                                     | `restic forget` (REQ-OPS-008)                                              | `BASETOOL_KEEP_DAILY` / `_WEEKLY` / `_MONTHLY` in `scripts/backup.sh` |

@@ -2293,7 +2293,7 @@
         "y": 191
       },
       "type": "row",
-      "title": "Public catalogue",
+      "title": "Catalogue requests",
       "collapsed": false,
       "panels": []
     },
@@ -2304,6 +2304,275 @@
         "w": 12,
         "x": 0,
         "y": 192
+      },
+      "type": "timeseries",
+      "title": "Catalogue requests/hour by domain and outcome",
+      "description": "Catalogue reads (entry point and snapshot pages) the gateway answered per hour, by domain and outcome: ok, not_modified (304 on If-None-Match), rate_limited, quota_exceeded, expired (410 for a retired version), not_found, not_ready (503 before the first snapshot) and failed (REQ-CATX-014, REQ-OBS-011).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (domain, outcome) (increase(basetool_ingest_exchange_catalog_requests_total{client_id=~\"$client_id\"}[1h]))",
+          "refId": "A",
+          "legendFormat": "{{domain}} {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 192
+      },
+      "type": "timeseries",
+      "title": "Catalogue transfers/day per client and domain",
+      "description": "Snapshot transfers counted against the daily quota of 10 per member and domain, per client and domain over the last 24 hours: a snapshot transfer and every started 500 references of a resolve count, a 304 and a refused read do not (REQ-CATX-014).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (client_id, domain) (increase(basetool_ingest_exchange_catalog_transfers_total{client_id=~\"$client_id\"}[1d]))",
+          "refId": "A",
+          "legendFormat": "{{client_id}} {{domain}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 55,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 200
+      },
+      "type": "timeseries",
+      "title": "Catalogue 304 share per client",
+      "description": "Share of a client's catalogue reads answered 304 Not Modified over the last hour. A syncing client sends If-None-Match on the entry point, so a share near zero means it fetches the whole snapshot on every pass (REQ-CATX-014).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (client_id) (increase(basetool_ingest_exchange_catalog_requests_total{client_id=~\"$client_id\", outcome=\"not_modified\"}[1h])) / sum by (client_id) (increase(basetool_ingest_exchange_catalog_requests_total{client_id=~\"$client_id\"}[1h]))",
+          "refId": "A",
+          "legendFormat": "{{client_id}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 56,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 200
+      },
+      "type": "timeseries",
+      "title": "Catalogue refusals/hour by reason",
+      "description": "Catalogue reads refused per hour, by client and reason: rate_limited and quota_exceeded are the client's own limits and feed ExchangeCatalogLimitSustained; expired, not_found and not_ready are the client's version or page out of step with the published snapshot (REQ-CATX-014).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (client_id, outcome) (increase(basetool_ingest_exchange_catalog_requests_total{client_id=~\"$client_id\", outcome!~\"ok|not_modified\"}[1h]))",
+          "refId": "A",
+          "legendFormat": "{{client_id}} {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 57,
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 208
+      },
+      "type": "timeseries",
+      "title": "Catalogue bytes/hour per client",
+      "description": "Response bytes of catalogue reads answered 200 per hour, per client and domain; 304 answers carry no body and are not counted (REQ-CATX-014).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (client_id, domain) (increase(basetool_ingest_exchange_catalog_bytes_total{client_id=~\"$client_id\"}[1h]))",
+          "refId": "A",
+          "legendFormat": "{{client_id}} {{domain}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 58,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 216
+      },
+      "type": "row",
+      "title": "Public catalogue",
+      "collapsed": false,
+      "panels": []
+    },
+    {
+      "id": 59,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 217
       },
       "type": "timeseries",
       "title": "Public catalogue requests/min by outcome",
@@ -2349,12 +2618,12 @@
       ]
     },
     {
-      "id": 54,
+      "id": 60,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 192
+        "y": 217
       },
       "type": "timeseries",
       "title": "Public catalogue transfers/hour by domain",
@@ -2400,12 +2669,12 @@
       ]
     },
     {
-      "id": 55,
+      "id": 61,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 200
+        "y": 225
       },
       "type": "timeseries",
       "title": "Public catalogue bytes/hour by domain",
@@ -2451,12 +2720,12 @@
       ]
     },
     {
-      "id": 56,
+      "id": 62,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 200
+        "y": 225
       },
       "type": "stat",
       "title": "Public catalogue route switch",
