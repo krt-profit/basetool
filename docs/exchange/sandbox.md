@@ -503,6 +503,8 @@ Page the snapshot until `hasMore` is `false`, keep `nextCursor`, and read again 
 `{"kind": "BLUEPRINT", "refs": [{"scRecord": "BP_CRAFT_SBXM_HELMET_01"}]}`,
 `{"kind": "SHIP_TYPE", "refs": [{"name": "Sandbox Miner"}]}` or
 `{"kind": "MATERIAL", "refs": [{"name": "Sandbox Metal"}]}`.
+Request the catalogue scopes these need ([catalogue](resources/catalog.md#scopes)):
+`exchange.catalog.starmap.read` for the locations and the scope of each `kind` for the resolve.
 
 **Isolation.** Sign in as `sandbox-member-2`: the feeds show only that member's own data — the
 Sandbox Helmet besides the default blueprints, one lot of Sandbox Metal and SBX Hauler Two.

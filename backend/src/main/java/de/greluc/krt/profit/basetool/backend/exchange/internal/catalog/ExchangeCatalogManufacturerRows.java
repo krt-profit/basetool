@@ -73,8 +73,8 @@ public class ExchangeCatalogManufacturerRows implements ExchangeCatalogRowSource
 
   @NotNull
   @Override
-  public CatalogueRedirectKind redirectKind() {
-    return CatalogueRedirectKind.MANUFACTURER;
+  public Optional<CatalogueRedirectKind> redirectKind() {
+    return Optional.of(CatalogueRedirectKind.MANUFACTURER);
   }
 
   @NotNull

@@ -1,5 +1,5 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-20.
-> **Owner area:** CATX · **Related ADRs:** ADR-0344, ADR-0448, ADR-0454, ADR-0465, ADR-0466, ADR-0467
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-21.
+> **Owner area:** CATX · **Related ADRs:** ADR-0344, ADR-0448, ADR-0454, ADR-0465, ADR-0466, ADR-0467, ADR-0468
 
 # Catalogue exchange
 
@@ -14,14 +14,14 @@ The developer reference is
 [`docs/exchange/resources/catalog-domains.md`](../exchange/resources/catalog-domains.md).
 
 The decisions come from epic #2900, the wayfinder map #3072 and its tickets (#3073, #3074, #3078,
-#3080, #3081, #3084–#3089, #3106).
+#3080, #3081, #3084–#3089, #3101, #3103, #3106).
 
 ## Requirements
 
-### REQ-CATX-001 — each catalogue domain is granted by its own read scope
+### REQ-CATX-001 — each catalogue domain is granted by a read scope
 
-The member route `GET /exchange/v1/catalog/<domain>` and its pages need the scope
-`exchange.catalog.<domain>.read`, granted per client in the registry (default deny). The gateway's
+The member route `GET /exchange/v1/catalog/<domain>` and its pages need the domain's scope, in
+general `exchange.catalog.<domain>.read` (the table below), granted per client in the registry (default deny). The gateway's
 route table and the backend's `@exchangeGate` both check it; a client without it gets
 `403 SCOPE_MISSING`, with no hint which other domains it holds. Every catalogue scope shows one
 consent line, `xchConsentCatalogRead` (REQ-XCH-005). The domains served:
@@ -30,13 +30,25 @@ consent line, `xchConsentCatalogRead` (REQ-XCH-005). The domains served:
 | --- | --- | --- |
 | `manufacturers` | `exchange.catalog.manufacturers.read` | one per manufacturer |
 | `items` | `exchange.catalog.items.read` | one per game item |
+| `blueprints` | `exchange.catalog.blueprints.read` | one per blueprint |
+| `commodities` | `exchange.catalog.commodities.read` | one per commodity |
+| `blueprint-pools` | `exchange.catalog.blueprints.read` | one per blueprint pool |
+| `contracts` | `exchange.catalog.contracts.read` | one per contract record |
+| `contract-scenarios` | `exchange.catalog.contracts.read` | one per contract scenario |
+| `factions` | `exchange.catalog.factions.read` | one per faction reputation |
+| `ships` | `exchange.catalog.ships.read` | one per ship or vehicle type |
+| `loadouts` | `exchange.catalog.loadouts.read` | one per ship or vehicle type with a stored default loadout |
+| `starmap` | `exchange.catalog.starmap.read` | one per starmap object |
+| `shops` | `exchange.catalog.shops.read` | one per shop, member variant only |
 
 A client gets a catalogue scope only with the limits, the access log and the alert of REQ-CATX-014 in force.
 
 ### REQ-CATX-002 — each domain has a member and a public variant
 
-Each domain is built in two variants (ADR-0465). The member route serves `member`; the anonymous
-public route serves `public` (REQ-CATX-016).
+Each domain is built in two variants (ADR-0465), except `shops`, which is built, stored and
+measured in `member` alone: it has no public variant, no public page schema and no public route
+(REQ-CATX-027). The member route serves `member`; the anonymous public route serves `public`
+(REQ-CATX-016).
 
 - **`public`** takes a value only when the P4K import attested its origin `UNENCRYPTED` for the
   value the column holds now (REQ-P4K-085). A value without an attestation — a UEX or SC Wiki value,
@@ -44,7 +56,11 @@ public route serves `public` (REQ-CATX-016).
   public value and neither an administrator nor the P4K review hid it. Public rows carry no
   `visibleInBasetool` and no `sources`.
 - **`member`** adds the values of origin `ENCRYPTED`, the SC Wiki values and the display names (the
-  English `name`, never `name_de`).
+  English `name`, never `name_de`). In the domains `contracts`, `contract-scenarios`, `factions`
+  and `starmap` the display names, and in `ships` the role and career, are game texts,
+  delivered to members by exception ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)):
+  only the English names REQ-CATX-021, REQ-CATX-023 and REQ-CATX-026 list and the English role
+  and career of REQ-CATX-024, never a description.
 - **Never**, in either variant: UEX-only columns, bookkeeping (sync stamps, run ids, `version`,
   timestamps of the row itself), raw admin columns, evidence JSONs (a correction's evidence link is
   REQ-CATX-015's), game texts other than display names, media, the author of a correction.
@@ -115,7 +131,9 @@ When two rows of a domain are merged, the retired id stays as an alias of the su
 kind's redirect table (`game_item_redirect`, `manufacturer_redirect`, `ship_type_redirect`,
 `material_redirect`); a later merge of the survivor repoints its aliases. The entry point lists the
 domain's redirects as `{fromBt, toBt}`, each naming the final survivor, so a client's stored
-references keep working.
+references keep working. The `commodities` domain lists the `material_redirect` aliases, the
+`ships` and `loadouts` domains the `ship_type_redirect` aliases; blueprints are never merged,
+so the `blueprints` entry point lists none.
 
 ### REQ-CATX-009 — every entry point carries its attribution
 
@@ -135,6 +153,12 @@ references keep working.
   value by REQ-CATX-002) or `BASETOOL` (made by the Basetool itself).
 - The classes `DISPLAY_NAME` and `CURATOR_TEXT` are member-only; a correction's reasons and evidence
   are `CURATOR_TEXT`.
+- The English display names that are game texts (contract titles, contractors, mission types,
+  place names, the names of faction reputations, scopes, standings, perks and game factions, a
+  ship type's role and career, a starmap object's name) reach the builder only through
+  `catalogue.api.CatalogueDisplayNameReader`. Its implementation is the one class the getter
+  rule of REQ-XCH-050 exempts, and only for the fields `name`, `title`, `contractor`,
+  `missionType`, `role` and `career` ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)).
 - A contract test proves each `$defs/public` row schema a strict subset of its `$defs/member` row
   schema, without a member-only class and without origin `ENCRYPTED`.
 - Enums are `UPPER_SNAKE_CASE` and know `UNKNOWN`; timestamps are RFC 3339 UTC; GUIDs are lower
@@ -153,9 +177,11 @@ A manufacturer row carries, besides REQ-CATX-003:
 ### REQ-CATX-012 — the snapshot builder is measured
 
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counts the builds per domain
-  (`manufacturers`, `items`) by outcome (`new_version`, `unchanged`, `failed`), registered at zero
-  for every domain and outcome.
-- `basetool_exchange_catalog_snapshot_version{domain,variant}` holds the current version.
+  (`manufacturers`, `items`, `blueprints`, `commodities`, `blueprint-pools`, `contracts`,
+  `contract-scenarios`, `factions`, `ships`, `loadouts`, `starmap`, `shops`) by outcome
+  (`new_version`, `unchanged`, `failed`), registered at zero for every domain and outcome.
+- `basetool_exchange_catalog_snapshot_version{domain,variant}` holds the current version, for
+  `shops` only with `variant="member"`.
 - `basetool_exchange_catalog_page_bytes_max{domain}` holds the largest page of the current member
   version.
 - `basetool_exchange_catalog_snapshot_checked_timestamp_seconds{domain}` holds the start of the
@@ -284,14 +310,22 @@ never leave the Basetool, and the display name `name` stays unmarked although `m
 it. A correction of a record the P4K deletion retired is not marked either, since it rests.
 Marking needs no scope or consent beyond the domain's own (REQ-CATX-001).
 
+The corrections of the P4K starmap object and shop records are marked by REQ-CATX-026 and
+REQ-CATX-027; a shop's records are keyed by the GUID derived from its key.
+
+A row whose values come from several P4K records — a commodity with its resource groups and its
+resource type, a faction with its scopes and standings — lists the markers of its own record first,
+then those of each other record in the order the row delivers it.
+
 ### REQ-CATX-016 — the public variant has an anonymous route
 
 The ingest gateway serves the `public` variant without a token (ADR-0467):
 
 - `GET` and `HEAD` `/catalog/v1/public/<domain>` answer the entry point
   (`catalog-entry.schema.json#/$defs/public`), `…/v/<version>/<n>` its pages (the domain's
-  `*PublicPage` schema), for the domains of REQ-CATX-001. Every other path or method below
-  `/catalog` answers `404`. Query strings are never read.
+  `*PublicPage` schema), for the domains of REQ-CATX-001 that have a public variant, so every one
+  but the member-only `shops` (REQ-CATX-027). Every other path or method below `/catalog`, the
+  shops' included, answers `404`. Query strings are never read.
 - The route has its own security chain without the resource server, session or CORS, with CSRF
   protection on; an `Authorization` or `DPoP` header is ignored, never answered with `401`.
 - The switch `app.exchange.public-catalog.enabled` (`BASETOOL_EXCHANGE_PUBLIC_CATALOG_ENABLED`) is
@@ -344,3 +378,326 @@ IPv6 address reduced to its `/64` in the gateway.
 
 The switch may be turned on once this requirement and the correction markers of REQ-CATX-015
 (#3100) have shipped.
+
+### REQ-CATX-018 — the blueprints domain
+
+A blueprint row carries, besides REQ-CATX-003 (the SC Wiki counts as a source once it synced the
+blueprint; UEX knows no blueprint):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `key` | the record's class name, or the SC Wiki's key | public when attested `UNENCRYPTED`, else member |
+| `name` | the English display name of the produced item | member |
+| `itemBt`, `itemGuid` | the produced item, each from its own column | each public when attested `UNENCRYPTED`, else member |
+| `categoryBt`, `categoryGuid` | the blueprint category, identity only | public when `category_id` is attested `UNENCRYPTED`, else member |
+| `craftTimeSeconds`, `availableByDefault`, `dismantleTimeSeconds`, `dismantleEfficiency` | the blueprint's values | each public when attested `UNENCRYPTED`, else member |
+| `recipe` | the stored recipe, `null` when the blueprint stores none: `requiredGroupCount`, the recipe-wide `modifiers[]` and the requirement `groups[]` in recipe order, each `{key, optional, requiredCount, modifiers[], ingredients[]}` | public as one unit when the P4K import attested the whole recipe `UNENCRYPTED`, else `null` |
+| `dismantleReturns[]` | `{resourceGuid, commodityBt, quantityScu}`, the stored dismantle returns in order | public as one unit when attested `UNENCRYPTED`, else empty |
+
+A modifier is `{propertyGuid, propertyKey, valueKind, qualityMin, qualityMax, atMinQuality,
+atMaxQuality, segments[]}`, a segment `{qualityMin, qualityMax, atStart, atEnd}`, an ingredient
+`{kind, resourceGuid, itemGuid, commodityBt, itemBt, quantityScu, quantityUnits, minQuality}` —
+`kind` `RESOURCE` (a commodity in SCU) or `ITEM` (an item in units). The public variant leaves out
+what no attestation covers: the stat key `propertyKey` and the Basetool links `commodityBt` and
+`itemBt` are `null`. Group names, modifier labels and ingredient or return names are game texts and
+never delivered, nor is any media (ADR-0344). A recipe or return list the SC Wiki wrote has no
+attestation and is member only.
+
+A public blueprint row is left out when the P4K review hid it, when it is retired other than by the
+P4K deletion, or when none of its public fields, its recipe and its dismantle returns is attested
+`UNENCRYPTED`. `visibleInBasetool` is `false` for a retired blueprint. The blueprint pools are their
+own domain (REQ-CATX-020).
+
+Corrections of the blueprint record mark `/craftTimeSeconds`, `/availableByDefault`,
+`/categoryGuid` and `/itemGuid`; a correction of a value of the first tier's costs
+(`tiers[0].mandatory…`, `tiers[0].optional…`) marks `/recipe` as a whole while the row delivers the
+recipe. The dismantle returns come from the blueprint's dismantle process record and carry no
+marker.
+
+### REQ-CATX-019 — the commodities domain
+
+A commodity row carries, besides REQ-CATX-003 (the SC Wiki counts as a source once it synced the
+commodity):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `name` | the English display name | member |
+| `type` | `RAW`, `REFINED` or `NO_REFINE` | public when attested `UNENCRYPTED`, else member |
+| `density` | grams per cubic centimetre | public when attested `UNENCRYPTED`, else member |
+| `resourceTypeGuid` | the GUID of the commodity's `ResourceType` record | public when attested `UNENCRYPTED`, else member |
+| `refinedCommodityBt`, `refinedCommodityGuid` | the commodity it refines into | public when `refined_material_id` is attested `UNENCRYPTED`, else member |
+| `resourceGroups[]` | `{bt, guid, className}`, the commodity's resource group, then each parent group up to the root | public while every link up to a group is attested `UNENCRYPTED`: no group without an attested group link of the commodity, and a group only when its own parent link (an absent parent included) is attested; `className` public when attested `UNENCRYPTED`, else `null` |
+| `resourceType` | `{bt, guid, className, validateDefaultCargoBox, cargoContainers[]}`, the imported `ResourceType` record of `resourceTypeGuid` (REQ-P4K-113), `null` when the Basetool holds none; a container is `{slot, entityClassGuid}` in the catalogue's order | public when `resourceTypeGuid` is attested `UNENCRYPTED` and the review did not hide the type; `className` and `validateDefaultCargoBox` each public when attested `UNENCRYPTED`, else `null`; each container public when its own origin is `UNENCRYPTED` |
+
+Volatility is not delivered: the game files carry none, and the Basetool holds only UEX volatility
+flags. UEX-only columns (codes, prices, UEX flags) and mining evidence never leave the Basetool, nor
+do thumbnails (ADR-0344).
+
+A public commodity row is left out when an administrator hid it, when the P4K review hid it, when
+it is retired other than by the P4K deletion, or when none of its public fields is attested
+`UNENCRYPTED`. `visibleInBasetool` is `false` for a commodity an administrator hid and for a retired
+one.
+
+Corrections of the commodity record mark `/density`, `/resourceTypeGuid`, `/refinedCommodityGuid`
+and its group at `/resourceGroups/0`; corrections of a resource group record mark its `className`
+at its entry and its parent at the next entry; corrections of the resource type record mark
+`/resourceType/validateDefaultCargoBox` and a container's `slot` or `entityClassGuid` at the row's
+entry for that container — each only while the row delivers it.
+
+### REQ-CATX-020 — the blueprint pools domain
+
+The domain `blueprint-pools` lists the blueprint pools (reward tables), read under the blueprints'
+scope `exchange.catalog.blueprints.read`; it has no scope of its own. A pool row carries, besides
+REQ-CATX-003 (only the P4K knows a pool):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `className` | the pool record's class name | public when attested `UNENCRYPTED`, else `null` |
+| `totalWeight` | the sum of the slot weights | public when attested `UNENCRYPTED`, else `null` |
+| `slots[]` | `{slot, blueprintBt, blueprintGuid, weight}`, every slot in the pool's list order, `slot` its index there; a blueprint named twice appears twice; `blueprintBt` is `null` for a blueprint the Basetool does not hold | each slot public when its own origin is `UNENCRYPTED`, keeping its index |
+
+`weight / totalWeight` is a slot's share of the pool. A pool the P4K deletion or the review retired
+stays in the member variant with its `retired`; the public variant leaves out a pool the review hid
+and a pool with no public value and no public slot.
+
+Corrections of a pool record mark `/totalWeight` and a slot's `weight` or `blueprintGuid` at the
+row's entry for that slot (`/slots/<n>/weight`, `/slots/<n>/blueprintGuid`), each only while the row
+delivers it.
+
+### REQ-CATX-021 — the contracts domain
+
+The domain `contracts` lists the contract records (REQ-P4K-109), one row per contract
+and per sub contract, read under `exchange.catalog.contracts.read`. A row carries, besides
+REQ-CATX-003 (only the P4K knows a contract):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `contractGuid`, `subContractGuid`, `debugName`, `handler` | the record's identity | each public when attested `UNENCRYPTED`, else `null` |
+| `title`, `contractor`, `missionType` | the English display texts of the contract | member |
+| `generatorGuid`, `generatorRecordPath`, `templateGuid`, `brokerEntryGuid`, `missionTypeGuid` | the records the contract comes from | each public when attested `UNENCRYPTED`, else `null` |
+| `factionBt`, `factionGuid`, `giverFactionBt`, `giverFactionGuid`, `giverFactionSource` | the faction reputation the contract counts for and the one that gives it; `…Bt` is `null` for a faction the Basetool does not hold | each public when attested `UNENCRYPTED`, else `null` |
+| `minStandingGuid`, `maxStandingGuid` | the standing band the contract needs | each public when attested `UNENCRYPTED`, else `null` |
+| `release` | `{notForRelease, workInProgress, handlerNotForRelease, handlerWorkInProgress}` | each public when attested `UNENCRYPTED`, else `null` |
+| `cooldowns` | `{hasPersonalCooldown, personalCooldownTime, personalCooldownTimeVariation, abandonedCooldownTime, abandonedCooldownTimeVariation, layer}` | each public when attested `UNENCRYPTED`, else `null` |
+| `timeToComplete`, `buyInAmount` | the contract's values | each public when attested `UNENCRYPTED`, else `null` |
+| `rules` | `canBeShared`, `illegal`, `onceOnly`, `maxPlayersPerInstance`, `availableInPrison`, `canReacceptAfterAbandoning`, `canReacceptAfterFailing`, `hideInMobiGlas`, each `{value, layer}` with the layer that set it | value and layer each public when attested `UNENCRYPTED`, else `null` |
+| `offer` | `{localityGuids, brokerFallback, places[]}`, a place `{starmapObjectGuid, objectType, name}`, `name` the place's English name | `localityGuids` and `name` member only; `brokerFallback` public when attested `UNENCRYPTED`; each place public when its own origin is `UNENCRYPTED` |
+| `pickupPlaces[]` | places as above | each public when its own origin is `UNENCRYPTED`, without `name` |
+| `blueprintRewards[]` | `{poolBt, poolGuid, source, chance}`, `poolBt` the blueprint pool (REQ-CATX-020) | each public when its own origin is `UNENCRYPTED` |
+| `reputationGains[]` | `{factionBt, factionGuid, scopeGuid, amount}` | each public when its own origin is `UNENCRYPTED` |
+| `standingRequirements[]` | `{level, exclude, includePrerequisiteWhenSharing, factionBt, factionGuid, scopeGuid, minStandingGuid, maxStandingGuid}` | each public when its own origin is `UNENCRYPTED` |
+| `fixedRewards[]` | `{currency, amount, maxAmount, plusBonuses}` | each public when its own origin is `UNENCRYPTED` |
+| `locationQueries[]` | `{variable, placeholder, level, queryGuid}`, the location queries in the record's order (REQ-P4K-109) | each public when its own origin is `UNENCRYPTED` |
+| `locationPrerequisites[]` | `{variable, placeholder, level, locationLevelType}`, the location prerequisites in the record's order | each public when its own origin is `UNENCRYPTED` |
+
+The display texts are delivered to members by exception ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)); descriptions and German texts
+are never delivered. A contract the P4K deletion or the review retired stays in the member
+variant with its `retired`; the public variant leaves out a contract the review hid and a
+contract with no public value and no public list entry.
+
+Corrections of a contract record mark the field the row delivers for the corrected column — a rule
+at `/rules/<rule>/value` or `/rules/<rule>/layer`, a cooldown at `/cooldowns/<field>` — and a list
+entry's value at the row's entry for it (`/blueprintRewards/<n>/chance`,
+`/locationQueries/<n>/queryGuid`); a correction of one
+locality points at `/offer/localityGuids` and names it in `index`, in `member` only.
+
+### REQ-CATX-022 — the contract scenarios domain
+
+The domain `contract-scenarios` lists the contract scenarios (REQ-P4K-109), the progression
+ladders of the contract generators, read under the contracts' scope
+`exchange.catalog.contracts.read`. A row carries, besides REQ-CATX-003 (only the P4K knows a
+scenario):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `className`, `recordPath` | the scenario record | each public when attested `UNENCRYPTED`, else `null` |
+| `tiers[]` | `{faction, gameFactionGuid, factionBt, factionGuid, pointsAsPercent, progression, completionType, minMultiplierThreshold, tier, minPoints, globalPointsMultiplier, badgeToAward, blueprintPools[]}` in the scenario's order, a pool `{poolBt, poolGuid}` | each tier public when its own origin is `UNENCRYPTED` |
+
+The public variant leaves out a scenario the review hid and a scenario with no public value and no
+public tier. Corrections of a scenario record mark `/className` and a tier's value at the row's
+entry for that tier (`/tiers/<n>/minPoints`, `/tiers/<n>/blueprintPools`), each only while the row
+delivers it.
+
+### REQ-CATX-023 — the factions domain
+
+The domain `factions` lists the faction reputations (REQ-P4K-089), each with the scopes and
+standing ladders of its reputation context, its perk lists and the game factions that name it
+as their reputation, read under `exchange.catalog.factions.read`. A row carries, besides
+REQ-CATX-003 (only the P4K knows a faction reputation):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `className`, `recordName` | the faction reputation record | each public when attested `UNENCRYPTED`, else `null` |
+| `name` | the faction's English display name | member |
+| `lawful`, `npc` | the faction's flags | each public when attested `UNENCRYPTED`, else `null` |
+| `contextGuid` | the reputation context | public when attested `UNENCRYPTED`, else `null` |
+| `hostility`, `allied` | `{sourceType, scopeGuid, standingGuid}`, the standing from which the faction is hostile or allied, `null` when none | each public when attested `UNENCRYPTED`, else `null` |
+| `allies[]`, `enemies[]` | `{bt, guid}`, the allied and hostile faction reputations the Basetool holds, in the record's order | each list public when attested `UNENCRYPTED`, else empty |
+| `earnedScopeGuids[]` | the scopes a player earns reputation in | public when attested `UNENCRYPTED`, else empty |
+| `scopes[]` | `{guid, className, name, scopeName, initialReputation, reputationCeiling, primary, standings[]}` in the context's order, a standing `{guid, className, recordName, name, minReputation, gated, driftReputation, driftTimeHours}` in the ladder's order | the list public when the context's scope list is attested `UNENCRYPTED`, else empty; each value and ladder as above; `name` member only |
+| `perkLists[]` | `{guid, className, perks[]}` in the faction's order, a perk `{scopeGuid, standingGuid, perkType, perkName, name, rewardItemBt, rewardItemGuid}` in the list's order, `rewardItemBt` `null` for an item the Basetool does not hold | the list public when attested `UNENCRYPTED`, else empty; each perk public when its own origin is `UNENCRYPTED`; `name` member only |
+| `gameFactions[]` | `{guid, className, name, factionType, defaultReaction, ableToArrest, policesLawfulTrespass, policesCriminality, noLegalRights, allyGuids, enemyGuids, friendlyFire[]}` ordered by `guid`, an override `{reaction, allowFriendlyFire}` | each game faction public when its link to the faction is attested `UNENCRYPTED`; each value as above; each override public when its own origin is `UNENCRYPTED`; `name` member only |
+
+Origins come from the reputation import (REQ-P4K-114). The display names are delivered to
+members by exception ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)); descriptions, German names and perk descriptions are never
+delivered. A scope, standing, perk list or game faction the review hid is left out of the row,
+and a game faction without a faction reputation is in no row. A faction the P4K deletion or the
+review retired stays with its `retired`; the public variant leaves out a faction the review hid
+and a faction with no public value, scope, perk list or game faction.
+
+Corrections of the faction record mark its field (`/lawful`, `/hostility/standingGuid`) and a list
+entry at its list (`/allies`) with `index`; corrections of a scope mark
+`/scopes/<n>/<field>`, of a standing `/scopes/<n>/standings/<m>/<field>`, of a game faction
+`/gameFactions/<n>/<field>` — the faction's first, then each scope's, each standing's and each
+game faction's. A perk list's corrections are not marked.
+
+### REQ-CATX-024 — the ships domain
+
+The domain `ships` lists the ship and vehicle types (`ship_type`), read under
+`exchange.catalog.ships.read`. A row carries, besides REQ-CATX-003 (the SC Wiki counts as a source
+once it synced the type; a UEX-only type is `UNKNOWN`):
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `className` | the P4K class name | public when attested `UNENCRYPTED`, else member |
+| `name` | the English display name | member |
+| `role`, `career` | the English role and career, e.g. `Light Freight` and `Transporter`, game texts read through the display-name seam ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)) | member |
+| `manufacturerBt`, `manufacturerGuid` | the manufacturer | public when `manufacturer_id` is attested `UNENCRYPTED`, else member |
+| `vehicleKind` | `SPACESHIP`, `GROUND_VEHICLE` or `EXOSUIT`, `UNKNOWN` for a kind the catalogue holds that the schema does not name | public when attested `UNENCRYPTED`, else member |
+| `variantOfBt`, `variantOfGuid` | the base of the type's variant group (REQ-P4K-032), `variantOfBt` `null` when the Basetool holds no type of that GUID; both `null` for a type that is no variant | public when the variant row is attested `UNENCRYPTED`, else member |
+| `size`, `crewSize`, `mass`, `hullHealth`, `cargoScu` | the type's values (`size_class`, `crew_max`, `mass`, `health`, `scu`) | each public when attested `UNENCRYPTED`, else member |
+| `cargoContainerScu[]`, `itemPortTags[]`, `requiredItemTags[]` | the container sizes of the cargo grids and the type's tags, `null` when unknown | each list public when attested `UNENCRYPTED`, else `null` |
+| `paints[]` | `{itemBt, itemGuid}`, the paint items that fit the type (REQ-P4K-041), ordered by `itemGuid`, an item without GUID last | each paint public when its link is attested `UNENCRYPTED` |
+
+The description, the German texts, insurance, fuel and every UEX-only column are not
+delivered. A type
+an administrator hid has `visibleInBasetool` `false` and is left out of the public variant, as is a
+type the P4K review hid, a type retired other than by the P4K deletion, and a type with no public
+value and no public paint.
+
+Corrections of the P4K ship record mark `/className`, `/manufacturerGuid`, `/vehicleKind`,
+`/variantOfGuid` (for `variantOf`), `/size`, `/crewSize`, `/mass`, `/hullHealth` and `/cargoScu`,
+and a list entry at its list (`/itemPortTags`, `/requiredItemTags`, `/cargoContainerScu`) with
+`index`. Corrections of the localised `name`, `role` and `career` are game-text corrections
+the correction reader never exposes, so they stay unmarked (REQ-CATX-015).
+
+### REQ-CATX-025 — the loadouts domain
+
+The domain `loadouts` lists the stored default loadout of each ship and vehicle type
+(REQ-P4K-040), read under `exchange.catalog.loadouts.read`. Its rows share `bt`, `guid`, `retired`,
+`visibleInBasetool` and `sources` with the type's row in `ships`, and its redirects are the
+`ship_type_redirect` aliases. A type without a stored loadout has no row. A row carries:
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `ports[]` | `{path, minSize, maxSize, types, flags, itemBt, itemGuid}`, the shape of REQ-CATX-013's `defaultLoadout[]`: `path` the port names from the type's root joined with `/`, ordered by `path`; no display names | each port public when attested `UNENCRYPTED`, without `flags` |
+
+The public variant leaves out a loadout whose type an administrator or the review hid, whose type
+is retired other than by the P4K deletion, or that has no public port. A loadout carries no
+correction markers, since no P4K correction addresses a loadout port.
+
+### REQ-CATX-026 — the starmap domain
+
+The domain `starmap` lists the starmap objects (`starmap_object`, REQ-P4K-038), read under
+`exchange.catalog.starmap.read`. Only the P4K knows a starmap object, so `sources` is `P4K` and
+`guid` is never `null`; the domain has no redirects. A row carries, besides REQ-CATX-003:
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `className`, `recordPath` | the record's class name and archive path | each public when attested `UNENCRYPTED`, else member |
+| `name` | the English display name, a game text read through the display-name seam ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)) | member |
+| `type` | the object type as the archive names it, e.g. `Planet`, `Station` | public when attested `UNENCRYPTED`, else member |
+| `parentBt`, `parentGuid` | the parent object, `parentGuid` `null` when the Basetool holds no object of that id | public when `parent_id` is attested `UNENCRYPTED`, else member |
+| `starSystem` | the star system folder that places the object, e.g. `stanton` | public when attested `UNENCRYPTED`, else member |
+| `positionX`, `positionY`, `positionZ` | the position in metres | each public when attested `UNENCRYPTED`, else member |
+| `storageSlots`, `storageVisibleToPlayer`, `storageLawful`, `storageImpoundLocation` | the object's storage registration | each public when attested `UNENCRYPTED`, else member |
+| `storageInventoryBt`, `storageInventoryGuid` | the object whose storage this one uses | public when `storage_inventory_id` is attested `UNENCRYPTED`, else member |
+
+`visibleInBasetool` is the Basetool's starmap rule (REQ-P4K-038): `false` for a retired object and
+for one an administrator's override hides, `true` for one it shows, else whether the archive's
+`hideInStarmap` is `false` and the object has a position in a live star system. The raw admin
+columns `hide_in_starmap` and `visibility_override` are not delivered (#3074), nor are the German
+name and the bookkeeping. The public variant leaves out an object an administrator's override hides,
+an object the P4K review hid, an object retired other than by the P4K deletion, and an object with
+no public value.
+
+Corrections of the P4K starmap object record mark `/className`, `/recordPath`, `/type`,
+`/starSystem` (for `system`), `/parentGuid`, `/storageInventoryGuid`, the storage registration's
+`slots`, `visibleToPlayer`, `lawful` and `impoundLocation` at `/storageSlots`,
+`/storageVisibleToPlayer`, `/storageLawful` and `/storageImpoundLocation`, and a coordinate of
+`position` (index 0, 1, 2) at `/positionX`, `/positionY` or `/positionZ`. The name is a game text
+and stays unmarked; `hideInStarmap` and `entityName` are not delivered and stay unmarked.
+
+### REQ-CATX-027 — the shops domain
+
+The domain `shops` lists the shops (`shop`, REQ-P4K-044), read under `exchange.catalog.shops.read`.
+It is member-only: the builder stores no public version, `catalog-shops.schema.json` has no
+`$defs/public`, `catalog-page.schema.json` no `shopsPublicPage`, and the public route
+(REQ-CATX-016) does not serve it. Only the P4K knows a shop, so `sources` is `P4K`; `guid` is the
+GUID the P4K import keys the shop by, a name-based UUID of its `key`, and the domain has no
+redirects. A row carries, besides REQ-CATX-003:
+
+| Field | Value |
+| --- | --- |
+| `key` | the shop's identity, the comma-separated CryGUID chain down to the shop entity |
+| `entityGuid`, `entityName`, `registryName` | the shop entity's CryGUID and name and the registry's shop name |
+| `starSystem`, `locationName` | the star system folder and the location container the starmap link goes by |
+| `kind` | the shop kind (`COMMEX`, `BAR`, `DEALERSHIP`, …), `UNKNOWN` for a kind the schema does not name |
+| `brand`, `commodityExchange`, `inventory` | the brand folder, whether the shop is a commodity exchange or terminal, the inventory file's stem (`null` while the item list is unknown) |
+| `starmapObjectBt`, `starmapObjectGuid` | the starmap object at the location, a row of `starmap` |
+| `items[]` | `{itemBt, itemGuid}`, the items the shop's list names, rows of `items`, ordered by `itemGuid`, an item without GUID last; `null` while the list is unknown |
+
+`visibleInBasetool` is `false` for a retired shop. Prices are not delivered: UEX prices stay out,
+and the archive's designer prices are not imported yet. The UEX terminal link and every bookkeeping
+column stay out too.
+
+Corrections of the P4K shop record mark `/entityGuid`, `/entityName`, `/registryName`,
+`/starSystem` (for `system`), `/locationName` (for `location`), `/starmapObjectGuid`, `/kind`,
+`/brand`, `/commodityExchange` and `/inventory`, and an entry of `itemGuids` at `/items` with
+`index`.
+
+### REQ-CATX-028 — resolve and locations need their catalogue domain's scope
+
+`GET /exchange/v1/catalog/locations` requires `exchange.catalog.starmap.read`.
+`POST /exchange/v1/catalog/resolve` requires the read scope of the domain its `kind` resolves:
+
+| `kind` | Scope |
+| --- | --- |
+| `BLUEPRINT` | `exchange.catalog.blueprints.read` |
+| `ITEM` | `exchange.catalog.items.read` |
+| `MATERIAL` | `exchange.catalog.commodities.read` |
+| `SHIP_TYPE` | `exchange.catalog.ships.read` |
+
+One table on each side maps a kind to its scope (`ExchangeRoutes.RESOLVE_KIND_SCOPES` in the
+gateway, `ExchangeGate.resolveCapability` in the backend, both pinned to `ExchangeSeam`), so a new
+kind needs one entry there. A body without a known `kind` keeps its `400 SCHEMA_INVALID`. The
+gateway's filter, which does not read the body, passes a resolve holding any kind's scope; the
+controller then checks the scope of the body's `kind` before the request counts against the resolve
+budget (REQ-CATX-014).
+
+**Transition** ([ADR-0469](../adr/0469-catalogue-routes-narrow-to-their-domain-scopes-after-a-transition.md)).
+Until `app.exchange.scope-transition.end` (`BASETOOL_EXCHANGE_SCOPE_TRANSITION_END`, an ISO-8601
+instant, default `2027-03-21T00:00:00Z`, 90 days after the decision) a client that holds any other
+exchange capability, usable in the token and granted in the registry, but not the route's scope
+keeps the old admission. The gateway counts each such request on
+`basetool_ingest_exchange_scope_transition_uses_total{client_id,route}`, and the service document
+lists `{feature, sunset, link}` under `deprecations` while the transition runs, `sunset` the end and
+`link` the catalogue page's scope section. From the end both routes answer `403 SCOPE_MISSING`, at
+the gateway and at the backend alike, and `deprecations` no longer lists the feature. The backend
+and the gateway read the same property; the date decision runs on an injected `Clock`.
+
+**Acceptance**
+
+- [x] The route table and the seam give `catalog/locations` `exchange.catalog.starmap.read` and
+  `catalog/resolve` the kind table above, and only those two routes take part in the transition.
+  *`ExchangeRoutesContractTest`, both `ExchangeRelaySeamParityTest`s.*
+- [x] Before the end a client without the domain scope is admitted and counted per client and
+  route; with the scope it is admitted and not counted; at and after the end it is refused with
+  `403 SCOPE_MISSING` at the gateway and at the backend. *`CatalogScopeTransitionTest`,
+  `ExchangeControllerTest`, `ExchangeGateTest`, `ExchangeCatalogControllerTest`,
+  `ExchangeResolveControllerTest`.*
+- [x] After the end a resolve whose `kind` needs a scope the client lacks is refused before the
+  transfer counting, an unknown `kind` still answers `400 SCHEMA_INVALID`, and the service document
+  lists the deprecation only while the transition runs. *`ExchangeControllerTest`.*
+
+**Status:** built (#3105)

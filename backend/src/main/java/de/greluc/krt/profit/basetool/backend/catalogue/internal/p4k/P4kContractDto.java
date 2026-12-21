@@ -363,12 +363,15 @@ public record P4kContractDto(
    *     {@code null}
    * @param level the layer the query sits on
    * @param queryGuid the GUID of the location query
+   * @param origin the strictest origin of the entry's values (REQ-P4K-085); {@code null} for an
+   *     entry stored without one, read as {@link P4kValueOrigin#ENCRYPTED}
    */
   public record LocationQuery(
       @Nullable String variable,
       @Nullable String placeholder,
       @Nullable String level,
-      @Nullable String queryGuid) {}
+      @Nullable String queryGuid,
+      @Nullable P4kValueOrigin origin) {}
 
   /**
    * A location prerequisite of a contract, an opaque link into the omitted mission flows.
@@ -378,10 +381,13 @@ public record P4kContractDto(
    *     {@code null}
    * @param level the layer the prerequisite sits on
    * @param locationLevelType the level of the location it requires, e.g. {@code LocalSystem}
+   * @param origin the strictest origin of the entry's values (REQ-P4K-085); {@code null} for an
+   *     entry stored without one, read as {@link P4kValueOrigin#ENCRYPTED}
    */
   public record LocationPrerequisite(
       @Nullable String variable,
       @Nullable String placeholder,
       @Nullable String level,
-      @Nullable String locationLevelType) {}
+      @Nullable String locationLevelType,
+      @Nullable P4kValueOrigin origin) {}
 }

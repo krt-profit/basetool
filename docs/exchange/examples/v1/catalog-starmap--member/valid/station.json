@@ -1,0 +1,45 @@
+{
+  "bt": "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d",
+  "guid": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+  "retired": null,
+  "visibleInBasetool": true,
+  "sources": [
+    "P4K"
+  ],
+  "className": "Stanton2_L1",
+  "recordPath": "libs/foundry/records/starmap/pu/system/stanton/stanton2_l1.xml",
+  "name": "CRU-L1 Ambitious Dream Station",
+  "type": "Station",
+  "parentBt": "7b8c9d0e-1f2a-4b3c-9d4e-5f6a7b8c9d0e",
+  "parentGuid": "c2d3e4f5-a6b7-4c8d-9e0f-1a2b3c4d5e6f",
+  "starSystem": "stanton",
+  "positionX": -12345678.5,
+  "positionY": 2345678.25,
+  "positionZ": 0.0,
+  "storageSlots": 40,
+  "storageVisibleToPlayer": true,
+  "storageLawful": true,
+  "storageImpoundLocation": false,
+  "storageInventoryBt": null,
+  "storageInventoryGuid": null,
+  "corrections": [
+    {
+      "pointer": "/type",
+      "exportPath": "type",
+      "index": null,
+      "raw": "Outpost",
+      "since": "2026-12-12T10:30:00Z",
+      "state": "ACTIVE",
+      "reason": {
+        "de": "Typ laut Spiel korrigiert.",
+        "en": "Type corrected to match the game."
+      },
+      "evidence": null,
+      "source": "CURATOR",
+      "confirmedBuild": {
+        "version": "4.5.0-live.10144571",
+        "changeNumber": 10144571
+      }
+    }
+  ]
+}

@@ -35,7 +35,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The gateway's route table and the committed OpenAPI document name the same authenticated routes
- * with the same capabilities (REQ-XCH-001, REQ-XCH-004).
+ * with the same capabilities (REQ-XCH-001, REQ-XCH-004, REQ-CATX-028).
  */
 class ExchangeRoutesContractTest {
 
@@ -69,7 +69,10 @@ class ExchangeRoutesContractTest {
         } else {
           assertThat(route.capability())
               .as(method + " " + path.getKey())
-              .isEqualTo(ExchangeRoutes.ANY);
+              .isEqualTo(ExchangeRoutes.PER_KIND);
+          assertThat(new TreeSet<>(scopes))
+              .as(method + " " + path.getKey())
+              .isEqualTo(new TreeSet<>(ExchangeRoutes.RESOLVE_KIND_SCOPES.values()));
         }
       }
     }
@@ -98,9 +101,22 @@ class ExchangeRoutesContractTest {
     assertThat(documented).isEqualTo(new TreeSet<>(PublicCatalogRoutes.ROUTES));
     assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/items/v/7/1")).isTrue();
     assertThat(PublicCatalogRoutes.serves("HEAD", "/catalog/v1/public/manufacturers")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/blueprints")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/commodities/v/7/1")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("HEAD", "/catalog/v1/public/blueprint-pools")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/contracts")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/contract-scenarios/v/7/1"))
+        .isTrue();
+    assertThat(PublicCatalogRoutes.serves("HEAD", "/catalog/v1/public/factions")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/ships")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/loadouts/v/7/1")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/starmap")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("HEAD", "/catalog/v1/public/starmap/v/7/1")).isTrue();
     assertThat(PublicCatalogRoutes.serves("POST", "/catalog/v1/public/items")).isFalse();
     assertThat(PublicCatalogRoutes.serves("OPTIONS", "/catalog/v1/public/items")).isFalse();
-    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/ships")).isFalse();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/hangars")).isFalse();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/shops")).isFalse();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/shops/v/7/1")).isFalse();
     assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/items/")).isFalse();
     assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/items/v/7")).isFalse();
   }
@@ -108,21 +124,34 @@ class ExchangeRoutesContractTest {
   @Test
   void aCatalogueDomainsEntryAndPagesAreReadsUnderTheDomainsOwnScope() {
     Map<String, String> scopes =
-        Map.of(
-            "/exchange/v1/catalog/manufacturers", "exchange.catalog.manufacturers.read",
-            "/exchange/v1/catalog/manufacturers/v/7/1", "exchange.catalog.manufacturers.read",
-            "/exchange/v1/catalog/items", "exchange.catalog.items.read",
-            "/exchange/v1/catalog/items/v/7/1", "exchange.catalog.items.read");
-    scopes.forEach((path, scope) -> {
-      ExchangeRoutes.Route route = ExchangeRoutes.find("GET", path).orElseThrow();
-      assertThat(route.capability()).as(path).isEqualTo(scope);
-      assertThat(route.write()).as(path).isFalse();
+        Map.ofEntries(
+            Map.entry("manufacturers", "exchange.catalog.manufacturers.read"),
+            Map.entry("items", "exchange.catalog.items.read"),
+            Map.entry("blueprints", "exchange.catalog.blueprints.read"),
+            Map.entry("commodities", "exchange.catalog.commodities.read"),
+            Map.entry("blueprint-pools", "exchange.catalog.blueprints.read"),
+            Map.entry("contracts", "exchange.catalog.contracts.read"),
+            Map.entry("contract-scenarios", "exchange.catalog.contracts.read"),
+            Map.entry("factions", "exchange.catalog.factions.read"),
+            Map.entry("ships", "exchange.catalog.ships.read"),
+            Map.entry("loadouts", "exchange.catalog.loadouts.read"),
+            Map.entry("starmap", "exchange.catalog.starmap.read"),
+            Map.entry("shops", "exchange.catalog.shops.read"));
+    scopes.forEach((domain, scope) -> {
+      for (String path :
+          List.of("/exchange/v1/catalog/" + domain, "/exchange/v1/catalog/" + domain + "/v/7/1")) {
+        ExchangeRoutes.Route route = ExchangeRoutes.find("GET", path).orElseThrow();
+        assertThat(route.capability()).as(path).isEqualTo(scope);
+        assertThat(route.write()).as(path).isFalse();
+      }
     });
-    assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/ships")).isEmpty();
+    assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/vehicles")).isEmpty();
     assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/manufacturers/v/7")).isEmpty();
     assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/items/v/7")).isEmpty();
     assertThat(ExchangeRoutes.find("POST", "/exchange/v1/catalog/manufacturers")).isEmpty();
     assertThat(ExchangeRoutes.find("POST", "/exchange/v1/catalog/items")).isEmpty();
+    assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/blueprints/v/7")).isEmpty();
+    assertThat(ExchangeRoutes.find("POST", "/exchange/v1/catalog/commodities")).isEmpty();
   }
 
   @Test
@@ -149,6 +178,42 @@ class ExchangeRoutesContractTest {
     assertThat(ExchangeRoutes.find("GET", "/exchange/v1/catalog/locations").orElseThrow())
         .extracting(ExchangeRoutes.Route::catalogDomain)
         .isNull();
+  }
+
+  @Test
+  void resolveAndLocationsNeedTheirDomainsScopeAndAloneTakePartInTheTransition() {
+    ExchangeRoutes.Route resolve =
+        ExchangeRoutes.find("POST", "/exchange/v1/catalog/resolve").orElseThrow();
+    ExchangeRoutes.Route locations =
+        ExchangeRoutes.find("GET", "/exchange/v1/catalog/locations").orElseThrow();
+
+    assertThat(resolve.capability()).isEqualTo(ExchangeRoutes.PER_KIND);
+    assertThat(locations.capability()).isEqualTo("exchange.catalog.starmap.read");
+    assertThat(ExchangeRoutes.ROUTES.stream().filter(ExchangeRoutes.Route::scopeTransition))
+        .containsExactlyInAnyOrder(resolve, locations);
+    assertThat(ExchangeRoutes.RESOLVE_KIND_SCOPES)
+        .containsExactlyInAnyOrderEntriesOf(
+            Map.of(
+                "BLUEPRINT", "exchange.catalog.blueprints.read",
+                "ITEM", "exchange.catalog.items.read",
+                "MATERIAL", "exchange.catalog.commodities.read",
+                "SHIP_TYPE", "exchange.catalog.ships.read"));
+  }
+
+  @Test
+  void theResolveRouteAdmitsAnyKindsScopeAndNothingElse() {
+    ExchangeRoutes.Route resolve =
+        ExchangeRoutes.find("POST", "/exchange/v1/catalog/resolve").orElseThrow();
+
+    ExchangeRoutes.RESOLVE_KIND_SCOPES
+        .values()
+        .forEach(scope -> assertThat(resolve.admits(Set.of(scope))).as(scope).isTrue());
+    assertThat(resolve.admits(Set.of("exchange.connect", "exchange.catalog.starmap.read")))
+        .isFalse();
+    assertThat(resolve.admits(Set.of())).isFalse();
+    assertThat(ExchangeRoutes.resolveScope("ITEM")).isEqualTo("exchange.catalog.items.read");
+    assertThat(ExchangeRoutes.resolveScope("SPACESHIP")).isNull();
+    assertThat(ExchangeRoutes.resolveScope(null)).isNull();
   }
 
   @Test

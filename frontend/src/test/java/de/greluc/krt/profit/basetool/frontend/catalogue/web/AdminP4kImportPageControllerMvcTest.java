@@ -261,7 +261,9 @@ class AdminP4kImportPageControllerMvcTest {
             "'kind.REPUTATION_PERK_LIST': \"Rufbelohnungsliste\"",
             "'kind.GAME_FACTION': \"Fraktion (Verhalten)\"",
             "rowBlueprintPools: \"Blueprint-Pools\"",
-            "'kind.BLUEPRINT_POOL': \"Blueprint-Pool\"");
+            "'kind.BLUEPRINT_POOL': \"Blueprint-Pool\"",
+            "rowResourceTypes: \"Ressourcentypen\"",
+            "'kind.RESOURCE_TYPE': \"Ressourcentyp\"");
   }
 
   @Test

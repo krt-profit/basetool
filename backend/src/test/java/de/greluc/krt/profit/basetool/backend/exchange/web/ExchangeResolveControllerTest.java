@@ -445,6 +445,13 @@ class ExchangeResolveControllerTest {
         .andExpect(status().isForbidden());
   }
 
+  @Test
+  void aResolveWithoutItsKindsDomainScopeRunsWhileTheTransitionRuns() throws Exception {
+    mockMvc
+        .perform(relayed("{\"kind\":\"MATERIAL\",\"refs\":[{\"name\":\"Xch Resolvium\"}]}"))
+        .andExpect(status().isOk());
+  }
+
   /**
    * Resolves one reference and checks that its entry carries the stored name cut to the published
    * length and that the answer matches the published schema the gateway checks it with.
@@ -478,19 +485,31 @@ class ExchangeResolveControllerTest {
   }
 
   /**
-   * Builds a relayed resolve request for the member.
+   * Builds a relayed resolve request for the member under {@code exchange.blueprints.read}.
    *
    * @param body the JSON body
    * @return the request
    */
   private static @NotNull MockHttpServletRequestBuilder relayed(@NotNull String body) {
+    return relayed(body, "exchange.blueprints.read");
+  }
+
+  /**
+   * Builds a relayed resolve request for the member.
+   *
+   * @param body the JSON body
+   * @param capabilities the relayed scopes, comma-separated
+   * @return the request
+   */
+  private static @NotNull MockHttpServletRequestBuilder relayed(
+      @NotNull String body, @NotNull String capabilities) {
     return post(PATH)
         .contentType(MediaType.APPLICATION_JSON)
         .content(body)
         .with(gateway())
         .header(ActingMemberHeader.ON_BEHALF_OF_HEADER, MEMBER.toString())
         .header(ActingMemberHeader.EXCHANGE_CLIENT_HEADER, "versekit-resolve")
-        .header(ActingMemberHeader.EXCHANGE_CAPABILITIES_HEADER, "exchange.blueprints.read")
+        .header(ActingMemberHeader.EXCHANGE_CAPABILITIES_HEADER, capabilities)
         .header(ActingMemberHeader.EXCHANGE_INSTALLATION_HEADER, "k".repeat(43));
   }
 

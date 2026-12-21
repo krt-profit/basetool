@@ -1,0 +1,28 @@
+=== request
+GET /exchange/v1/catalog/factions
+=== relayed
+GET /api/v1/exchange/catalog/domains/factions
+accept: application/json, application/problem+json
+accept-encoding: gzip, deflate
+authorization: Bearer gateway-service-token
+x-correlation-id: <correlation-id>
+x-exchange-capabilities: exchange.bank.queue,exchange.bank.read,exchange.bank.request,exchange.blueprints.read,exchange.blueprints.write,exchange.catalog.blueprints.read,exchange.catalog.commodities.read,exchange.catalog.contracts.read,exchange.catalog.factions.read,exchange.catalog.items.read,exchange.catalog.loadouts.read,exchange.catalog.manufacturers.read,exchange.catalog.ships.read,exchange.catalog.shops.read,exchange.catalog.starmap.read,exchange.connect,exchange.demand.details,exchange.demand.read,exchange.drafts.blueprints,exchange.drafts.refinery,exchange.hangar.read,exchange.hangar.write,exchange.joborders.read,exchange.joborders.write,exchange.orgstock.details,exchange.orgstock.read,exchange.orgstock.write,exchange.orgunits.read,exchange.patch.read,exchange.patch.write,exchange.refinery.read,exchange.refinery.store,exchange.refinery.write,exchange.stock.read,exchange.stock.write
+x-exchange-client: versekit
+x-exchange-connected-at: <connected-at>
+x-exchange-installation: <thumbprint>
+x-ingest-on-behalf-of: 6f1c2e7a-3b4d-4c5e-8f60-718293a4b5c6
+=== response
+200
+cache-control: private, max-age=300
+content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+content-type: application/json
+dpop-nonce: <dpop-nonce>
+etag: "7"
+ratelimit: limit=60, remaining=<remaining>, reset=<reset>
+ratelimit-policy: 60;w=60
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+x-content-type-options: nosniff
+x-correlation-id: <correlation-id>
+x-frame-options: DENY
+x-xss-protection: 0
+{"domain":"factions","variant":"MEMBER","version":7,"generatedAt":"2026-12-20T09:15:00Z","rowCount":1,"pageCount":1,"pages":["/exchange/v1/catalog/factions/v/7/1"],"build":{"version":"4.5.0-live.10144571","changeNumber":10144571},"patch":{"version":"4.5.0","origin":"PUBLIC_PATCH"},"importRun":{"id":"6f2c1d3e-8a4b-4c5d-9e6f-7a8b9c0d1e2f","exportedAt":"2026-12-19T21:40:00Z","appliedAt":"2026-12-19T22:05:12Z"},"completeness":[{"kind":"FACTION_REPUTATION","completeness":"COMPLETE"},{"kind":"REPUTATION_CONTEXT","completeness":"COMPLETE"},{"kind":"REPUTATION_SCOPE","completeness":"COMPLETE"},{"kind":"REPUTATION_STANDING","completeness":"COMPLETE"}],"lastCorrectionChangeAt":"2026-12-18T17:02:44Z","attribution":[{"source":"P4K","credit":"Star Citizen®, Cloud Imperium Games","url":"https://support.robertsspaceindustries.com/hc/en-us/articles/360006895793-Star-Citizen-Fankit-and-Fandom-FAQ","license":"https://support.robertsspaceindustries.com/hc/en-us/articles/360006895793-Star-Citizen-Fankit-and-Fandom-FAQ"}],"redirects":[]}

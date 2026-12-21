@@ -228,6 +228,8 @@ reputation_perk_list catalogue
 reputation_scope catalogue
 reputation_scope_standing catalogue
 reputation_standing catalogue
+resource_type catalogue
+resource_type_cargo_container catalogue
 role identity
 role_permissions identity
 ship hangar

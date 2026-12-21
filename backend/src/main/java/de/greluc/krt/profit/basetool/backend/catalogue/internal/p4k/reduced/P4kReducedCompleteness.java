@@ -110,7 +110,7 @@ final class P4kReducedCompleteness {
           Map.entry(
               P4kKind.CONTRACT_SCENARIO.getCatalogueField(), P4kReducedContractScenarios.PATHS),
           Map.entry(P4kCatalogue.PAINTS, Set.of(P4kReducedListings.PAINTS)),
-          Map.entry(P4kCatalogue.RESOURCE_TYPES, Set.of(P4kReducedResources.TYPES)),
+          Map.entry(P4kKind.RESOURCE_TYPE.getCatalogueField(), Set.of(P4kReducedResources.TYPES)),
           Map.entry(P4kCatalogue.LOADOUTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(P4kCatalogue.DEFAULT_MOUNTS, Set.of(P4kCatalogue.LOADOUTS)),
           Map.entry(P4kCatalogue.FUEL_TANKS, Set.of(P4kReducedFuelTanks.CONTAINERS)),

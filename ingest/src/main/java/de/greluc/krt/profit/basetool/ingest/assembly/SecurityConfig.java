@@ -31,6 +31,7 @@ import de.greluc.krt.profit.basetool.ingest.config.ExchangeLimitProperties;
 import de.greluc.krt.profit.basetool.ingest.config.ExchangeStoreProperties;
 import de.greluc.krt.profit.basetool.ingest.config.IngestProperties;
 import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
+import de.greluc.krt.profit.basetool.ingest.gate.CatalogScopeTransition;
 import de.greluc.krt.profit.basetool.ingest.gate.ClientVersions;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeGateFilter;
 import de.greluc.krt.profit.basetool.ingest.idempotency.ExchangeIdempotencyFilter;
@@ -236,6 +237,8 @@ public class SecurityConfig {
    *     ExchangeGateFilter}
    * @param exchangeCatalogTransfers counts the catalogue transfers the {@link ExchangeLimitFilter}
    *     caps
+   * @param catalogScopeTransition lets the {@link ExchangeGateFilter} admit a route of the
+   *     catalogue scope transition (REQ-CATX-028,
    * @param catalogMemberPseudonyms pseudonymises the member in the {@link UserIdMdcFilter} on
    *     catalogue reads
    * @return the configured filter chain
@@ -260,6 +263,7 @@ public class SecurityConfig {
       CorsConfigurationSource corsConfigurationSource,
       ExchangeCorsProperties exchangeCorsProperties,
       ExchangeCatalogTransfers exchangeCatalogTransfers,
+      CatalogScopeTransition catalogScopeTransition,
       CatalogMemberPseudonyms catalogMemberPseudonyms)
       throws Exception {
     SecurityProblemResponseHandler securityProblems =
@@ -327,7 +331,8 @@ public class SecurityConfig {
                 objectMapper,
                 loggingProperties,
                 meterRegistry,
-                exchangeCorsProperties),
+                exchangeCorsProperties,
+                catalogScopeTransition),
             ExchangeTokenGateFilter.class)
         .addFilterAfter(new ExchangeCatalogAccessFilter(meterRegistry), ExchangeGateFilter.class)
         .addFilterAfter(

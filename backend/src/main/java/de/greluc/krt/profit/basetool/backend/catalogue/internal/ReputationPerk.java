@@ -19,9 +19,12 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.kernel.GameText;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 
@@ -41,6 +44,8 @@ import org.jetbrains.annotations.Nullable;
  * @param descriptionDe the German display description, a game text, or {@code null}
  * @param rewardItemId the {@code game_item} id of the item the perk rewards, or {@code null} for
  *     none or an item the catalogue does not list
+ * @param p4kValueOrigin the strictest origin of the perk's values other than its game texts, or
+ *     {@code null} while none is attested (REQ-P4K-085)
  */
 @Embeddable
 public record ReputationPerk(
@@ -53,4 +58,6 @@ public record ReputationPerk(
     @Column(name = "description", columnDefinition = "TEXT") @Nullable @GameText String description,
     @Column(name = "description_de", columnDefinition = "TEXT") @Nullable @GameText
         String descriptionDe,
-    @Column(name = "reward_item_id") @Nullable UUID rewardItemId) {}
+    @Column(name = "reward_item_id") @Nullable UUID rewardItemId,
+    @Enumerated(EnumType.STRING) @Column(name = "p4k_value_origin", length = 16) @Nullable
+        P4kValueOrigin p4kValueOrigin) {}

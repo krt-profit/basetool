@@ -66,6 +66,8 @@ import java.util.List;
  *     stored before contracts were imported
  * @param contractScenarios per-kind tallies for the contract scenarios (REQ-P4K-109), or {@code
  *     null} in a result stored before contract scenarios were imported
+ * @param resourceTypes per-kind tallies for the resource types (REQ-P4K-113), or {@code null} in a
+ *     result stored before resource types were imported
  * @param ingredientsResolved number of blueprint ingredient links repaired
  * @param runId id of the recorded import run, or {@code null} for a preview
  * @param sweeps what the sweep did per kind, or {@code null} in a result stored before the sweep
@@ -98,6 +100,7 @@ public record P4kImportResultDto(
     Counts blueprintPools,
     Counts contracts,
     Counts contractScenarios,
+    Counts resourceTypes,
     long ingredientsResolved,
     String runId,
     List<Sweep> sweeps,

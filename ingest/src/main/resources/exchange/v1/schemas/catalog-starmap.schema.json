@@ -1,0 +1,272 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-starmap.schema.json",
+  "title": "Catalogue starmap object row",
+  "description": "One starmap object of the catalogue domain starmap, in the member and in the public variant, with its parent, its position in metres and its storage registration.",
+  "$defs": {
+    "member": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/member"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "recordPath": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1024
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "type": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 64
+            },
+            "parentBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "parentGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "starSystem": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 64
+            },
+            "positionX": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "positionY": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "positionZ": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "storageSlots": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "storageVisibleToPlayer": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "storageLawful": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "storageImpoundLocation": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "storageInventoryBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "storageInventoryGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "className",
+            "recordPath",
+            "name",
+            "type",
+            "parentBt",
+            "parentGuid",
+            "starSystem",
+            "positionX",
+            "positionY",
+            "positionZ",
+            "storageSlots",
+            "storageVisibleToPlayer",
+            "storageLawful",
+            "storageImpoundLocation",
+            "storageInventoryBt",
+            "storageInventoryGuid"
+          ]
+        }
+      ]
+    },
+    "public": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/public"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "recordPath": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1024
+            },
+            "type": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 64
+            },
+            "parentBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "parentGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "starSystem": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 64
+            },
+            "positionX": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "positionY": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "positionZ": {
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "storageSlots": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "storageVisibleToPlayer": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "storageLawful": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "storageImpoundLocation": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "storageInventoryBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "storageInventoryGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            }
+          },
+          "required": [
+            "className",
+            "recordPath",
+            "type",
+            "parentBt",
+            "parentGuid",
+            "starSystem",
+            "positionX",
+            "positionY",
+            "positionZ",
+            "storageSlots",
+            "storageVisibleToPlayer",
+            "storageLawful",
+            "storageImpoundLocation",
+            "storageInventoryBt",
+            "storageInventoryGuid"
+          ]
+        }
+      ]
+    }
+  }
+}

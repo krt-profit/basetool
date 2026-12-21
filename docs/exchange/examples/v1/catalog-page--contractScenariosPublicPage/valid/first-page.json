@@ -1,0 +1,48 @@
+{
+  "domain": "contract-scenarios",
+  "variant": "PUBLIC",
+  "version": 7,
+  "page": 1,
+  "pageCount": 1,
+  "rows": [
+    {
+      "bt": "9c3d4e5f-6a7b-4c8d-8e9f-1a2b3c4d5e6f",
+      "guid": "b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e",
+      "retired": null,
+      "className": "ContractScenario_Hauling_Stanton",
+      "recordPath": null,
+      "tiers": [
+        {
+          "faction": 0,
+          "gameFactionGuid": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+          "factionBt": "8b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e",
+          "factionGuid": "d6e7f8a9-b0c1-4d2e-9f3a-4b5c6d7e8f9a",
+          "pointsAsPercent": false,
+          "progression": 0,
+          "completionType": "Points",
+          "minMultiplierThreshold": 1.0,
+          "tier": 1,
+          "minPoints": 500,
+          "globalPointsMultiplier": 1,
+          "badgeToAward": "Badge_Hauler_Silver",
+          "blueprintPools": [
+            {
+              "poolBt": null,
+              "poolGuid": "d2e3f4a5-b6c7-4d8e-9f0a-1b2c3d4e5f6a"
+            }
+          ]
+        }
+      ],
+      "corrections": [
+        {
+          "pointer": "/tiers/0/minPoints",
+          "exportPath": "factionTiers[0].progressions[0].tiers[1].minPoints",
+          "index": null,
+          "raw": 400,
+          "since": "2026-12-12T10:30:00Z",
+          "state": "ACTIVE"
+        }
+      ]
+    }
+  ]
+}

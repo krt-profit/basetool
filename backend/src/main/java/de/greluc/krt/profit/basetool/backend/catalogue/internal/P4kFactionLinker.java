@@ -194,7 +194,7 @@ public class P4kFactionLinker {
       @NotNull List<P4kGameFactionDto> gameFactions) {
     Map<UUID, List<String>> names = new HashMap<>();
     for (P4kGameFactionDto faction : gameFactions) {
-      UUID reputation = P4kGuids.parse(faction.factionReputationGuid());
+      UUID reputation = P4kGuids.parse(faction.factionReputationGuid().value());
       String name = faction.nameEn();
       if (reputation != null && name != null) {
         names.computeIfAbsent(reputation, _ -> new ArrayList<>()).add(name);

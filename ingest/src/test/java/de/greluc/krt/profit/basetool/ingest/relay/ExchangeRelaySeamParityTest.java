@@ -26,6 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.ingest.config.ExchangeGatewayProperties;
+import de.greluc.krt.profit.basetool.ingest.config.ExchangeScopeTransitionProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.AreaSwitch;
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes;
 import de.greluc.krt.profit.basetool.ingest.contract.PublicCatalogRoutes;
@@ -39,6 +40,7 @@ import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeUnavailableException;
 import de.greluc.krt.profit.basetool.ingest.web.ExchangeController;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
+import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
 import java.lang.reflect.Field;
 import java.lang.reflect.RecordComponent;
 import java.time.Duration;
@@ -54,6 +56,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -136,6 +139,30 @@ class ExchangeRelaySeamParityTest {
   }
 
   @Test
+  void theResolveKindsAndTheTransitionRoutesAreTheSeams() {
+    assertThat(ExchangeRoutes.RESOLVE_KIND_SCOPES)
+        .containsExactlyInAnyOrderEntriesOf(ExchangeSeam.RESOLVE_KIND_SCOPES);
+    Set<String> transition = new TreeSet<>();
+    for (ExchangeRoutes.Route route : ExchangeRoutes.ROUTES) {
+      if (route.scopeTransition()) {
+        transition.add(route.template());
+      }
+    }
+    Set<String> expected = new TreeSet<>();
+    ExchangeSeam.OPERATIONS.stream()
+        .filter(ExchangeSeam.RelayOperation::scopeTransition)
+        .forEach(operation -> expected.add(operation.gateway()));
+    assertThat(transition).hasSize(2).isEqualTo(expected);
+    ConfigurationProperties prefix =
+        ExchangeScopeTransitionProperties.class.getAnnotation(ConfigurationProperties.class);
+    assertThat(
+            prefix.prefix()
+                + "."
+                + ExchangeScopeTransitionProperties.class.getRecordComponents()[0].getName())
+        .isEqualTo(ExchangeSeam.SCOPE_TRANSITION_END_PROPERTY);
+  }
+
+  @Test
   void theControllerRelaysBelowTheSeamsPrefix() throws Exception {
     Field backend = ExchangeController.class.getDeclaredField("BACKEND");
     backend.setAccessible(true);
@@ -144,12 +171,12 @@ class ExchangeRelaySeamParityTest {
 
   @Test
   void thePublicRelayServesTheSeamsPublicOperationsBelowTheSeamsPrefixes() {
-    assertThat(PublicCatalogRelay.BACKEND).isEqualTo(ExchangeSeam.PUBLIC_RELAY_PREFIX + "/");
-    assertThat(PublicCatalogRoutes.GATEWAY).isEqualTo(ExchangeSeam.PUBLIC_GATEWAY_PREFIX);
+    assertThat(PublicCatalogRelay.BACKEND).isEqualTo(PublicCatalogSeam.PUBLIC_RELAY_PREFIX + "/");
+    assertThat(PublicCatalogRoutes.GATEWAY).isEqualTo(PublicCatalogSeam.PUBLIC_GATEWAY_PREFIX);
     assertThat(PublicCatalogRoutes.ROUTES)
         .containsExactlyInAnyOrderElementsOf(
-            ExchangeSeam.PUBLIC_OPERATIONS.stream()
-                .map(operation -> ExchangeSeam.PUBLIC_GATEWAY_PREFIX + operation.path())
+            PublicCatalogSeam.PUBLIC_OPERATIONS.stream()
+                .map(operation -> PublicCatalogSeam.PUBLIC_GATEWAY_PREFIX + operation.path())
                 .toList());
   }
 
@@ -285,7 +312,7 @@ class ExchangeRelaySeamParityTest {
     Map<String, String> routes = new TreeMap<>();
     ExchangeSeam.OPERATIONS.forEach(
         operation -> routes.put(operation.gateway(), operation.capability()));
-    assertThat(routes).as("one gateway route per relay operation").hasSize(46);
+    assertThat(routes).as("one gateway route per relay operation").hasSize(66);
     return routes;
   }
 
@@ -293,20 +320,21 @@ class ExchangeRelaySeamParityTest {
    * Asserts that the gateway's route table holds exactly the given routes with their capabilities
    * and that every capability scope but the additive and the unrouted ones gates a route.
    *
-   * @param expected {@code METHOD path} to capability, {@link ExchangeSeam#ANY_CAPABILITY} for any
+   * @param expected {@code METHOD path} to capability, {@link ExchangeSeam#PER_KIND_CAPABILITY} for
+   *     the route whose request's kind names it
    */
   private static void assertRoutes(@NotNull Map<String, String> expected) {
-    assertThat(ExchangeRoutes.ANY).isEqualTo(ExchangeSeam.ANY_CAPABILITY);
+    assertThat(ExchangeRoutes.PER_KIND).isEqualTo(ExchangeSeam.PER_KIND_CAPABILITY);
     assertThat(ExchangeRoutes.CONNECT).isEqualTo(ExchangeSeam.CONNECT);
     Map<String, String> routes = new TreeMap<>();
-    Set<String> scopes = new TreeSet<>();
+    Set<String> scopes = new TreeSet<>(ExchangeRoutes.RESOLVE_KIND_SCOPES.values());
     for (ExchangeRoutes.Route route : ExchangeRoutes.ROUTES) {
       routes.put(route.template(), route.capability());
-      if (!ExchangeRoutes.ANY.equals(route.capability())) {
+      if (!ExchangeRoutes.PER_KIND.equals(route.capability())) {
         scopes.add(route.capability());
       }
     }
-    assertThat(routes).hasSize(46).isEqualTo(new TreeMap<>(expected));
+    assertThat(routes).hasSize(66).isEqualTo(new TreeMap<>(expected));
     assertThat(scopes).doesNotContainAnyElementsOf(ExchangeSeam.ADDITIVE_SCOPES);
     scopes.addAll(ExchangeSeam.ADDITIVE_SCOPES);
     assertThat(scopes).isEqualTo(new TreeSet<>(ExchangeSeam.CAPABILITY_SCOPES));

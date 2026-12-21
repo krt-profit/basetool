@@ -1,7 +1,83 @@
 # Changelog
 
-Changes to the Exchange API contract, newest first. Every change within `v1` is additive
-([versioning](versioning.md)).
+Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
+the one narrowing on a transition named in [versioning](versioning.md).
+
+## 2026-12-21
+
+- **Deprecated: `catalog/resolve` and `catalog/locations` under any exchange scope.**
+  `GET /exchange/v1/catalog/locations` now requires `exchange.catalog.starmap.read`, and
+  `POST /exchange/v1/catalog/resolve` the read scope of the catalogue domain its `kind` resolves:
+  `exchange.catalog.blueprints.read`, `.items.read`, `.commodities.read` or `.ships.read`
+  ([catalogue](resources/catalog.md#scopes)). Until the end of the transition, which the service
+  document names as the `sunset` of its `deprecations` entry, a token with any other exchange
+  scope keeps working. From that date it gets `403 SCOPE_MISSING`. Request the catalogue scopes
+  now. This is the one narrowing within `v1` that runs on a transition instead of a `v2`
+  ([versioning](versioning.md)).
+- **New: the catalogue domains `starmap` and `shops`.**
+  `GET /exchange/v1/catalog/starmap` and its pages deliver one row per starmap object with its
+  type, parent, star system, position and storage registration, for members with its English
+  name and whether the Basetool's starmap shows it, behind the scope
+  `exchange.catalog.starmap.read`. `GET /exchange/v1/catalog/shops` and its pages deliver one row
+  per shop with its entity, location, kind, brand, starmap object and item list, without prices,
+  to members only, behind the scope `exchange.catalog.shops.read`
+  ([catalogue domains](resources/catalog-domains.md)).
+  Additive: new routes, the new schemas `catalog-starmap` and `catalog-shops`, and the page
+  definitions `starmapPage`, `starmapPublicPage` and `shopsPage`.
+- **New: the catalogue domains `ships` and `loadouts`.**
+  `GET /exchange/v1/catalog/ships` and its pages deliver one row per ship and vehicle type with
+  its manufacturer, vehicle kind, variant group, size, crew, mass, hull health, cargo, tags and
+  the paints that fit it, for members with its English name, role and career, behind the scope
+  `exchange.catalog.ships.read`. `GET /exchange/v1/catalog/loadouts` and its pages deliver the
+  default loadout of each type, keyed by the type's ids, behind the scope
+  `exchange.catalog.loadouts.read` ([catalogue domains](resources/catalog-domains.md)).
+  Additive: new routes, the new schemas `catalog-ships` and `catalog-loadouts`, and the page
+  definitions `shipsPage`, `shipsPublicPage`, `loadoutsPage` and `loadoutsPublicPage`.
+- **New: the catalogue domains `contracts`, `contract-scenarios` and `factions`.**
+  `GET /exchange/v1/catalog/contracts` and its pages deliver one row per contract and sub contract
+  with its identity, factions, standing band, release flags, cooldowns, layered rules, places,
+  location queries and prerequisites and rewards, and for members its English title,
+  contractor, mission type and place names; `GET /exchange/v1/catalog/contract-scenarios` and
+  its pages one row per contract scenario with its tiers; both behind the scope
+  `exchange.catalog.contracts.read`.
+  `GET /exchange/v1/catalog/factions` and its pages deliver one row per faction reputation with
+  its allies, enemies, the scopes and standing ladders of its reputation context, its perk lists
+  and the game factions that use it, for members with their English names, behind the scope
+  `exchange.catalog.factions.read`
+  ([catalogue domains](resources/catalog-domains.md)). Additive: new routes, the new schemas
+  `catalog-contracts`, `catalog-contract-scenarios` and `catalog-factions`, and the page
+  definitions `contractsPage`, `contractsPublicPage`, `contractScenariosPage`,
+  `contractScenariosPublicPage`, `factionsPage` and `factionsPublicPage`.
+- **New: the catalogue domains `blueprints`, `blueprint-pools` and `commodities`.**
+  `GET /exchange/v1/catalog/blueprints` and its pages deliver one row per blueprint with its
+  produced item, category, craft and dismantle values, its recipe and its dismantle returns;
+  `GET /exchange/v1/catalog/blueprint-pools` and its pages one row per blueprint pool with every
+  slot; both behind the scope `exchange.catalog.blueprints.read`.
+  `GET /exchange/v1/catalog/commodities` and its pages deliver one row per commodity with its
+  type, density, resource type with its default cargo containers, refining target and resource
+  group path, behind the scope `exchange.catalog.commodities.read`
+  ([catalogue domains](resources/catalog-domains.md)). Additive: new routes, the new schemas
+  `catalog-blueprints`, `catalog-blueprint-pools` and `catalog-commodities`, the page definitions
+  `blueprintsPage`, `blueprintsPublicPage`, `blueprintPoolsPage`, `blueprintPoolsPublicPage`,
+  `commoditiesPage` and `commoditiesPublicPage`, and a `domain` in `catalog-entry` and
+  `catalog-page` that may now contain hyphens.
+- **New: the three domains on the public catalogue route.** `GET`/`HEAD
+  /catalog/v1/public/blueprints`, `/catalog/v1/public/blueprint-pools` and
+  `/catalog/v1/public/commodities` and their pages deliver each domain's public variant without a
+  token, as the route does for `manufacturers` and `items`
+  ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
+- **New: `contracts`, `contract-scenarios` and `factions` on the public catalogue route.**
+  `GET`/`HEAD /catalog/v1/public/contracts`, `/catalog/v1/public/contract-scenarios` and
+  `/catalog/v1/public/factions` and their pages deliver each domain's public variant without a
+  token ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
+- **New: `ships` and `loadouts` on the public catalogue route.**
+  `GET`/`HEAD /catalog/v1/public/ships` and `/catalog/v1/public/loadouts` and their pages deliver
+  each domain's public variant without a token
+  ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
+- **New: `starmap` on the public catalogue route.**
+  `GET`/`HEAD /catalog/v1/public/starmap` and its pages deliver the domain's public variant
+  without a token; `shops` is members-only and has no public route
+  ([catalogue domains](resources/catalog-domains.md#public-route)). Additive: new routes.
 
 ## 2026-12-20
 

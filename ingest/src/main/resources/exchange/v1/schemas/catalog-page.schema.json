@@ -7,7 +7,8 @@
   "properties": {
     "domain": {
       "type": "string",
-      "pattern": "^[a-z]{1,32}$"
+      "maxLength": 32,
+      "pattern": "^[a-z]+(-[a-z]+)*$"
     },
     "variant": {
       "type": "string",
@@ -122,6 +123,405 @@
               "type": "array",
               "items": {
                 "$ref": "catalog-items.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "blueprintsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-blueprints.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "blueprintsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-blueprints.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "commoditiesPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-commodities.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "commoditiesPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-commodities.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "blueprintPoolsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-blueprint-pools.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "blueprintPoolsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-blueprint-pools.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "contractsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-contracts.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "contractsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-contracts.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "contractScenariosPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-contract-scenarios.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "contractScenariosPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-contract-scenarios.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "factionsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-factions.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "factionsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-factions.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "shipsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-ships.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "shipsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-ships.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "loadoutsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-loadouts.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "loadoutsPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-loadouts.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "starmapPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-starmap.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "starmapPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-starmap.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "shopsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-shops.schema.json#/$defs/member"
               }
             }
           }

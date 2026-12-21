@@ -1,0 +1,40 @@
+{
+  "domain": "blueprint-pools",
+  "variant": "PUBLIC",
+  "version": 7,
+  "page": 1,
+  "pageCount": 1,
+  "rows": [
+    {
+      "bt": "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a",
+      "guid": "c1d2e3f4-a5b6-4c7d-8e9f-0a1b2c3d4e5f",
+      "retired": null,
+      "className": "BP_POOL_Mining_Heads",
+      "totalWeight": null,
+      "slots": [
+        {
+          "slot": 0,
+          "blueprintBt": "1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b",
+          "blueprintGuid": "a0b1c2d3-e4f5-4a6b-9c7d-8e9f0a1b2c3d",
+          "weight": 2.0
+        },
+        {
+          "slot": 2,
+          "blueprintBt": "1f2e3d4c-5b6a-4798-8a9b-0c1d2e3f4a5b",
+          "blueprintGuid": "a0b1c2d3-e4f5-4a6b-9c7d-8e9f0a1b2c3d",
+          "weight": 4.0
+        }
+      ],
+      "corrections": [
+        {
+          "pointer": "/slots/1/weight",
+          "exportPath": "slots[2].weight",
+          "index": null,
+          "raw": 3.0,
+          "since": "2026-12-12T10:30:00Z",
+          "state": "ACTIVE"
+        }
+      ]
+    }
+  ]
+}

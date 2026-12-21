@@ -54,9 +54,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class CatalogueItemReaderService implements CatalogueItemReader {
 
-  /** The separator between the port names of a loadout port's path. */
-  static final String PATH_SEPARATOR = "/";
-
   /** Orders stat values by property, then source. */
   private static final Comparator<CatalogueItemStatValue> STAT_ORDER =
       Comparator.comparing(CatalogueItemStatValue::property)
@@ -214,7 +211,7 @@ class CatalogueItemReaderService implements CatalogueItemReader {
   @NotNull
   private static <T> CatalogueAttested<T> attested(
       @NotNull P4kValueOrigins origins, @NotNull String column, @Nullable T stored) {
-    return new CatalogueAttested<>(stored, originOf(origins, column, stored));
+    return CatalogueAttested.of(origins, column, stored);
   }
 
   /**
@@ -298,59 +295,7 @@ class CatalogueItemReaderService implements CatalogueItemReader {
    */
   @NotNull
   private Map<UUID, List<CatalogueLoadoutPortFacts>> loadoutsByItem() {
-    List<GameItemLoadoutPort> all = ports.findAll();
-    Map<UUID, GameItemLoadoutPort> byId = new HashMap<>();
-    all.forEach(port -> byId.put(port.getId(), port));
-    Map<UUID, List<CatalogueLoadoutPortFacts>> byOwner = new HashMap<>();
-    for (GameItemLoadoutPort port : all) {
-      byOwner
-          .computeIfAbsent(port.getOwnerItemId(), _ -> new ArrayList<>())
-          .add(portFacts(port, pathOf(port, byId)));
-    }
-    byOwner.replaceAll((_, owned) ->
-        owned.stream().sorted(Comparator.comparing(CatalogueLoadoutPortFacts::path)).toList());
-    return byOwner;
-  }
-
-  /**
-   * Joins the port names from the tree's root down to a port.
-   *
-   * @param port the port
-   * @param byId every port by id
-   * @return the path
-   */
-  @NotNull
-  private static String pathOf(
-      @NotNull GameItemLoadoutPort port, @NotNull Map<UUID, GameItemLoadoutPort> byId) {
-    List<String> names = new ArrayList<>();
-    GameItemLoadoutPort current = port;
-    while (current != null) {
-      names.addFirst(current.getName());
-      UUID parentId = current.getParentId();
-      current = parentId == null ? null : byId.get(parentId);
-    }
-    return String.join(PATH_SEPARATOR, names);
-  }
-
-  /**
-   * Maps a port to its facts, leaving the display names behind.
-   *
-   * @param port the port
-   * @param path its path
-   * @return the facts
-   */
-  @NotNull
-  private static CatalogueLoadoutPortFacts portFacts(
-      @NotNull GameItemLoadoutPort port, @NotNull String path) {
-    return new CatalogueLoadoutPortFacts(
-        path,
-        port.getMinSize(),
-        port.getMaxSize(),
-        port.getTypes(),
-        port.getFlags(),
-        port.getGameItemId(),
-        port.getItemGuid(),
-        orEncrypted(port.getP4kValueOrigin()));
+    return CatalogueLoadoutPorts.byOwner(ports.findAll(), GameItemLoadoutPort::getOwnerItemId);
   }
 
   /**

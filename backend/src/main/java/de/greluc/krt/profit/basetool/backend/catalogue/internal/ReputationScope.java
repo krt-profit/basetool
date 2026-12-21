@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.kernel.AbstractEntity;
 import de.greluc.krt.profit.basetool.backend.kernel.GameText;
 import jakarta.persistence.CollectionTable;
@@ -39,6 +40,8 @@ import java.util.UUID;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -106,6 +109,12 @@ public class ReputationScope extends AbstractEntity<UUID> implements P4kKeyedRow
   @OrderColumn(name = "position")
   @Column(name = "standing_id", nullable = false)
   private @NotNull List<UUID> standingIds = new ArrayList<>();
+
+  /** The origins of the values the P4K import attested in this row's columns (REQ-P4K-085). */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "p4k_value_origins", columnDefinition = "jsonb", nullable = false)
+  @NotNull
+  private P4kValueOrigins p4kValueOrigins = P4kValueOrigins.NONE;
 
   /** The last P4K match. */
   @Setter(onMethod_ = @__(@Override))

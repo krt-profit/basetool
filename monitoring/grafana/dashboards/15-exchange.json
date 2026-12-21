@@ -2285,12 +2285,124 @@
       ]
     },
     {
+      "id": 58,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 191
+      },
+      "type": "timeseries",
+      "title": "Catalogue scope transition uses/day by client",
+      "description": "Requests of catalog/resolve and catalog/locations per day that the gateway admitted only because the catalogue scope transition still runs: the client held another exchange capability but not the catalogue domain's read scope. From the end these answer 403 SCOPE_MISSING; uses in the last 14 days before it fire ExchangeScopeTransitionEndingInUse (REQ-CATX-028).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          },
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (client_id, route) (increase(basetool_ingest_exchange_scope_transition_uses_total{client_id!=\"none\"}[1d]))",
+          "refId": "A",
+          "legendFormat": "{{client_id}} {{route}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "id": 59,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 191
+      },
+      "type": "stat",
+      "title": "Catalogue scope transition ends in",
+      "description": "Time left until the catalogue scope transition ends (app.exchange.scope-transition.end, REQ-CATX-028); negative once it has ended.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0
+              },
+              {
+                "color": "green",
+                "value": 1209600
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "expr": "max(basetool_ingest_exchange_scope_transition_end_timestamp_seconds) - time()",
+          "refId": "A",
+          "legendFormat": "ends in",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
       "id": 52,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 191
+        "y": 199
       },
       "type": "row",
       "title": "Catalogue requests",
@@ -2303,7 +2415,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 192
+        "y": 200
       },
       "type": "timeseries",
       "title": "Catalogue requests/hour by domain and outcome",
@@ -2354,7 +2466,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 192
+        "y": 200
       },
       "type": "timeseries",
       "title": "Catalogue transfers/day per client and domain",
@@ -2405,7 +2517,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 200
+        "y": 208
       },
       "type": "timeseries",
       "title": "Catalogue 304 share per client",
@@ -2457,7 +2569,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 200
+        "y": 208
       },
       "type": "timeseries",
       "title": "Catalogue refusals/hour by reason",
@@ -2508,7 +2620,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 208
+        "y": 216
       },
       "type": "timeseries",
       "title": "Catalogue bytes/hour per client",

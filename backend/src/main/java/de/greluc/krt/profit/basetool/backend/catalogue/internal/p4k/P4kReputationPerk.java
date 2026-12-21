@@ -19,6 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -32,6 +34,7 @@ import org.jetbrains.annotations.Nullable;
  * @param name the display name, a game text
  * @param description the display description, a game text
  * @param rewardItemGuid the GUID of the item the perk rewards, or {@code null} for none
+ * @param origin the strictest origin of the perk's values other than its game texts (REQ-P4K-114)
  */
 public record P4kReputationPerk(
     @Nullable String scopeGuid,
@@ -40,4 +43,5 @@ public record P4kReputationPerk(
     @Nullable String perkName,
     @Nullable P4kLocalisedText name,
     @Nullable P4kLocalisedText description,
-    @Nullable String rewardItemGuid) {}
+    @Nullable String rewardItemGuid,
+    @NotNull P4kValueOrigin origin) {}

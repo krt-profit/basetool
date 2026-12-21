@@ -1,0 +1,18 @@
+{
+  "bt": "3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d",
+  "guid": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
+  "retired": null,
+  "ports": [
+    {
+      "path": "hardpoint_weapon_left",
+      "minSize": 1,
+      "maxSize": 3,
+      "types": [
+        "WeaponGun.Gun"
+      ],
+      "itemBt": "7e8f9a0b-1c2d-4e3f-8a4b-5c6d7e8f9a0b",
+      "itemGuid": "b4c5d6e7-f8a9-4b0c-9d1e-2f3a4b5c6d7e"
+    }
+  ],
+  "corrections": []
+}

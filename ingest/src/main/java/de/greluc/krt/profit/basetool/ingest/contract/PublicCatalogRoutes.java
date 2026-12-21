@@ -46,12 +46,61 @@ public final class PublicCatalogRoutes {
   /** The items domain's public entry point (REQ-CATX-013). */
   public static final String ITEMS = GATEWAY + "/items";
 
+  /** The blueprints domain's public entry point (REQ-CATX-018). */
+  public static final String BLUEPRINTS = GATEWAY + "/blueprints";
+
+  /** The commodities domain's public entry point (REQ-CATX-019). */
+  public static final String COMMODITIES = GATEWAY + "/commodities";
+
+  /** The blueprint pools domain's public entry point (REQ-CATX-020). */
+  public static final String BLUEPRINT_POOLS = GATEWAY + "/blueprint-pools";
+
+  /** The contracts domain's public entry point (REQ-CATX-021). */
+  public static final String CONTRACTS = GATEWAY + "/contracts";
+
+  /** The contract scenarios domain's public entry point (REQ-CATX-022). */
+  public static final String CONTRACT_SCENARIOS = GATEWAY + "/contract-scenarios";
+
+  /** The factions domain's public entry point (REQ-CATX-023). */
+  public static final String FACTIONS = GATEWAY + "/factions";
+
+  /** The ships domain's public entry point (REQ-CATX-024). */
+  public static final String SHIPS = GATEWAY + "/ships";
+
+  /** The loadouts domain's public entry point (REQ-CATX-025). */
+  public static final String LOADOUTS = GATEWAY + "/loadouts";
+
+  /** The starmap domain's public entry point (REQ-CATX-026); shops have none (REQ-CATX-027). */
+  public static final String STARMAP = GATEWAY + "/starmap";
+
   /** One snapshot page below a domain's public entry point (REQ-CATX-005). */
   public static final String PAGE = "/v/{version}/{page}";
 
-  /** The four public routes, as their mappings spell them. */
+  /** The twenty-two public routes, as their mappings spell them. */
   public static final @Unmodifiable List<String> ROUTES =
-      List.of(MANUFACTURERS, MANUFACTURERS + PAGE, ITEMS, ITEMS + PAGE);
+      List.of(
+          MANUFACTURERS,
+          MANUFACTURERS + PAGE,
+          ITEMS,
+          ITEMS + PAGE,
+          BLUEPRINTS,
+          BLUEPRINTS + PAGE,
+          COMMODITIES,
+          COMMODITIES + PAGE,
+          BLUEPRINT_POOLS,
+          BLUEPRINT_POOLS + PAGE,
+          CONTRACTS,
+          CONTRACTS + PAGE,
+          CONTRACT_SCENARIOS,
+          CONTRACT_SCENARIOS + PAGE,
+          FACTIONS,
+          FACTIONS + PAGE,
+          SHIPS,
+          SHIPS + PAGE,
+          LOADOUTS,
+          LOADOUTS + PAGE,
+          STARMAP,
+          STARMAP + PAGE);
 
   /** The methods a public route answers. */
   public static final @Unmodifiable List<String> METHODS = List.of("GET", "HEAD");

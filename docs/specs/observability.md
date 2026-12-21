@@ -2296,6 +2296,15 @@ reports.
   would break this counter's rule that the reason is the answer's code (load test of 2026-09-28,
   finding 6). `ExchangeRegistryUnreadableAtGateway` (warning,
   5 m) fires while the gateway fails closed on `registry_unavailable`.
+- `basetool_ingest_exchange_scope_transition_uses_total{client_id,route}` counter — every
+  `catalog/resolve` (`route="resolve"`) and `catalog/locations` (`route="locations"`) the gateway
+  admitted only because the catalogue scope transition still runs: the client held another
+  exchange capability but not the catalogue domain's read scope. Registered at zero per route with
+  `client_id="none"`. `basetool_ingest_exchange_scope_transition_end_timestamp_seconds` gauge holds
+  the configured end (`app.exchange.scope-transition.end`).
+  `ExchangeScopeTransitionEndingInUse` (warning, 1 h) fires per client that used the transition in
+  the last day while the end is less than 14 days away (REQ-CATX-028;
+  `exchange_scope_transition_alert_test.yml`; panels 52 and 53 of the Exchange dashboard).
 - `basetool_ingest_auth_failures_total{reason,path_scope}` carries `path_scope` (`exchange`,
   `other`) so the exchange's
   failures stay apart from scanner noise elsewhere, and four reasons:
@@ -2386,15 +2395,17 @@ reports.
   DPoP replay refusals. A steep rise is a client polling too often or re-reading the snapshot
   instead of following the feed (REQ-XCH-042).
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counter — catalogue snapshot
-  builds per domain (`manufacturers`, `items`) and outcome (`new_version`, `unchanged`, `failed`),
-  counted by `ExchangeCatalogMetrics` each time `exchange_catalog_snapshot_build` runs (every 15
-  minutes, REQ-CATX-006), registered at zero for every domain and outcome so the first failure
-  shows in `increase()`. The job's staleness is covered by `ScheduledJobStale`;
-  `ExchangeCatalogSnapshotBuildFailing` (warning, 15 m) fires when a domain fails at least twice in
-  an hour.
+  builds per domain (`manufacturers`, `items`, `blueprints`, `commodities`,
+  `blueprint-pools`, `contracts`, `contract-scenarios`, `factions`, `ships`, `loadouts`,
+  `starmap`, `shops`) and outcome (`new_version`, `unchanged`, `failed`), counted by
+  `ExchangeCatalogMetrics` each time
+  `exchange_catalog_snapshot_build` runs (every 15 minutes, REQ-CATX-006), registered at zero
+  for every domain and outcome so the first failure shows in `increase()`. The job's staleness
+  is covered by `ScheduledJobStale`; `ExchangeCatalogSnapshotBuildFailing` (warning, 15 m)
+  fires when a domain fails at least twice in an hour.
 - `basetool_exchange_catalog_snapshot_version{domain,variant}` gauge — the current snapshot version
-  of each catalogue domain and variant (`member`, `public`); `0` until the first build
-  (REQ-CATX-005).
+  of each catalogue domain and variant (`member`, `public`; the member-only `shops` only
+  `member`, REQ-CATX-027); `0` until the first build (REQ-CATX-005).
 - `basetool_exchange_catalog_page_bytes_max{domain}` gauge — the body size of the largest current
   page of a catalogue domain over both variants, against the 1 MiB page cap (REQ-CATX-005).
   `ExchangeCatalogPageNearRelayCap` (warning, 15 m) fires above 1.5 MiB, 75 % of the ingest
@@ -4817,7 +4828,8 @@ alerts never carry `source="P4K"`.
   `kind="REPUTATION_STANDING"`, `"REPUTATION_SCOPE"`, `"REPUTATION_CONTEXT"`,
   `"FACTION_REPUTATION"` (REQ-P4K-089), `"REPUTATION_PERK_LIST"` and `"GAME_FACTION"`
   (REQ-P4K-090); the blueprint pools are `kind="BLUEPRINT_POOL"` (REQ-P4K-106); the contracts and contract
-  scenarios are `kind="CONTRACT"` and `kind="CONTRACT_SCENARIO"` (REQ-P4K-109). None of them opens a review case, so their
+  scenarios are `kind="CONTRACT"` and `kind="CONTRACT_SCENARIO"` (REQ-P4K-109); the resource types
+  are `kind="RESOURCE_TYPE"` (REQ-P4K-113). None of them opens a review case, so their
   `basetool_p4k_review_cases_open` reads 0. The pledge dataset is `kind="SHIP_PLEDGE"`
   (REQ-P4K-087): its rows count the dataset's entries, `basetool_p4k_review_cases_open` its open
   review cases (`PLEDGE_AMBIGUOUS`, `PLEDGE_NOT_CREATABLE`, `PLEDGE_PLAYABLE_SHIP`,

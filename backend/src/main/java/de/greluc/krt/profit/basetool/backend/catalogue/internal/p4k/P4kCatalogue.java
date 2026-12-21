@@ -77,9 +77,6 @@ public record P4kCatalogue(
   /** The top-level field holding the paints, also its completeness key. */
   public static final String PAINTS = "paints";
 
-  /** The top-level field holding the resource types, also its completeness key. */
-  public static final String RESOURCE_TYPES = "resourceTypes";
-
   /** The top-level field holding the loadouts, also its completeness key. */
   public static final String LOADOUTS = "loadouts";
 
@@ -213,6 +210,7 @@ public record P4kCatalogue(
       case BLUEPRINT_POOL -> blueprintPools;
       case CONTRACT -> contracts.contracts();
       case CONTRACT_SCENARIO -> contracts.scenarios();
+      case RESOURCE_TYPE -> resourceTypes;
     };
   }
 
@@ -244,7 +242,7 @@ public record P4kCatalogue(
         shipStorePledges,
         paints,
         mapped(kind, P4kKind.RESOURCE_GROUP, resourceGroups, P4kResourceGroupDto.class, mapper),
-        resourceTypes,
+        mapped(kind, P4kKind.RESOURCE_TYPE, resourceTypes, P4kResourceTypeDto.class, mapper),
         mapped(
             kind,
             P4kKind.BLUEPRINT_CATEGORY,

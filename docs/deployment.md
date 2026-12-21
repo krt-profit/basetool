@@ -1849,6 +1849,12 @@ endpoints — ADR-0303), and the gateway's binding in the host `basetool.env`: f
 gateway refuses an extension origin with another client's token (`403 ORIGIN_NOT_ALLOWED`), so a
 missing or wrong binding shows up there.
 
+**The catalogue scope transition** (REQ-CATX-028, ADR-0469) ends at
+`BASETOOL_EXCHANGE_SCOPE_TRANSITION_END` in the host `basetool.env` (default
+`2027-03-21T00:00:00Z`). The backend and the gateway read the same value; moving the end is a gated
+write of that line, then `env.d` re-rendered and both `backend.service` and `ingest.service`
+restarted. `ExchangeScopeTransitionEndingInUse` names the clients still relying on it.
+
 **The frontend's client type** (public or confidential, ADR-0001) is changed only by
 `--frontend-client public|confidential`; a run without it leaves the type as it is. The switch to
 confidential is a two-step owner rollout with no login window — the frontend receives

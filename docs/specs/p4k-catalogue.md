@@ -1776,7 +1776,8 @@ conflict with the real one's row and the second "Man-made" group's (`Bulk_Suppli
 The import reads the catalogue's `resourceTypes` when it lists them (`P4kResourceTypeDto`: GUID,
 class name, name and the `groupGuids` that list the type; every type of LIVE 4.10.200 has exactly
 one); a catalogue without the kind is read as before, and a type a commodity names is then known
-by that record's `typeGuid`. A live material no commodity record of the run reconciles, whose
+by that record's `typeGuid`. The import also stores the types as rows of their own
+(REQ-P4K-113). A live material no commodity record of the run reconciles, whose
 group is none or an admin category, takes the group of the type it stands for:
 
 - **G1:** the type of its SC Wiki UUID, else of its stored `p4k_subtype_uuid`;
@@ -3222,7 +3223,8 @@ reputations; a link to a record the catalogue does not list is left out. A chang
 `CHANGED` row named by the GUID it points at, a changed list by its length. The sweep stamps a row a
 complete catalogue no longer lists (REQ-P4K-011), and the report names a row by its class name. The
 import opens no review case for the standings, scopes and contexts; a faction reputation links to a
-UEX faction, or opens a link case, as REQ-P4K-110 says.
+UEX faction, or opens a link case, as REQ-P4K-110 says. Each row attests the origins of its values
+and links in `p4k_value_origins` (REQ-P4K-114).
 
 The faction and scope descriptions, the faction background, icons and marker settings are not
 stored; the factions and the perk lists follow in REQ-P4K-090. The kinds count in the run's result, its report filter and the per-kind gauges
@@ -3272,7 +3274,9 @@ Matching, mirroring, links and the sweep work as for the records of REQ-P4K-089:
 are written after the scopes and the standings and before the faction reputations, the factions
 last; a link to a record the catalogue does not list, a reward item included, is left out, and an
 item merge moves a perk's reward onto the surviving item. A
-changed perk list or friendly-fire list is one `CHANGED` row logged by its length. The import opens
+changed perk list or friendly-fire list is one `CHANGED` row logged by its length. A faction and a
+perk list attest their origins in `p4k_value_origins`, and a perk and a friendly-fire override
+carry their own `p4k_value_origin` (REQ-P4K-114). The import opens
 no review case for these kinds. The faction description is not stored. The kinds count in the
 run's result, its report filter and the per-kind gauges. V501 creates the tables and adds the kinds
 to `p4k_import_run_kind`, `p4k_import_change` and `p4k_review_case`.
@@ -4655,7 +4659,10 @@ import alone.
   `game_contract_scenario_tier`, one row per tier with its faction, progression and tier index, its
   minimum points, multiplier, badge and blueprint pool GUIDs.
 - **Origins.** A column or list entry is attested with the strictest origin of the cells it is read
-  from (REQ-P4K-085); a plain value without an origin marker counts as encrypted.
+  from (REQ-P4K-085); a plain value without an origin marker counts as encrypted. A location query
+  and a location prerequisite carry their `origin` in the JSONB entry, the strictest of the
+  entry's cells; an entry the catalogue writes without cells, or one stored without an origin,
+  reads as encrypted.
 - **Runs.** A matched contract's lists are replaced when the catalogue states them; contracts and
   scenarios are stamped and swept like the other kinds (REQ-P4K-011), open no review case and can
   be corrected on the corrections page (REQ-P4K-108).
@@ -4827,6 +4834,95 @@ their leading `$`, the port's tags and its required tags as the catalogue spells
 `P4kItemPorts`, `P4kItemPort`, `P4kItemPortReconciler`, `GameItemPort`, `GameItemPortRepository`,
 `CatalogueItemReassignmentRepository#itemPorts`, `CatalogueItemReaderService`, V532 · **Issues:**
 #3098
+
+### REQ-P4K-113 — a resource type is imported with its default cargo containers
+
+The reduced catalogue lists the `ResourceType` records in `definitions.resourceTypes`. Beside the
+commodity joins that read them in memory (REQ-P4K-024, REQ-P4K-073), the import stores each as the
+kind `RESOURCE_TYPE` (completeness key `resourceTypes`, complete while the dataset is listed with
+the selection `all`), keyed by the type's GUID, in `resource_type` (`V536`).
+
+- **Columns.** The class name and `validate_default_cargo_box`, the record's
+  `validateDefaultCargoBox` mirrored as the catalogue states it; a type without one stores none.
+  p4kx states no volatility, and the import stores none.
+- **Default cargo containers.** `resource_type_cargo_container` keeps every entry of
+  `defaultCargoContainers` in the catalogue's order: its size slot (e.g. `oneSCU`) and the GUID of
+  the entity class the game spawns for it. A slot that names no entity class stays a slot without
+  one, and an entity the Basetool lacks keeps its GUID; the container carries no foreign key. An
+  entry without a slot is not stored.
+- **Left out.** The thumbnails (`defaultThumbnailPath`, `defaultThumbnailPathSVG`,
+  `rttThumbnailEntityClass`) are game media and are not read (ADR-0344); `properties`, the density,
+  the refined version and the name are not stored with the row.
+- **Origins.** The class name and `validate_default_cargo_box` are attested in
+  `p4k_value_origins` with the origin of their cells; a container carries the strictest origin of
+  its cells, so a container whose slot or entity link is encrypted carries `ENCRYPTED`
+  (REQ-P4K-085).
+- **Runs.** A matched type's containers are replaced when the catalogue states a list; the type is
+  stamped and swept like the other kinds (REQ-P4K-011), opens no review case and can be corrected
+  on the corrections page (REQ-P4K-108).
+
+**Acceptance**
+
+- [x] A type is read with its default cargo box check and its containers in order, a slot without
+  an entity class read without one, each with its origin.
+- [x] An APPLY stores every type with its containers in order and attests its columns.
+- [x] A second APPLY matches every type and changes none.
+- [x] A complete catalogue without a type stamps its row.
+- [x] An encrypted default cargo box check or container is stored with the origin `ENCRYPTED`.
+
+**Enforced by:** `P4kReducedCatalogueReaderTest`, `P4kResourceTypeImportTest`,
+`P4kEnumCheckConstraintTest` · **Code:** `P4kReducedResources`, `P4kResourceTypeDto`,
+`P4kResourceTypeCargoContainer`, `P4kResourceTypeReconciler`, `ResourceType`,
+`ResourceTypeCargoContainer`, V536 · **Issues:** #3102
+
+### REQ-P4K-114 — the reputation records, the perk lists and the game factions keep their origins
+
+The records of REQ-P4K-089 and REQ-P4K-090 keep, beside their values, whether each value comes
+from unencrypted files (REQ-P4K-085, `V538`). An APPLY attests a column in the row's
+`p4k_value_origins` with the origin of the cells it is read from, confirmed against the value
+stored after the write; a column whose stored value differs from the stated one, or is none, has
+no attestation. A value without an origin marker counts as encrypted, and so does a row the
+import has not attested yet.
+
+- **Identity.** `class_name` carries the origin of the record's GUID, class name and path.
+- **Values.** `reputation_standing`: `record_name`, `min_reputation`, `gated`,
+  `drift_reputation`, `drift_time_hours`. `reputation_scope`: `scope_name`,
+  `initial_reputation`, `reputation_ceiling`. `reputation_context`: `sort_order_scope`.
+  `faction_reputation`: `record_name`, `lawful`, `npc`. `game_faction`: `faction_type`,
+  `default_reaction`, `able_to_arrest`, `polices_lawful_trespass`, `polices_criminality`,
+  `no_legal_rights`.
+- **Links.** A link or a link list carries the strictest origin of every cell of its list or
+  link: `standing_ids` of a scope; `primary_scope_id` and `scope_ids` of a context;
+  `context_id`, `hostility`, `allied`, `ally_ids`, `enemy_ids` and `perk_list_ids` of a faction
+  reputation; `faction_reputation_id`, `ally_ids` and `enemy_ids` of a game faction.
+- **Earned scopes.** A faction reputation's `earned_scope_ids` carries the strictest origin of
+  every contract gain that names the faction, released or not, joined with the origins of each
+  such contract's release flags; a faction no gain names has the origin `ENCRYPTED`. Earned
+  scopes the run does not state (REQ-P4K-089) lose their attestation.
+- **Entries.** A perk carries in `reputation_perk.p4k_value_origin` the strictest origin of its
+  list, its entry, its scope and standing links, its type, its own name and its reward link; a
+  friendly-fire override carries in `game_faction_friendly_fire.p4k_value_origin` that of its
+  list and its cells. A changed origin is a changed entry, so its list is replaced.
+- **Texts.** The display names, the perk texts and the descriptions are game texts
+  (REQ-P4K-033) and carry no origin.
+- **Preview.** A preview attests nothing.
+
+**Acceptance**
+
+- [x] The reader gives every value, link list and entry the origin of its cells; one encrypted
+  cell makes its value, list or entry encrypted and leaves its neighbours unencrypted.
+- [x] An APPLY attests each column of the standings, scopes, contexts, faction reputations, perk
+  lists and game factions with the origin of its cells; an encrypted cell is attested
+  `ENCRYPTED`.
+- [x] A faction reputation's earned scopes are attested from the gains naming it; with no such
+  gain they are `ENCRYPTED`.
+- [x] A perk and a friendly-fire override are stored with their own origin.
+- [x] A preview attests nothing.
+
+**Enforced by:** `P4kReducedCatalogueReaderTest`, `P4kReputationImportTest`,
+`P4kGameFactionImportTest` · **Code:** `P4kReducedReputation`, `P4kReducedPerkLists`,
+`P4kReducedGameFactions`, `P4kReputationReconciler`, `P4kPerkListReconciler`,
+`P4kGameFactionReconciler`, `ReputationPerk`, `GameFactionFriendlyFire`, V538 · **Issues:** #3104
 
 ## Out of scope
 

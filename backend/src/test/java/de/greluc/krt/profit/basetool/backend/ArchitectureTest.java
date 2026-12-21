@@ -1367,20 +1367,43 @@ class ArchitectureTest {
     outboundIntegrationsNeverReadAGameTextOrGameMediaRule(selection).check(CLASSES);
   }
 
+  /** The class name of the one catalogue reader that may read English display names. */
+  static final String CATALOGUE_DISPLAY_NAME_READER_CLASS =
+      CatalogueItemReader.class.getPackageName().replace(".api", ".internal")
+          + ".CatalogueDisplayNameReaderService";
+
   /**
-   * The catalogue's implementations of the readers the catalogue exchange takes its rows from: a
-   * game text they read would reach a third party with the row (REQ-XCH-050, REQ-CATX-013).
+   * The catalogue's implementations of the readers the catalogue exchange takes its rows from, the
+   * display-name reader aside: a game text they read would reach a third party with the row
+   * (REQ-XCH-050, REQ-CATX-013).
    */
   static final DescribedPredicate<JavaClass> CATALOGUE_EXCHANGE_READERS =
       DescribedPredicate.describe(
           "implementations of a catalogue reader the exchange takes its rows from",
           javaClass ->
               !javaClass.isInterface()
+                  && !javaClass.getName().equals(CATALOGUE_DISPLAY_NAME_READER_CLASS)
                   && javaClass.getAllRawInterfaces().stream()
                       .anyMatch(type ->
                           type.getPackageName().equals(CatalogueItemReader.class.getPackageName())
                               && type.getSimpleName().startsWith("Catalogue")
                               && type.getSimpleName().endsWith("Reader")));
+
+  /**
+   * The one catalogue reader that may read game texts for the exchange: the English display names
+   * the member variant carries (REQ-XCH-050, REQ-CATX-013, ADR-0468).
+   */
+  static final DescribedPredicate<JavaClass> CATALOGUE_DISPLAY_NAME_READER =
+      DescribedPredicate.describe(
+          "the catalogue's display-name reader",
+          javaClass -> javaClass.getName().equals(CATALOGUE_DISPLAY_NAME_READER_CLASS));
+
+  /**
+   * The game-text fields that hold an English display name or a ship's English role or career;
+   * every other game text stays out.
+   */
+  static final Set<String> ENGLISH_DISPLAY_NAME_FIELDS =
+      Set.of("name", "title", "contractor", "missionType", "role", "career");
 
   @Test
   void catalogueExchangeReadersNeverReadAGameTextOrGameMedia() {
@@ -1388,6 +1411,13 @@ class ArchitectureTest {
         "catalogueExchangeReadersNeverReadAGameTextOrGameMedia", CATALOGUE_EXCHANGE_READERS, 4);
     outboundIntegrationsNeverReadAGameTextOrGameMediaRule(CATALOGUE_EXCHANGE_READERS)
         .check(CLASSES);
+  }
+
+  @Test
+  void theDisplayNameReaderReadsOnlyEnglishDisplayNames() {
+    assertClassFloor(
+        "theDisplayNameReaderReadsOnlyEnglishDisplayNames", CATALOGUE_DISPLAY_NAME_READER, 1);
+    onlyEnglishDisplayNamesRule(CATALOGUE_DISPLAY_NAME_READER).check(CLASSES);
   }
 
   static ArchRule outboundIntegrationsNeverReadAGameTextOrGameMediaRule(
@@ -1403,6 +1433,20 @@ class ArchitectureTest {
             "REQ-XCH-050: game texts and game media never leave the Basetool to a third party");
   }
 
+  static ArchRule onlyEnglishDisplayNamesRule(DescribedPredicate<JavaClass> selection) {
+    return noClasses()
+        .that(selection)
+        .should()
+        .callMethodWhere(
+            DescribedPredicate.describe(
+                "the getter of a @GameText or @GameMedia field other than an English name",
+                (JavaMethodCall call) ->
+                    readsGameContentOtherThan(call, ENGLISH_DISPLAY_NAME_FIELDS)))
+        .because(
+            "REQ-XCH-050, ADR-0468: only English display names reach the member variant;"
+                + " descriptions and other game texts never leave the Basetool");
+  }
+
   /**
    * Tells whether a call reads a {@link GameText} or {@link GameMedia} field through its getter: a
    * parameterless {@code getX()}, {@code isX()} or record-style {@code x()} whose owner, or a
@@ -1412,6 +1456,18 @@ class ArchitectureTest {
    * @return {@code true} for such a getter
    */
   static boolean readsGameContent(JavaMethodCall call) {
+    return readsGameContentOtherThan(call, Set.of());
+  }
+
+  /**
+   * Tells whether a call reads a {@link GameText} or {@link GameMedia} field through its getter, as
+   * {@link #readsGameContent(JavaMethodCall)} does, unless that field is one of the allowed ones.
+   *
+   * @param call the call
+   * @param allowed the names of the annotated fields the caller may read
+   * @return {@code true} for a getter of an annotated field not in {@code allowed}
+   */
+  static boolean readsGameContentOtherThan(JavaMethodCall call, Set<String> allowed) {
     if (!call.getTarget().getParameterTypes().isEmpty()) {
       return false;
     }
@@ -1425,6 +1481,7 @@ class ArchitectureTest {
     }
     return call.getTargetOwner().getAllFields().stream()
         .filter(field -> candidates.contains(field.getName()))
+        .filter(field -> !allowed.contains(field.getName()))
         .anyMatch(field ->
             field.isAnnotatedWith(GameText.class) || field.isAnnotatedWith(GameMedia.class));
   }

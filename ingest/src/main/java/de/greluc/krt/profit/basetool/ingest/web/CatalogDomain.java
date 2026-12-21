@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.ingest.web;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A catalogue domain the gateway serves, with its backend slug and the page schema of each variant
@@ -41,7 +42,64 @@ enum CatalogDomain {
   ITEMS(
       "items",
       "catalog-page.schema.json#/$defs/itemsPage",
-      "catalog-page.schema.json#/$defs/itemsPublicPage");
+      "catalog-page.schema.json#/$defs/itemsPublicPage"),
+
+  /** The blueprints with their recipes (REQ-CATX-018). */
+  BLUEPRINTS(
+      "blueprints",
+      "catalog-page.schema.json#/$defs/blueprintsPage",
+      "catalog-page.schema.json#/$defs/blueprintsPublicPage"),
+
+  /** The commodities with their resource groups (REQ-CATX-019). */
+  COMMODITIES(
+      "commodities",
+      "catalog-page.schema.json#/$defs/commoditiesPage",
+      "catalog-page.schema.json#/$defs/commoditiesPublicPage"),
+
+  /** The blueprint pools (REQ-CATX-020). */
+  BLUEPRINT_POOLS(
+      "blueprint-pools",
+      "catalog-page.schema.json#/$defs/blueprintPoolsPage",
+      "catalog-page.schema.json#/$defs/blueprintPoolsPublicPage"),
+
+  /** The contracts (REQ-CATX-021). */
+  CONTRACTS(
+      "contracts",
+      "catalog-page.schema.json#/$defs/contractsPage",
+      "catalog-page.schema.json#/$defs/contractsPublicPage"),
+
+  /** The contract scenarios (REQ-CATX-022). */
+  CONTRACT_SCENARIOS(
+      "contract-scenarios",
+      "catalog-page.schema.json#/$defs/contractScenariosPage",
+      "catalog-page.schema.json#/$defs/contractScenariosPublicPage"),
+
+  /** The factions (REQ-CATX-023). */
+  FACTIONS(
+      "factions",
+      "catalog-page.schema.json#/$defs/factionsPage",
+      "catalog-page.schema.json#/$defs/factionsPublicPage"),
+
+  /** The ships and vehicles with their paints (REQ-CATX-024). */
+  SHIPS(
+      "ships",
+      "catalog-page.schema.json#/$defs/shipsPage",
+      "catalog-page.schema.json#/$defs/shipsPublicPage"),
+
+  /** The default loadouts of the ships and vehicles (REQ-CATX-025). */
+  LOADOUTS(
+      "loadouts",
+      "catalog-page.schema.json#/$defs/loadoutsPage",
+      "catalog-page.schema.json#/$defs/loadoutsPublicPage"),
+
+  /** The starmap objects (REQ-CATX-026). */
+  STARMAP(
+      "starmap",
+      "catalog-page.schema.json#/$defs/starmapPage",
+      "catalog-page.schema.json#/$defs/starmapPublicPage"),
+
+  /** The shops, member only (REQ-CATX-027). */
+  SHOPS("shops", "catalog-page.schema.json#/$defs/shopsPage", null);
 
   /** The domain's name in the backend's paths. */
   private final @NotNull String slug;
@@ -49,6 +107,6 @@ enum CatalogDomain {
   /** The schema of the domain's member pages. */
   private final @NotNull String memberPageSchema;
 
-  /** The schema of the domain's public pages. */
-  private final @NotNull String publicPageSchema;
+  /** The schema of the domain's public pages, {@code null} for a member-only domain. */
+  private final @Nullable String publicPageSchema;
 }

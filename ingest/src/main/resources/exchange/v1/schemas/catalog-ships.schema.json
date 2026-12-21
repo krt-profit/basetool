@@ -1,0 +1,338 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-ships.schema.json",
+  "title": "Catalogue ship row",
+  "description": "One ship or vehicle type of the catalogue domain ships, in the member and in the public variant, with its variant group, its hull values, its cargo grid and the paints that fit it.",
+  "$defs": {
+    "member": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/member"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "role": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "career": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "manufacturerBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "manufacturerGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "vehicleKind": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "SPACESHIP",
+                "GROUND_VEHICLE",
+                "EXOSUIT",
+                "UNKNOWN",
+                null
+              ]
+            },
+            "variantOfBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "variantOfGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "size": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "crewSize": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "mass": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "hullHealth": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "cargoScu": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "cargoContainerScu": {
+              "$ref": "#/$defs/containerSizes"
+            },
+            "itemPortTags": {
+              "$ref": "#/$defs/tags"
+            },
+            "requiredItemTags": {
+              "$ref": "#/$defs/tags"
+            },
+            "paints": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/paint"
+              }
+            }
+          },
+          "required": [
+            "className",
+            "name",
+            "role",
+            "career",
+            "manufacturerBt",
+            "manufacturerGuid",
+            "vehicleKind",
+            "variantOfBt",
+            "variantOfGuid",
+            "size",
+            "crewSize",
+            "mass",
+            "hullHealth",
+            "cargoScu",
+            "cargoContainerScu",
+            "itemPortTags",
+            "requiredItemTags",
+            "paints"
+          ]
+        }
+      ]
+    },
+    "public": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/public"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "className": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "manufacturerBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "manufacturerGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "vehicleKind": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "SPACESHIP",
+                "GROUND_VEHICLE",
+                "EXOSUIT",
+                "UNKNOWN",
+                null
+              ]
+            },
+            "variantOfBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "variantOfGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "size": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "crewSize": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "mass": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "hullHealth": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "cargoScu": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "cargoContainerScu": {
+              "$ref": "#/$defs/containerSizes"
+            },
+            "itemPortTags": {
+              "$ref": "#/$defs/tags"
+            },
+            "requiredItemTags": {
+              "$ref": "#/$defs/tags"
+            },
+            "paints": {
+              "type": "array",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/paint"
+              }
+            }
+          },
+          "required": [
+            "className",
+            "manufacturerBt",
+            "manufacturerGuid",
+            "vehicleKind",
+            "variantOfBt",
+            "variantOfGuid",
+            "size",
+            "crewSize",
+            "mass",
+            "hullHealth",
+            "cargoScu",
+            "cargoContainerScu",
+            "itemPortTags",
+            "requiredItemTags",
+            "paints"
+          ]
+        }
+      ]
+    },
+    "containerSizes": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "The container sizes in SCU the ship's cargo grids take, ascending; null when unknown.",
+      "maxItems": 64,
+      "items": {
+        "type": "number",
+        "minimum": 0
+      }
+    },
+    "tags": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Tags of the game data, each as the game writes it, without repeats; null when unknown.",
+      "maxItems": 256,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255
+      }
+    },
+    "paint": {
+      "type": "object",
+      "description": "One paint that fits the ship, a row of the items domain.",
+      "properties": {
+        "itemBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "itemGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "itemBt",
+        "itemGuid"
+      ]
+    }
+  }
+}

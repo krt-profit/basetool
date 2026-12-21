@@ -1,0 +1,1048 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-contracts.schema.json",
+  "title": "Catalogue contract row",
+  "description": "One contract or sub contract of the catalogue domain contracts, in the member variant with its English display names and in the public variant without game texts.",
+  "$defs": {
+    "member": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/member"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "contractGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "subContractGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "debugName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000
+            },
+            "contractor": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000
+            },
+            "missionType": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000
+            },
+            "handler": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "generatorGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "generatorRecordPath": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000
+            },
+            "templateGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "brokerEntryGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "missionTypeGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "factionBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "factionGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "giverFactionBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "giverFactionGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "giverFactionSource": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "minStandingGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "maxStandingGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "release": {
+              "$ref": "#/$defs/release"
+            },
+            "cooldowns": {
+              "$ref": "#/$defs/cooldowns"
+            },
+            "timeToComplete": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "buyInAmount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "rules": {
+              "$ref": "#/$defs/rules"
+            },
+            "offer": {
+              "$ref": "#/$defs/offer"
+            },
+            "pickupPlaces": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/place"
+              }
+            },
+            "blueprintRewards": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/blueprintReward"
+              }
+            },
+            "reputationGains": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/reputationGain"
+              }
+            },
+            "standingRequirements": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/standingRequirement"
+              }
+            },
+            "fixedRewards": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/fixedReward"
+              }
+            },
+            "locationQueries": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/locationQuery"
+              }
+            },
+            "locationPrerequisites": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/locationPrerequisite"
+              }
+            }
+          },
+          "required": [
+            "contractGuid",
+            "subContractGuid",
+            "debugName",
+            "title",
+            "contractor",
+            "missionType",
+            "handler",
+            "generatorGuid",
+            "generatorRecordPath",
+            "templateGuid",
+            "brokerEntryGuid",
+            "missionTypeGuid",
+            "factionBt",
+            "factionGuid",
+            "giverFactionBt",
+            "giverFactionGuid",
+            "giverFactionSource",
+            "minStandingGuid",
+            "maxStandingGuid",
+            "release",
+            "cooldowns",
+            "timeToComplete",
+            "buyInAmount",
+            "rules",
+            "offer",
+            "pickupPlaces",
+            "blueprintRewards",
+            "reputationGains",
+            "standingRequirements",
+            "fixedRewards",
+            "locationQueries",
+            "locationPrerequisites"
+          ]
+        }
+      ]
+    },
+    "public": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/public"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "contractGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "subContractGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "debugName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "handler": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "generatorGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "generatorRecordPath": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000
+            },
+            "templateGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "brokerEntryGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "missionTypeGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "factionBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "factionGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "giverFactionBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "giverFactionGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "giverFactionSource": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "minStandingGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "maxStandingGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "release": {
+              "$ref": "#/$defs/release"
+            },
+            "cooldowns": {
+              "$ref": "#/$defs/cooldowns"
+            },
+            "timeToComplete": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "buyInAmount": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "rules": {
+              "$ref": "#/$defs/rules"
+            },
+            "offer": {
+              "$ref": "#/$defs/publicOffer"
+            },
+            "pickupPlaces": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/publicPlace"
+              }
+            },
+            "blueprintRewards": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/blueprintReward"
+              }
+            },
+            "reputationGains": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/reputationGain"
+              }
+            },
+            "standingRequirements": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/standingRequirement"
+              }
+            },
+            "fixedRewards": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/fixedReward"
+              }
+            },
+            "locationQueries": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/locationQuery"
+              }
+            },
+            "locationPrerequisites": {
+              "type": "array",
+              "maxItems": 1000,
+              "items": {
+                "$ref": "#/$defs/locationPrerequisite"
+              }
+            }
+          },
+          "required": [
+            "contractGuid",
+            "subContractGuid",
+            "debugName",
+            "handler",
+            "generatorGuid",
+            "generatorRecordPath",
+            "templateGuid",
+            "brokerEntryGuid",
+            "missionTypeGuid",
+            "factionBt",
+            "factionGuid",
+            "giverFactionBt",
+            "giverFactionGuid",
+            "giverFactionSource",
+            "minStandingGuid",
+            "maxStandingGuid",
+            "release",
+            "cooldowns",
+            "timeToComplete",
+            "buyInAmount",
+            "rules",
+            "offer",
+            "pickupPlaces",
+            "blueprintRewards",
+            "reputationGains",
+            "standingRequirements",
+            "fixedRewards",
+            "locationQueries",
+            "locationPrerequisites"
+          ]
+        }
+      ]
+    },
+    "release": {
+      "type": "object",
+      "description": "The release flags of the contract and its handler.",
+      "properties": {
+        "notForRelease": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "workInProgress": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "handlerNotForRelease": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "handlerWorkInProgress": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "notForRelease",
+        "workInProgress",
+        "handlerNotForRelease",
+        "handlerWorkInProgress"
+      ]
+    },
+    "cooldowns": {
+      "type": "object",
+      "description": "The cooldowns of the contract and the layer they come from.",
+      "properties": {
+        "hasPersonalCooldown": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "personalCooldownTime": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "personalCooldownTimeVariation": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "abandonedCooldownTime": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "abandonedCooldownTimeVariation": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "layer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "hasPersonalCooldown",
+        "personalCooldownTime",
+        "personalCooldownTimeVariation",
+        "abandonedCooldownTime",
+        "abandonedCooldownTimeVariation",
+        "layer"
+      ]
+    },
+    "flag": {
+      "type": "object",
+      "description": "A layered flag: its value and the layer that sets it.",
+      "properties": {
+        "value": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "layer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "value",
+        "layer"
+      ]
+    },
+    "count": {
+      "type": "object",
+      "description": "A layered count, -1 for no limit, and the layer that sets it.",
+      "properties": {
+        "value": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": -1
+        },
+        "layer": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "value",
+        "layer"
+      ]
+    },
+    "rules": {
+      "type": "object",
+      "description": "The layered rules of the contract.",
+      "properties": {
+        "canBeShared": {
+          "$ref": "#/$defs/flag"
+        },
+        "illegal": {
+          "$ref": "#/$defs/flag"
+        },
+        "onceOnly": {
+          "$ref": "#/$defs/flag"
+        },
+        "maxPlayersPerInstance": {
+          "$ref": "#/$defs/count"
+        },
+        "availableInPrison": {
+          "$ref": "#/$defs/flag"
+        },
+        "canReacceptAfterAbandoning": {
+          "$ref": "#/$defs/flag"
+        },
+        "canReacceptAfterFailing": {
+          "$ref": "#/$defs/flag"
+        },
+        "hideInMobiGlas": {
+          "$ref": "#/$defs/flag"
+        }
+      },
+      "required": [
+        "canBeShared",
+        "illegal",
+        "onceOnly",
+        "maxPlayersPerInstance",
+        "availableInPrison",
+        "canReacceptAfterAbandoning",
+        "canReacceptAfterFailing",
+        "hideInMobiGlas"
+      ]
+    },
+    "offer": {
+      "type": "object",
+      "description": "Where the contract is offered, in the member variant.",
+      "properties": {
+        "localityGuids": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "brokerFallback": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "places": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/place"
+          }
+        }
+      },
+      "required": [
+        "localityGuids",
+        "brokerFallback",
+        "places"
+      ]
+    },
+    "place": {
+      "type": "object",
+      "description": "A starmap object the contract names, in the member variant with its English display name.",
+      "properties": {
+        "starmapObjectGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "objectType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 1000
+        }
+      },
+      "required": [
+        "starmapObjectGuid",
+        "objectType",
+        "name"
+      ]
+    },
+    "blueprintReward": {
+      "type": "object",
+      "description": "A blueprint pool the contract rewards from.",
+      "properties": {
+        "poolBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "poolGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "chance": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      },
+      "required": [
+        "poolBt",
+        "poolGuid",
+        "source",
+        "chance"
+      ]
+    },
+    "reputationGain": {
+      "type": "object",
+      "description": "Reputation the contract grants.",
+      "properties": {
+        "factionBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "factionGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "scopeGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "amount": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "factionBt",
+        "factionGuid",
+        "scopeGuid",
+        "amount"
+      ]
+    },
+    "standingRequirement": {
+      "type": "object",
+      "description": "A standing the contract requires or excludes.",
+      "properties": {
+        "level": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "exclude": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "includePrerequisiteWhenSharing": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "factionBt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "factionGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "scopeGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "minStandingGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "maxStandingGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "level",
+        "exclude",
+        "includePrerequisiteWhenSharing",
+        "factionBt",
+        "factionGuid",
+        "scopeGuid",
+        "minStandingGuid",
+        "maxStandingGuid"
+      ]
+    },
+    "fixedReward": {
+      "type": "object",
+      "description": "A fixed currency reward of the contract.",
+      "properties": {
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "amount": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "maxAmount": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "plusBonuses": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "currency",
+        "amount",
+        "maxAmount",
+        "plusBonuses"
+      ]
+    },
+    "publicOffer": {
+      "type": "object",
+      "description": "Where the contract is offered, in the public variant: without the localities, which carry no attested origin.",
+      "properties": {
+        "brokerFallback": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "places": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/publicPlace"
+          }
+        }
+      },
+      "required": [
+        "brokerFallback",
+        "places"
+      ]
+    },
+    "publicPlace": {
+      "type": "object",
+      "description": "A starmap object the contract names, in the public variant without its name.",
+      "properties": {
+        "starmapObjectGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "objectType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "starmapObjectGuid",
+        "objectType"
+      ]
+    },
+    "locationQuery": {
+      "type": "object",
+      "description": "A location query the contract binds, an opaque link into the location queries the catalogue does not hold.",
+      "properties": {
+        "variable": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "placeholder": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "level": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "queryGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "variable",
+        "placeholder",
+        "level",
+        "queryGuid"
+      ]
+    },
+    "locationPrerequisite": {
+      "type": "object",
+      "description": "A location prerequisite of the contract.",
+      "properties": {
+        "variable": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "placeholder": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "level": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        },
+        "locationLevelType": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 255
+        }
+      },
+      "required": [
+        "variable",
+        "placeholder",
+        "level",
+        "locationLevelType"
+      ]
+    }
+  }
+}

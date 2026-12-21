@@ -41,9 +41,58 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankR
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintChangeSet;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintDraftDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintGroupDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintIngredientDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintModifierDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPoolDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPoolPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPoolSlotDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintRecipeDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintReturnDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintSegmentDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCargoContainerDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCommodityDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCommodityPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractBlueprintRewardDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractCooldownsDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractCountDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractFixedRewardDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractFlagDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractLocationPrerequisiteDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractLocationQueryDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractOfferDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractOfferPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractPlaceDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractPlacePublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractReleaseDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractReputationGainDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractRulesDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractScenarioDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractScenarioPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractScenarioTierDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractStandingRequirementDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogEntryDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionLinkDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionPerkDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionPerkListDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionPerkListPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionPerkPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionScopeDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionScopePublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionStandingDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionStandingPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionStandingRuleDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogGameFactionDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogGameFactionFriendlyFireDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogGameFactionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemMountDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPortDefinitionDto;
@@ -55,6 +104,18 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogPoolLinkDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogResourceGroupDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogResourceTypeDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipLoadoutPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipPaintDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShopDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShopItemDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogStarmapObjectPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChoiceRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChosenDto;
@@ -240,6 +301,164 @@ class ExchangeFieldRatchetTest {
               ExchangeCatalogItemPortDefinitionPublicDto.class,
               "catalog-items.schema.json#/$defs/portDefinitionPublic"),
           Map.entry(
+              ExchangeCatalogBlueprintDto.class, "catalog-blueprints.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogBlueprintPublicDto.class,
+              "catalog-blueprints.schema.json#/$defs/public"),
+          Map.entry(
+              ExchangeCatalogBlueprintRecipeDto.class,
+              "catalog-blueprints.schema.json#/$defs/recipe"),
+          Map.entry(
+              ExchangeCatalogBlueprintGroupDto.class,
+              "catalog-blueprints.schema.json#/$defs/group"),
+          Map.entry(
+              ExchangeCatalogBlueprintModifierDto.class,
+              "catalog-blueprints.schema.json#/$defs/modifier"),
+          Map.entry(
+              ExchangeCatalogBlueprintSegmentDto.class,
+              "catalog-blueprints.schema.json#/$defs/segment"),
+          Map.entry(
+              ExchangeCatalogBlueprintIngredientDto.class,
+              "catalog-blueprints.schema.json#/$defs/ingredient"),
+          Map.entry(
+              ExchangeCatalogBlueprintReturnDto.class,
+              "catalog-blueprints.schema.json#/$defs/dismantleReturn"),
+          Map.entry(
+              ExchangeCatalogBlueprintPoolDto.class,
+              "catalog-blueprint-pools.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogBlueprintPoolPublicDto.class,
+              "catalog-blueprint-pools.schema.json#/$defs/public"),
+          Map.entry(
+              ExchangeCatalogBlueprintPoolSlotDto.class,
+              "catalog-blueprint-pools.schema.json#/$defs/slot"),
+          Map.entry(
+              ExchangeCatalogCommodityDto.class, "catalog-commodities.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogCommodityPublicDto.class,
+              "catalog-commodities.schema.json#/$defs/public"),
+          Map.entry(
+              ExchangeCatalogResourceGroupDto.class,
+              "catalog-commodities.schema.json#/$defs/resourceGroup"),
+          Map.entry(
+              ExchangeCatalogResourceTypeDto.class,
+              "catalog-commodities.schema.json#/$defs/resourceType"),
+          Map.entry(
+              ExchangeCatalogCargoContainerDto.class,
+              "catalog-commodities.schema.json#/$defs/cargoContainer"),
+          Map.entry(
+              ExchangeCatalogContractDto.class, "catalog-contracts.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogContractPublicDto.class,
+              "catalog-contracts.schema.json#/$defs/public"),
+          Map.entry(
+              ExchangeCatalogContractReleaseDto.class,
+              "catalog-contracts.schema.json#/$defs/release"),
+          Map.entry(
+              ExchangeCatalogContractCooldownsDto.class,
+              "catalog-contracts.schema.json#/$defs/cooldowns"),
+          Map.entry(
+              ExchangeCatalogContractFlagDto.class, "catalog-contracts.schema.json#/$defs/flag"),
+          Map.entry(
+              ExchangeCatalogContractCountDto.class, "catalog-contracts.schema.json#/$defs/count"),
+          Map.entry(
+              ExchangeCatalogContractRulesDto.class, "catalog-contracts.schema.json#/$defs/rules"),
+          Map.entry(
+              ExchangeCatalogContractOfferDto.class, "catalog-contracts.schema.json#/$defs/offer"),
+          Map.entry(
+              ExchangeCatalogContractPlaceDto.class, "catalog-contracts.schema.json#/$defs/place"),
+          Map.entry(
+              ExchangeCatalogContractBlueprintRewardDto.class,
+              "catalog-contracts.schema.json#/$defs/blueprintReward"),
+          Map.entry(
+              ExchangeCatalogContractReputationGainDto.class,
+              "catalog-contracts.schema.json#/$defs/reputationGain"),
+          Map.entry(
+              ExchangeCatalogContractStandingRequirementDto.class,
+              "catalog-contracts.schema.json#/$defs/standingRequirement"),
+          Map.entry(
+              ExchangeCatalogContractFixedRewardDto.class,
+              "catalog-contracts.schema.json#/$defs/fixedReward"),
+          Map.entry(
+              ExchangeCatalogContractScenarioDto.class,
+              "catalog-contract-scenarios.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogContractScenarioPublicDto.class,
+              "catalog-contract-scenarios.schema.json#/$defs/public"),
+          Map.entry(
+              ExchangeCatalogContractScenarioTierDto.class,
+              "catalog-contract-scenarios.schema.json#/$defs/tier"),
+          Map.entry(
+              ExchangeCatalogPoolLinkDto.class,
+              "catalog-contract-scenarios.schema.json#/$defs/poolLink"),
+          Map.entry(ExchangeCatalogFactionDto.class, "catalog-factions.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogFactionStandingRuleDto.class,
+              "catalog-factions.schema.json#/$defs/standingRule"),
+          Map.entry(
+              ExchangeCatalogFactionLinkDto.class,
+              "catalog-factions.schema.json#/$defs/factionLink"),
+          Map.entry(
+              ExchangeCatalogFactionScopeDto.class, "catalog-factions.schema.json#/$defs/scope"),
+          Map.entry(
+              ExchangeCatalogFactionStandingDto.class,
+              "catalog-factions.schema.json#/$defs/standing"),
+          Map.entry(
+              ExchangeCatalogContractOfferPublicDto.class,
+              "catalog-contracts.schema.json#/$defs/publicOffer"),
+          Map.entry(
+              ExchangeCatalogContractPlacePublicDto.class,
+              "catalog-contracts.schema.json#/$defs/publicPlace"),
+          Map.entry(
+              ExchangeCatalogContractLocationQueryDto.class,
+              "catalog-contracts.schema.json#/$defs/locationQuery"),
+          Map.entry(
+              ExchangeCatalogContractLocationPrerequisiteDto.class,
+              "catalog-contracts.schema.json#/$defs/locationPrerequisite"),
+          Map.entry(
+              ExchangeCatalogFactionPublicDto.class, "catalog-factions.schema.json#/$defs/public"),
+          Map.entry(
+              ExchangeCatalogFactionScopePublicDto.class,
+              "catalog-factions.schema.json#/$defs/publicScope"),
+          Map.entry(
+              ExchangeCatalogFactionStandingPublicDto.class,
+              "catalog-factions.schema.json#/$defs/publicStanding"),
+          Map.entry(
+              ExchangeCatalogFactionPerkListDto.class,
+              "catalog-factions.schema.json#/$defs/perkList"),
+          Map.entry(
+              ExchangeCatalogFactionPerkListPublicDto.class,
+              "catalog-factions.schema.json#/$defs/publicPerkList"),
+          Map.entry(
+              ExchangeCatalogFactionPerkDto.class, "catalog-factions.schema.json#/$defs/perk"),
+          Map.entry(
+              ExchangeCatalogFactionPerkPublicDto.class,
+              "catalog-factions.schema.json#/$defs/publicPerk"),
+          Map.entry(
+              ExchangeCatalogGameFactionDto.class,
+              "catalog-factions.schema.json#/$defs/gameFaction"),
+          Map.entry(
+              ExchangeCatalogGameFactionPublicDto.class,
+              "catalog-factions.schema.json#/$defs/publicGameFaction"),
+          Map.entry(
+              ExchangeCatalogGameFactionFriendlyFireDto.class,
+              "catalog-factions.schema.json#/$defs/friendlyFire"),
+          Map.entry(ExchangeCatalogShipDto.class, "catalog-ships.schema.json#/$defs/member"),
+          Map.entry(ExchangeCatalogShipPublicDto.class, "catalog-ships.schema.json#/$defs/public"),
+          Map.entry(ExchangeCatalogShipPaintDto.class, "catalog-ships.schema.json#/$defs/paint"),
+          Map.entry(
+              ExchangeCatalogShipLoadoutDto.class, "catalog-loadouts.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogShipLoadoutPublicDto.class,
+              "catalog-loadouts.schema.json#/$defs/public"),
+          Map.entry(
+              ExchangeCatalogStarmapObjectDto.class, "catalog-starmap.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogStarmapObjectPublicDto.class,
+              "catalog-starmap.schema.json#/$defs/public"),
+          Map.entry(ExchangeCatalogShopDto.class, "catalog-shops.schema.json#/$defs/member"),
+          Map.entry(ExchangeCatalogShopItemDto.class, "catalog-shops.schema.json#/$defs/item"),
+          Map.entry(
               ExchangeCatalogCorrectionDto.class, "catalog-correction.schema.json#/$defs/member"),
           Map.entry(
               ExchangeCatalogCorrectionPublicDto.class,
@@ -302,7 +521,16 @@ class ExchangeFieldRatchetTest {
             "catalog-row.schema.json",
             "catalog-correction.schema.json",
             "catalog-manufacturers.schema.json",
-            "catalog-items.schema.json");
+            "catalog-items.schema.json",
+            "catalog-blueprints.schema.json",
+            "catalog-blueprint-pools.schema.json",
+            "catalog-commodities.schema.json",
+            "catalog-contracts.schema.json",
+            "catalog-contract-scenarios.schema.json",
+            "catalog-factions.schema.json",
+            "catalog-ships.schema.json",
+            "catalog-loadouts.schema.json",
+            "catalog-starmap.schema.json");
     for (String file : variants) {
       Set<String> member = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/member");
       Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/public");
@@ -311,6 +539,21 @@ class ExchangeFieldRatchetTest {
           .as(file + " member variant adds properties")
           .hasSizeGreaterThan(pub.size());
     }
+  }
+
+  @Test
+  void theShopsHaveNoPublicVariant() throws IOException {
+    Map<String, JsonNode> documents = published();
+    JsonNode shops = documents.get("catalog-shops.schema.json");
+    JsonNode page = documents.get("catalog-page.schema.json");
+    assertThat(shops.at("/$defs/member").isObject()).isTrue();
+    assertThat(shops.at("/$defs/public").isMissingNode())
+        .as("REQ-CATX-027: shops are member-only")
+        .isTrue();
+    assertThat(page.at("/$defs/shopsPage").isObject()).isTrue();
+    assertThat(page.at("/$defs/shopsPublicPage").isMissingNode())
+        .as("REQ-CATX-027: no public shops page")
+        .isTrue();
   }
 
   @Test
@@ -352,7 +595,26 @@ class ExchangeFieldRatchetTest {
             Map.entry("catalog-page.schema.json#/$defs/manufacturersPage", "MEMBER"),
             Map.entry("catalog-page.schema.json#/$defs/manufacturersPublicPage", "PUBLIC"),
             Map.entry("catalog-page.schema.json#/$defs/itemsPage", "MEMBER"),
-            Map.entry("catalog-page.schema.json#/$defs/itemsPublicPage", "PUBLIC"));
+            Map.entry("catalog-page.schema.json#/$defs/itemsPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/blueprintsPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/blueprintsPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/commoditiesPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/commoditiesPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/blueprintPoolsPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/blueprintPoolsPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/contractsPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/contractsPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/contractScenariosPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/contractScenariosPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/factionsPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/factionsPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/shipsPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/shipsPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/loadoutsPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/loadoutsPublicPage", "PUBLIC"),
+            Map.entry("catalog-page.schema.json#/$defs/shopsPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/starmapPage", "MEMBER"),
+            Map.entry("catalog-page.schema.json#/$defs/starmapPublicPage", "PUBLIC"));
   }
 
   @Test
@@ -362,7 +624,16 @@ class ExchangeFieldRatchetTest {
         List.of(
             "catalog-row.schema.json",
             "catalog-manufacturers.schema.json",
-            "catalog-items.schema.json")) {
+            "catalog-items.schema.json",
+            "catalog-blueprints.schema.json",
+            "catalog-blueprint-pools.schema.json",
+            "catalog-commodities.schema.json",
+            "catalog-contracts.schema.json",
+            "catalog-contract-scenarios.schema.json",
+            "catalog-factions.schema.json",
+            "catalog-ships.schema.json",
+            "catalog-loadouts.schema.json",
+            "catalog-starmap.schema.json")) {
       Set<String> member = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/member");
       Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/public");
       assertThat(pub)

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -37,11 +38,14 @@ import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -100,13 +104,43 @@ class ExchangePublicCatalogSnapshotControllerTest {
         .andExpect(content().string(PAGE_BODY));
   }
 
-  @Test
-  void theItemsDomainIsServedToo() throws Exception {
-    version(ExchangeCatalogDomain.ITEMS, ExchangeCatalogVariant.PUBLIC);
-    String items = "/api/v1/exchange/public/catalog/domains/items";
+  @ParameterizedTest
+  @MethodSource("publicDomains")
+  void everyDomainIsServedOnItsOwnPath(@NotNull ExchangeCatalogDomain domain) throws Exception {
+    version(domain, ExchangeCatalogVariant.PUBLIC);
+    String path = ExchangePublicCatalogSnapshotController.PATH + "/" + domain.getSlug();
 
-    mockMvc.perform(get(items).with(gateway())).andExpect(status().isOk());
-    mockMvc.perform(get(items + "/v/1/1").with(gateway())).andExpect(status().isOk());
+    mockMvc
+        .perform(get(path).with(gateway()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.domain").value(domain.getSlug()))
+        .andExpect(jsonPath("$.variant").value("PUBLIC"));
+    mockMvc.perform(get(path + "/v/1/1").with(gateway())).andExpect(status().isOk());
+  }
+
+  @ParameterizedTest
+  @MethodSource("publicDomains")
+  void everyDomainRefusesAMemberToken(@NotNull ExchangeCatalogDomain domain) throws Exception {
+    version(domain, ExchangeCatalogVariant.PUBLIC);
+    String path = ExchangePublicCatalogSnapshotController.PATH + "/" + domain.getSlug();
+
+    mockMvc.perform(get(path).with(member())).andExpect(status().isForbidden());
+    mockMvc.perform(get(path + "/v/1/1").with(member())).andExpect(status().isForbidden());
+  }
+
+  @Test
+  void theShopsAreMemberOnly() {
+    assertThat(memberOnlyDomains()).containsExactly(ExchangeCatalogDomain.SHOPS);
+  }
+
+  @ParameterizedTest
+  @MethodSource("memberOnlyDomains")
+  void aMemberOnlyDomainHasNoPublicPath(@NotNull ExchangeCatalogDomain domain) throws Exception {
+    version(domain, ExchangeCatalogVariant.MEMBER);
+    String path = ExchangePublicCatalogSnapshotController.PATH + "/" + domain.getSlug();
+
+    mockMvc.perform(get(path).with(gateway())).andExpect(status().isNotFound());
+    mockMvc.perform(get(path + "/v/1/1").with(gateway())).andExpect(status().isNotFound());
   }
 
   @Test
@@ -161,6 +195,18 @@ class ExchangePublicCatalogSnapshotControllerTest {
         .perform(get(PATH + "/v/1/1").with(gateway()))
         .andExpect(status().isServiceUnavailable())
         .andExpect(jsonPath("$.code").value("EXCHANGE_DISABLED"));
+  }
+
+  private static @NotNull List<ExchangeCatalogDomain> publicDomains() {
+    return Arrays.stream(ExchangeCatalogDomain.values())
+        .filter(ExchangeCatalogDomain::isPublicVariant)
+        .toList();
+  }
+
+  private static @NotNull List<ExchangeCatalogDomain> memberOnlyDomains() {
+    return Arrays.stream(ExchangeCatalogDomain.values())
+        .filter(domain -> !domain.isPublicVariant())
+        .toList();
   }
 
   private void version(

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal.catalog;
 
+import static de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.CatalogRowsOf.rowsOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.when;
@@ -45,9 +46,7 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogLoadoutPortPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogRetiredDto;
-import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogRow;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -86,7 +85,7 @@ class ExchangeCatalogItemRowsTest {
 
     assertThat(rows.domain()).isEqualTo(ExchangeCatalogDomain.ITEMS);
     assertThat(rows.domain().getSlug()).isEqualTo("items");
-    assertThat(rows.redirectKind()).isEqualTo(CatalogueRedirectKind.ITEM);
+    assertThat(rows.redirectKind()).contains(CatalogueRedirectKind.ITEM);
   }
 
   @Test
@@ -701,19 +700,17 @@ class ExchangeCatalogItemRowsTest {
   }
 
   private List<ExchangeCatalogItemDto> memberRows() {
-    return rowsOf(ExchangeCatalogVariant.MEMBER, ExchangeCatalogItemDto.class);
+    return rowsOf(
+        new ExchangeCatalogItemRows(reader, corrections),
+        ExchangeCatalogVariant.MEMBER,
+        ExchangeCatalogItemDto.class);
   }
 
   private List<ExchangeCatalogItemPublicDto> publicRows() {
-    return rowsOf(ExchangeCatalogVariant.PUBLIC, ExchangeCatalogItemPublicDto.class);
-  }
-
-  private <T> List<T> rowsOf(ExchangeCatalogVariant variant, Class<T> type) {
-    List<T> rows = new ArrayList<>();
-    for (ExchangeCatalogRow row : new ExchangeCatalogItemRows(reader, corrections).rows(variant)) {
-      rows.add(type.cast(row));
-    }
-    return rows;
+    return rowsOf(
+        new ExchangeCatalogItemRows(reader, corrections),
+        ExchangeCatalogVariant.PUBLIC,
+        ExchangeCatalogItemPublicDto.class);
   }
 
   private static ExchangeCatalogRetiredDto retiredOf(

@@ -9,9 +9,20 @@ cursor.
 | --- | --- | --- |
 | `manufacturers` | `exchange.catalog.manufacturers.read` | one per manufacturer |
 | `items` | `exchange.catalog.items.read` | one per game item |
+| `blueprints` | `exchange.catalog.blueprints.read` | one per blueprint |
+| `commodities` | `exchange.catalog.commodities.read` | one per commodity |
+| `blueprint-pools` | `exchange.catalog.blueprints.read` | one per blueprint pool |
+| `contracts` | `exchange.catalog.contracts.read` | one per contract and sub contract |
+| `contract-scenarios` | `exchange.catalog.contracts.read` | one per contract scenario |
+| `factions` | `exchange.catalog.factions.read` | one per faction reputation |
+| `ships` | `exchange.catalog.ships.read` | one per ship or vehicle type |
+| `loadouts` | `exchange.catalog.loadouts.read` | one per type with a default loadout |
+| `starmap` | `exchange.catalog.starmap.read` | one per starmap object |
+| `shops` | `exchange.catalog.shops.read` | one per shop |
 
-A route needs its domain's scope; without it the answer is `403 SCOPE_MISSING`. The
-[catalogue routes](catalog.md) `resolve` and `locations` are separate.
+A route needs its domain's scope — `blueprint-pools` is read with the blueprints' scope,
+`contract-scenarios` with the contracts' scope; without it the answer is `403 SCOPE_MISSING`.
+The [catalogue routes](catalog.md) `resolve` and `locations` are separate.
 
 The Basetool is an unofficial fan project, not affiliated with Cloud Imperium Games. The catalogue
 holds structured facts of the game and display names, never descriptions or media.
@@ -164,6 +175,191 @@ flow values state each draw in the unit the game uses for it, named by the prope
 standard resource units per second, `_CENTI_SRU` in hundredths and `_MICRO_SRU` in millionths
 of one.
 
+### `blueprints`
+
+| Field | Meaning |
+| --- | --- |
+| `key` | the blueprint's record name in the game files, e.g. `BP_CRAFT_MiningHead_Helix_S1` |
+| `name` | the English display name of the item it produces |
+| `itemBt`, `itemGuid` | the item it produces, a row of `items` |
+| `categoryBt`, `categoryGuid` | the blueprint's category |
+| `craftTimeSeconds` | how long crafting takes, in seconds |
+| `availableByDefault` | whether every player holds the blueprint from the start |
+| `dismantleTimeSeconds`, `dismantleEfficiency` | how long dismantling takes, in seconds, and the share of the inputs it returns, a fraction of one |
+| `recipe` | `{requiredGroupCount, modifiers, groups}`, the recipe, or `null` |
+| `dismantleReturns` | `[{resourceGuid, commodityBt, quantityScu}]`, what dismantling returns |
+
+A recipe's `groups` are its requirement groups (build slots) in recipe order, each
+`{key, optional, requiredCount, modifiers, ingredients}`: `key` is the slot's name in the game
+files, e.g. `FRAME`, and a craft fills `requiredCount` of its ingredients. An ingredient is
+`{kind, resourceGuid, itemGuid, commodityBt, itemBt, quantityScu, quantityUnits, minQuality}`,
+`kind` `RESOURCE` (a commodity, in SCU) or `ITEM` (an item, in units); `commodityBt` and `itemBt`
+are rows of `commodities` and `items`. A modifier changes a stat of the crafted item by the
+quality of the inputs: `{propertyGuid, propertyKey, valueKind, qualityMin, qualityMax,
+atMinQuality, atMaxQuality, segments}`, `valueKind` `MULTIPLIER` or `ADDITIVE`, and `segments`
+`[{qualityMin, qualityMax, atStart, atEnd}]` for a modifier with several ranges. Names and labels
+are not delivered.
+
+### `blueprint-pools`
+
+| Field | Meaning |
+| --- | --- |
+| `className` | the pool's record name in the game files |
+| `totalWeight` | the sum of the slot weights |
+| `slots` | `[{slot, blueprintBt, blueprintGuid, weight}]`, every slot in the pool's order |
+
+A blueprint pool is a reward table: each of its slots names a blueprint with a weight. `slot` is
+the slot's index in the pool, so a pool that names a blueprint twice lists it twice;
+`weight / totalWeight` is the slot's share of the pool. `blueprintBt` is a row of `blueprints`,
+or `null` for a blueprint the Basetool does not hold.
+
+### `commodities`
+
+| Field | Meaning |
+| --- | --- |
+| `name` | the English display name |
+| `type` | `RAW`, `REFINED` or `NO_REFINE` |
+| `density` | grams per cubic centimetre |
+| `resourceTypeGuid` | the GUID of the commodity's resource type in the game files |
+| `refinedCommodityBt`, `refinedCommodityGuid` | the commodity it refines into, another row of `commodities` |
+| `resourceGroups` | `[{bt, guid, className}]`, the commodity's resource group, then each parent group up to the root |
+| `resourceType` | `{bt, guid, className, validateDefaultCargoBox, cargoContainers}`, the commodity's resource type, or `null` |
+
+A resource type's `cargoContainers` are `[{slot, entityClassGuid}]`, the default cargo boxes per
+size slot (e.g. `oneSCU`), each naming the entity class of the box; `validateDefaultCargoBox`
+says whether the game checks the default box. A commodity an administrator hid is delivered with
+`visibleInBasetool: false`. `redirects` lists commodities an administrator merged.
+
+### `contracts`
+
+| Field | Meaning |
+| --- | --- |
+| `contractGuid`, `subContractGuid`, `debugName`, `handler` | the contract's identity in the game files |
+| `title`, `contractor`, `missionType` | the English title, contractor and mission type the game shows |
+| `generatorGuid`, `generatorRecordPath`, `templateGuid`, `brokerEntryGuid`, `missionTypeGuid` | the records the contract comes from |
+| `factionBt`, `factionGuid` | the faction reputation the contract counts for, a row of `factions` |
+| `giverFactionBt`, `giverFactionGuid`, `giverFactionSource` | the faction reputation that gives it |
+| `minStandingGuid`, `maxStandingGuid` | the standing band the contract needs |
+| `release` | `{notForRelease, workInProgress, handlerNotForRelease, handlerWorkInProgress}` |
+| `cooldowns` | `{hasPersonalCooldown, personalCooldownTime, personalCooldownTimeVariation, abandonedCooldownTime, abandonedCooldownTimeVariation, layer}` |
+| `timeToComplete`, `buyInAmount` | the time limit and the buy-in |
+| `rules` | `canBeShared`, `illegal`, `onceOnly`, `maxPlayersPerInstance`, `availableInPrison`, `canReacceptAfterAbandoning`, `canReacceptAfterFailing`, `hideInMobiGlas`, each `{value, layer}` |
+| `offer` | `{localityGuids, brokerFallback, places}`, where the contract is offered |
+| `pickupPlaces` | `[{starmapObjectGuid, objectType, name}]`, where cargo is picked up |
+| `blueprintRewards` | `[{poolBt, poolGuid, source, chance}]`, a row of `blueprint-pools` each |
+| `reputationGains` | `[{factionBt, factionGuid, scopeGuid, amount}]` |
+| `standingRequirements` | `[{level, exclude, includePrerequisiteWhenSharing, factionBt, factionGuid, scopeGuid, minStandingGuid, maxStandingGuid}]` |
+| `fixedRewards` | `[{currency, amount, maxAmount, plusBonuses}]` |
+| `locationQueries` | `[{variable, placeholder, level, queryGuid}]`, the location queries that pick the contract's places |
+| `locationPrerequisites` | `[{variable, placeholder, level, locationLevelType}]`, the location kinds those places must be |
+
+A rule's `layer` names the layer of the contract definition that set it. An offer place is
+`{starmapObjectGuid, objectType, name}` as above. `title`, `contractor`, `missionType`, the
+places' `name` and `offer.localityGuids` are member-only; descriptions are not delivered.
+
+### `contract-scenarios`
+
+| Field | Meaning |
+| --- | --- |
+| `className`, `recordPath` | the scenario's record in the game files |
+| `tiers` | the scenario's tiers in order, each with its faction, points and blueprint pools |
+
+A tier is `{faction, gameFactionGuid, factionBt, factionGuid, pointsAsPercent, progression,
+completionType, minMultiplierThreshold, tier, minPoints, globalPointsMultiplier, badgeToAward,
+blueprintPools}`, a pool `{poolBt, poolGuid}`.
+
+### `factions`
+
+| Field | Meaning |
+| --- | --- |
+| `className`, `recordName` | the faction reputation's record in the game files |
+| `name` | the English display name |
+| `lawful`, `npc` | whether the faction is lawful and whether it is run by the game |
+| `contextGuid` | the reputation context its scopes come from |
+| `hostility`, `allied` | `{sourceType, scopeGuid, standingGuid}`, from which standing on the faction is hostile or allied, or `null` |
+| `allies`, `enemies` | `[{bt, guid}]`, other rows of `factions` |
+| `earnedScopeGuids` | the scopes a player earns reputation in |
+| `scopes` | `[{guid, className, name, scopeName, initialReputation, reputationCeiling, primary, standings}]` |
+| `perkLists` | `[{guid, className, perks}]`, the faction's perk lists |
+| `gameFactions` | the game factions that use this faction reputation, ordered by `guid` |
+
+A standing is `{guid, className, recordName, name, minReputation, gated, driftReputation,
+driftTimeHours}`, in the ladder's order. A perk is `{scopeGuid, standingGuid, perkType,
+perkName, name, rewardItemBt, rewardItemGuid}`, `rewardItemBt` a row of `items` or `null`. A
+game faction is `{guid, className, name, factionType, defaultReaction, ableToArrest,
+policesLawfulTrespass, policesCriminality, noLegalRights, allyGuids, enemyGuids,
+friendlyFire}`, an override `{reaction, allowFriendlyFire}`. Every `name` is member-only;
+descriptions are not delivered. The public variant carries the values the game files hold
+unencrypted; a list whose membership is not attested is empty there.
+
+### `ships`
+
+| Field | Meaning |
+| --- | --- |
+| `className` | the type's class name in the game files |
+| `name` | the English display name |
+| `role`, `career` | the English role and career, e.g. `Light Freight` and `Transporter` |
+| `manufacturerBt`, `manufacturerGuid` | the manufacturer, a row of `manufacturers` |
+| `vehicleKind` | `SPACESHIP`, `GROUND_VEHICLE`, `EXOSUIT` or `UNKNOWN` |
+| `variantOfBt`, `variantOfGuid` | the base of the type's variant group, or `null` |
+| `size`, `crewSize` | the size class and the crew the type seats |
+| `mass`, `hullHealth` | the mass in kilograms and the hull's health |
+| `cargoScu`, `cargoContainerScu` | the cargo capacity in SCU and its grids' container sizes |
+| `itemPortTags`, `requiredItemTags` | the tags the type offers its ports and the tags it requires |
+| `paints` | `[{itemBt, itemGuid}]`, the paints that fit the type, each a row of `items` |
+
+`variantOfBt` is `null` when the Basetool holds no type of the base's GUID. A list is `null` when
+it is not known. `name`, `role` and `career` are member-only; the description, insurance and
+fuel are not delivered.
+
+### `loadouts`
+
+| Field | Meaning |
+| --- | --- |
+| `ports` | `[{path, minSize, maxSize, types, flags, itemBt, itemGuid}]`, the default loadout |
+
+A row's `bt` and `guid` are those of the type's row in `ships`; a type without a default loadout
+has no row. A port has the shape of an item's `defaultLoadout`: `path` joins the port names from
+the type's root with `/`, the ports are ordered by `path`, `itemBt` is a row of `items`. Port
+display names are not delivered, and the public variant carries no `flags`.
+
+### `starmap`
+
+| Field | Meaning |
+| --- | --- |
+| `className`, `recordPath` | the object's class name and record path in the game files |
+| `name` | the English display name |
+| `type` | the object type, e.g. `Planet` or `Station` |
+| `parentBt`, `parentGuid` | the parent object, a row of `starmap` |
+| `starSystem` | the star system folder that places the object, e.g. `stanton` |
+| `positionX`, `positionY`, `positionZ` | the position in metres |
+| `storageSlots`, `storageVisibleToPlayer` | the storage registration's slots and visibility |
+| `storageLawful`, `storageImpoundLocation` | whether the storage is lawful and an impound |
+| `storageInventoryBt`, `storageInventoryGuid` | the object whose storage this one uses |
+
+`visibleInBasetool` says whether the Basetool's starmap shows the object. `name` is member-only;
+the German name is not delivered. The domain has no redirects.
+
+### `shops`
+
+Members only: the domain has no public variant.
+
+| Field | Meaning |
+| --- | --- |
+| `key` | the shop's identity, the CryGUID chain down to the shop entity |
+| `entityGuid`, `entityName` | the shop entity's CryGUID and name |
+| `registryName` | the registry's shop name |
+| `starSystem`, `locationName` | the star system folder and the location container |
+| `kind` | the shop kind, e.g. `COMMEX`, `BAR` or `DEALERSHIP`, or `UNKNOWN` |
+| `brand` | the brand folder |
+| `commodityExchange` | whether the shop is a commodity exchange or terminal |
+| `inventory` | the inventory file's stem, `null` while the item list is unknown |
+| `starmapObjectBt`, `starmapObjectGuid` | the starmap object at the location, a row of `starmap` |
+| `items` | `[{itemBt, itemGuid}]`, the items the shop's list names, each a row of `items` |
+
+`guid` is derived from `key`. `items` is ordered by `itemGuid` and `null` while the list is
+unknown. Prices are not delivered. The domain has no redirects.
+
 ### Correction markers
 
 Curators and scmdb correct values the game files get wrong. Each entry of a row's `corrections`
@@ -182,16 +378,25 @@ marks one value the row delivers that a correction replaced:
 | `confirmedBuild` | `{version, changeNumber}`, the latest build the correction applied to |
 
 `reason`, `evidence`, `source` and `confirmedBuild` are member-only. A correction of one entry of
-a list (`tags`, `requiredTags`, or a port's `portTags`, `requiredTags` and `flags`) points at the
-list and names the entry in `index`. A port's `name`, `container`, `ordinal`, sizes and tag lists
+a list (`tags`, `requiredTags`, a ship's `itemPortTags`, `requiredItemTags` and
+`cargoContainerScu`, or a port's `portTags`, `requiredTags` and `flags`) points at the list and
+names the entry in `index`. A port's `name`, `container`, `ordinal`, sizes and tag lists
 are marked, e.g. `/ports/2/maxSize`, its `flags` only for members, its `types` not at all.
 
 `raw` is always the raw value of the game-file export, not the row's form of it: for `grade` it is
 the export's integer while the row shows the letter.
 
-A pointer into `stats`, `defaultMounts` or `ports` is only valid for the row it arrives with, since
-the list order can change between versions. Only corrections of delivered values are marked: none
-for names, descriptions or loadouts, and none while a row is retired as `P4K_DELETED`.
+A pointer into `stats`, `defaultMounts`, `ports`, `slots`, `resourceGroups` or `cargoContainers`
+is only valid for the row it arrives with, since the list order can change between versions. A
+corrected value of a blueprint's recipe marks `/recipe` as a whole. A commodity row also marks
+the corrections of its resource groups and its resource type, after its own; a faction row those
+of its scopes, then of its standings, after its own. A ship's corrected `variantOf` marks
+`/variantOfGuid`. A starmap object's corrected `system` marks `/starSystem`, a coordinate of its
+`position` (index 0, 1, 2) `/positionX`, `/positionY` or `/positionZ`, a field of its `storage`
+the matching `storage…` field. A shop's corrected `system` marks `/starSystem`, its `location`
+`/locationName`, an entry of its `itemGuids` `/items`.
+Only corrections of delivered values are marked: none for names, descriptions or loadouts, and
+none while a row is retired as `P4K_DELETED`.
 
 ## Limits
 
@@ -227,6 +432,7 @@ Basetool account. It is switched off unless the Basetool says otherwise; while i
 | `GET`/`HEAD /catalog/v1/public/<domain>` | the entry point, `catalog-entry#/$defs/public` |
 | `GET`/`HEAD /catalog/v1/public/<domain>/v/<version>/<n>` | a page, the domain's public page |
 
+- A members-only domain such as `shops` has no public route; its path answers `404`.
 - Send no `Authorization`, `DPoP` or query string; the gateway ignores them.
 - The entry point and pages have the member route's shape. `variant` is `PUBLIC`, the page URLs
   start with `/catalog/v1/public/`, and `attribution` lists the P4K entry only.

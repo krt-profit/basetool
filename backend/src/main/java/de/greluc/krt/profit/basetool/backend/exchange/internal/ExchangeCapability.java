@@ -123,7 +123,31 @@ public enum ExchangeCapability {
   CATALOG_MANUFACTURERS_READ("exchange.catalog.manufacturers.read"),
 
   /** Reading the catalogue domain {@code items} (REQ-CATX-001, REQ-CATX-013). */
-  CATALOG_ITEMS_READ("exchange.catalog.items.read");
+  CATALOG_ITEMS_READ("exchange.catalog.items.read"),
+
+  /** Reading the catalogue domain {@code blueprints} (REQ-CATX-001, REQ-CATX-018). */
+  CATALOG_BLUEPRINTS_READ("exchange.catalog.blueprints.read"),
+
+  /** Reading the catalogue domain {@code commodities} (REQ-CATX-001, REQ-CATX-019). */
+  CATALOG_COMMODITIES_READ("exchange.catalog.commodities.read"),
+
+  /** Reading the catalogue domain {@code contracts} (REQ-CATX-001, REQ-CATX-021). */
+  CATALOG_CONTRACTS_READ("exchange.catalog.contracts.read"),
+
+  /** Reading the catalogue domain {@code factions} (REQ-CATX-001, REQ-CATX-023). */
+  CATALOG_FACTIONS_READ("exchange.catalog.factions.read"),
+
+  /** Reading the catalogue domain {@code ships} (REQ-CATX-001, REQ-CATX-024). */
+  CATALOG_SHIPS_READ("exchange.catalog.ships.read"),
+
+  /** Reading the catalogue domain {@code loadouts} (REQ-CATX-001, REQ-CATX-025). */
+  CATALOG_LOADOUTS_READ("exchange.catalog.loadouts.read"),
+
+  /** Reading the catalogue domain {@code starmap} (REQ-CATX-001, REQ-CATX-026). */
+  CATALOG_STARMAP_READ("exchange.catalog.starmap.read"),
+
+  /** Reading the catalogue domain {@code shops}, member variant only (REQ-CATX-027). */
+  CATALOG_SHOPS_READ("exchange.catalog.shops.read");
 
   /** The OAuth scope that carries this capability. */
   @Getter(onMethod_ = @__(@JsonValue))

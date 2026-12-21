@@ -1,0 +1,48 @@
+{
+  "domain": "commodities",
+  "variant": "PUBLIC",
+  "version": 7,
+  "page": 1,
+  "pageCount": 1,
+  "rows": [
+    {
+      "bt": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
+      "guid": "f0e1d2c3-b4a5-4968-8b7a-6c5d4e3f2a1b",
+      "retired": null,
+      "type": "RAW",
+      "density": 2.4,
+      "resourceTypeGuid": "0f1e2d3c-4b5a-4697-9887-a6b5c4d3e2f1",
+      "refinedCommodityBt": null,
+      "refinedCommodityGuid": null,
+      "resourceGroups": [
+        {
+          "bt": "4d5e6f7a-8b9c-4d0e-9f1a-2b3c4d5e6f7a",
+          "guid": "2b3c4d5e-6f7a-4b8c-8d9e-0f1a2b3c4d5f",
+          "className": "ResourceGroup_Ore"
+        }
+      ],
+      "resourceType": {
+        "bt": "6e7f8a9b-0c1d-4e2f-9a3b-4c5d6e7f8a9b",
+        "guid": "0f1e2d3c-4b5a-4697-9887-a6b5c4d3e2f1",
+        "className": "Quantanium",
+        "validateDefaultCargoBox": null,
+        "cargoContainers": [
+          {
+            "slot": "oneSCU",
+            "entityClassGuid": "e3f4a5b6-c7d8-4e9f-8a0b-1c2d3e4f5a6b"
+          }
+        ]
+      },
+      "corrections": [
+        {
+          "pointer": "/density",
+          "exportPath": "densityGramsPerCubicCentimetre",
+          "index": null,
+          "raw": 2.2,
+          "since": "2026-12-12T10:30:00Z",
+          "state": "ACTIVE"
+        }
+      ]
+    }
+  ]
+}

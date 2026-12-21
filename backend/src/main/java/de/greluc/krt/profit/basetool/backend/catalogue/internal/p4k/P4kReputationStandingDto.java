@@ -19,14 +19,18 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * A reputation standing of the catalogue, one rank of a reputation scope's ladder (REQ-P4K-089).
+ * A reputation standing of the catalogue, one rank of a reputation scope's ladder (REQ-P4K-089),
+ * each value with its origin (REQ-P4K-114).
  *
  * @param guid the Record GUID
  * @param className the Record name
  * @param recordPath the record path without {@code .xml}
+ * @param identityOrigin the origin of the GUID, the class name and the record path
  * @param recordName the standing's own name in the game data, e.g. {@code Neutral}
  * @param name the display name, a game text
  * @param perkDescription the text of what the standing unlocks, a game text
@@ -39,13 +43,14 @@ public record P4kReputationStandingDto(
     @Nullable String guid,
     @Nullable String className,
     @Nullable String recordPath,
-    @Nullable String recordName,
+    @NotNull P4kValueOrigin identityOrigin,
+    @NotNull P4kSourced<String> recordName,
     @Nullable P4kLocalisedText name,
     @Nullable P4kLocalisedText perkDescription,
-    @Nullable Long minReputation,
-    @Nullable Boolean gated,
-    @Nullable Long driftReputation,
-    @Nullable Double driftTimeHours)
+    @NotNull P4kSourced<Long> minReputation,
+    @NotNull P4kSourced<Boolean> gated,
+    @NotNull P4kSourced<Long> driftReputation,
+    @NotNull P4kSourced<Double> driftTimeHours)
     implements P4kRecord {
 
   /**

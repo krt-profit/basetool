@@ -78,7 +78,8 @@ class PublicCatalogSwitchFilterTest {
   @Test
   void aRefusalNamesWhetherTheRouteIsOffOrThePathUnknown() throws Exception {
     MockHttpServletRequest off = new MockHttpServletRequest("GET", PublicCatalogRoutes.ITEMS);
-    MockHttpServletRequest unknown = new MockHttpServletRequest("GET", "/catalog/v1/public/ships");
+    MockHttpServletRequest unknown =
+        new MockHttpServletRequest("GET", "/catalog/v1/public/hangars");
 
     filter(false, off, new MockFilterChain());
     filter(true, unknown, new MockFilterChain());

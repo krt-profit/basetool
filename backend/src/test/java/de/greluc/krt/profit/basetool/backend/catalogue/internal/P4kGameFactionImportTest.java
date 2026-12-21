@@ -19,12 +19,16 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import static de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin.UNENCRYPTED;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kKeyedRow;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigins;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import jakarta.persistence.EntityManager;
 import java.util.List;
@@ -64,6 +68,7 @@ class P4kGameFactionImportTest {
   private static final String FACTION_REPUTATIONS = "definitions.factionReputations";
   private static final String GUID = "guid";
   private static final String VALUE = "value";
+  private static final String ENCRYPTED_MARKER = "containsEncryptedSource";
   private static final String CREATURES_CLASS = "Faction_Creature_Hostile_Generic";
 
   @Autowired private P4kImportService service;
@@ -106,7 +111,8 @@ class P4kGameFactionImportTest {
     UUID creatures = stored(factionRepository, CREATURES).getId();
     assertThat(blacJac.getEnemyIds()).containsExactly(creatures);
     assertThat(blacJac.getFriendlyFire())
-        .containsExactly(new GameFactionFriendlyFire(GameFactionReaction.NEUTRAL, false));
+        .containsExactly(
+            new GameFactionFriendlyFire(GameFactionReaction.NEUTRAL, false, UNENCRYPTED));
 
     GameFaction hostile = stored(factionRepository, CREATURES);
     assertThat(hostile.getFactionType()).isEqualTo(GameFactionType.UNLAWFUL);
@@ -146,7 +152,78 @@ class P4kGameFactionImportTest {
                 null,
                 null,
                 null,
-                null));
+                null,
+                UNENCRYPTED));
+  }
+
+  @Test
+  void anApply_attestsTheFactionsValuesLinksAndEntries_asTheirCellsMarkThem() {
+    ObjectNode root = linkedTree();
+    ObjectNode creatures = P4kReducedRecords.row(root, FACTIONS, GUID, CREATURES.toString());
+    ((ObjectNode) creatures.get("defaultReaction")).put(ENCRYPTED_MARKER, true);
+    ObjectNode core = perk(root, WIKELO, 1);
+    ObjectNode corePerk = (ObjectNode) P4kReducedRecords.value(core.get("perk"));
+    ((ObjectNode) corePerk.get("name")).put(ENCRYPTED_MARKER, true);
+
+    runs.apply(P4kTestCatalogues.bytes(root), true);
+
+    GameFaction blacJac = stored(factionRepository, BLACJAC);
+    P4kValueOrigins origins = blacJac.getP4kValueOrigins();
+    assertThat(origins.originOf("class_name", blacJac.getClassName())).isEqualTo(UNENCRYPTED);
+    assertThat(origins.originOf("faction_type", blacJac.getFactionType())).isEqualTo(UNENCRYPTED);
+    assertThat(origins.originOf("default_reaction", blacJac.getDefaultReaction()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(origins.originOf("able_to_arrest", blacJac.getAbleToArrest()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(origins.originOf("polices_lawful_trespass", blacJac.getPolicesLawfulTrespass()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(origins.originOf("polices_criminality", blacJac.getPolicesCriminality()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(origins.originOf("no_legal_rights", blacJac.getNoLegalRights()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(origins.originOf("ally_ids", blacJac.getAllyIds())).isEqualTo(UNENCRYPTED);
+    assertThat(origins.originOf("enemy_ids", blacJac.getEnemyIds())).isEqualTo(UNENCRYPTED);
+    assertThat(origins.columns())
+        .as("no faction reputation is stored, so none is attested")
+        .doesNotContainKey("faction_reputation_id");
+    GameFaction guild = stored(factionRepository, GUILD);
+    assertThat(
+            guild
+                .getP4kValueOrigins()
+                .originOf("faction_reputation_id", guild.getFactionReputationId()))
+        .isEqualTo(UNENCRYPTED);
+    GameFaction hostile = stored(factionRepository, CREATURES);
+    assertThat(
+            hostile.getP4kValueOrigins().originOf("default_reaction", hostile.getDefaultReaction()))
+        .isEqualTo(P4kValueOrigin.ENCRYPTED);
+    assertThat(hostile.getP4kValueOrigins().originOf("faction_type", hostile.getFactionType()))
+        .isEqualTo(UNENCRYPTED);
+
+    ReputationPerkList wikelo = stored(perkListRepository, WIKELO);
+    assertThat(wikelo.getP4kValueOrigins().originOf("class_name", wikelo.getClassName()))
+        .isEqualTo(UNENCRYPTED);
+    assertThat(wikelo.getPerks())
+        .extracting(ReputationPerk::perkName, ReputationPerk::p4kValueOrigin)
+        .startsWith(
+            tuple("Helmet", UNENCRYPTED),
+            tuple("Core", P4kValueOrigin.ENCRYPTED),
+            tuple("Arms", UNENCRYPTED));
+  }
+
+  @Test
+  void aPreview_attestsNoOrigin() {
+    runs.apply(P4kTestCatalogues.fixtureBytes(), false);
+    ObjectNode root = P4kTestCatalogues.tree();
+    ObjectNode blacJacRow = P4kReducedRecords.row(root, FACTIONS, GUID, BLACJAC.toString());
+    ((ObjectNode) blacJacRow.get("factionType")).put(ENCRYPTED_MARKER, true);
+    ((ObjectNode) blacJacRow.get("enemyFactions")).put(ENCRYPTED_MARKER, true);
+
+    runs.previewWithReport(P4kTestCatalogues.bytes(root));
+
+    GameFaction blacJac = stored(factionRepository, BLACJAC);
+    P4kValueOrigins origins = blacJac.getP4kValueOrigins();
+    assertThat(origins.originOf("faction_type", blacJac.getFactionType())).isEqualTo(UNENCRYPTED);
+    assertThat(origins.originOf("enemy_ids", blacJac.getEnemyIds())).isEqualTo(UNENCRYPTED);
   }
 
   @Test
@@ -283,7 +360,7 @@ class P4kGameFactionImportTest {
    */
   private static ObjectNode linkedTree() {
     ObjectNode root = P4kTestCatalogues.tree();
-    ObjectNode helmet = firstPerk(root, WIKELO);
+    ObjectNode helmet = perk(root, WIKELO, 0);
     relink((ObjectNode) helmet.get("scope"), GUILD_SCOPE);
     relink((ObjectNode) helmet.get("standing"), GUILD_STEWARD);
     ObjectNode perk = (ObjectNode) P4kReducedRecords.value(helmet.get("perk"));
@@ -299,16 +376,17 @@ class P4kGameFactionImportTest {
   }
 
   /**
-   * Returns the first entry of a perk list.
+   * Returns an entry of a perk list.
    *
    * @param root the catalogue tree
    * @param list the perk list's GUID
+   * @param index the entry's position in the list
    * @return the entry, naming the scope, the standing and the perk
    */
-  private static ObjectNode firstPerk(ObjectNode root, UUID list) {
+  private static ObjectNode perk(ObjectNode root, UUID list, int index) {
     ObjectNode row = P4kReducedRecords.row(root, PERK_LISTS, GUID, list.toString());
     ArrayNode perks = (ArrayNode) P4kReducedRecords.value(row.get("perks"));
-    return (ObjectNode) P4kReducedRecords.value(perks.get(0));
+    return (ObjectNode) P4kReducedRecords.value(perks.get(index));
   }
 
   /**

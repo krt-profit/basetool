@@ -48,13 +48,32 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankB
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankQueueDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBankRequestPageDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeBlueprintPageDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPoolDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPoolPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogBlueprintPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCommodityDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCommodityPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractScenarioDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogContractScenarioPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogCorrectionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogEntryDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogFactionPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogItemPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogManufacturerPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipLoadoutPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShopDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogStarmapObjectPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChosenDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeInstallationDto;
@@ -86,6 +105,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
+import de.greluc.krt.profit.basetool.testsupport.exchange.PublicCatalogSeam;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -258,6 +278,26 @@ class ExchangeWireContractTest {
           Map.entry("catalog-manufacturers--public", ExchangeCatalogManufacturerPublicDto.class),
           Map.entry("catalog-items--member", ExchangeCatalogItemDto.class),
           Map.entry("catalog-items--public", ExchangeCatalogItemPublicDto.class),
+          Map.entry("catalog-blueprints--member", ExchangeCatalogBlueprintDto.class),
+          Map.entry("catalog-blueprints--public", ExchangeCatalogBlueprintPublicDto.class),
+          Map.entry("catalog-blueprint-pools--member", ExchangeCatalogBlueprintPoolDto.class),
+          Map.entry("catalog-blueprint-pools--public", ExchangeCatalogBlueprintPoolPublicDto.class),
+          Map.entry("catalog-commodities--member", ExchangeCatalogCommodityDto.class),
+          Map.entry("catalog-commodities--public", ExchangeCatalogCommodityPublicDto.class),
+          Map.entry("catalog-contracts--member", ExchangeCatalogContractDto.class),
+          Map.entry("catalog-contracts--public", ExchangeCatalogContractPublicDto.class),
+          Map.entry("catalog-contract-scenarios--member", ExchangeCatalogContractScenarioDto.class),
+          Map.entry(
+              "catalog-contract-scenarios--public", ExchangeCatalogContractScenarioPublicDto.class),
+          Map.entry("catalog-factions--member", ExchangeCatalogFactionDto.class),
+          Map.entry("catalog-factions--public", ExchangeCatalogFactionPublicDto.class),
+          Map.entry("catalog-ships--member", ExchangeCatalogShipDto.class),
+          Map.entry("catalog-ships--public", ExchangeCatalogShipPublicDto.class),
+          Map.entry("catalog-loadouts--member", ExchangeCatalogShipLoadoutDto.class),
+          Map.entry("catalog-loadouts--public", ExchangeCatalogShipLoadoutPublicDto.class),
+          Map.entry("catalog-starmap--member", ExchangeCatalogStarmapObjectDto.class),
+          Map.entry("catalog-starmap--public", ExchangeCatalogStarmapObjectPublicDto.class),
+          Map.entry("catalog-shops--member", ExchangeCatalogShopDto.class),
           Map.entry("catalog-correction--member", ExchangeCatalogCorrectionDto.class),
           Map.entry("catalog-correction--public", ExchangeCatalogCorrectionPublicDto.class));
 
@@ -320,7 +360,11 @@ class ExchangeWireContractTest {
   @AfterEach
   void tearDown() {
     jdbc.update("DELETE FROM exchange_client WHERE client_id = ?", client);
-    jdbc.update("DELETE FROM exchange_catalog_version WHERE domain IN ('MANUFACTURERS', 'ITEMS')");
+    jdbc.update(
+        "DELETE FROM exchange_catalog_version"
+            + " WHERE domain IN ('MANUFACTURERS', 'ITEMS', 'BLUEPRINTS', 'COMMODITIES',"
+            + " 'BLUEPRINT_POOLS', 'CONTRACTS', 'CONTRACT_SCENARIOS', 'FACTIONS', 'SHIPS',"
+            + " 'LOADOUTS', 'STARMAP', 'SHOPS')");
     jdbc.update("DELETE FROM personal_blueprint WHERE owner_user_id = ?", member);
     jdbc.update("DELETE FROM material_exchange_offer WHERE owner_id = ?", member);
     jdbc.update("DELETE FROM inventory_item WHERE user_id = ?", member);
@@ -542,6 +586,9 @@ class ExchangeWireContractTest {
     Map<String, Long> versionBySlug = new TreeMap<>();
     for (ExchangeCatalogRowSource source : catalogSources) {
       catalogBuilder.build(source);
+      if (!source.domain().isPublicVariant()) {
+        continue;
+      }
       versionBySlug.put(
           source.domain().getSlug(),
           catalogVersions
@@ -550,7 +597,7 @@ class ExchangeWireContractTest {
               .orElseThrow()
               .getVersion());
     }
-    for (ExchangeSeam.PublicOperation operation : ExchangeSeam.PUBLIC_OPERATIONS) {
+    for (PublicCatalogSeam.PublicOperation operation : PublicCatalogSeam.PUBLIC_OPERATIONS) {
       long version =
           versionBySlug.entrySet().stream()
               .filter(domain -> operation.path().startsWith("/" + domain.getKey()))
@@ -558,7 +605,7 @@ class ExchangeWireContractTest {
               .findFirst()
               .orElseThrow();
       String path =
-          ExchangeSeam.PUBLIC_RELAY_PREFIX
+          PublicCatalogSeam.PUBLIC_RELAY_PREFIX
               + operation
                   .path()
                   .replace(CATALOG_VERSION, Long.toString(version))

@@ -1,0 +1,27 @@
+=== request
+GET /exchange/v1/catalog/loadouts/v/7/1
+=== relayed
+GET /api/v1/exchange/catalog/domains/loadouts/v/7/1
+accept: application/json, application/problem+json
+accept-encoding: gzip, deflate
+authorization: Bearer gateway-service-token
+x-correlation-id: <correlation-id>
+x-exchange-capabilities: exchange.bank.queue,exchange.bank.read,exchange.bank.request,exchange.blueprints.read,exchange.blueprints.write,exchange.catalog.blueprints.read,exchange.catalog.commodities.read,exchange.catalog.contracts.read,exchange.catalog.factions.read,exchange.catalog.items.read,exchange.catalog.loadouts.read,exchange.catalog.manufacturers.read,exchange.catalog.ships.read,exchange.catalog.shops.read,exchange.catalog.starmap.read,exchange.connect,exchange.demand.details,exchange.demand.read,exchange.drafts.blueprints,exchange.drafts.refinery,exchange.hangar.read,exchange.hangar.write,exchange.joborders.read,exchange.joborders.write,exchange.orgstock.details,exchange.orgstock.read,exchange.orgstock.write,exchange.orgunits.read,exchange.patch.read,exchange.patch.write,exchange.refinery.read,exchange.refinery.store,exchange.refinery.write,exchange.stock.read,exchange.stock.write
+x-exchange-client: versekit
+x-exchange-connected-at: <connected-at>
+x-exchange-installation: <thumbprint>
+x-ingest-on-behalf-of: 6f1c2e7a-3b4d-4c5e-8f60-718293a4b5c6
+=== response
+200
+cache-control: private, max-age=604800, immutable
+content-security-policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'
+content-type: application/json
+dpop-nonce: <dpop-nonce>
+ratelimit: limit=60, remaining=<remaining>, reset=<reset>
+ratelimit-policy: 60;w=60
+vary: Origin, Access-Control-Request-Method, Access-Control-Request-Headers
+x-content-type-options: nosniff
+x-correlation-id: <correlation-id>
+x-frame-options: DENY
+x-xss-protection: 0
+{"domain":"loadouts","variant":"MEMBER","version":7,"page":1,"pageCount":1,"rows":[{"bt":"3a4b5c6d-7e8f-4a9b-8c0d-1e2f3a4b5c6d","guid":"e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b","retired":null,"visibleInBasetool":true,"sources":["P4K","SC_WIKI"],"ports":[{"path":"hardpoint_shield_generator","minSize":1,"maxSize":1,"types":["Shield"],"flags":[],"itemBt":null,"itemGuid":null},{"path":"hardpoint_weapon_left","minSize":1,"maxSize":3,"types":["WeaponGun.Gun"],"flags":[],"itemBt":"7e8f9a0b-1c2d-4e3f-8a4b-5c6d7e8f9a0b","itemGuid":"b4c5d6e7-f8a9-4b0c-9d1e-2f3a4b5c6d7e"},{"path":"hardpoint_weapon_left/magazine","minSize":1,"maxSize":1,"types":["WeaponAttachment.Magazine"],"flags":["uneditable"],"itemBt":null,"itemGuid":"c5d6e7f8-a9b0-4c1d-8e2f-3a4b5c6d7e8f"}],"corrections":[]}]}

@@ -112,6 +112,20 @@ class CatalogueCorrectionReaderService implements CatalogueCorrectionReader {
     return switch (kind) {
       case MANUFACTURER -> P4kKind.MANUFACTURER;
       case ITEM -> P4kKind.ITEM;
+      case BLUEPRINT -> P4kKind.BLUEPRINT;
+      case BLUEPRINT_POOL -> P4kKind.BLUEPRINT_POOL;
+      case COMMODITY -> P4kKind.COMMODITY;
+      case RESOURCE_GROUP -> P4kKind.RESOURCE_GROUP;
+      case RESOURCE_TYPE -> P4kKind.RESOURCE_TYPE;
+      case CONTRACT -> P4kKind.CONTRACT;
+      case CONTRACT_SCENARIO -> P4kKind.CONTRACT_SCENARIO;
+      case FACTION_REPUTATION -> P4kKind.FACTION_REPUTATION;
+      case REPUTATION_SCOPE -> P4kKind.REPUTATION_SCOPE;
+      case REPUTATION_STANDING -> P4kKind.REPUTATION_STANDING;
+      case GAME_FACTION -> P4kKind.GAME_FACTION;
+      case SHIP -> P4kKind.SHIP;
+      case STARMAP_OBJECT -> P4kKind.STARMAP_OBJECT;
+      case SHOP -> P4kKind.SHOP;
     };
   }
 

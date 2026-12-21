@@ -126,7 +126,10 @@ enum P4kSweepTarget {
 
   /** {@code game_contract_scenario}: no other source lists a contract scenario. */
   CONTRACT_SCENARIO(
-      P4kKind.CONTRACT_SCENARIO, "GameContractScenario", "e.className", "e.className", "1 = 0");
+      P4kKind.CONTRACT_SCENARIO, "GameContractScenario", "e.className", "e.className", "1 = 0"),
+
+  /** {@code resource_type}: no other source lists a resource type. */
+  RESOURCE_TYPE(P4kKind.RESOURCE_TYPE, "ResourceType", "e.className", "e.className", "1 = 0");
 
   /** The kind. */
   @NotNull private final P4kKind kind;
@@ -170,6 +173,7 @@ enum P4kSweepTarget {
       case BLUEPRINT_POOL -> BLUEPRINT_POOL;
       case CONTRACT -> CONTRACT;
       case CONTRACT_SCENARIO -> CONTRACT_SCENARIO;
+      case RESOURCE_TYPE -> RESOURCE_TYPE;
     };
   }
 

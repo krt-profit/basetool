@@ -35,7 +35,49 @@ public interface CatalogueCorrectionReader {
     MANUFACTURER,
 
     /** The P4K item records. */
-    ITEM
+    ITEM,
+
+    /** The P4K blueprint records. */
+    BLUEPRINT,
+
+    /** The P4K blueprint pool records. */
+    BLUEPRINT_POOL,
+
+    /** The P4K commodity records. */
+    COMMODITY,
+
+    /** The P4K resource group records. */
+    RESOURCE_GROUP,
+
+    /** The P4K resource type records. */
+    RESOURCE_TYPE,
+
+    /** The P4K contract and sub-contract records. */
+    CONTRACT,
+
+    /** The P4K contract scenario records. */
+    CONTRACT_SCENARIO,
+
+    /** The P4K faction reputation records. */
+    FACTION_REPUTATION,
+
+    /** The P4K reputation scope records. */
+    REPUTATION_SCOPE,
+
+    /** The P4K reputation standing records. */
+    REPUTATION_STANDING,
+
+    /** The P4K game faction records. */
+    GAME_FACTION,
+
+    /** The P4K ship and vehicle records. */
+    SHIP,
+
+    /** The P4K starmap object records. */
+    STARMAP_OBJECT,
+
+    /** The P4K shop records, keyed by the GUID derived from the shop's key. */
+    SHOP
   }
 
   /**

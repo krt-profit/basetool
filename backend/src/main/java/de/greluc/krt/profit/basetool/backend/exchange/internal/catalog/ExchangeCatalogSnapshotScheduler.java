@@ -135,7 +135,7 @@ public class ExchangeCatalogSnapshotScheduler {
    */
   private void publishCurrent(@NotNull ExchangeCatalogDomain domain) {
     long maxBytes = 0;
-    for (ExchangeCatalogVariant variant : ExchangeCatalogVariant.values()) {
+    for (ExchangeCatalogVariant variant : domain.variants()) {
       ExchangeCatalogVersion current =
           versions.findByDomainAndVariantAndSupersededAtIsNull(domain, variant).orElse(null);
       if (current != null) {

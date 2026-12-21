@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.ingest.web;
 
 import de.greluc.krt.profit.basetool.ingest.config.LoggingProperties;
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeSchemas;
+import de.greluc.krt.profit.basetool.ingest.gate.ExchangeGateFilter;
 import de.greluc.krt.profit.basetool.ingest.gate.ExchangeRequestContext;
 import de.greluc.krt.profit.basetool.ingest.idempotency.ExchangeIdempotencyFilter;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
@@ -557,6 +558,25 @@ class ExchangeRelayResponses {
             detail);
     return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
         .header(HttpHeaders.RETRY_AFTER, String.valueOf(quotas.secondsUntilTomorrow()))
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
+  }
+
+  /**
+   * Answers that the request lacks the capability its route needs, as the registry gate does.
+   *
+   * @return {@code 403 SCOPE_MISSING}
+   */
+  @NotNull
+  ResponseEntity<?> scopeMissing() {
+    ProblemDetail problem =
+        Problems.of(
+            loggingProperties,
+            HttpStatus.FORBIDDEN,
+            "Refused",
+            ExchangeRefusals.SCOPE_MISSING,
+            ExchangeGateFilter.SCOPE_MISSING_DETAIL);
+    return ResponseEntity.status(HttpStatus.FORBIDDEN)
         .contentType(MediaType.APPLICATION_PROBLEM_JSON)
         .body(problem);
   }

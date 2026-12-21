@@ -1,0 +1,22 @@
+{
+  "bt": "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d",
+  "guid": "b1c2d3e4-f5a6-4b7c-8d9e-0f1a2b3c4d5e",
+  "retired": null,
+  "visibleInBasetool": true,
+  "sources": [
+    "SC_WIKI"
+  ],
+  "key": "BP_CRAFT_Cooler_Bracer_S1",
+  "name": "Bracer",
+  "itemBt": "6a7b8c9d-0e1f-4a2b-8c3d-4e5f6a7b8c9d",
+  "itemGuid": "d4c3b2a1-f6e5-4d7c-9b8a-1f0e2d3c4b5a",
+  "categoryBt": "7e8f9a0b-1c2d-4e3f-9a4b-5c6d7e8f9a0b",
+  "categoryGuid": "e5f6a7b8-c9d0-4e1f-8a2b-3c4d5e6f7a8b",
+  "craftTimeSeconds": 180,
+  "availableByDefault": false,
+  "dismantleTimeSeconds": 45,
+  "dismantleEfficiency": 0.5,
+  "recipe": null,
+  "dismantleReturns": [],
+  "corrections": []
+}

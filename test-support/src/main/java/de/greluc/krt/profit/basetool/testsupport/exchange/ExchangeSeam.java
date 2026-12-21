@@ -59,14 +59,35 @@ public final class ExchangeSeam {
    */
   public static final int AREA_SWITCH_RETRY_AFTER_SECONDS = 300;
 
-  /** Stands for a route any granted exchange capability admits. */
-  public static final String ANY_CAPABILITY = "*";
+  /**
+   * Stands for the capability of a route that needs the read scope of the catalogue domain its
+   * request's {@code kind} resolves, as {@link #RESOLVE_KIND_SCOPES} lists it (REQ-CATX-028).
+   */
+  public static final String PER_KIND_CAPABILITY = "kind";
+
+  /** The read scope each {@code catalog/resolve} kind needs on both sides (REQ-CATX-028). */
+  public static final @Unmodifiable Map<String, String> RESOLVE_KIND_SCOPES =
+      Map.of(
+          "BLUEPRINT", "exchange.catalog.blueprints.read",
+          "ITEM", "exchange.catalog.items.read",
+          "MATERIAL", "exchange.catalog.commodities.read",
+          "SHIP_TYPE", "exchange.catalog.ships.read");
+
+  /**
+   * The gateway routes below {@link #GATEWAY_PREFIX} that, until the end of the catalogue scope
+   * transition, also admit a client holding any other usable capability (REQ-CATX-028).
+   */
+  public static final @Unmodifiable Set<String> SCOPE_TRANSITION_PATHS =
+      Set.of("/catalog/resolve", "/catalog/locations");
+
+  /** The property both sides read the end of the catalogue scope transition from. */
+  public static final String SCOPE_TRANSITION_END_PROPERTY = "app.exchange.scope-transition.end";
 
   /** The base capability every client holds. */
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 46 relay operations on 43 backend paths, each with the gateway route that relays it, the
+   * The 66 relay operations on 63 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
@@ -100,7 +121,7 @@ public final class ExchangeSeam {
               "POST",
               "/catalog/resolve",
               "/catalog/resolve",
-              ANY_CAPABILITY,
+              PER_KIND_CAPABILITY,
               false,
               "resolve-request.schema.json",
               "resolve-response.schema.json"),
@@ -108,7 +129,7 @@ public final class ExchangeSeam {
               "GET",
               "/catalog/locations",
               "/catalog/locations",
-              ANY_CAPABILITY,
+              "exchange.catalog.starmap.read",
               false,
               null,
               "location-list.schema.json"),
@@ -144,6 +165,166 @@ public final class ExchangeSeam {
               false,
               null,
               "catalog-page.schema.json#/$defs/itemsPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/blueprints",
+              "/catalog/domains/blueprints",
+              "exchange.catalog.blueprints.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/blueprints/v/{version}/{page}",
+              "/catalog/domains/blueprints/v/{version}/{page}",
+              "exchange.catalog.blueprints.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/blueprintsPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/commodities",
+              "/catalog/domains/commodities",
+              "exchange.catalog.commodities.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/commodities/v/{version}/{page}",
+              "/catalog/domains/commodities/v/{version}/{page}",
+              "exchange.catalog.commodities.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/commoditiesPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/blueprint-pools",
+              "/catalog/domains/blueprint-pools",
+              "exchange.catalog.blueprints.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/blueprint-pools/v/{version}/{page}",
+              "/catalog/domains/blueprint-pools/v/{version}/{page}",
+              "exchange.catalog.blueprints.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/blueprintPoolsPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/contracts",
+              "/catalog/domains/contracts",
+              "exchange.catalog.contracts.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/contracts/v/{version}/{page}",
+              "/catalog/domains/contracts/v/{version}/{page}",
+              "exchange.catalog.contracts.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/contractsPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/contract-scenarios",
+              "/catalog/domains/contract-scenarios",
+              "exchange.catalog.contracts.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/contract-scenarios/v/{version}/{page}",
+              "/catalog/domains/contract-scenarios/v/{version}/{page}",
+              "exchange.catalog.contracts.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/contractScenariosPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/factions",
+              "/catalog/domains/factions",
+              "exchange.catalog.factions.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/factions/v/{version}/{page}",
+              "/catalog/domains/factions/v/{version}/{page}",
+              "exchange.catalog.factions.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/factionsPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/ships",
+              "/catalog/domains/ships",
+              "exchange.catalog.ships.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/ships/v/{version}/{page}",
+              "/catalog/domains/ships/v/{version}/{page}",
+              "exchange.catalog.ships.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/shipsPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/loadouts",
+              "/catalog/domains/loadouts",
+              "exchange.catalog.loadouts.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/loadouts/v/{version}/{page}",
+              "/catalog/domains/loadouts/v/{version}/{page}",
+              "exchange.catalog.loadouts.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/loadoutsPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/starmap",
+              "/catalog/domains/starmap",
+              "exchange.catalog.starmap.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/starmap/v/{version}/{page}",
+              "/catalog/domains/starmap/v/{version}/{page}",
+              "exchange.catalog.starmap.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/starmapPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/shops",
+              "/catalog/domains/shops",
+              "exchange.catalog.shops.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/shops/v/{version}/{page}",
+              "/catalog/domains/shops/v/{version}/{page}",
+              "exchange.catalog.shops.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/shopsPage"),
           new RelayOperation(
               "GET",
               "/loaner-matrix",
@@ -444,27 +625,6 @@ public final class ExchangeSeam {
   /** The query parameters a paged relay operation passes on. */
   public static final @Unmodifiable List<String> PAGE_PARAMETERS = List.of("cursor", "limit");
 
-  /** The path prefix of the anonymous public catalogue route on the ingest gateway. */
-  public static final String PUBLIC_GATEWAY_PREFIX = "/catalog/v1/public";
-
-  /** The path prefix of the backend surface the gateway relays the public catalogue to. */
-  public static final String PUBLIC_RELAY_PREFIX = RELAY_PREFIX + "/public/catalog/domains";
-
-  /**
-   * The four operations of the public catalogue route (REQ-CATX-016): the gateway relays each in
-   * its own name, with no member, client or capability, and checks the answer against its public
-   * schema.
-   */
-  public static final @Unmodifiable List<PublicOperation> PUBLIC_OPERATIONS =
-      List.of(
-          new PublicOperation("/manufacturers", "catalog-entry.schema.json#/$defs/public"),
-          new PublicOperation(
-              "/manufacturers/v/{version}/{page}",
-              "catalog-page.schema.json#/$defs/manufacturersPublicPage"),
-          new PublicOperation("/items", "catalog-entry.schema.json#/$defs/public"),
-          new PublicOperation(
-              "/items/v/{version}/{page}", "catalog-page.schema.json#/$defs/itemsPublicPage"));
-
   /** The relay header naming the member the gateway acts for. */
   public static final String ON_BEHALF_OF_HEADER = "X-Ingest-On-Behalf-Of";
 
@@ -495,7 +655,7 @@ public final class ExchangeSeam {
           INSTALLATION_HEADER,
           CONNECTED_AT_HEADER);
 
-  /** The twenty-seven capability scopes. */
+  /** The thirty-five capability scopes. */
   public static final @Unmodifiable Set<String> CAPABILITY_SCOPES =
       Set.of(
           CONNECT,
@@ -524,7 +684,15 @@ public final class ExchangeSeam {
           "exchange.joborders.read",
           "exchange.joborders.write",
           "exchange.catalog.manufacturers.read",
-          "exchange.catalog.items.read");
+          "exchange.catalog.items.read",
+          "exchange.catalog.blueprints.read",
+          "exchange.catalog.commodities.read",
+          "exchange.catalog.contracts.read",
+          "exchange.catalog.factions.read",
+          "exchange.catalog.ships.read",
+          "exchange.catalog.loadouts.read",
+          "exchange.catalog.starmap.read",
+          "exchange.catalog.shops.read");
 
   /**
    * The capability scopes that gate no route of their own and add to the answer of another route's
@@ -738,7 +906,7 @@ public final class ExchangeSeam {
    * @param gatewayPath the gateway route below {@link #GATEWAY_PREFIX} that relays it, empty for
    *     the service document
    * @param relayPath the backend path below {@link #RELAY_PREFIX}
-   * @param capability the capability both sides demand, or {@link #ANY_CAPABILITY}
+   * @param capability the capability both sides demand, or {@link #PER_KIND_CAPABILITY}
    * @param paged whether the relay passes {@link #PAGE_PARAMETERS} on
    * @param requestSchema the published schema of the body, or {@code null} for none
    * @param responseSchema the published schema of the backend's answer, or of its {@code
@@ -762,7 +930,7 @@ public final class ExchangeSeam {
      * @param method the HTTP method on both sides
      * @param gatewayPath the gateway route below {@link #GATEWAY_PREFIX}
      * @param relayPath the backend path below {@link #RELAY_PREFIX}
-     * @param capability the capability both sides demand, or {@link #ANY_CAPABILITY}
+     * @param capability the capability both sides demand, or {@link #PER_KIND_CAPABILITY}
      * @param paged whether the relay passes {@link #PAGE_PARAMETERS} on
      * @param requestSchema the published schema of the body, or {@code null} for none
      * @param responseSchema the published schema of the answer, or {@code null} when it is staged
@@ -795,32 +963,15 @@ public final class ExchangeSeam {
     public @NotNull String gateway() {
       return method + " " + GATEWAY_PREFIX + gatewayPath;
     }
-  }
-
-  /**
-   * One {@code GET} operation of the public catalogue route, the same path below either prefix.
-   *
-   * @param path the path below {@link #PUBLIC_GATEWAY_PREFIX} and {@link #PUBLIC_RELAY_PREFIX}
-   * @param responseSchema the public schema the gateway checks the backend's answer against
-   */
-  public record PublicOperation(@NotNull String path, @NotNull String responseSchema) {
 
     /**
-     * Renders the backend side as {@code GET /api/v1/exchange/public/catalog/domains/items}.
+     * Tells whether the operation admits any other usable capability until the end of the catalogue
+     * scope transition.
      *
-     * @return the method and the full backend path
+     * @return {@code true} when {@link #SCOPE_TRANSITION_PATHS} lists the gateway route
      */
-    public @NotNull String relayed() {
-      return "GET " + PUBLIC_RELAY_PREFIX + path;
-    }
-
-    /**
-     * Renders the gateway side as {@code GET /catalog/v1/public/items}.
-     *
-     * @return the method and the full gateway path
-     */
-    public @NotNull String gateway() {
-      return "GET " + PUBLIC_GATEWAY_PREFIX + path;
+    public boolean scopeTransition() {
+      return SCOPE_TRANSITION_PATHS.contains(gatewayPath);
     }
   }
 }
