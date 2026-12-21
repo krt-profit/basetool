@@ -37,8 +37,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 /**
  * Pins the gateway's security filter chains through {@link FilterChainProxy} in the shape
  * production runs them (REQ-XCH-036): the basic-auth management-port chain first, the basic-auth
- * scrape chain second, the main chain with the exchange gates last. Also pins the one forwarded
- * header family the running connector trusts for the client address (REQ-INGEST-005).
+ * scrape chain second, the public catalogue's chain third, the main chain with the exchange gates
+ * last. Also pins the one forwarded header family the running connector trusts for the client
+ * address (REQ-INGEST-005).
  */
 @SpringBootTest(
     webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -62,6 +63,7 @@ class SecurityFilterChainProductionShapeTest {
               + " HeaderWriterFilter, CsrfFilter, LogoutFilter, BasicAuthenticationFilter,"
               + " SecurityContextHolderAwareRequestFilter, AnonymousAuthenticationFilter,"
               + " SessionManagementFilter, ExceptionTranslationFilter, AuthorizationFilter",
+          SecurityFilterChainOrderTest.PUBLIC_CATALOG_CHAIN,
           "any request -> " + String.join(", ", SecurityFilterChainOrderTest.MAIN_CHAIN));
 
   @Autowired private FilterChainProxy filterChainProxy;

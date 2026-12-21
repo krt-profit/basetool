@@ -103,6 +103,7 @@ import de.greluc.krt.profit.basetool.backend.identity.api.UserRepository;
 import de.greluc.krt.profit.basetool.backend.kernel.Roles;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
+import de.greluc.krt.profit.basetool.backend.scope.api.CustomJwtGrantedAuthoritiesConverter;
 import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -131,6 +132,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -269,7 +271,8 @@ class ExchangeWireContractTest {
           Map.entry("patch-change--homeLocationChosen", ExchangeHomeLocationChosenDto.class),
           Map.entry("store-choice-receivers", ExchangeStoreChoiceReceiversDto.class),
           Map.entry("store-choice-job-orders", ExchangeStoreChoiceJobOrdersDto.class),
-          Map.entry("catalog-entry", ExchangeCatalogEntryDto.class),
+          Map.entry("catalog-entry--member", ExchangeCatalogEntryDto.class),
+          Map.entry("catalog-entry--public", ExchangeCatalogEntryDto.class),
           Map.entry("catalog-manufacturers--member", ExchangeCatalogManufacturerDto.class),
           Map.entry("catalog-manufacturers--public", ExchangeCatalogManufacturerPublicDto.class),
           Map.entry("catalog-items--member", ExchangeCatalogItemDto.class),
@@ -573,6 +576,58 @@ class ExchangeWireContractTest {
                     + "\"insurance\":{\"kind\":\"LTI\"},\"origin\":\"UNKNOWN\",\"fitted\":false}],"
                     + "\"removed\":[],\"hasMore\":false}",
                 "a ship without its version"))
+        .isInstanceOf(AssertionError.class);
+  }
+
+  @Test
+  void everyPublicCatalogueAnswerMatchesItsPublicSchemaAndTheMemberEntryDoesNot() throws Exception {
+    seed();
+    Map<String, Long> versionBySlug = new TreeMap<>();
+    for (ExchangeCatalogRowSource source : catalogSources) {
+      catalogBuilder.build(source);
+      versionBySlug.put(
+          source.domain().getSlug(),
+          catalogVersions
+              .findByDomainAndVariantAndSupersededAtIsNull(
+                  source.domain(), ExchangeCatalogVariant.PUBLIC)
+              .orElseThrow()
+              .getVersion());
+    }
+    for (ExchangeSeam.PublicOperation operation : ExchangeSeam.PUBLIC_OPERATIONS) {
+      long version =
+          versionBySlug.entrySet().stream()
+              .filter(domain -> operation.path().startsWith("/" + domain.getKey()))
+              .mapToLong(Map.Entry::getValue)
+              .findFirst()
+              .orElseThrow();
+      String path =
+          ExchangeSeam.PUBLIC_RELAY_PREFIX
+              + operation
+                  .path()
+                  .replace(CATALOG_VERSION, Long.toString(version))
+                  .replace(CATALOG_PAGE, "1");
+      MockHttpServletResponse answer =
+          mockMvc
+              .perform(
+                  get(path)
+                      .accept(MediaType.APPLICATION_JSON, MediaType.APPLICATION_PROBLEM_JSON)
+                      .with(
+                          jwt()
+                              .jwt(t -> t.subject(GATEWAY).claim("azp", "test-ingest-gateway"))
+                              .authorities(
+                                  new SimpleGrantedAuthority(
+                                      CustomJwtGrantedAuthoritiesConverter.GATEWAY_AUTHORITY))))
+              .andReturn()
+              .getResponse();
+      assertThat(answer.getStatus())
+          .as("%s answered %s", path, answer.getContentAsString())
+          .isEqualTo(200);
+      assertMatches(operation.responseSchema(), answer.getContentAsString(), operation.relayed());
+    }
+    String memberEntry = read(ExchangeSeam.RELAY_PREFIX + "/catalog/domains/manufacturers");
+    assertThatThrownBy(() ->
+            assertMatches(
+                "catalog-entry.schema.json#/$defs/public", memberEntry, "the member entry point"))
         .isInstanceOf(AssertionError.class);
   }
 

@@ -42,7 +42,7 @@
       "items": {
         "type": "string",
         "maxLength": 200,
-        "pattern": "^/exchange/v1/catalog/[a-z]+(-[a-z]+)*/v/[1-9][0-9]{0,17}/[1-9][0-9]{0,5}$"
+        "pattern": "^(/exchange/v1/catalog|/catalog/v1/public)/[a-z]{1,32}(-[a-z]{1,32})*/v/[1-9][0-9]{0,17}/[1-9][0-9]{0,5}$"
       }
     },
     "build": {
@@ -200,5 +200,59 @@
     "lastCorrectionChangeAt",
     "attribution",
     "redirects"
-  ]
+  ],
+  "$defs": {
+    "member": {
+      "description": "The member variant's entry point: its pages lie below the member route.",
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
+            "pages": {
+              "items": {
+                "pattern": "^/exchange/v1/catalog/[a-z]{1,32}(-[a-z]{1,32})*/v/[1-9][0-9]{0,17}/[1-9][0-9]{0,5}$"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "public": {
+      "description": "The public variant's entry point: its pages lie below the public route and it credits the game archive alone.",
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
+            "pages": {
+              "items": {
+                "pattern": "^/catalog/v1/public/[a-z]{1,32}(-[a-z]{1,32})*/v/[1-9][0-9]{0,17}/[1-9][0-9]{0,5}$"
+              }
+            },
+            "attribution": {
+              "maxItems": 1,
+              "items": {
+                "properties": {
+                  "source": {
+                    "const": "P4K"
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
 }

@@ -47,7 +47,8 @@ class ExchangeRoutesContractTest {
   void theTableMatchesTheDocumentRouteForRouteAndScopeForScope() throws IOException {
     Set<String> documented = new TreeSet<>();
     for (Map.Entry<String, JsonNode> path : openApi().get("paths").properties()) {
-      if (ANONYMOUS.contains(path.getKey())) {
+      if (ANONYMOUS.contains(path.getKey())
+          || path.getKey().startsWith(PublicCatalogRoutes.GATEWAY + "/")) {
         continue;
       }
       for (Map.Entry<String, JsonNode> operation : path.getValue().properties()) {
@@ -77,6 +78,40 @@ class ExchangeRoutesContractTest {
       table.add(route.method().name() + " " + route.pattern().getPatternString());
     }
     assertThat(table).isEqualTo(documented);
+  }
+
+  @Test
+  void thePublicTableMatchesTheDocumentAndEveryPublicRouteIsAnonymous() throws IOException {
+    Set<String> documented = new TreeSet<>();
+    for (Map.Entry<String, JsonNode> path : openApi().get("paths").properties()) {
+      if (!path.getKey().startsWith(PublicCatalogRoutes.GATEWAY + "/")) {
+        continue;
+      }
+      documented.add(path.getKey());
+      assertThat(path.getValue().propertyNames()).as(path.getKey()).containsExactly("get");
+      JsonNode operation = path.getValue().get("get");
+      assertThat(operation.get("security").isArray() && operation.get("security").isEmpty())
+          .as(path.getKey() + " declares security: []")
+          .isTrue();
+      assertThat(operation.toString()).as(path.getKey()).doesNotContain("DPoP");
+    }
+    assertThat(documented).isEqualTo(new TreeSet<>(PublicCatalogRoutes.ROUTES));
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/items/v/7/1")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("HEAD", "/catalog/v1/public/manufacturers")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/blueprints")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/commodities/v/7/1")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("HEAD", "/catalog/v1/public/blueprint-pools")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/contracts")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/contract-scenarios/v/7/1"))
+        .isTrue();
+    assertThat(PublicCatalogRoutes.serves("HEAD", "/catalog/v1/public/factions")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/ships")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/loadouts/v/7/1")).isTrue();
+    assertThat(PublicCatalogRoutes.serves("POST", "/catalog/v1/public/items")).isFalse();
+    assertThat(PublicCatalogRoutes.serves("OPTIONS", "/catalog/v1/public/items")).isFalse();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/hangars")).isFalse();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/items/")).isFalse();
+    assertThat(PublicCatalogRoutes.serves("GET", "/catalog/v1/public/items/v/7")).isFalse();
   }
 
   @Test

@@ -717,7 +717,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -987,7 +987,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -1257,7 +1257,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -1527,7 +1527,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -1665,7 +1665,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -2067,7 +2067,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -2337,7 +2337,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -2607,7 +2607,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -2877,7 +2877,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -3147,7 +3147,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -3417,7 +3417,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -3687,7 +3687,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json"
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/member"
                 }
               }
             }
@@ -6119,6 +6119,3096 @@
             }
           }
         }
+      }
+    },
+    "/catalog/v1/public/manufacturers": {
+      "get": {
+        "operationId": "public_catalog_manufacturers_entry",
+        "summary": "The current public snapshot version of the manufacturers catalogue.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/public"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The caller holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, or no public route has this path or method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the manufacturers domain in its public variant, for anyone and without a token: the current version with the relative URLs of its pages below `/catalog/v1/public/`, the freshness of the catalogue and the attribution of the game archive, the only source the public variant carries. The version is the strong `ETag`; `If-None-Match` with it gets `304`. A credential sent along is ignored. The route answers only while the operator has switched it on.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the caller holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/manufacturers/v/{version}/{page}": {
+      "get": {
+        "operationId": "public_catalog_manufacturers_page",
+        "summary": "One immutable page of a public manufacturers snapshot version.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=604800, immutable`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/manufacturersPublicPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=3600`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=3600"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a public snapshot version, rows ordered by `bt`, for anyone and without a token. A version stays readable until seven days after a newer one replaced it.",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/items": {
+      "get": {
+        "operationId": "public_catalog_items_entry",
+        "summary": "The current public snapshot version of the items catalogue.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/public"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The caller holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, or no public route has this path or method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the items domain in its public variant, for anyone and without a token: the current version with the relative URLs of its pages below `/catalog/v1/public/`, the freshness of the catalogue and the attribution of the game archive, the only source the public variant carries. The version is the strong `ETag`; `If-None-Match` with it gets `304`. A credential sent along is ignored. The route answers only while the operator has switched it on.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the caller holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/items/v/{version}/{page}": {
+      "get": {
+        "operationId": "public_catalog_items_page",
+        "summary": "One immutable page of a public items snapshot version.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=604800, immutable`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/itemsPublicPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=3600`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=3600"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a public snapshot version, rows ordered by `bt`, for anyone and without a token. A version stays readable until seven days after a newer one replaced it.",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/blueprints": {
+      "get": {
+        "operationId": "public_catalog_blueprints_entry",
+        "summary": "The current public snapshot version of the blueprints catalogue.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/public"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The caller holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, or no public route has this path or method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the blueprints domain in its public variant, for anyone and without a token: the current version with the relative URLs of its pages below `/catalog/v1/public/`, the freshness of the catalogue and the attribution of the game archive, the only source the public variant carries. The version is the strong `ETag`; `If-None-Match` with it gets `304`. A credential sent along is ignored. The route answers only while the operator has switched it on.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the caller holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/blueprints/v/{version}/{page}": {
+      "get": {
+        "operationId": "public_catalog_blueprints_page",
+        "summary": "One immutable page of a public blueprints snapshot version.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=604800, immutable`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/blueprintsPublicPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=3600`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=3600"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a public snapshot version, rows ordered by `bt`, for anyone and without a token. A version stays readable until seven days after a newer one replaced it.",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/commodities": {
+      "get": {
+        "operationId": "public_catalog_commodities_entry",
+        "summary": "The current public snapshot version of the commodities catalogue.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/public"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The caller holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, or no public route has this path or method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the commodities domain in its public variant, for anyone and without a token: the current version with the relative URLs of its pages below `/catalog/v1/public/`, the freshness of the catalogue and the attribution of the game archive, the only source the public variant carries. The version is the strong `ETag`; `If-None-Match` with it gets `304`. A credential sent along is ignored. The route answers only while the operator has switched it on.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the caller holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/commodities/v/{version}/{page}": {
+      "get": {
+        "operationId": "public_catalog_commodities_page",
+        "summary": "One immutable page of a public commodities snapshot version.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=604800, immutable`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/commoditiesPublicPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=3600`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=3600"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a public snapshot version, rows ordered by `bt`, for anyone and without a token. A version stays readable until seven days after a newer one replaced it.",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/blueprint-pools": {
+      "get": {
+        "operationId": "public_catalog_blueprint_pools_entry",
+        "summary": "The current public snapshot version of the blueprint pools catalogue.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/public"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The caller holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, or no public route has this path or method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the blueprint pools domain in its public variant, for anyone and without a token: the current version with the relative URLs of its pages below `/catalog/v1/public/`, the freshness of the catalogue and the attribution of the game archive, the only source the public variant carries. The version is the strong `ETag`; `If-None-Match` with it gets `304`. A credential sent along is ignored. The route answers only while the operator has switched it on.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the caller holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/blueprint-pools/v/{version}/{page}": {
+      "get": {
+        "operationId": "public_catalog_blueprint_pools_page",
+        "summary": "One immutable page of a public blueprint pools snapshot version.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=604800, immutable`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/blueprintPoolsPublicPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=3600`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=3600"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a public snapshot version, rows ordered by `bt`, for anyone and without a token. A version stays readable until seven days after a newer one replaced it.",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/contracts": {
+      "get": {
+        "operationId": "public_catalog_contracts_entry",
+        "summary": "The current public snapshot version of the contracts catalogue.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/public"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The caller holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, or no public route has this path or method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the contracts domain in its public variant, for anyone and without a token: the current version with the relative URLs of its pages below `/catalog/v1/public/`, the freshness of the catalogue and the attribution of the game archive, the only source the public variant carries. The version is the strong `ETag`; `If-None-Match` with it gets `304`. A credential sent along is ignored. The route answers only while the operator has switched it on.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the caller holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/contracts/v/{version}/{page}": {
+      "get": {
+        "operationId": "public_catalog_contracts_page",
+        "summary": "One immutable page of a public contracts snapshot version.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=604800, immutable`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/contractsPublicPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=3600`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=3600"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a public snapshot version, rows ordered by `bt`, for anyone and without a token. A version stays readable until seven days after a newer one replaced it.",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/contract-scenarios": {
+      "get": {
+        "operationId": "public_catalog_contract_scenarios_entry",
+        "summary": "The current public snapshot version of the contract scenarios catalogue.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/public"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The caller holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, or no public route has this path or method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the contract scenarios domain in its public variant, for anyone and without a token: the current version with the relative URLs of its pages below `/catalog/v1/public/`, the freshness of the catalogue and the attribution of the game archive, the only source the public variant carries. The version is the strong `ETag`; `If-None-Match` with it gets `304`. A credential sent along is ignored. The route answers only while the operator has switched it on.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the caller holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/contract-scenarios/v/{version}/{page}": {
+      "get": {
+        "operationId": "public_catalog_contract_scenarios_page",
+        "summary": "One immutable page of a public contract scenarios snapshot version.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=604800, immutable`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/contractScenariosPublicPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=3600`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=3600"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a public snapshot version, rows ordered by `bt`, for anyone and without a token. A version stays readable until seven days after a newer one replaced it.",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/factions": {
+      "get": {
+        "operationId": "public_catalog_factions_entry",
+        "summary": "The current public snapshot version of the factions catalogue.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/public"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The caller holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, or no public route has this path or method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the factions domain in its public variant, for anyone and without a token: the current version with the relative URLs of its pages below `/catalog/v1/public/`, the freshness of the catalogue and the attribution of the game archive, the only source the public variant carries. The version is the strong `ETag`; `If-None-Match` with it gets `304`. A credential sent along is ignored. The route answers only while the operator has switched it on.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the caller holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/factions/v/{version}/{page}": {
+      "get": {
+        "operationId": "public_catalog_factions_page",
+        "summary": "One immutable page of a public factions snapshot version.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=604800, immutable`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/factionsPublicPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=3600`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=3600"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a public snapshot version, rows ordered by `bt`, for anyone and without a token. A version stays readable until seven days after a newer one replaced it.",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/ships": {
+      "get": {
+        "operationId": "public_catalog_ships_entry",
+        "summary": "The current public snapshot version of the ships catalogue.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/public"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The caller holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, or no public route has this path or method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the ships domain in its public variant, for anyone and without a token: the current version with the relative URLs of its pages below `/catalog/v1/public/`, the freshness of the catalogue and the attribution of the game archive, the only source the public variant carries. The version is the strong `ETag`; `If-None-Match` with it gets `304`. A credential sent along is ignored. The route answers only while the operator has switched it on.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the caller holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/ships/v/{version}/{page}": {
+      "get": {
+        "operationId": "public_catalog_ships_page",
+        "summary": "One immutable page of a public ships snapshot version.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=604800, immutable`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/shipsPublicPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=3600`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=3600"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a public snapshot version, rows ordered by `bt`, for anyone and without a token. A version stays readable until seven days after a newer one replaced it.",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/loadouts": {
+      "get": {
+        "operationId": "public_catalog_loadouts_entry",
+        "summary": "The current public snapshot version of the loadouts catalogue.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-entry.schema.json#/$defs/public"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The caller holds the current version; no body.",
+            "headers": {
+              "ETag": {
+                "description": "The snapshot version as a strong entity tag, such as `\"7\"`.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^\"[1-9][0-9]{0,17}\"$"
+                }
+              },
+              "Cache-Control": {
+                "description": "`public, max-age=300`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=300"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, or no public route has this path or method.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "The entry point of the loadouts domain in its public variant, for anyone and without a token: the current version with the relative URLs of its pages below `/catalog/v1/public/`, the freshness of the catalogue and the attribution of the game archive, the only source the public variant carries. The version is the strong `ETag`; `If-None-Match` with it gets `304`. A credential sent along is ignored. The route answers only while the operator has switched it on.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "description": "The `ETag` of the version the caller holds, or `*`.",
+            "schema": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          }
+        ]
+      }
+    },
+    "/catalog/v1/public/loadouts/v/{version}/{page}": {
+      "get": {
+        "operationId": "public_catalog_loadouts_page",
+        "summary": "One immutable page of a public loadouts snapshot version.",
+        "tags": [
+          "public-catalog"
+        ],
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=604800, immutable`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=604800, immutable"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-page.schema.json#/$defs/loadoutsPublicPage"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`NOT_FOUND`: the public catalogue is switched off, a malformed version or page, a version above the current one or a page beyond the version's last.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "`CATALOG_VERSION_EXPIRED`: the version expired; read the entry point again.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`public, max-age=3600`.",
+                "schema": {
+                  "type": "string",
+                  "const": "public, max-age=3600"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`BACKEND_RELAY_FAILED`: the Basetool did not answer usably.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`EXCHANGE_DISABLED`: the exchange is switched off; `CATALOG_NOT_READY`: the domain has no snapshot yet; `RELAY_BUSY`: the gateway relays as many public reads as it admits at once.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds until the switch is checked again or the next snapshot build.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "An RFC 9457 problem with a `code` from the error registry.",
+            "headers": {
+              "Cache-Control": {
+                "description": "`no-store`.",
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "https://ingest.profit-base.online/exchange/v1/schemas/problem.schema.json"
+                }
+              }
+            }
+          }
+        },
+        "description": "One page of a public snapshot version, rows ordered by `bt`, for anyone and without a token. A version stays readable until seven days after a newer one replaced it.",
+        "parameters": [
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "description": "The snapshot version the entry point named.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,17}$"
+            }
+          },
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "description": "The page number, from 1 to the version's `pageCount`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{0,5}$"
+            }
+          }
+        ]
       }
     }
   },

@@ -269,15 +269,7 @@ public class SecurityConfig {
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
                 .ignoringRequestMatchers("/exchange/**"))
         .cors(cors -> cors.configurationSource(corsConfigurationSource))
-        .headers(headers -> {
-          headers.contentSecurityPolicy(csp ->
-              csp.policyDirectives(
-                  "default-src 'none'; frame-ancestors 'none'; base-uri 'none';"
-                      + " form-action 'none'"));
-          headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::deny);
-          headers.httpStrictTransportSecurity(
-              hsts -> hsts.includeSubDomains(true).preload(true).maxAgeInSeconds(31_536_000L));
-        })
+        .headers(SecurityConfig::securityHeaders)
         .authorizeHttpRequests(auth ->
             auth.requestMatchers("/actuator/health", "/actuator/health/**")
                 .permitAll()
@@ -355,6 +347,21 @@ public class SecurityConfig {
             ExchangeLimitFilter.class)
         .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
     return http.build();
+  }
+
+  /**
+   * Applies the gateway's security headers to a chain: a {@code default-src 'none'} CSP, {@code
+   * X-Frame-Options: DENY} and a preloadable one-year HSTS.
+   *
+   * @param headers the chain's header configurer
+   */
+  static void securityHeaders(@NotNull HeadersConfigurer<HttpSecurity> headers) {
+    headers.contentSecurityPolicy(csp ->
+        csp.policyDirectives(
+            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"));
+    headers.frameOptions(HeadersConfigurer.FrameOptionsConfig::deny);
+    headers.httpStrictTransportSecurity(
+        hsts -> hsts.includeSubDomains(true).preload(true).maxAgeInSeconds(31_536_000L));
   }
 
   /**
