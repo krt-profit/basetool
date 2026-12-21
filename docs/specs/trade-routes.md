@@ -750,3 +750,582 @@ it. The selection persists per browser with the other filters (REQ-UI-016, REQ-U
 **Acceptance**
 
 - [ ] Choosing a group shows only its commodities and its subgroups' commodities, grouped.
+
+### Editing a route
+
+Every edit runs one of the building blocks of REQ-TRADE-044 as a route job. The flight's storage of
+its edits, its server-held undo and its conflict rule are in the flights section; the stored update
+of a saved, unit or mission route is in the sections of those routes.
+
+#### REQ-TRADE-048 — A route being edited is a working state held in the browser tab
+
+- Every route opens in the planner as a **working state**: a computed result, a built route, or a
+  saved, shared, unit or mission route. The working state holds the working request, the stops,
+  the cargo plan, the marks, the history and its **source**.
+- An edit changes the route of the tab shown ("Beste Route", "Alternative n"); that tab carries the
+  marker "bearbeitet".
+- The working state lives in the browser tab (`sessionStorage`) with the results and their job ids:
+  it survives a reload, not a change of device. The server holds nothing of it until the member
+  saves, shares or starts a flight.
+- A new search, "Route berechnen" or "Neu suchen", discards every edit of every tab after the
+  confirmation "Alle Bearbeitungen verwerfen".
+- A newer edit of a tab cancels an older edit job of that tab still running.
+- While a search or "Rest optimieren" runs, every edit control is disabled; "Suche stoppen" ends it
+  first.
+
+**Acceptance**
+
+- [ ] A reload restores the working state with its history; another browser tab starts without it.
+- [ ] A new search with an edited tab asks first and then discards all edits.
+- [ ] No request reaches the server for a working state before save, share or flight start.
+
+#### REQ-TRADE-049 — Every change is an edit step with undo, redo and restore
+
+- Every change is one **edit step**. Each tab keeps its own history with "Rückgängig",
+  "Wiederholen" and "Berechnete Route wiederherstellen"; restoring is an edit step of its own.
+- Undo brings the earlier result back as it was, without recomputing; newer prices show through the
+  hint of REQ-TRADE-008.
+- A history holds the last 50 steps of its tab (`traderoute.edit.history-steps`); an older step
+  drops out and the status line says so.
+- The status line reads "Bearbeitet · Schritt n von m: <step>" with how the step was computed
+  ("Fracht neu geplant in … s", "Restplan" or "ohne Neuberechnung") and the note that the working
+  state lives in this browser tab until it is saved, shared or flown. A work bar in the route card
+  carries the three actions and the tab's step count.
+
+**Acceptance**
+
+- [ ] Undo and redo restore each earlier result unchanged and start no job.
+- [ ] The 51st step drops the oldest one and the status line names it.
+
+#### REQ-TRADE-050 — An edit step names a readable route job as its base
+
+- An edit call names its **base**, the job id and route index of a still readable route job, and
+  sends only what changes: the whole stop sequence with pins, the complete mark list, a replaced
+  request or the alternative paths taken (REQ-TRADE-044). The web and the exchange share this
+  contract.
+- An edit from a result whose job has expired, an undo to an older result included, re-plans the
+  cargo without a base from the working request and the stops shown, with no diff and no kept plan.
+- Every step's result carries its own last full cargo plan, so the kept plan never depends on an
+  older job.
+- Saving a result whose job has expired first re-plans the cargo on the stops shown and marks the
+  deviations.
+
+**Acceptance**
+
+- [ ] An edit on an expired base re-plans without a base and shows neither a diff nor a kept plan.
+- [ ] A kept plan after several steps is computed from the last step's own full plan.
+
+#### REQ-TRADE-051 — A re-planned step shows its diff to the plan before it
+
+- Above the key figures, three tiles Gewinn, Dauer and Pro Stunde show the new value, "vorher" and
+  the change absolute and in percent, captioned with the step.
+- A grouped change list: "Nicht wie geplant verkaufbar", "Weggefallen", "Geändert" (n → m SCU),
+  "Neu im Plan", each line as commodity · buy place → sell place; the count of unchanged lines as a
+  hint; "Frachtplan unverändert" when nothing changed.
+- In the timeline, cargo lines carry "neu" or "geändert" with "vorher n SCU"; a dropped or no longer
+  sellable line stays struck through at its stops with its reason.
+- In a convoy a line "Pro Schiff" shows each ship's profit before and now.
+
+**Acceptance**
+
+- [ ] Each change kind lands in its group and marks its timeline line; an unchanged plan says so.
+
+#### REQ-TRADE-052 — Removing a stop re-plans the cargo on the remaining stops
+
+- Removing a stop re-plans the cargo on the remaining stops in their order, with the diff. Filling
+  the gap is a step of its own: insert a stop or "Rest optimieren".
+- A route keeps at least two different terminals: A→B→A offers no removal.
+
+**Acceptance**
+
+- [ ] The remove control is absent on a route of two different terminals.
+
+#### REQ-TRADE-053 — Inserting a stop offers ranked candidates and a terminal search in a dialog
+
+- "Stopp einfügen" between two stops and "Stopp anhängen" after the last (never behind a round
+  trip's return, and before a fixed end terminal) open a dialog that names the position ("zwischen
+  A und B", "nach C", "vor dem Ziel C").
+- The dialog lists the 10 best candidates for that position, ranked by the objective of the whole
+  route with its cargo re-planned; each with terminal (kind · body · system), Δ Gewinn, Δ Dauer,
+  aUEC/h, danger and bugs, and "Einfügen". Below it, "Oder ein Terminal nennen": a terminal search.
+- Candidates follow the working request's filters. A named terminal holds even when it fails a
+  filter and is marked "verletzt Filter: <filter>" in the search and on its stop tile.
+- A terminal already on the route is greyed out in both lists ("schon auf der Route").
+- An inserted stop starts pinned and carries "eingefügt"; the cargo is re-planned with the diff.
+
+**Acceptance**
+
+- [ ] A named terminal outside a filter is inserted and marked; a terminal on the route cannot be
+  chosen.
+- [ ] An inserted stop starts pinned.
+
+#### REQ-TRADE-054 — Appending ranks candidates up to here and with the onward flight
+
+- Wherever a stop is appended (a computed or built route, "Route anpassen", a flight) the dialog
+  ranks under two keys, 10 each, and opens on "Mit Weiterflug":
+  - **"Bis hier":** the exact value of the route with the candidate as its last stop;
+  - **"Mit Weiterflug":** that value plus the onward estimate (REQ-TRADE-044); under profit per hour
+    (profit + onward profit) ÷ (duration + onward duration).
+- One key only, with a hint saying why: with a round trip or an end terminal (the next leg is
+  already in the exact value), and when the append fills the route limit ("Bis hier", no onward
+  estimate; in a flight the done stops count). Inserting between two stops keeps the single exact
+  ranking.
+- **Objective:** maximum profit with a time limit ranks a candidate whose route "bis hier" breaks
+  the limit last, marked "über Zeitlimit", and counts the onward hop only when it fits the remaining
+  time; the dialog shows "Zeitlimit … · bisher …". Under fastest, candidates rank by profit per
+  hour; the dialog shows "Mindestgewinn: x von y aUEC", then "Mindestgewinn erreicht", and marks
+  candidates that reach it "erreicht Mindestgewinn".
+- In a convoy a hint says that the onward estimate uses the combined hold and cash while "Bis hier"
+  is exact per ship.
+- A head line shows the route now: Gewinn · Dauer · aUEC/h · n Stopps.
+
+**Acceptance**
+
+- [ ] The two keys return their own top 10; the dialog opens on "Mit Weiterflug".
+- [ ] A round trip, an end terminal and the append that fills the route limit show one key with
+  its hint.
+- [ ] Under a time limit a candidate over it ranks last and is marked.
+
+#### REQ-TRADE-055 — A candidate line shows its figures first and its reasons on expanding
+
+- A line shows rank, terminal with its marks and place line, the rank value ("≈ mit Weiterflug" or
+  "bis hier" with its unit; under "Mit Weiterflug" the line "Weiter ≈ +Gewinn → Ort" or "kein
+  lohnender Weiterflug"), Δ Gewinn, Δ Dauer, aUEC/h (Gewinn where the rank value is already aUEC/h),
+  danger and bugs as means ("?" below the minimum count), "Anhängen" and an expand toggle.
+- Marks: erzwungen, verletzt Filter, über Zeitlimit, erreicht Mindestgewinn, "Preis veraltet · n
+  Tage" or "Preis abgelaufen", "Verfügbarkeit n % · Ware" below 75 %.
+- Expanded:
+  - **"Verkauft hier":** each commodity from the hold the plan sells there, with SCU, price,
+    revenue, "Nachfrage unbekannt" and availability;
+  - **"Kauft hier für weiter ≈ Schätzung"** under "Mit Weiterflug": the onward hop with commodity,
+    SCU, target terminal, profit and duration, and one sentence on what the estimate is; with an end
+    terminal "Kauft hier für <Ziel>" from the exact plan;
+  - **effect on the earlier cargo:** under "halten" the sales that move from the former last stop
+    and the purchases added there; under "neu planen" how many loading jobs at earlier stops change.
+- From about 820 px of list width one row; narrower the figures wrap under the name; on phones the
+  buttons sit under the figures.
+
+**Acceptance**
+
+- [ ] The onward hop is marked as an estimate; the reasons match the cargo plan the choice yields.
+
+#### REQ-TRADE-056 — Appending holds the earlier cargo by default
+
+- The append dialog carries "Bisherige Fracht: Halten | Neu planen", default "Halten", remembered
+  per browser tab. It shows once there is something to hold (from the third stop's append on); its
+  hint names the stops planned.
+  - **Halten:** every loading job up to and including the second-to-last stop stays as it is; the
+    engine takes them as a fixed prefix (REQ-TRADE-044). The former last stop and the new stop are
+    planned: sales at the former last stop may move to the new stop, purchases there for the new
+    leg are added. Before an end terminal every loading job before the former last free stop holds.
+  - **Neu planen:** the whole cargo plan is re-planned.
+- The candidate ranking follows the switch.
+- The work-bar action "Fracht ganz neu planen" re-plans the whole cargo plan of the shown route at
+  any time, on every tab, as an edit step with the diff.
+- In a flight the frozen part holds by itself; the dialog shows a hint instead of the switch.
+
+**Acceptance**
+
+- [ ] Under "Halten" no loading job before the former last stop changes.
+- [ ] The switch keeps its value across appends in the same browser tab.
+
+#### REQ-TRADE-057 — Reordering shows the kept plan before the commodities are recomputed
+
+- ↑ and ↓ on a stop tile reorder in two steps:
+  1. The **kept plan**: the last full cargo plan in the new order, cut to what still works (keep
+     mode of REQ-TRADE-044). A buy-sell path whose sale now lies before its purchase is struck
+     through as "nicht wie geplant verkaufbar"; quantities shrink where hold or cash would overflow
+     on a leg ("gekürzt · vorher n SCU"). The key figures are the kept plan's. A dashed banner reads
+     "Restplan nach dem Umstellen … n nicht wie geplant verkaufbar · m gekürzt" with the action
+     "Waren neu berechnen".
+  2. "Waren neu berechnen" re-plans the cargo on the new order, with the diff.
+- The kept plan always refers to the last full cargo plan, so moving a stop away and back restores
+  it. The kept plan is a valid route: it can be saved, shared or flown.
+
+**Acceptance**
+
+- [ ] Moving a stop and back yields the original plan.
+- [ ] A path whose sale precedes its purchase is struck through, never re-planned silently.
+
+#### REQ-TRADE-058 — Pinned stops hold while "Rest optimieren" searches the others
+
+- Every stop tile carries a toggle "Fest / Frei"; a fixed tile has an orange left edge. Inserted
+  and appended stops start fixed; every other stop starts free.
+- Above the timeline "n von m Stopps fest" and "Rest optimieren", disabled when every stop is fixed.
+- "Rest optimieren" runs optimise with pinned stops (REQ-TRADE-044) under the working request, up
+  to the greater of n and the current stop count ("bis n Stopps", and "lange Suche" above 5). It
+  shows the search's progress, "n s / 60 s" and "Suche stoppen" (a stop keeps the best found). The
+  result is an edit step; when the free stops are already the best, the step says so.
+- Above the search limit it is disabled with the hint that it searches at most the search limit
+  while editing and inserting go on up to the route limit.
+- Opening a saved route offers the same action.
+
+**Acceptance**
+
+- [ ] Fixed stops keep their positions in the result.
+- [ ] On a route longer than the search limit the action is disabled with its hint.
+
+#### REQ-TRADE-059 — Sold-out and no-demand marks take the missing quantity out of the plan
+
+- "Ausverkauft" on a buy line and "Keine Nachfrage" on a sell line open a dialog in two steps:
+  1. The remaining quantity ("Noch verfügbar" / "Nur so viel abgenommen", default 0) and
+     "Markieren". The mark takes the missing quantity, and what depends on it, out of the plan at
+     once; the key figures follow.
+  2. The report offer "Melden: nichts da / weniger", prefilled for that commodity and side and sent
+     only on the member's click; then the alternatives of REQ-TRADE-060.
+- A marked line shows "ausverkauft / keine Nachfrage · noch n SCU" with "Alternativen" and
+  "Aufheben". Active marks also appear in the route's warning list.
+- Marks belong to the working state or the flight; a saved route never keeps them, and they are
+  never shared or sent to UEX (REQ-TRADE-006).
+- In a convoy the remaining quantity is the terminal's total for the whole convoy; the per-ship
+  plan spreads what is left.
+
+**Acceptance**
+
+- [ ] A mark with remaining quantity 0 removes the line and every sale that depended on it.
+- [ ] No availability report is sent without the click; a saved route carries no mark.
+
+#### REQ-TRADE-060 — A mark offers alternative commodities or other buyers
+
+- **Buy side:** the alternative commodities at that stop (building block 4): commodities that fit
+  the freed hold and cash and sell at a later planned stop, each with SCU, buy price, sell place
+  with price and Δ Gewinn, ranked by profit, under the working request's commodity filters, the
+  rest of the plan fixed. The member takes one or several with checkboxes while hold and cash allow
+  ("Übernehmen (n)"); the hint shows the freed hold. Beside it "Fracht ab hier neu planen"
+  re-plans the cargo with the offer closed and may change other stops.
+- **Sell side, "Wohin mit der Ware?":** the unsold cargo stays aboard. Listed are the later planned
+  stops that buy it with their price ("Dort verkaufen"), and the best terminals buying it that can
+  be inserted right after this stop ("Einfügen", candidates restricted to that commodity). A choice
+  re-plans the cargo.
+
+**Acceptance**
+
+- [ ] Taken alternatives never exceed the freed hold or cash; the rest of the plan stays unchanged.
+- [ ] Sell-side insert candidates all buy the unsold commodity.
+
+#### REQ-TRADE-061 — Forced terminals not yet on the route lead every candidate list
+
+- Forced terminals of the working request not yet on the route lead every candidate list in a block
+  "Erzwungen · fehlt noch", with their values even when they rank lower, an orange left edge and a
+  pin instead of a rank; they keep their rank in the list below too.
+- The route carries the warning "n erzwungene Terminals fehlen noch: …" above the key figures until
+  they are on it; saving, sharing and flying stay possible.
+- Excluded terminals and filters apply as for every candidate list.
+
+**Acceptance**
+
+- [ ] A missing forced terminal heads the list and the route warns until it is inserted.
+
+#### REQ-TRADE-062 — Changing the request beside a result offers a new search or a cargo re-plan
+
+- Changing the request while a result is shown marks it with the bar "Anfrage geändert" and two
+  actions:
+  - **"Neu suchen":** the full search; edits are discarded after the confirmation.
+  - **"Nur Fracht neu planen":** re-plans the cargo on the stops shown with the changed request, as
+    an edit step with undo. The stop sequence never changes: a stop that now fails the request (a
+    place filter, an exclusion, the shape of n, round trip, start or end terminal) stays and is
+    marked with what it violates; a forced terminal missing from it raises the warning of
+    REQ-TRADE-061.
+- This is also "compute with my ships" on a unit or shared route and swapping one ship of a convoy.
+
+**Acceptance**
+
+- [ ] "Nur Fracht neu planen" keeps the stop sequence and marks every violation.
+
+#### REQ-TRADE-063 — Edits beat the working request; a round trip's return follows its first stop
+
+- Removing a forced, start or end terminal drops it from the working request's lists; "Rest
+  optimieren" does not bring it back.
+- Inserting an excluded terminal takes it off the working request's exclusion list; it is marked.
+- A round trip's return belongs to the first stop and has no controls of its own. Moving or removing
+  the first stop moves the return with it: A→B→C→A with B moved up becomes B→A→C→B.
+
+**Acceptance**
+
+- [ ] The worked example of the round trip holds; a removed forced terminal stays out after "Rest
+  optimieren".
+
+#### REQ-TRADE-064 — Edits keep a route within the route limit
+
+- Inserting and appending reach the route limit (REQ-TRADE-033) regardless of the request's n; at
+  the limit every "Stopp einfügen" and "Stopp anhängen" is disabled (title "Routengrenze: höchstens
+  10 Stopps") and one hint closes the timeline: remove a stop to insert another; in a flight it adds
+  that done stops count.
+- Removing, reordering, re-planning, both marks, alternative commodities and "Nur Fracht neu planen"
+  work at every length and never lengthen a route.
+- "Neu suchen" and "Route berechnen" ask first when a tab is edited or the shown route has more
+  stops than n, and say how many stops the new search plans at most.
+
+**Acceptance**
+
+- [ ] No edit yields a route above the route limit; the controls are disabled at it.
+- [ ] The confirmation names n when the shown route is longer.
+
+#### REQ-TRADE-065 — A convoy edit re-plans every ship's share
+
+Every edit of a convoy route re-plans the per-ship cargo plan with its fairness pass
+(REQ-TRADE-038); the diff and the kept plan show each ship.
+
+**Acceptance**
+
+- [ ] After an edit every ship's shopping list matches the per-ship plan.
+
+#### REQ-TRADE-066 — In a flight, edits work on the part after the current stop
+
+- The done stops and ticked loading jobs, with their actual quantities and prices, are the
+  **frozen part**; no edit changes it. Cargo aboard and cash at hand enter every re-plan as fixed:
+  the cargo aboard must be sold at the remaining stops, its purchase is already paid.
+- The flight view offers both marks with their alternatives at the current stop. "Route anpassen"
+  opens the flight's timeline: done stops greyed and marked "erledigt · eingefroren", the current
+  stop "aktueller Stopp" without move or remove, everything after it editable as in the planner,
+  with the diff, the warnings and the line "Verdient + noch geplant = <total> aUEC".
+- At the last planned stop the flight view offers "Nächsten Stopp anhängen" beside "Route
+  abschließen": the append dialog of REQ-TRADE-054 with the frozen part as fixed prefix; sales at
+  the current stop not yet ticked may move to the new stop. It is disabled at the route limit, done
+  stops counted, with a hint that "Ab hier weiterbauen" follows after finishing.
+- The edited route is the flight's route from then on; its source stays untouched unless someone
+  updates it explicitly (REQ-TRADE-067).
+
+**Acceptance**
+
+- [ ] No edit in a flight changes a done stop or a ticked loading job.
+- [ ] Every re-plan sells the cargo aboard on the remaining stops and does not pay for it again.
+
+#### REQ-TRADE-067 — An edited route writes back to its source by the member's right
+
+- A source bar names a saved, shared, unit or mission route; a computed or built result keeps
+  "Speichern", "Losfliegen", "Teilen" and "Für Einheit".
+- The save actions follow the source and the member's right: "update saved route" and "save as new"
+  for a saved route; only "save as my saved route" for a received share; "update unit route" for its
+  contributor while a member of the unit and for officer reach and Mission Managers of the unit,
+  otherwise a new unit route or an own saved route; "update mission route" with
+  `canManageMission`, whose crews edit a copy. Each target's rules are in its own section.
+- An update stores the whole content: the working request, the stops and the snapshot; it has no
+  undo on the server.
+- A `409` on an update opens "Inzwischen geändert": the working state is kept, "Neu laden" discards
+  the steps, "Als neue speichern" keeps both.
+
+**Acceptance**
+
+- [ ] Each source shows exactly the save actions its member's right allows.
+- [ ] A conflicting update keeps the working state and offers both ways out.
+
+### Building a route stop by stop
+
+Building is no mode of its own: it is an entry into the planner plus the append dialog. A built
+route is a working state like any other.
+
+#### REQ-TRADE-068 — "Stopp für Stopp bauen" starts from the request's start terminal
+
+- The request box offers "Stopp für Stopp bauen" beside "Route berechnen". Ship list, filters,
+  objective, budget, lists and thresholds come from the form, as for a search.
+- Without a start terminal the request box expands, the group "Route" opens and scrolls to the
+  start field, whose error says that building needs a start terminal because the route begins
+  there. Choosing a start clears it; a shown result stays.
+- Building replaces the shown result as a new search does, with the same confirmation when a tab is
+  edited.
+- The request's n does not limit building; a built route grows to the route limit. n stays in the
+  working request for "Neu suchen" and "Rest optimieren".
+
+**Acceptance**
+
+- [ ] Building without a start terminal starts no job and shows the field error.
+
+#### REQ-TRADE-069 — The start screen offers the second stop; the first choice makes the first route
+
+- The planner shows one tab "Eigene Route" ("Start · noch keine Route") with the start terminal,
+  pinned and marked "Start", and directly below it the panel "Zweiten Stopp wählen · ab <Terminal>":
+  a candidates job without a base (REQ-TRADE-044) under both keys, without the hold switch, each
+  with "Als 2. Stopp". "Speichern" and "Losfliegen" are disabled ("Erst mit zwei Stopps").
+- Taking a candidate re-plans the cargo without a base on [start, candidate]; that result is the
+  first route and the first base. No route has fewer than two terminals.
+- With an end terminal there is no start screen: start and end are the first route, and the append
+  row reads "Stopp vor dem Ziel anhängen". With a round trip, building appends before the return.
+
+**Acceptance**
+
+- [ ] The start screen's candidates come from a job without a base; nothing can be saved or flown
+  from it.
+- [ ] With an end terminal the first route has start and end.
+
+#### REQ-TRADE-070 — A built route keeps its history back to the start screen
+
+- The tab "Eigene Route" has no alternatives and no "bearbeitet" mark; appended stops start pinned
+  and carry "angehängt", the end "Ziel". "Rest optimieren" stays disabled until a stop is freed.
+- The history starts at the start screen: undoing the choice of the second stop returns to the
+  start terminal with its candidate list. A built tab offers no "Berechnete Route wiederherstellen";
+  the work bar shows "n Schritte seit dem Start".
+- The status reads "Bearbeitet · Schritt n von m: <Terminal> angehängt · bisherige Fracht gehalten"
+  (or "· Fracht neu geplant").
+
+**Acceptance**
+
+- [ ] Undo from a two-stop built route returns to the start screen with its candidates.
+
+#### REQ-TRADE-071 — A finished flight offers to build on from its last terminal
+
+The end screen of a finished personal flight carries "Weiterfliegen?" with "Ab hier weiterbauen":
+the planner opens the start screen with the flight's last terminal as start terminal and the
+flight's ship list and request. Nothing carries over: by plan the hold is empty at the route's end,
+and a toast says so. Flying the new route is a flight of its own.
+
+**Acceptance**
+
+- [ ] "Ab hier weiterbauen" opens the start screen at the flight's last terminal with no cargo.
+
+### The planner
+
+The planner page follows the DAS KARTELL design system and updates in place (REQ-FE-001…010); every
+label is in both message bundles. Phone means up to 768 px.
+
+#### REQ-TRADE-072 — The planner page puts the request beside the result
+
+- Page head: eyebrow "Handel", title "Routenplaner", ghost actions "Gespeicherte Routen" with the
+  count and "Code öffnen"; no CTA in the head.
+- From 1025 px two columns: the request box (400 px, 340 px up to 1180 px) sticky beside the result.
+  Up to 1024 px the request box sits above the result, collapsed to a one-line summary with
+  "Aufklappen".
+- Nothing scrolls sideways at any width.
+
+**Acceptance**
+
+- [ ] The layout switches at 1025 px and the collapsed summary names the request.
+
+#### REQ-TRADE-073 — The request box groups every parameter of the request
+
+- Head "Anfrage" with "Zurücksetzen" and "Einklappen"; foot with the CTA "Route berechnen", the
+  outline button "Stopp für Stopp bauen" (sharing the row, wrapping where narrow) and "Meine
+  Stoppzeiten" below.
+- Eight collapsible groups, each head with a one-line summary of its values: Schiffe, Route, Ziel,
+  Orte, Terminals, Sprungpunkte, Waren, Daten & Bewertungen; the first three open by default.
+- **Ships:** one tile per entry (name, hangar ship or catalogue type, SCU, "≈ Antrieb geschätzt"
+  for a substitute drive), the drive select, reserve and starting capital, a count for a type, "+
+  Katalogtyp", "+ Hangarschiff", "n von höchstens 10 Schiffen", and "Konvoi: eine Stoppfolge für
+  alle" from two ships.
+- **Stops:** "Stopps, höchstens" as one segment per value from 2 to the search limit, 3 in a fresh
+  form; a lowered search limit removes the segments above it. Above 5 the hint says that this is a
+  long search on its own slot, up to 60 s; it always says that inserting later reaches the route
+  limit.
+- Switches for round trip, refuelling, armistice, illegal, warning commodities and probably
+  available; segmented controls for monitoring and the objective, with the time limit or the
+  minimum profit below it; toggle buttons for systems, location kinds, loading modes, categories,
+  avoided connections and avoided systems; search pickers with removable chips for start, end,
+  forced and excluded terminals and the two commodity lists. The terminal picker offers "Ganzer Ort"
+  and shows kind, system, danger and bugs per option; under a round trip the end picker gives way to
+  "zurück zum Start". Thresholds are selects in half steps and 10 % steps with the hint on their
+  minimum member counts.
+- "Meine Stoppzeiten" edits the member's stop overheads and convoy surcharges per location kind
+  (REQ-TRADE-027) with "Speichern" and "Standard".
+
+**Acceptance**
+
+- [ ] Every request parameter of REQ-TRADE-017…027 has its control, and each group's summary
+  matches its values.
+- [ ] The stop-count segments end at the configured search limit.
+
+#### REQ-TRADE-074 — The status line reports the route job
+
+- While a job runs: a spinner, the phase ("2-Stopp-Durchgang", "Zwischenergebnis", "Verbessert";
+  "lange Suche · bis n Stopps" for a long job), a progress bar, "n s / 60 s", the intermediate count
+  and "Suche stoppen". Intermediate results replace the tabs and the route in place.
+- Waiting for the long slot: "Wartet auf den Platz für lange Suchen · vor dir: n Suchen" with
+  "Abbrechen".
+- Long slot full (`503`): a danger status that long searches are busy and to try again in n s (n
+  from `Retry-After`), that searches up to 5 stops are unaffected, and "Erneut versuchen".
+- Afterwards: "abgeschlossen in n s", "gestoppt nach n s" or "Frist erreicht nach 60 s", the number
+  of routes ("lange Suche" for a long job) and the data version's time.
+- After a price sync an info line "Neue Preise seit …" with "Route prüfen" (REQ-TRADE-008).
+
+**Acceptance**
+
+- [ ] A `503` for the long slot shows the wait from `Retry-After`; a waiting long job shows its
+  queue position.
+
+#### REQ-TRADE-075 — The result shows tabs, a route card, key figures and warnings
+
+- Tabs "Beste Route", "Alternative 1…4", each with aUEC/h, duration and stop count; on phones only
+  the name and "n Stopps".
+- The route card: the stop sequence as title (REQ-TRADE-079), the ship or "Konvoi · n Schiffe", and
+  the actions CTA "Speichern" (then "Gespeichert"), outline "Losfliegen", ghost "Teilen", ghost "Für
+  Einheit". Their dialogs and pages are in the saved, shared, unit-route and flight sections.
+- Six key-figure tiles: Gewinn (with revenue), Pro Stunde, Dauer (with "n Stopps" and round trip),
+  Kapital nötig (peak outlay), Bestand reicht ~n× (with planned runs), Datenstand (age of the oldest
+  price, "ältester Preis veraltet"). The objective's tile is accented; "≈" prefixes an estimated
+  value. On phones two tiles per row.
+- A warning list under the tiles: detours with their total extra time, high danger (mean ≥ 3.5 from
+  the minimum count), sales with unknown demand, stale prices, warning commodities aboard, the
+  estimated duration with its reasons, active marks, missing forced terminals, and the deadline or
+  stop hint.
+- In a convoy a per-ship table (capital needed, revenue, profit, aUEC/h) with the convoy total.
+
+**Acceptance**
+
+- [ ] Each warning kind appears exactly when its condition holds.
+
+#### REQ-TRADE-076 — The stop timeline shows each stop, its cargo and each leg
+
+- Numbered stop tiles; between two tiles the leg and "+ Stopp einfügen".
+- A stop tile: terminal name; kind · body · system ("zurück zum Start" on a round trip's return);
+  "Bewerten", ↑, ↓, remove and the pin toggle; symbols for the fastest allowed loading mode,
+  refuelling, armistice and monitoring, struck through where absent; the forced marker; danger and
+  bugs with mean, members and age of the newest report, "wenige Meldungen" below the minimum; the
+  member's own reports ("n eigene Meldungen").
+- Cargo lines, sales first: side (Verkauf, Kauf), commodity with its markers, SCU, aUEC/SCU, sum,
+  price age, availability with members, and the mark action. In a convoy each line shows the split
+  per ship and the stop adds a shopping list per ship ("fliegt mit, lädt nichts" for a ship without
+  a job).
+- The stop time with its parts: overhead + loading by mode + convoy surcharge × further loading
+  ships; the auto-load fee "nicht abgezogen".
+- A leg: duration ("≈" when estimated, the reason as tooltip), Gm, jumps with the crossing constant,
+  aboard / hold, the gateway sequence of a cross-system leg, and the detour box (REQ-TRADE-030).
+- On phones a cargo line stacks in three rows (side and commodity; SCU, price, sum; age,
+  availability, action).
+- Tablet and desktop show every stop tile as it is, up to the route limit.
+
+**Acceptance**
+
+- [ ] A 10-stop route renders on a 360 px phone without sideways scrolling.
+
+#### REQ-TRADE-077 — Markers share one label shape with a tint per meaning
+
+Markers are labels with a tinted frame: "≈ geschätzt" and "Nachfrage unbekannt" in the info tint;
+"veraltet", "⚠ <reason>" for a warning commodity and "verletzt Filter" in the warning tint;
+"erzwungen" in the light accent; "wenige Meldungen" muted; "ausverkauft (nur deine Route)" and an
+illegal commodity in the danger tint; "neu", "geändert", "gekürzt", "eingefügt", "angehängt",
+"Start" and "Ziel" as edit markers.
+
+**Acceptance**
+
+- [ ] Every marker of this file uses the shared label shape and its stated tint.
+
+#### REQ-TRADE-078 — A stop index on phones jumps to any stop of a long route
+
+- On phones, from 6 stops, a sticky bar directly under the tabs (under the running-flight bar while
+  it shows) holds one chip per stop number across the card's width.
+- A pinned stop's chip carries the orange left edge; one dot at the top right shows the strongest
+  signal at that stop: red a mark, yellow a warning (a filter violation, cargo no longer sellable as
+  planned), blue a change of the last step.
+- The chip of the stop at the top of the visible timeline is tinted and underlined and follows
+  scrolling; a tap jumps at once and places the tile below the bar.
+- In "Route anpassen" the bar sits under the progress segments; done stops are greyed, the current
+  stop framed.
+- A chip's accessible name reads "Stopp n: <terminal>" with "erledigt" / "aktueller Stopp", "fest"
+  and its signal.
+
+**Acceptance**
+
+- [ ] The index shows from 6 stops on phones only; a tap brings the tile below the bar.
+- [ ] Each chip's accessible name carries its state and signal.
+
+#### REQ-TRADE-079 — Stop sequences as text shorten by one rule
+
+- The full sequence joined with "→" while it fits the budget; otherwise "first → second → … (+n) →
+  last"; when that still does not fit, "first → … (+n) → last". n counts the names that drop out; a
+  place repeated at consecutive stops counts once; a name is never cut.
+- Budgets: 255 characters for the audit subject label of saved, shared and unit routes; 80 for the
+  save dialog's prefilled name, the route lists (saved, unit, shared, "Meine Flüge"), the planner's
+  route title and the flight head.
+
+**Acceptance**
+
+- [ ] Both fallbacks hold at their budgets and no output cuts a name.

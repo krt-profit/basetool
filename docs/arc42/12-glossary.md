@@ -289,3 +289,14 @@ shows.
 | **Datenstand (data version)** | The state of prices, geometry and ratings a route was computed on. |
 | **Suchgrenze / Routengrenze (search limit / route limit)** | The most stops a search plans / the most stops a route holds. |
 | **langer Job (long job)** | A search over more than 5 stops, run on the search lane's long slot. |
+| **Arbeitsstand (working state)** | A route being edited in the planner, with its working request, stops, cargo plan, marks and history, kept in the browser tab until it is saved, shared or flown. |
+| **Bearbeitungsschritt (edit step)** | One change of a working state, undone and redone as a whole. |
+| **Basis (base)** | The route job and route index an edit step starts from. |
+| **Restplan (kept plan)** | The last full cargo plan applied to a new stop order, cut to what still works. |
+| **Ausverkauft-Markierung / Keine-Nachfrage-Markierung (sold-out mark / no-demand mark)** | A member's route-local note that a terminal sells or takes less of a commodity than planned, with the quantity still possible. |
+| **Alternativwaren (alternative commodities)** | Commodities that fill the hold and cash a sold-out mark freed at a stop and sell at later planned stops. |
+| **eingefrorener Teil (frozen part)** | The done stops and ticked loading jobs of a flight, which no edit changes. |
+| **Stopp-für-Stopp-Bau (building a route)** | Planning a route from a start terminal by appending one stop after another, each chosen from the planner's suggestions or named by the member. |
+| **Weiterflug-Schätzung (onward estimate)** | The best single hop from a candidate stop, added to its value so that a stop is also judged by what it offers for the next leg. |
+| **bisherige Fracht halten (holding earlier cargo)** | Appending a stop while every loading job up to the second-to-last stop stays as it is. |
+| **Stoppindex (stop index)** | The phone bar of stop-number chips that jumps to a stop of a long route. |
