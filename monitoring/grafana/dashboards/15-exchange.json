@@ -2666,12 +2666,12 @@
       ]
     },
     {
-      "id": 58,
+      "id": 60,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 216
+        "y": 224
       },
       "type": "row",
       "title": "Public catalogue",
@@ -2679,12 +2679,12 @@
       "panels": []
     },
     {
-      "id": 59,
+      "id": 61,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 217
+        "y": 225
       },
       "type": "timeseries",
       "title": "Public catalogue requests/min by outcome",
@@ -2730,12 +2730,12 @@
       ]
     },
     {
-      "id": 60,
+      "id": 62,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 217
+        "y": 225
       },
       "type": "timeseries",
       "title": "Public catalogue transfers/hour by domain",
@@ -2781,12 +2781,12 @@
       ]
     },
     {
-      "id": 61,
+      "id": 63,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 225
+        "y": 233
       },
       "type": "timeseries",
       "title": "Public catalogue bytes/hour by domain",
@@ -2832,12 +2832,12 @@
       ]
     },
     {
-      "id": 62,
+      "id": 64,
       "gridPos": {
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 225
+        "y": 233
       },
       "type": "stat",
       "title": "Public catalogue route switch",
