@@ -140,7 +140,7 @@ check_alloy_validate() {
 # run in the harness's network namespace, so no port is published.
 check_alloy_container_lines() {
   local image client dir cid ns payload got="" want pushed=0
-  local edge='203.0.113.7 - - [17/Dec/2026:12:46:35 +0000] "GET /missions HTTP/2.0" 200 5120 "-" "Mozilla/5.0" profit-base.online X25519MLKEM768'
+  local edge='203.0.113.7 - - [17/Dec/2026:12:46:35 +0000] "GET /missions HTTP/2.0" 200 5120 "-" "Mozilla/5.0" - profit-base.online X25519MLKEM768'
   local config="${MONITORING_DIR}/alloy/config.alloy"
   image="$(image_of alloy)" || return 1
   client="$(image_of prometheus)" || return 1

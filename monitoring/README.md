@@ -337,10 +337,12 @@ variable does not filter it, and no metric carries an address.
 
 | Panel | Query | Reads as |
 | --- | --- | --- |
-| 48 Public catalogue requests/min by outcome | `basetool_ingest_catalog_public_requests_total` by `outcome` | Every answer of the route. `rate_limited` and `quota_exceeded` sustained above 100 an hour are `CataloguePublicCapSustained`, any `busy` is `CataloguePublicBudgetExhausted`, any `unavailable` is `CataloguePublicCapUnavailable`; `disabled` is the switch or the exchange's global switch off. |
-| 49 Public catalogue transfers/hour by domain | `basetool_ingest_catalog_public_transfers_total` by `domain` | `200` answers on a domain's entry point; a `304` is free. |
-| 50 Public catalogue bytes/hour by domain | `basetool_ingest_catalog_public_bytes_total` by `domain` | Response bytes of the gateway's `200` answers; pages the edge serves from its cache are not counted. |
-| 51 Public catalogue route switch | `basetool_ingest_catalog_public_enabled` beside `basetool:catalog_public_route_expected` | The switch against its expectation; on while expected off is `CataloguePublicRouteEnabledUnexpectedly`. |
+| 61 Public catalogue requests/min by outcome | `basetool_ingest_catalog_public_requests_total` by `outcome` | Every answer of the route. `rate_limited` and `quota_exceeded` sustained above 100 an hour are `CataloguePublicCapSustained`, any `busy` is `CataloguePublicBudgetExhausted`, any `unavailable` is `CataloguePublicCapUnavailable`; `disabled` is the switch or the exchange's global switch off. |
+| 62 Public catalogue transfers/hour by domain | `basetool_ingest_catalog_public_transfers_total` by `domain` | `200` answers on a domain's entry point; a `304` is free. |
+| 63 Public catalogue bytes/hour by domain | `basetool_ingest_catalog_public_bytes_total` by `domain` | Response bytes of the gateway's `200` answers; pages the edge serves from its cache are not counted. |
+| 64 Public catalogue route switch | `basetool_ingest_catalog_public_enabled` beside `basetool:catalog_public_route_expected` | The switch against its expectation; on while expected off is `CataloguePublicRouteEnabledUnexpectedly`. |
+| 65 Public catalogue edge cache hit ratio | `{app="edge"}` version-page lines, `HIT` over every cache status | The share of version pages the edge served from its page cache in the hour. Repeat reads of a version should mostly be hits; a ratio near zero while pages are read means the cache does not hold them (tmpfs full, edge restarted). |
+| 66 Public catalogue page answers/hour by cache status | `{app="edge"}` version-page lines by the cache status field | `HIT`, `MISS`, `EXPIRED`, `STALE` (the gateway was unreachable) and `UPDATING`. |
 
 ## Operating procedures
 
