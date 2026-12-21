@@ -614,7 +614,7 @@ public class ExchangeResolveService {
   private Map<String, Set<Entry>> shipTypesByRsiName(@NotNull List<ExchangeItemRef> refs) {
     List<String> storeNames = present(refs, r -> lower(r.rsiName()));
     if (storeNames.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Map<String, Set<Entry>> byRsiName = new HashMap<>();
     Set<Entry> retired = new HashSet<>();

@@ -43,6 +43,14 @@ import org.hibernate.validator.constraints.URL;
  *     ExchangeClientCreateRequest#MAX_REQUESTS_PER_MINUTE}, or {@code null}
  * @param writesPerDay the daily write quota override, at most {@value
  *     ExchangeClientCreateRequest#MAX_WRITES_PER_DAY}, or {@code null}
+ * @param catalogMemberRequestsPerMinute the catalogue requests per minute and member override, at
+ *     most {@value ExchangeClientCreateRequest#MAX_CATALOG_MEMBER_REQUESTS_PER_MINUTE}, or {@code
+ *     null}
+ * @param catalogClientRequestsPerMinute the catalogue requests per minute over all members
+ *     override, at most {@value
+ *     ExchangeClientCreateRequest#MAX_CATALOG_CLIENT_REQUESTS_PER_MINUTE}, or {@code null}
+ * @param catalogTransfersPerDay the catalogue transfers per day, member and domain override, at
+ *     most {@value ExchangeClientCreateRequest#MAX_CATALOG_TRANSFERS_PER_DAY}, or {@code null}
  * @param version the optimistic-lock version the admin last saw
  */
 public record ExchangeClientUpdateRequest(
@@ -61,4 +69,19 @@ public record ExchangeClientUpdateRequest(
             value = ExchangeClientCreateRequest.MAX_WRITES_PER_DAY,
             message = "{error.exchange.client.writesPerDayMax}")
         Integer writesPerDay,
+    @Positive
+        @Max(
+            value = ExchangeClientCreateRequest.MAX_CATALOG_MEMBER_REQUESTS_PER_MINUTE,
+            message = "{error.exchange.client.catalogMemberRequestsPerMinuteMax}")
+        Integer catalogMemberRequestsPerMinute,
+    @Positive
+        @Max(
+            value = ExchangeClientCreateRequest.MAX_CATALOG_CLIENT_REQUESTS_PER_MINUTE,
+            message = "{error.exchange.client.catalogClientRequestsPerMinuteMax}")
+        Integer catalogClientRequestsPerMinute,
+    @Positive
+        @Max(
+            value = ExchangeClientCreateRequest.MAX_CATALOG_TRANSFERS_PER_DAY,
+            message = "{error.exchange.client.catalogTransfersPerDayMax}")
+        Integer catalogTransfersPerDay,
     @NotNull @Min(0) Long version) {}

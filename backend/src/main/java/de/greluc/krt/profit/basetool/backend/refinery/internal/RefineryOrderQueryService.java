@@ -292,13 +292,13 @@ public class RefineryOrderQueryService implements CraftabilityYieldSource {
   public Map<UUID, RefineryYieldBonusDto> getYieldBonusByMaterialForLocation(
       @Nullable Location location) {
     if (location == null) {
-      return Map.of();
+      return new HashMap<>();
     }
     String cityName = location.getCity() != null ? location.getCity().getName() : null;
     String stationName =
         location.getSpaceStation() != null ? location.getSpaceStation().getName() : null;
     if (cityName == null && stationName == null) {
-      return Map.of();
+      return new HashMap<>();
     }
     Map<UUID, RefineryYieldBonusDto> result = new HashMap<>();
     for (RefineryYield yield : refineryYieldRepository.findAllForLocation(cityName, stationName)) {

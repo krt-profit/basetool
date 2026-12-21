@@ -66,6 +66,9 @@ function initAdminExchangeClients() {
     const contactUrl = document.getElementById('xc-contactUrl');
     const requestsPerMinute = document.getElementById('xc-requestsPerMinute');
     const writesPerDay = document.getElementById('xc-writesPerDay');
+    const catalogMemberPerMinute = document.getElementById('xc-catalogMemberRequestsPerMinute');
+    const catalogClientPerMinute = document.getElementById('xc-catalogClientRequestsPerMinute');
+    const catalogTransfersPerDay = document.getElementById('xc-catalogTransfersPerDay');
     if (
         !(form instanceof HTMLFormElement) ||
         !title ||
@@ -75,7 +78,10 @@ function initAdminExchangeClients() {
         !(minVersion instanceof HTMLInputElement) ||
         !(contactUrl instanceof HTMLInputElement) ||
         !(requestsPerMinute instanceof HTMLInputElement) ||
-        !(writesPerDay instanceof HTMLInputElement)
+        !(writesPerDay instanceof HTMLInputElement) ||
+        !(catalogMemberPerMinute instanceof HTMLInputElement) ||
+        !(catalogClientPerMinute instanceof HTMLInputElement) ||
+        !(catalogTransfersPerDay instanceof HTMLInputElement)
     ) {
         return;
     }
@@ -89,6 +95,9 @@ function initAdminExchangeClients() {
         contactUrl,
         requestsPerMinute,
         writesPerDay,
+        catalogMemberPerMinute,
+        catalogClientPerMinute,
+        catalogTransfersPerDay,
     });
 
     /**
@@ -103,6 +112,9 @@ function initAdminExchangeClients() {
      * @property {HTMLInputElement} contactUrl
      * @property {HTMLInputElement} requestsPerMinute
      * @property {HTMLInputElement} writesPerDay
+     * @property {HTMLInputElement} catalogMemberPerMinute
+     * @property {HTMLInputElement} catalogClientPerMinute
+     * @property {HTMLInputElement} catalogTransfersPerDay
      */
 
     /**
@@ -188,6 +200,14 @@ function initAdminExchangeClients() {
             return value === '' ? null : Number(value);
         }
 
+        /**
+         * @param {number | null | undefined} value
+         * @returns {string} the value as the form shows it, '' when unset
+         */
+        function numberText(value) {
+            return value != null ? String(value) : '';
+        }
+
         function buildPayload() {
             /** @type {Record<string, unknown>} */
             const payload = {
@@ -197,6 +217,9 @@ function initAdminExchangeClients() {
                 contactUrl: textOrNull(el.contactUrl),
                 requestsPerMinute: numberOrNull(el.requestsPerMinute),
                 writesPerDay: numberOrNull(el.writesPerDay),
+                catalogMemberRequestsPerMinute: numberOrNull(el.catalogMemberPerMinute),
+                catalogClientRequestsPerMinute: numberOrNull(el.catalogClientPerMinute),
+                catalogTransfersPerDay: numberOrNull(el.catalogTransfersPerDay),
             };
             if (editedId()) {
                 payload.version = el.version.value === '' ? null : Number(el.version.value);
@@ -236,6 +259,9 @@ function initAdminExchangeClients() {
             el.requestsPerMinute.value =
                 client.requestsPerMinute != null ? String(client.requestsPerMinute) : '';
             el.writesPerDay.value = client.writesPerDay != null ? String(client.writesPerDay) : '';
+            el.catalogMemberPerMinute.value = numberText(client.catalogMemberRequestsPerMinute);
+            el.catalogClientPerMinute.value = numberText(client.catalogClientRequestsPerMinute);
+            el.catalogTransfersPerDay.value = numberText(client.catalogTransfersPerDay);
             loadedCapabilities = Array.isArray(client.capabilities)
                 ? client.capabilities.map(String)
                 : [];

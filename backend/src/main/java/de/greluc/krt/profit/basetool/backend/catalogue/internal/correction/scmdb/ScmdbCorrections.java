@@ -91,7 +91,7 @@ public class ScmdbCorrections {
   public List<P4kCorrectionOverlay.ReportRow> follow(@NotNull P4kCatalogue raw) {
     ScmdbIssues issues = appliedSet();
     if (issues == null) {
-      return List.of();
+      return new ArrayList<>();
     }
     ScmdbMapping mapping = mapper.map(issues, raw, manufacturerNames());
     Map<Address, ScmdbDisable> disabled = new HashMap<>();

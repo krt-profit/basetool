@@ -44,6 +44,13 @@ import org.hibernate.validator.constraints.URL;
  *     #MAX_REQUESTS_PER_MINUTE}, or {@code null} for the default
  * @param writesPerDay the daily write quota override, at most {@value #MAX_WRITES_PER_DAY}, or
  *     {@code null} for the default
+ * @param catalogMemberRequestsPerMinute the catalogue requests per minute and member override, at
+ *     most {@value #MAX_CATALOG_MEMBER_REQUESTS_PER_MINUTE}, or {@code null} for the default
+ * @param catalogClientRequestsPerMinute the catalogue requests per minute over all members
+ *     override, at most {@value #MAX_CATALOG_CLIENT_REQUESTS_PER_MINUTE}, or {@code null} for the
+ *     default
+ * @param catalogTransfersPerDay the catalogue transfers per day, member and domain override, at
+ *     most {@value #MAX_CATALOG_TRANSFERS_PER_DAY}, or {@code null} for the default
  */
 public record ExchangeClientCreateRequest(
     @NotBlank @Pattern(regexp = ExchangeClientCreateRequest.CLIENT_ID_PATTERN) String clientId,
@@ -61,7 +68,22 @@ public record ExchangeClientCreateRequest(
         @Max(
             value = ExchangeClientCreateRequest.MAX_WRITES_PER_DAY,
             message = "{error.exchange.client.writesPerDayMax}")
-        Integer writesPerDay) {
+        Integer writesPerDay,
+    @Positive
+        @Max(
+            value = ExchangeClientCreateRequest.MAX_CATALOG_MEMBER_REQUESTS_PER_MINUTE,
+            message = "{error.exchange.client.catalogMemberRequestsPerMinuteMax}")
+        Integer catalogMemberRequestsPerMinute,
+    @Positive
+        @Max(
+            value = ExchangeClientCreateRequest.MAX_CATALOG_CLIENT_REQUESTS_PER_MINUTE,
+            message = "{error.exchange.client.catalogClientRequestsPerMinuteMax}")
+        Integer catalogClientRequestsPerMinute,
+    @Positive
+        @Max(
+            value = ExchangeClientCreateRequest.MAX_CATALOG_TRANSFERS_PER_DAY,
+            message = "{error.exchange.client.catalogTransfersPerDayMax}")
+        Integer catalogTransfersPerDay) {
 
   /** The client id rule, identical to the database check. */
   public static final String CLIENT_ID_PATTERN = "^[a-z0-9][a-z0-9-]{1,62}$";
@@ -74,4 +96,13 @@ public record ExchangeClientCreateRequest(
 
   /** The highest daily write quota override: ten times the gateway's default of 500. */
   public static final int MAX_WRITES_PER_DAY = 5000;
+
+  /** The highest catalogue per-member override: ten times the gateway's default of 60. */
+  public static final int MAX_CATALOG_MEMBER_REQUESTS_PER_MINUTE = 600;
+
+  /** The highest catalogue per-client override: ten times the gateway's default of 600. */
+  public static final int MAX_CATALOG_CLIENT_REQUESTS_PER_MINUTE = 6000;
+
+  /** The highest catalogue transfer cap override: ten times the gateway's default of 10. */
+  public static final int MAX_CATALOG_TRANSFERS_PER_DAY = 100;
 }

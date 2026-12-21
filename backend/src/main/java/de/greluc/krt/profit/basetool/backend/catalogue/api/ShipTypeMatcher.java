@@ -618,7 +618,7 @@ public final class ShipTypeMatcher {
     @NotNull
     private static Set<String> tokenize(@Nullable String name) {
       if (name == null || name.isBlank()) {
-        return Set.of();
+        return new HashSet<>();
       }
       return TOKEN_SPLIT
           .splitAsStream(name.toLowerCase(Locale.ROOT))

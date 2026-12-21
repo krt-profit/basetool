@@ -200,7 +200,7 @@ public class LeitungViewService {
   @NotNull
   private Set<UUID> visibleOrgUnitIds(@Nullable UUID callerId) {
     if (callerId == null || !authHelperService.holdsKrtMember()) {
-      return Set.of();
+      return new HashSet<>();
     }
     List<OrgUnitMembership> leaderships =
         membershipRepository.findAllOnActiveOrgUnitsByIdUserId(callerId).stream()

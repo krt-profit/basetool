@@ -288,7 +288,7 @@ class LoanerHoldings {
   @NotNull
   private Map<UUID, Set<UUID>> add(@NotNull List<NewLoaner> loaners) {
     if (loaners.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Set<UUID> members = loaners.stream().map(NewLoaner::member).collect(Collectors.toSet());
     Map<UUID, UUID> home = homeLocations.homeLocationsOf(members);
