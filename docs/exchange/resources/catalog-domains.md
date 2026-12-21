@@ -412,7 +412,9 @@ The entry points and pages have limits of their own, apart from the general
 - A **transfer** is the first page you read of a version on a UTC day. Every further page of that
   version the same day is free, so a full download, a retry or a resumed one costs one transfer.
 - The entry point and every `304` are free. A page read that does not end in `200` costs nothing.
-- `resolve` of kind `ITEM` counts against `items`: one transfer per started block of 500 references.
+- `resolve` counts against the domain of its `kind`: `ITEM` against `items`, `BLUEPRINT` against
+  `blueprints`, `MATERIAL` against `commodities` and `SHIP_TYPE` against `ships`, one transfer
+  per started block of 500 references.
 - `RateLimit` and `RateLimit-Policy` on a catalogue answer describe your catalogue bucket.
 - Your client's own limits, when the Basetool set any, are in the
   [service document](connect.md) as `catalogMemberRequestsPerMinute`,

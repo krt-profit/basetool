@@ -182,6 +182,17 @@ public final class ExchangeRoutes {
           CATALOG_DOMAIN_STARMAP,
           CATALOG_DOMAIN_SHOPS);
 
+  /**
+   * The catalogue domain each {@code catalog/resolve} kind counts against in the daily transfer cap
+   * (REQ-CATX-014), the domain whose read scope {@link #RESOLVE_KIND_SCOPES} names.
+   */
+  public static final @Unmodifiable Map<String, String> RESOLVE_KIND_DOMAINS =
+      Map.of(
+          "BLUEPRINT", CATALOG_DOMAIN_BLUEPRINTS,
+          "ITEM", CATALOG_DOMAIN_ITEMS,
+          "MATERIAL", CATALOG_DOMAIN_COMMODITIES,
+          "SHIP_TYPE", CATALOG_DOMAIN_SHIPS);
+
   /** The snapshot variant the member's catalogue routes serve (REQ-CATX-002). */
   public static final String CATALOG_MEMBER_VARIANT = "member";
 

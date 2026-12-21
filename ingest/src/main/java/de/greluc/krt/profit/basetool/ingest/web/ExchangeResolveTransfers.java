@@ -34,18 +34,15 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Counts a {@code resolve} of items against the member's daily catalogue transfer cap of the items
- * domain (REQ-CATX-014): every started block of {@link
- * ExchangeLimitProperties#catalogResolveRefsPerTransfer()} references is one transfer. A resolve of
- * any other kind is not counted. The limit filter gives the transfers back when the answer is not a
- * {@code 200}.
+ * Counts a {@code resolve} against the member's daily catalogue transfer cap of the domain its
+ * {@code kind} resolves, {@link ExchangeRoutes#RESOLVE_KIND_DOMAINS} (REQ-CATX-014): every started
+ * block of {@link ExchangeLimitProperties#catalogResolveRefsPerTransfer()} references is one
+ * transfer. A resolve of an unknown kind is not counted; its schema check refuses it. The limit
+ * filter gives the transfers back when the answer is not a {@code 200}.
  */
 @Component
 @RequiredArgsConstructor
 class ExchangeResolveTransfers {
-
-  /** The resolve kind that counts against the items domain. */
-  static final String KIND_ITEM = "ITEM";
 
   /** Seconds a client waits when the transfers cannot be counted. */
   private static final long UNAVAILABLE_RETRY_AFTER_SECONDS = 30;
@@ -68,23 +65,18 @@ class ExchangeResolveTransfers {
     ExchangeRequestContext context = ExchangeRequestContext.of(request);
     JsonNode kind = body.get("kind");
     JsonNode refs = body.get("refs");
-    if (context == null
-        || kind == null
-        || !kind.isString()
-        || !KIND_ITEM.equals(kind.stringValue())
-        || refs == null
-        || !refs.isArray()
-        || refs.isEmpty()) {
+    String domain =
+        kind == null || !kind.isString()
+            ? null
+            : ExchangeRoutes.RESOLVE_KIND_DOMAINS.get(kind.stringValue());
+    if (context == null || domain == null || refs == null || !refs.isArray() || refs.isEmpty()) {
       return null;
     }
     Integer override = context.client().catalogTransfersPerDay();
     int limit = override == null ? limits.catalogTransfersPerDay() : override;
     ExchangeCatalogTransfers.Scope scope =
         new ExchangeCatalogTransfers.Scope(
-            context.clientId(),
-            context.member(),
-            ExchangeRoutes.CATALOG_DOMAIN_ITEMS,
-            ExchangeRoutes.CATALOG_MEMBER_VARIANT);
+            context.clientId(), context.member(), domain, ExchangeRoutes.CATALOG_MEMBER_VARIANT);
     long count = Math.ceilDiv(refs.size(), limits.catalogResolveRefsPerTransfer());
     ExchangeCatalogTransfers.Admission admission;
     try {
