@@ -52,6 +52,9 @@
         {
           "type": "object",
           "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
             "rows": {
               "type": "array",
               "items": {
@@ -70,6 +73,9 @@
         {
           "type": "object",
           "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
             "rows": {
               "type": "array",
               "items": {
@@ -88,6 +94,9 @@
         {
           "type": "object",
           "properties": {
+            "variant": {
+              "const": "MEMBER"
+            },
             "rows": {
               "type": "array",
               "items": {
@@ -106,6 +115,9 @@
         {
           "type": "object",
           "properties": {
+            "variant": {
+              "const": "PUBLIC"
+            },
             "rows": {
               "type": "array",
               "items": {

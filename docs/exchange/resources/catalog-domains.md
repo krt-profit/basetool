@@ -216,6 +216,28 @@ The entry points and pages have limits of their own, apart from the general
 A domain's version rises at most every 15 minutes. Poll the entry point, which is free, and fetch
 the pages only when its version changed.
 
+## Public route
+
+The `public` variant of each domain is served without a token, for clients whose users hold no
+Basetool account. It is switched off unless the Basetool says otherwise; while it is off, every
+`/catalog/**` path answers `404`.
+
+| Route | Answer |
+| --- | --- |
+| `GET`/`HEAD /catalog/v1/public/<domain>` | the entry point, `catalog-entry#/$defs/public` |
+| `GET`/`HEAD /catalog/v1/public/<domain>/v/<version>/<n>` | a page, the domain's public page |
+
+- Send no `Authorization`, `DPoP` or query string; the gateway ignores them.
+- The entry point and pages have the member route's shape. `variant` is `PUBLIC`, the page URLs
+  start with `/catalog/v1/public/`, and `attribution` lists the P4K entry only.
+- Public rows carry only the values REQ-CATX-002 marks public, without `visibleInBasetool` and
+  `sources`.
+- Caching: the entry point is `public, max-age=300` with the version as `ETag`, `304` on a
+  matching `If-None-Match`; a page is `public, max-age=604800, immutable`; `410` is
+  `public, max-age=3600`; `404`, `502` and `503` are `no-store`.
+- No CORS headers are sent; a browser page cannot read the route across origins.
+- `503 EXCHANGE_DISABLED` means the exchange is switched off; wait for `Retry-After`.
+
 ## Recommended client behaviour
 
 - Keep the last complete snapshot of each domain, and replace it only once every page of a new

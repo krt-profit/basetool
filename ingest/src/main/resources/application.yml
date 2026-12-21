@@ -86,6 +86,9 @@ app:
     scrape:
       username: ${MONITORING_SCRAPE_USER:}
       password: ${MONITORING_SCRAPE_PASSWORD:}
+  exchange:
+    public-catalog:
+      enabled: ${APP_EXCHANGE_PUBLICCATALOG_ENABLED:false}
 
 resilience4j:
   circuitbreaker:
@@ -97,9 +100,19 @@ resilience4j:
         wait-duration-in-open-state: 10s
         ignore-exceptions:
           - org.springframework.web.client.RestClientResponseException
+      catalogPublic:
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 60
+        wait-duration-in-open-state: 10s
+        ignore-exceptions:
+          - org.springframework.web.client.RestClientResponseException
   bulkhead:
     instances:
       exchangeLargeChangeSets:
+        max-concurrent-calls: 4
+        max-wait-duration: 0ms
+      catalogPublic:
         max-concurrent-calls: 4
         max-wait-duration: 0ms
 

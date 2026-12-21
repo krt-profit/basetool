@@ -22,15 +22,11 @@ package de.greluc.krt.profit.basetool.ingest.web;
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeRoutes;
 import de.greluc.krt.profit.basetool.ingest.observability.ExchangeRefusals;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.regex.Pattern;
-import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.springframework.http.ETag;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -57,23 +53,11 @@ public class ExchangeCatalogSnapshotController {
   /** The {@code Cache-Control} of a page, which never changes within its version. */
   static final String PAGE_CACHE_CONTROL = "private, max-age=604800, immutable";
 
-  /** A page number: a positive integer of at most 6 digits. */
-  private static final Pattern PAGE = Pattern.compile("^[1-9][0-9]{0,5}$");
-
-  /** The schema of every domain's entry point. */
-  private static final String ENTRY_SCHEMA = "catalog-entry.schema.json";
-
-  /** The entry point's member that names the version, and so the {@code ETag}. */
-  private static final String VERSION_FIELD = "version";
+  /** The schema of every domain's member entry point. */
+  private static final String ENTRY_SCHEMA = "catalog-entry.schema.json#/$defs/member";
 
   /** The backend's catalogue domains below its relay prefix. */
   private static final String BACKEND_DOMAINS = "/catalog/domains/";
-
-  /** The backend's page path between a domain and its version. */
-  private static final String BACKEND_VERSION = "/v/";
-
-  /** The detail of a page request whose version or page is malformed. */
-  private static final String NOT_FOUND_DETAIL = "No such catalogue version or page.";
 
   private final ExchangeRelayResponses responses;
 
@@ -172,21 +156,9 @@ public class ExchangeCatalogSnapshotController {
       @Nullable String acceptLanguage) {
     ResponseEntity<?> answer =
         responses.read(BACKEND_DOMAINS + domain.getSlug(), ENTRY_SCHEMA, request, acceptLanguage);
-    if (!(answer.getBody() instanceof JsonNode body)) {
-      return answer;
-    }
-    ETag etag = new ETag(String.valueOf(body.get(VERSION_FIELD).longValue()), false);
-    if (holds(ifNoneMatch, etag)) {
-      return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
-          .eTag(etag.formattedTag())
-          .header(HttpHeaders.CACHE_CONTROL, ENTRY_CACHE_CONTROL)
-          .build();
-    }
-    return ResponseEntity.ok()
-        .eTag(etag.formattedTag())
-        .header(HttpHeaders.CACHE_CONTROL, ENTRY_CACHE_CONTROL)
-        .contentType(MediaType.APPLICATION_JSON)
-        .body(body);
+    return answer.getBody() instanceof JsonNode body
+        ? CatalogSnapshots.entry(body, ifNoneMatch, ENTRY_CACHE_CONTROL)
+        : answer;
   }
 
   /**
@@ -205,55 +177,20 @@ public class ExchangeCatalogSnapshotController {
       @NotNull String page,
       @NotNull HttpServletRequest request,
       @Nullable String acceptLanguage) {
-    if (!ExchangeRoutes.CATALOG_VERSION.matcher(version).matches()
-        || !PAGE.matcher(page).matches()) {
+    if (!CatalogSnapshots.wellFormed(version, page)) {
       return responses.problem(
-          HttpStatus.NOT_FOUND.value(), ExchangeRefusals.NOT_FOUND, NOT_FOUND_DETAIL);
+          HttpStatus.NOT_FOUND.value(),
+          ExchangeRefusals.NOT_FOUND,
+          CatalogSnapshots.NOT_FOUND_DETAIL);
     }
     ResponseEntity<?> answer =
         responses.read(
-            BACKEND_DOMAINS + domain.getSlug() + BACKEND_VERSION + version + "/" + page,
-            domain.getPageSchema(),
+            BACKEND_DOMAINS + CatalogSnapshots.pagePath(domain, version, page),
+            domain.getMemberPageSchema(),
             request,
             acceptLanguage);
-    if (!(answer.getBody() instanceof JsonNode body)) {
-      return answer;
-    }
-    return ResponseEntity.ok()
-        .header(HttpHeaders.CACHE_CONTROL, PAGE_CACHE_CONTROL)
-        .contentType(MediaType.APPLICATION_JSON)
-        .body(body);
-  }
-
-  /**
-   * Tells whether the client already holds a version, compared weakly as {@code If-None-Match}
-   * demands (RFC 9110, section 13.1.2).
-   *
-   * @param ifNoneMatch the raw {@code If-None-Match}, or {@code null}
-   * @param current the version's entity tag
-   * @return {@code true} for {@code *} or an entity tag with the same opaque value
-   */
-  static boolean holds(@Nullable String ifNoneMatch, @NotNull ETag current) {
-    return ifNoneMatch != null
-        && ETag.parse(ifNoneMatch).stream()
-            .anyMatch(tag -> tag.isWildcard() || tag.compare(current, false));
-  }
-
-  /** A catalogue domain the gateway serves, with its backend slug and its page schema. */
-  @Getter
-  @RequiredArgsConstructor
-  private enum CatalogDomain {
-
-    /** The manufacturers (REQ-CATX-011). */
-    MANUFACTURERS("manufacturers", "catalog-page.schema.json#/$defs/manufacturersPage"),
-
-    /** The items (REQ-CATX-013). */
-    ITEMS("items", "catalog-page.schema.json#/$defs/itemsPage");
-
-    /** The domain's name in the backend's paths. */
-    private final @NotNull String slug;
-
-    /** The schema of the domain's member pages. */
-    private final @NotNull String pageSchema;
+    return answer.getBody() instanceof JsonNode body
+        ? CatalogSnapshots.page(body, PAGE_CACHE_CONTROL)
+        : answer;
   }
 }

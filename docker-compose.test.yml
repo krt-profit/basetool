@@ -49,6 +49,7 @@ services:
       SERVER_SSL_KEY_STORE_PASSWORD: basetool-test
       KEYCLOAK_ISSUER_URI: http://host.docker.internal:18080/auth/realms/basetool
       FRONTEND_URL: http://localhost:18081
+      APP_EXCHANGE_PUBLICCATALOG_ENABLED: "true"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes: !override
