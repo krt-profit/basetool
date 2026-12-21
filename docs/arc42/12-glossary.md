@@ -289,3 +289,4 @@ shows.
 | **Datenstand (data version)** | The state of prices, geometry and ratings a route was computed on. |
 | **Suchgrenze / Routengrenze (search limit / route limit)** | The most stops a search plans / the most stops a route holds. |
 | **langer Job (long job)** | A search over more than 5 stops, run on the search lane's long slot. |
+| **Bearbeitungsbasis (edit base)** | The result of a readable route job, or the member's flight, that an edit step starts from. |

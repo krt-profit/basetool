@@ -282,7 +282,7 @@ either end.
 | [0213](0213-a-release-that-moves-the-provider-jar-costs-one-outage.md) | A release that moves the Keycloak provider JAR costs one outage, not two | Accepted |
 | [0214](0214-code-carries-no-comments-besides-javadoc.md) | Code carries documentation comments and short technical comments, no history | Accepted |
 | [0215](0215-a-dependabot-compose-bump-carries-its-regenerated-units.md) | A Dependabot compose bump carries its regenerated units | Accepted |
-| [0216](0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md) | The exchange API is a separate, capability-scoped contract on the ingest gateway | Accepted · amended by [ADR-0257](0257-logisticians-read-and-write-their-units-shared-stock-through-the-exchange.md), [ADR-0354](0354-bank-resources-on-the-exchange.md), [ADR-0407](0407-job-orders-on-the-exchange.md) |
+| [0216](0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md) | The exchange API is a separate, capability-scoped contract on the ingest gateway | Accepted · amended by [ADR-0257](0257-logisticians-read-and-write-their-units-shared-stock-through-the-exchange.md), [ADR-0354](0354-bank-resources-on-the-exchange.md), [ADR-0407](0407-job-orders-on-the-exchange.md), [ADR-0475](0475-trade-routes-on-the-exchange.md) |
 | [0217](0217-third-party-clients-are-public-device-grant-clients-in-a-db-registry.md) | Third-party clients are public device-grant clients, bound by DPoP and consent, approved in a database registry | Accepted |
 | [0218](0218-exchange-sync-semantics.md) | Exchange sync: direct writes, lots, tombstones, a journal with undo, and a mass-change guard | Accepted · amended by [ADR-0230](0230-an-exchange-stock-lot-is-everything-the-member-holds-at-its-quality.md) |
 | [0219](0219-the-exchange-contract-grows-additively-under-a-path-major-version.md) | The exchange contract grows additively under a path major version | Accepted |
@@ -534,10 +534,11 @@ either end.
 | [0465](0465-the-catalogue-reaches-clients-in-a-member-and-a-public-variant.md) | The catalogue reaches exchange clients in a member and a public variant | Accepted |
 | [0466](0466-catalogue-domains-are-delivered-as-versioned-snapshots.md) | Catalogue domains are delivered as versioned snapshots | Accepted |
 | [0467](0467-the-catalogue-has-an-anonymous-public-route.md) | The catalogue has an anonymous public route | Accepted |
-| [0468](0468-members-get-the-english-display-names-of-contracts-and-factions.md) | Members get the English display names of contracts and factions | Accepted |
+| [0468](0468-members-get-the-english-display-names-of-contracts-and-factions.md) | Members get the English display names of contracts and factions | Accepted · amended by [ADR-0475](0475-trade-routes-on-the-exchange.md) |
 | [0469](0469-catalogue-routes-narrow-to-their-domain-scopes-after-a-transition.md) | Catalogue routes narrow to their domain scopes after a transition | Accepted |
 | [0470](0470-trade-routes-run-on-an-own-engine-over-the-synced-uex-prices.md) | Trade routes run on an own engine over the synced UEX prices | Accepted |
 | [0471](0471-route-durations-come-from-an-own-travel-time-model-on-p4k-drive-data.md) | Route durations come from an own travel-time model on P4K drive data | Accepted |
 | [0472](0472-the-route-search-is-pure-java-without-a-native-solver.md) | The route search is pure Java without a native solver | Accepted |
 | [0473](0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md) | Route computations are Redis-held jobs with a shared result cache | Accepted |
 | [0474](0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md) | Convoy routes share one stop sequence with cash per ship | Accepted |
+| [0475](0475-trade-routes-on-the-exchange.md) | Trade routes on the exchange | Accepted |

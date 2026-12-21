@@ -3823,7 +3823,9 @@ joins the first two:
    `contract-scenarios` and `factions` through one seam, `CatalogueDisplayNameReaderService`,
    the only class exempt, and only for the getters of `name`, `title`, `contractor` and
    `missionType`. Descriptions and German texts never leave; no public variant carries a
-   display name.
+   display name. The trade-route family receives a place's English starmap name through the same
+   class ([REQ-TXCH-006](trade-routes-exchange.md#req-txch-006--a-place-carries-its-english-starmap-name),
+   [ADR-0475](../adr/0475-trade-routes-on-the-exchange.md)).
 2. **Field ratchet.** A ratchet test lists every leaf property of the published v1 schemas and the
    inline schemas of the OpenAPI document by its JSON Pointer
    (`backend/src/test/resources/exchange/field-classes.txt`), each with a green class (identifier,
