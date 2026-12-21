@@ -1,0 +1,137 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-correction.schema.json",
+  "title": "Catalogue correction marker",
+  "description": "Marks a value of a catalogue row that a correction replaced: where the row carries it, where the p4kx export holds it and what the export says, in the member and in the public variant.",
+  "$defs": {
+    "public": {
+      "type": "object",
+      "properties": {
+        "pointer": {
+          "type": "string",
+          "maxLength": 255,
+          "pattern": "^(/[^/]+)+$"
+        },
+        "exportPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255
+        },
+        "index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "raw": {
+          "type": [
+            "string",
+            "number",
+            "boolean",
+            "null"
+          ]
+        },
+        "since": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "ACTIVE",
+            "RAW_CHANGED",
+            "UNKNOWN"
+          ]
+        }
+      },
+      "required": [
+        "pointer",
+        "exportPath",
+        "index",
+        "raw",
+        "since",
+        "state"
+      ]
+    },
+    "member": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/public"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "reason": {
+              "type": "object",
+              "properties": {
+                "de": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 300
+                },
+                "en": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 2000
+                }
+              },
+              "required": [
+                "de",
+                "en"
+              ]
+            },
+            "evidence": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2048
+            },
+            "source": {
+              "type": "string",
+              "enum": [
+                "CURATOR",
+                "SCMDB",
+                "UNKNOWN"
+              ]
+            },
+            "confirmedBuild": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 100
+                },
+                "changeNumber": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "version",
+                "changeNumber"
+              ]
+            }
+          },
+          "required": [
+            "reason",
+            "evidence",
+            "source",
+            "confirmedBuild"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,53 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.api;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+
+/** Reads the P4K corrections the catalogue exchange marks on its rows (REQ-CATX-015). */
+public interface CatalogueCorrectionReader {
+
+  /** A catalogue kind whose records the exchange delivers with correction markers. */
+  enum Kind {
+
+    /** The P4K manufacturer records. */
+    MANUFACTURER,
+
+    /** The P4K item records. */
+    ITEM
+  }
+
+  /**
+   * Returns the live corrections of a kind that the latest applying run replaced a value with, one
+   * per address (a curator's over an scmdb one), each with a raw value that is a plain JSON value;
+   * a correction of a game text, one the export fixed and one whose path reaches nothing are left
+   * out.
+   *
+   * @param kind the kind
+   * @return the corrections by the P4K GUID of their record, each list ordered by path and index
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, List<CatalogueCorrection>> appliedCorrections(@NotNull Kind kind);
+}

@@ -62,5 +62,25 @@
     }
   ],
   "tags": [],
-  "requiredTags": []
+  "requiredTags": [],
+  "corrections": [
+    {
+      "pointer": "/ports/0/maxSize",
+      "exportPath": "ports.ports[0].maxSize",
+      "index": null,
+      "raw": 2,
+      "since": "2026-12-11T09:15:00Z",
+      "state": "ACTIVE",
+      "reason": {
+        "de": "Der Gimbal nimmt im Spiel Waffen der Größe 3 auf.",
+        "en": "In game the gimbal takes size 3 weapons."
+      },
+      "evidence": null,
+      "source": "CURATOR",
+      "confirmedBuild": {
+        "version": "4.4.0-live.13220821",
+        "changeNumber": 13220821
+      }
+    }
+  ]
 }

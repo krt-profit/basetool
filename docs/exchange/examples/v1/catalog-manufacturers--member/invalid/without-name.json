@@ -8,5 +8,6 @@
   ],
   "code": "AEGS",
   "itemManufacturer": false,
-  "vehicleManufacturer": true
+  "vehicleManufacturer": true,
+  "corrections": []
 }

@@ -37,7 +37,8 @@
         "ACOM",
         "PowerPlant"
       ],
-      "requiredTags": []
+      "requiredTags": [],
+      "corrections": []
     },
     {
       "bt": "7c8d9e0f-1a2b-4c3d-9e4f-5a6b7c8d9e0f",
@@ -89,7 +90,17 @@
         }
       ],
       "tags": [],
-      "requiredTags": []
+      "requiredTags": [],
+      "corrections": [
+        {
+          "pointer": "/ports/0/maxSize",
+          "exportPath": "ports.ports[0].maxSize",
+          "index": null,
+          "raw": 2,
+          "since": "2026-12-11T09:15:00Z",
+          "state": "ACTIVE"
+        }
+      ]
     }
   ]
 }
