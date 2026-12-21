@@ -6,7 +6,8 @@
 > [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md),
 > [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-member-only-share-code.md),
 > [ADR-0477](../adr/0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md),
-> [ADR-0478](../adr/0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md)
+> [ADR-0478](../adr/0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md),
+> [ADR-0479](../adr/0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md)
 > **Status:** Specified, not implemented. The decisions come from the wayfinder map
 > [#3450](https://github.com/krt-profit/basetool/issues/3450); building them is the implementation
 > epic under the roadmap item [#2824](https://github.com/krt-profit/basetool/issues/2824).
@@ -1088,6 +1089,8 @@ Every edit of a convoy route re-plans the per-ship cargo plan with its fairness 
   stops counted, with a hint that "Ab hier weiterbauen" follows after finishing.
 - The edited route is the flight's route from then on; its source stays untouched unless someone
   updates it explicitly (REQ-TRADE-067).
+- Each edit runs on the flight as its base and is applied by the server (REQ-TRADE-145,
+  REQ-TRADE-146); its undo is held on the server (REQ-TRADE-147).
 
 **Acceptance**
 
@@ -1171,7 +1174,8 @@ route is a working state like any other.
 The end screen of a finished personal flight carries "Weiterfliegen?" with "Ab hier weiterbauen":
 the planner opens the start screen with the flight's last terminal as start terminal and the
 flight's ship list and request. Nothing carries over: by plan the hold is empty at the route's end,
-and a toast says so. Flying the new route is a flight of its own.
+and a toast says so. Flying the new route is a flight of its own. The end screen is in
+REQ-TRADE-160.
 
 **Acceptance**
 
@@ -1793,7 +1797,7 @@ This completes REQ-TRADE-067 with each target's update.
 Each page follows the DAS KARTELL design system and updates in place (REQ-FE-001…010); every label is
 in both message bundles. Phone means up to 768 px.
 
-#### REQ-TRADE-107 — One page "Routen" lists saved, unit and shared routes in three tabs
+#### REQ-TRADE-107 — One page "Routen" lists saved, unit and shared routes and the flights in tabs
 
 - Page head: eyebrow "Handel", title "Routen", ghost "Code öffnen", CTA "Neue Route" (to the
   planner). The planner's "Gespeicherte Routen" leads here.
@@ -1809,6 +1813,7 @@ in both message bundles. Phone means up to 768 px.
   "n von 100" per unit, and the rights as a hint line.
 - **Von mir geteilt:** name, stop sequence, code, ships, shared at; "Link kopieren", "Code kopieren"
   and "Teilen widerrufen".
+- A fourth tab "Meine Flüge n" holds the flight history (REQ-TRADE-163).
 
 **Acceptance**
 
@@ -1897,9 +1902,9 @@ in both message bundles. Phone means up to 768 px.
   route fleet as a table of all mission units (checkbox, unit, hangar ship with its owner or the
   type, starting capital, reserve, drive; a unit that cannot be selected greyed with its reason; a
   "Flotte geändert" or "Keine Flotte gewählt" line; "Flotte übernehmen" for managers); "Stoppzeiten
-  dieser Route", collapsible, editable for managers; Losfliegen ("Losfliegen (mein Teil)" for a
-  crew member), "Als meine Route speichern", Für Einheit and Teilen; the key figures, the per-ship
-  table and the timeline with per-ship lists; for managers "Im Planer bearbeiten", "Für die Flotte
+  dieser Route", collapsible, editable for managers; the flight action of REQ-TRADE-162 ("Losfliegen
+  (mein Teil)" for a fleet crew or manager), "Als meine Route speichern", Für Einheit and Teilen;
+  the key figures, the per-ship table and the timeline with per-ship lists; for managers "Im Planer bearbeiten", "Für die Flotte
   optimieren" and "Aus dem Einsatz entfernen".
 - Besides the fleet table and the stop times the plan carries no edit control.
 
@@ -2191,3 +2196,454 @@ report dialog's steps wrap.
 
 - [ ] The stop ratings page, the place page and the report dialog render on a 360 px phone without
   sideways scrolling.
+
+### Flights
+
+A flight follows a route stop by stop, with its progress held on the server so that every device
+and channel shows the same state. The decision is recorded in
+[ADR-0479](../adr/0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md).
+
+#### REQ-TRADE-133 — A flight is a server-held, independent copy of a route with its progress
+
+- A **flight** holds the request, the stops, the cargo plan per ship, the key figures and the data
+  version of the route it follows, plus its **progress**: the position, the loading-job rows, the
+  marks and the edits. A source changed or deleted later leaves it as it is.
+- It remembers its **source** (kind and id) only for the write-back offers (REQ-TRADE-148).
+- A **personal flight** belongs to one member; a **mission flight** to one mission route
+  (REQ-TRADE-136).
+- A hangar ship stays a hangar ship in the flight; one deleted during the flight falls back to its
+  type, marked, as in REQ-TRADE-105.
+- The flown route stays within the route limit, done stops counted (REQ-TRADE-033, REQ-TRADE-064).
+
+**Acceptance**
+
+- [ ] Changing or deleting the source of a running flight changes nothing in the flight.
+- [ ] Deleting a hangar ship of a running flight shows its type, marked, in the flight.
+
+#### REQ-TRADE-134 — "Losfliegen" starts a flight from a job result or a mission route's plan
+
+- "Losfliegen" names a readable route-job result of the member (job id and route index,
+  REQ-TRADE-039), as saving does; no client sends a plan. A working state flies the result of its
+  current step; a saved, unit or shared route the result of its opening re-plan. When that job has
+  expired, starting first re-plans the cargo on the stops shown (REQ-TRADE-050).
+- A **mission route** flies its **stored plan**, the binding briefing (REQ-TRADE-100), read by the
+  server from the route, with its deviations against current data marked.
+- A route with fewer than two stops cannot be flown; a route with missing forced terminals can, with
+  the warning (REQ-TRADE-061).
+
+**Acceptance**
+
+- [ ] A start with a plan in the body, or with another member's job, is refused.
+- [ ] A mission flight starts with the stored plan, not with a recomputation.
+
+#### REQ-TRADE-135 — A member holds at most one personal flight
+
+- "Losfliegen" while a personal flight runs asks "Laufenden Flug abbrechen?" first; confirming
+  ends the running flight as abandoned and starts the new one in one request that names the running
+  flight. A start without that name while one runs answers `409` and changes nothing.
+- A mission flight counts towards nobody's personal flight.
+- Outside missions a flight is never shared: no invitation and no code. In a personal convoy flight
+  its member ticks every ship.
+- A personal flight started on any channel is the same flight on every channel; each write records
+  its channel (`basetool.change_source`).
+
+**Acceptance**
+
+- [ ] A second start without naming the running flight answers `409`; naming it ends the old flight
+  as abandoned and starts the new one.
+- [ ] A member flying a mission flight still starts a personal flight.
+
+#### REQ-TRADE-136 — A mission route has at most one mission flight, flown by its whole fleet
+
+- The first "Losfliegen (mein Teil)" of a fleet crew or a mission manager starts the **mission
+  flight**; a start while one runs opens the running flight instead. Every ship of the route fleet
+  flies in it.
+- It can start while the mission is neither `COMPLETED` nor `CANCELLED`. When the mission becomes
+  either, a running mission flight ends as abandoned.
+- **One convoy position** for the whole fleet: one stop sequence, each leg as long as the slowest
+  ship. **Loading jobs per ship.** **Marks for all**: a terminal's remaining quantity is the
+  convoy's total.
+- While a mission flight runs, "Aus dem Einsatz entfernen" on its mission route answers `409` with
+  the hint to finish or abandon the flight first. A fleet or stop-time change of the mission route
+  changes the stored plan, not the running flight.
+
+**Acceptance**
+
+- [ ] Two concurrent starts of one mission route end with one running mission flight.
+- [ ] Cancelling the mission ends its running mission flight as abandoned.
+- [ ] Removing a mission route with a running mission flight answers `409` and removes nothing.
+
+#### REQ-TRADE-137 — Fleet crews fly a mission flight, managers end it, every reader watches
+
+- A **fleet crew** (the responsible users and the crews of the fleet's mission units) and every
+  mission manager ticks any ship's loading jobs, sets the position, marks, edits, appends, undoes
+  and finishes at the last stop.
+- **Abandoning** a mission flight needs `canManageMission`.
+- Writing the flight's route back into the mission route needs `canManageMission` (REQ-TRADE-148).
+- Every reader of the mission (`canSeeMission`) watches the mission flight live, read-only. A
+  mission member outside the fleet flies the stored plan as a personal flight ("Als eigene Kopie
+  fliegen"), its hangar ships turned into types (REQ-TRADE-105).
+- A ticked loading job shows who ticked it; a deleted account leaves the tick without a name
+  (`ON DELETE SET NULL`).
+
+**Acceptance**
+
+- [ ] A reader outside the fleet who does not manage the mission is refused every flight write.
+- [ ] A fleet crew's abandon is refused; a mission manager's succeeds.
+
+### Flight progress
+
+#### REQ-TRADE-138 — The position moves one step at a time, and a step already taken is done
+
+- The **position** is the current step: a stop, or the leg after it. "Angekommen" and "Stopp
+  erledigt" move one step on; "Zurück" on a leg returns to the stop just left, whose loading jobs
+  become editable again.
+- A step names the step it moves from. A step whose target is already the position answers as done
+  and changes nothing; one from another step answers `409`.
+
+**Acceptance**
+
+- [ ] Two devices sending the same "Angekommen" both succeed and move the position once.
+- [ ] "Zurück" on a leg makes the stop's loading jobs editable again.
+
+#### REQ-TRADE-139 — A loading job is ticked with an actual quantity and an optional actual price
+
+- A **loading job** is one purchase or sale of one commodity by one ship at one stop. Its tick
+  carries the **actual quantity**, prefilled with the planned one and changeable, also above the
+  plan, and an optional **actual price** per SCU, prefilled with the planned price.
+- A purchase is bounded by the ship's free hold and the cash at hand, a sale by that commodity's
+  cargo aboard; a price is positive. An out-of-bound value is refused.
+- Loading jobs are ticked and unticked at the current stop only.
+- Actual quantities and prices give the **cargo aboard**, the **cash at hand** and the **earned
+  profit**: the margin of the ticked sales; cargo still aboard earns nothing yet.
+
+**Acceptance**
+
+- [ ] A sale above the commodity's cargo aboard is refused.
+- [ ] The earned profit counts ticked sales only.
+
+#### REQ-TRADE-140 — A deviating actual value re-plans the rest at once, as one step with its tick
+
+- A tick whose actual quantity or price differs from the plan re-plans the rest (re-plan cargo,
+  fast lane) with the frozen part, the cargo aboard and the cash at hand fixed, and shows the diff.
+- The tick and its re-plan are one step: unticking at the stop takes both back.
+- A purchase below the plan also offers "Ausverkauft markieren" with its alternatives
+  (REQ-TRADE-059).
+
+**Acceptance**
+
+- [ ] A purchase 10 SCU below plan re-plans the later sales; unticking restores the earlier plan.
+
+#### REQ-TRADE-141 — Marks and the new-prices recheck work in a flight as flight state
+
+- Sold-out and no-demand marks (REQ-TRADE-059) and their alternatives (REQ-TRADE-060) work at the
+  current stop and after it; in a flight they are flight state and reach every device.
+- After a price sync the flight view shows "Neue Preise – Route prüfen" (REQ-TRADE-008); a click
+  re-plans the rest as an edit step (REQ-TRADE-145). The flight never changes by itself.
+
+**Acceptance**
+
+- [ ] A mark set on one device shows on the member's other devices.
+- [ ] A price sync during a flight changes nothing until the click.
+
+#### REQ-TRADE-142 — A flight shows earned plus planned profit
+
+The money line reads "Verdient + noch geplant = <total> aUEC", with "Ladung an Bord: n aUEC
+Einkaufswert" beside it.
+
+**Acceptance**
+
+- [ ] After every tick the total equals the earned profit plus the planned profit of the rest.
+
+### Flight locking and live update
+
+#### REQ-TRADE-143 — Position, loading-job rows and route are locked apart
+
+- **Position:** compare-and-set on the step index (REQ-TRADE-138).
+- **Loading-job rows:** one version per row; a write echoes the row's version.
+- **Route:** the stops, the plan, the marks and the edits share one route counter; an edit, mark or
+  re-plan echoes it.
+- A stale echo answers `409` and changes nothing. A tick and its immediate re-plan
+  (REQ-TRADE-140) bump the row and the route together.
+
+**Acceptance**
+
+- [ ] Ticking two different loading jobs from two devices at once both succeed.
+- [ ] A position step and a concurrent mark both succeed.
+- [ ] Two writes of one loading-job row on one version: one answers `409`.
+
+#### REQ-TRADE-144 — A flight's change reaches every viewing device in place
+
+- A personal flight publishes to the live-sync room `traderoutes:{userId}`, sections `flight` and
+  `flight-history`; a mission flight to `mission:{id}`, section `flight`. A page replaces the changed
+  part in place (REQ-FE-001…010) and shows a toast for another device's change.
+- Exchange clients poll the flight.
+
+**Acceptance**
+
+- [ ] A tick on the phone updates the open flight view on the desktop without a reload.
+
+### Edits in flight
+
+#### REQ-TRADE-145 — An edit job in flight names the flight as its base
+
+- An edit in flight runs a building block of REQ-TRADE-044 whose base is the flight (flight id and
+  route counter) instead of a job. The job layer reads the flight's route, its frozen part (done
+  stops and ticked loading jobs with actual quantities and prices), the cargo aboard and the cash at
+  hand, and feeds the engine. REQ-TRADE-066 says what an edit may change.
+- "Nächsten Stopp anhängen" is such an edit: the append dialog over the frozen part; it is disabled
+  at the route limit, done stops counted.
+- Candidate and alternative lists are never applied; taking an entry runs the re-plan that is.
+
+**Acceptance**
+
+- [ ] An edit job on a flight sees the actual quantities of the ticked loading jobs.
+- [ ] An append is refused when the flown route holds the route limit.
+
+#### REQ-TRADE-146 — The server applies an edit result unless the flight changed meanwhile
+
+- When an edit job ends, the server applies its result to the flight if the route counter is
+  unchanged and no loading-job row the result changes was changed meanwhile; this bumps the route
+  counter.
+- Otherwise the job ends as **"Flug inzwischen geändert"** and applies nothing; the device names
+  what changed and offers "Erneut ausführen" and "Verwerfen".
+- No device sends an apply call.
+
+**Acceptance**
+
+- [ ] An edit job whose base route counter moved meanwhile applies nothing.
+- [ ] A tick of an unrelated loading job during an edit job does not stop its apply.
+
+#### REQ-TRADE-147 — Undo in a flight lives on the server until the next tick
+
+- The flight keeps the edit steps since the last tick, at most 50 (a named constant).
+  "Rückgängig" and "Wiederholen" work from any device and, in a mission flight, for every fleet crew;
+  each is a route write on the route counter.
+- A tick clears the history; unticking does not restore it.
+
+**Acceptance**
+
+- [ ] An edit made on the desktop is undone from the phone.
+- [ ] After a tick, "Rückgängig" has nothing to undo.
+
+#### REQ-TRADE-148 — Write-back from a flight takes its content from the flight
+
+Write-back follows REQ-TRADE-067 and REQ-TRADE-106 with the flight's route as content instead of a
+job result: "Gespeicherte Route aktualisieren" and "Als neue gespeicherte Route speichern"; a unit
+route under its rights; a shared route only "Als meine Route speichern"; a mission route only with
+`canManageMission`, followed by the notice of REQ-TRADE-100. The flight goes on unchanged.
+
+**Acceptance**
+
+- [ ] A fleet crew without `canManageMission` cannot update the mission route from the flight.
+
+### Ending a flight and the flight history
+
+#### REQ-TRADE-149 — A flight ends finished, abandoned or expired
+
+- **Finished:** "Route abschließen" at the last stop. **Abandoned:** "Flug abbrechen" after a
+  confirmation, a new personal flight confirmed over it (REQ-TRADE-135), or a mission flight whose
+  mission ends (REQ-TRADE-136). **Expired:** no write for 7 days (`traderoute.flight.expiry`).
+- An ended flight takes no write; its entry follows (REQ-TRADE-150, REQ-TRADE-152).
+- The flight books nothing: route profit stays outside the ledger.
+- Mission-flight state changes are audited in `MISSION`; personal flights and the history are a
+  documented exception to REQ-AUDIT-001. Both are specified with the permissions.
+
+**Acceptance**
+
+- [ ] A write to an ended flight is refused.
+- [ ] A flight without a write for 7 days ends as expired at the next cleanup.
+
+#### REQ-TRADE-150 — Ended personal flights stay in "Meine Flüge" for 90 days, at most 100
+
+- Every ended personal flight leaves a **flight history** entry: the stop sequence, the ship list,
+  the final plan with actual quantities and prices, the source kind, the outcome ("abgeschlossen",
+  "abgebrochen an Stopp n", "abgelaufen an Stopp n"), the earned profit beside the planned one and
+  the date it ended. It holds **no stop, leg or duration times**.
+- An entry is kept 90 days (`traderoute.flight.history-retention`), at most 100 per member (a named
+  constant; the oldest goes). Its member deletes it at once.
+- Only its member reads an entry; another member's id answers `404`.
+
+**Acceptance**
+
+- [ ] The 101st entry deletes the oldest.
+- [ ] An entry holds no stop, leg or duration time.
+
+#### REQ-TRADE-151 — A history entry is flown again through the planner or saved as a route
+
+- **"Nochmal fliegen"** re-plans the cargo on the entry's stops with its request and ships on
+  current data and opens the result in the planner as a working state; the flight starts there with
+  "Losfliegen".
+- **"Als Route speichern"** saves the entry's final route as a saved route, under the limit of
+  REQ-TRADE-081.
+
+**Acceptance**
+
+- [ ] "Nochmal fliegen" starts no flight by itself.
+
+#### REQ-TRADE-152 — An ended mission flight stays with its mission route
+
+An ended mission flight leaves its entry with its mission route (the fields of REQ-TRADE-150, per
+ship); it enters no pilot's history and is deleted with its mission route or its mission.
+
+**Acceptance**
+
+- [ ] An ended mission flight shows on its mission route and in no member's "Meine Flüge".
+
+#### REQ-TRADE-153 — Flights go with the account and hide while the switch is off
+
+- A personal flight and its member's history go with the account (`ON DELETE CASCADE` to
+  `app_user`, REQ-DATA-008).
+- While `traderoutes.enabled` is off, flights and the history answer `404 TRADE_ROUTES_DISABLED`
+  and stay stored; the mission page hides its flights with its "Routen" tab.
+
+**Acceptance**
+
+- [ ] Deleting an account deletes its personal flight and history.
+- [ ] With the switch off, a running flight answers `404` and is there again once it is on.
+
+#### REQ-TRADE-154 — A daily job ends expired flights and deletes old history entries
+
+The scheduled job `traderoute_flight_cleanup` runs daily, whatever the switch: it ends the flights
+past their expiry and deletes the history entries past their retention. Its monitoring is specified
+with the permissions.
+
+**Acceptance**
+
+- [ ] One run ends every expired flight and deletes every entry older than 90 days.
+
+### Flight surfaces
+
+Each surface follows the DAS KARTELL design system and updates in place (REQ-FE-001…010); every
+label is in both message bundles. Phone means up to 768 px.
+
+#### REQ-TRADE-155 — The flight view is a full-screen layer with its head and progress
+
+- "Losfliegen", "Fortsetzen" and "Mitfliegen" open a full-screen layer. Head: "Flug · <source> ·
+  seit <time>" or "Einsatzflug · <mission>", the route name (REQ-TRADE-079), "Route anpassen" and
+  "Schließen"; the progress segments, one per stop.
+- In a convoy "Ansicht für" shows the whole convoy or one ship's share; a crew's view opens preset to
+  its ship.
+- The money line of REQ-TRADE-142.
+- A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
+
+**Acceptance**
+
+- [ ] A reader's flight view carries no enabled write control.
+
+#### REQ-TRADE-156 — At a stop the flight view lists the loading jobs to tick
+
+- "Stopp n von m", the terminal large, its symbols and the ratings of REQ-TRADE-131 with "Stopp
+  bewerten" (REQ-TRADE-130).
+- The loading jobs, sales first, as large checkboxes of the chosen ship: one tap takes the planned
+  quantity and price; "Menge/Preis" opens "Ist-Menge" and "Ist-Preis", prefilled, with "Abhaken". A
+  ticked job reads "Ist n SCU à p · abgehakt von <who>", a deviation in the warning tint ("statt
+  …").
+- "Ausverkauft" per buy job and "Keine Nachfrage" per sell job open the mark dialog with its report
+  offer (REQ-TRADE-059, REQ-TRADE-130). The stop time shows.
+- Footer CTA "Stopp erledigt (n offen)"; "Flug abbrechen" as quiet danger with a confirmation, for a
+  mission flight only for managers.
+
+**Acceptance**
+
+- [ ] One tap ticks a loading job with the planned quantity and price.
+
+#### REQ-TRADE-157 — On a leg the flight view shows the way and what follows
+
+- "Fliege zu <terminal>", the duration, the distance in Gm and the cargo aboard; a detour as a large
+  warning box (REQ-TRADE-030); the gateway sequence as numbered steps. Footer "Zurück" and CTA
+  "Angekommen".
+- Under the current step "Danach" lists the next 3 stops with number, terminal and loading jobs,
+  then "+n weitere anzeigen", which expands the rest in place; "Weniger anzeigen" closes it.
+
+**Acceptance**
+
+- [ ] On a 10-stop route "Danach" shows 3 stops and expands to the rest.
+
+#### REQ-TRADE-158 — The re-plan card and the conflict banner explain what changed
+
+- After an immediate re-plan (REQ-TRADE-140) the card "Rest neu geplant" shows the step, profit
+  before → now and the changed lines; unsold cargo moves to a later buyer as a new line or stays as
+  "kein Abnehmer auf dem Rest der Route". A purchase below plan offers "Ausverkauft markieren"; the
+  card says that unticking also takes the re-plan back.
+- "Flug inzwischen geändert" (REQ-TRADE-146) is a danger banner that names what changed and on which
+  device ("Dein Handy hat … abgehakt, während deine Änderung lief.") and the step not applied, with
+  "Erneut ausführen" and "Verwerfen".
+
+**Acceptance**
+
+- [ ] A conflicting edit job shows the banner and leaves the flight unchanged.
+
+#### REQ-TRADE-159 — "Route anpassen" opens the flight's timeline with the server-held undo
+
+- The timeline of REQ-TRADE-066 with the diff block, the warnings and the money line; on phones the
+  stop index (REQ-TRADE-078) with done stops greyed.
+- A work bar with "Rückgängig (n)" and "Wiederholen", the note that undo is held on the server for
+  every device (in a mission flight for every fleet crew) and that ticking clears it, and CTA
+  "Zurück zum Flug".
+
+**Acceptance**
+
+- [ ] The undo count equals the server's edit steps since the last tick on every device.
+
+#### REQ-TRADE-160 — The last stop offers the next stop, finishing and building on
+
+- At the last planned stop a dashed note "Letzter geplanter Stopp …" and in the foot "Nächsten
+  Stopp anhängen" (outline) beside the CTA "Route abschließen" (REQ-TRADE-066); at the route limit
+  the button is disabled and the note points to "Ab hier weiterbauen".
+- The **end screen** shows the outcome, earned beside planned at the start, the hint on "Meine
+  Flüge" (or the mission route), "Nochmal fliegen", "Als Route speichern" and "Schließen"; after a
+  finished personal flight the card "Weiterfliegen?" with "Ab hier weiterbauen" (REQ-TRADE-071).
+
+**Acceptance**
+
+- [ ] At the route limit "Nächsten Stopp anhängen" is disabled and the note names the next step.
+
+#### REQ-TRADE-161 — A running-flight bar shows on every page while a personal flight runs
+
+While a personal flight runs and its view is closed, a sticky bar under the header reads "Flug
+läuft", the route name, "Stopp n von m · <terminal>" or "unterwegs nach <terminal>", with CTA
+"Fortsetzen". The stop index sits under it (REQ-TRADE-078).
+
+**Acceptance**
+
+- [ ] Ending the flight on another device removes the bar in place.
+
+#### REQ-TRADE-162 — The mission tab shows a running and the last mission flight
+
+- On the "Routen" tab (REQ-TRADE-112) a route tile with a running mission flight carries "Einsatzflug
+  läuft"; its expanded plan shows the card "Einsatzflug läuft · Konvoi an Stopp n von m ·
+  <terminal>" with the progress segments, per fleet ship "n von m Ladeaufträgen", the last activity
+  and the earned amount, and for managers the note that "Route aktualisieren" changes the stored
+  plan, not the running flight.
+- Fleet crews and managers get "Losfliegen (mein Teil)" while none runs and "Mitfliegen (mein Teil)"
+  while one runs; readers get "Live ansehen"; a mission member outside the fleet gets "Als eigene
+  Kopie fliegen" (REQ-TRADE-137). The crew card (REQ-TRADE-113) carries the same action.
+- An ended mission flight: "Letzter Einsatzflug: <outcome> <date> · verdient n von geplant m aUEC"
+  with "Details" (stop, side, commodity, planned and actual quantity, actual price).
+
+**Acceptance**
+
+- [ ] Each viewer sees the flight action that matches their part in the mission.
+
+#### REQ-TRADE-163 — "Meine Flüge" is the fourth tab of the routes page
+
+The tab "Meine Flüge n" (REQ-TRADE-107) lists the member's history entries, newest first: stop
+sequence and source kind, outcome, ships, earned with "geplant", ended; "n von 100", the hint on 90
+days, on no times kept and that only the member sees it. Row actions "Nochmal fliegen", "Als Route
+speichern" and "Löschen"; a row opens the entry's detail.
+
+**Acceptance**
+
+- [ ] Deleting an entry removes the row in place on every open device.
+
+#### REQ-TRADE-164 — The flight surfaces fit a phone
+
+Up to 768 px the flight head stacks, the actual-value fields go two per row with the button below,
+the running-flight bar wraps, "Nächsten Stopp anhängen" and "Route abschließen" share the width,
+and the mission-flight card goes to one column.
+
+**Acceptance**
+
+- [ ] The flight view, the end screen and "Meine Flüge" render on a 360 px phone without sideways
+  scrolling.

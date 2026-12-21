@@ -544,3 +544,4 @@ either end.
 | [0476](0476-shared-routes-are-frozen-copies-behind-a-member-only-share-code.md) | Shared routes are frozen copies behind a member-only share code | Accepted |
 | [0477](0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md) | Unit and mission routes are independent copies, and a mission route's stored plan is binding until a manager updates it | Accepted |
 | [0478](0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md) | Stop ratings are anonymous per-visit reports, one member one vote, decayed by half-life, organisation-wide | Accepted |
+| [0479](0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md) | Route flights are server-held copies with per-part locking and one shared flight per mission route | Accepted |
