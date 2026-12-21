@@ -82,17 +82,19 @@ class ExchangeRoutesContractTest {
   @Test
   void aCatalogueDomainsEntryAndPagesAreReadsUnderTheDomainsOwnScope() {
     Map<String, String> scopes =
-        Map.of(
-            "manufacturers", "exchange.catalog.manufacturers.read",
-            "items", "exchange.catalog.items.read",
-            "blueprints", "exchange.catalog.blueprints.read",
-            "commodities", "exchange.catalog.commodities.read",
-            "blueprint-pools", "exchange.catalog.blueprints.read",
-            "contracts", "exchange.catalog.contracts.read",
-            "contract-scenarios", "exchange.catalog.contracts.read",
-            "factions", "exchange.catalog.factions.read",
-            "ships", "exchange.catalog.ships.read",
-            "loadouts", "exchange.catalog.loadouts.read");
+        Map.ofEntries(
+            Map.entry("manufacturers", "exchange.catalog.manufacturers.read"),
+            Map.entry("items", "exchange.catalog.items.read"),
+            Map.entry("blueprints", "exchange.catalog.blueprints.read"),
+            Map.entry("commodities", "exchange.catalog.commodities.read"),
+            Map.entry("blueprint-pools", "exchange.catalog.blueprints.read"),
+            Map.entry("contracts", "exchange.catalog.contracts.read"),
+            Map.entry("contract-scenarios", "exchange.catalog.contracts.read"),
+            Map.entry("factions", "exchange.catalog.factions.read"),
+            Map.entry("ships", "exchange.catalog.ships.read"),
+            Map.entry("loadouts", "exchange.catalog.loadouts.read"),
+            Map.entry("starmap", "exchange.catalog.starmap.read"),
+            Map.entry("shops", "exchange.catalog.shops.read"));
     scopes.forEach((domain, scope) -> {
       for (String path :
           List.of("/exchange/v1/catalog/" + domain, "/exchange/v1/catalog/" + domain + "/v/7/1")) {

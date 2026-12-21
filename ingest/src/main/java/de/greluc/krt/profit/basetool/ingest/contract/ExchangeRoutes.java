@@ -100,6 +100,12 @@ public final class ExchangeRoutes {
   /** The loadouts catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-025). */
   public static final String CATALOG_LOADOUTS = "/catalog/loadouts";
 
+  /** The starmap catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-026). */
+  public static final String CATALOG_STARMAP = "/catalog/starmap";
+
+  /** The shops catalogue domain's entry point below {@link #GATEWAY} (REQ-CATX-027). */
+  public static final String CATALOG_SHOPS = "/catalog/shops";
+
   /** One snapshot page below a catalogue domain's entry point (REQ-CATX-005). */
   public static final String CATALOG_PAGE = "/v/{version}/{page}";
 
@@ -135,6 +141,12 @@ public final class ExchangeRoutes {
 
   /** The loadouts domain's name in the catalogue limits (REQ-CATX-014). */
   public static final String CATALOG_DOMAIN_LOADOUTS = "loadouts";
+
+  /** The starmap domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_STARMAP = "starmap";
+
+  /** The shops domain's name in the catalogue limits (REQ-CATX-014). */
+  public static final String CATALOG_DOMAIN_SHOPS = "shops";
 
   /** The snapshot variant the member's catalogue routes serve (REQ-CATX-002). */
   public static final String CATALOG_MEMBER_VARIANT = "member";
@@ -262,6 +274,23 @@ public final class ExchangeRoutes {
               GATEWAY + CATALOG_LOADOUTS + CATALOG_PAGE,
               "exchange.catalog.loadouts.read",
               CATALOG_DOMAIN_LOADOUTS,
+              true),
+          catalog(
+              GATEWAY + CATALOG_STARMAP,
+              "exchange.catalog.starmap.read",
+              CATALOG_DOMAIN_STARMAP,
+              false),
+          catalog(
+              GATEWAY + CATALOG_STARMAP + CATALOG_PAGE,
+              "exchange.catalog.starmap.read",
+              CATALOG_DOMAIN_STARMAP,
+              true),
+          catalog(
+              GATEWAY + CATALOG_SHOPS, "exchange.catalog.shops.read", CATALOG_DOMAIN_SHOPS, false),
+          catalog(
+              GATEWAY + CATALOG_SHOPS + CATALOG_PAGE,
+              "exchange.catalog.shops.read",
+              CATALOG_DOMAIN_SHOPS,
               true),
           route(HttpMethod.GET, GATEWAY + LOANER_MATRIX, "exchange.hangar.read"),
           route(HttpMethod.GET, GATEWAY + MEMBER_BLUEPRINTS, "exchange.blueprints.read"),

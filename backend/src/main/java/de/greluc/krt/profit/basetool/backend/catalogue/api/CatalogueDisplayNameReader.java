@@ -28,9 +28,10 @@ import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Reads the English display names, ship roles and careers the member variant of the catalogue
- * exchange carries (REQ-CATX-021, REQ-CATX-023, REQ-CATX-024, ADR-0468); the only seam through
- * which a game text reaches the exchange. It never reads a description or a German text, and the
- * public variant never uses it. Every method runs inside the caller's read-only transaction.
+ * exchange carries (REQ-CATX-021, REQ-CATX-023, REQ-CATX-024, REQ-CATX-026, ADR-0468); the only
+ * seam through which a game text reaches the exchange. It never reads a description or a German
+ * text, and the public variant never uses it. Every method runs inside the caller's read-only
+ * transaction.
  */
 public interface CatalogueDisplayNameReader {
 
@@ -60,6 +61,15 @@ public interface CatalogueDisplayNameReader {
   @NotNull
   @Unmodifiable
   Map<UUID, ShipTexts> shipTexts();
+
+  /**
+   * Reads the English names of the starmap objects.
+   *
+   * @return the names by the object's P4K GUID; an object without a name is missing
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, String> starmapNames();
 
   /**
    * The English texts of one ship type.

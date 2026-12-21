@@ -46,6 +46,7 @@ class CatalogueDisplayNameReaderService implements CatalogueDisplayNameReader {
   private final CatalogueContractFactsRepository contracts;
   private final CatalogueFactionFactsRepository factions;
   private final CatalogueShipFactsRepository ships;
+  private final StarmapObjectRepository starmapObjects;
 
   @NotNull
   @Override
@@ -94,6 +95,20 @@ class CatalogueDisplayNameReaderService implements CatalogueDisplayNameReader {
       }
     }
     return Map.copyOf(texts);
+  }
+
+  @NotNull
+  @Override
+  @Transactional(propagation = Propagation.MANDATORY)
+  public Map<UUID, String> starmapNames() {
+    Map<UUID, String> names = new HashMap<>();
+    for (StarmapObject object : starmapObjects.findAll()) {
+      String name = object.getName();
+      if (name != null) {
+        names.put(object.getP4kUuid(), name);
+      }
+    }
+    return Map.copyOf(names);
   }
 
   /**

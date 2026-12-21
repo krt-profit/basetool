@@ -446,7 +446,8 @@ FROM (VALUES ('exchange.connect'), ('exchange.blueprints.read'), ('exchange.blue
              ('exchange.catalog.manufacturers.read'), ('exchange.catalog.items.read'),
              ('exchange.catalog.blueprints.read'), ('exchange.catalog.commodities.read'),
              ('exchange.catalog.contracts.read'), ('exchange.catalog.factions.read'),
-             ('exchange.catalog.ships.read'), ('exchange.catalog.loadouts.read')) AS c (capability)
+             ('exchange.catalog.ships.read'), ('exchange.catalog.loadouts.read'),
+             ('exchange.catalog.starmap.read'), ('exchange.catalog.shops.read')) AS c (capability)
 UNION ALL
 SELECT '5a4d0000-0000-4000-8000-000000002302'::uuid, c.capability
 FROM (VALUES ('exchange.connect'), ('exchange.blueprints.read')) AS c (capability)

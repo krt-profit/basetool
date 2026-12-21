@@ -44,6 +44,7 @@ class CatalogueDisplayNameReaderServiceTest {
   @Mock private CatalogueContractFactsRepository contracts;
   @Mock private CatalogueFactionFactsRepository factions;
   @Mock private CatalogueShipFactsRepository ships;
+  @Mock private StarmapObjectRepository starmapObjects;
 
   @InjectMocks private CatalogueDisplayNameReaderService service;
 
@@ -137,6 +138,22 @@ class CatalogueDisplayNameReaderServiceTest {
                 new CatalogueDisplayNameReader.ShipTexts("Light Freight", "Transporter"),
                 roleOnly.getId(),
                 new CatalogueDisplayNameReader.ShipTexts("Snub Fighter", null)));
+  }
+
+  @Test
+  void aStarmapObjectCarriesItsEnglishNameByGuidAndAnUnnamedObjectIsLeftOut() {
+    StarmapObject station = new StarmapObject();
+    station.setId(UUID.randomUUID());
+    station.setP4kUuid(UUID.randomUUID());
+    station.setName("Port Olisar");
+    station.setNameDe("Port Olisar DE");
+    StarmapObject unnamed = new StarmapObject();
+    unnamed.setId(UUID.randomUUID());
+    unnamed.setP4kUuid(UUID.randomUUID());
+    when(starmapObjects.findAll()).thenReturn(List.of(station, unnamed));
+
+    assertThat(service.starmapNames())
+        .containsExactlyEntriesOf(Map.of(station.getP4kUuid(), "Port Olisar"));
   }
 
   private static ReputationPerk perk(@Nullable String name) {

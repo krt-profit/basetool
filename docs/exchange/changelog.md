@@ -5,6 +5,16 @@ Changes to the Exchange API contract, newest first. Every change within `v1` is 
 
 ## 2026-12-21
 
+- **New: the catalogue domains `starmap` and `shops`.**
+  `GET /exchange/v1/catalog/starmap` and its pages deliver one row per starmap object with its
+  type, parent, star system, position and storage registration, for members with its English
+  name and whether the Basetool's starmap shows it, behind the scope
+  `exchange.catalog.starmap.read`. `GET /exchange/v1/catalog/shops` and its pages deliver one row
+  per shop with its entity, location, kind, brand, starmap object and item list, without prices,
+  to members only, behind the scope `exchange.catalog.shops.read`
+  ([catalogue domains](resources/catalog-domains.md)).
+  Additive: new routes, the new schemas `catalog-starmap` and `catalog-shops`, and the page
+  definitions `starmapPage`, `starmapPublicPage` and `shopsPage`.
 - **New: the catalogue domains `ships` and `loadouts`.**
   `GET /exchange/v1/catalog/ships` and its pages deliver one row per ship and vehicle type with
   its manufacturer, vehicle kind, variant group, size, crew, mass, hull health, cargo, tags and

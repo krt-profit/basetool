@@ -132,7 +132,7 @@ public class ExchangeCatalogMetrics {
       @NotNull MeterRegistry meterRegistry, @NotNull ExchangeCatalogDomain domain) {
     Map<ExchangeCatalogVariant, AtomicLong> perVariant =
         new EnumMap<>(ExchangeCatalogVariant.class);
-    for (ExchangeCatalogVariant variant : ExchangeCatalogVariant.values()) {
+    for (ExchangeCatalogVariant variant : domain.variants()) {
       AtomicLong holder = new AtomicLong();
       Gauge.builder(
               ExchangeMetricNames.EXCHANGE_CATALOG_SNAPSHOT_VERSION,

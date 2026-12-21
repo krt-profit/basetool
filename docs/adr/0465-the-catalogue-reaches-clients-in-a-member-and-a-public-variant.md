@@ -8,7 +8,7 @@
   [ADR-0344](0344-game-texts-and-game-media-never-leave-the-basetool-to-third-parties.md) ·
   [ADR-0448](0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md) ·
   [ADR-0466](0466-catalogue-domains-are-delivered-as-versioned-snapshots.md) · epic #2900 · #3106 ·
-  #3073 · #3074 · #3080 · #3089 · #3098 · #3109
+  #3073 · #3074 · #3080 · #3089 · #3098 · #3103 · #3109
 
 ## Context
 
@@ -23,7 +23,9 @@ first chose members only (#3073), then no public query (#3087); the owner revers
 1. **Two variants per catalogue domain.** `member` reaches a member's approved client over the
    exchange gateway (DPoP, member-bound device-grant token, a read scope per domain,
    `exchange.catalog.<domain>.read`, default deny). `public` is built beside it and served later on
-   an anonymous public route (#3109, its own ADR), switched off by default.
+   an anonymous public route (#3109, its own ADR), switched off by default. The owner exempted one
+   domain: `shops` is member-only, with no public variant, page schema or route (REQ-CATX-027,
+   #3103).
 2. **`member` is a strict superset of `public`.**
    - `public` holds the green P4K values whose origin is `UNENCRYPTED` (ADR-0448), checked per
      value. A value with no attested origin — a UEX or SC Wiki value, or one another writer

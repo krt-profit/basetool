@@ -17,6 +17,8 @@ cursor.
 | `factions` | `exchange.catalog.factions.read` | one per faction reputation |
 | `ships` | `exchange.catalog.ships.read` | one per ship or vehicle type |
 | `loadouts` | `exchange.catalog.loadouts.read` | one per type with a default loadout |
+| `starmap` | `exchange.catalog.starmap.read` | one per starmap object |
+| `shops` | `exchange.catalog.shops.read` | one per shop |
 
 A route needs its domain's scope — `blueprint-pools` is read with the blueprints' scope,
 `contract-scenarios` with the contracts' scope; without it the answer is `403 SCOPE_MISSING`.
@@ -321,6 +323,43 @@ has no row. A port has the shape of an item's `defaultLoadout`: `path` joins the
 the type's root with `/`, the ports are ordered by `path`, `itemBt` is a row of `items`. Port
 display names are not delivered, and the public variant carries no `flags`.
 
+### `starmap`
+
+| Field | Meaning |
+| --- | --- |
+| `className`, `recordPath` | the object's class name and record path in the game files |
+| `name` | the English display name |
+| `type` | the object type, e.g. `Planet` or `Station` |
+| `parentBt`, `parentGuid` | the parent object, a row of `starmap` |
+| `starSystem` | the star system folder that places the object, e.g. `stanton` |
+| `positionX`, `positionY`, `positionZ` | the position in metres |
+| `storageSlots`, `storageVisibleToPlayer` | the storage registration's slots and visibility |
+| `storageLawful`, `storageImpoundLocation` | whether the storage is lawful and an impound |
+| `storageInventoryBt`, `storageInventoryGuid` | the object whose storage this one uses |
+
+`visibleInBasetool` says whether the Basetool's starmap shows the object. `name` is member-only;
+the German name is not delivered. The domain has no redirects.
+
+### `shops`
+
+Members only: the domain has no public variant.
+
+| Field | Meaning |
+| --- | --- |
+| `key` | the shop's identity, the CryGUID chain down to the shop entity |
+| `entityGuid`, `entityName` | the shop entity's CryGUID and name |
+| `registryName` | the registry's shop name |
+| `starSystem`, `locationName` | the star system folder and the location container |
+| `kind` | the shop kind, e.g. `COMMEX`, `BAR` or `DEALERSHIP`, or `UNKNOWN` |
+| `brand` | the brand folder |
+| `commodityExchange` | whether the shop is a commodity exchange or terminal |
+| `inventory` | the inventory file's stem, `null` while the item list is unknown |
+| `starmapObjectBt`, `starmapObjectGuid` | the starmap object at the location, a row of `starmap` |
+| `items` | `[{itemBt, itemGuid}]`, the items the shop's list names, each a row of `items` |
+
+`guid` is derived from `key`. `items` is ordered by `itemGuid` and `null` while the list is
+unknown. Prices are not delivered. The domain has no redirects.
+
 ### Correction markers
 
 Curators and scmdb correct values the game files get wrong. Each entry of a row's `corrections`
@@ -352,7 +391,10 @@ is only valid for the row it arrives with, since the list order can change betwe
 corrected value of a blueprint's recipe marks `/recipe` as a whole. A commodity row also marks
 the corrections of its resource groups and its resource type, after its own; a faction row those
 of its scopes, then of its standings, after its own. A ship's corrected `variantOf` marks
-`/variantOfGuid`.
+`/variantOfGuid`. A starmap object's corrected `system` marks `/starSystem`, a coordinate of its
+`position` (index 0, 1, 2) `/positionX`, `/positionY` or `/positionZ`, a field of its `storage`
+the matching `storage…` field. A shop's corrected `system` marks `/starSystem`, its `location`
+`/locationName`, an entry of its `itemGuids` `/items`.
 Only corrections of delivered values are marked: none for names, descriptions or loadouts, and
 none while a row is retired as `P4K_DELETED`.
 

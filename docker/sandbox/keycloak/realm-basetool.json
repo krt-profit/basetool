@@ -1527,6 +1527,58 @@
           "protocolMapper": "oidc-audience-mapper"
         }
       ]
+    },
+    {
+      "attributes": {
+        "consent.screen.text": "${xchConsentCatalogRead}",
+        "display.on.consent.screen": "true",
+        "gui.order": "34",
+        "include.in.openid.provider.metadata": "true",
+        "include.in.token.scope": "true"
+      },
+      "name": "exchange.catalog.starmap.read",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.custom.audience": "basetool-ingest",
+            "introspection.token.claim": "true",
+            "lightweight.claim": "false"
+          },
+          "consentRequired": false,
+          "name": "aud-basetool-ingest",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        }
+      ]
+    },
+    {
+      "attributes": {
+        "consent.screen.text": "${xchConsentCatalogRead}",
+        "display.on.consent.screen": "true",
+        "gui.order": "35",
+        "include.in.openid.provider.metadata": "true",
+        "include.in.token.scope": "true"
+      },
+      "name": "exchange.catalog.shops.read",
+      "protocol": "openid-connect",
+      "protocolMappers": [
+        {
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "included.custom.audience": "basetool-ingest",
+            "introspection.token.claim": "true",
+            "lightweight.claim": "false"
+          },
+          "consentRequired": false,
+          "name": "aud-basetool-ingest",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper"
+        }
+      ]
     }
   ],
   "clientSessionIdleTimeout": 0,
@@ -1762,6 +1814,8 @@
         "exchange.catalog.factions.read",
         "exchange.catalog.ships.read",
         "exchange.catalog.loadouts.read",
+        "exchange.catalog.starmap.read",
+        "exchange.catalog.shops.read",
         "offline_access"
       ],
       "protocol": "openid-connect",
@@ -1840,6 +1894,8 @@
         "exchange.catalog.factions.read",
         "exchange.catalog.ships.read",
         "exchange.catalog.loadouts.read",
+        "exchange.catalog.starmap.read",
+        "exchange.catalog.shops.read",
         "offline_access"
       ],
       "protocol": "openid-connect",

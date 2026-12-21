@@ -66,7 +66,7 @@ public final class ExchangeSeam {
   public static final String CONNECT = "exchange.connect";
 
   /**
-   * The 62 relay operations on 59 backend paths, each with the gateway route that relays it, the
+   * The 66 relay operations on 63 backend paths, each with the gateway route that relays it, the
    * capability both sides demand and the published schemas of its body and answer.
    */
   public static final @Unmodifiable List<RelayOperation> OPERATIONS =
@@ -272,6 +272,38 @@ public final class ExchangeSeam {
               false,
               null,
               "catalog-page.schema.json#/$defs/loadoutsPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/starmap",
+              "/catalog/domains/starmap",
+              "exchange.catalog.starmap.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/starmap/v/{version}/{page}",
+              "/catalog/domains/starmap/v/{version}/{page}",
+              "exchange.catalog.starmap.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/starmapPage"),
+          new RelayOperation(
+              "GET",
+              "/catalog/shops",
+              "/catalog/domains/shops",
+              "exchange.catalog.shops.read",
+              false,
+              null,
+              "catalog-entry.schema.json"),
+          new RelayOperation(
+              "GET",
+              "/catalog/shops/v/{version}/{page}",
+              "/catalog/domains/shops/v/{version}/{page}",
+              "exchange.catalog.shops.read",
+              false,
+              null,
+              "catalog-page.schema.json#/$defs/shopsPage"),
           new RelayOperation(
               "GET",
               "/loaner-matrix",
@@ -602,7 +634,7 @@ public final class ExchangeSeam {
           INSTALLATION_HEADER,
           CONNECTED_AT_HEADER);
 
-  /** The thirty-three capability scopes. */
+  /** The thirty-five capability scopes. */
   public static final @Unmodifiable Set<String> CAPABILITY_SCOPES =
       Set.of(
           CONNECT,
@@ -637,7 +669,9 @@ public final class ExchangeSeam {
           "exchange.catalog.contracts.read",
           "exchange.catalog.factions.read",
           "exchange.catalog.ships.read",
-          "exchange.catalog.loadouts.read");
+          "exchange.catalog.loadouts.read",
+          "exchange.catalog.starmap.read",
+          "exchange.catalog.shops.read");
 
   /**
    * The capability scopes that gate no route of their own and add to the answer of another route's

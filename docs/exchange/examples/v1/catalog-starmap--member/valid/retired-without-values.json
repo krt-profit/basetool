@@ -1,0 +1,29 @@
+{
+  "bt": "8c9d0e1f-2a3b-4c4d-8e5f-6a7b8c9d0e1f",
+  "guid": "d3e4f5a6-b7c8-4d9e-8f0a-1b2c3d4e5f6a",
+  "retired": {
+    "reason": "P4K_DELETED",
+    "at": "2026-12-01T00:00:00Z"
+  },
+  "visibleInBasetool": false,
+  "sources": [
+    "P4K"
+  ],
+  "className": "Stanton2_L1",
+  "recordPath": "libs/foundry/records/starmap/pu/system/stanton/stanton2_l1.xml",
+  "name": null,
+  "type": null,
+  "parentBt": null,
+  "parentGuid": null,
+  "starSystem": "stanton",
+  "positionX": null,
+  "positionY": null,
+  "positionZ": null,
+  "storageSlots": null,
+  "storageVisibleToPlayer": null,
+  "storageLawful": null,
+  "storageImpoundLocation": null,
+  "storageInventoryBt": null,
+  "storageInventoryGuid": null,
+  "corrections": []
+}

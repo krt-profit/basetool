@@ -535,6 +535,10 @@ class ExchangeGoldenAnswerTest {
     routes.put("route-get-catalog-ships-page", get("/catalog/ships/v/7/1"));
     routes.put("route-get-catalog-loadouts", get("/catalog/loadouts"));
     routes.put("route-get-catalog-loadouts-page", get("/catalog/loadouts/v/7/1"));
+    routes.put("route-get-catalog-starmap", get("/catalog/starmap"));
+    routes.put("route-get-catalog-starmap-page", get("/catalog/starmap/v/7/1"));
+    routes.put("route-get-catalog-shops", get("/catalog/shops"));
+    routes.put("route-get-catalog-shops-page", get("/catalog/shops/v/7/1"));
     routes.put("route-get-loaner-matrix", get("/loaner-matrix"));
     routes.put("route-get-blueprints", get("/me/blueprints?cursor=c-17&limit=50"));
     routes.put(
@@ -709,6 +713,14 @@ class ExchangeGoldenAnswerTest {
             fixture("catalog-entry/valid/loadouts-member.json");
         case "GET /api/v1/exchange/catalog/domains/loadouts/v/{version}/{page}" ->
             fixture("catalog-page--loadoutsPage/valid/first-page.json");
+        case "GET /api/v1/exchange/catalog/domains/starmap" ->
+            fixture("catalog-entry/valid/starmap-member.json");
+        case "GET /api/v1/exchange/catalog/domains/starmap/v/{version}/{page}" ->
+            fixture("catalog-page--starmapPage/valid/first-page.json");
+        case "GET /api/v1/exchange/catalog/domains/shops" ->
+            fixture("catalog-entry/valid/shops-member.json");
+        case "GET /api/v1/exchange/catalog/domains/shops/v/{version}/{page}" ->
+            fixture("catalog-page--shopsPage/valid/first-page.json");
         case "GET /api/v1/exchange/loaner-matrix" ->
             fixture("loaner-matrix/valid/granted-and-possible.json");
         case "GET /api/v1/exchange/me/blueprints" -> fixture("page--blueprintPage/valid/feed.json");

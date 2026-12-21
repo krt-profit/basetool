@@ -14,7 +14,7 @@ The developer reference is
 [`docs/exchange/resources/catalog-domains.md`](../exchange/resources/catalog-domains.md).
 
 The decisions come from epic #2900, the wayfinder map #3072 and its tickets (#3073, #3074, #3078,
-#3080, #3081, #3084–#3089, #3101, #3106).
+#3080, #3081, #3084–#3089, #3101, #3103, #3106).
 
 ## Requirements
 
@@ -38,13 +38,17 @@ consent line, `xchConsentCatalogRead` (REQ-XCH-005). The domains served:
 | `factions` | `exchange.catalog.factions.read` | one per faction reputation |
 | `ships` | `exchange.catalog.ships.read` | one per ship or vehicle type |
 | `loadouts` | `exchange.catalog.loadouts.read` | one per ship or vehicle type with a stored default loadout |
+| `starmap` | `exchange.catalog.starmap.read` | one per starmap object |
+| `shops` | `exchange.catalog.shops.read` | one per shop, member variant only |
 
 No client is granted a catalogue scope before the limits of #3099 are in force.
 
 ### REQ-CATX-002 — each domain has a member and a public variant
 
-Each domain is built in two variants (ADR-0465). The member route serves `member`; `public` is
-built for the public route of #3109 and not served yet.
+Each domain is built in two variants (ADR-0465), except `shops`, which is built, stored and
+measured in `member` alone: it has no public variant, no public page schema and no public route
+(REQ-CATX-027). The member route serves `member`; `public` is built for the public route of #3109
+and not served yet.
 
 - **`public`** takes a value only when the P4K import attested its origin `UNENCRYPTED` for the
   value the column holds now (REQ-P4K-085). A value without an attestation — a UEX or SC Wiki value,
@@ -52,11 +56,11 @@ built for the public route of #3109 and not served yet.
   public value and neither an administrator nor the P4K review hid it. Public rows carry no
   `visibleInBasetool` and no `sources`.
 - **`member`** adds the values of origin `ENCRYPTED`, the SC Wiki values and the display names (the
-  English `name`, never `name_de`). In the domains `contracts`, `contract-scenarios` and
-  `factions` the display names, and in `ships` the role and career, are game texts,
+  English `name`, never `name_de`). In the domains `contracts`, `contract-scenarios`, `factions`
+  and `starmap` the display names, and in `ships` the role and career, are game texts,
   delivered to members by exception ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)):
-  only the English names REQ-CATX-021 and REQ-CATX-023 list and the English role and career
-  of REQ-CATX-024, never a description.
+  only the English names REQ-CATX-021, REQ-CATX-023 and REQ-CATX-026 list and the English role
+  and career of REQ-CATX-024, never a description.
 - **Never**, in either variant: UEX-only columns, bookkeeping (sync stamps, run ids, `version`,
   timestamps of the row itself), raw admin columns, evidence JSONs (a correction's evidence link is
   REQ-CATX-015's), game texts other than display names, media, the author of a correction.
@@ -151,7 +155,7 @@ so the `blueprints` entry point lists none.
   are `CURATOR_TEXT`.
 - The English display names that are game texts (contract titles, contractors, mission types,
   place names, the names of faction reputations, scopes, standings, perks and game factions, a
-  ship type's role and career) reach the builder only through
+  ship type's role and career, a starmap object's name) reach the builder only through
   `catalogue.api.CatalogueDisplayNameReader`. Its implementation is the one class the getter
   rule of REQ-XCH-050 exempts, and only for the fields `name`, `title`, `contractor`,
   `missionType`, `role` and `career` ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)).
@@ -174,9 +178,10 @@ A manufacturer row carries, besides REQ-CATX-003:
 
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counts the builds per domain
   (`manufacturers`, `items`, `blueprints`, `commodities`, `blueprint-pools`, `contracts`,
-  `contract-scenarios`, `factions`, `ships`, `loadouts`) by outcome (`new_version`, `unchanged`,
-  `failed`), registered at zero for every domain and outcome.
-- `basetool_exchange_catalog_snapshot_version{domain,variant}` holds the current version.
+  `contract-scenarios`, `factions`, `ships`, `loadouts`, `starmap`, `shops`) by outcome
+  (`new_version`, `unchanged`, `failed`), registered at zero for every domain and outcome.
+- `basetool_exchange_catalog_snapshot_version{domain,variant}` holds the current version, for
+  `shops` only with `variant="member"`.
 - `basetool_exchange_catalog_page_bytes_max{domain}` holds the largest page of the current member
   version.
 - `basetool_exchange_catalog_snapshot_checked_timestamp_seconds{domain}` holds the start of the
@@ -273,6 +278,9 @@ marked, nor is a correction of a game text: corrected names, descriptions and po
 never leave the Basetool, and the display name `name` stays unmarked although `member` delivers
 it. A correction of a record the P4K deletion retired is not marked either, since it rests.
 Marking needs no scope or consent beyond the domain's own (REQ-CATX-001).
+
+The corrections of the P4K starmap object and shop records are marked by REQ-CATX-026 and
+REQ-CATX-027; a shop's records are keyed by the GUID derived from its key.
 
 A row whose values come from several P4K records — a commodity with its resource groups and its
 resource type, a faction with its scopes and standings — lists the markers of its own record first,
@@ -494,3 +502,63 @@ The domain `loadouts` lists the stored default loadout of each ship and vehicle 
 The public variant leaves out a loadout whose type an administrator or the review hid, whose type
 is retired other than by the P4K deletion, or that has no public port. A loadout carries no
 correction markers, since no P4K correction addresses a loadout port.
+
+### REQ-CATX-026 — the starmap domain
+
+The domain `starmap` lists the starmap objects (`starmap_object`, REQ-P4K-038), read under
+`exchange.catalog.starmap.read`. Only the P4K knows a starmap object, so `sources` is `P4K` and
+`guid` is never `null`; the domain has no redirects. A row carries, besides REQ-CATX-003:
+
+| Field | Value | Variant |
+| --- | --- | --- |
+| `className`, `recordPath` | the record's class name and archive path | each public when attested `UNENCRYPTED`, else member |
+| `name` | the English display name, a game text read through the display-name seam ([ADR-0468](../adr/0468-members-get-the-english-display-names-of-contracts-and-factions.md)) | member |
+| `type` | the object type as the archive names it, e.g. `Planet`, `Station` | public when attested `UNENCRYPTED`, else member |
+| `parentBt`, `parentGuid` | the parent object, `parentGuid` `null` when the Basetool holds no object of that id | public when `parent_id` is attested `UNENCRYPTED`, else member |
+| `starSystem` | the star system folder that places the object, e.g. `stanton` | public when attested `UNENCRYPTED`, else member |
+| `positionX`, `positionY`, `positionZ` | the position in metres | each public when attested `UNENCRYPTED`, else member |
+| `storageSlots`, `storageVisibleToPlayer`, `storageLawful`, `storageImpoundLocation` | the object's storage registration | each public when attested `UNENCRYPTED`, else member |
+| `storageInventoryBt`, `storageInventoryGuid` | the object whose storage this one uses | public when `storage_inventory_id` is attested `UNENCRYPTED`, else member |
+
+`visibleInBasetool` is the Basetool's starmap rule (REQ-P4K-038): `false` for a retired object and
+for one an administrator's override hides, `true` for one it shows, else whether the archive's
+`hideInStarmap` is `false` and the object has a position in a live star system. The raw admin
+columns `hide_in_starmap` and `visibility_override` are not delivered (#3074), nor are the German
+name and the bookkeeping. The public variant leaves out an object an administrator's override hides,
+an object the P4K review hid, an object retired other than by the P4K deletion, and an object with
+no public value.
+
+Corrections of the P4K starmap object record mark `/className`, `/recordPath`, `/type`,
+`/starSystem` (for `system`), `/parentGuid`, `/storageInventoryGuid`, the storage registration's
+`slots`, `visibleToPlayer`, `lawful` and `impoundLocation` at `/storageSlots`,
+`/storageVisibleToPlayer`, `/storageLawful` and `/storageImpoundLocation`, and a coordinate of
+`position` (index 0, 1, 2) at `/positionX`, `/positionY` or `/positionZ`. The name is a game text
+and stays unmarked; `hideInStarmap` and `entityName` are not delivered and stay unmarked.
+
+### REQ-CATX-027 — the shops domain
+
+The domain `shops` lists the shops (`shop`, REQ-P4K-044), read under `exchange.catalog.shops.read`.
+It is member-only: the builder stores no public version, `catalog-shops.schema.json` has no
+`$defs/public`, `catalog-page.schema.json` no `shopsPublicPage`, and the public route of #3109 does
+not serve it. Only the P4K knows a shop, so `sources` is `P4K`; `guid` is the GUID the P4K import
+keys the shop by, a name-based UUID of its `key`, and the domain has no redirects. A row carries,
+besides REQ-CATX-003:
+
+| Field | Value |
+| --- | --- |
+| `key` | the shop's identity, the comma-separated CryGUID chain down to the shop entity |
+| `entityGuid`, `entityName`, `registryName` | the shop entity's CryGUID and name and the registry's shop name |
+| `starSystem`, `locationName` | the star system folder and the location container the starmap link goes by |
+| `kind` | the shop kind (`COMMEX`, `BAR`, `DEALERSHIP`, …), `UNKNOWN` for a kind the schema does not name |
+| `brand`, `commodityExchange`, `inventory` | the brand folder, whether the shop is a commodity exchange or terminal, the inventory file's stem (`null` while the item list is unknown) |
+| `starmapObjectBt`, `starmapObjectGuid` | the starmap object at the location, a row of `starmap` |
+| `items[]` | `{itemBt, itemGuid}`, the items the shop's list names, rows of `items`, ordered by `itemGuid`, an item without GUID last; `null` while the list is unknown |
+
+`visibleInBasetool` is `false` for a retired shop. Prices are not delivered: UEX prices stay out,
+and the archive's designer prices are not imported yet. The UEX terminal link and every bookkeeping
+column stay out too.
+
+Corrections of the P4K shop record mark `/entityGuid`, `/entityName`, `/registryName`,
+`/starSystem` (for `system`), `/locationName` (for `location`), `/starmapObjectGuid`, `/kind`,
+`/brand`, `/commodityExchange` and `/inventory`, and an entry of `itemGuids` at `/items` with
+`index`.

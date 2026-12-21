@@ -102,6 +102,38 @@ class CatalogueCorrectionReaderServiceTest {
   }
 
   @Test
+  void theStarmapObjectKindReadsTheCorrectionsOfTheP4kStarmapRecords() {
+    P4kCorrection correction = correction(RECORD, "type", null, P4kCorrectionSource.CURATOR);
+    correction.setCorrectedValue("\"Station\"");
+    correction.setRawValue("\"Outpost\"");
+    correction.setLastSeenRawValue("\"Outpost\"");
+    givenLive(P4kKind.STARMAP_OBJECT, correction);
+    givenRun();
+
+    Map<UUID, List<CatalogueCorrection>> applied =
+        read(CatalogueCorrectionReader.Kind.STARMAP_OBJECT);
+
+    assertThat(applied).containsOnlyKeys(RECORD);
+    assertThat(applied.get(RECORD).getFirst().exportPath()).isEqualTo("type");
+  }
+
+  @Test
+  void theShopKindReadsTheCorrectionsOfTheP4kShopRecords() {
+    P4kCorrection correction = correction(RECORD, "brand", null, P4kCorrectionSource.CURATOR);
+    correction.setKind(P4kKind.SHOP);
+    correction.setCorrectedValue("\"TDD\"");
+    correction.setRawValue("\"Tdd\"");
+    correction.setLastSeenRawValue("\"Tdd\"");
+    givenLive(P4kKind.SHOP, correction);
+    givenRun();
+
+    Map<UUID, List<CatalogueCorrection>> applied = read(CatalogueCorrectionReader.Kind.SHOP);
+
+    assertThat(applied).containsOnlyKeys(RECORD);
+    assertThat(applied.get(RECORD).getFirst().exportPath()).isEqualTo("brand");
+  }
+
+  @Test
   void aRawValueOtherThanTheOneTheCuratorCorrectedIsRawChanged() {
     P4kCorrection correction = correction(RECORD, "type", null, P4kCorrectionSource.CURATOR);
     correction.setCorrectedValue("\"PowerPlant\"");

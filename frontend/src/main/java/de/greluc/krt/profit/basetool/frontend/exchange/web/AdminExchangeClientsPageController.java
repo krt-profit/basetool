@@ -102,7 +102,9 @@ public class AdminExchangeClientsPageController {
           "exchange.catalog.contracts.read",
           "exchange.catalog.factions.read",
           "exchange.catalog.ships.read",
-          "exchange.catalog.loadouts.read");
+          "exchange.catalog.loadouts.read",
+          "exchange.catalog.starmap.read",
+          "exchange.catalog.shops.read");
 
   /** Talks to the backend. */
   private final ExchangeBackendClient exchangeClient;

@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ingest.profit-base.online/exchange/v1/schemas/catalog-shops.schema.json",
+  "title": "Catalogue shop row",
+  "description": "One shop of the catalogue domain shops, in the member variant only, with its starmap link and its item list; no prices and no UEX terminal link.",
+  "$defs": {
+    "member": {
+      "allOf": [
+        {
+          "$ref": "catalog-row.schema.json#/$defs/member"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "entityGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "entityName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "registryName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "starSystem": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 64
+            },
+            "locationName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "kind": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "ADMIN",
+                "ARMOR",
+                "BAR",
+                "CARGO_ADMIN",
+                "CLOTHING",
+                "COMMEX",
+                "CONVENIENCE_STORE",
+                "COURIER",
+                "DEALERSHIP",
+                "ELECTRONICS",
+                "FOOD",
+                "MARKET_STALLS",
+                "MEDICAL",
+                "PERSONAL_WEAPON",
+                "REFINERY",
+                "SERVICE",
+                "SHIP_PART",
+                "SHIP_WEAPON",
+                "SHOP_COMM",
+                "SHOP_FOOD",
+                "UNKNOWN",
+                null
+              ]
+            },
+            "brand": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 64
+            },
+            "commodityExchange": {
+              "type": "boolean"
+            },
+            "inventory": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 255
+            },
+            "starmapObjectBt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "starmapObjectGuid": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "items": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "description": "The items the shop's list names, ordered by item GUID; null while the list is unknown.",
+              "maxItems": 4096,
+              "items": {
+                "$ref": "#/$defs/item"
+              }
+            }
+          },
+          "required": [
+            "key",
+            "entityGuid",
+            "entityName",
+            "registryName",
+            "starSystem",
+            "locationName",
+            "kind",
+            "brand",
+            "commodityExchange",
+            "inventory",
+            "starmapObjectBt",
+            "starmapObjectGuid",
+            "items"
+          ]
+        }
+      ]
+    },
+    "item": {
+      "type": "object",
+      "description": "One item a shop's list names, a row of the items domain.",
+      "properties": {
+        "itemBt": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "itemGuid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "itemBt",
+        "itemGuid"
+      ]
+    }
+  }
+}

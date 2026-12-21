@@ -404,6 +404,60 @@
           }
         }
       ]
+    },
+    "starmapPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-starmap.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "starmapPublicPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-starmap.schema.json#/$defs/public"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "shopsPage": {
+      "allOf": [
+        {
+          "$ref": "#"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "rows": {
+              "type": "array",
+              "items": {
+                "$ref": "catalog-shops.schema.json#/$defs/member"
+              }
+            }
+          }
+        }
+      ]
     }
   }
 }

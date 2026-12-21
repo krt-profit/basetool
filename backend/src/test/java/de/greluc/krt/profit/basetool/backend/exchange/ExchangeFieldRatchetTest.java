@@ -112,6 +112,10 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipLoadoutPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipPaintDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShopDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShopItemDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogStarmapObjectPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChoiceRequest;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChosenDto;
@@ -445,6 +449,13 @@ class ExchangeFieldRatchetTest {
               ExchangeCatalogShipLoadoutPublicDto.class,
               "catalog-loadouts.schema.json#/$defs/public"),
           Map.entry(
+              ExchangeCatalogStarmapObjectDto.class, "catalog-starmap.schema.json#/$defs/member"),
+          Map.entry(
+              ExchangeCatalogStarmapObjectPublicDto.class,
+              "catalog-starmap.schema.json#/$defs/public"),
+          Map.entry(ExchangeCatalogShopDto.class, "catalog-shops.schema.json#/$defs/member"),
+          Map.entry(ExchangeCatalogShopItemDto.class, "catalog-shops.schema.json#/$defs/item"),
+          Map.entry(
               ExchangeCatalogCorrectionDto.class, "catalog-correction.schema.json#/$defs/member"),
           Map.entry(
               ExchangeCatalogCorrectionPublicDto.class,
@@ -514,7 +525,8 @@ class ExchangeFieldRatchetTest {
             "catalog-contract-scenarios.schema.json",
             "catalog-factions.schema.json",
             "catalog-ships.schema.json",
-            "catalog-loadouts.schema.json");
+            "catalog-loadouts.schema.json",
+            "catalog-starmap.schema.json");
     for (String file : variants) {
       Set<String> member = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/member");
       Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/public");
@@ -523,6 +535,21 @@ class ExchangeFieldRatchetTest {
           .as(file + " member variant adds properties")
           .hasSizeGreaterThan(pub.size());
     }
+  }
+
+  @Test
+  void theShopsHaveNoPublicVariant() throws IOException {
+    Map<String, JsonNode> documents = published();
+    JsonNode shops = documents.get("catalog-shops.schema.json");
+    JsonNode page = documents.get("catalog-page.schema.json");
+    assertThat(shops.at("/$defs/member").isObject()).isTrue();
+    assertThat(shops.at("/$defs/public").isMissingNode())
+        .as("REQ-CATX-027: shops are member-only")
+        .isTrue();
+    assertThat(page.at("/$defs/shopsPage").isObject()).isTrue();
+    assertThat(page.at("/$defs/shopsPublicPage").isMissingNode())
+        .as("REQ-CATX-027: no public shops page")
+        .isTrue();
   }
 
   @Test
@@ -540,7 +567,8 @@ class ExchangeFieldRatchetTest {
             "catalog-contract-scenarios.schema.json",
             "catalog-factions.schema.json",
             "catalog-ships.schema.json",
-            "catalog-loadouts.schema.json")) {
+            "catalog-loadouts.schema.json",
+            "catalog-starmap.schema.json")) {
       Set<String> member = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/member");
       Set<String> pub = ExchangeFieldRatchet.propertyTree(documents, file + "#/$defs/public");
       assertThat(pub)

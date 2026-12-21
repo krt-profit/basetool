@@ -71,6 +71,9 @@ import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatal
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipLoadoutDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipLoadoutPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShipPublicDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogShopDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogStarmapObjectDto;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeCatalogStarmapObjectPublicDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeChangeResultDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeHomeLocationChosenDto;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.dto.ExchangeInstallationDto;
@@ -288,6 +291,9 @@ class ExchangeWireContractTest {
           Map.entry("catalog-ships--public", ExchangeCatalogShipPublicDto.class),
           Map.entry("catalog-loadouts--member", ExchangeCatalogShipLoadoutDto.class),
           Map.entry("catalog-loadouts--public", ExchangeCatalogShipLoadoutPublicDto.class),
+          Map.entry("catalog-starmap--member", ExchangeCatalogStarmapObjectDto.class),
+          Map.entry("catalog-starmap--public", ExchangeCatalogStarmapObjectPublicDto.class),
+          Map.entry("catalog-shops--member", ExchangeCatalogShopDto.class),
           Map.entry("catalog-correction--member", ExchangeCatalogCorrectionDto.class),
           Map.entry("catalog-correction--public", ExchangeCatalogCorrectionPublicDto.class));
 
@@ -354,7 +360,7 @@ class ExchangeWireContractTest {
         "DELETE FROM exchange_catalog_version"
             + " WHERE domain IN ('MANUFACTURERS', 'ITEMS', 'BLUEPRINTS', 'COMMODITIES',"
             + " 'BLUEPRINT_POOLS', 'CONTRACTS', 'CONTRACT_SCENARIOS', 'FACTIONS', 'SHIPS',"
-            + " 'LOADOUTS')");
+            + " 'LOADOUTS', 'STARMAP', 'SHOPS')");
     jdbc.update("DELETE FROM personal_blueprint WHERE owner_user_id = ?", member);
     jdbc.update("DELETE FROM material_exchange_offer WHERE owner_id = ?", member);
     jdbc.update("DELETE FROM inventory_item WHERE user_id = ?", member);

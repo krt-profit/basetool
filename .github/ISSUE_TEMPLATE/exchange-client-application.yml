@@ -115,6 +115,8 @@ body:
         - label: exchange.catalog.factions.read
         - label: exchange.catalog.ships.read
         - label: exchange.catalog.loadouts.read
+        - label: exchange.catalog.starmap.read
+        - label: exchange.catalog.shops.read
 
   - type: textarea
     id: purpose

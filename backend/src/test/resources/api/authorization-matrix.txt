@@ -208,6 +208,10 @@ GET /api/v1/exchange/catalog/domains/manufacturers | ExchangeCatalogSnapshotCont
 GET /api/v1/exchange/catalog/domains/manufacturers/v/{version}/{page} | ExchangeCatalogSnapshotController#manufacturersPage | pre=@exchangeGate.allows('exchange.catalog.manufacturers.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/catalog/domains/ships | ExchangeCatalogSnapshotController#catalogShips | pre=@exchangeGate.allows('exchange.catalog.ships.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/catalog/domains/ships/v/{version}/{page} | ExchangeCatalogSnapshotController#catalogShipsPage | pre=@exchangeGate.allows('exchange.catalog.ships.read', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/catalog/domains/shops | ExchangeCatalogSnapshotController#shops | pre=@exchangeGate.allows('exchange.catalog.shops.read', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/catalog/domains/shops/v/{version}/{page} | ExchangeCatalogSnapshotController#shopsPage | pre=@exchangeGate.allows('exchange.catalog.shops.read', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/catalog/domains/starmap | ExchangeCatalogSnapshotController#starmap | pre=@exchangeGate.allows('exchange.catalog.starmap.read', authentication) | url=anyRequest -> authenticated
+GET /api/v1/exchange/catalog/domains/starmap/v/{version}/{page} | ExchangeCatalogSnapshotController#starmapPage | pre=@exchangeGate.allows('exchange.catalog.starmap.read', authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/catalog/locations | ExchangeCatalogController#locations | pre=@exchangeGate.allowsAny(authentication) | url=anyRequest -> authenticated
 POST /api/v1/exchange/catalog/resolve | ExchangeCatalogController#resolve | pre=@exchangeGate.allowsAny(authentication) | url=anyRequest -> authenticated
 GET /api/v1/exchange/job-orders | ExchangeJobOrderController#jobOrders | pre=@exchangeGate.allows('exchange.joborders.read', authentication) | url=anyRequest -> authenticated

@@ -248,7 +248,9 @@ class ExchangeCatalogSnapshotControllerTest {
     "CONTRACT_SCENARIOS, contract-scenarios, CATALOG_CONTRACTS_READ",
     "FACTIONS, factions, CATALOG_FACTIONS_READ",
     "SHIPS, ships, CATALOG_SHIPS_READ",
-    "LOADOUTS, loadouts, CATALOG_LOADOUTS_READ"
+    "LOADOUTS, loadouts, CATALOG_LOADOUTS_READ",
+    "STARMAP, starmap, CATALOG_STARMAP_READ",
+    "SHOPS, shops, CATALOG_SHOPS_READ"
   })
   void theLaterDomainsAreServedBehindTheirCapability(
       ExchangeCatalogDomain domain, String slug, ExchangeCapability capability) throws Exception {
