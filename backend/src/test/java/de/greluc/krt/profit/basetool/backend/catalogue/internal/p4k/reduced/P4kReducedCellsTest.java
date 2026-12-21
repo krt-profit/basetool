@@ -212,4 +212,11 @@ class P4kReducedCellsTest {
     assertThat(P4kReducedCells.sourcedLink(json("{'guid':'" + GUID + "','status':'dangling'}")))
         .isEqualTo(P4kSourced.absent());
   }
+
+  @Test
+  void aTagText_splitsAtItsWhitespace_withoutRepeats_inTextOrder() {
+    assertThat(P4kReducedCells.tags(" $VNCL  LaserCannon\tflightReady LaserCannon "))
+        .containsExactly("$VNCL", "LaserCannon", "flightReady");
+    assertThat(P4kReducedCells.tags("   ")).isEmpty();
+  }
 }

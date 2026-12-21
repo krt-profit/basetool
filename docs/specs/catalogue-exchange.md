@@ -149,12 +149,20 @@ A manufacturer row carries, besides REQ-CATX-003:
 ### REQ-CATX-012 — the snapshot builder is measured
 
 - `basetool_exchange_catalog_snapshot_builds_total{domain,outcome}` counts the builds per domain
-  (`manufacturers`, `items`) by outcome (`new_version`, `unchanged`, `failed`).
+  (`manufacturers`, `items`) by outcome (`new_version`, `unchanged`, `failed`), registered at zero
+  for every domain and outcome.
 - `basetool_exchange_catalog_snapshot_version{domain,variant}` holds the current version.
 - `basetool_exchange_catalog_page_bytes_max{domain}` holds the largest page of the current member
   version.
+- `basetool_exchange_catalog_snapshot_checked_timestamp_seconds{domain}` holds the start of the
+  domain's last build tick that did not fail.
+- `basetool_exchange_catalog_source_changed_timestamp_seconds` holds the later of the latest applied
+  P4K import and the last P4K correction change, read on every build tick.
+- `ExchangeCatalogSnapshotBuildFailing`, `ExchangeCatalogSnapshotStale` and
+  `ExchangeCatalogPageNearRelayCap` alert on them, and the row „Catalogue" of the Exchange
+  dashboard shows them.
 - The build and the retention job are scheduled jobs (`ScheduledJob`, `TaskMetrics`) and join the
-  `ScheduledJobStale` alert. The limits, access log, alerts and dashboard are #3099's.
+  `ScheduledJobStale` alert. The limits and the access log are #3099's.
 
 ### REQ-CATX-013 — the items domain
 
@@ -168,12 +176,15 @@ An item row carries, besides REQ-CATX-003 (the SC Wiki counts as a source once i
 | `type`, `subType`, `size`, `grade`, `itemClass`, `mass` | the item's values | each public when attested `UNENCRYPTED`, else member |
 | `kind` | the Basetool's item kind | member |
 | `unobtainableSince` | since when an administrator marks the item unobtainable (REQ-P4K-048) | member |
-| `stats[]` | `{property, value}`, the stored stat base values (REQ-P4K-030) | each P4K value public when its own origin is `UNENCRYPTED`; SC Wiki values member |
+| `stats[]` | `{property, value}`, the stored stat base values (REQ-P4K-030) and item facts (REQ-P4K-111), ordered by `property` | each P4K value public when its own origin is `UNENCRYPTED`; SC Wiki values member |
 | `defaultLoadout[]` | `{path, minSize, maxSize, types, flags, itemBt, itemGuid}`, the ports of the item's own default loadout (REQ-P4K-101), `path` the port names from the root joined with `/`, ordered by `path`; no display names | each port public when attested `UNENCRYPTED`, without `flags` |
 | `defaultMounts[]` | `{vehicleGuid, editable, fixed}`, how often a vehicle's default loadout mounts the item (REQ-P4K-084) | each public when attested `UNENCRYPTED` |
+| `ports[]` | `{container, ordinal, name, minSize, maxSize, types, flags, portTags, requiredTags}`, the ports the item's definition declares (REQ-P4K-112), ordered by `container`, then `ordinal`; a `name` can repeat; no display names | each port public when attested `UNENCRYPTED`, without `flags` |
+| `tags[]`, `requiredTags[]` | the tags the item's attachment carries and requires (REQ-P4K-102), as the catalogue spells them; empty when none are stored | public when the item's tag row is attested `UNENCRYPTED`, else empty |
 
 A public item row is left out when the P4K review hid it, when it is retired other than by the P4K
-deletion, or when none of its public fields, stats, ports and mounts is attested `UNENCRYPTED`.
+deletion, or when none of its public fields, stats, loadout ports, mounts, declared ports and tags is
+attested `UNENCRYPTED`.
 `visibleInBasetool` is `false` for a retired item; an item an administrator marks unobtainable stays
 visible.
 

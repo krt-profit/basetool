@@ -155,6 +155,8 @@ final class ScmdbP4kRecords {
         null,
         null,
         null,
+        null,
+        null,
         null);
   }
 

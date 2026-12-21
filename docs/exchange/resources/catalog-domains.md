@@ -147,12 +147,20 @@ ignore fields you do not know: new fields and values arrive within `v1`.
 | `mass` | the mass, or `null` |
 | `kind` | the Basetool's own item kind, e.g. `VEHICLE_ITEM` |
 | `unobtainableSince` | since when the item cannot be obtained in the game, or `null` |
-| `stats` | `[{property, value}]`, the item's base stat values, e.g. `WEAPON_DAMAGE` |
+| `stats` | `[{property, value}]`, the item's base stat values and component values, ordered by `property`, e.g. `WEAPON_DAMAGE`, `SHIELD_MAX_REGEN`, `QUANTUM_JUMP_RANGE`, `ARMOR_ENERGY_THRESHOLD`, `POWER_CONSUMPTION_SEGMENTS`, `VEHICLE_ARMOR_DEFLECTION_PHYSICAL` |
 | `defaultLoadout` | `[{path, minSize, maxSize, types, flags, itemBt, itemGuid}]`, the ports of the item's own default loadout; `path` joins the port names from the root with `/` and stays stable across versions |
 | `defaultMounts` | `[{vehicleGuid, editable, fixed}]`, how often a vehicle's default loadout mounts the item on editable and on fixed ports |
+| `ports` | `[{container, ordinal, name, minSize, maxSize, types, flags, portTags, requiredTags}]`, the ports the item's definition declares, ordered by `container`, then `ordinal`; `container` and `ordinal` identify a port, as a `name` can repeat within an item; a size of `null` sets no limit |
+| `tags`, `requiredTags` | the tags the item carries for the ports it fits and the tags it requires of them, as the game spells them, a leading `$` included |
 
 An item marked unobtainable stays visible in the Basetool. `stats` holds only the values the
-Basetool imports today; more arrive within `v1`.
+Basetool imports today; more arrive within `v1`. Shield, quantum drive and armour values state
+times in seconds, distances in metres, speeds in metres per second, and resistances, absorptions,
+mitigations, multipliers and ratios as plain numbers, a share being a fraction of one. Resource
+flow values state each draw in the unit the game uses for it, named by the property's suffix:
+`_SEGMENTS` and a power range's `_START` in power segments, `_SRU` and an unsuffixed draw in
+standard resource units per second, `_CENTI_SRU` in hundredths and `_MICRO_SRU` in millionths
+of one.
 
 ## Limits
 

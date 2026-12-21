@@ -1,0 +1,298 @@
+{
+ "ownerGuid": {
+  "state": "present",
+  "value": "11111111-2222-3333-4444-555555555555",
+  "containsEncryptedSource": false
+ },
+ "ownerRecordIndex": {
+  "state": "present",
+  "value": 0,
+  "containsEncryptedSource": false
+ },
+ "componentOrdinal": {
+  "state": "present",
+  "value": 1,
+  "containsEncryptedSource": false
+ },
+ "sourceType": {
+  "state": "present",
+  "value": "SCItemVehicleArmorParams",
+  "containsEncryptedSource": false
+ },
+ "signalInfrared": {
+  "state": "present",
+  "value": {
+   "type": "f32",
+   "nonFinite": "negativeInfinity"
+  },
+  "containsEncryptedSource": false
+ },
+ "signalElectromagnetic": {
+  "state": "present",
+  "value": {
+   "type": "f32",
+   "finite": 0.0
+  },
+  "containsEncryptedSource": false
+ },
+ "signalCrossSection": {
+  "state": "present",
+  "value": {
+   "type": "f32",
+   "finite": 3.5
+  },
+  "containsEncryptedSource": false
+ },
+ "damageMultiplier": {
+  "state": "present",
+  "value": {
+   "kind": "info",
+   "sourceType": {
+    "state": "present",
+    "value": "DamageInfo",
+    "containsEncryptedSource": false
+   },
+   "physical": {
+    "state": "present",
+    "value": {
+     "type": "f32",
+     "finite": 4.0
+    },
+    "containsEncryptedSource": false
+   },
+   "energy": {
+    "state": "present",
+    "value": {
+     "type": "f32",
+     "finite": 5.0
+    },
+    "containsEncryptedSource": false
+   },
+   "distortion": {
+    "state": "present",
+    "value": {
+     "type": "f32",
+     "finite": 6.0
+    },
+    "containsEncryptedSource": false
+   },
+   "thermal": {
+    "state": "present",
+    "value": {
+     "type": "f32",
+     "finite": 7.0
+    },
+    "containsEncryptedSource": false
+   },
+   "biochemical": {
+    "state": "present",
+    "value": {
+     "type": "f32",
+     "finite": 8.0
+    },
+    "containsEncryptedSource": false
+   },
+   "stun": {
+    "state": "present",
+    "value": {
+     "type": "f32",
+     "finite": 9.0
+    },
+    "containsEncryptedSource": false
+   }
+  },
+  "containsEncryptedSource": false
+ },
+ "armorPenetrationResistance": {
+  "state": "present",
+  "value": {
+   "sourceType": {
+    "state": "present",
+    "value": "ArmorPenetrationResistanceParams",
+    "containsEncryptedSource": false
+   },
+   "basePenetrationReduction": {
+    "state": "present",
+    "value": {
+     "type": "f32",
+     "finite": 0.75
+    },
+    "containsEncryptedSource": false
+   },
+   "penetrationAbsorptionForType": {
+    "state": "present",
+    "value": {
+     "sourceType": {
+      "state": "present",
+      "value": "DamageInfo",
+      "containsEncryptedSource": false
+     },
+     "physical": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 14.0
+      },
+      "containsEncryptedSource": false
+     },
+     "energy": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 15.0
+      },
+      "containsEncryptedSource": false
+     },
+     "distortion": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 16.0
+      },
+      "containsEncryptedSource": false
+     },
+     "thermal": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 17.0
+      },
+      "containsEncryptedSource": false
+     },
+     "biochemical": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 18.0
+      },
+      "containsEncryptedSource": false
+     },
+     "stun": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 19.0
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    "containsEncryptedSource": false
+   }
+  },
+  "containsEncryptedSource": false
+ },
+ "armorDeflection": {
+  "state": "present",
+  "value": {
+   "sourceType": {
+    "state": "present",
+    "value": "ArmorDeflectionParams",
+    "containsEncryptedSource": false
+   },
+   "deflectionValue": {
+    "state": "present",
+    "value": {
+     "sourceType": {
+      "state": "present",
+      "value": "DamageInfo",
+      "containsEncryptedSource": false
+     },
+     "physical": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 24.0
+      },
+      "containsEncryptedSource": false
+     },
+     "energy": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 25.0
+      },
+      "containsEncryptedSource": false
+     },
+     "distortion": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 26.0
+      },
+      "containsEncryptedSource": false
+     },
+     "thermal": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 27.0
+      },
+      "containsEncryptedSource": false
+     },
+     "biochemical": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 28.0
+      },
+      "containsEncryptedSource": false
+     },
+     "stun": {
+      "state": "present",
+      "value": {
+       "type": "f32",
+       "finite": 29.0
+      },
+      "containsEncryptedSource": false
+     }
+    },
+    "containsEncryptedSource": false
+   },
+   "healthCurve": {
+    "state": "present",
+    "value": {
+     "sourceType": {
+      "state": "present",
+      "value": "BezierCurve",
+      "containsEncryptedSource": false
+     },
+     "useLut": {
+      "state": "present",
+      "value": true,
+      "containsEncryptedSource": false
+     },
+     "points": {
+      "state": "present",
+      "value": [
+       {
+        "state": "present",
+        "value": {
+         "x": {
+          "state": "present",
+          "value": {
+           "type": "f32",
+           "finite": 0.0
+          },
+          "containsEncryptedSource": false
+         },
+         "y": {
+          "state": "present",
+          "value": {
+           "type": "f32",
+           "finite": 0.25
+          },
+          "containsEncryptedSource": false
+         }
+        },
+        "containsEncryptedSource": false
+       }
+      ],
+      "containsEncryptedSource": false
+     }
+    },
+    "containsEncryptedSource": false
+   }
+  },
+  "containsEncryptedSource": false
+ }
+}

@@ -19,11 +19,17 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal.catalog;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshnessReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueQuietRunner;
 import de.greluc.krt.profit.basetool.backend.platform.api.ScheduledJob;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
 import jakarta.annotation.PostConstruct;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jetbrains.annotations.NotNull;
@@ -50,11 +56,13 @@ public class ExchangeCatalogSnapshotScheduler {
   static final String LOCK_LABEL = "Exchange catalogue snapshot";
 
   private final CatalogueQuietRunner quietRunner;
+  private final CatalogueFreshnessReader freshnessReader;
   private final List<ExchangeCatalogRowSource> sources;
   private final ExchangeCatalogSnapshotBuilder builder;
   private final ExchangeCatalogVersionRepository versions;
   private final ExchangeCatalogMetrics metrics;
   private final TaskMetrics taskMetrics;
+  private final Clock clock;
 
   /**
    * Builds the snapshots when the catalogue is quiet; a tick the lock refuses records no success,
@@ -77,11 +85,13 @@ public class ExchangeCatalogSnapshotScheduler {
 
   /**
    * Builds every domain, each in its own transaction; a failed domain is counted and the others are
-   * still built.
+   * still built, and every domain that did not fail is marked checked at the tick's start.
    *
    * @return the number of domains that got a new version
    */
   private int buildAll() {
+    Instant tickStart = clock.instant();
+    publishSourceChanged();
     int changed = 0;
     for (ExchangeCatalogRowSource source : sources) {
       ExchangeCatalogDomain domain = source.domain();
@@ -93,12 +103,29 @@ public class ExchangeCatalogSnapshotScheduler {
         outcome = ExchangeCatalogBuildOutcome.FAILED;
       }
       metrics.recordBuild(domain, outcome);
+      if (outcome != ExchangeCatalogBuildOutcome.FAILED) {
+        metrics.markChecked(domain, tickStart);
+      }
       if (outcome == ExchangeCatalogBuildOutcome.NEW_VERSION) {
         changed++;
       }
       publishCurrent(domain);
     }
     return changed;
+  }
+
+  /**
+   * Publishes the later of the latest applied import and the last correction change; nothing before
+   * the first applied import.
+   */
+  private void publishSourceChanged() {
+    freshnessReader
+        .latestApplied()
+        .flatMap(freshness ->
+            Stream.of(freshness.appliedAt(), freshness.lastCorrectionChangeAt())
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder()))
+        .ifPresent(metrics::publishSourceChanged);
   }
 
   /**

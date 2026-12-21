@@ -39,7 +39,9 @@ import org.springframework.stereotype.Component;
  * basetool_catalogue_weapons_with_fire_modes}, the game items with a stored fire mode that states a
  * projectile's or a beam's value (ADR-0449), and {@code
  * basetool_catalogue_weapon_projectile_modes{flight_distance}}, the fire-mode entries stating a
- * projectile's damage by whether they state its flight distance.
+ * projectile's damage by whether they state its flight distance, and {@code
+ * basetool_catalogue_items_with_facts}, the game items with a stored item fact (REQ-P4K-111), and
+ * {@code basetool_catalogue_items_with_ports}, the game items with a stored port (REQ-P4K-112).
  */
 @Component
 @RequiredArgsConstructor
@@ -49,6 +51,10 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
 
   private final GameItemWeaponModeRepository gameItemWeaponModeRepository;
 
+  private final GameItemFactValueRepository gameItemFactValueRepository;
+
+  private final GameItemPortRepository gameItemPortRepository;
+
   private final Map<GameItemStatSource, AtomicLong> itemsWithStats =
       new EnumMap<>(GameItemStatSource.class);
 
@@ -57,6 +63,10 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
   private final AtomicLong projectileModesWithFlightDistance = new AtomicLong();
 
   private final AtomicLong projectileModesWithoutFlightDistance = new AtomicLong();
+
+  private final AtomicLong itemsWithFacts = new AtomicLong();
+
+  private final AtomicLong itemsWithPorts = new AtomicLong();
 
   @Override
   public void register(@NotNull MeterRegistry registry) {
@@ -78,6 +88,16 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
         registry,
         CatalogueMetricNames.FLIGHT_DISTANCE_UNSTATED,
         projectileModesWithoutFlightDistance);
+    Gauge.builder(
+            CatalogueMetricNames.CATALOGUE_ITEMS_WITH_FACTS,
+            itemsWithFacts,
+            AtomicLong::doubleValue)
+        .register(registry);
+    Gauge.builder(
+            CatalogueMetricNames.CATALOGUE_ITEMS_WITH_PORTS,
+            itemsWithPorts,
+            AtomicLong::doubleValue)
+        .register(registry);
   }
 
   /**
@@ -104,5 +124,7 @@ public class CatalogueStatBusinessGauges implements BusinessGaugeSource {
         gameItemWeaponModeRepository.countProjectileModesWithFlightDistance());
     projectileModesWithoutFlightDistance.set(
         gameItemWeaponModeRepository.countProjectileModesWithoutFlightDistance());
+    itemsWithFacts.set(gameItemFactValueRepository.countItemsWithFacts());
+    itemsWithPorts.set(gameItemPortRepository.countItemsWithPorts());
   }
 }

@@ -1,0 +1,253 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFact;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import tools.jackson.databind.JsonNode;
+
+/**
+ * Reads the resource flow facts of a resource component row (REQ-P4K-111): what the component
+ * consumes while {@code Online} and while {@code Travelling}, each resource in the unit the row
+ * states it in, the smallest share of its power draw it works with while online, and its online
+ * power ranges. Only consumption and conversion deltas consume; of several states of one name, and
+ * of several deltas of one resource and unit in a state, the first counts. What a component
+ * generates stays a blueprint stat.
+ */
+final class P4kReducedFlowFacts {
+
+  /** The state of a switched-on component. */
+  private static final String ONLINE = "Online";
+
+  /** The state of a quantum drive while it travels. */
+  private static final String TRAVELLING = "Travelling";
+
+  /** The power resource. */
+  private static final String POWER = "Power";
+
+  /** The quantum fuel resource. */
+  private static final String QUANTUM_FUEL = "QuantumFuel";
+
+  /** The fuel resource. */
+  private static final String FUEL = "Fuel";
+
+  /** The delta kinds that consume a resource. */
+  private static final Set<String> CONSUMING = Set.of("consumption", "conversion");
+
+  /** The consumptions read, each by its state, resource and unit. */
+  private static final List<Draw> DRAWS =
+      List.of(
+          new Draw(ONLINE, POWER, Unit.SEGMENTS, GameItemFact.POWER_CONSUMPTION_SEGMENTS),
+          new Draw(ONLINE, POWER, Unit.STANDARD, GameItemFact.POWER_CONSUMPTION_SRU),
+          new Draw(ONLINE, "Coolant", Unit.STANDARD, GameItemFact.COOLANT_CONSUMPTION),
+          new Draw(ONLINE, FUEL, Unit.STANDARD, GameItemFact.FUEL_CONSUMPTION),
+          new Draw(ONLINE, FUEL, Unit.CENTI, GameItemFact.FUEL_CONSUMPTION_CENTI_SRU),
+          new Draw(
+              TRAVELLING, POWER, Unit.SEGMENTS, GameItemFact.POWER_CONSUMPTION_TRAVELLING_SEGMENTS),
+          new Draw(TRAVELLING, POWER, Unit.STANDARD, GameItemFact.POWER_CONSUMPTION_TRAVELLING_SRU),
+          new Draw(TRAVELLING, QUANTUM_FUEL, Unit.STANDARD, GameItemFact.QUANTUM_FUEL_CONSUMPTION),
+          new Draw(
+              TRAVELLING,
+              QUANTUM_FUEL,
+              Unit.MICRO,
+              GameItemFact.QUANTUM_FUEL_CONSUMPTION_MICRO_SRU));
+
+  /** The power ranges of the online state. */
+  private static final List<Range> RANGES =
+      List.of(
+          new Range(
+              "low", GameItemFact.POWER_RANGE_LOW_START, GameItemFact.POWER_RANGE_LOW_MODIFIER),
+          new Range(
+              "medium",
+              GameItemFact.POWER_RANGE_MEDIUM_START,
+              GameItemFact.POWER_RANGE_MEDIUM_MODIFIER),
+          new Range(
+              "high", GameItemFact.POWER_RANGE_HIGH_START, GameItemFact.POWER_RANGE_HIGH_MODIFIER));
+
+  /** An amount union of a resource flow, named by its {@code kind}. */
+  @Getter
+  @RequiredArgsConstructor
+  private enum Unit {
+    /** Whole power segments. */
+    SEGMENTS("powerSegmentResourceUnit", "units"),
+    /** Standard resource units per second. */
+    STANDARD("standardResourceUnit", "standardResourceUnits"),
+    /** Hundredths of a standard resource unit per second. */
+    CENTI("centiResourceUnit", "centiResourceUnits"),
+    /** Millionths of a standard resource unit per second. */
+    MICRO("microResourceUnit", "microResourceUnits");
+
+    /** The union's {@code kind}. */
+    @NotNull private final String kind;
+
+    /** The union's field holding the amount. */
+    @NotNull private final String amount;
+  }
+
+  /**
+   * One consumption read into a fact.
+   *
+   * @param state the state's name
+   * @param resource the consumed resource
+   * @param unit the unit the delta states the amount in
+   * @param fact the fact the amount is stored as
+   */
+  private record Draw(
+      @NotNull String state,
+      @NotNull String resource,
+      @NotNull Unit unit,
+      @NotNull GameItemFact fact) {}
+
+  /**
+   * One power range of the online state.
+   *
+   * @param name the range's field, e.g. {@code low}
+   * @param start the fact of the power segment the range starts at
+   * @param modifier the fact of the range's performance modifier
+   */
+  private record Range(
+      @NotNull String name, @NotNull GameItemFact start, @NotNull GameItemFact modifier) {}
+
+  /** Non-instantiable holder of static helpers. */
+  private P4kReducedFlowFacts() {}
+
+  /**
+   * Reads the facts of a resource component row.
+   *
+   * @param row the {@code configurations.resourceComponents} row
+   * @return the finite values by fact, empty when the row states none
+   */
+  @NotNull
+  static Map<GameItemFact, Double> read(@NotNull JsonNode row) {
+    Map<GameItemFact, Double> values = new EnumMap<>(GameItemFact.class);
+    Set<GameItemFact> taken = EnumSet.noneOf(GameItemFact.class);
+    Set<String> seen = new HashSet<>();
+    for (JsonNode state : P4kReducedCells.list(row.get("states"))) {
+      String name = P4kReducedCells.text(state.get("name"));
+      if (name == null || !(ONLINE.equals(name) || TRAVELLING.equals(name)) || !seen.add(name)) {
+        continue;
+      }
+      for (JsonNode delta : P4kReducedCells.list(state.get("deltas"))) {
+        readConsumption(name, delta, values, taken);
+      }
+      if (ONLINE.equals(name)) {
+        readRanges(P4kReducedCells.field(state, "powerRanges"), values);
+      }
+    }
+    return values;
+  }
+
+  /**
+   * Reads what one delta consumes, and for the online state's first power draw its minimum
+   * consumption fraction.
+   *
+   * @param state the state's name
+   * @param delta the delta
+   * @param values receives the values
+   * @param taken the facts a delta before this one counted for
+   */
+  private static void readConsumption(
+      @NotNull String state,
+      @NotNull JsonNode delta,
+      @NotNull Map<GameItemFact, Double> values,
+      @NotNull Set<GameItemFact> taken) {
+    String kind = P4kReducedCells.text(delta.get("kind"));
+    if (kind == null || !CONSUMING.contains(kind)) {
+      return;
+    }
+    JsonNode consumed = P4kReducedCells.field(delta, "consumption");
+    String resource = P4kReducedCells.text(consumed.get("resource"));
+    JsonNode amount = P4kReducedCells.field(consumed, "resourceAmountPerSecond");
+    String unit = P4kReducedCells.text(amount.get("kind"));
+    for (Draw draw : DRAWS) {
+      if (draw.state().equals(state)
+          && draw.resource().equals(resource)
+          && draw.unit().getKind().equals(unit)) {
+        Double value = P4kReducedCells.number(amount.get(draw.unit().getAmount()));
+        take(draw.fact(), value, values, taken);
+      }
+    }
+    if (ONLINE.equals(state) && POWER.equals(resource)) {
+      take(
+          GameItemFact.POWER_MIN_CONSUMPTION_FRACTION,
+          P4kReducedCells.number(delta.get("minimumConsumptionFraction")),
+          values,
+          taken);
+    }
+  }
+
+  /**
+   * Counts the first value of a fact; a later one is ignored even when the first is not finite.
+   *
+   * @param fact the fact
+   * @param value the value, or {@code null} when not finite
+   * @param values receives the value
+   * @param taken the facts already counted
+   */
+  private static void take(
+      @NotNull GameItemFact fact,
+      @Nullable Double value,
+      @NotNull Map<GameItemFact, Double> values,
+      @NotNull Set<GameItemFact> taken) {
+    if (taken.add(fact) && value != null) {
+      values.put(fact, value);
+    }
+  }
+
+  /**
+   * Reads the start and modifier of each power range.
+   *
+   * @param ranges the state's {@code powerRanges}
+   * @param values receives the finite values
+   */
+  private static void readRanges(
+      @NotNull JsonNode ranges, @NotNull Map<GameItemFact, Double> values) {
+    for (Range range : RANGES) {
+      JsonNode node = P4kReducedCells.field(ranges, range.name());
+      put(range.start(), P4kReducedCells.number(node.get("start")), values);
+      put(range.modifier(), P4kReducedCells.number(node.get("modifier")), values);
+    }
+  }
+
+  /**
+   * Stores a value when it is finite.
+   *
+   * @param fact the fact
+   * @param value the value, or {@code null}
+   * @param values receives the value
+   */
+  private static void put(
+      @NotNull GameItemFact fact,
+      @Nullable Double value,
+      @NotNull Map<GameItemFact, Double> values) {
+    if (value != null) {
+      values.put(fact, value);
+    }
+  }
+}

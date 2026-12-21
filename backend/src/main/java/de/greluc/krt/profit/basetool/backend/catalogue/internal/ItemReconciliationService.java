@@ -318,6 +318,8 @@ public class ItemReconciliationService {
     references += recipes.fuelCapacity(retiredId, survivorId);
     references += recipes.miningLaser(retiredId, survivorId);
     references += recipes.itemTags(retiredId, survivorId);
+    references += recipes.itemPorts(retiredId, survivorId);
+    references += recipes.itemFacts(retiredId, survivorId);
     references += recipes.perkRewards(retiredId, survivorId);
     movePrices(source, target, sourcePriceWins);
     moveStats(source, target);

@@ -1,0 +1,201 @@
+{
+ "ownerGuid": {
+  "state": "present",
+  "value": "6c7e0e1a-5b1f-4d3a-9f0e-2a1b3c4d5e6f",
+  "containsEncryptedSource": false
+ },
+ "ownerRecordIndex": {
+  "state": "present",
+  "value": 7,
+  "containsEncryptedSource": false
+ },
+ "componentOrdinal": {
+  "state": "present",
+  "value": 1,
+  "containsEncryptedSource": false
+ },
+ "ports": {
+  "state": "present",
+  "value": [
+   {
+    "state": "present",
+    "value": {
+     "portOrdinal": {
+      "state": "present",
+      "value": 0,
+      "containsEncryptedSource": false
+     },
+     "name": {
+      "state": "present",
+      "value": "hardpoint_weapon",
+      "containsEncryptedSource": false
+     },
+     "displayName": {
+      "state": "present",
+      "value": "name:12:@item_port_weapon",
+      "containsEncryptedSource": true
+     },
+     "restrictions": {
+      "types": {
+       "state": "present",
+       "value": [
+        {
+         "state": "present",
+         "value": {
+          "type": {
+           "state": "present",
+           "value": "WeaponGun",
+           "containsEncryptedSource": false
+          },
+          "subTypes": {
+           "state": "present",
+           "value": [
+            {
+             "state": "present",
+             "value": {
+              "sourceText": "Gun"
+             },
+             "containsEncryptedSource": false
+            },
+            {
+             "state": "present",
+             "value": "Rocket",
+             "containsEncryptedSource": false
+            }
+           ],
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        },
+        {
+         "state": "present",
+         "value": {
+          "type": {
+           "state": "present",
+           "value": "Missile",
+           "containsEncryptedSource": false
+          },
+          "subTypes": {
+           "state": "present",
+           "value": [],
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "minSize": {
+       "state": "present",
+       "value": {
+        "type": "int32",
+        "value": 1
+       },
+       "containsEncryptedSource": false
+      },
+      "maxSize": {
+       "state": "present",
+       "value": {
+        "type": "int32",
+        "value": 3
+       },
+       "containsEncryptedSource": false
+      },
+      "flags": {
+       "state": "present",
+       "value": "$uneditable invisible",
+       "containsEncryptedSource": false
+      },
+      "portTags": {
+       "state": "present",
+       "value": "$tagA tagB $tagA",
+       "containsEncryptedSource": false
+      },
+      "requiredPortTags": {
+       "state": "present",
+       "value": "",
+       "containsEncryptedSource": false
+      }
+     }
+    },
+    "containsEncryptedSource": false
+   },
+   {
+    "state": "present",
+    "value": {
+     "portOrdinal": {
+      "state": "present",
+      "value": 1,
+      "containsEncryptedSource": false
+     },
+     "name": {
+      "state": "present",
+      "value": "hardpoint_weapon",
+      "containsEncryptedSource": false
+     },
+     "displayName": {
+      "state": "absent",
+      "value": null,
+      "containsEncryptedSource": false
+     },
+     "restrictions": {
+      "types": {
+       "state": "present",
+       "value": [
+        {
+         "state": "present",
+         "value": {
+          "type": {
+           "state": "present",
+           "value": "Turret",
+           "containsEncryptedSource": false
+          },
+          "subTypes": {
+           "state": "absent",
+           "value": null,
+           "containsEncryptedSource": false
+          }
+         },
+         "containsEncryptedSource": false
+        }
+       ],
+       "containsEncryptedSource": false
+      },
+      "minSize": {
+       "state": "present",
+       "value": {
+        "type": "int32",
+        "value": 2
+       },
+       "containsEncryptedSource": false
+      },
+      "maxSize": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "flags": {
+       "state": "absent",
+       "value": null,
+       "containsEncryptedSource": false
+      },
+      "portTags": {
+       "state": "present",
+       "value": "",
+       "containsEncryptedSource": false
+      },
+      "requiredPortTags": {
+       "state": "present",
+       "value": "$compatible",
+       "containsEncryptedSource": false
+      }
+     }
+    },
+    "containsEncryptedSource": false
+   }
+  ],
+  "containsEncryptedSource": false
+ }
+}

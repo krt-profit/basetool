@@ -345,6 +345,11 @@ states:
   every stat row the item owns or links in
   `game_item_weapon_mode.p4k_value_origin`; only the P4K import writes them, so every entry has
   one, and an item merge that moves the entries moves their origin with them.
+- **Item facts** (REQ-P4K-111) keep, per value, in `game_item_fact.p4k_value_origin` the
+  strictest origin of the rows they are read from: the item's shield generator or quantum drive
+  rows, or its suit armour rows joined with the linked damage resistance macro's. Only the P4K
+  import writes them, so every fact has one, and an APPLY rewrites a changed origin of an
+  unchanged value.
 - **Loadout ports** keep in `ship_type_loadout_port.p4k_value_origin` the strictest origin of the
   cells the port stores (`name`, `minSize`, `maxSize`, `types`, `flags`, `portTags`,
   `requiredTags`, `displayNameKey`, `itemGuid`), its nested ports left out; an empty port whose absent item p4kx
@@ -4363,8 +4368,8 @@ The import stores both sides as the catalogue spells them, a leading `$` include
 An APPLY replaces the row of each listed item whose tags or their origin changed and keeps the row
 of a listed item whose attachment states no tags; a complete item kind also removes the rows of
 items it no longer lists. A partial item kind and a preview keep the stored rows. An item merge
-moves the row onto a survivor that has none. The tags are no game text (REQ-P4K-033), and no
-exchange route serves them. The catalogue leaves open whether a vehicle's tags reach the ports of
+moves the row onto a survivor that has none. The tags are no game text (REQ-P4K-033); the catalogue
+exchange's `items` domain serves them (REQ-CATX-013). The catalogue leaves open whether a vehicle's tags reach the ports of
 items mounted on it; REQ-P4K-103 judges them accordingly.
 
 **Acceptance**
@@ -4672,6 +4677,157 @@ import alone.
 `P4kReducedContractScenarios`, `P4kContractReconciler`, `P4kContractScenarioReconciler`,
 `GameContract`, `GameContractScenario`, V526 · **Issues:** #3097
 
+### REQ-P4K-111 — shield, quantum drive, armour and resource flow facts are stored per item beside the stats
+
+Beside the blueprint stat base values (REQ-P4K-030) the import stores the values a shield
+generator, a quantum drive, a suit armour, a vehicle armour or a resource component states as
+**item facts** in `game_item_fact` (`V530`, `V531`), one row per item and fact (`GameItemFact`,
+each with its unit and group: `SHIELD`, `QUANTUM_DRIVE`, `SUIT_ARMOR`, `RESOURCE_FLOWS`,
+`VEHICLE_ARMOR`). The blueprint stat
+vocabulary (`BlueprintStatProperty`) stays the crafting vocabulary; a fact's name never equals a
+stat's.
+
+- **Shield** (`configurations.shieldGenerators`): `maxRegen` (health per second),
+  `damagedRegenDelay` and `downedRegenDelay` (seconds), `decayRatio` and
+  `electricalChargeDamageResistance` (fractions), the `stunParams` alpha damage ratios and stun
+  times, and the four reserve pool ratios. `shieldResistance` and `shieldAbsorption` hold one
+  `min`/`max` range per damage type in the order physical, energy, distortion, thermal,
+  biochemical, stun (`SHIELD_RESISTANCE_<TYPE>_{MIN,MAX}`, `SHIELD_ABSORPTION_<TYPE>_{MIN,MAX}`);
+  a list of another length gives no values and leaves its facts unstated. `maxHealth` stays the
+  blueprint stat `SHIELD_MAX_HEALTH`.
+- **Quantum drive** (`configurations.quantumDrives`): `jumpRange` (metres; a range at or above
+  10^38, the game's mark of a drive without a limit, gives no value); every `standard` value but
+  `driveSpeed`, which stays `QUANTUM_SPEED`; every `spline` value with its `driveSpeed`; the five
+  `heat` thermal energy draws; and the `boost` values when the drive has a boost.
+- **Suit armour** (the damage resistance macro `configurations.suitArmor` links): the energy,
+  distortion, thermal, biochemical and stun mitigation as `1 − multiplier`
+  (`ARMOR_MITIGATION_<TYPE>`, the physical one stays `ARMOR_DAMAGE_MITIGATION`) and each
+  channel's `threshold`, `damageCap` and `damageCapLimit`
+  (`ARMOR_<TYPE>_{THRESHOLD,DAMAGE_CAP,DAMAGE_CAP_LIMIT}`).
+- **Resource flows** (`configurations.resourceComponents`): of the `Online` state, the first
+  `Power` draw of a consumption or conversion delta in power segments
+  (`POWER_CONSUMPTION_SEGMENTS`) or standard resource units per second (`POWER_CONSUMPTION_SRU`)
+  and that delta's `minimumConsumptionFraction` (`POWER_MIN_CONSUMPTION_FRACTION`), the `Coolant`
+  draw (`COOLANT_CONSUMPTION`), the `Fuel` draw in standard or hundredth units
+  (`FUEL_CONSUMPTION`, `FUEL_CONSUMPTION_CENTI_SRU`) and the `low`, `medium` and `high` power
+  ranges' `start` (power segment) and `modifier` (`POWER_RANGE_<RANGE>_{START,MODIFIER}`); of the
+  `Travelling` state, the `Power` draw (`POWER_CONSUMPTION_TRAVELLING_{SEGMENTS,SRU}`) and the
+  `QuantumFuel` draw in standard or millionth units (`QUANTUM_FUEL_CONSUMPTION`,
+  `QUANTUM_FUEL_CONSUMPTION_MICRO_SRU`). Each draw is stored in the unit the row states, never
+  converted; of several deltas of one resource and unit, the first counts. Other states and what a
+  component generates give no fact; the first `Power` and `Coolant` generation stay the blueprint
+  stats `POWER_GENERATION` and `COOLANT_GENERATION`.
+- **Vehicle armour** (`configurations.vehicleArmor`): the infrared, electromagnetic and
+  cross-section signal multipliers (`ARMOR_SIGNAL_<SIGNAL>`); a `damageMultiplier` of the kind
+  `info` gives one multiplier per damage type (`VEHICLE_ARMOR_DAMAGE_MULTIPLIER_<TYPE>`), one of
+  the kind `parameters` its `damageTotal` (`VEHICLE_ARMOR_DAMAGE_TOTAL`); the penetration
+  resistance's `basePenetrationReduction` and per-type absorption
+  (`VEHICLE_ARMOR_PENETRATION_{BASE_REDUCTION,ABSORPTION_<TYPE>}`) and the deflection value per
+  type (`VEHICLE_ARMOR_DEFLECTION_<TYPE>`). The health curve and the damage macro link give no
+  value. The dataset has its own completeness key `vehicleArmor`; the items' completeness does not
+  depend on it.
+- **Values.** Only a finite number is stored; a present zero is a value. Of several rows for one
+  owner or macro, the first counts. The facts add no stat block, so they do not change whether an
+  item's health counts.
+- **Origins.** Each fact keeps the strictest origin of the rows it is read from: the item's shield
+  generator, quantum drive, resource component or vehicle armour rows, or its suit armour rows
+  joined with the linked macro's (REQ-P4K-085).
+- **Writes.** An APPLY writes the facts of every item the run matched or created, beside its stat
+  base values: a changed value is updated, an unchanged one takes a changed origin, and while the
+  catalogue's items are complete a stored fact the item no longer carries is removed unless it is
+  unstated; a vehicle armour fact only while `vehicleArmor` is complete as well. A partial
+  catalogue and a preview keep the stored rows. An item merge moves each fact
+  the survivor lacks onto it, and the redirect archive keeps both items' facts.
+- **Read.** The exchange catalogue's items carry the facts in their `stats` beside the stat base
+  values, with the P4K as their source and their own origin (REQ-CATX-013).
+- **Monitoring.** `basetool_catalogue_items_with_facts` counts the items with a stored fact;
+  `P4kItemFactsMissing` fires when none has one for 48h while P4K stat base values exist
+  (REQ-OBS-023).
+
+**Acceptance**
+
+- [x] A shield row gives its values with resistance and absorption by damage-type position; a list
+  of another length gives none from it and leaves them unstated; a zero is a value.
+- [x] A quantum drive gives its standard, spline, heat and boost values; an unlimited jump range and
+  a missing boost give none.
+- [x] A suit armour gives the five non-physical mitigations as `1 − multiplier` and every threshold
+  and cap; each group keeps the origin of its rows.
+- [x] The `Online` state gives each draw in its stated unit, the power fraction and the power
+  ranges; the `Travelling` state gives its power and quantum fuel draws; the first delta of a
+  resource and unit counts; another state and a generation give none.
+- [x] A vehicle armour gives its finite signals, its damage multipliers or damage total by kind, its
+  penetration and deflection values, and adds no stat block.
+- [x] An APPLY inserts, updates and removes facts as stated and keeps an unstated one; a partial
+  catalogue keeps them, and a partial `vehicleArmor` keeps the vehicle armour facts.
+- [x] An item merge moves the facts the survivor lacks and archives both items' facts.
+- [x] The exchange catalogue's item stats carry the facts in property order.
+
+**Enforced by:** `P4kReducedItemFactsTest`, `GameItemFactTest`, `GameItemFactWriterTest`,
+`P4kItemStatReconcilerFactGroupsTest`, `P4kReducedLiveCatalogueTest`,
+`ItemReconciliationIntegrationTest`, `CatalogueItemReaderServiceTest`,
+`CatalogueStatBusinessGaugesTest`, `P4kEnumCheckConstraintTest` · **Code:** `GameItemFact`,
+`P4kReducedItemFacts`, `P4kReducedFlowFacts`, `P4kItemFacts`, `GameItemFactWriter`,
+`GameItemFactValue`, `P4kItemStatReconciler`, `CatalogueItemReassignmentRepository`,
+`CatalogueItemReaderService`, V530, V531
+· **Issues:** #3098
+
+### REQ-P4K-112 — the ports an item's definition declares are stored per item with their display names
+
+The catalogue's `configurations.itemPorts` lists, per port container of a record, the ports the
+record's definition declares (p4kx `declared_ports`). The import stores the ports of every item in
+`game_item_port` (`V532`), one row per port, keyed by the item, the container's ordinal
+(`componentOrdinal`) and the port's ordinal in it (`portOrdinal`); a port name can repeat within an
+item. Each row holds the name, the display name (`display_name_key`, `display_name_en`,
+`display_name_de`, resolved through the text tables), the smallest and the largest size, the item
+types (each `Type` or `Type.SubType`, flattened as REQ-P4K-101 stores them), the flags without
+their leading `$`, the port's tags and its required tags as the catalogue spells them
+(REQ-P4K-102), and the origin.
+
+- **Owner.** A row names its owner by GUID and record index. A ship's own ports (the record index
+  of a ship sharing an item's GUID) are not stored here.
+- **Values.** An absent size, type list, flag or tag text states none: no limit, an empty list. A
+  type entry without a type is skipped.
+- **Unreadable.** A port container or a port whose ordinal, name, size, type, flag or tag cell the
+  import cannot read, or two ports on one place, make the item's reading unknown: every run reports
+  it as an `UNKNOWN_VALUE` row of the item with the field `itemPorts` and the unreadable value, and
+  an APPLY keeps the item's stored ports. No unknown reading is ever stored as empty.
+- **Origins.** A port's origin is the strictest of every cell read for it, its container's and the
+  port list's included; a resolved display name joins its text's origin, as REQ-P4K-101 does
+  (REQ-P4K-085). A display name id without a text stores no name and keeps the port's origin.
+- **Writes.** An APPLY writes only while the catalogue lists every item's port containers
+  (completeness key `itemPorts`, the dataset with selection `all`): it replaces the ports of a
+  listed item whose ports or origins changed, removes those of a listed item without a container,
+  and, while the item kind is complete, those of items it no longer lists. A partial dataset and a
+  preview write nothing. An item merge moves the ports onto a survivor that has none.
+- **Read.** The display names are game texts (REQ-P4K-033) and never leave the Basetool's own
+  pages; the catalogue exchange's `items` domain delivers the ports without them (REQ-CATX-013).
+- **Attachment constraints.** `configurations.itemAttachmentConstraints` repeats for items the
+  type, sub type, size and tags of `definitions.items`; the import does not store it.
+- **Monitoring.** `basetool_catalogue_items_with_ports` counts the items with a stored port;
+  `P4kItemPortsMissing` fires when none has one for 48h while items with a stored fact exist
+  (REQ-OBS-023).
+
+**Acceptance**
+
+- [x] A row's ports are read with their sizes, types, flags, tags and display name; two containers
+  join in container and ordinal order; another record index and a ship's ports give none.
+- [x] An unreadable cell, a missing ordinal or name and a repeated place make the reading unknown;
+  an encrypted cell or display text makes the port encrypted.
+- [x] An APPLY stores the ports with their display names; a second one replaces changed ports, and
+  an item without a container loses its ports.
+- [x] An unknown reading is reported under the item and keeps the stored ports; a preview and a
+  partial dataset write nothing; a complete item kind removes an unlisted item's ports.
+- [x] An item merge moves the ports onto a survivor without ports and keeps a survivor's own.
+- [x] The exchange's item rows carry the ports without display names.
+- [x] `basetool_catalogue_items_with_ports` reports the number of items with a stored port.
+
+**Enforced by:** `P4kReducedItemPortsTest`, `P4kItemPortImportTest`, `P4kReducedCellsTest`,
+`CatalogueItemReaderServiceTest`, `ExchangeCatalogItemRowsTest`, `P4kEnumCheckConstraintTest`,
+`ArchitectureTest`, `CatalogueStatBusinessGaugesTest` · **Code:** `P4kReducedItemPorts`,
+`P4kItemPorts`, `P4kItemPort`, `P4kItemPortReconciler`, `GameItemPort`, `GameItemPortRepository`,
+`CatalogueItemReassignmentRepository#itemPorts`, `CatalogueItemReaderService`, V532 · **Issues:**
+#3098
+
 ## Out of scope
 
 - **Media** (3D models, icons, textures, UI renders; #2826): the import reads and stores no media
@@ -4685,8 +4841,9 @@ import alone.
 - **scmdb's PTU lists and its attribution on the member route:** only the LIVE list is read
   (REQ-P4K-096); the member route names scmdb as a correction's source once it shows corrections
   (#3100).
-- **Item stats beyond blueprints:** only the stat base values blueprints need are imported
-  (REQ-P4K-030).
+- **Item stats beyond blueprints and the item facts:** only the stat base values blueprints need
+  (REQ-P4K-030) and the shield, quantum drive, suit and vehicle armour and resource flow facts
+  (REQ-P4K-111) are imported.
 - **Trade-route calculation and the starmap view** (#2824, #2827, #2828): this spec supplies their
   data basis (starmap objects with positions and visibility, ship cargo); the route calculation and
   the map view are designed there.

@@ -27,14 +27,22 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshness;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueFreshnessReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueQuietRunner;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.TaskMetrics;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -44,7 +52,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 @ExtendWith(MockitoExtension.class)
 class ExchangeCatalogSnapshotSchedulerTest {
 
+  private static final Instant NOW = Instant.parse("2026-12-20T12:00:00Z");
+
+  private static final Instant APPLIED_AT = Instant.parse("2026-12-20T08:00:00Z");
+
+  private static final Instant CORRECTED_AT = Instant.parse("2026-12-20T10:30:00Z");
+
   @Mock private CatalogueQuietRunner quietRunner;
+  @Mock private CatalogueFreshnessReader freshnessReader;
   @Mock private ExchangeCatalogSnapshotBuilder builder;
   @Mock private ExchangeCatalogRowSource source;
   @Mock private ExchangeCatalogVersionRepository versions;
@@ -59,6 +74,7 @@ class ExchangeCatalogSnapshotSchedulerTest {
 
     verifyNoInteractions(builder);
     assertThat(meterRegistry.find(MetricNames.SCHEDULED_JOB_LAST_SUCCESS).gauges()).isEmpty();
+    assertThat(checked()).isZero();
   }
 
   @Test
@@ -97,14 +113,88 @@ class ExchangeCatalogSnapshotSchedulerTest {
     runTasks();
     when(source.domain()).thenReturn(ExchangeCatalogDomain.MANUFACTURERS);
     when(builder.build(source)).thenThrow(new ExchangeCatalogBuildException("too large"));
-    lenient()
-        .when(versions.findByDomainAndVariantAndSupersededAtIsNull(any(), any()))
-        .thenReturn(Optional.empty());
+    noCurrentVersions();
 
     scheduler().buildSnapshots();
 
     verify(builder).build(source);
     assertThat(builds("failed")).isEqualTo(1.0);
+  }
+
+  @Test
+  void everyOutcomeOfEveryDomainIsRegisteredAtZeroBeforeTheFirstBuild() {
+    scheduler();
+
+    for (ExchangeCatalogBuildOutcome outcome : ExchangeCatalogBuildOutcome.values()) {
+      assertThat(builds(outcome.getTag())).isZero();
+    }
+  }
+
+  @Test
+  void aDomainWhoseBuildDidNotFailIsMarkedCheckedAtTheTick() {
+    runTasks();
+    when(source.domain()).thenReturn(ExchangeCatalogDomain.MANUFACTURERS);
+    when(builder.build(source)).thenReturn(ExchangeCatalogBuildOutcome.UNCHANGED);
+    noCurrentVersions();
+
+    scheduler().buildSnapshots();
+
+    assertThat(checked()).isEqualTo(NOW.getEpochSecond());
+  }
+
+  @Test
+  void aFailedDomainKeepsItsLastCheckedTime() {
+    runTasks();
+    when(source.domain()).thenReturn(ExchangeCatalogDomain.MANUFACTURERS);
+    when(builder.build(source)).thenThrow(new ExchangeCatalogBuildException("too large"));
+    noCurrentVersions();
+
+    scheduler().buildSnapshots();
+
+    assertThat(checked()).isZero();
+  }
+
+  @Test
+  void theSourceChangeIsTheLaterOfTheImportAndTheLastCorrection() {
+    oneUnchangedBuild();
+    when(freshnessReader.latestApplied()).thenReturn(Optional.of(freshness(CORRECTED_AT)));
+
+    scheduler().buildSnapshots();
+
+    assertThat(sourceChanged()).isEqualTo(CORRECTED_AT.getEpochSecond());
+  }
+
+  @Test
+  void theSourceChangeIsTheImportWhenNoCorrectionExists() {
+    oneUnchangedBuild();
+    when(freshnessReader.latestApplied()).thenReturn(Optional.of(freshness(null)));
+
+    scheduler().buildSnapshots();
+
+    assertThat(sourceChanged()).isEqualTo(APPLIED_AT.getEpochSecond());
+  }
+
+  @Test
+  void theSourceChangeStaysZeroBeforeTheFirstImport() {
+    oneUnchangedBuild();
+    when(freshnessReader.latestApplied()).thenReturn(Optional.empty());
+
+    scheduler().buildSnapshots();
+
+    assertThat(sourceChanged()).isZero();
+  }
+
+  private static CatalogueFreshness freshness(@Nullable Instant lastCorrectionChangeAt) {
+    return new CatalogueFreshness(
+        UUID.randomUUID(),
+        "4.5.0-live.1",
+        1L,
+        null,
+        null,
+        null,
+        APPLIED_AT,
+        Map.of(),
+        lastCorrectionChangeAt);
   }
 
   private void runTasks() {
@@ -113,6 +203,19 @@ class ExchangeCatalogSnapshotSchedulerTest {
           invocation.<Runnable>getArgument(1).run();
           return true;
         });
+  }
+
+  private void oneUnchangedBuild() {
+    runTasks();
+    when(source.domain()).thenReturn(ExchangeCatalogDomain.MANUFACTURERS);
+    when(builder.build(source)).thenReturn(ExchangeCatalogBuildOutcome.UNCHANGED);
+    noCurrentVersions();
+  }
+
+  private void noCurrentVersions() {
+    lenient()
+        .when(versions.findByDomainAndVariantAndSupersededAtIsNull(any(), any()))
+        .thenReturn(Optional.empty());
   }
 
   private double builds(String outcome) {
@@ -124,13 +227,27 @@ class ExchangeCatalogSnapshotSchedulerTest {
         .count();
   }
 
+  private double checked() {
+    return meterRegistry
+        .get(ExchangeMetricNames.EXCHANGE_CATALOG_SNAPSHOT_CHECKED)
+        .tag(ExchangeMetricNames.TAG_DOMAIN, "manufacturers")
+        .gauge()
+        .value();
+  }
+
+  private double sourceChanged() {
+    return meterRegistry.get(ExchangeMetricNames.EXCHANGE_CATALOG_SOURCE_CHANGED).gauge().value();
+  }
+
   private ExchangeCatalogSnapshotScheduler scheduler() {
     return new ExchangeCatalogSnapshotScheduler(
         quietRunner,
+        freshnessReader,
         List.of(source),
         builder,
         versions,
         new ExchangeCatalogMetrics(meterRegistry),
-        new TaskMetrics(meterRegistry));
+        new TaskMetrics(meterRegistry),
+        Clock.fixed(NOW, ZoneOffset.UTC));
   }
 }

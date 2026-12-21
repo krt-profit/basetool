@@ -50,6 +50,9 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param stats the stat base values
  * @param defaultLoadout the ports of the item's own default loadout, ordered by path
  * @param defaultMounts the item's default mounts per vehicle
+ * @param ports the ports the item declares, ordered by container and ordinal
+ * @param tags the item's own tags
+ * @param requiredTags the tags the item requires of the port it is mounted on
  */
 public record ExchangeCatalogItemDto(
     @NotNull UUID bt,
@@ -71,7 +74,10 @@ public record ExchangeCatalogItemDto(
     @Nullable Instant unobtainableSince,
     @NotNull @Unmodifiable List<ExchangeCatalogItemStatDto> stats,
     @NotNull @Unmodifiable List<ExchangeCatalogLoadoutPortDto> defaultLoadout,
-    @NotNull @Unmodifiable List<ExchangeCatalogItemMountDto> defaultMounts)
+    @NotNull @Unmodifiable List<ExchangeCatalogItemMountDto> defaultMounts,
+    @NotNull @Unmodifiable List<ExchangeCatalogItemPortDefinitionDto> ports,
+    @NotNull @Unmodifiable List<String> tags,
+    @NotNull @Unmodifiable List<String> requiredTags)
     implements ExchangeCatalogRow {
 
   /** Copies the lists. */
@@ -80,5 +86,8 @@ public record ExchangeCatalogItemDto(
     stats = List.copyOf(stats);
     defaultLoadout = List.copyOf(defaultLoadout);
     defaultMounts = List.copyOf(defaultMounts);
+    ports = List.copyOf(ports);
+    tags = List.copyOf(tags);
+    requiredTags = List.copyOf(requiredTags);
   }
 }
