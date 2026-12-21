@@ -152,6 +152,27 @@ class ExchangeCatalogSnapshotBuilderTest {
   }
 
   @Test
+  void thePublicVariantsPagesLieBelowThePublicRoute() {
+    when(versions.findByDomainAndVariantAndSupersededAtIsNull(any(), any()))
+        .thenReturn(Optional.empty());
+
+    builder().build(source());
+
+    ArgumentCaptor<ExchangeCatalogVersion> saved =
+        ArgumentCaptor.forClass(ExchangeCatalogVersion.class);
+    verify(versions, times(2)).save(saved.capture());
+    ExchangeCatalogVersion published =
+        saved.getAllValues().stream()
+            .filter(v -> v.getVariant() == ExchangeCatalogVariant.PUBLIC)
+            .findFirst()
+            .orElseThrow();
+    JsonNode entry = MAPPER.readTree(published.getEntry());
+    assertThat(entry.get("variant").asString()).isEqualTo("PUBLIC");
+    assertThat(entry.get("pages").get(0).asString())
+        .isEqualTo("/catalog/v1/public/manufacturers/v/1/1");
+  }
+
+  @Test
   void anUnchangedContentAddsNoVersion() {
     when(versions.findByDomainAndVariantAndSupersededAtIsNull(any(), any()))
         .thenReturn(Optional.empty());

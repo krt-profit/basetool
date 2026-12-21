@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import de.greluc.krt.profit.basetool.ingest.contract.ExchangeDocuments;
+import de.greluc.krt.profit.basetool.ingest.contract.PublicCatalogRoutes;
 import de.greluc.krt.profit.basetool.ingest.support.TestLoggingProperties;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
@@ -36,7 +37,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Every exchange route of the committed OpenAPI document, and every schema URL, passes {@link
+ * Every route of the committed OpenAPI document, and every schema URL, passes {@link
  * BotProtectionFilter}'s method, prefix and suffix lists (REQ-XCH-001).
  */
 class ExchangeRouteBotCompatibilityTest {
@@ -56,7 +57,9 @@ class ExchangeRouteBotCompatibilityTest {
     List<String> checked = new ArrayList<>();
     for (Map.Entry<String, JsonNode> path : openApi().get("paths").properties()) {
       String uri = path.getKey().replaceAll("\\{[^}]+}", "x");
-      assertThat(uri).startsWith("/exchange/v1");
+      boolean routed =
+          uri.startsWith("/exchange/v1") || uri.startsWith(PublicCatalogRoutes.GATEWAY + "/");
+      assertThat(routed).as(uri).isTrue();
       for (String method : path.getValue().propertyNames()) {
         if (!HTTP_METHODS.contains(method)) {
           continue;
@@ -70,7 +73,11 @@ class ExchangeRouteBotCompatibilityTest {
     }
     assertThat(checked)
         .as("the document is not vacuous")
-        .contains("POST /exchange/v1/catalog/resolve", "GET /exchange/v1/me/blueprints");
+        .contains(
+            "POST /exchange/v1/catalog/resolve",
+            "GET /exchange/v1/me/blueprints",
+            "GET /catalog/v1/public/items");
+    assertThat(BotProtectionFilter.ALLOWED_HTTP_METHODS).containsAll(PublicCatalogRoutes.METHODS);
   }
 
   @Test
