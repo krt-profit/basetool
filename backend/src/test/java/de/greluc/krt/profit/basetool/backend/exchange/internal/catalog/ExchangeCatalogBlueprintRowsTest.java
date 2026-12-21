@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.exchange.internal.catalog;
 
+import static de.greluc.krt.profit.basetool.backend.exchange.internal.catalog.CatalogRowsOf.rowsOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -207,17 +208,17 @@ class ExchangeCatalogBlueprintRowsTest {
   }
 
   private List<ExchangeCatalogBlueprintDto> memberRows() {
-    return new ExchangeCatalogBlueprintRows(reader, corrections)
-        .rows(ExchangeCatalogVariant.MEMBER).stream()
-            .map(ExchangeCatalogBlueprintDto.class::cast)
-            .toList();
+    return rowsOf(
+        new ExchangeCatalogBlueprintRows(reader, corrections),
+        ExchangeCatalogVariant.MEMBER,
+        ExchangeCatalogBlueprintDto.class);
   }
 
   private List<ExchangeCatalogBlueprintPublicDto> publicRows() {
-    return new ExchangeCatalogBlueprintRows(reader, corrections)
-        .rows(ExchangeCatalogVariant.PUBLIC).stream()
-            .map(ExchangeCatalogBlueprintPublicDto.class::cast)
-            .toList();
+    return rowsOf(
+        new ExchangeCatalogBlueprintRows(reader, corrections),
+        ExchangeCatalogVariant.PUBLIC,
+        ExchangeCatalogBlueprintPublicDto.class);
   }
 
   private static CatalogueBlueprintFacts blueprint(
