@@ -47,6 +47,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitMembershipReposi
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnitRepository;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.ProfitHierarchyFixtures;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
+import de.greluc.krt.profit.basetool.backend.platform.api.AsyncConfig;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
 import de.greluc.krt.profit.basetool.backend.support.AuditRefusal;
 import de.greluc.krt.profit.basetool.backend.support.AuditRefusal.Trail;
@@ -61,10 +62,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntConsumer;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,9 +77,11 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -95,6 +100,25 @@ class JobOrderMoneyIntegrationTest {
 
   /** The reason {@link #correctionRequest} adds when a test does not name one. */
   private static final String CORRECTION_REASON = "Recorded amount differs from the game.";
+
+  /**
+   * Whether the second bound backend is upstream of the first in PostgreSQL's wait graph: the first
+   * backend's blockers, their blockers, and so on; {@code UNION} ends the walk on a cycle.
+   */
+  private static final String BLOCKED_UPSTREAM =
+      """
+      WITH RECURSIVE upstream(pid) AS (
+          SELECT blocker FROM unnest(pg_blocking_pids(?)) AS blocking(blocker)
+          UNION
+          SELECT blocker
+          FROM upstream, unnest(pg_blocking_pids(upstream.pid)) AS blocking(blocker))
+      SELECT EXISTS (SELECT 1 FROM upstream WHERE pid = ?)
+      """;
+
+  /** The after-commit notice work, which locks an order row its notice is about. */
+  @Autowired
+  @Qualifier(AsyncConfig.NOTIFICATION_EXECUTOR)
+  private ThreadPoolTaskExecutor noticeWork;
 
   @Autowired private WebApplicationContext context;
   @Autowired private OrgUnitRepository units;
@@ -2422,6 +2446,59 @@ class JobOrderMoneyIntegrationTest {
   }
 
   @Test
+  @Timeout(60)
+  void firstDurableBookingWinsWhileTheCreationNoticeQueuesBetweenTheRacers() throws Exception {
+    var held = new CountDownLatch(1);
+    try {
+      occupyNoticeWork(held);
+      UUID order = createOrder();
+      Map<String, ?> terms = provisionTerms(UUID.randomUUID(), "12", 0);
+
+      RaceResults race =
+          serializeBehind(
+              provisionRequest(order, reader(), terms),
+              200,
+              blocker -> {
+                held.countDown();
+                awaitAnySessionBlockedBy(blocker);
+              },
+              deleteOrder(order));
+
+      assertThat(race.waiter().getResponse().getStatus()).isEqualTo(409);
+      mvc.perform(get("/api/v1/orders/{id}/money", order).with(admin()))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.canDelete").value(false))
+          .andExpect(jsonPath("$.history.length()").value(1));
+      assertOneProvisionAudit(order);
+    } finally {
+      held.countDown();
+    }
+  }
+
+  private void occupyNoticeWork(CountDownLatch held) {
+    int threads = noticeWork.getCorePoolSize();
+    for (int i = 0; i < threads; i++) {
+      noticeWork.submit(() -> {
+        held.await();
+        return null;
+      });
+    }
+    await().atMost(Duration.ofSeconds(10)).until(() -> noticeWork.getActiveCount() == threads);
+  }
+
+  private void awaitAnySessionBlockedBy(int blocker) {
+    await()
+        .atMost(Duration.ofSeconds(10))
+        .until(() ->
+            Boolean.TRUE.equals(
+                jdbc.queryForObject(
+                    "SELECT EXISTS (SELECT 1 FROM pg_stat_activity"
+                        + " WHERE ? = ANY(pg_blocking_pids(pid)))",
+                    Boolean.class,
+                    blocker)));
+  }
+
+  @Test
   void aRefusedOperationCanNeverBeAcceptedWithUpdatedTerms() throws Exception {
     UUID order = createOrder();
     UUID missing = UUID.randomUUID();
@@ -3020,17 +3097,24 @@ class JobOrderMoneyIntegrationTest {
     });
   }
 
+  /**
+   * Waits until the waiter's backend cannot go on before the blocker's transaction ends.
+   *
+   * <p>The blocker may hold the waiter back through other sessions: an after-commit notice of the
+   * order that waits for the blocker's row lock holds that row's tuple lock, and the waiter then
+   * queues behind the notice, so {@code pg_blocking_pids} of the waiter names the notice only. The
+   * check therefore follows the whole wait chain upstream of the waiter.
+   *
+   * @param waiter the waiter's backend pid, {@code 0} until its transaction has started
+   * @param blocker the backend pid of the transaction the waiter must serialize behind
+   */
   private void awaitBlockedBy(AtomicInteger waiter, int blocker) {
     await()
         .atMost(Duration.ofSeconds(10))
         .until(() ->
             waiter.get() != 0
                 && Boolean.TRUE.equals(
-                    jdbc.queryForObject(
-                        "SELECT ? = ANY(pg_blocking_pids(?))",
-                        Boolean.class,
-                        blocker,
-                        waiter.get())));
+                    jdbc.queryForObject(BLOCKED_UPSTREAM, Boolean.class, waiter.get(), blocker)));
   }
 
   private static Map<String, ?> reassignmentTerms(
@@ -3057,6 +3141,15 @@ class JobOrderMoneyIntegrationTest {
   private RaceResults serializeBehind(
       MockHttpServletRequestBuilder first, int expected, MockHttpServletRequestBuilder waiting)
       throws Exception {
+    return serializeBehind(first, expected, _ -> {}, waiting);
+  }
+
+  private RaceResults serializeBehind(
+      MockHttpServletRequestBuilder first,
+      int expected,
+      IntConsumer beforeWaiter,
+      MockHttpServletRequestBuilder waiting)
+      throws Exception {
     try (var worker = Executors.newSingleThreadExecutor()) {
       var waiterPid = new AtomicInteger();
       RunningRace pending =
@@ -3065,6 +3158,7 @@ class JobOrderMoneyIntegrationTest {
                 MvcResult result = perform(first);
                 assertThat(result.getResponse().getStatus()).isEqualTo(expected);
                 int blocker = currentPid();
+                beforeWaiter.accept(blocker);
                 var future =
                     worker.submit(() ->
                         transactions.execute(transaction -> {
@@ -3076,16 +3170,7 @@ class JobOrderMoneyIntegrationTest {
                           }
                           return response;
                         }));
-                await()
-                    .atMost(Duration.ofSeconds(10))
-                    .until(() ->
-                        waiterPid.get() != 0
-                            && Boolean.TRUE.equals(
-                                jdbc.queryForObject(
-                                    "SELECT ? = ANY(pg_blocking_pids(?))",
-                                    Boolean.class,
-                                    blocker,
-                                    waiterPid.get())));
+                awaitBlockedBy(waiterPid, blocker);
                 return new RunningRace(result, future);
               }));
       return new RaceResults(pending.first(), pending.waiter().get(15, TimeUnit.SECONDS));
