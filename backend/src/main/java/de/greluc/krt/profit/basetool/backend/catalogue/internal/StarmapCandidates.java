@@ -143,7 +143,7 @@ final class StarmapCandidates {
   private List<StarmapObject> extensions(@Nullable String name) {
     String normalised = StarmapNames.normalise(name);
     if (normalised == null) {
-      return List.of();
+      return new ArrayList<>();
     }
     List<StarmapObject> objects = new ArrayList<>();
     byName.forEach((other, named) -> {

@@ -199,7 +199,15 @@ class ExchangeGateTest {
                 Map.of(
                     "someone-else",
                     new ExchangeRegistry.Client(
-                        "Else", true, Set.of("exchange.connect"), null, null, null))));
+                        "Else",
+                        true,
+                        Set.of("exchange.connect"),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null))));
 
     List<ILoggingEvent> lines =
         LogCapture.capture(
@@ -773,6 +781,9 @@ class ExchangeGateTest {
                         "VerseKit",
                         true,
                         Set.of("exchange.connect", "exchange.stock.read"),
+                        null,
+                        null,
+                        null,
                         null,
                         null,
                         null))));

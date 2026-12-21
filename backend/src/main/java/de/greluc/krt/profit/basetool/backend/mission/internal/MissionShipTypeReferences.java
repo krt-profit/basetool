@@ -67,7 +67,7 @@ public class MissionShipTypeReferences
   @Transactional(propagation = Propagation.MANDATORY)
   public @NotNull Set<UUID> referencedShipTypes(@NotNull Collection<UUID> shipTypeIds) {
     if (shipTypeIds.isEmpty()) {
-      return Set.of();
+      return new HashSet<>();
     }
     Set<UUID> referenced =
         new HashSet<>(

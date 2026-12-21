@@ -317,6 +317,9 @@ mass-change window of your client.
 | Requests | 120 per minute | source IP address, over all members and clients, anonymous schema reads included |
 | Account checks | 10 per hour | client and member |
 | Writes (change sets and drafts; an org-stock change set counts each op) | 500 per UTC day, or `limits.writesPerDay` | client and member |
+| Catalogue domain requests, instead of the two request limits above ([catalogue limits](resources/catalog-domains.md#limits)) | 60 per minute, or `limits.catalogMemberRequestsPerMinute` | client and member |
+| Catalogue domain requests | 600 per minute, or `limits.catalogClientRequestsPerMinute` | client, over all its members |
+| Catalogue transfers (the first page read of a version; `resolve` of items counts per 500 references) | 10 per UTC day, or `limits.catalogTransfersPerDay` | client, member and domain |
 | Live DPoP proofs | 600 at a time, each live until just after 30 seconds past its `iat` (`429 DPOP_PROOF_LIMIT`, [details](authentication.md#live-proofs-per-member)) | member, over all clients |
 | Live DPoP proofs | 100 000 at a time (`503 SERVICE_UNAVAILABLE`) | gateway, over all members |
 
@@ -331,17 +334,20 @@ cannot be reached from a single address, and its `429 RATE_LIMITED` carries neit
 headers nor a `DPoP-Nonce`.
 
 The per-minute limits and the account-check limit are counted by each gateway instance on its own,
-as is the DPoP `jti` replay check; the daily write quota is shared. The Basetool runs a single
-gateway instance, so the table above is what you get; still treat the `RateLimit` headers, not the
-table, as the limit, and send a fresh DPoP proof with every request, retries included.
+as is the DPoP `jti` replay check; the daily write quota and the catalogue transfers are shared.
+The Basetool runs a single gateway instance, so the table above is what you get; still treat the
+`RateLimit` headers, not the table, as the limit, and send a fresh DPoP proof with every request,
+retries included.
 
 - `429 RATE_LIMITED`, `429 DPOP_PROOF_LIMIT` and `429 QUOTA_EXCEEDED` carry `Retry-After` in
-  seconds — for the quota, until the next UTC day. Wait at least that long.
+  seconds — for the quota and the catalogue transfers, until the next UTC day. Wait at least that
+  long.
 - Every `503` of the gateway carries `Retry-After` too: 30 seconds for `EXCHANGE_DISABLED` and
   `REGISTRY_UNAVAILABLE`, for `EXCHANGE_BUDGET_EXHAUSTED` the seconds until enough of the full
   budget expires (never less than the real wait, so it can be hours), 10 for `RELAY_BUSY`, and for
   `SERVICE_UNAVAILABLE` 60 when a
-  store cannot be reached, 30 when the daily write quota cannot be counted, 5 when the identity
+  store cannot be reached, 30 when the daily write quota or the catalogue transfers cannot be
+  counted, 5 when the identity
   provider cannot be reached, and the seconds until the earliest live proof no longer counts when
   all members together hold the gateway's cap of live DPoP proofs. Wait at least that long and
   retry the same request under the same key; read the header rather than these numbers.

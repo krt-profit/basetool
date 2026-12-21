@@ -97,6 +97,21 @@ public class ExchangeClient extends AbstractEntity<UUID> {
   @Column(name = "writes_per_day")
   private Integer writesPerDay;
 
+  /** The catalogue requests per minute and member overriding the default, or {@code null}. */
+  @Nullable
+  @Column(name = "catalog_member_requests_per_minute")
+  private Integer catalogMemberRequestsPerMinute;
+
+  /** The catalogue requests per minute of all members overriding the default, or {@code null}. */
+  @Nullable
+  @Column(name = "catalog_client_requests_per_minute")
+  private Integer catalogClientRequestsPerMinute;
+
+  /** The catalogue transfers per day, member and domain overriding the default, or {@code null}. */
+  @Nullable
+  @Column(name = "catalog_transfers_per_day")
+  private Integer catalogTransfersPerDay;
+
   /**
    * The capabilities granted to the client. Read through {@link #getCapabilities()}; changed
    * through {@link #replaceCapabilities(Collection)}.

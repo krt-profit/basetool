@@ -540,6 +540,9 @@ class AdminAuditLogPageControllerTest {
                     null,
                     null,
                     null,
+                    null,
+                    null,
+                    null,
                     Instant.now(),
                     null,
                     0L)));

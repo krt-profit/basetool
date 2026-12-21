@@ -117,7 +117,7 @@ public class StockLevelFigures {
    */
   public @NotNull Map<UUID, Fill> fillsOf(@NotNull List<StockLevel> levels) {
     if (levels.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     Set<UUID> units = levels.stream().map(l -> l.getOrgUnit().getId()).collect(Collectors.toSet());
     Set<UUID> subjects = levels.stream().map(StockLevel::subjectId).collect(Collectors.toSet());

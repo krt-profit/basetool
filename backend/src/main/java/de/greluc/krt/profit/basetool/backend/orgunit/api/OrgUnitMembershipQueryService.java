@@ -164,7 +164,7 @@ public class OrgUnitMembershipQueryService {
   public List<OrgUnitMembershipOptionDto> listOptionsForUser(@NotNull UUID userId) {
     List<OrgUnitMembership> rows = membershipRepository.findAllByIdUserId(userId);
     if (rows.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     Map<UUID, OrgUnit> units = loadOrgUnitsById(rows);
     List<OrgUnitMembershipOptionDto> options = new ArrayList<>(rows.size());
@@ -241,7 +241,7 @@ public class OrgUnitMembershipQueryService {
   public Map<UUID, List<OrgUnitMembershipOptionDto>> listDirectMembershipOptionsByUser(
       @NotNull Collection<UUID> userIds) {
     if (userIds.isEmpty()) {
-      return Map.of();
+      return new HashMap<>();
     }
     List<OrgUnitMembership> rows =
         membershipRepository.findAllByIdUserIdInAndKindIn(
@@ -319,7 +319,7 @@ public class OrgUnitMembershipQueryService {
   public Set<UUID> findDirectLogisticianOrgUnitIds(@NotNull UUID userId) {
     Set<UUID> logistician = findLogisticianOrgUnitIds(userId);
     if (logistician.isEmpty()) {
-      return Set.of();
+      return new LinkedHashSet<>();
     }
     Set<UUID> direct = new LinkedHashSet<>(logistician);
     direct.retainAll(findDirectMembershipOrgUnitIds(userId));
@@ -352,7 +352,7 @@ public class OrgUnitMembershipQueryService {
 
   private List<OrgUnitMembershipOptionDto> listMembershipOptions(Set<UUID> ids) {
     if (ids.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     List<OrgUnitMembershipOptionDto> options = new ArrayList<>(ids.size());
     for (OrgUnit orgUnit : orgUnitRepository.findAllById(ids)) {
@@ -423,7 +423,7 @@ public class OrgUnitMembershipQueryService {
   public List<OrgUnitMembershipOptionDto> listPickerOptionsWithDescendants(@NotNull UUID userId) {
     List<OrgUnitMembership> rows = membershipRepository.findAllOnActiveOrgUnitsByIdUserId(userId);
     if (rows.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     Set<UUID> reach = orgUnitCascadeService.expandWithDescendants(rows);
     List<OrgUnitMembershipOptionDto> options = new ArrayList<>(reach.size());
@@ -569,7 +569,7 @@ public class OrgUnitMembershipQueryService {
   public List<OrgUnitMembership> findAllMembershipsForUser(@NotNull UUID userId) {
     List<OrgUnitMembership> rows = membershipRepository.findAllByIdUserId(userId);
     if (rows.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     Map<UUID, OrgUnit> units = loadOrgUnitsById(rows);
     List<OrgUnitMembership> sorted = new ArrayList<>(rows);

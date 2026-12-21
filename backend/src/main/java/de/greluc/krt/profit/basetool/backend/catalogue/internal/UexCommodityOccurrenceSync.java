@@ -150,7 +150,7 @@ public class UexCommodityOccurrenceSync {
       }
     }
     if (byMaterial.isEmpty()) {
-      return List.of();
+      return new ArrayList<>();
     }
     Map<UUID, List<MaterialOccurrence>> stored =
         occurrenceRepository.findByMaterialIds(byMaterial.keySet()).stream()

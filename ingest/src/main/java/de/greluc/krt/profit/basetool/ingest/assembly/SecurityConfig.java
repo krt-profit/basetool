@@ -41,6 +41,7 @@ import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRegistryReader;
 import de.greluc.krt.profit.basetool.ingest.registry.ExchangeRevocationReader;
 import de.greluc.krt.profit.basetool.ingest.relay.KeycloakTrustSupport;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeBudget;
+import de.greluc.krt.profit.basetool.ingest.store.ExchangeCatalogTransfers;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeIdempotency;
 import de.greluc.krt.profit.basetool.ingest.store.ExchangeQuotas;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -231,6 +232,8 @@ public class SecurityConfig {
    *     #corsConfigurationSource(ExchangeCorsProperties)}
    * @param exchangeCorsProperties binds each approved extension origin to its client in the {@link
    *     ExchangeGateFilter}
+   * @param exchangeCatalogTransfers counts the catalogue transfers the {@link ExchangeLimitFilter}
+   *     caps
    * @return the configured filter chain
    * @throws Exception propagated from {@link HttpSecurity#build()}
    */
@@ -251,7 +254,8 @@ public class SecurityConfig {
       ExchangeBudget exchangeBudget,
       ExchangeStoreProperties exchangeStoreProperties,
       CorsConfigurationSource corsConfigurationSource,
-      ExchangeCorsProperties exchangeCorsProperties)
+      ExchangeCorsProperties exchangeCorsProperties,
+      ExchangeCatalogTransfers exchangeCatalogTransfers)
       throws Exception {
     SecurityProblemResponseHandler securityProblems =
         new SecurityProblemResponseHandler(
@@ -324,6 +328,7 @@ public class SecurityConfig {
             new ExchangeLimitFilter(
                 exchangeLimitProperties,
                 exchangeQuotas,
+                exchangeCatalogTransfers,
                 exchangeRefusals,
                 objectMapper,
                 loggingProperties,

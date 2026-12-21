@@ -72,6 +72,12 @@ public record ExchangeRegistry(
    * @param minClientVersion the oldest served release as {@code major.minor.patch}, or {@code null}
    * @param requestsPerMinute the per-minute limit override, or {@code null}
    * @param writesPerDay the daily write quota override, or {@code null}
+   * @param catalogMemberRequestsPerMinute the catalogue requests per minute and member override, or
+   *     {@code null}
+   * @param catalogClientRequestsPerMinute the catalogue requests per minute over all members
+   *     override, or {@code null}
+   * @param catalogTransfersPerDay the catalogue transfers per day, member and domain override, or
+   *     {@code null}
    */
   public record Client(
       @NotNull String displayName,
@@ -79,7 +85,10 @@ public record ExchangeRegistry(
       @NotNull @Unmodifiable Set<String> capabilities,
       @Nullable String minClientVersion,
       @Nullable Integer requestsPerMinute,
-      @Nullable Integer writesPerDay) {
+      @Nullable Integer writesPerDay,
+      @Nullable Integer catalogMemberRequestsPerMinute,
+      @Nullable Integer catalogClientRequestsPerMinute,
+      @Nullable Integer catalogTransfersPerDay) {
 
     /** Copies the capabilities. */
     public Client {
