@@ -306,6 +306,155 @@ public class ExchangePublicCatalogSnapshotController {
   }
 
   /**
+   * Returns the entry point of the contracts' current public snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/contracts", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: the public contracts catalogue's entry point",
+      description =
+          "Gateway-only, in the gateway's own name. The current public snapshot version with its"
+              + " page URLs, freshness, P4K attribution and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> publicContracts() {
+    return entry(ExchangeCatalogDomain.CONTRACTS);
+  }
+
+  /**
+   * Returns one page of a public contracts snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(value = "/contracts/v/{version}/{page}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: a page of the public contracts catalogue",
+      description =
+          "Gateway-only, in the gateway's own name. One immutable page of a current or recently"
+              + " superseded public snapshot version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> publicContractsPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.CONTRACTS, version, page);
+  }
+
+  /**
+   * Returns the entry point of the contract scenarios' current public snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/contract-scenarios", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: the public contract scenarios catalogue's entry point",
+      description =
+          "Gateway-only, in the gateway's own name. The current public snapshot version with its"
+              + " page URLs, freshness, P4K attribution and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> publicContractScenarios() {
+    return entry(ExchangeCatalogDomain.CONTRACT_SCENARIOS);
+  }
+
+  /**
+   * Returns one page of a public contract scenarios snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(
+      value = "/contract-scenarios/v/{version}/{page}",
+      produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: a page of the public contract scenarios catalogue",
+      description =
+          "Gateway-only, in the gateway's own name. One immutable page of a current or recently"
+              + " superseded public snapshot version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> publicContractScenariosPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.CONTRACT_SCENARIOS, version, page);
+  }
+
+  /**
+   * Returns the entry point of the factions' current public snapshot.
+   *
+   * @return the entry point document
+   */
+  @NotNull
+  @GetMapping(value = "/factions", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: the public factions catalogue's entry point",
+      description =
+          "Gateway-only, in the gateway's own name. The current public snapshot version with its"
+              + " page URLs, freshness, P4K attribution and redirects.")
+  @ApiResponse(responseCode = "200", description = "The entry point")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<String> publicFactions() {
+    return entry(ExchangeCatalogDomain.FACTIONS);
+  }
+
+  /**
+   * Returns one page of a public factions snapshot version.
+   *
+   * @param version the snapshot version
+   * @param page the page number, from 1
+   * @return the page document as stored
+   */
+  @NotNull
+  @GetMapping(value = "/factions/v/{version}/{page}", produces = MediaType.APPLICATION_JSON_VALUE)
+  @PreAuthorize(GATE)
+  @Operation(
+      summary = "Exchange: a page of the public factions catalogue",
+      description =
+          "Gateway-only, in the gateway's own name. One immutable page of a current or recently"
+              + " superseded public snapshot version.")
+  @ApiResponse(responseCode = "200", description = "The page")
+  @ApiResponse(responseCode = "403", description = "Not the gateway, or acting for a member")
+  @ApiResponse(responseCode = "404", description = "A version ahead, or no such page")
+  @ApiResponse(responseCode = "410", description = "Version expired (CATALOG_VERSION_EXPIRED)")
+  @ApiResponse(
+      responseCode = "503",
+      description = "Switched off (EXCHANGE_DISABLED), or not built yet (CATALOG_NOT_READY)")
+  public ResponseEntity<byte[]> publicFactionsPage(
+      @PathVariable long version, @PathVariable int page) {
+    return page(ExchangeCatalogDomain.FACTIONS, version, page);
+  }
+
+  /**
    * Answers a domain's public entry point.
    *
    * @param domain the domain

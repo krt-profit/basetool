@@ -54,10 +54,19 @@ public final class PublicCatalogRoutes {
   /** The blueprint pools domain's public entry point (REQ-CATX-020). */
   public static final String BLUEPRINT_POOLS = GATEWAY + "/blueprint-pools";
 
+  /** The contracts domain's public entry point (REQ-CATX-021). */
+  public static final String CONTRACTS = GATEWAY + "/contracts";
+
+  /** The contract scenarios domain's public entry point (REQ-CATX-022). */
+  public static final String CONTRACT_SCENARIOS = GATEWAY + "/contract-scenarios";
+
+  /** The factions domain's public entry point (REQ-CATX-023). */
+  public static final String FACTIONS = GATEWAY + "/factions";
+
   /** One snapshot page below a domain's public entry point (REQ-CATX-005). */
   public static final String PAGE = "/v/{version}/{page}";
 
-  /** The ten public routes, as their mappings spell them. */
+  /** The sixteen public routes, as their mappings spell them. */
   public static final @Unmodifiable List<String> ROUTES =
       List.of(
           MANUFACTURERS,
@@ -69,7 +78,13 @@ public final class PublicCatalogRoutes {
           COMMODITIES,
           COMMODITIES + PAGE,
           BLUEPRINT_POOLS,
-          BLUEPRINT_POOLS + PAGE);
+          BLUEPRINT_POOLS + PAGE,
+          CONTRACTS,
+          CONTRACTS + PAGE,
+          CONTRACT_SCENARIOS,
+          CONTRACT_SCENARIOS + PAGE,
+          FACTIONS,
+          FACTIONS + PAGE);
 
   /** The methods a public route answers. */
   public static final @Unmodifiable List<String> METHODS = List.of("GET", "HEAD");

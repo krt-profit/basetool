@@ -138,7 +138,13 @@ class IngestEndpointSurfaceTest {
           new Call(HttpMethod.GET, "/catalog/v1/public/commodities"),
           new Call(HttpMethod.GET, "/catalog/v1/public/commodities/v/x/x"),
           new Call(HttpMethod.GET, "/catalog/v1/public/blueprint-pools"),
-          new Call(HttpMethod.GET, "/catalog/v1/public/blueprint-pools/v/x/x"));
+          new Call(HttpMethod.GET, "/catalog/v1/public/blueprint-pools/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/contracts"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/contracts/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/contract-scenarios"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/contract-scenarios/v/x/x"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/factions"),
+          new Call(HttpMethod.GET, "/catalog/v1/public/factions/v/x/x"));
 
   /**
    * Boot's {@code BasicErrorController}: the target of the container's error dispatch, not an
