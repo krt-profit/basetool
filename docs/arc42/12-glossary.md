@@ -341,3 +341,20 @@ Specified in [`docs/specs/starmap.md`](../specs/starmap.md), not built.
 | **Messung (measurement)** | A chain of measuring points on the starmap with the distance and, for a chosen ship, the flight time between them. |
 | **Messpunkt (measuring point)** | A place, Lagrange point or celestial body in a measurement. |
 | **Abschnitt (section)** | The way between two consecutive measuring points. Not a leg, which joins two stops of a trade route. |
+
+## 12.12 Loadouts
+
+Specified in [`hangar-loadouts.md`](../specs/hangar-loadouts.md), not built.
+
+| Term | Means |
+| --- | --- |
+| **Loadout** | A named set of slot entries and a paint for one hangar ship, read on top of the default loadout. |
+| **Standard-Loadout (default loadout)** | What a ship type carries from the factory in the current Build. |
+| **aktives Loadout (active loadout)** | The loadout the member says is fitted in the game; the default loadout when none is marked. Not the ship's `fitted` mark („Einsatzbereit“). |
+| **Slot** | A port of a ship as a loadout sees it, named by its path. |
+| **Slot-Eintrag (slot entry)** | What the member set for one slot: an item, nothing, or the factory part. |
+| **veralteter Eintrag (stale entry)** | A slot entry that no longer holds in the current Build, since its slot is gone, its item no longer fits or its item is retired. The factory part counts in its place. |
+| **ruhendes Loadout (dormant loadout)** | A loadout whose ship type carries none at present: it can be read and deleted only and counts nowhere. |
+| **Slot-Notiz (slot note)** | A member's private text for one slot of one loadout. |
+| **oberste Halterung (top mount)** | The topmost slot on a ship that holds a weapon or a weapon mount. |
+| **Waffenzuordnung (weapon assignment)** | Who fires a top mount in a loadout: the pilot, or a group of its own. |

@@ -524,7 +524,7 @@ either end.
 | [0455](0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md) | Member reputation is its own module, keyed by faction and scope | Accepted |
 | [0456](0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) | scmdb corrections are read per build and followed at APPLY | Accepted |
 | [0457](0457-an-items-own-default-loadout-is-stored-as-a-port-tree-beside-the-ships.md) | An item's own default loadout is stored as a port tree beside the ship's | Accepted |
-| [0458](0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md) | A loadout fit rule judges conservatively and trusts the factory occupant | Accepted |
+| [0458](0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md) | A loadout fit rule judges conservatively and trusts the factory occupant | Accepted · amended by [ADR-0491](0491-a-loadout-stores-only-what-the-member-set.md) |
 | [0459](0459-a-ships-container-sizes-are-derived-from-its-cargo-grids-in-any-orientation.md) | A ship's container sizes are derived from its cargo grids, in any orientation | Accepted |
 | [0460](0460-a-code-scanning-category-names-the-scanned-image-never-its-version.md) | A code-scanning category names the scanned image, never its version | Accepted |
 | [0461](0461-the-patch-change-trigger-holds-the-profit-hierarchy-exclusively.md) | The patch-change trigger holds the Profit hierarchy exclusively | Accepted |
@@ -551,3 +551,6 @@ either end.
 | [0482](0482-the-starmap-draws-three-views-from-one-scene.md) | The starmap draws three views from one scene | Accepted, not implemented |
 | [0483](0483-the-starmap-draws-stock-route-and-measurement-as-layers-that-supply-data-only.md) | The starmap draws stock, route and measurement as layers that supply data only | Accepted, not implemented |
 | [0484](0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md) | three.js is the frontend's first third-party library, minified by us and loaded for 3D only | Accepted, not implemented |
+| [0490](0490-the-loadout-module-owns-the-loadouts-of-hangar-ships.md) | The loadout module owns the loadouts of hangar ships | Accepted |
+| [0491](0491-a-loadout-stores-only-what-the-member-set.md) | A loadout stores only what the member set | Accepted |
+| [0492](0492-erkul-is-linked-and-never-read.md) | Erkul is linked and never read | Accepted |

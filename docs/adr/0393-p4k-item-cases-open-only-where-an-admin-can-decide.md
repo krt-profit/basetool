@@ -213,3 +213,15 @@ Pepperbox merges although UEX names Behring where the game files name Aegis Dyna
 listing it has no game UUID and nothing to hand over, so the game row keeps its own listing, live or
 not, and the twin's dead UEX id stays on the redirect. A later re-listing of that id then writes
 nothing and its prices go to the game row, as for any merged id.
+
+## Amendment — a named module that a player ship takes is created (REQ-P4K-009)
+
+The two cargo modules of the Retaliator, the cargo door of the F7C Mk II and the Galaxy modules carry
+no `playability` in the catalogue. p4kx documents why: the item has a name but no shop display, so
+the files do not say whether a player can obtain it. No shop and no blueprint names them either, so
+the rule above only counts them, and a member could not enter them in a loadout.
+
+The owner decided on 2026-12-22 (#4358) that a run with "create new items and ships" ticked also
+creates an item of type `Module` with a usable name that fits an exchangeable slot of a player ship,
+without a review case. **Accepted:** members may see modules the game does not offer yet, such as
+those of the Galaxy. This is specified and not implemented.

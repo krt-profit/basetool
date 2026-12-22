@@ -56,6 +56,7 @@ section number, not because it describes the system today.
 | [`PODMAN_MIGRATION_PLAN.md`](PODMAN_MIGRATION_PLAN.md) | Rootless Podman under Quadlet on a rebuilt host | Cut over 2026-09-22 |
 | [`PODMAN_HOST_BOOTSTRAP.md`](PODMAN_HOST_BOOTSTRAP.md) | The host bootstrap, step by step | Superseded by the Ansible role (ADR-0188) |
 | [`PODMAN_QUADLET_TRANSLATION.md`](PODMAN_QUADLET_TRANSLATION.md) | Translating Compose into Quadlet units | Superseded by `quadlet/` + `scripts/generate-quadlet.py` |
+| [`ERKUL_LOADOUT_IMPORT_PLAN.md`](ERKUL_LOADOUT_IMPORT_PLAN.md) | Filling a hangar loadout from an Erkul share link | Never built; replaced 2026-12-22 by a plain link (ADR-0492) |
 
 ## One-time runbooks
 
@@ -99,5 +100,4 @@ These are still in use and stay in [`docs/`](../):
 - [`postgres-major-upgrade.md`](../postgres-major-upgrade.md) — the PostgreSQL major upgrade
 - [`keycloak/DISCORD_KEYCLOAK_SETUP.md`](../keycloak/DISCORD_KEYCLOAK_SETUP.md) — the Discord login,
   its verification and secret rotation
-- [Erkul loadout import](../ERKUL_LOADOUT_IMPORT_PLAN.md) — parked draft (#2820)
 - [`privacy/data-breach-runbook.md`](../privacy/data-breach-runbook.md) — the GDPR breach procedure

@@ -682,6 +682,13 @@ its `playability` is `player`:
 
 A created row is visible to members at once; items and ships carry no review flag of their own.
 
+> [!note] Specified, not implemented
+> For the loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316)), an item of type `Module`
+> whose `playability` is not `player` is created as well, without a review case, when it has a usable
+> name and fits an exchangeable slot of a ship type whose `playability` is `player` (ADR-0393,
+> last amendment). A slot is exchangeable when it is not fixed (REQ-P4K-103), and an item fits it when
+> the fit rule does not refuse it. `ai` and `mission` modules stay uncreated.
+
 **Acceptance**
 
 - [x] With the box ticked, a `player` ship is created; an `ai` and a `mission` ship are counted and
@@ -689,6 +696,8 @@ A created row is visible to members at once; items and ships carry no review fla
 - [x] An unclear item opens a review case only once a blueprint or a shop makes it obtainable; an
   item without a usable name, placeholders included, is neither created nor reviewed.
 - [x] Without the box, nothing is created and the preview still shows the would-be count.
+- [ ] A named `Module` without `playability` that fits a slot of a player ship is created without a
+  case; one that fits no such slot is only counted.
 
 The box is the APPLY parameter `createItemsAndShips`; a preview counts as if it were ticked. A
 created row has `source_systems = P4K`, and a created ship needs a name no ship holds yet.
@@ -3672,6 +3681,12 @@ with `issues` or unresolved ports is one `LOADOUT_ISSUES` report row (`old_value
 empty kind. The import streams the kind in a second pass over the upload, one loadout at a time,
 because it is most of the file. An item merge moves the default item of a port onto the survivor.
 
+> [!note] Specified, not implemented
+> For the loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316)), a ship port also stores
+> p4kx's `mountFlags` (`editability` and `swapOnly`) and `visibility`, both `null` when the export
+> omits them; an item port does the same (REQ-P4K-101). A word in `unknownWords` is counted in the
+> change report and never interpreted. The digest covers both, and REQ-P4K-103 reads them.
+
 **Acceptance**
 
 - [x] A ship's tree is stored with nested ports and default items; a second APPLY replaces it.
@@ -3681,6 +3696,8 @@ because it is most of the file. An item merge moves the default item of a port o
 - [x] The digest covers every stored value of a port and its place in the tree, not the row ids.
 - [x] A ship port stores the display names of its key with their origin; a changed text rewrites
   the tree.
+- [ ] A ship port and an item port store `mountFlags` and `visibility`; an export without them leaves
+  both `null`.
 
 **Enforced by:** `P4kLoadoutImportTest`, `LoadoutTreeDigestTest`, `CanonicalDigestTest` ·
 **Related:** ADR-0447, ADR-0457 · **Issues:** #3027, #3045, #2822
@@ -4551,6 +4568,24 @@ Two member reads (`ADMIN`, `LOGISTICIAN`, `KRT_MEMBER`) serve the hangar loadout
 
 An unknown ship type or path is `404`. A ship type without a stored tree returns no ports.
 
+> [!note] Specified, not implemented
+> The loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316),
+> [`hangar-loadouts.md`](hangar-loadouts.md)) change the rule and its reads:
+>
+> - **Fixed port.** A port is fixed when its `mountFlags.editability` is `uneditable` or
+>   `conflicting`; without `mountFlags` the raw `uneditable` flag decides, ignoring case.
+> - **Hidden port.** A port is hidden when its `visibility` is `invisible`; without `visibility` the raw
+>   `invisible` flag decides, ignoring case.
+> - **Six hidden types are shown.** A hidden port that is not fixed is shown, with the visible ports
+>   below it, when it takes a shield, a cooler, a power plant, a radar, a quantum drive or a flight
+>   controller (`FlightController`, the flight blade). Every other hidden port stays out. Whether a
+>   player can refit such a port in the game is undecided; p4kx states that the files do not settle it.
+> - **The mounted part above.** The fitting-items read takes the item mounted above a nested port and
+>   judges against that item's own port tree (REQ-P4K-101). A top-level port of an item's tree is a port
+>   of a mounted item, never the vehicle's own port.
+> - **Repeated names.** A path that several ports share is reported as such and takes no other item than
+>   each port's factory occupant.
+
 **Acceptance**
 
 - [x] The factory occupant fits; a fixed port takes no other item.
@@ -4568,6 +4603,10 @@ An unknown ship type or path is `404`. A ship type without a stored tree returns
   fitting-items read lists the occupant first, then the items that fit, then the unverified ones,
   paged, and leaves out the items that do not fit and those a new reference may not take.
 - [x] An unknown ship type or path is `404`; a signed-in user without a member role is refused.
+- [ ] A hidden, unfixed port of the six types is shown and takes a fitting item; another hidden port and a
+  fixed one of the six types do not.
+- [ ] The fitting items of a slot below a swapped part follow that part's ports, and the vehicle's tags
+  only leave them unverified.
 
 **Enforced by:** `LoadoutFitRuleTest`, `LoadoutPortForestTest`, `ShipLoadoutControllerMvcTest`,
 `ListPagesTest`, `AuthorizationMatrixTest` · **Code:** `LoadoutFitRule`, `LoadoutPortForest`,

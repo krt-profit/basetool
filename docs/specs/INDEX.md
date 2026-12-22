@@ -109,7 +109,7 @@ where one exists. Architecture decisions have a separate [ADR register](../adr/R
 | [Personal hangar pagination](personal-hangar-overview.md) | HANGAR/UI | Current |
 | [Refinery screenshot import](refinery-screenshot-import.md) | REFINERY | Current |
 | [Refinery-order pagination and refinery locations](refinery-orders-overview.md) | REFINERY | Current |
-| [Erkul loadout import proposal](../ERKUL_LOADOUT_IMPORT_PLAN.md) | HANGAR | Parked · Erkul matching awaits validation and approval |
+| [Loadouts of hangar ships](hangar-loadouts.md) | LOADOUT | Specified · [#2820](https://github.com/krt-profit/basetool/issues/2820) |
 | [Game patches, wipes and home locations](patch-change.md) | PATCH | Current · [#3328](https://github.com/krt-profit/basetool/issues/3328) |
 | [Member faction reputation](member-reputation.md) | REP | Current · [#3601](https://github.com/krt-profit/basetool/issues/3601) |
 
@@ -150,6 +150,7 @@ where one exists. Architecture decisions have a separate [ADR register](../adr/R
 | --- | --- | --- |
 | [Archive catalogue](../archive/README.md) | Cross-project | Historical records |
 | [Wire-protocol evaluation](../archive/WIRE_PROTOCOL_EVALUATION.md) | API/BE/FE/SEC/OBS | Archived · [ADR-0161](../adr/0161-rest-json-over-http-stays-the-wire-format.md) · REQ-API-011 · three measurements open |
+| [Erkul loadout import proposal](../archive/ERKUL_LOADOUT_IMPORT_PLAN.md) | HANGAR | Archived · never built · [current loadout spec](hangar-loadouts.md) |
 | [Kartellbank implementation plan](../archive/BANK_PLAN.md) | BANK | Archived · [current bank spec](bank.md) |
 | [Refinery screenshot import plan](../archive/REFINERY_SCREENSHOT_IMPORT_PLAN.md) | REFINERY | Archived · [current import spec](refinery-screenshot-import.md) |
 | [SC Wiki and UEX catalogue sync plan](../archive/SC_WIKI_SYNC_PLAN.md) | DATA | Archived · R1–R6 shipped |
@@ -199,7 +200,7 @@ REQ-<AREA>-<NNN>     e.g. REQ-MOD-002, REQ-SEC-088
 `<AREA>` is drawn from the same vocabulary as the issue "Affected Area" and the labels:
 `AUTH`, `SEC`, `ORG`, `ORDERS`, `INV`, `MISSION`, `REFINERY`, `HANGAR`, `BANK`,
 `ADMIN`, `UEX`, `UI`, `BE`, `FE`, `I18N`, `DATA`, `OPS`, `OBS`, `API`, `NOTIF`, `INGEST`,
-`AUDIT`, `ROLE`, `MARKET`, `XCH` (the external client exchange), `BXCH` (the Kartellbank on the exchange), `OXCH` (job orders on the exchange), `SUP` (Bedarf & Spenden), `PUR` (Ankauf), `MOD` (backend module boundaries), `P4K` (the P4K catalogue import), `PATCH` (the patch change), `REP` (the members' faction reputation), `TRADE` (trade routes), `TXCH` (trade routes on the exchange), `MAP` (the starmap). Numbers are never reused, even
+`AUDIT`, `ROLE`, `MARKET`, `XCH` (the external client exchange), `BXCH` (the Kartellbank on the exchange), `OXCH` (job orders on the exchange), `SUP` (Bedarf & Spenden), `PUR` (Ankauf), `MOD` (backend module boundaries), `P4K` (the P4K catalogue import), `PATCH` (the patch change), `REP` (the members' faction reputation), `TRADE` (trade routes), `TXCH` (trade routes on the exchange), `MAP` (the starmap), `LOADOUT` (loadouts of hangar ships). Numbers are never reused, even
 after a requirement is removed — mark it superseded instead: keep the heading, suffix it with
 `*(superseded)*` and open the body with a dated callout naming what replaced it (the convention
 `security-and-access.md` uses for REQ-SEC-018 / REQ-SEC-021). `REQ-APP-*` (e.g. `REQ-APP-SYNC-*`)
