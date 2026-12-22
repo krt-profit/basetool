@@ -403,6 +403,33 @@ ships in a second request to the module, one request per page.
 - [ ] A ship write whose loadout effect fails is rolled back as a whole.
 - [ ] No class of `hangar` names a type of `loadout`.
 
+#### REQ-LOADOUT-044 — One batched read gives drive and cargo of up to ten ships
+
+`loadout.api` answers for up to ten hangar ships at once, each with a loadout choice: "the active one",
+"the default one" or a loadout by its id. Per ship it returns:
+
+- the loadout used, and whether the chosen one was gone, so that the active one counts;
+- the drive item with the inputs of the travel-time model, crafted values applied, and whether it is
+  crafted;
+- the cargo as "as the type", an amount or "unknown", with the container sizes;
+- each factory part standing in, with its slot, its kind and the reason.
+
+**Rules**
+
+- The **effective cargo capacity** is the sum over the cargo grids mounted in the loadout, without
+  grids for mined ore. When the loadout changes no part that carries a grid, the answer is "as the
+  type". The container sizes come from the same grids (REQ-P4K-104).
+- An explicitly empty drive slot answers with the factory drive, named as standing in. In the
+  calculator the slot stays empty.
+- The answer has no loadout name, note, acquisition or link.
+- The caller checks access. The module does not know what a route or a mission is.
+
+**Acceptance**
+
+- [ ] Ten ships cost no more queries than one.
+- [ ] A Retaliator with cargo modules answers with their sum, one without a changed grid "as the type".
+- [ ] A dormant loadout, chosen or active, answers like the default one.
+
 ### The editor
 
 The layout and the read views were chosen on two clickable prototypes with real slot trees; they are

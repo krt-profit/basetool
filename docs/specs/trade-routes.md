@@ -237,7 +237,9 @@ a row cost their loading only, no second overhead.
 #### REQ-TRADE-016 — A gap is estimated and marked; a missing distance stays unknown
 
 - One marker, **estimated**, on the route and on the affected leg or stop, with its reason: UEX
-  orbit distance, substitute drive, default loading values, missing box-size list.
+  orbit distance, substitute drive, default loading values, missing box-size list, a factory part
+  standing in for a stale loadout entry (names the slot), no drive in the loadout, a cargo grid
+  without a readable capacity.
 - A drive missing one of the model fields, or failing the plausibility check (`engageSpeed ≥
   driveSpeed`, an acceleration of 0), is replaced by the **median of the complete drives of the same
   size**.
@@ -259,8 +261,13 @@ a row cost their loading only, no second overhead.
   (REQ-TRADE-019), reserved SCU and optional starting capital. A count of k means k identical ships,
   each with the entry's starting capital. Two or more ships make a convoy (REQ-TRADE-038).
 - Other members' hangar ships enter only through a mission route's route fleet.
-- A hangar ship counts as its type, plus its stored loadout once hangar loadouts exist (#2820). Its
-  location neither sets nor presets the start.
+- A hangar ship counts as its type with a **loadout** (REQ-LOADOUT-044). The active loadout is preset,
+  the default loadout when none is active; per ship the member can pick another stored loadout or
+  the default one. Its location neither sets nor presets the start. A catalogue ship type never has
+  a loadout.
+- **A hangar ship is offered by its effective cargo capacity,** not by its type's: with cargo modules
+  a ship is offered whose type has no cargo space, and one whose loadout leaves 0 SCU is greyed out
+  with the reason.
 - **Offered types:** spaceships (`vehicle_kind = SPACESHIP`) with a cargo capacity above 0
   (REQ-TRADE-018) and a quantum drive. Quantum-capable means the type's default port tree has a
   `QuantumDrive` port; a type without a port tree falls back to UEX `is_quantum_capable`.
@@ -268,6 +275,8 @@ a row cost their loading only, no second overhead.
 **Acceptance**
 
 - [ ] A list of 11 ships, another member's hangar ship or a type without a quantum drive is refused.
+- [ ] A Retaliator with cargo modules is offered; a hangar ship with 0 SCU is refused with the reason.
+- [ ] A loadout of another ship, or of another member, is refused.
 
 #### REQ-TRADE-018 — Cargo capacity is the P4K freight, minus the reserve
 
@@ -276,7 +285,9 @@ a row cost their loading only, no second overhead.
   offered, since UEX lists its ore capacity as `scu`.
 - The route plans with the capacity minus the ship's **reserved SCU** (0 by default, at most the
   capacity).
-- A stored loadout whose cargo modules change the capacity replaces the type's value (#2820).
+- For a hangar ship, a loadout that changes a part with a cargo grid replaces the type's value by the
+  **effective cargo capacity** (REQ-LOADOUT-044); its container sizes replace the type's as well. When
+  a grid has no readable capacity, the type's value counts, marked estimated.
 - Box sizes exclude nothing; they only shape the loading time (REQ-TRADE-015). `ship_type.container_sizes`
   is parsed into a list like `material_price.container_sizes`.
 - Neither the loading dock nor the landing-pad size is derived from the ship.
@@ -285,12 +296,16 @@ a row cost their loading only, no second overhead.
 
 - [ ] A complete freight total wins; an incomplete one falls back with the mining exclusion.
 - [ ] The reserve lowers the planned capacity and cannot exceed it.
+- [ ] A loadout that changes no cargo grid leaves the type's value, its fallback included.
 
 #### REQ-TRADE-019 — The effective drive is the request's, else the loadout's, else the default
 
-- **Precedence:** the drive chosen in the request > the stored loadout's drive of the chosen hangar
-  ship, with a crafted drive's instance values over the item's (#2820) > the type's default drive
-  (the default item of its `QuantumDrive` port).
+- **Precedence:** the drive chosen in the request > the drive of the hangar ship's loadout > the
+  type's default drive (the default item of its `QuantumDrive` port).
+- **A crafted drive** in a loadout changes the model's top speed, computed by p4kx's formula. A drive
+  whose fit is unverified counts like a fitting one.
+- **A stale drive entry or an empty drive slot** counts as the factory drive, marked estimated with
+  its own reason (REQ-TRADE-016).
 - **Choice:** only fitting drives, by p4kx's advisory fit rule: type and subtype match ignoring
   case, an empty or `UNDEFINED` item subtype fits any subtype, the size lies within the port's
   minimum and maximum (item size 0 is not held against it, a maximum of 0 means none); tags are not
@@ -302,6 +317,7 @@ a row cost their loading only, no second overhead.
 **Acceptance**
 
 - [ ] The precedence holds; a non-fitting drive is refused; a missing default takes the median.
+- [ ] A stale entry and an empty slot each use the factory drive and name their reason.
 
 ### Route request
 
@@ -622,14 +638,17 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - A request whose fingerprint and data version match a finished job of the last 10 minutes gets its
   result at once; one that matches a running job joins it with a handle of its own.
 - The fingerprint covers every effective input: the ship list with types, effective drive values,
-  capacities minus reserves and starting capitals; filters and lists; avoided connections and
-  systems; objective; stop overheads and convoy surcharges; planned runs; rating thresholds; the
+  capacities minus reserves, container sizes and starting capitals; filters and lists; avoided
+  connections and systems; objective; stop overheads and convoy surcharges; planned runs; rating thresholds; the
   edit step's base and changes. A route holds no member data, so the cache is shared.
+- Marks and hints that come from a loadout are added to each member's answer and are not part of the
+  shared result.
 
 **Acceptance**
 
 - [ ] Two members with identical effective inputs get one computation.
 - [ ] Changing any listed input changes the fingerprint.
+- [ ] A cached result shows a second member no mark from the first one's loadout.
 
 #### REQ-TRADE-041 — A job reports its progress and ends at completion, deadline or stop
 
@@ -1354,7 +1373,8 @@ routes page and route pages below.
   REQ-TRADE-039) or, for a copy, from a stored route the member may read; the server takes request,
   stops and snapshot from there. No client sends a snapshot. A result whose job has expired is
   re-planned first (REQ-TRADE-050).
-- The ship list stays as entered, hangar ships included. The member's sold-out and no-demand marks
+- The ship list stays as entered, hangar ships included, each with its loadout choice: "the active
+  one", "the default one" or a loadout by its id. The member's sold-out and no-demand marks
   are not saved; they belong to the working state (REQ-TRADE-059).
 - One list per member, ordered by last opened, with no favourite flag, star or manual order. The
   navigation's favourites (REQ-UI-032) are another thing.
@@ -1410,8 +1430,10 @@ routes page and route pages below.
   Einstellungen neu suchen" and "Mit festen Stopps optimieren" sit beside it.
 - The stored request is **resolved again**. Explicit choices stay: drives, reserves, starting
   capitals, filters, lists, objective, planned runs, avoided connections and systems. References
-  resolve to today's state: a ship type's values, a hangar ship with its stored loadout once that
-  exists (#2820), the member's current stop overheads and convoy surcharges.
+  resolve to today's state: a ship type's values, a hangar ship with the loadout its stored choice
+  names, the member's current stop overheads and convoy surcharges.
+- When a loadout changed a ship's drive or capacity, the ship shows "Loadout geändert" with the old
+  value beside the new. A picked loadout that is gone counts as the active one, with a hint.
 - A hangar ship that no longer exists, or no longer belongs to the member, falls back to its type,
   marked "Hangarschiff fehlt · als Typ gerechnet".
 - An avoided connection or system no longer in the system graph is passed over and named in a hint;
@@ -1424,6 +1446,7 @@ routes page and route pages below.
 
 - [ ] Opening starts one fast-lane job on the stored stops and no search.
 - [ ] A deleted hangar ship is computed as its type with the marker.
+- [ ] A deleted picked loadout falls back to the active one and says so.
 - [ ] An avoidance gone from the graph yields a hint, and the stored request still holds it.
 
 #### REQ-TRADE-085 — Deviations stand old beside new and mark hard ones per stop
@@ -1433,6 +1456,8 @@ routes page and route pages below.
   member's own mark in the working state, REQ-TRADE-006), a commodity no longer sellable as planned,
   a terminal missing or disabled, a stop no longer reachable, a price stale or expired, stock or
   demand no longer covering the planned quantity, a hangar ship gone.
+- **A hangar ship left with 0 SCU by its loadout** is a hard deviation of the whole route: the old
+  snapshot stays, the route is "nicht berechenbar", and the ship does not drop out of its convoy.
 - A **price change** is highlighted from 10 % (`traderoute.deviation.price-change-percent`); a
   smaller one shows as numbers only.
 - New cargo lines, passed-over avoidances and changed detours are hints.
@@ -1441,7 +1466,7 @@ routes page and route pages below.
 
 **Acceptance**
 
-- [ ] Each hard case marks its stop.
+- [ ] Each hard case marks its stop; a ship with 0 SCU makes the route "nicht berechenbar".
 - [ ] A 9 % price change shows as numbers only; a 10 % change is highlighted.
 
 #### REQ-TRADE-086 — Opening refreshes a saved route's snapshot unless its content changed meanwhile
@@ -1478,7 +1503,8 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
   or the stop sequence, editable when sharing, at most 80 characters). It carries no note, no
   sharer name and no member data.
 - Each ship travels as its type with its effective drive (REQ-TRADE-019) and its capacity
-  (REQ-TRADE-018) as explicit values, never as a hangar ship.
+  (REQ-TRADE-018) as explicit values, crafted ones included, never as a hangar ship and never with
+  the id, name, notes, acquisition or link of a loadout.
 - The content comes from a job result or a stored source, as in REQ-TRADE-080.
 - A member under a sharing ban (REQ-LOADOUT-042) cannot share; the page says why.
 
@@ -1678,8 +1704,10 @@ Recorded in
   at most 10. Preselected are the units whose ship the route tool offers (REQ-TRADE-017); a unit
   without a ship or with one the tool does not offer cannot be selected and shows why, so escorts
   stay out of the timetable.
-- A selected unit brings its assigned hangar ship (with its stored loadout once that exists),
-  otherwise its ship type.
+- A selected unit brings its assigned hangar ship, otherwise its ship type. The hangar ship counts
+  with the loadout its owner chose for this mission, else the active one (REQ-MISSION-040). The
+  mission manager picks no loadout.
+- Once the owner has left the roster, the ship counts as its type from the next re-plan on.
 - The mission manager sets each fleet entry's starting capital, reserve and drive; pilots have no
   write path into a mission route.
 - While no fleet is selected, the ship list the source brought applies, marked "keine Flotte
@@ -1691,6 +1719,7 @@ Recorded in
 **Acceptance**
 
 - [ ] A unit without a ship, or with a mining ship, cannot be selected.
+- [ ] A fleet ship uses the owner's choice for the mission, and its type after the owner left.
 - [ ] A fleet change stores a re-planned plan and bumps the content counter.
 
 #### REQ-TRADE-100 — A mission route's stored plan is binding until a manager updates it
@@ -1730,12 +1759,16 @@ Recorded in
 - Deleting a mission unit, or swapping, removing or deleting its hangar ship, marks each route whose
   fleet holds it "Flotte geändert" and recomputes nothing. A deleted mission unit leaves the fleet;
   a new mission unit joins no fleet by itself.
+- A loadout that gives a fleet ship another drive, capacity or container sizes than the stored plan
+  used marks the route in the same way, compared when the route is read. Readers who may not see the
+  drive (REQ-TRADE-104) get the mark for a changed capacity only.
 - "Flotte übernehmen" by a mission manager re-plans and stores the plan.
 
 **Acceptance**
 
 - [ ] Deleting a fleet unit removes it from the fleet, marks the route and leaves the plan as it
   was.
+- [ ] A changed loadout with the same drive, capacity and container sizes marks nothing.
 
 #### REQ-TRADE-103 — A route chain shows each ship's transfer legs
 
@@ -1754,6 +1787,10 @@ Recorded in
 - Every reader of the mission sees all its routes in full: stops, fleet, cargo per ship. A fleet
   names hangar ships and their owners only as far as the reader's view of the mission's crew board
   does (`MissionPeerRedactor`).
+- **What comes from a loadout** follows who may see it (REQ-LOADOUT-033). Capacity, cargo and times are
+  for every reader. The loadout's drive, its "crafted" mark and the reasons of a factory part standing
+  in are for the ship's owner, admins, and managers and registered participants until the mission is
+  `COMPLETED` or `CANCELLED`. A drive the mission manager chose is part of the plan and for everyone.
 - A crew member of a fleet unit sees their part highlighted (REQ-TRADE-113).
 - An operation shows the routes of its linked missions read only, under the operation's visibility
   (REQ-ORG-027); it has no routes of its own.
@@ -1761,16 +1798,20 @@ Recorded in
 **Acceptance**
 
 - [ ] A fleet shows the same redaction as the crew board for the same reader.
+- [ ] A reader outside the circle gets no field for the loadout's drive or its marks.
 - [ ] An operation lists its missions' routes and offers no write.
 
 #### REQ-TRADE-105 — A route copied out of a mission turns hangar ships into types
 
 Any reader saves a unit or mission route as their own saved route, into a unit, or shares it. A
-copy out of a mission turns each hangar ship into its type with its effective drive and capacity.
+copy out of a mission turns each hangar ship into its type with its effective drive and capacity. For
+a reader who may not see the loadout's drive (REQ-TRADE-104), the copy has the type's default drive and
+a recomputed duration; the capacity stays.
 
 **Acceptance**
 
 - [ ] A copy out of a mission holds no hangar ship.
+- [ ] A copy by a reader outside the circle holds neither the loadout's drive nor its duration.
 
 ### Writing back an edited route
 
@@ -2223,14 +2264,20 @@ and channel shows the same state. The decision is recorded in
 - It remembers its **source** (kind and id) only for the write-back offers (REQ-TRADE-148).
 - A **personal flight** belongs to one member; a **mission flight** to one mission route
   (REQ-TRADE-136).
-- A hangar ship stays a hangar ship in the flight; one deleted during the flight falls back to its
-  type, marked, as in REQ-TRADE-105.
+- A hangar ship stays a hangar ship in the flight; one deleted during the flight shows as its type,
+  marked.
+- **Drive, capacity and container sizes are frozen at the start** and stay when the loadout or the ship
+  changes or is deleted. When the loadout changed, a hint offers to take over the new values and
+  re-plan the rest; it is refused when the cargo aboard no longer fits. In a mission flight REQ-TRADE-104
+  decides who sees the drive and the hint.
 - The flown route stays within the route limit, done stops counted (REQ-TRADE-033, REQ-TRADE-064).
 
 **Acceptance**
 
 - [ ] Changing or deleting the source of a running flight changes nothing in the flight.
-- [ ] Deleting a hangar ship of a running flight shows its type, marked, in the flight.
+- [ ] Deleting a hangar ship of a running flight shows its type, marked, in the flight, with the
+  frozen values.
+- [ ] Taking over a smaller capacity than the cargo aboard is refused and changes nothing.
 
 #### REQ-TRADE-134 — "Losfliegen" starts a flight from a job result or a mission route's plan
 
