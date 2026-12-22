@@ -125,7 +125,7 @@ The offered set MUST additionally exclude **hidden** locations (`location.hidden
 same terms as every other location picker.
 
 **Storage place (REQ-P4K-039):** a create, an update and the store set only a place a picker offers;
-a hidden or reference-only one is a `400` `LOCATION_NOT_OFFERED`. An entry whose place does not
+a hidden one is a `400` `LOCATION_NOT_OFFERED`. An entry whose place does not
 change keeps it.
 
 **Why:** UEX publishes both statements and they disagree. Measured against the live UEX API on

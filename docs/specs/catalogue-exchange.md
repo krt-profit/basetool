@@ -133,8 +133,9 @@ kind's redirect table (`game_item_redirect`, `manufacturer_redirect`, `ship_type
 domain's redirects as `{fromBt, toBt}`, each naming the final survivor, so a client's stored
 references keep working. The `commodities` domain lists the `material_redirect` aliases, the
 `ships` and `loadouts` domains the `ship_type_redirect` aliases; blueprints are never merged,
-so the `blueprints` entry point lists none. The contract lets the `starmap` domain list
-redirects (REQ-CATX-026); no starmap object is merged yet, so its list is empty.
+so the `blueprints` entry point lists none. The `starmap` domain lists the ids of
+`starmap_object_redirect`: those the shared id moved (REQ-P4K-115) and those of objects a storage
+place absorbed when it moved to a new GUID (REQ-P4K-116).
 
 ### REQ-CATX-009 — every entry point carries its attribution
 
@@ -602,8 +603,9 @@ correction markers, since no P4K correction addresses a loadout port.
 
 The domain `starmap` lists the starmap objects (`starmap_object`, REQ-P4K-038), read under
 `exchange.catalog.starmap.read`. Only the P4K knows a starmap object, so `sources` is `P4K` and
-`guid` is never `null`. The `guid` identifies the object: a `bt` may come to carry another `guid`
-in a later version, and a merged object's `bt` is published as a redirect (REQ-CATX-008). The
+`guid` is never `null`. The `guid` identifies the object: the `bt` of a storage place's object comes
+to carry another `guid` when the place moves (REQ-P4K-116, REQ-P4K-117), and an absorbed object's
+`bt` is published as a redirect (REQ-CATX-008). The
 developer reference tells clients both. A row carries, besides REQ-CATX-003:
 
 | Field | Value | Variant |
