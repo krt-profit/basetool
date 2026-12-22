@@ -12,7 +12,21 @@ import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
 DS = HERE.parents[2] / ".claude" / "skills" / "das-kartell-design"
-SCRIPTS = ["data.js", "model.js", "graphics.js", "variants.js", "scene.js", "specimen.js", "app.js"]
+SCRIPTS = [
+    "data.js",
+    "model.js",
+    "graphics.js",
+    "places.js",
+    "paths.js",
+    "variants.js",
+    "layers.js",
+    "scene.js",
+    "specimen.js",
+    "app.js",
+    "details.js",
+    "pages.js",
+    "ui.js",
+]
 WEIGHTS = {"Light": 300, "Regular": 400, "Bold": 700}
 CSP = (
     "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'; "

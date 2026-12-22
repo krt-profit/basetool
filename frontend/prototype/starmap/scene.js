@@ -8,7 +8,7 @@ function groupNodes(nodes, reach) {
   const groups = [];
   const out = [];
   for (const n of nodes) {
-    const free = isPlace(n.o) && !NEVER_GROUPED.has(n.o.k) && n.o.id !== state.selected;
+    const free = isPlace(n.o) && !NEVER_GROUPED.has(n.o.k) && n.o.id !== state.selected && !keepSet.has(n.o.id);
     if (!free) { out.push(n); continue; }
     const g = groups.find((m) => Math.hypot(m.x - n.x, m.y - n.y) < reach);
     if (g) g.items.push(n.o);
@@ -45,15 +45,18 @@ function spread(nodes, gap) {
 }
 
 /** Places labels where there is room; the kinds that always show a name fall back to a short one. */
-function placeLabels(nodes, w, ht, fixed) {
+function placeLabels(nodes, w, ht, fixed, taken = [], mini = false) {
   const boxes = nodes.filter((n) => !n.focus).map((n) => { const r = n.r || MARKER / 2 + 1; return [n.x - r, n.y - r, n.x + r, n.y + r]; });
+  boxes.push(...taken);
+  const recede = layerList.some((l) => l.recede);
   const cross = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
-  const rank = (n) => (n.o.id === state.selected ? 0 : !isPlace(n.o) ? 1 : NEVER_GROUPED.has(n.o.k) ? 2 : 3);
+  const rank = (n) => (n.o.id === state.selected ? 0 : !isPlace(n.o) || keepSet.has(n.o.id) ? 1 : NEVER_GROUPED.has(n.o.k) ? 2 : 3);
   const labels = [];
   for (const n of [...nodes].sort((a, b) => rank(a) - rank(b))) {
-    if (n.focus || n.items || n.planets) continue;
+    if (n.focus || n.items || n.planets || (mini && !mini.has(n.o.id))) continue;
+    if (recede && !fixed && isPlace(n.o) && !keepSet.has(n.o.id) && n.o.id !== state.selected) continue;
     const body = !isPlace(n.o);
-    const count = body && n.o.k !== 'star' ? placesUnder(n.o).length : null;
+    const count = body && !mini && n.o.k !== 'star' ? placesUnder(n.o).length : null;
     const size = body ? 13 : 11.5;
     const r = (n.r || MARKER / 2) + 5 + (hasStock(n.o) ? 8 : 0);
     const spots = (text) => {
@@ -113,7 +116,7 @@ function drawBody(n) {
 }
 
 /** Draws one frame into the SVG and returns the hit targets and what is in view. */
-function drawFrame(svg, frame, w, ht) {
+function drawFrame(svg, frame, w, ht, mini = false) {
   const inView = (n) => n.x > -20 && n.x < w + 20 && n.y > -20 && n.y < ht + 20;
   const behind = frame.nodes.filter((n) => n.behind);
   const front = frame.nodes.filter((n) => !n.behind);
@@ -127,14 +130,18 @@ function drawFrame(svg, frame, w, ht) {
   layer.append(...frame.rings.map((r) => s('circle', { cx: r.x, cy: r.y, r: r.r, class: r.cls === 'sm-equator' ? 'sm-orbit' : 'sm-orbit' })));
   layer.append(...frame.lines.map((l) => s('line', { x1: l.from[0], y1: l.from[1], x2: l.to[0], y2: l.to[1], class: l.cls })));
   for (const n of nodes.filter((m) => !isPlace(m.o))) layer.append(drawBody(n));
+  const drawn = drawLayers(frame, nodes, w, ht, mini);
+  const recede = layerList.some((l) => l.recede);
   layer.append(...frame.rings.filter((r) => r.cls).map((r) => s('circle', { cx: r.x, cy: r.y, r: r.r, class: r.cls })));
+  layer.append(...drawn.under);
   for (const n of nodes) {
     if (!isPlace(n.o)) continue;
     if (n.tx !== undefined && Math.hypot(n.x - n.tx, n.y - n.ty) > 6) {
       layer.append(s('line', { x1: n.tx, y1: n.ty, x2: n.x, y2: n.y, class: 'sm-leader' }), s('circle', { cx: n.tx, cy: n.ty, r: 1.6, class: 'sm-leader-dot' }));
     }
     const chosen = n.o.id === state.selected;
-    const g = s('g', { transform: `translate(${n.x} ${n.y})` });
+    const back = recede && !keepSet.has(n.o.id) && !chosen && !n.items?.some((o) => o.id === state.selected);
+    const g = s('g', { transform: `translate(${n.x} ${n.y})`, class: back ? `is-back is-back--${state.recede}` : '' });
     if (n.items) {
       g.append(s('circle', { r: 12.5, class: 'sm-group' }), s('text', { y: 4, 'text-anchor': 'middle', class: 'sm-group-count' }, n.items.length));
     } else {
@@ -148,16 +155,17 @@ function drawFrame(svg, frame, w, ht) {
     const r = n.items ? 12.5 : n.r || MARKER / 2;
     if (mine || org) layer.append(s('g', { transform: `translate(${n.x} ${n.y})` }, stockSign(mine, org, r)));
   }
-  for (const l of placeLabels(nodes, w, ht, frame.fixed)) {
+  for (const l of placeLabels(nodes, w, ht, frame.fixed, drawn.boxes, mini)) {
     const text = l.cut && l.text.length * l.size * 0.53 > l.cut ? `${l.text.slice(0, Math.floor(l.cut / (l.size * 0.55)))}…` : l.text;
     const el = s('text', { x: l.x, y: l.y + 4, 'text-anchor': l.anchor, 'font-size': l.size, class: `sm-label ${isPlace(l.n.o) ? '' : 'sm-label--body'} ${l.n.o.id === state.selected ? 'is-chosen' : ''}` }, text);
     if (l.count !== null) el.append(s('tspan', { class: 'sm-label--count', dx: 5 }, l.count));
     layer.append(el);
   }
+  layer.append(...drawn.over);
   layer.append(...frame.texts.map((t) => s('text', { x: t.x, y: t.y, class: t.cls }, t.text)));
   const cursor = nodes.find((n) => n.o.id === state.cursor);
   if (cursor) layer.append(s('circle', { cx: cursor.x, cy: cursor.y, r: (cursor.r || 12) + 6, class: 'sm-cursor' }));
   svg.setAttribute('viewBox', `0 0 ${w} ${ht}`);
   svg.replaceChildren(layer);
-  return { nodes, seen: seen.filter(inView).map((n) => n.o), behind: behind.length };
+  return { nodes: [...nodes, ...drawn.marks], seen: seen.filter(inView).map((n) => n.o), behind: behind.map((n) => n.o) };
 }

@@ -93,6 +93,10 @@ const EQUIPMENT = {
 const state = {
   variant: 'A', at: 'stanton', selected: null, cursor: null, kinds: {}, equipment: new Set(), mine: false, org: false,
   onlyStock: false, stars: true, sign: 'crate', exponent: 0.6, query: '', panel: 'peek', filterOpen: false,
+  layout: '1', switches: 'open', routeTone: 'blue', badge: 'chip', recede: 'half', layersOpen: false, listOpen: false,
+  ware: null, source: null, tab: 'info', bodyInfo: false, shop: null, itemQuery: '', shown: 60, terminal: 0,
+  route: null, showRoute: true, flight: null, reader: false, routeState: null, measure: null, avoid: false, calcFailed: false,
+  load: {}, notice: null, limited: false, wareFailed: false, scenario: '', flash: false, page: null, bump: 0,
 };
 
 const kindOn = (k) => state.kinds[k] ?? KINDS[k].on;
@@ -101,17 +105,22 @@ const hasStock = (o) => (state.mine && STOCK.mine.has(o.id)) || (state.org && ST
 /** Tells whether the filters other than the kind let a place through. */
 function matches(o) {
   for (const e of state.equipment) if (!o.e.includes(e)) return false;
+  if (state.ware && !offer(o, state.ware)) return false;
+  if (state.source && !stockAt(o).some((x) => x.id === state.source)) return false;
   return !(state.onlyStock && (state.mine || state.org) && !hasStock(o));
 }
 
 /** Tells whether a place is drawn; gateways and the chosen object always are. */
 function shown(o) {
-  if (!isPlace(o) || o.k === 'gateway' || o.id === state.selected) return true;
+  if (!isPlace(o) || o.k === 'gateway' || o.id === state.selected || keepSet.has(o.id)) return true;
+  if (state.load[o.s]) return false;
   const startingException = !(o.k in state.kinds) && (STOCK.mine.has(o.id) || STOCK.org.has(o.id));
   return (kindOn(o.k) || startingException) && matches(o);
 }
 
-const filterCount = () => state.equipment.size + Object.keys(state.kinds).length + (state.onlyStock ? 1 : 0);
+const filterCount = () => state.equipment.size + Object.keys(state.kinds).filter((k) => state.kinds[k] !== KINDS[k].on).length + (state.onlyStock ? 1 : 0) + (state.ware ? 1 : 0) + (state.source ? 1 : 0);
+/** Tells whether a filter other than the kinds is set. */
+const filtering = () => state.equipment.size > 0 || !!state.ware || !!state.source || (state.onlyStock && (state.mine || state.org));
 
 /** Returns the level name of a focus id: overview, system, planet or moon. */
 function levelOf(id) {
