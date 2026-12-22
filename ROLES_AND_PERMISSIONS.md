@@ -1291,6 +1291,33 @@ switch, the rating reset and the cleanup are audited under `AuditDomain.TRADE_RO
 and mission flights under `AuditDomain.MISSION`; route jobs, single rating reports and personal flights
 are documented exceptions (REQ-TRADE-170…175).
 
+### 3.16 Loadouts of hangar ships (REQ-LOADOUT-\*, REQ-LCALC-\*)
+
+> **Specified, not implemented** ([`hangar-loadouts.md`](docs/specs/hangar-loadouts.md),
+> [`loadout-calculator.md`](docs/specs/loadout-calculator.md)). The rows below are the target the
+> implementing slices pin in the authorization golden (`authorization-matrix.txt`, REQ-SEC-074).
+
+There is no role of its own. „Mission circle" is a manager or registered participant of a mission the ship
+is assigned to, until the mission ends; „Officer reach" is REQ-SEC-015 in the ship's owning unit.
+
+| Action | Owner | Other member | Mission circle | Officer reach | Admin |
+|:---|:---:|:---:|:---:|:---:|:---:|
+| Create, edit, copy and activate a loadout | ✅ | — | — | — | — |
+| Delete a loadout | ✅ | — | — | — | ✅ (the member is told) |
+| Read and write private notes | ✅ | — | — | — | — |
+| Read a ship's loadouts | ✅ (all, every field) | — | ✅ (the chosen or active one, REQ-LOADOUT-034) | ✅ (the active one, REQ-LOADOUT-034) | ✅ (all, without notes) |
+| Choose the loadout of an own ship for a mission | ✅ | — | — | — | — |
+| Share a loadout | ✅ (unless banned) | — | — | — | — |
+| End a share | ✅ | — | — | — | ✅ (the member is told) |
+| Open a share code (lookup budget), take a loadout over, report it | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Report a wrong value, in the editor of an own loadout | ✅ | — | — | — | — |
+| Read and close reports (page „Loadout-Meldungen") | — | — | — | — | ✅ |
+| Set and lift a sharing ban, for routes as well | — | — | — | — | ✅ (the member is told) |
+
+An admin's rights over their own loadouts are the owner's. Writes are audited under
+`AuditDomain.LOADOUT`, the choice for a mission under `AuditDomain.MISSION`; notes, making a report and
+reads are documented exceptions (REQ-LOADOUT-045, REQ-LOADOUT-046).
+
 ---
 
 ## 4. Multi-OrgUnit visibility (scoping)

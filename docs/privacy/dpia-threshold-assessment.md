@@ -1,6 +1,6 @@
 # DPIA threshold assessment (Art. 35) and DPO assessment (Art. 37)
 
-> **Doc type:** Living document. The latest recorded threshold re-check was on 2026-11-24 (job orders on connected applications).
+> **Doc type:** Living document. The latest recorded threshold re-check was on 2026-12-22 (planned loadouts of hangar ships).
 
 Two obligations that turn out **not** to apply. Both are written down anyway, because "we considered
 it and concluded no" is a defensible position and "nobody ever asked" is not. A supervisory authority
@@ -91,6 +91,20 @@ in the Basetool. A client keeps job-order data for at most 7 days, outside cloud
 never in a backup (REQ-OXCH-010), a member can withhold their name from the assignees, and the tool
 keeps the creating member of a client's create only until the order leaves the client set. **Still
 no DPIA required.**
+
+### Checked 2026-12-22, before it is built — loadouts of hangar ships
+
+Members will store loadouts of their hangar ships with private notes, share them by code, and report a
+shared loadout or a wrong value; an admin can ban a member from sharing (REQ-LOADOUT-041,
+REQ-LOADOUT-042, REQ-LOADOUT-052). Checked against the triggers above:
+
+- **No rating or automated decision about a member.** A report concerns a shared text or a calculated
+  value. A ban is set and lifted by an admin, by hand, and touches nothing but sharing by code. The
+  „disputed" mark is set automatically and concerns a calculated value, not a person.
+- **No monitoring.** Who opens or copies a share is not shown to its owner.
+- **No new sensitive data:** game data and the member's own free text, on the scale of today.
+
+**No DPIA required.** The check is repeated if the release differs from what is described here.
 
 ---
 
