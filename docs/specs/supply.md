@@ -187,8 +187,8 @@ pledge and the absence of any carrier, then books the received amount into the p
 destination with its original catalogue facts (REQ-INV-071). The same fallback applies when the
 original row is already absent and no live earmark exists before and after planning.
 
-**Storage place (REQ-P4K-039):** the receipt books into only a place a picker offers; a hidden or
-reference-only one is a `400` `LOCATION_NOT_OFFERED`.
+**Storage place (REQ-P4K-039):** the receipt books into only a place a picker offers; a hidden one
+is a `400` `LOCATION_NOT_OFFERED`.
 
 **Enforced by:** `SupplyDonationServiceTest`, `SupplyDonationStockLockRaceIntegrationTest` ·
 **Code:** `supply/internal/SupplyDonationService#receive`
@@ -226,7 +226,7 @@ without a donor, and books it into the pool in the same transaction. The page pi
 member search or leaves it empty.
 
 **Storage place (REQ-P4K-039):** the recorded donation books into only a place a picker offers; a
-hidden or reference-only one is a `400` `LOCATION_NOT_OFFERED`.
+hidden one is a `400` `LOCATION_NOT_OFFERED`.
 
 **Enforced by:** `SupplyDonationServiceTest`, `SupplyPledgeReceiveE2eTest` · **Code:** `supply/internal/SupplyDonationService#record`
 

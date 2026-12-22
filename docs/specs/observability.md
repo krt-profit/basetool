@@ -4850,6 +4850,13 @@ alerts never carry `source="P4K"`.
   It has no alert: a proposal waits for an admin's decision and harms nothing while it waits. A
   jump after an APPLY shows the registrations the game added; a drop to zero while places are
   still missing shows registrations the import stopped writing (REQ-P4K-083).
+- **UEX places without a storage place** (specified, not implemented).
+  `basetool_catalogue_uex_places_unconfirmed{state}` counts the live UEX cities and space stations
+  without a storage place whose proposal was not dismissed, `state` being `proposed` or `waiting`
+  (no starmap object yet), and
+  `basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds` the age of the oldest (REQ-P4K-086).
+  `StoragePlaceUnconfirmed` (`warning`) fires when that age exceeds seven days, since members cannot
+  store there.
 - **Live P4K corrections.** `basetool_p4k_corrections_live{source}` (`P4kCorrectionBusinessGauges`)
   counts the live corrections of single P4K values per source, `CURATOR` or `SCMDB` (REQ-P4K-091),
   read on every sample; both sources are registered at zero at start. The dashboard below shows it

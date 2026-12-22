@@ -629,7 +629,7 @@ creation time), members with nothing to relocate included; an account created la
 (`MEMBERS_ASKED`).
 
 Only the **admin-curated home locations** are offered: locations with the home-location flag, not
-hidden and not reference-only, as the hangar's home-location picker lists them, each with the star
+hidden, as the hangar's home-location picker lists them, each with the star
 system of its city or station. The admin's form lists them under the home-location switch, links to
 their curation and warns while the switch is on and the list is empty; the trigger then refuses
 (REQ-PATCH-063).
@@ -889,7 +889,7 @@ business dashboard shows it in a panel. There is no alert rule (#3257).
 
 Every member has a profile setting **„Meine Home Location“** (#3252, the profile surface of #3256).
 It is editable at any time from the **curated home locations** (REQ-PATCH-021: the home-location
-flag, not hidden, not reference-only) and is the default location of three forms (REQ-PATCH-033).
+flag, not hidden) and is the default location of three forms (REQ-PATCH-033).
 It **only sets that default and moves nothing**; new members set it there.
 
 - It is stored per member in `member_home_location` (owned by the `identity` module, `V427`), with
