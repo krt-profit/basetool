@@ -692,7 +692,10 @@ The coverage list holds the **Katalog** area
     (subject the location, details `starmapObjectId` and `hidden`), and
     `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` when an admin dismisses a storage-place
     proposal for good (subject the starmap object, label its class name, details `guid`,
-    REQ-P4K-086);
+    REQ-P4K-086); `CATALOGUE_STORAGE_PLACE_GUID_MOVED` when an APPLY moves a storage place to its
+    station's new GUID (REQ-P4K-116), and `CATALOGUE_STORAGE_PLACE_RELINKED` when an admin moves one
+    to another object by relinking its station (REQ-P4K-117), both with the location as subject and
+    `guid` and `previousGuid` as details; both are specified, not implemented;
   - the shops ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md), REQ-P4K-043):
     `CATALOGUE_SHOP_LINK_SET`, `CATALOGUE_SHOP_LINK_CLEARED` and `CATALOGUE_SHOP_LINK_RELEASED` when
     an admin links, unlinks or hands back to the import the UEX terminal link of a shop (subject the

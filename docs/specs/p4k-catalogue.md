@@ -3045,7 +3045,8 @@ The `starmapObjects` kind is imported into `starmap_object`: unique P4K GUID, `t
 foreign key (`parentGuid`), `position` (metres, in the star system's frame), `system`,
 `hideInStarmap`, `name` and `name_de`. It holds P4K-only objects too (jump points, Lagrange points,
 POIs without UEX). A P4K-only object never becomes a trade or storage place by itself. A vanished
-object follows the sweep (REQ-P4K-011); a UEX row linked to it stays usable.
+object follows the sweep (REQ-P4K-011) unless its storage place moves to a new GUID (REQ-P4K-116); a
+UEX row linked to it stays usable.
 
 **Acceptance**
 
@@ -3106,7 +3107,10 @@ The admin starmap page lists the **storage-place proposals**: every visible obje
 with a registration of its own (REQ-P4K-083) that players see (`visibleToPlayer` not `false`) and
 that holds no impounded goods (`impoundLocation` not `true`), that uses no other object's storage,
 lies inside no object with a registration of its own (its parent, its parent's parent and so on),
-carries no storage place, is linked by no city or space station and was not dismissed. An object
+carries no storage place, is linked by no city or space station and was not dismissed. Every live
+UEX city or space station that is linked to an object (REQ-P4K-035) without a storage place is
+proposed as well, also when the game registers no player storage there; its proposal then says so.
+A city and a station linked to one object share one proposal. An object
 the game hides in the starmap (`hideInStarmap` not `false`) is proposed under the same conditions
 when it has a position in a live star system, is not retired and carries no admin override; its
 proposal says „in der Sternenkarte versteckt", and the object stays hidden when an admin confirms
@@ -3114,8 +3118,15 @@ it. An object whose storage a redirect hands to another is never proposed; the o
 storage is, through its own registration, and its proposal names the objects that use it. The list
 is ordered by star system, then by English name, else class name.
 
+Below the proposals the page lists the live cities and space stations without a link as „wartet auf
+ein Kartenobjekt". Once linked, by the import or by hand, they become proposals. The alert
+`StoragePlaceUnconfirmed` (`warning`) fires when a live city or space station has had no storage
+place for more than seven days and its proposal was not dismissed
+([`observability.md`](observability.md)).
+
 A proposal creates nothing. An admin confirms it through the storage-place dialog of REQ-P4K-036,
-typing the curated name; the created place settles the proposal. An admin dismisses a proposal for
+typing the curated name, which for a city or space station opens with the UEX name; the created
+place settles the proposal. An admin dismisses a proposal for
 good, after a confirmation that says so: the dismissal is a row of
 `starmap_storage_proposal_dismissal` (V491), deleted only with its object, audited
 `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` with the object's GUID, and there is no restore. The
@@ -3141,7 +3152,11 @@ the open proposals.
   hidden.
 - [x] A redirect's target is proposed and names the objects that use it; the redirected object is
   not.
-- [x] An object with a storage place, a linked city or a linked space station is not proposed.
+- [x] An object with a storage place is not proposed.
+- [ ] A live city or station linked to an object without a place is proposed, one without player
+  storage included; its dialog opens with the UEX name.
+- [ ] A live city or station without a link is listed as waiting, and becomes a proposal once linked.
+- [ ] The alert fires for a live city without a place after seven days, and not for a dismissed one.
 - [x] A dismissed proposal does not come back and is audited once; a second dismissal is a `409`.
 - [x] A later APPLY that drops the registration drops the proposal.
 - [x] A dismissal and a place created from a proposal update the list in place.
@@ -3158,22 +3173,21 @@ amendment 2 · **Issues:** #4020
 ### REQ-P4K-088 — a storage place whose player storage the game no longer offers becomes a review case
 
 An APPLY that states the registrations completely (REQ-P4K-083) checks every offered storage
-place, neither hidden nor kept for reference only (REQ-P4K-039), against the starmap object it sits
-on: its own (REQ-P4K-036), else its city's, else its space station's link (REQ-P4K-035). That object
+place that is not hidden against the starmap object it shares its id with (REQ-P4K-115). That object
 no longer offers player storage when a complete starmap catalogue does not list it, when it has
 neither a registration of its own nor a redirect to a known object, or when its own registration
 is hidden from players (`visibleToPlayer` `false`) or holds impounded goods (`impoundLocation`
 `true`). Such an object opens one review case `STORAGE_REGISTRATION_GONE` of kind
 `STARMAP_OBJECT` (REQ-P4K-016) with the object's GUID and row; the report names it by the curated
-names of its places, and the places of a city and a space station linked to the same object share
-the case. A run closes the case once the storage is back or no offered place sits on the object,
+name of its place. A place whose GUID moves in the same run (REQ-P4K-116) is checked against its new
+game data. A run closes the case once the storage is back or no offered place sits on the object,
 and reopens a case it closed; a run that does not state the registrations opens and closes none,
 and a partial starmap catalogue settles only the objects it lists. The import never deletes or
 hides a place.
 
 An admin resolves the case as **keep**, which leaves the places offered and is never reopened, or
-**hide**, which sets „In Auswahllisten ausblenden" (`location.hidden`) on every offered place on
-the object instead of hiding the object. Each place a hide hides records
+**hide**, which sets „In Auswahllisten ausblenden" (`location.hidden`) on the offered place on
+the object instead of hiding the object. The place a hide hides records
 `CATALOGUE_LOCATION_UPDATED`, the review event `CATALOGUE_P4K_REVIEW_HIDDEN` carries
 `placesHidden`, and the catalogue event evicts the location caches of backend and frontend
 (REQ-DATA-011). The review workspace offers no proposal for the case and shows the object's starmap
@@ -3187,8 +3201,6 @@ path. V494 adds the reason to `p4k_review_case`; the open cases count in
 - [x] A registration hidden from players or holding impounded goods opens the case; a redirect to a
   known object opens none.
 - [x] A hidden place opens no case.
-- [x] The places of a city and a space station linked to the same object share one case, named by
-  both places.
 - [x] An object a complete starmap catalogue no longer lists opens the case for the place on it.
 - [x] A run that does not state the registrations opens no case and leaves an open one open.
 - [x] Hide hides the places, not the object, and audits the case and each place; keep leaves them
@@ -3314,15 +3326,22 @@ The nine UEX tables (`star_system`, `orbit`, `planet`, `moon`, `city`, `outpost`
 `poi`, `terminal`) stay the trade layer and gain a nullable `starmap_object_id`. On APPLY the import
 links a row by normalised name + type + the already-linked parent: a unique hit links; an ambiguous
 hit or no hit opens a review case unless the case could settle nothing (REQ-P4K-060). A UEX-only
-row stays fully usable (terminals, prices, storage), unlinked, counted as unmatched in the report
-and absent from the starmap. An admin can set or clear a link by hand; a manual link is never
+row keeps its terminals and prices, unlinked, counted as unmatched in the report, absent from the
+starmap and without a storage place. An admin can set or clear a link by hand; a manual link is never
 overwritten by an import, and each manual change is an audit event (REQ-P4K-046).
+
+**The link of a city or space station with a storage place is protected.** An import neither clears
+nor moves it while its object is alive: a run that would relink or unlink it, or that finds no
+successor for a vanished object (REQ-P4K-116), leaves the link and opens a review case. An admin's
+`CLEAR` is refused with `409`, and `SET` moves the storage place along (REQ-P4K-117).
 
 **Acceptance**
 
 - [x] A city whose name, type and linked planet match one object is linked.
 - [x] Two candidates open one review case and link nothing.
 - [x] A manual link survives an APPLY that would link elsewhere.
+- [ ] An APPLY that would relink or unlink a station with a storage place changes nothing and opens
+  one review case; clearing that link by hand is refused.
 - [x] A station UEX names under a planet that the game hangs below the star system links through
   the next linked parent.
 - [x] `Area 18`, `Pyro Gateway (Stanton)`, the nickname `Grim HEX`, `Mining Base #4RO-NVX` and
@@ -3390,19 +3409,20 @@ every APPLY leaves alone.
 `P4kRunResolvedCases` · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),
 [ADR-0395](../adr/0395-the-p4k-import-links-starmap-objects-and-shops-by-more-keys-and-opens-no-case-without-a-counterpart.md) · **Issues:** #2896, #3044
 
-### REQ-P4K-036 — a storage place can sit on any visible starmap node an admin picks
+### REQ-P4K-036 — a storage place exists only on a starmap object and by an admin's confirmation
 
-`location` gains a nullable `starmap_object_id` beside `city_id` and `space_station_id`; at least one
-of the three is set. Cities and stations are still created by the UEX sync. Any other starmap node
-becomes a storage place only when an admin creates it on a visible object (REQ-P4K-038) or on a
-hidden one with an open proposal (REQ-P4K-086), as an audit event; the import never creates storage
-places, it may propose them (REQ-P4K-086) and puts one whose player storage is gone up for review
-(REQ-P4K-088). The refinery rule (REQ-REFINERY-020) and the exchange `uex` reference keep running
-through city and station.
+A storage place sits on an imported starmap object and shares its id (REQ-P4K-115). It exists only
+once an admin created it on a visible object (REQ-P4K-038) or on a hidden one with an open proposal
+(REQ-P4K-086), as an audit event. That holds for cities and space stations too: neither the UEX sync
+nor the import creates one. The import proposes places (REQ-P4K-086) and puts one whose player
+storage is gone up for review (REQ-P4K-088). A new place on an object a city or space station links
+to takes over both references, and a city and a station on one object share the place. The refinery
+rule (REQ-REFINERY-020) and the exchange `uex` reference keep running through city and station.
 
 **Acceptance**
 
-- [x] A `location` with none of the three references is refused by the database.
+- [ ] The UEX sync creates no `location` row for a new live city or station.
+- [ ] A place confirmed for a city's object carries the city, and a refinery there is offered.
 - [x] An admin creates a storage place on a visible outpost; a hidden object is refused.
 - [x] An admin creates a storage place on a hidden object with an open proposal; the object stays
   hidden, and a second place on it is refused.
@@ -3410,22 +3430,87 @@ through city and station.
 
 `POST /api/v1/locations` creates a storage place only on a starmap object (`starmapObjectId`, `400`
 without one or on an object that is neither visible nor carries an open proposal) that carries none
-yet and that no city or space station links to (`409`), audited `CATALOGUE_STORAGE_PLACE_CREATED`;
-one node carries at most one place (`uq_location_starmap_object`). The node is set on create only.
-The database refuses a row with none of the three (`ck_location_place`, V352). Before adding it,
-V352 gives a location without a city or a station the one city or station of exactly its name that
-has no location yet, and stops with the ids of any location it cannot resolve.
+yet (`409`), audited `CATALOGUE_STORAGE_PLACE_CREATED`. The object is set on create only; the shared
+id lets one object carry at most one place. A fresh installation has no storage places before its
+first P4K import; demo and E2E data create their own starmap objects.
 
 **Enforced by:** `LocationStarmapNodeTest`, `LocationServiceTest`, `P4kStarmapImportTest` · **Code:**
 `LocationService` · **ADR:** [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md),
-[ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md) · **Issues:** #2896, #3044, #4020
+[ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md),
+[ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #2896, #3044, #4020, #4361
+
+### REQ-P4K-115 — a storage place and its starmap object share one id
+
+`location.id` is a foreign key to `starmap_object.id`. `location` holds only what the administration
+writes: name, description, `hidden`, the home-location mark, and its references to city and space
+station; the import writes `starmap_object` only, apart from the admin columns there. Neither UEX nor
+the P4K import writes `location`. `location.starmap_object_id` and `location.reference_only` do not
+exist.
+
+The migration keeps the storage place's id. The seven tables that point at `location`, and the
+exchange's stock lot keys, stay as they are; the references to the starmap object's id move: the nine
+UEX tables, the parent, the storage inventory, the shops and the dismissed proposals. It runs in one
+transaction and stops, naming the ids, when a storage place has no object, two places share one, or a
+place is marked `reference_only`; nothing changes then and the backend does not start. The moved ids
+of the starmap objects are published as redirects (REQ-CATX-008), and the feeds announce nothing,
+since name, `uex` and `guid` of every place stay.
+
+**Acceptance**
+
+- [ ] After the migration every stock row, ship, refinery order and lot key names the same place as
+  before, and every place reads its game data through its own id.
+- [ ] A database with an unlinked place, a shared object or a reference-only place stops the
+  migration with the ids and keeps its data.
+- [ ] A `location` without a starmap object of its id is refused by the database.
+- [ ] The migration writes no entry into an exchange feed, and lists each moved id as a redirect.
+
+**ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
+
+### REQ-P4K-116 — a storage place follows its station to a new GUID
+
+When a complete starmap catalogue no longer lists the object of a storage place, and the place's city
+or space station matches exactly one new object (REQ-P4K-035) that carries no place, the APPLY moves
+the new GUID and game data onto the place's row and keeps its id. The new object's own row is
+absorbed, and its id redirects to the place (REQ-CATX-008). The change report lists the move, and it
+is an audit event of its own (REQ-P4K-046).
+
+Several matches, or a place without a city or space station, open one review case, with a suggestion
+where there is one. Until an admin decides, the place keeps its id, its stock and its mark „nicht
+mehr im Spiel".
+
+**Acceptance**
+
+- [ ] A station that returns under a new GUID keeps its storage place, its stock and its id, and the
+  feeds announce its entries with the new `guid`.
+- [ ] Two possible successors move nothing and open one review case.
+- [ ] A partial starmap catalogue moves nothing.
+
+**ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
+
+### REQ-P4K-117 — an admin moves a storage place to another object by relinking its station
+
+Setting the link of a city or space station with a storage place from object A to object B, both
+alive, asks for a confirmation that names the place and both objects. The two rows then swap GUID and
+game data: the place keeps its id and now stands for B, and every reference to one of the objects
+follows its GUID. The request is refused with `409` when B already carries a place or when the link
+changed meanwhile. The move is an audit event of its own (REQ-P4K-046) and announces the feeds'
+entries at the place (REQ-XCH-018).
+
+**Acceptance**
+
+- [ ] After the move the place's stock stands at B, A has no place, and a UEX terminal or shop linked
+  to A still is.
+- [ ] A move onto an object that carries a place is refused.
+
+**ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
 
 ### REQ-P4K-037 — a linked place shows its P4K name, and only the curated name reaches the exchange
 
 The UI shows the English P4K name of a linked place (REQ-P4K-023).
-`location.name` stays the curated name (from UEX for cities and stations, set by the admin for other
-nodes); it is no game text and the only location name that reaches the exchange. A linked place
-additionally carries `guid` in the exchange, additive in `v1`; `uex:{kind,id}` stays, and the
+`location.name` stays the curated name, which only an admin writes: the UEX sync neither sets nor
+resets it. The admin locations page shows the UEX name of a city or space station beside it when the
+two differ. The curated name is no game text and the only location name that reaches the exchange. A
+place additionally carries `guid` in the exchange, additive in `v1`; `uex:{kind,id}` stays, and the
 write resolver tries `guid`, then `uex`, then the exact name (specified in
 [`external-exchange.md`](external-exchange.md)).
 
@@ -3433,9 +3518,10 @@ write resolver tries `guid`, then `uex`, then the exact name (specified in
 
 - [x] A German page shows the English P4K name of a linked city; the exchange serves its
   `location.name`.
+- [ ] A UEX sync that renames a city leaves the curated name, and the admin page shows both names.
 
-A place is linked through its own node, else through its city's, else its space station's object;
-an object the sweep stamped or an admin hid gives no `guid`, so the next one in that order does.
+A place reads its starmap object through its own id; an object the sweep stamped or an admin hid
+gives no `guid`.
 `LocationDto` carries the object's `p4kName` and `p4kNameDe` (read-only); the admin locations page
 shows the English P4K name under the curated name. The storage-place dialog of
 `/admin/starmap` names the object by its P4K name but opens with an empty name field: the admin
@@ -3487,22 +3573,14 @@ snapshot stays. This step is independent of the P4K import and may ship at any t
 
 The owner's decision (@greluc, 2026-11-05) fixes the edges:
 
-- **Every resolvable row gets a key.** A city or space station a row references that has no
-  `location` row yet gets one, linked to it and marked `location.reference_only`. A name already
-  taken falls back to `<name> (UEX city|space station <id>)`.
-- **A reference-only row is offered nowhere else.** The storage-place lists and pickers, the hangar
-  and stock pickers, the home locations, the refinery locations and the exchange catalogue and
-  resolver skip it; only a lookup by id or by city / station reaches it. The UEX universe sync keeps
-  its name in step with the place and clears the marker once the place is live; a live place adopts
-  the reference-only row of its city or station instead of creating a second one. A live place
-  without a location gets a new one under its name, or `<name> (UEX city|space station <id>)` when
-  another location holds the name; it never takes over another location by name.
+- **Every resolvable row has a key.** The move (V344) gave a city or space station without a
+  `location` row one of its own. No row is marked for reference only any more (REQ-P4K-115).
 - **The member picker** (`GET /api/v1/personal-inventory/locations`, the admin twin
-  `…/admin/{userId}/locations`) offers every non-hidden, non-reference-only location plus every
+  `…/admin/{userId}/locations`) offers every non-hidden location plus every
   location one of the owner's own items already references. A write accepts exactly those, so every
-  existing row stays editable, including one on a reference-only or hidden place.
+  existing row stays editable, including one on a hidden place.
 - **A squadron write takes only an offered place** (@greluc, 2026-11-07). A write that sets a
-  storage place no picker offers — a hidden or a reference-only one — is a `400` with code
+  storage place no picker offers, a hidden one, is a `400` with code
   `LOCATION_NOT_OFFERED`, which the frontend shows as `error.location.notOffered`. An entry whose
   place does not change stays editable whatever that place has become. The rule covers the Lager's
   Einbuchen, transfer and bulk Umbuchung (REQ-INV-065), the production book-in (REQ-INV-032), the
@@ -3525,13 +3603,12 @@ The owner's decision (@greluc, 2026-11-05) fixes the edges:
 **Acceptance**
 
 - [x] The migration maps every personal-inventory row with a resolvable UEX id onto the location's
-  UUID and keeps the name snapshot; the test covers an existing location, a created reference-only
-  one shared by two rows, a taken name, and two unresolvable rows (a city and a station id).
-- [x] No storage-place list, picker or exchange read returns a reference-only row; the sync clears
-  the marker of a place that becomes live.
+  UUID and keeps the name snapshot; the test covers an existing location, a created one shared by
+  two rows, a taken name, and two unresolvable rows (a city and a station id).
+- [ ] No code and no column marks a place for reference only.
 - [x] The member picker and the write accept an offered location or one the owner already uses, and
   nothing else.
-- [x] Every squadron write refuses a hidden and a reference-only place with `LOCATION_NOT_OFFERED`,
+- [x] Every squadron write refuses a hidden place with `LOCATION_NOT_OFFERED`,
   keeps an entry's unchanged place, and accepts an offered one; the exchange resolver and the ship
   undo find no such place.
 

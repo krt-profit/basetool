@@ -1545,25 +1545,24 @@ The backend serves the location list as `GET /api/v1/exchange/catalog/locations`
 
 **A place linked to a P4K starmap object carries that object's `guid`** (REQ-P4K-037,
 [ADR-0345](../adr/0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) decision 7):
-the `p4k_uuid` of the location's own starmap object, else of its city's linked object, else of its
-space station's, in lower-case canonical form; a place linked to none carries no `guid`. It is
+the `p4k_uuid` of the starmap object it shares its id with (REQ-P4K-115), in lower-case canonical
+form; a place whose object is stamped or hidden by an admin carries no `guid`. It is
 additive in the v1 schemas `location` and `location-ref` (REQ-XCH-026) and appears wherever a
 place does: the location list and the `location` of the stock, org-stock and ship feeds. `uex:
 {kind, id}` stays and is not deprecated. The name a place carries is `location.name`, the curated
 name, never the P4K name of the starmap object, which is a game text (ADR-0344). The write resolver
 (`ExchangeLocationResolver`, REQ-XCH-016, REQ-XCH-017, REQ-XCH-042) tries `guid`, then `uex`, then
 the exact name, then the name the exchange cut a longer name to (REQ-XCH-026), always among the
-non-hidden, non-reference-only places; a value that matches nothing falls through to the next, and
-among several places with one `guid` a place linked to the object itself wins, then the name
-decides.
+non-hidden places; a value that matches nothing falls through to the next. One `guid` names at most
+one place (REQ-P4K-115).
 
 **A change of what a place's reference serialises to re-announces the entries that carry it.**
 When the `name`, `uex` or `guid` of a place changes — its curated name, its city or space station,
-that city's or station's UEX id, the starmap link of the place, its city or its station, or the
-GUID the linked object gives (a new GUID, the sweep's stamp, an admin's hiding or un-hiding) — the
+that city's or station's UEX id, or the GUID its object gives (a move to a new GUID, REQ-P4K-116 and
+REQ-P4K-117, the sweep's stamp, an admin's hiding or un-hiding) — the
 ship, stock and org-stock feeds re-announce every ship, stock lot and org-stock lot at that place,
 so a client never keeps a stale reference. A change that leaves `{name, uex, guid}` as it was (a
-city's display name, a starmap object's game text, a link shadowed by the place's own node) announces
+city's display name, a starmap object's game text, the migration to the shared id) announces
 nothing. The triggers of `V359` on `location`, `city`, `space_station` and `starmap_object` compare
 the reference before and after (`exchange_location_ref`) and write the entries set-based through
 `exchange_record_location_entries`, which skips an entry the writing transaction already announced:
@@ -1610,8 +1609,8 @@ a relay failure.
 - [x] The response schema admits no name or free-text field outside the detailed orders of
   REQ-XCH-047. *`ExchangeOrgDemandRouteTest` pins the schema's field sets and the `reason` enum;
   outside `orders` the only names are catalogue names.*
-- [x] A place linked to a starmap object, directly or through its city, carries the object's `guid`
-  and its curated name in the location list and the feeds; an unlinked place carries no `guid`; a
+- [x] A place carries its starmap object's `guid`
+  and its curated name in the location list and the feeds; one whose object is stamped carries no `guid`; a
   write's `guid` wins over `uex`, and an unknown `guid` falls back to `uex` and the name.
   *`ExchangeCatalogControllerTest.aLinkedPlaceCarriesItsStarmapGuidAndCuratedName`,
   `ExchangeLocationGuidIntegrationTest`; the schemas' fixtures
