@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-21.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-22.
 > **Owner area:** CATX · **Related ADRs:** ADR-0344, ADR-0448, ADR-0454, ADR-0465, ADR-0466, ADR-0467, ADR-0468
 
 # Catalogue exchange
@@ -133,7 +133,8 @@ kind's redirect table (`game_item_redirect`, `manufacturer_redirect`, `ship_type
 domain's redirects as `{fromBt, toBt}`, each naming the final survivor, so a client's stored
 references keep working. The `commodities` domain lists the `material_redirect` aliases, the
 `ships` and `loadouts` domains the `ship_type_redirect` aliases; blueprints are never merged,
-so the `blueprints` entry point lists none.
+so the `blueprints` entry point lists none. The contract lets the `starmap` domain list
+redirects (REQ-CATX-026); no starmap object is merged yet, so its list is empty.
 
 ### REQ-CATX-009 — every entry point carries its attribution
 
@@ -601,7 +602,9 @@ correction markers, since no P4K correction addresses a loadout port.
 
 The domain `starmap` lists the starmap objects (`starmap_object`, REQ-P4K-038), read under
 `exchange.catalog.starmap.read`. Only the P4K knows a starmap object, so `sources` is `P4K` and
-`guid` is never `null`; the domain has no redirects. A row carries, besides REQ-CATX-003:
+`guid` is never `null`. The `guid` identifies the object: a `bt` may come to carry another `guid`
+in a later version, and a merged object's `bt` is published as a redirect (REQ-CATX-008). The
+developer reference tells clients both. A row carries, besides REQ-CATX-003:
 
 | Field | Value | Variant |
 | --- | --- | --- |

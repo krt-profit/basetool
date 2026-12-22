@@ -75,8 +75,8 @@ The answer is a [`catalog-entry`](../schemas/):
   minutes gains nothing.
 - `completeness` names each catalogue kind behind the domain. `PARTIAL` means the last import read
   only part of that kind; its rows stay as the Basetool holds them.
-- `redirects` lists rows an administrator merged into another. Replace a stored `fromBt` by its
-  `toBt`; chains are already resolved.
+- `redirects` lists rows merged into another. Replace a stored `fromBt` by its `toBt`; chains are
+  already resolved.
 - `attribution` lists the sources the values come from, with their credit and terms. Show the
   credit wherever you show the data.
 - Before the first snapshot of a domain exists, the answer is `503 CATALOG_NOT_READY` with
@@ -338,7 +338,13 @@ display names are not delivered, and the public variant carries no `flags`.
 | `storageInventoryBt`, `storageInventoryGuid` | the object whose storage this one uses |
 
 `visibleInBasetool` says whether the Basetool's starmap shows the object. `name` is member-only;
-the German name is not delivered. The domain has no redirects.
+the German name is not delivered.
+
+Identify a starmap object by its `guid`. A `bt` names the Basetool's row, and the Basetool may
+move that row to another object, for example when the game gives a station a new GUID: the `bt`
+then carries the new `guid`. Read `bt` and `guid` of a row from the same version, and do not
+keep a pair of them across versions. `redirects` lists starmap rows merged into another; it is
+empty until the first merge.
 
 ### `shops`
 
