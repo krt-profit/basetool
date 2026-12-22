@@ -3052,3 +3052,26 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - [ ] A price sync shows the hint on an open route page and swaps the aggregates on an open stop
   ratings page.
+
+### Route on the starmap
+
+#### REQ-TRADE-187 — Every leg carries its path as starmap objects
+
+- A route result carries for each leg its **leg path**: the ordered starmap objects the engine
+  computed the leg over, from the object that gives the departure stop its position
+  (REQ-TRADE-010) over the quantum-travel waypoints (REQ-TRADE-012) and the gateways
+  (REQ-TRADE-029) to the object of the next stop. A round trip's return is a leg like the others.
+- The leg path is the one the leg's duration was computed on, so a map draws it without computing a
+  path of its own.
+- An end or gateway without a linked starmap object stands in the path as a gap that names its
+  terminal or jump connection; the map may leave such a leg out, the result never does.
+- The route snapshot keeps the leg paths (REQ-TRADE-080), so stored routes and flights carry them.
+- The exchange result does not carry them (REQ-TXCH-013).
+- What a route view on the starmap shows is specified with the starmap itself (#2827).
+
+**Acceptance**
+
+- [ ] A leg around a planet names its waypoint, a cross-system leg its gateways in order.
+- [ ] Within one system, the distances between the objects of a leg path add up to the distance the
+  leg's duration was computed on.
+- [ ] A stop without a linked starmap object leaves a gap that names its terminal, not a missing leg.
