@@ -338,6 +338,24 @@ The navigation preference store is the module `navigation`:
 
 **Enforced by:** `ModularityTest`, `DomainMapTest`, `TableOwnershipTest`
 
+#### The modules `travel` and `starmap` (ADR-0481; specified, not built)
+
+- The domain map gains `module travel 3` and `module starmap 4`, each with a `package` rule, in the
+  slice that creates the module, and the module floors rise with it.
+- `travel` depends on `catalogue` and lower ranks only. It publishes `travel.api`: the path and the
+  travel time between map objects, and an SPI that gives a stored ship's drive. The hangar
+  implements it until the module `loadout` exists, which then implements it in the hangar's place
+  (REQ-LOADOUT-044).
+- `starmap` depends on `travel`, `catalogue` and lower ranks only. It publishes `starmap.api`, whose
+  stock-source SPI `inventory`, `personalinventory`, `hangar` and `refinery` implement
+  ([`starmap.md`](starmap.md)). `personalinventory` keeps publishing nothing.
+- `traderoute` consumes `travel.api` ([`trade-routes.md`](trade-routes.md), REQ-TRADE-032).
+
+**Acceptance**
+
+- [ ] The domain map and `ModularityTest` hold both modules, and neither depends on a module that
+      holds stock, prices for routes or ratings.
+
 ## Out of scope
 
 - Moving classes into module packages — the later phases of the plan; each move adds its module's

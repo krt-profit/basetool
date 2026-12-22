@@ -281,6 +281,10 @@ Rules:
     A rollback to a version that maps the column meets a missing column; the forward fix is a
     migration that re-adds it nullable with its check, and a member's next Hangar Extension JSON
     import on that version fills it again.
+  - **Owner-approved single-phase exception, not yet built** (ADR-0480 decision 5, #4361).
+    `location.starmap_object_id` and `location.reference_only` are dropped in the migration that
+    gives a storage place and its starmap object one id (REQ-P4K-115). Going back needs the backup
+    taken before the release; the alternative is a forward migration.
 * **Drop-then-add in one file is allowed only on tables that did not yet ship
   to production**, i.e. for migrations younger than the most recently
   deployed version. Use sparingly and only during the very first iteration of

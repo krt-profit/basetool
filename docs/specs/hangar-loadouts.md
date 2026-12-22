@@ -424,12 +424,16 @@ ships in a second request to the module, one request per page.
   calculator the slot stays empty.
 - The answer has no loadout name, note, acquisition or link.
 - The caller checks access. The module does not know what a route or a mission is.
+- `loadout` implements the SPI through which `travel` reads a stored ship's drive, in place of the
+  hangar ([`module-boundaries.md`](module-boundaries.md)). It answers with the drive of the active
+  loadout.
 
 **Acceptance**
 
 - [ ] Ten ships cost no more queries than one.
 - [ ] A Retaliator with cargo modules answers with their sum, one without a changed grid "as the type".
 - [ ] A dormant loadout, chosen or active, answers like the default one.
+- [ ] The starmap and a trade route give the same flight time for a ship with an active loadout.
 
 ### The editor
 

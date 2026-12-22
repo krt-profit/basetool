@@ -1,6 +1,8 @@
 # ADR-0471 — Route durations come from an own travel-time model on P4K drive data
 
-- **Status:** Accepted
+- **Status:** Accepted — amended by
+  [ADR-0481](0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md)
+  (the model lives in the module `travel`)
 - **Date:** 2026-12-21
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`trade-routes.md`](../specs/trade-routes.md) (REQ-TRADE-009…016) · #3453 ·
