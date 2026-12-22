@@ -1,4 +1,4 @@
-# ADR-0482 — A loadout stores only what the member set
+# ADR-0491 — A loadout stores only what the member set
 
 - **Status:** Accepted (specified, not implemented)
 - **Date:** 2026-12-22

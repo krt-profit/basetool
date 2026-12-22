@@ -1,4 +1,4 @@
-# ADR-0481 — The loadout module owns the loadouts of hangar ships
+# ADR-0490 — The loadout module owns the loadouts of hangar ships
 
 - **Status:** Accepted (specified, not implemented)
 - **Date:** 2026-12-22

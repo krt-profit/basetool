@@ -448,7 +448,7 @@ The platform modules reach the domains only through SPIs they own and the domain
 > entries and private notes, and the calculator, at rank 8 above `hangar` and `blueprint`; missions,
 > trade routes and the exchange read it through `loadout.api`, and the hangar reports ship changes
 > through observer SPIs ([`hangar-loadouts.md`](../specs/hangar-loadouts.md), REQ-LOADOUT-025,
-> REQ-LOADOUT-026; [ADR-0481](../adr/0481-the-loadout-module-owns-the-loadouts-of-hangar-ships.md)).
+> REQ-LOADOUT-026; [ADR-0490](../adr/0490-the-loadout-module-owns-the-loadouts-of-hangar-ships.md)).
 
 ## 5.3 Level 2 — inside `frontend`
 

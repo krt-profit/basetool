@@ -324,7 +324,7 @@ shows.
 | **Flugverlauf (flight history)** | A member's list of ended personal flights, shown as „Meine Flüge“. |
 | **Etappenweg (leg path)** | The ordered starmap objects a leg was computed over: its two ends, the quantum-travel waypoints and the gateways. |
 
-## 12.11 Loadouts
+## 12.12 Loadouts
 
 Specified in [`hangar-loadouts.md`](../specs/hangar-loadouts.md), not built.
 

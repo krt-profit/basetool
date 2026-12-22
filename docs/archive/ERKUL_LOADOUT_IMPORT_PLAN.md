@@ -1,6 +1,6 @@
 > **Archived 2026-12-22.** Doc type: Historical record — the proposal was **never built** and is
 > frozen, kept for its research on Erkul's share links. A loadout only links to an Erkul build; the
-> Basetool never reads one ([ADR-0483](../adr/0483-erkul-is-linked-and-never-read.md)).
+> Basetool never reads one ([ADR-0492](../adr/0492-erkul-is-linked-and-never-read.md)).
 >
 > **Current truth:** [`hangar-loadouts.md`](../specs/hangar-loadouts.md). Index of the archive:
 > [`README.md`](README.md).
