@@ -321,6 +321,7 @@ class ExchangeJobOrderFeedWritesTest {
   }
 
   private JsonNode page(MockHttpServletRequestBuilder request) throws Exception {
+    world.awaitEarlierWriters();
     String body =
         world
             .getMockMvc()

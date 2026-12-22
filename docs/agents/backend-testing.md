@@ -13,6 +13,10 @@ never remove, and Gradle runs previously failed classes first, so no class order
   `maxItems` on a list other tests also fill.
 - Run the job-order fingerprint worker through `JobOrderFingerprintRuns.drain`, never one
   `recomputeMarked()`, which takes only the oldest batch of marks.
+- Before a job-order feed page is read after HTTP writes, call
+  `ExchangeJobOrderWorld.awaitEarlierWriters`: the feed withholds an entry while an earlier
+  transaction still runs (REQ-XCH-013), and a request's notification is written asynchronously in a
+  transaction of its own.
 - Compare two runs' reports without the values that are each run's own clock.
 - Reproduce an order dependency locally with a throwaway `junit-platform.properties` naming a
   `ClassOrderer` that runs the suspect classes last, and `maxParallelForks = 1`.

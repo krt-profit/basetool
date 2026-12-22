@@ -20,12 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import de.greluc.krt.profit.basetool.backend.exchange.ExchangeJobOrderSeed;
 import de.greluc.krt.profit.basetool.backend.exchange.api.ExchangeMetricNames;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeChangeRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClient;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientRepository;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeClientStatus;
@@ -36,10 +38,12 @@ import de.greluc.krt.profit.basetool.backend.platform.api.ActingMemberHeader;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Duration;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -77,12 +81,16 @@ final class ExchangeJobOrderWorld extends ExchangeJobOrderSeed {
   /** The installation key every relayed request carries. */
   static final String INSTALLATION = "Kx9_" + "w".repeat(39);
 
+  /** The longest wait for the transactions that began before a page read. */
+  private static final Duration EARLIER_WRITERS_TIMEOUT = Duration.ofSeconds(30);
+
   private static final String GATEWAY = "55555555-5555-5555-5555-555555555555";
 
   private final JdbcTemplate jdbc;
   private final ObjectMapper objectMapper;
   private final MeterRegistry meterRegistry;
   private final ExchangeSettingsRepository settingsRepository;
+  private final ExchangeChangeRepository changes;
 
   /** The relay's view of the backend, through the real filter chain. */
   @Getter private final MockMvc mockMvc;
@@ -114,6 +122,7 @@ final class ExchangeJobOrderWorld extends ExchangeJobOrderSeed {
     objectMapper = context.getBean(ObjectMapper.class);
     meterRegistry = context.getBean(MeterRegistry.class);
     settingsRepository = context.getBean(ExchangeSettingsRepository.class);
+    changes = context.getBean(ExchangeChangeRepository.class);
     mockMvc =
         MockMvcBuilders.webAppContextSetup(context)
             .addFilters(context.getBean(FilterChainProxy.class))
@@ -342,6 +351,23 @@ final class ExchangeJobOrderWorld extends ExchangeJobOrderSeed {
   Counter refusals(@NotNull String reason) {
     return meterRegistry.counter(
         ExchangeMetricNames.EXCHANGE_JOB_ORDER_REFUSED, MetricNames.TAG_REASON, reason);
+  }
+
+  /**
+   * Waits until every transaction that wrote before this call has ended, the asynchronous
+   * notifications of earlier requests included, so the next page read carries every entry committed
+   * so far: the feed withholds an entry while a transaction with a lower id still runs
+   * (REQ-XCH-013). The calling test must hold no writing transaction open.
+   */
+  void awaitEarlierWriters() {
+    long marker =
+        Objects.requireNonNull(
+            jdbc.queryForObject(
+                "SELECT CAST(CAST(pg_current_xact_id() AS text) AS bigint)", Long.class));
+    await("the transactions started before " + marker + " end")
+        .pollDelay(Duration.ZERO)
+        .atMost(EARLIER_WRITERS_TIMEOUT)
+        .until(() -> changes.watermark() > marker);
   }
 
   /**
