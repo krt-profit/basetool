@@ -29,8 +29,11 @@ monitoring follow in their own sections of this file; the exchange contract live
 [`trade-routes-exchange.md`](trade-routes-exchange.md).
 The terms are in [arc42 §12.10](../arc42/12-glossary.md#1210-trade-routes).
 
-Configurable values below are Spring properties of the `traderoute` module, bound and validated at
-startup; a value given here is the default.
+Configurable values below are Spring properties, bound and validated at startup; a value given here
+is the default. `traderoute.*` belongs to the module `traderoute`, `travel.*` to the module `travel`,
+which holds the distances, paths and drive times that routes share with measuring on the starmap
+([ADR-0481](../adr/0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md),
+[`starmap.md`](starmap.md)).
 
 ## Requirements
 
@@ -152,6 +155,11 @@ shown as an estimate ("≈") with its breakdown.
 - A leg's distance is the straight line between **P4K starmap positions** (`starmap_object`, metres
   in the system frame). A place's position is that of its nearest linked ancestor: terminal → space
   station / city / outpost → moon / planet (REQ-P4K-035).
+- **Two places on the surface of the same body** are joined by the **arc over its surface**; that arc
+  is the leg's distance, for its length and its time. The time is marked estimated, since jumps
+  around a body are not modelled. A surface place is an object of the types outpost, landing zone or
+  point of interest whose position lies at a body; the arc's radius is the mean distance of its two
+  ends from the body's centre.
 - **Fallback:** UEX `/orbits_distances`, synced by a daily job of one call per ordered pair of
   systems. It serves a leg whose end has no position: one jump over the orbit-to-orbit distance in
   whole Gm, no obstruction check, marked estimated. Two stops in one orbit (0 Gm) get no quantum
@@ -162,6 +170,8 @@ shown as an estimate ("≈") with its breakdown.
 **Acceptance**
 
 - [ ] A leg uses the position chain, else the orbit distance marked estimated, else stays unknown.
+- [ ] Two outposts on opposite sides of a moon are half its circumference apart, not its diameter,
+  and the time is marked estimated.
 
 #### REQ-TRADE-011 — Quantum travel follows the two-stage model of the effective drive
 
@@ -170,7 +180,7 @@ shown as an estimate ("≈") with its breakdown.
   `driveSpeed`, cruise, and a mirrored deceleration; a jump too short to reach cruise turns at half
   distance (bisection). Accelerations are m/s² and speeds m/s by p4kx's convention.
 - The first jump of a leg adds `spoolUpTime` plus the alignment and calibration allowance
-  (`traderoute.time.alignment`); each further jump adds `max(cooldownTime, spoolUpTime)` plus the
+  (`travel.time.alignment`); each further jump adds `max(cooldownTime, spoolUpTime)` plus the
   allowance.
 - The drive values come from the P4K import of the drive's item.
 
@@ -199,7 +209,7 @@ shown as an estimate ("≈") with its breakdown.
 
 #### REQ-TRADE-013 — A jump-tunnel crossing costs one global constant
 
-A crossing costs `traderoute.time.crossing` (5 min: approach, tuning, tunnel, exit). There is no
+A crossing costs `travel.time.crossing` (5 min: approach, tuning, tunnel, exit). There is no
 per-connection value; queues at a jump point are not modelled.
 
 #### REQ-TRADE-014 — A stop costs an overhead per stop kind, which a member may override
@@ -515,9 +525,16 @@ The backend has a Modulith module `traderoute` (`api`, `internal`, `web`). The e
 package inside it without Spring, JPA or Redis, fed through a snapshot port; an ArchUnit rule holds
 it. The engine is stateless: every input arrives with the call.
 
+Distances, obstructions, waypoints, the system graph, the effective drive and the drive times
+(REQ-TRADE-010…013, REQ-TRADE-019, REQ-TRADE-028, REQ-TRADE-029, REQ-TRADE-031) are computed by the
+module `travel` (ADR-0481), which `traderoute` calls and which knows no price, rating or switch.
+Stops, loading and cargo stay in `traderoute`.
+
 **Acceptance**
 
 - [ ] The ArchUnit rule fails on a Spring, JPA or Redis import in the core package.
+- [ ] A leg between two terminals and a measurement between their places give the same path, distance
+  and time for the same drive and avoidances.
 
 #### REQ-TRADE-033 — A search plans up to the search limit; a route holds up to the route limit
 
@@ -687,17 +704,21 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 #### REQ-TRADE-043 — The engine computes on an in-memory snapshot per data version
 
-- Each backend replica builds a snapshot per **data version**: offers by terminal and commodity,
-  terminal attributes, the system graph and the leg geometry per terminal pair (distances, jump
-  segments, obstruction detours), and the rating aggregates. It is rebuilt after a price sync, a P4K
-  import, the distance or jump-point job, the hourly rating aggregation or an admin change to
-  terminals. A computation sees one consistent data version.
+- Each backend replica keeps the **geometry** of the module `travel` in memory whatever the switch:
+  positions, obstructions and waypoints per map object, and the system graph. It is rebuilt after a
+  P4K import, the distance or jump-point job or an admin change to a place's link or visibility.
+- While the switch is on, each replica builds a snapshot per **data version**: offers by terminal and
+  commodity, terminal attributes, the leg geometry per terminal pair (distances, jump segments,
+  obstruction detours) taken from `travel`, and the rating aggregates. It is rebuilt after a price
+  sync, a new geometry, the hourly rating aggregation or an admin change to terminals. A computation
+  sees one consistent data version, geometry included.
 - Drive-dependent leg times are computed per request from the geometry; avoided connections and
   systems change the cross-system paths per request.
 
 **Acceptance**
 
 - [ ] A job started before a rebuild finishes on its own data version.
+- [ ] With the switch off the geometry is kept and rebuilt, and no offer is held in memory.
 
 #### REQ-TRADE-044 — Four stateless building blocks serve every edit
 
@@ -2777,6 +2798,7 @@ On top of REQ-TRADE-165:
 - Every route-tool address shows "Signal verloren – Der Routenplaner ist derzeit nicht
   eingeschaltet." with "Zurück zur Basis", as the supply surface does.
 - Stored routes, shares, reports, flights and the history stay; switching on shows them again.
+- Measuring on the starmap (REQ-MAP-007) is no route-tool surface and works whatever the switch.
 
 **Acceptance**
 
@@ -2790,6 +2812,8 @@ On top of REQ-TRADE-165:
   (REQ-TRADE-010), the daily jump-point job (REQ-TRADE-028), the rating cleanup (REQ-TRADE-123) and
   the flight cleanup (REQ-TRADE-154) run whatever the switch, so the data is current the moment the
   tool is switched on.
+- The geometry of `travel` (REQ-TRADE-043) is kept whatever the switch, since the starmap measures on
+  it (REQ-MAP-007).
 - The route snapshot (REQ-TRADE-043) and with it the hourly rating aggregation (REQ-TRADE-127) are
   built and monitored only while the switch is on; switching on builds the first one.
 
@@ -3120,6 +3144,8 @@ backend's registry where the backend publishes, under the section-map parity of 
   (REQ-TRADE-029) to the object of the next stop. A round trip's return is a leg like the others.
 - The leg path is the one the leg's duration was computed on, so a map draws it without computing a
   path of its own.
+- Between two surface places of one body the leg path names both places and marks the leg as an
+  **arc** (REQ-TRADE-010), and a map draws it as one.
 - An end or gateway without a linked starmap object stands in the path as a gap that names its
   terminal or jump connection; the map may leave such a leg out, the result never does.
 - The route snapshot keeps the leg paths (REQ-TRADE-080), so stored routes and flights carry them.
@@ -3130,5 +3156,5 @@ backend's registry where the backend publishes, under the section-map parity of 
 
 - [ ] A leg around a planet names its waypoint, a cross-system leg its gateways in order.
 - [ ] Within one system, the distances between the objects of a leg path add up to the distance the
-  leg's duration was computed on.
+  leg's duration was computed on; for an arc the leg carries the arc's length instead.
 - [ ] A stop without a linked starmap object leaves a gap that names its terminal, not a missing leg.
