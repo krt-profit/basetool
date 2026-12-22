@@ -1291,6 +1291,23 @@ switch, the rating reset and the cleanup are audited under `AuditDomain.TRADE_RO
 and mission flights under `AuditDomain.MISSION`; route jobs, single rating reports and personal flights
 are documented exceptions (REQ-TRADE-170…175).
 
+### 3.16 Sternenkarte (starmap, REQ-MAP-\*)
+
+> **Specified, not implemented** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020,
+> REQ-MAP-035).
+
+| Action | Any signed-in member | Unit member | Admin |
+|:---|:---|:---|:---|
+| Open `/starmap`, read map objects, details, trade and shops, search, filter by kind, equipment, commodity or item | ✅ | ✅ | ✅ |
+| Measure distance and flight time | ✅ | ✅ | ✅ |
+| See own stock, own ships and own refinery orders at a place | ✅ (own) | ✅ (own) | ✅ (own) |
+| See the unit's stock and refinery orders at a place, without owner names | — | ✅ ¹ | ✅ ¹ |
+| See ships of other members on the map | — | — | — |
+| Set the visibility, links, storage places and surface types (`/admin/starmap`) | — | — | ✅ ² |
+
+¹ In the active unit, or without one in the caller's whole reach (REQ-ORG-032), as the unit's own pages
+show it. ² Also the `Catalogue Curator`, as today (REQ-SEC-095).
+
 ---
 
 ## 4. Multi-OrgUnit visibility (scoping)

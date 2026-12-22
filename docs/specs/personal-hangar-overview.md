@@ -837,6 +837,22 @@ catalogue lists.
 `HangarPageController#viewHangar`, `MemberHangarPageController#viewMemberHangar`,
 `templates/hangar/hangar.html`, `templates/hangar/member-hangar.html`
 
+### REQ-HANGAR-045 — „Meine Schiffe" filters by location
+
+> **Status:** Specified, not implemented.
+
+`GET /api/v1/hangar/my-ships` takes an optional `locationId` that narrows the page, its count and the
+readiness counter to the ships at that storage place. It combines with every other filter as AND and
+has a control on the page. The choice is remembered (REQ-UI-017) and mirrored to the address, so the
+starmap links to it (REQ-MAP-034). An unknown id lists no ship. A loaner follows its own location.
+
+**Acceptance**
+
+- [ ] The filter spans the whole fleet, not the rendered page, and survives paging and a write.
+- [ ] A link with a `locationId` beats the remembered choice.
+
+**Issues:** [#4349](https://github.com/krt-profit/basetool/issues/4349)
+
 ## Out of scope
 
 - The **squadron** hangar overview (`/hangar/squadron`) — REQ-HANGAR-001 — and the **admin per-user**

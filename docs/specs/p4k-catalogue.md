@@ -3034,7 +3034,9 @@ nobody's).
 
 The `starmapObjects` kind is imported into `starmap_object`: unique P4K GUID, `type`, a parent
 foreign key (`parentGuid`), `position` (metres, in the star system's frame), `system`,
-`hideInStarmap`, `name` and `name_de`. It holds P4K-only objects too (jump points, Lagrange points,
+`hideInStarmap`, `name` and `name_de`, and for the starmap (REQ-MAP-010, REQ-MAP-016) its `navIcon`,
+`amenities`, `affiliation`, `jurisdiction` and description in both languages, the last a game text
+(REQ-P4K-033). It holds P4K-only objects too (jump points, Lagrange points,
 POIs without UEX). A P4K-only object never becomes a trade or storage place by itself. A vanished
 object follows the sweep (REQ-P4K-011) unless its storage place moves to a new GUID (REQ-P4K-116); a
 UEX row linked to it stays usable.
@@ -3043,6 +3045,8 @@ UEX row linked to it stays usable.
 
 - [x] An object whose parent is imported in the same run gets its parent link, whatever the order.
 - [x] A jump point without a UEX counterpart is imported and is no trade place.
+- [ ] An APPLY stores `navIcon`, the amenities in the catalogue's order, affiliation, jurisdiction and
+  the description of an object, and a changed one is a `CHANGED` row.
 
 Every record with a GUID is matched by that GUID or added (`ADDED`); the P4K writes every column
 but the admin's visibility override, a `null` included, and a changed column is a `CHANGED` report
@@ -3495,6 +3499,23 @@ entries at the place (REQ-XCH-018).
 
 **ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
 
+### REQ-P4K-118 — an admin sets the surface type of a celestial body
+
+`starmap_object.surface_type` holds how the starmap draws a planet or moon shown large
+(REQ-MAP-029): rock, ice, desert, gas, city, temperate or volcanic. A body without one is drawn as
+rock; an object that is no planet or moon has none. An admin sets it on `/admin/starmap` with the
+object's version. The import never writes it, so it survives every APPLY. A change is an audit event
+(REQ-P4K-046) and announces the rooms `catalogue-admin` and `catalogue`. A migration sets the first
+values of the planets and moons from a list the owner approves.
+
+**Acceptance**
+
+- [ ] A set type survives the next APPLY; a stale version answers `409`.
+- [ ] A type on a station is refused by the database.
+- [ ] Every planet and moon of the approved list has its type after the migration.
+
+**Issues:** #4357
+
 ### REQ-P4K-037 — a linked place shows its P4K name, and only the curated name reaches the exchange
 
 The UI shows the English P4K name of a linked place (REQ-P4K-023).
@@ -3526,9 +3547,10 @@ types the curated name, and no P4K text is copied into `location.name`.
 ### REQ-P4K-038 — a starmap object is visible only inside a linked live star system
 
 An object is **visible** when its `system` is linked to a UEX star system that is live-available,
-`hideInStarmap` is `false` and `position` is set. Only a visible object appears on the starmap and
-can carry a new storage place, apart from a hidden object with an open storage-place proposal
-(REQ-P4K-086). Everything else is imported and hidden, including objects outside any linked system.
+`hideInStarmap` is `false` and `position` is set. Only a visible object can carry a new storage
+place, apart from a hidden object with an open storage-place proposal (REQ-P4K-086). The starmap shows
+the visible objects and, by the rules of REQ-MAP-009, the hidden ones that carry a storage place.
+Everything else is imported and hidden, including objects outside any linked system.
 An admin can set an object to visible or hidden explicitly; the override wins over the rule,
 survives re-imports and is an audit event (REQ-P4K-046).
 
@@ -3537,6 +3559,8 @@ survives re-imports and is an audit event (REQ-P4K-046).
 - [x] An object in a linked live system with a position and `hideInStarmap` `false` is visible; the
   same object with `hideInStarmap` `null` or `true`, or without a position, is hidden.
 - [x] An admin override to visible survives the next APPLY.
+- [ ] An override, a link and a storage-place change announce the room `catalogue` beside
+  `catalogue-admin` (REQ-MAP-014).
 
 The object's `system` is the folder of its star system (`stanton`); it is linked to the UEX star
 system whose normalised name equals it. An object the sweep stamped or an admin hid through a review
@@ -3949,7 +3973,8 @@ The catalogue admin area is the audited area `AuditDomain.CATALOGUE` (REQ-AUDIT-
 spec that covers: a P4K preview enqueued (one event per job, with the Build) and an APPLY (one event
 per run, with Build, run id and counts per kind; actor the admin who enqueued it), each mass-guard override (REQ-P4K-012), each review resolution (REQ-P4K-016) and each place a
 storage case's hide hides (REQ-P4K-088), each
-manual starmap link (REQ-P4K-035), shop link (REQ-P4K-043) and visibility override (REQ-P4K-038),
+manual starmap link (REQ-P4K-035), shop link (REQ-P4K-043), visibility override (REQ-P4K-038) and
+surface type (REQ-P4K-118),
 each storage place an admin creates on a non-UEX node (REQ-P4K-036), each storage-place proposal
 an admin dismisses (REQ-P4K-086), each item an admin hides
 as not obtainable or offers again (REQ-P4K-048), each concept-ship override an admin changes and

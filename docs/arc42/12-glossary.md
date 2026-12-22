@@ -330,6 +330,12 @@ Specified in [`docs/specs/starmap.md`](../specs/starmap.md), not built.
 
 | Term | Means |
 | --- | --- |
+| **Kartenobjekt (map object)** | Anything the starmap shows: a celestial body, a Lagrange point or a place. The imported row stays a *starmap object*. |
+| **Himmelskörper (celestial body)** | A star, planet or moon. |
+| **Ort (place)** | Every map object that is neither a celestial body nor a Lagrange point. A trade route's place is one that carries terminals. |
+| **Oberflächentyp (surface type)** | How a planet or moon is drawn when shown large: one of seven types an admin sets. |
+| **Aufsicht / Schema / 3D** | The three views of the starmap: seen from above, as a tree without distances, and as a scene that can be turned. |
+| **Kartenebene (map layer)** | Something drawn over the map objects that a member can switch on, such as stock, a route or a measurement. |
 | **Messung (measurement)** | A chain of measuring points on the starmap with the distance and, for a chosen ship, the flight time between them. |
 | **Messpunkt (measuring point)** | A place, Lagrange point or celestial body in a measurement. |
 | **Abschnitt (section)** | The way between two consecutive measuring points. Not a leg, which joins two stops of a trade route. |
