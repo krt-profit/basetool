@@ -344,7 +344,8 @@ Specified in [`docs/specs/starmap.md`](../specs/starmap.md), not built.
 
 ## 12.12 Loadouts
 
-Specified in [`hangar-loadouts.md`](../specs/hangar-loadouts.md), not built.
+Specified in [`hangar-loadouts.md`](../specs/hangar-loadouts.md) and
+[`loadout-calculator.md`](../specs/loadout-calculator.md), not built.
 
 | Term | Means |
 | --- | --- |
@@ -358,3 +359,8 @@ Specified in [`hangar-loadouts.md`](../specs/hangar-loadouts.md), not built.
 | **Slot-Notiz (slot note)** | A member's private text for one slot of one loadout. |
 | **oberste Halterung (top mount)** | The topmost slot on a ship that holds a weapon or a weapon mount. |
 | **Waffenzuordnung (weapon assignment)** | Who fires a top mount in a loadout: the pilot, or a group of its own. |
+| **Waffengruppe (weapon group)** | The weapons one person fires, such as the pilot's or one turret's; a point-defence weapon is one of its own. |
+| **belegt (evidenced)** | A calculator value that is a stored game value, or a sum whose name says exactly what it adds. |
+| **geschätzt (estimated)** | A calculator value from a written formula that predicts behaviour in the game; shown with its assumption. |
+| **strittig (disputed)** | A mark on a calculator value, on top of its level of evidence, that three members reported as wrong in the same direction. |
+| **Formelversion (formula version)** | The version of p4kx's formula contract a value was computed by. |

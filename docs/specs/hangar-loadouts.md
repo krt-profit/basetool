@@ -18,8 +18,8 @@ loadout as a port tree (REQ-P4K-040) and a rule that judges whether an item fits
 loadout.
 
 This file holds the model, its checks and its lifecycle. The editor, who sees a loadout, and sharing
-follow in their own sections of this file; the calculator and the exchange contract get specs of
-their own. The terms are in [arc42 §12.12](../arc42/12-glossary.md#1212-loadouts).
+follow in their own sections of this file. The calculator has its own spec,
+[`loadout-calculator.md`](loadout-calculator.md), and the exchange contract gets one. The terms are in [arc42 §12.12](../arc42/12-glossary.md#1212-loadouts).
 
 Only the game knows what a ship really carries. A loadout is the member's statement or plan, and no
 source confirms it.
@@ -169,7 +169,7 @@ at most 2000 characters. A slot without an entry and an explicitly empty one can
 
 The **weapon assignment** says for a **top mount**, the topmost slot on the ship that holds a weapon
 or a weapon mount, whether the pilot fires it or it is a group of its own, everything below it
-included. Only what the member set is stored; without it the preset of the calculator counts.
+included. Only what the member set is stored; without it the preset of the calculator counts (REQ-LCALC-006).
 
 - Point defence always forms groups of its own and takes no assignment.
 - It is keyed by the slot's path and belongs to the slot, not to the part. While the slot is gone or

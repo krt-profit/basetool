@@ -1,0 +1,255 @@
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-22.
+> **Owner area:** LCALC · **Related ADRs:** [ADR-0493](../adr/0493-the-calculator-shows-evidenced-values-and-p4kx-owns-every-formula.md),
+> [ADR-0464](../adr/0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md),
+> [ADR-0491](../adr/0491-a-loadout-stores-only-what-the-member-set.md)
+> **Status:** Specified, not implemented. The decisions come from the wayfinder map
+> [#4316](https://github.com/krt-profit/basetool/issues/4316); building it belongs to the roadmap
+> item [#2820](https://github.com/krt-profit/basetool/issues/2820). The first release needs p4kx's
+> formula version 2, which is requested and not published
+> ([p4kx-org/p4kx#1242](https://github.com/p4kx-org/p4kx/issues/1242)).
+
+# Loadout calculator
+
+## Context & goal
+
+The calculator shows what a loadout ([`hangar-loadouts.md`](hangar-loadouts.md)) adds up to: damage,
+shields, power, flight values and more. The Basetool and VerseKit show the same number for the same
+loadout, since both follow one formula contract, that of p4kx.
+
+The game files give inputs, not behaviour. For much of what a player wants to know, such as
+sustained damage or signatures, no evidenced rule is known. The calculator says how sure a value is,
+and leaves out what has no rule.
+
+The terms are in [arc42 §12.12](../arc42/12-glossary.md#1212-loadouts). Where the calculator stands on
+the page follows with the editor's section of [`hangar-loadouts.md`](hangar-loadouts.md).
+
+## Requirements
+
+### What a value rests on
+
+#### REQ-LCALC-001 — Every value has a level of evidence
+
+| Level | Meaning | Shown |
+| --- | --- | --- |
+| **evidenced** („belegt") | a stored game value, or a sum whose name says exactly what it adds | plainly |
+| **estimated** („geschätzt") | a written formula that predicts behaviour in the game | with the mark and its assumption |
+| no rule | nothing is written down | not at all |
+
+- A sum with an estimated contribution is estimated.
+- Two assumptions make a value estimated until p4kx confirms them or a measurement stands beside the
+  contract: the effect of crafting quality on the **fire rate of ship weapons**, and the
+  **damage-type names of the six shield ranges** (REQ-P4K-111).
+- Any other estimate appears only once measurements on at least three ships stand in p4kx's contract
+  as cases with their Build.
+
+**Acceptance**
+
+- [ ] A crafted ship weapon whose fire rate a quality changes shows its DPS as estimated, with the
+  assumption, and so does each sum that holds it; its alpha stays evidenced.
+- [ ] A value without a rule is absent from the answer, not empty or zero.
+
+#### REQ-LCALC-002 — Every formula is p4kx's
+
+Every formula, estimates included, stands in p4kx's versioned contract with conformance vectors. The
+Basetool implements it and adds none of its own. The travel-time model of ADR-0471 is the one
+exception; it belongs to the trade routes and the starmap.
+
+- Every answer names the Build and the formula version it was computed by.
+- A new formula version replaces the old one for everyone, once the Basetool ships it.
+- When a measurement in the game disagrees, p4kx gets an issue and the contract a new version. Until
+  then the value is marked as estimated or left out. The Basetool carries no correction factor.
+
+**Acceptance**
+
+- [ ] The parity test compares every loadout sum and every rule of the preset in p4kx's vectors.
+- [ ] The answer names Build and formula version.
+
+### The values
+
+#### REQ-LCALC-003 — The first release shows these values
+
+| Group | Values | Rule |
+| --- | --- | --- |
+| Damage | alpha and nominal DPS per weapon, weapon group and ship, in total and per damage type | formula version 1 |
+| Beam weapons | damage per second as stored, in a row of its own | stored |
+| Burst and charge | damage per burst; charge and cooldown times | formula version 2; stored |
+| Missiles and torpedoes | damage installed, per damage type | formula version 2 |
+| Ballistics | penetration, damage falloff, flight distance, heat and spin-up per weapon | stored; flight distance by formula version 1 |
+| Shields | installed shield capacity; regeneration, delays, resistance and absorption per generator | formula version 1; stored |
+| Armour and hull | armour health and values; hull health | stored |
+| Power and cooling | generated and drawn, installed; power pools of the ship | formula version 2; stored |
+| Signatures | EM and IR per part | stored |
+| Flight | speeds and rotation, `SCM` and `NAV` side by side | stored |
+| Quantum drive | speed, spool-up and cooldown | stored |
+| Cargo | cargo installed | formula version 2 |
+
+- A value with a crafting rule is computed at the qualities of the entry (REQ-INV-074); any other
+  value of a crafted part is its stored value.
+- Fixed parts count like any other.
+- The data the import does not hold yet is added to [`p4k-catalogue.md`](p4k-catalogue.md) by the
+  change that imports it. Until its data is there, a value is absent.
+
+**Not in the first release**, each because no rule is evidenced: quantum range, power distribution
+and cooling balance, sustained DPS, signatures of the whole ship, and damage after armour. They come
+one at a time, quantum range first, each after its measurements and its rule in p4kx.
+
+**Acceptance**
+
+- [ ] The default loadout of a ship gives the values of the vectors' rules for its parts.
+- [ ] None of the values named as not in the first release appears.
+
+#### REQ-LCALC-004 — A sum says what it adds and what it lacks
+
+- **A missing contribution never counts as zero.** The sum shows its known part, reads
+  „unvollständig" and names each part without a value.
+- **Power and cooling** read „installiert": generated and drawn, each per unit. Units are never
+  mixed, and neither a balance nor a difference between the two is shown.
+- **Shields** read „installierte Schildkapazität", since backup shields can be included.
+- **Beam DPS** is not part of the DPS sum, and missile damage is not part of the alpha.
+- **Cargo** leaves out grids that only hold mined goods.
+- **Fire mode.** Each weapon counts with one mode. If a ship weapon has several, the first counts and
+  the calculator names it.
+- Conditional alternatives of a weapon are not added up.
+
+**Acceptance**
+
+- [ ] A loadout with one weapon without a modelled value gives the sum of the others, marked and with
+  that weapon named.
+- [ ] Two power plants with different units give two sums.
+- [ ] A ship with a mining-only grid does not count it.
+
+#### REQ-LCALC-005 — The calculator works on the resolved loadout
+
+It takes each slot's part from the one resolution of REQ-LOADOUT-024. Where a factory part stands in
+for a stale entry (REQ-LOADOUT-016), it counts and the calculator names the place. A quality whose
+recipe position is gone does not count (REQ-LOADOUT-017). A dormant loadout is not calculated
+(REQ-LOADOUT-014).
+
+**Acceptance**
+
+- [ ] A stale shield counts as the factory shield, at no quality, and is named.
+- [ ] A dormant loadout gives no values.
+
+### Weapon groups
+
+#### REQ-LCALC-006 — A weapon group is what one person fires
+
+The groups of a ship are the pilot's, one per turret or mount that is a group of its own, and one per
+point-defence weapon. A top mount belongs to one group with everything below it. The member's weapon
+assignment (REQ-LOADOUT-010) decides; without one the preset does. The first rule that matches
+counts:
+
+1. Point defence is a group of its own. No assignment changes that.
+2. On a ship type with a crew size of 1, everything else belongs to the pilot.
+3. `allowVehiclePilot` decides where p4kx states it: `true` is the pilot, `false` a group of its own.
+4. A crewed turret (`TurretBase`), or a turret that itself holds mounts, is a group of its own.
+5. Everything else belongs to the pilot.
+
+An unknown crew size matches rule 2 for no ship. The preset is part of formula version 2; where p4kx
+corrects it, the contract counts and this list follows. It is an inference and was not checked in the
+game.
+
+- **The pilot's sum and each group's sum stand apart.** The ship's sum adds all of them.
+
+**Known limit:** on a ship with a larger crew, rule 3 can take a weapon from the pilot that the pilot
+fires. The member assigns it back.
+
+**Acceptance**
+
+- [ ] Each rule decides its case, in this order, and an assignment overrides rules 2 to 5.
+- [ ] A turret with four guns is one group.
+- [ ] A weapon group and the pilot's group add up to the ship's sum.
+
+### Working with it
+
+#### REQ-LCALC-007 — The backend computes on request and stores no result
+
+The editor sends its current state, unsaved changes included, after a short rest, and drops an answer
+that a later request overtook. The backend checks that the ship is the member's own, resolves the
+state, judges it by the fit rule and computes. It writes nothing and records no audit event. Missions
+and the unit overview compute through the same service, by the access rules of their own surface.
+
+**Target:** 95 % of the answers take at most 300 ms on the server. This was never measured; a load
+test before the release checks it.
+
+**Acceptance**
+
+- [ ] An unsaved change is in the answer, and nothing is stored.
+- [ ] A state for a ship of another member is refused.
+- [ ] In a state with a part the fit rule refuses, the factory part counts in its place and is named.
+- [ ] The editor, a mission and the unit overview show the same values for one saved loadout.
+
+#### REQ-LCALC-008 — A value can be compared with one basis
+
+The member picks one basis; each value shows its difference to it:
+
+- the default loadout of the ship type, which is the preset;
+- another loadout of the same ship type that the member may see, without foreign shared loadouts in
+  the editor;
+- the same loadout without crafting quality, every part with its factory values.
+
+The weapon assignment of the loadout on view holds for both sides, and a hint says so when the basis
+is another loadout. Differences then come from parts and quality alone.
+
+- No difference is shown where the value is missing or incomplete on one side.
+- A difference with an estimated side is estimated.
+- While choosing a part for a slot, each candidate shows its own values, not those of the ship.
+
+**Acceptance**
+
+- [ ] A loadout compared with itself shows no difference, whatever its assignment.
+- [ ] An incomplete sum shows no difference.
+- [ ] A loadout of another ship type and one the member may not see are refused as a basis.
+
+### When the game shows something else
+
+#### REQ-LCALC-009 — A member can report a wrong value
+
+„Wert stimmt nicht" takes the value and the number the game showed, with an optional sentence on the
+setup.
+
+- The report holds the ship type, the Build, the formula version, the parts with their qualities, the
+  weapon assignment, the calculator's value and the member's. **It never holds notes, the loadout's
+  name or its Erkul link.**
+- The backend computes the calculator's value itself and takes none from the request.
+- The number of reports per member and hour is limited.
+- A report never changes a value.
+
+**Acceptance**
+
+- [ ] A report holds what is listed and nothing of the notes, the name or the link.
+- [ ] A calculator value sent along is ignored.
+- [ ] Over the limit, the report is refused with the reason.
+
+#### REQ-LCALC-010 — Admins close reports as confirmed or rejected
+
+Admins see the reports grouped by value and ship type, and close them as „bestätigt" or „verworfen".
+An admin takes a confirmed one to p4kx as an issue by hand; the Basetool sends nothing there.
+
+**Acceptance**
+
+- [ ] Only an admin reads and closes reports.
+- [ ] Closing changes no value.
+
+#### REQ-LCALC-011 — Three agreeing reports mark a value as disputed
+
+**Disputed** („strittig") is a mark on top of the level of evidence; an evidenced value can carry it.
+
+- It is set when three different members report the same value for the same ship type, Build and
+  formula version, each more than 2 % off the calculator's value in the same direction. Where the
+  calculator's value is 0, any other number is off. Rejected reports do not count.
+- The value stays visible, with the mark, for that ship type only. The admins are told.
+- It goes when an admin rejects the reports, and with a new Build or formula version. Confirming them
+  leaves it.
+- It is stored on its own and outlives the deletion of its reports.
+
+**Acceptance**
+
+- [ ] Three reports by one member, two above and one below, and three within 2 % set no mark.
+- [ ] The mark shows on that ship type only, and goes with a new Build or formula version.
+- [ ] After its confirmed reports are deleted, the mark stays.
+
+## Follows in later sections
+
+Audit, metrics, alerts, the limit's number, retention, export and erasure of the reports follow with
+the cross-cutting docs; the scopes for connected applications with the exchange spec.

@@ -4842,7 +4842,8 @@ stat's.
   `min`/`max` range per damage type in the order physical, energy, distortion, thermal,
   biochemical, stun (`SHIELD_RESISTANCE_<TYPE>_{MIN,MAX}`, `SHIELD_ABSORPTION_<TYPE>_{MIN,MAX}`);
   a list of another length gives no values and leaves its facts unstated. `maxHealth` stays the
-  blueprint stat `SHIELD_MAX_HEALTH`.
+  blueprint stat `SHIELD_MAX_HEALTH`. The order of the damage types is an inference: p4kx states
+  that its evidence leaves the labels unresolved.
 - **Quantum drive** (`configurations.quantumDrives`): `jumpRange` (metres; a range at or above
   10^38, the game's mark of a drive without a limit, gives no value); every `standard` value but
   `driveSpeed`, which stays `QUANTUM_SPEED`; every `spline` value with its `driveSpeed`; the five
@@ -4909,6 +4910,8 @@ stat's.
   catalogue keeps them, and a partial `vehicleArmor` keeps the vehicle armour facts.
 - [x] An item merge moves the facts the survivor lacks and archives both items' facts.
 - [x] The exchange catalogue's item stats carry the facts in property order.
+- [ ] A page that names the damage types of the shield ranges marks them as estimated
+  (REQ-LCALC-001; specified, not implemented).
 
 **Enforced by:** `P4kReducedItemFactsTest`, `GameItemFactTest`, `GameItemFactWriterTest`,
 `P4kItemStatReconcilerFactGroupsTest`, `P4kReducedLiveCatalogueTest`,
