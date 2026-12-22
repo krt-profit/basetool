@@ -310,3 +310,10 @@ shows.
 | **Routenflotte (route fleet)** | The mission units chosen to carry cargo on a mission route. |
 | **Routenkette (route chain)** | The mission routes one mission unit flies, in the mission's route order. |
 | **Leerflug (transfer leg)** | The empty flight from the last stop of one route to the first stop of the next in a route chain. |
+| **Meldung (rating report)** | One member's observation of danger, bugs or availability on one visit. |
+| **Ort (place)** | The starmap object of a terminal's space station, city, outpost or POI; danger rates it. |
+| **Gefahr (danger)** | How dangerous members find a place. |
+| **Bugs (bugs)** | How often members meet technical problems at a commodity terminal; not the same as a warning commodity UEX flags as buggy. |
+| **Verfügbarkeit (availability)** | Whether the stock or demand UEX shows for a commodity at a terminal on one side was really there. |
+| **Zuverlässigkeit (reliability)** | Aggregated availability in percent. |
+| **Bewertungsergebnis (rating aggregate)** | The decayed, member-weighted value of one scale for one object, with its member count. |
