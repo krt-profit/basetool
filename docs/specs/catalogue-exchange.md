@@ -213,6 +213,10 @@ An item row carries, besides REQ-CATX-003 (the SC Wiki counts as a source once i
 | `ports[]` | `{container, ordinal, name, minSize, maxSize, types, flags, portTags, requiredTags}`, the ports the item's definition declares (REQ-P4K-112), ordered by `container`, then `ordinal`; a `name` can repeat; no display names | each port public when attested `UNENCRYPTED`, without `flags` |
 | `tags[]`, `requiredTags[]` | the tags the item's attachment carries and requires (REQ-P4K-102), as the catalogue spells them; empty when none are stored | public when the item's tag row is attested `UNENCRYPTED`, else empty |
 
+The ports of `defaultLoadout[]` and `ports[]` will carry `slotKind` in the member variant
+(specified, not implemented): the kind of loadout slot the port is, absent when a loadout does not offer it
+(REQ-LOADOUT-029, REQ-LXCH-005).
+
 A public item row is left out when the P4K review hid it, when it is retired other than by the P4K
 deletion, or when none of its public fields, stats, loadout ports, mounts, declared ports and tags is
 attested `UNENCRYPTED`.
@@ -593,6 +597,8 @@ The domain `loadouts` lists the stored default loadout of each ship and vehicle 
 | Field | Value | Variant |
 | --- | --- | --- |
 | `ports[]` | `{path, minSize, maxSize, types, flags, itemBt, itemGuid}`, the shape of REQ-CATX-013's `defaultLoadout[]`: `path` the port names from the type's root joined with `/`, ordered by `path`; no display names | each port public when attested `UNENCRYPTED`, without `flags` |
+
+`ports[]` will carry `slotKind` as in REQ-CATX-013 (specified, not implemented).
 
 The public variant leaves out a loadout whose type an administrator or the review hid, whose type
 is retired other than by the P4K deletion, or that has no public port. A loadout carries no

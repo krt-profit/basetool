@@ -1,0 +1,291 @@
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-22.
+> **Owner area:** LXCH · **Related ADRs:** [ADR-0495](../adr/0495-loadouts-are-a-resource-of-their-own-on-the-exchange.md),
+> [ADR-0216](../adr/0216-the-exchange-api-is-a-separate-contract-on-the-ingest-gateway.md),
+> [ADR-0219](../adr/0219-the-exchange-contract-grows-additively-under-a-path-major-version.md),
+> [ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md)
+> **Status:** Specified, not implemented. The decisions come from the wayfinder map
+> [#4316](https://github.com/krt-profit/basetool/issues/4316); building them belongs to the roadmap
+> item [#2820](https://github.com/krt-profit/basetool/issues/2820).
+
+# Loadouts on the exchange
+
+## Context & goal
+
+Members keep loadouts in a connected application such as VerseKit and want them in step with the
+Basetool. This file is the home of loadouts on the exchange. What a loadout is, who sees one and how
+sharing works stays in [`hangar-loadouts.md`](hangar-loadouts.md); the gateway, the registry, the feeds and
+the error contract stay in [`external-exchange.md`](external-exchange.md).
+
+- **A client writes only what it changes.** Nothing it does not name is touched.
+- **A client gets no computed values.** It computes by p4kx's contract.
+- **Without a loadout scope a client learns nothing about loadouts,** not through a trade route either.
+
+It was written before VerseKit answered the plan; the answers amend it.
+
+## Requirements
+
+### Access
+
+#### REQ-LXCH-001 — Loadouts are a resource of their own
+
+A loadout belongs to a ship or a loaner and names it by `shipId` or `loanerId` (REQ-XCH-017, REQ-XCH-058).
+It is no field of the ship. Paths are below `/exchange/v1`:
+
+| Route | Scope | Does |
+| --- | --- | --- |
+| `GET /me/loadouts` | `.read` | snapshot, or the changes since a `cursor` |
+| `GET /me/loadouts/{id}/resolved` | `.read` | the full view of one loadout |
+| `POST /me/loadouts/changes` | `.write` | a change set |
+| `GET /me/loadouts/{id}/notes` | `.notes` | the notes of one loadout |
+| `POST /me/loadouts/{id}/notes/changes` | `.notes` | sets and deletes notes |
+| `POST /me/loadouts/{id}/share`, `POST /me/loadouts/{id}/share/end` | `.share` | creates or ends the share |
+| `POST /share-codes/open` | `.read` or `exchange.traderoutes.plan` | opens a code of either kind |
+| `POST /me/loadouts/take-over` | `.write` | copies a shared loadout onto an own ship |
+
+- An administrator acts as a plain member (REQ-XCH-009).
+- **Not on the exchange:** other members' loadouts from a mission or unit, the choice for a mission,
+  „Wert stimmt nicht", reporting a share, and everything only an admin may do.
+- There is no switch of its own: the exchange's switch and the grants are the gates.
+
+**Acceptance**
+
+- [ ] Every route is listed in `ExchangeRoutes` and the frozen seam with its method and scope.
+- [ ] An id of another member's loadout or ship answers like an unknown one, and its row is never locked.
+
+#### REQ-LXCH-002 — Four scopes, each with its consent line
+
+| Scope | Granted only with | Consent line (DE) |
+| --- | --- | --- |
+| `exchange.loadouts.read` | `exchange.hangar.read` | „Deine Loadouts lesen, auch wie du an die Teile gekommen bist (Pledge eingeschlossen)" |
+| `exchange.loadouts.write` | `exchange.loadouts.read` | „Deine Loadouts anlegen, ändern und löschen" |
+| `exchange.loadouts.notes` | `exchange.loadouts.read` | „Deine privaten Notizen zu Loadouts lesen und ändern" |
+| `exchange.loadouts.share` | `exchange.loadouts.read` | „Deine Loadouts per Freigabecode teilen und Freigaben beenden" |
+
+- The registry refuses a grant without its partner.
+- **Without `.notes`** no field tells that notes exist. **Without `.share`** a client sees whether a
+  loadout is shared, but not the code.
+- `exchange.hangar.*` gives nothing of this. No client gets a scope before its approval amendment
+  (REQ-LXCH-012).
+
+**Acceptance**
+
+- [ ] The four scopes exist in the registry, the realm, the consent screen (DE/EN), the admin client page
+  and the application form; no client is granted them.
+- [ ] A client with every scope but `.notes` finds no difference between a loadout with and without
+  notes.
+
+### Reading
+
+#### REQ-LXCH-003 — The feed carries what is stored, with a status per entry
+
+`GET /me/loadouts` is a snapshot and feed as REQ-XCH-013 describes, with at most 100 loadouts a page. An
+entry carries:
+
+- the ship or loaner, the name, the Erkul link, the paint and the Build;
+- the slot entries: path, item or empty, acquisition, blueprint and qualities. An absent quality means
+  500 (REQ-LOADOUT-007);
+- the weapon assignment, only where the member set one;
+- the three counters: name and link, slots with paint and assignment, and the ship's active mark;
+- whether it is active, shared or dormant, and `externalId` for the calling installation;
+- with `.notes`, the number of notes and a revision that changes with each of them;
+- with `.share`, the code of a running share.
+
+Each entry has a **status**: fits, unverified, slot gone, no longer fits, or item retired. A loadout
+comes again in the feed when an import changes a status, and when the active mark, a share or its
+dormancy changes.
+
+**Acceptance**
+
+- [ ] An import that makes one entry stale brings that loadout into the next delta and no other.
+- [ ] A patch change that clears an active mark brings the loadout into the feed with
+  the patch change (REQ-XCH-013).
+- [ ] A note write reaches the feed of a client with `.notes` only.
+
+#### REQ-LXCH-004 — The resolved view shows every slot with the part that counts
+
+`GET /me/loadouts/{id}/resolved` answers for one loadout every offered slot (REQ-LOADOUT-029) with the
+part that counts, each factory part standing in with its reason, and the resolved weapon groups.
+
+- A slot's name comes as building blocks: `slotKind`, position codes and a number. The client words them
+  itself.
+- It carries no computed value. Values can be added later without a break.
+- A dormant loadout has no resolved view.
+
+**Acceptance**
+
+- [ ] The parts equal those of the editor for the same loadout (REQ-LOADOUT-024).
+
+#### REQ-LXCH-005 — The catalogue says which ports can be set
+
+The ports of the catalogue domains `loadouts` (REQ-CATX-025) and `items` (REQ-CATX-013) carry
+`slotKind`. A port without it is not offered, so a client knows beforehand what it may write.
+
+**Acceptance**
+
+- [ ] A write to a port is refused with `SLOT_NOT_OFFERED` exactly when the catalogue gives it no
+  `slotKind`.
+
+### Writing
+
+#### REQ-LXCH-006 — A change set names only what it changes
+
+`POST /me/loadouts/changes` runs through the same runner as the other change sets, with an
+`Idempotency-Key` and `dryRun`:
+
+| Op | Does | Counter it sends |
+| --- | --- | --- |
+| `link` | attaches a client's loadout (`externalId`) to one on the server | – |
+| `create` | a new, inactive loadout, slots included | – |
+| `update` | name and Erkul link | name and link |
+| `slots` | sets, empties or resets the named slots; paint; weapon assignment | slots |
+| `activate` | marks one loadout of the ship active, or none | the ship's active mark |
+| `delete` | deletes the loadout with its notes and share | name and link, and slots |
+
+- Slots an op does not name stay as they are, stale ones included.
+- The state after the op is judged by the rules of the web (REQ-LOADOUT-005, REQ-LOADOUT-007,
+  REQ-LOADOUT-010). **One refused slot refuses the whole op,** which names every slot concerned.
+- Moving an entry has no op: a client sets the target and resets the source.
+- A first sync links before it creates, as for ships (REQ-XCH-017).
+- A set holds at most 100 ops and 2,000 slot changes, and costs one unit of the daily quota. Both numbers
+  are estimates; a load test before the release checks them.
+
+**Acceptance**
+
+- [ ] An op on one slot leaves a stale entry in another slot as it is.
+- [ ] An op with two refused slots names both and writes nothing; the rest of the set still applies.
+- [ ] A first sync against existing loadouts creates no duplicate.
+
+#### REQ-LXCH-007 — Notes are read and written on their own
+
+- `GET …/notes` answers the notes of one loadout, those of gone slots included, each with its version.
+  `POST …/notes/changes` sets and deletes them, version-checked, for slots without an entry as well.
+- A note's text never enters the journal, the audit or a log. A note write leaves no audit row
+  (REQ-LOADOUT-046).
+- **Accepted risk:** a client with `.notes` can overwrite every note, and nothing brings the text back.
+
+**Acceptance**
+
+- [ ] After a note was written and deleted by a client, its text is nowhere but in backups.
+
+#### REQ-LXCH-008 — Loadout writes can be undone, notes and shares cannot
+
+- Loadout writes are journaled for 90 days as resource `LOADOUT` and undone as REQ-XCH-022 says, deletes
+  included. A deleted loadout comes back without its notes and its share.
+- Note writes are journaled as resource `LOADOUT_NOTE` without their text, since the mass-change guard
+  counts from the journal. The undo skips them.
+- **The guard counts deletes only** (REQ-XCH-021), of loadouts and of notes, each against its own number.
+- **Undoing a client's writes ends the shares it created** in that span, for the member's undo and the
+  admin's. A share stores the client that made it. Disconnecting a client ends none, but names their
+  number.
+- **An admin's undo never shows note entries:** not in its counts, the installation picker or the list of
+  skipped entries (REQ-XCH-034).
+
+**Acceptance**
+
+- [ ] A deleted loadout returns with entries and active mark, without notes and share.
+- [ ] A client whose only writes were notes does not appear in the admin's preview or picker.
+- [ ] Deleting 26 loadouts in a day is held for confirmation; emptying their slots is not.
+
+### Sharing
+
+#### REQ-LXCH-009 — A client can create, end, open and take over a share
+
+- **Creating** is idempotent, since a loadout has at most one code. Creating and ending are audited with the
+  client. A sharing ban refuses creating.
+- **Opening** answers the kind of the code. A shared loadout comes with the content of REQ-LOADOUT-038
+  for a client with `.read`, and as its kind only for one without. For a route only the kind comes; the
+  client opens it through REQ-TXCH-014.
+- **Taking over** names the code, an own ship or loaner, and optionally a name, under the rules of
+  REQ-LOADOUT-039.
+- Opening and taking over each cost one lookup of the budget of REQ-TRADE-090.
+- **A code travels in the body only** and stays out of paths, logs and the journal. An answer that carries
+  one is not cached for replay.
+
+**Acceptance**
+
+- [ ] Sharing twice gives the same code; a banned member's client gets `SHARING_BANNED`.
+- [ ] An unknown and an ended code answer alike, and lookups by web and client count together.
+- [ ] No stored idempotent answer holds a code.
+
+### Trade routes
+
+#### REQ-LXCH-010 — A trade route shows a client no loadout it may not read
+
+- **With `exchange.loadouts.read`** a route request names per hangar ship the active loadout (preset), the
+  default one or a stored one (REQ-TXCH-012).
+- **Without it** every hangar ship counts with its default loadout, and the result always says so, whether
+  or not the ship has a loadout. Naming a stored one is `403 SCOPE_MISSING`.
+- **A saved route or flight in which a stored loadout counts,** by its choice today or in its snapshot, is
+  `403 SCOPE_MISSING` for such a client, for renaming and deleting too. Nothing is written back. The list
+  of saved routes shows it without figures.
+- **Accepted risk:** the `403` tells the client that a loadout counts there.
+
+**Acceptance**
+
+- [ ] Without the scope, the results for a ship with and one without an active loadout are the same.
+- [ ] A flight with a stored loadout's drive is refused as a whole, never shown with fields removed.
+
+### Contract
+
+#### REQ-LXCH-011 — The refusals of loadout writes
+
+| Code | When |
+| --- | --- |
+| `UNMATCHED` | an unknown or foreign loadout, ship or loaner |
+| `VERSION_CONFLICT` | a stale counter or note version |
+| `REMOVED_ELSEWHERE` | creating a loadout again that was deleted elsewhere, without `override` |
+| `NAME_TAKEN` | the ship has a loadout of that name; names its id |
+| `LOADOUT_LIMIT` | the ship holds ten loadouts |
+| `LOADOUT_DORMANT` | any write but `delete` on a dormant loadout, or a ship that carries none |
+| `SLOT_NOT_OFFERED` | a slot that takes no entry, the paint port and an ambiguous path included |
+| `ITEM_DOES_NOT_FIT` | the fit rule refuses the item, or the paint is not one of the ship type |
+| `ACQUISITION_INVALID` | an acquisition on an empty entry, a quality without `crafted`, out of range, or on an unknown or repeated position |
+| `BLUEPRINT_MISMATCH` | the blueprint does not produce the item, or one of several must be named |
+| `ASSIGNMENT_NOT_ALLOWED` | an assignment on a slot that is no top mount, or on point defence |
+| `LINK_NOT_ALLOWED` | a link outside `erkul.games` |
+| `NOTE_TOO_LONG` | a note over 2000 characters |
+| `SHARING_BANNED` | the member may not share |
+| `SHARE_NOT_FOUND` | an unknown or ended code |
+| `SHIP_TYPE_MISMATCH` | taking over onto a ship of another type |
+| `SHARE_NOT_COPYABLE` | the shared loadout has a stale entry or paint |
+
+**Acceptance**
+
+- [ ] Each code is registered in `docs/exchange/errors.md` and raised by its case.
+
+#### REQ-LXCH-012 — The contract grows additively, and a client is approved first
+
+- JSON Schemas, the OpenAPI document, fixtures and goldens, the field ratchet, sandbox seed and realm,
+  resource pages and one changelog entry come with the slice that builds a route (REQ-XCH-026,
+  REQ-XCH-036).
+- Name, Erkul link and note are member free text.
+- No client gets a scope before its amendment in `docs/legal/approved-clients.md`. VerseKit's also needs
+  `exchange.catalog.loadouts.read`. Amendment and registry grant follow the release, each with a yes from
+  the owner.
+
+**Acceptance**
+
+- [ ] The contract test pins every schema, and `:frontend:checkExchangeDocs` passes with the new pages.
+
+#### REQ-LXCH-013 — The exchange's counters cover loadouts
+
+The per-client counters of REQ-XCH-028 count feed and resolved reads, change sets and refusals by reason,
+`SLOT_NOT_OFFERED` and `ITEM_DOES_NOT_FIT` among them, and the shares created per client. A client's write
+announces in the rooms of REQ-LOADOUT-048 like a web write.
+
+**Acceptance**
+
+- [ ] A refused slot counts once, under its reason and client.
+- [ ] An open editor of the member shows a client's change without a reload.
+
+## Abuse cases
+
+| Case | Answer |
+| --- | --- |
+| a client exposes loadouts the member wanted private | a scope and consent line of its own, audit with the client, undo ends the shares, sharing ban |
+| a client deletes loadouts in bulk | guard and undo |
+| a client empties loadouts | undo; the guard does not count it |
+| guessing share codes | the lookup budget, shared with the web |
+| reading loadouts through a trade route | default loadout or `403` |
+| writing to another member's ship or loadout | answered like an unknown id |
+| costly change sets | the limits of REQ-LXCH-006 |

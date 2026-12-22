@@ -20,7 +20,8 @@ loadout.
 
 This file holds the model, its checks, its lifecycle, the editor, who sees a loadout, sharing, and the
 audit, notices, live update, data protection and monitoring of all of it. The calculator has its own spec,
-[`loadout-calculator.md`](loadout-calculator.md), and the exchange contract gets one. The terms are in [arc42 §12.12](../arc42/12-glossary.md#1212-loadouts).
+[`loadout-calculator.md`](loadout-calculator.md), and so has the exchange contract,
+[`loadouts-exchange.md`](loadouts-exchange.md). The terms are in [arc42 §12.12](../arc42/12-glossary.md#1212-loadouts).
 
 Only the game knows what a ship really carries. A loadout is the member's statement or plan, and no
 source confirms it.

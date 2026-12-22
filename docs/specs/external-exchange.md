@@ -360,6 +360,10 @@ only by property.
 own (REQ-XCH-054) and is required, beside `.write`, for every change set that holds a `pickup` with
 store lines (REQ-XCH-053).
 
+Loadouts add `exchange.loadouts.read` / `.write` / `.notes` / `.share` (specified, not implemented);
+`.read` is granted only with `exchange.hangar.read`, the other three only with `.read`
+([REQ-LXCH-002](loadouts-exchange.md#req-lxch-002--four-scopes-each-with-its-consent-line)).
+
 **Acceptance**
 
 - [x] Gate tests for a scope missing from the token, a scope not granted in the registry, and a
@@ -1014,7 +1018,8 @@ The feeds are `ExchangeFeedResource`, whose constants are the `exchange_change.r
 `ck_exchange_change_resource` allows: `BLUEPRINT`, `STOCK`, `SHIP`, `ORG_STOCK`, `REFINERY_ORDER`
 (REQ-XCH-051) and the read-only `BANK_REQUEST` (REQ-BXCH-003) and `JOB_ORDER` (REQ-OXCH-003). The
 resources a client writes are the separate `ExchangeResource` (REQ-XCH-022), each of which names its
-feed, so a switch over either type covers only the values it applies to.
+feed, so a switch over either type covers only the values it applies to. Loadouts will add the feed
+`LOADOUT` (REQ-LXCH-003) (specified, not implemented).
 
 `ORG_STOCK` entries name a unit (`exchange_change.org_unit_id`) instead of a member, and a
 `JOB_ORDER` entry names a unit or a member: a changed job-order fingerprint is logged for the
@@ -1765,7 +1770,8 @@ orders only a `delete` is a removal; `cancel` and `good-remove` never count (REQ
 loaners a `hide` is a removal, counted against the member's shown loaners, and an `update` or a
 `show` never is (REQ-XCH-060); a held-back loaner batch is confirmed like a ship batch, under the
 resource name `loaners`. No job-order write counts for the guard: each is a single route on one
-order and none removes it (REQ-OXCH-005).
+order and none removes it (REQ-OXCH-005). For loadouts and for their notes only a delete will count,
+each against its own number (REQ-LXCH-008) (specified, not implemented).
 
 **Acceptance**
 
@@ -1883,7 +1889,9 @@ journaled and undone section by section (REQ-XCH-056). Bank requests (ADR-0354) 
 writes (REQ-OXCH-005, ADR-0407) are the two exceptions: they are neither journaled nor undone, and a
 wrong job-order write is repaired in the web, found through the audit viewer's client filter.
 Both undo pages say so: the member's names bank requests and job orders as not undone, and the
-admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005).
+admin's bulk undo names both with the audit viewer's client filter (REQ-OXCH-005). Loadout writes will
+be journaled and undone, notes without their text and without an undo, and an undo ends the shares
+the client made (REQ-LXCH-008) (specified, not implemented).
 
 A stock journal without recoverable physical quantity identity still supports the same ordinary
 quantity undo. Its restored unknown portion contributes to current stock coverage, but cannot
@@ -2006,7 +2014,8 @@ Responses carry `RateLimit` and `Retry-After` headers. The account check has its
 
 The write routes are the seven `…/changes` and `…/drafts/…` routes, the three bank request
 writes of REQ-BXCH-004 and the job-order create of REQ-OXCH-004, one unit each (`ExchangeRoutes`); the org
-stock's change set counts once more for every op after its first (REQ-XCH-045). The refinery-order
+stock's change set counts once more for every op after its first (REQ-XCH-045). The five write routes of the loadouts will count one unit each
+(REQ-LXCH-001, REQ-LXCH-006) (specified, not implemented). The refinery-order
 change set (REQ-XCH-052) counts **once per request**, however many
 ops it holds, as the blueprint, stock and ship sets do (ADR-0351). A request over
 a per-period limit is `429 RATE_LIMITED`, over the quota `429 QUOTA_EXCEEDED`, each with
@@ -2983,7 +2992,9 @@ it changed, and is audited and instrumented. Re-activating the client stays a se
 `since`, clamped to the configured retention (`app.exchange.change-retention.max-age`), that are not
 undone yet, the org-stock writes of every writer included (REQ-XCH-046); `resource` is `BLUEPRINT`,
 `STOCK`, `SHIP`, `ORG_STOCK`, `REFINERY_ORDER` or `LOANER` (REQ-XCH-060), `installationId` one
-installation of that client. A `since` in the future is `400`. `…/undo/preview` answers the members and entries in scope
+installation of that client. `LOADOUT` joins them (specified, not implemented); entries of loadout
+notes stay out of the preview's counts, the installations and the skipped entries, so that an admin
+does not learn of them (REQ-LXCH-008). A `since` in the future is `400`. `…/undo/preview` answers the members and entries in scope
 and whether the client is still active, writing nothing; `…/undo/installations?since=` lists the
 client's installations with writes in the span (member name, last seen, disconnected, count — never
 the member-given label), at most 500, for choosing one. `GET /api/v1/connected-apps/admin/undo-runs` lists
