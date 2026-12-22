@@ -1,6 +1,7 @@
 # ADR-0476 — Shared routes are frozen copies behind a member-only share code
 
-- **Status:** Accepted
+- **Status:** Accepted · amended by [ADR-0494](0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md) (one code space with
+  shared loadouts, the module `sharing`, the sharing ban)
 - **Date:** 2026-12-21
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`trade-routes.md`](../specs/trade-routes.md) (REQ-TRADE-087…092) ·

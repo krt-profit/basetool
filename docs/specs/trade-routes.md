@@ -1501,6 +1501,7 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 - Each ship travels as its type with its effective drive (REQ-TRADE-019) and its capacity
   (REQ-TRADE-018) as explicit values, never as a hangar ship.
 - The content comes from a job result or a stored source, as in REQ-TRADE-080.
+- A member under a sharing ban (REQ-LOADOUT-042) cannot share; the page says why.
 
 **Acceptance**
 
@@ -1510,11 +1511,15 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 
 #### REQ-TRADE-088 — A share code of ten Crockford Base32 characters opens a shared route
 
+The module `sharing` owns the code, its lookup and its masking (REQ-TRADE-088 to REQ-TRADE-090) for
+shared routes and shared loadouts alike ([ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md)).
+
 - The **share code** has 10 characters of Crockford Base32 from `SecureRandom` (about 50 bits) and
-  is unique. It shows in three groups (`R7KQ-2M9X-PD`); input ignores case, hyphens and spaces and
-  reads I and L as 1, O as 0.
-- The link `/trade-routes/code/<code>` opens it; "Code öffnen" on the planner and on the routes page
-  takes the code.
+  is unique across shared routes and shared loadouts. It shows in three groups (`R7KQ-2M9X-PD`);
+  input ignores case, hyphens and spaces and reads I and L as 1, O as 0.
+- The link `/trade-routes/code/<code>` opens a route, `/loadouts/code/<code>` a loadout. "Code öffnen"
+  on the planner, on the routes page and in „Meine Schiffe" takes the code of either and opens the
+  matching page; a link of the other kind leads there as well.
 - The link goes through sign-in like every page (ADR-0159, REQ-SEC-052): a signed-out recipient
   reaches the route after signing in.
 - The frontend sends the code to the backend in the request body only, never in a path or a query
@@ -1527,12 +1532,14 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 - [ ] Codes are unique, ten characters long and from the Crockford alphabet.
 - [ ] A code typed in lower case, with hyphens or spaces, or with I, L or O opens the same route.
 - [ ] A signed-out visitor of a link reaches the route after sign-in.
+- [ ] A loadout's code entered on the planner opens the loadout, and a route's code in „Meine Schiffe"
+  the route.
 
 #### REQ-TRADE-089 — A share code reaches no log, trace or audit detail
 
 - Every log line and trace attribute that records a request path or query (the edge's and the
   frontend's access logs, REQ-OBS-001 and REQ-OBS-010; the MDC; the spans of REQ-OBS-009) masks the
-  code segment of `/trade-routes/code/…`.
+  code segment of `/trade-routes/code/…` and `/loadouts/code/…`.
 - No log line, metric, trace or audit detail carries a code.
 
 **Acceptance**
@@ -1541,16 +1548,19 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 
 #### REQ-TRADE-090 — Any signed-in member opens a shared route under a lookup budget
 
-- Any member who may use the route tool opens a shared route by its code, across all org units.
+- Any member who may use the route tool opens a shared route by its code, across all org units; a shared
+  loadout opens for every signed-in member (REQ-LOADOUT-037).
 - Every lookup, found or not, costs one token of a Bucket4j budget per member: 30 a minute
-  (`traderoute.share.lookup-budget`), shared by the web and the exchange. Beyond it the answer is
-  `429` with `Retry-After`.
+  (`sharing.lookup-budget`), shared by both kinds of share, the web and the exchange. Beyond it the
+  answer is `429` with `Retry-After`.
 - An unknown and a revoked code answer alike: `404`, and the page "Signal verloren – Dieser Code
-  wurde widerrufen oder ist unbekannt." with a code field and "Zum Routenplaner".
+  wurde widerrufen oder ist unbekannt." with a code field and "Zum Routenplaner". The page is titled
+  "Code öffnen", since an unknown code does not say what it was for.
 
 **Acceptance**
 
-- [ ] The 31st lookup within a minute answers `429`, web and exchange lookups counted together.
+- [ ] The 31st lookup within a minute answers `429`, both kinds and web and exchange lookups counted
+  together.
 - [ ] A revoked and an unknown code give the same answer.
 
 #### REQ-TRADE-091 — A recipient re-plans a shared route and writes nothing back
@@ -1574,11 +1584,11 @@ Recorded in [ADR-0476](../adr/0476-shared-routes-are-frozen-copies-behind-a-memb
 - "Von mir geteilt" lists the member's shares. "Teilen widerrufen" deletes a share at once after a
   confirmation, so no cleanup job exists. A revoke does not touch a recipient's open page.
 - Only the sharer lists or revokes a share. Shares go with the sharer's account
-  (`ON DELETE CASCADE`, REQ-DATA-008).
+  (`ON DELETE CASCADE`, REQ-DATA-008). A sharing ban by an admin ends all of them (REQ-LOADOUT-042).
 
 **Acceptance**
 
-- [ ] A revoked code answers `404` at once.
+- [ ] A revoked code answers `404` at once, and so does every code of a banned member.
 - [ ] Deleting an account deletes its shares; the recipients' saved copies stay.
 - [ ] Another member's share id answers `404` to a revoke.
 

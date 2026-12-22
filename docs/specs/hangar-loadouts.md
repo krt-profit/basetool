@@ -2,6 +2,7 @@
 > **Owner area:** LOADOUT · **Related ADRs:** [ADR-0490](../adr/0490-the-loadout-module-owns-the-loadouts-of-hangar-ships.md),
 > [ADR-0491](../adr/0491-a-loadout-stores-only-what-the-member-set.md),
 > [ADR-0492](../adr/0492-erkul-is-linked-and-never-read.md),
+> [ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md),
 > [ADR-0458](../adr/0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md)
 > **Status:** Specified, not implemented. The decisions come from the wayfinder map
 > [#4316](https://github.com/krt-profit/basetool/issues/4316); building them belongs to the roadmap
@@ -17,8 +18,7 @@ loadout as a port tree (REQ-P4K-040) and a rule that judges whether an item fits
 (REQ-P4K-103). A loadout stores only what the member set; everything else follows the default
 loadout.
 
-This file holds the model, its checks, its lifecycle, the editor and who sees a loadout. Sharing
-follows in a section of its own. The calculator has its own spec,
+This file holds the model, its checks, its lifecycle, the editor, who sees a loadout and sharing. The calculator has its own spec,
 [`loadout-calculator.md`](loadout-calculator.md), and the exchange contract gets one. The terms are in [arc42 §12.12](../arc42/12-glossary.md#1212-loadouts).
 
 Only the game knows what a ship really carries. A loadout is the member's statement or plan, and no
@@ -600,3 +600,128 @@ Erkul link.
 
 - [ ] An admin's read has no field for notes, and an admin's create or edit is refused.
 - [ ] After an admin deleted a loadout, its owner has a notice.
+
+### Sharing by code
+
+Recorded in [ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md).
+The code itself, its lookup budget and its masking are the same as for a shared route: REQ-TRADE-088 to
+REQ-TRADE-090.
+
+#### REQ-LOADOUT-037 — The owner shares a loadout by one code, live
+
+- Only the owner shares, any stored loadout that is not dormant: active or not, on a loaner as well.
+  „Teilen" asks first and says that every later change is visible at once.
+- A loadout has at most one code. Its link is `/loadouts/code/<code>`. Every signed-in member who has
+  the code can open it, across all org units. There is no list of shared loadouts and no named
+  recipient.
+- **The share is live.** The page follows the owner's changes without a reload.
+- The editor always shows that a loadout is shared, with its code, its link and „Freigabe beenden".
+- The owner is not told who opens or takes it over, and no such count is shown to them.
+- A copy of a loadout is not shared.
+
+**Acceptance**
+
+- [ ] Sharing a shared loadout again gives the same code; after ending it, a new one.
+- [ ] Every member with the code reads the loadout; a visitor without a login signs in first.
+- [ ] A change by the owner shows on an open share page without a reload.
+
+#### REQ-LOADOUT-038 — A share shows the build, not how the owner got it
+
+| Shown | Not shown |
+| --- | --- |
+| ship type, parts, empty slots, paint | crafting qualities |
+| the loadout's current name | the acquisition, „hergestellt" included |
+| weapon assignment, Build, stale and unverified marks, factory parts standing in | the owner, except to an admin |
+| every value, calculated without crafting quality | the Erkul link and the notes |
+
+- A fixed hint says that the values are calculated without crafting quality. It stands on every share,
+  so it does not tell whether the owner stored any.
+- The page compares with the default loadout or with an own loadout of the same ship type. Both sides
+  are calculated without crafting quality.
+- Entries without a slot show as a count.
+
+**Acceptance**
+
+- [ ] The answer has no field for a quality, an acquisition, a link, a note or, but for an admin, the
+  owner.
+- [ ] The hint stands on a share whose loadout has no quality.
+
+#### REQ-LOADOUT-039 — A recipient takes a shared loadout over as an own one
+
+„Übernehmen" creates a new, inactive loadout on an own ship of the **same ship type**, loaners
+included. Without such a ship the member can only view the share.
+
+- It copies parts, empty slots, paint and weapon assignment as they are at that moment. Every part
+  starts with the acquisition `unknown`; an unverified part comes along with its mark. It is
+  independent of the share and stays when that ends.
+- The name is prefilled and editable; on a clash it gets „(2)".
+- **All or nothing.** It is blocked while an entry or the paint is stale, and when the ship holds ten
+  loadouts; the page says why.
+
+**Acceptance**
+
+- [ ] A share changed between opening and taking over is copied in its current state.
+- [ ] A share with a stale entry, a ship of another type and a ship with ten loadouts are refused.
+
+#### REQ-LOADOUT-040 — A share lasts until something ends it
+
+| What happens | The share |
+| --- | --- |
+| the owner or an admin ends it, or the owner is banned from sharing | ends |
+| the loadout, its ship or the account is deleted; a loaner ends | ends |
+| the ship type is edited | ends; the confirmation says so |
+| a client's deletion of the ship is undone | the loadout returns, the share does not |
+| the loadout becomes dormant | stays, and reads „derzeit nicht verfügbar" meanwhile |
+
+There is no expiry. An ended code answers like an unknown one (REQ-TRADE-090), on an open page too, and
+is never used again.
+
+**Acceptance**
+
+- [ ] Each row of the table holds.
+- [ ] An open share page turns into „Signal verloren" when the share ends.
+
+#### REQ-LOADOUT-041 — A member can report a shared loadout
+
+„Melden" stands on the share page, with an optional sentence of at most 500 characters.
+
+- A report stores the name as it was at that moment, the ship type, the owner and the reporter. A
+  member has at most one open report per share. The number per hour is limited, together with the
+  reports of REQ-LCALC-009.
+- Admins are told of the first report on a share. They see the reporter; the owner never learns who
+  reported or that a report exists. The reporter is not told the outcome.
+- Admins close a report as „bestätigt" or „verworfen"; one click closes every open report of a share.
+  Ending the share and banning are actions of their own.
+- An admin who opens a code sees the owner and the number of open reports, and can end the share there
+  or in the member hangar. The owner is told and may share again.
+
+**Acceptance**
+
+- [ ] A second report by the same member on the same share is refused while the first is open.
+- [ ] A renamed loadout's report still shows the reported name, beside today's.
+- [ ] No answer to the owner tells of a report.
+
+#### REQ-LOADOUT-042 — An admin can ban a member from sharing
+
+The **sharing ban** covers every share by code, routes included. It ends all of the member's shares and
+refuses new ones until an admin lifts it. Lifting revives no code.
+
+- The member's own loadouts and routes, and opening and taking over other shares, stay as they are.
+- The member is told of the ban and of its end, and sees in place of „Teilen" why it is not available.
+
+**Acceptance**
+
+- [ ] A ban ends loadout shares and route shares in one step, and both kinds are refused afterwards.
+- [ ] After lifting, old codes stay ended and a new share works.
+
+#### REQ-LOADOUT-043 — One admin page holds reports and bans
+
+„Loadout-Meldungen" has three tabs: shared loadouts, wrong values (REQ-LCALC-010) and sharing bans. The
+first lists the reported name and, if it changed, today's, the owner, the reporter, the sentence, the
+number of further reports and whether the share still runs. The third lists the banned members and
+bans or lifts.
+
+**Acceptance**
+
+- [ ] Only an admin opens the page and calls its endpoints.
+- [ ] A ban set on the page, on a share or in the member hangar shows in the third tab.

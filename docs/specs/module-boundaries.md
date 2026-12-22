@@ -129,6 +129,11 @@ The module `loadout` (rank 8, specified and not built, ADR-0490) will depend on 
 and `catalogue`; the hangar reports ship changes to it through an observer SPI (REQ-LOADOUT-025,
 REQ-LOADOUT-026). The pull request that creates it adds its row to the domain map.
 
+The module `sharing` (rank 4, specified and not built, ADR-0494) owns share codes, their lookup and
+the sharing ban, and depends on `identity` and lower ranks. It knows a target by kind and id only:
+`loadout` and `traderoute` implement its interface that resolves a target and ends a member's shares
+(REQ-TRADE-088 to REQ-TRADE-090, REQ-LOADOUT-042).
+
 A violation is reported once per class edge, folded onto source types, as
 `<from-module> -> <to-module>: <FromClass> -> <ToClass>`. Simple names keep a reported edge stable
 across a package move; there are no line numbers.

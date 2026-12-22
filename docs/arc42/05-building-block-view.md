@@ -457,6 +457,11 @@ The platform modules reach the domains only through SPIs they own and the domain
 > through observer SPIs ([`hangar-loadouts.md`](../specs/hangar-loadouts.md), REQ-LOADOUT-025,
 > REQ-LOADOUT-026; [ADR-0490](../adr/0490-the-loadout-module-owns-the-loadouts-of-hangar-ships.md)).
 
+> **The `sharing` module** (specified, not built). It owns the codes by which members share routes and
+> loadouts, their lookup budget and masking, and the sharing ban, at rank 4; `loadout` and `traderoute`
+> implement its interface and depend on it, not on each other for sharing
+> ([ADR-0494](../adr/0494-shared-loadouts-are-live-and-one-module-owns-every-share-code.md)).
+
 ## 5.3 Level 2 — inside `frontend`
 
 Mission writes use focused participant, leadership, unit/crew, frequency, plan and core adapters.
