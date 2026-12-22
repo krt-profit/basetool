@@ -1,4 +1,4 @@
-# ADR-0482 — Erkul is linked and never read
+# ADR-0483 — Erkul is linked and never read
 
 - **Status:** Accepted (specified, not implemented)
 - **Date:** 2026-12-22

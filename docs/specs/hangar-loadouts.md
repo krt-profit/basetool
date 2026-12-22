@@ -1,7 +1,7 @@
 > **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-22.
-> **Owner area:** LOADOUT · **Related ADRs:** [ADR-0480](../adr/0480-the-loadout-module-owns-the-loadouts-of-hangar-ships.md),
-> [ADR-0481](../adr/0481-a-loadout-stores-only-what-the-member-set.md),
-> [ADR-0482](../adr/0482-erkul-is-linked-and-never-read.md),
+> **Owner area:** LOADOUT · **Related ADRs:** [ADR-0481](../adr/0481-the-loadout-module-owns-the-loadouts-of-hangar-ships.md),
+> [ADR-0482](../adr/0482-a-loadout-stores-only-what-the-member-set.md),
+> [ADR-0483](../adr/0483-erkul-is-linked-and-never-read.md),
 > [ADR-0458](../adr/0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md)
 > **Status:** Specified, not implemented. The decisions come from the wayfinder map
 > [#4316](https://github.com/krt-profit/basetool/issues/4316); building them belongs to the roadmap
@@ -176,7 +176,7 @@ included. Only what the member set is stored; without it the preset of the calcu
   holds no weapon it stays stored, does not count and is not reported.
 - Copying a loadout copies it. Moving an entry to another slot does not move it.
 - **No other calculator setting is stored:** no power distribution, no fire mode, no gimbal mode and
-  no `SCM`/`NAV` switch (ADR-0481).
+  no `SCM`/`NAV` switch (ADR-0482).
 
 **Acceptance**
 
@@ -195,7 +195,7 @@ the factory paint.
 #### REQ-LOADOUT-012 — A loadout can link to an Erkul build
 
 A loadout carries at most one link: an `https` address on `erkul.games` or `www.erkul.games`, with
-any path. The Basetool never calls it ([ADR-0482](../adr/0482-erkul-is-linked-and-never-read.md)). It
+any path. The Basetool never calls it ([ADR-0483](../adr/0483-erkul-is-linked-and-never-read.md)). It
 shows as an external link with `rel="noopener noreferrer"`.
 
 **Acceptance**
@@ -383,7 +383,7 @@ per slot.
 
 #### REQ-LOADOUT-025 — The module `loadout` owns everything about loadouts
 
-The backend module `loadout` has rank 8 ([ADR-0480](../adr/0480-the-loadout-module-owns-the-loadouts-of-hangar-ships.md)).
+The backend module `loadout` has rank 8 ([ADR-0481](../adr/0481-the-loadout-module-owns-the-loadouts-of-hangar-ships.md)).
 It depends on `hangar`, `blueprint`, `catalogue` and lower-ranked modules. `mission`, `traderoute` and
 `exchange` depend on it and read through `loadout.api`; it names none of them.
 

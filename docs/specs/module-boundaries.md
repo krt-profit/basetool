@@ -125,7 +125,7 @@ the hangar implements both (`HangarCatalogueLoaners` and the unit overview's
 `HangarLoanerGrantsLiveSync`, `HangarLoanerPreview`, REQ-HANGAR-013, REQ-HANGAR-036,
 REQ-HANGAR-037).
 
-The module `loadout` (rank 8, specified and not built, ADR-0480) will depend on `hangar`, `blueprint`
+The module `loadout` (rank 8, specified and not built, ADR-0481) will depend on `hangar`, `blueprint`
 and `catalogue`; the hangar reports ship changes to it through an observer SPI (REQ-LOADOUT-025,
 REQ-LOADOUT-026). The pull request that creates it adds its row to the domain map.
 
