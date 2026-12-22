@@ -626,6 +626,8 @@ record personal habits, such as who looked at which unit when, without serving a
 active org unit only narrows what its member sees and may do, and every act in it is audited in its
 own area. They are counted, not audited (`basetool_navigation_preference_writes_total`,
 `basetool_active_org_unit_choice_writes_total`, REQ-OBS-011).
+Reading the starmap, its stock and filters, and measuring on it are not audited either
+(REQ-MAP-007, REQ-MAP-035): they change no data and show a caller nothing their other pages would not.
 
 **Enforced by:** `StockLevelIntegrationTest`, `OfficerCutMigrationTest`,
 `SonderkontoBucketRetirementMigrationTest`, `AdminAuditLogPageControllerTest`
@@ -695,7 +697,10 @@ The coverage list holds the **Katalog** area
     REQ-P4K-086); `CATALOGUE_STORAGE_PLACE_GUID_MOVED` when an APPLY moves a storage place to its
     station's new GUID (REQ-P4K-116), and `CATALOGUE_STORAGE_PLACE_RELINKED` when an admin moves one
     to another object by relinking its station (REQ-P4K-117), both with the location as subject and
-    `guid` and `previousGuid` as details; both are specified, not implemented;
+    `guid` and `previousGuid` as details; and `CATALOGUE_STARMAP_SURFACE_TYPE_CHANGED` when an admin
+    sets how a planet or moon is drawn (REQ-P4K-118, subject the starmap object, label its class
+    name, details `surfaceType` and `previousSurfaceType`); these three are specified, not
+    implemented;
   - the shops ([ADR-0347](../adr/0347-p4k-shops-join-uex-terminals-by-place.md), REQ-P4K-043):
     `CATALOGUE_SHOP_LINK_SET`, `CATALOGUE_SHOP_LINK_CLEARED` and `CATALOGUE_SHOP_LINK_RELEASED` when
     an admin links, unlinks or hands back to the import the UEX terminal link of a shop (subject the

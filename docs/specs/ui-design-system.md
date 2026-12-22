@@ -187,7 +187,8 @@ the surface the table sits on:** on a box `--table-stripe-bg` `#1E2329` and `--t
 `--color-bg-black` `#000000` is **no page background**: it is the text on orange and the base
 of shadows and scrims. The page background is **flat** — no ambient pattern or texture; a
 subtle radial **top bloom** of the primary fading to transparent is permitted on the login /
-entry surfaces. `color-scheme: dark`; there is **no light theme**. The PWA `theme-color` is
+entry surfaces. The one other exception is the star field inside the map area of the starmap
+(REQ-MAP-030). `color-scheme: dark`; there is **no light theme**. The PWA `theme-color` is
 the bar (`#14171C`), the manifest `background_color` the canvas (`#0D0F12`).
 
 > **Contrast note.** Muted **text** uses the accessible `--color-gray-2-text` tint per
@@ -1265,6 +1266,13 @@ it, REQ-BANK-023),
 Admin: Audit-Log event-type (per domain), Missionsdaten + SK include-inactive toggles, and the
 member selection of the personal-inventory/blueprints admin pages.
 
+**Specified, not built:** the starmap ([`starmap.md`](starmap.md)) remembers the view, the kinds, the
+equipment filter, the layers with *Nur Orte mit Bestand*, the star field, and for measuring the ship
+with its drive and *Gemiedenes beachten*. Its **commodity or item filter is a named exception** and
+starts empty, because a forgotten one looks like an empty map; a stock source chosen from a celestial
+body is not remembered either. The location filters of Hangar, Inventar and the refinery list
+(REQ-HANGAR-045, REQ-INV-076, REQ-REFINERY-031) are remembered like their pages' other filters.
+
 **Acceptance**
 
 - [ ] Changing any covered selection filter, reloading, and revisiting later restores the widgets
@@ -2029,12 +2037,14 @@ quick access is extended by REQ-UI-033.
 **Counting rule.** A default is measured in clickable links with every group open; group headings
 do not count. Groups are cut by task, at most four for members.
 
-**Member default: 9 links in 4 task groups** (+1 group for bank staff). Each link opens one page;
+**Member default: 10 links in 4 task groups** (+1 group for bank staff). The tenth, „Sternenkarte", is
+specified, not built, and comes with the last slice of the base map (REQ-MAP-035); the admin page of
+the same name then reads „Sternenkarte verwalten". Each link opens one page;
 its former sibling pages become tabs of it.
 
 | Group | Icon | Links (tabs) |
 |---|---|---|
-| Einsatz & Flotte | wedge | Missionen (Missionen · Operationen), Hangar (Hangar · Schiffskatalog) |
+| Einsatz & Flotte | wedge | Missionen (Missionen · Operationen), Hangar (Hangar · Schiffskatalog), Sternenkarte |
 | Logistik | crate | Lager (Lager · Mindestbestände), Raffinerie, Aufträge (Aufträge · Materialbedarf · Blueprint-Verfügbarkeit) |
 | Handel | swap arrows | Material (Liste · Übersicht · Profitberechnung), Materialbörse, Beschaffung (Bedarf · Meine Spenden · Ankauf) |
 | Staffel | users | Meine Einheit (Bank · *Leitung*) |
@@ -2049,7 +2059,7 @@ its former sibling pages become tabs of it.
   its page or tab (the Lager lists by redirect); an entry gated on a flag or role the caller lacks is neither a link nor a tab, and
   officer-only tabs follow `canOpenLeitung`.
 - *Italic* tabs are officer-only (officer reach per org unit, ADR-0300). Officers therefore also
-  see 9 links, bank staff 10.
+  see 10 links, bank staff 11.
 - The tab names are i18n labels; „Lager · Mindestbestände" is „Storage · Minimum levels" in English
   (REQ-INV-068).
 - **The storage page has exactly these two tabs.** „Mein Lager" and „Einheitslager" are neither
@@ -2794,6 +2804,7 @@ contributor's backend read (REQ-OBS-001). **Enforced by:** `NavigationRenderMvcT
 | Blueprint | name | blueprint detail |
 | Ship | ship type | hangar filtered to that type |
 | Job order | number (`displayId`, exact or prefix), through a scoped number lookup | job order detail |
+| Place (`place`; specified, not built) | what the starmap's search matches (REQ-MAP-022): celestial bodies, places, storage places without a marker, and terminals and shops as „Terminal: …" | starmap at that object |
 
 - A hit carries a slim projection (id, name, status, date); no search reveals more than the page it
   opens. A job order hit shows the number only (`#12`) with its status and creation date.
@@ -2819,6 +2830,7 @@ page does not offer asks nothing.
 | Materials | — | `material:` / `material:` |
 | Blueprints | — | `blueprint:` / `blueprint:` |
 | Ships | — | `schiff:` / `ship:` |
+| Places (specified, not built) | — | `ort:` / `place:` |
 
 **Ranking.** One mixed list („Treffer"), scored by match quality plus the „Häufig" weight (pages
 and tabs only): a label that starts with the term, then one that contains it, then a breadcrumb
