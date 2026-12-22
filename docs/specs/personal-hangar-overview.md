@@ -312,6 +312,8 @@ An admin MUST be able to list, add, edit and delete the ships of one member on
   member's open „Meine Schiffe" pages through `hangar:{memberId}`; the page listens on the same room
   and re-pulls its list when the member, another admin or a connected application changes the hangar
   (REQ-FE-015, ADR-0260).
+- **Loadouts** (specified, not implemented). Each ship shows the number of its loadouts and the active
+  one; an admin reads all of them without notes and can delete one (REQ-LOADOUT-036).
 
 **Acceptance**
 

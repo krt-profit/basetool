@@ -17,8 +17,8 @@ loadout as a port tree (REQ-P4K-040) and a rule that judges whether an item fits
 (REQ-P4K-103). A loadout stores only what the member set; everything else follows the default
 loadout.
 
-This file holds the model, its checks and its lifecycle. The editor, who sees a loadout, and sharing
-follow in their own sections of this file. The calculator has its own spec,
+This file holds the model, its checks, its lifecycle, the editor and who sees a loadout. Sharing
+follows in a section of its own. The calculator has its own spec,
 [`loadout-calculator.md`](loadout-calculator.md), and the exchange contract gets one. The terms are in [arc42 §12.12](../arc42/12-glossary.md#1212-loadouts).
 
 Only the game knows what a ship really carries. A loadout is the member's statement or plan, and no
@@ -402,3 +402,201 @@ ships in a second request to the module, one request per page.
 
 - [ ] A ship write whose loadout effect fails is rolled back as a whole.
 - [ ] No class of `hangar` names a type of `loadout`.
+
+### The editor
+
+The layout and the read views were chosen on two clickable prototypes with real slot trees; they are
+design sources, never merged:
+[`prototype/loadout-editor`](https://github.com/krt-profit/basetool/tree/prototype/loadout-editor/frontend/prototype/loadout-editor)
+(variant A) and
+[`prototype/loadout-surfaces`](https://github.com/krt-profit/basetool/tree/prototype/loadout-surfaces/frontend/prototype/loadout-surfaces)
+(variant D). The patterns the design system lacks (the slot table with nested, opening rows, the value
+bar on a phone, icons for copying and sharing) are added to it by the change that builds them.
+
+#### REQ-LOADOUT-027 — „Meine Schiffe" leads to the editor, one page per ship
+
+- Below a ship's name and type, a line links its active loadout, with „+n weitere", and a button in
+  the action column opens the editor. A loadout that needs attention (REQ-LOADOUT-022) shows „Loadout
+  prüfen" there.
+- The editor's switcher lists the ship's loadouts. Its first entry is the **default loadout**: read
+  only, with parts and values and „Als neues Loadout übernehmen". It does not count towards the ten.
+- „Als aktiv markieren" stands on an inactive loadout. Name, Erkul link, copying and deleting are in
+  the overflow menu.
+- Beside the active mark the editor says who sees that loadout: officer reach in the ship's unit, and
+  managers and participants of a mission the ship is assigned to.
+- Deleting asks first. The confirmation says that notes go too, that the default loadout counts from
+  then on when the active one is deleted, and which unfinished missions the member had chosen it for.
+- A dormant loadout opens read only, with the reason and „Löschen".
+
+**Acceptance**
+
+- [ ] A ship without loadouts opens on the default loadout, and taking it over makes an inactive one.
+- [ ] The delete confirmation names the unfinished missions with that choice, and none without.
+- [ ] The page of another member's ship is refused.
+
+#### REQ-LOADOUT-028 — The editor is one table of slots with the values beside it
+
+- The slots stand in one table, grouped into weapons, missiles and torpedoes, defence, power and
+  cooling, drive, systems, and the paint. Nested slots are indented. A row shows slot, part, marks and
+  two key values.
+- A row opens in place: choose a part, empty the slot, back to default, move to another slot
+  (REQ-LOADOUT-018), acquisition with the blueprint hint, quality per recipe position, private note,
+  and for a top mount who fires it: „Vorgabe", „Pilot" or „eigene Gruppe".
+- A part is chosen in a dialog with only the parts that fit, a search, sortable value columns, and
+  marks for the factory part, an unverified fit and an owned blueprint.
+- A fixed part with changeable slots below it shows as „Fest" and cannot be changed.
+- The calculator ([`loadout-calculator.md`](loadout-calculator.md)) stays in view beside the table; on
+  a phone a bar at the bottom shows damage and shield and opens all values.
+- „Einträge ohne Slot" and „Notizen ohne Slot" stand above the table, each with move and remove.
+
+**Acceptance**
+
+- [ ] Every action of a row works by keyboard and at phone width.
+- [ ] The part dialog offers no part the fit rule refuses.
+
+#### REQ-LOADOUT-029 — Only equipment slots are listed
+
+A slot is listed when one of its port types is equipment:
+
+| Group | Port types |
+| --- | --- |
+| Weapons | `WeaponGun`, `Turret`, `TurretBase`, `UtilityTurret`, `TractorBeam`, `WeaponMining`, `MiningModifier`, `SalvageHead`, `SalvageModifier`, `EMP`, `QuantumInterdictionGenerator` |
+| Missiles and torpedoes | `MissileLauncher`, `GroundVehicleMissileLauncher`, `BombLauncher`, `Missile`, `Bomb` |
+| Defence | `Shield` |
+| Power and cooling | `PowerPlant`, `Cooler` |
+| Drive | `QuantumDrive`, `JumpDrive`, `FlightController` |
+| Systems | `Radar`, `LifeSupportGenerator`, `Module` |
+
+- A port that states no type counts by the type of its factory part.
+- **Every other type is left out,** such as displays, seats, decals, fuses, personal weapons, batteries,
+  avionics, gravity generators, containers and external fuel tanks. Saving an entry on such a port is
+  refused.
+- The list is one place in the backend, which the editor, the read views and the exchange follow.
+- A second list holds the types known to be left out. **A type on neither list** is not shown and is
+  reported after the import that brings it. A change of the code then puts it on one of the lists.
+
+**Acceptance**
+
+- [ ] A display port and a battery port are not listed and take no entry.
+- [ ] An import with a type on neither list reports it by name.
+
+#### REQ-LOADOUT-030 — A slot's name is derived, in German and English
+
+The game's own port names are often empty or repeated, and none is German. A name is the word of the
+slot's type followed by the position words found in the port name, such as „Waffenplatz Flügel
+links" / "weapon mount wing left".
+
+- Position words are `nose`, `wing`, `side`, `left`, `right`, `top`, `upper`, `bottom`, `lower`,
+  `front`, `rear`, `aft`, `outer`, `inner` and `center`. Other words are ignored.
+- A torpedo bay, a remote turret and point defence have type words of their own.
+- Names that are the same under one parent get a number.
+- Both word lists stand in the message bundles. The path stays the key; the name is never stored.
+
+**Acceptance**
+
+- [ ] No two slots under one parent share a name, in either language.
+- [ ] A port name without any known word gives the type word, numbered if needed.
+
+#### REQ-LOADOUT-031 — Equal neighbours form one row
+
+Three or more neighbouring slots of the same type and size under one parent, with nothing below them
+and the same part, acquisition and qualities, form one row such as „Rakete 1–12" with „Alle ändern".
+It can be opened. A slot that differs, or that has a note or a mark of its own, stands alone.
+
+**Acceptance**
+
+- [ ] „Alle ändern" sets every slot of the row in one save.
+- [ ] A note on one of twelve missiles splits it from the row.
+
+#### REQ-LOADOUT-032 — Changes are saved together, and a conflict loses nothing
+
+- A save bar appears with the first change and counts the changes of slots, paint and weapon
+  assignment. A note saves on its own (REQ-LOADOUT-015).
+- Leaving with unsaved changes asks first.
+- **On a conflict** nothing is saved and the member's changes stay. The notice names what changed
+  elsewhere and offers two ways: apply the own changes to the new state, check and save; or drop them.
+  Where both changed the same slot, the own change wins.
+
+**Acceptance**
+
+- [ ] After a conflict, applying the own changes keeps the other tab's change to another slot.
+- [ ] Dropping them shows the new state, and nothing was written.
+
+### Who sees a loadout
+
+#### REQ-LOADOUT-033 — Beside owner and admins, two circles read a loadout
+
+| Circle | Where | Which loadout | Until |
+| --- | --- | --- | --- |
+| Owner | „Meine Schiffe", own connected applications | all, every field | – |
+| Managers (whoever may edit the mission) and registered participants of a mission | the unit the ship is assigned to | the owner's choice for this mission (REQ-MISSION-040), else the active one | the mission is `COMPLETED` or `CANCELLED` |
+| Officer reach in the ship's owning unit (REQ-SEC-015) | the owner rows of the unit tab (REQ-HANGAR-003) | the active one | – |
+| Admin | the member hangar, missions, the unit tab | all of them in the member hangar | – |
+
+- Everyone else reads none: a member who only reads the mission, a unit member without officer reach,
+  and an external participant.
+- **In a mission** a loadout shows only while its owner is a registered participant and the ship is
+  assigned. The managers' ship picker shows no loadout and no value.
+- **There is no switch to hide a loadout.** Whoever wants to show nothing marks none as active and
+  chooses none for a mission.
+- Views are live and hold no copy: a finished mission shows no loadout, and none is kept in it.
+- Without a choice and an active loadout, the view says „kein aktives Loadout" and shows the values
+  of the default loadout.
+- A dormant loadout is not shown to either circle.
+
+**Acceptance**
+
+- [ ] Each circle reads what the table says, and every other caller is refused by the backend.
+- [ ] After the owner leaves the roster, and after the mission is completed, the read is refused.
+- [ ] A ship without an org unit gives the OL its count and no loadout.
+
+#### REQ-LOADOUT-034 — The two circles never see what is private
+
+| Shown to both circles | Kept from both |
+| --- | --- |
+| parts, empty slots, paint | notes, and that there are any |
+| qualities per recipe position | the acquisition |
+| values with the owner's weapon assignment | the loadout's name |
+| Build, stale and unverified marks, factory parts standing in | the Erkul link |
+
+- A part with qualities reads „Qualität 640" and does not say how it was obtained; a quality still
+  implies that it was crafted.
+- Entries without a slot show as a count.
+- A loadout has a read of its own for each circle and is never a field of a ship or mission response
+  (REQ-SEC-040). The kept fields are absent from the answer, not only from the page.
+
+**Acceptance**
+
+- [ ] The answer for either circle has no field for a note, a name, an acquisition or a link.
+
+#### REQ-LOADOUT-035 — Another member's loadout opens in a window
+
+A line with DPS and shield leads to it. The window shows the editor's table without its controls; a
+row opens to all values of the part. The calculator stands beside it, in a narrow window in a bar at
+the bottom, and compares with the default loadout only.
+
+- The switch „Nur Abweichungen vom Standard" is off when the window opens.
+- „Wert stimmt nicht" is not offered: a report would keep another member's parts.
+- There is no address of its own for a loadout of a mission or unit.
+
+**Acceptance**
+
+- [ ] With the switch on, only slots whose part differs from the factory part are listed, with the
+  slots above them.
+- [ ] A loadout that changes while the window is open is shown anew; one the reader may no longer see
+  closes with a notice.
+
+#### REQ-LOADOUT-036 — An admin reads a member's loadouts and can delete one
+
+The member hangar (REQ-HANGAR-011) shows per ship the number of loadouts and the active one, and opens
+the window of REQ-LOADOUT-035 with a switcher over all of them, the names, the acquisition and the
+Erkul link.
+
+- **Notes stay hidden from admins,** and so does whether there are any.
+- An admin can delete a loadout but not create or edit one. The confirmation says that notes would go
+  with it and that the admin cannot see whether there are any. The member is told.
+
+**Acceptance**
+
+- [ ] An admin's read has no field for notes, and an admin's create or edit is refused.
+- [ ] After an admin deleted a loadout, its owner has a notice.

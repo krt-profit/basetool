@@ -127,6 +127,8 @@ lists instead of the summary strip; the details form is a numbered `.form-layout
 `MissionDetailPatternRenderTest`, `MissionTabsMockupCheckE2eTest` and
 `MissionDesignFixesCheckE2eTest`.
 
+A fourth tab „Loadouts" is specified and not implemented (REQ-MISSION-039).
+
 ### REQ-MISSION-033 — The mission head is compact on the phone class
 
 On the Smartphone class (`width <= 768px`, REQ-UI-009) the mission head must not hold the reading
@@ -372,6 +374,48 @@ Two crew-board writes that REQ-MISSION-007 assumed already lock-safe were not, a
 `MissionParticipantService#checkIn`, `MissionStructureService#updateMissionUnit`/`#updateCrewInShip`,
 `MissionUnitDto` / `MissionCrewDto` / `UpdateUnitRequest` / `UpdateCrewRequest`, `mission/mission-detail.html`,
 `mission-detail.js`. **Issues:** #1134, #1131 (epic #1109).
+
+### REQ-MISSION-039 — The tab „Loadouts" lists the assigned ships' loadouts
+
+**Specified, not implemented** (map #4316). Managers and registered participants get a tab „Loadouts"
+(`?tab=loadouts`) until the mission is `COMPLETED` or `CANCELLED`; for everyone else it does not exist.
+
+- One row per assigned ship: DPS, shield, missile damage, quantum speed and cargo of the loadout that
+  counts (REQ-LOADOUT-033). A row opens the window of REQ-LOADOUT-035.
+- The crew board shows a line with DPS and shield on each assigned ship, with the same window behind it.
+- A ship whose owner is no registered participant stays in the list without a loadout.
+- The loadouts are read by a request of their own, one per mission, and never with the mission.
+
+**Acceptance**
+
+- [ ] A reader outside the circle gets no tab, no line on the crew board and a refusal from the
+  backend; an old `?tab=loadouts` link opens the overview.
+- [ ] The number of queries does not grow with the number of assigned ships.
+- [ ] A loadout that changes shows anew without a reload.
+
+### REQ-MISSION-040 — The owner chooses the loadout of their ship for a mission
+
+**Specified, not implemented** (map #4316). On the unit their own ship is assigned to, the owner finds
+„Mein Loadout für diesen Einsatz", preset to the active loadout, with a hint who sees it.
+
+- Only the owner of the ship chooses, neither a manager nor an admin, and only among the loadouts of
+  that ship.
+- The choice belongs to the assignment and goes with it. While the owner is off the roster it stays
+  stored and shows nothing.
+- When the chosen loadout is deleted, the active one counts again. The managers are not told. The
+  `loadout` module announces the deletion through an observer SPI and asks through it for the
+  unfinished missions the confirmation names.
+- **Nothing says that a chosen loadout is not the active one.** The mission does not claim that it is
+  fitted in the game.
+- The choice has a version of its own: it never collides with an edit of the unit or its crew
+  (REQ-MISSION-016).
+- A completed or cancelled mission takes no choice.
+
+**Acceptance**
+
+- [ ] A choice by a manager, by an admin for a member's ship, and of another ship's loadout are refused.
+- [ ] Choosing while a manager edits the unit conflicts with neither.
+- [ ] Assigning another ship removes the choice; deleting the chosen loadout falls back to the active one.
 
 ### REQ-MISSION-032 — Check in and check out every participant at once
 
