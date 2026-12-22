@@ -3,6 +3,14 @@
 Changes to the Exchange API contract, newest first. Every change within `v1` is additive, except
 the one narrowing on a transition named in [versioning](versioning.md).
 
+## 2026-12-22
+
+- **Clarified: a starmap object is identified by its `guid`.** In the catalogue domain `starmap`
+  a `bt` may come to carry another `guid` in a later version, and the entry point's `redirects`
+  may name merged objects; it is empty for now. Key stored starmap objects by `guid` and apply
+  `redirects` as for the other domains ([catalogue domains](resources/catalog-domains.md)). No
+  schema changes.
+
 ## 2026-12-21
 
 - **Changed: `catalog/resolve` counts against the domain of every kind.** A resolve of
