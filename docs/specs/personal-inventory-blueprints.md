@@ -104,6 +104,22 @@ columns, per-row edit/delete icon buttons with the optimistic-locking `data-vers
 location typeahead, quantity sanitizing, CSRF hidden inputs, CSP nonces, and the inline re-render of
 the form modal on validation errors (`showItemModal`).
 
+### REQ-INV-076 — „Mein Inventar" filters by location
+
+> **Status:** Specified, not implemented.
+
+The items page takes an optional `locationId` beside `q` that keeps only the caller's items at that
+storage place, asked from the backend and combined with the search as AND. It has a control in the
+toolbar that offers the places the caller's items name. The choice is remembered (REQ-UI-017) and
+mirrored to the address, so the starmap links to it (REQ-MAP-034).
+
+**Acceptance**
+
+- [ ] The filter swaps the list in place, survives a write and combines with the search.
+- [ ] A link with a `locationId` beats the remembered choice.
+
+**Issues:** [#4349](https://github.com/krt-profit/basetool/issues/4349)
+
 ### REQ-INV-016 — Default blueprints are auto-granted to every user and non-removable
 
 A small set of crafting blueprints is unlocked by default on every Star Citizen account (the

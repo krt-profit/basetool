@@ -2606,6 +2606,7 @@ label is in both message bundles. Phone means up to 768 px.
   its ship.
 - The money line of REQ-TRADE-142.
 - A reader's view reads "Live · nur ansehen", with disabled checkboxes and no step buttons.
+- It shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte" (REQ-TRADE-188).
 
 **Acceptance**
 
@@ -2621,6 +2622,8 @@ label is in both message bundles. Phone means up to 768 px.
   …").
 - "Ausverkauft" per buy job and "Keine Nachfrage" per sell job open the mark dialog with its report
   offer (REQ-TRADE-059, REQ-TRADE-130). The stop time shows.
+- Opened from the starmap for its open loading jobs (REQ-TRADE-194), the flight view lies over the map
+  and closes back to it.
 - Footer CTA "Stopp erledigt (n offen)"; "Flug abbrechen" as quiet danger with a confirmation, for a
   mission flight only for managers.
 
@@ -2632,7 +2635,7 @@ label is in both message bundles. Phone means up to 768 px.
 
 - "Fliege zu <terminal>", the duration, the distance in Gm and the cargo aboard; a detour as a large
   warning box (REQ-TRADE-030); the gateway sequence as numbered steps. Footer "Zurück" and CTA
-  "Angekommen".
+  "Angekommen", the same steps as on the starmap (REQ-TRADE-194).
 - Under the current step "Danach" lists the next 3 stops with number, terminal and loading jobs,
   then "+n weitere anzeigen", which expands the rest in place; "Weniger anzeigen" closes it.
 
@@ -2691,6 +2694,8 @@ läuft", the route name, "Stopp n von m · <terminal>" or "unterwegs nach <termi
 
 #### REQ-TRADE-162 — The mission tab shows a running and the last mission flight
 
+- The expanded plan of a mission route shows the small map (REQ-TRADE-195) and "Auf der Sternenkarte"
+  (REQ-TRADE-188), for the running mission flight as well.
 - On the "Routen" tab (REQ-TRADE-112) a route tile with a running mission flight carries "Einsatzflug
   läuft"; its expanded plan shows the card "Einsatzflug läuft · Konvoi an Stopp n von m ·
   <terminal>" with the progress segments, per fleet ship "n von m Ladeaufträgen", the last activity
@@ -2799,12 +2804,16 @@ On top of REQ-TRADE-165:
   eingeschaltet." with "Zurück zur Basis", as the supply surface does.
 - Stored routes, shares, reports, flights and the history stay; switching on shows them again.
 - Measuring on the starmap (REQ-MAP-007) is no route-tool surface and works whatever the switch.
+- "Auf der Sternenkarte", the small maps and the ratings on the starmap are missing. A starmap link
+  that names a route or flight opens the map without it, with the note "Der Routenplaner ist derzeit
+  nicht eingeschaltet."
 
 **Acceptance**
 
 - [ ] With the switch off a saved-route list answers `404 TRADE_ROUTES_DISABLED`, the state read
   answers, and the navigation shows no route-tool entry.
 - [ ] Switching off and on again keeps every stored route, report and flight.
+- [ ] With the switch off a starmap link with a route opens the map and its note, and measuring works.
 
 #### REQ-TRADE-169 — The data jobs run whatever the switch; the snapshot is built only while it is on
 
@@ -3147,10 +3156,11 @@ backend's registry where the backend publishes, under the section-map parity of 
 - Between two surface places of one body the leg path names both places and marks the leg as an
   **arc** (REQ-TRADE-010), and a map draws it as one.
 - An end or gateway without a linked starmap object stands in the path as a gap that names its
-  terminal or jump connection; the map may leave such a leg out, the result never does.
+  terminal or jump connection. The map draws it as REQ-TRADE-190 says.
 - The route snapshot keeps the leg paths (REQ-TRADE-080), so stored routes and flights carry them.
 - The exchange result does not carry them (REQ-TXCH-013).
-- What a route view on the starmap shows is specified with the starmap itself (#2827).
+- The starmap (`starmap.md`) draws it as the route view (REQ-TRADE-188 to 194) and the small map
+  (REQ-TRADE-195).
 
 **Acceptance**
 
@@ -3158,3 +3168,139 @@ backend's registry where the backend publishes, under the section-map parity of 
 - [ ] Within one system, the distances between the objects of a leg path add up to the distance the
   leg's duration was computed on; for an arc the leg carries the arc's length instead.
 - [ ] A stop without a linked starmap object leaves a gap that names its terminal, not a missing leg.
+
+#### REQ-TRADE-188 — A route opens on the starmap from every place that shows one
+
+- Every route view offers "Auf der Sternenkarte"; the map leads back with "Zur Route", and "Route
+  schließen" ends the route view. **Sources:** a computed result with its alternatives and edits,
+  saved, shared, unit and mission routes, the member's running flight and a running mission flight.
+  Entries of "Meine Flüge" have no such action.
+- From a route page the map shows exactly the state shown there, edits included.
+- The map grants no right of its own: whoever may read the route or watch the flight sees it.
+- **One route at a time.** The short list of REQ-TRADE-189 switches between the alternatives of a
+  result or the routes of a mission. A route chain with its transfer legs is not drawn.
+- Route and stop-rating pages show the map symbol of REQ-MAP-034 behind their place names.
+
+**Acceptance**
+
+- [ ] Each source opens on the map with the stops and state of its page, and leads back to it.
+- [ ] A member who may not read a unit route does not see it on the map either.
+
+#### REQ-TRADE-189 — The route view shows numbered stops, the flown path, warnings and a short list
+
+- The route view is a map layer (REQ-MAP-031) and works in all three views.
+- **On the map:** each leg as a solid light blue line (`--color-info-text`) with its direction, stops
+  with a number badge at the corner of their symbol, quantum waypoints as small dots, the gateways used,
+  a warning sign at a stop with a high danger rating or an active mark and at a leg with a detour.
+- Several stops at one place share a badge: "1 · 5", from four on "1 · 5 · +2". A way there and back
+  runs as two parallel lines, each on the right in flight direction.
+- The line ends at the visible gateway station, not at its hidden jump point; without a station a small
+  waypoint names the jump connection. Two surface places of one body are joined by the arc.
+- **Short list:** per stop its name and what is bought and sold, per leg its duration and distance in
+  Gm. Prices and loading times stay on the route page. The list is the way for keyboard and screen
+  reader.
+- Every number comes from the route result; the map computes none.
+
+**Acceptance**
+
+- [ ] A route that visits a place twice shows one badge with both numbers and two lines.
+- [ ] The short list names every stop and leg the map draws, and every one it cannot draw.
+
+#### REQ-TRADE-190 — A stop without a position stands at its body, or the drawing breaks off there
+
+- If UEX names the planet or moon of a stop without a position, its number stands dashed at that body
+  with a dashed line and "genaue Position unbekannt". Otherwise the line breaks off before it and starts
+  again at the next stop that has a position.
+- The short list names the stop in both cases.
+
+**Acceptance**
+
+- [ ] A stop known to lie on a moon stands dashed there; a stop without any body leaves a break.
+
+#### REQ-TRADE-191 — A route across systems shows its part in each system
+
+- The overview shows the chain of systems with the stop numbers in each. A system shows its own part;
+  at the gateway the line ends in a mark such as "weiter nach Pyro · Stopp 3", which leads there.
+- A route within one system opens in that system, any other in the overview.
+- *Schema* draws direct arrows from stop to stop with duration and Gm, leaves waypoints out and names
+  the number of jumps; gateways stay. In *3D* lines and stop numbers shine faintly through the globe,
+  and choosing a stop turns the globe to it.
+
+**Acceptance**
+
+- [ ] A route through two systems can be followed from the first to the last stop by the marks alone.
+
+#### REQ-TRADE-192 — Beside a route the rest of the map steps back but stays usable
+
+- Places off the route are drawn at 45 % opacity and without names, and can still be chosen. Orange
+  stays with the selection.
+- Stops, waypoints and gateways of the route are never grouped and no filter hides them. Filters, search
+  and stock work as usual and are not changed by the route.
+- Measuring (REQ-MAP-008) started while a route is open comes to the front as a dashed white line with
+  letters, and the route steps back; stops can be measuring points. "Beenden" brings the route back.
+  Opening a route ends a running measurement.
+
+**Acceptance**
+
+- [ ] Opening and closing a route leaves filters, layers and selection as they were.
+
+#### REQ-TRADE-193 — A stored route or flight has a map link, a computed or shared one has none
+
+- The map's address (REQ-MAP-033) names a saved, unit or mission route or a flight by kind and id. The
+  link shows the **stored** state with its age, starts no route job and writes nothing. A mission route
+  shows its binding plan.
+- A computed or shared route lives in the browser tab: it survives a reload and has no link. A share
+  code never appears in the map's address (REQ-TRADE-089).
+- A route the caller may not read and one that does not exist answer alike: the map opens with „Route
+  nicht gefunden".
+
+**Acceptance**
+
+- [ ] A foreign and a deleted route id give the same answer.
+- [ ] No address of the map contains a share code.
+
+#### REQ-TRADE-194 — A running flight moves on the map and can be stepped there
+
+- Done legs are muted, the current stop or leg is highlighted, and a ship sign stands at the stop or in
+  the middle of the leg. It marks the step, not the ship's real position.
+- The view changes in place through the rooms of REQ-TRADE-144. An open unit or mission route shows the
+  hint "Route geändert" instead.
+- Whoever may fly the flight (REQ-TRADE-137) gets "Angekommen", "Zurück" and "Stopp erledigt" on the map.
+  With open loading jobs the last reads "Ladeaufträge abhaken (n)" and opens the flight view over the
+  map, as at the last stop. Ticks, marks, abandoning and finishing stay in the flight view.
+- The buttons use the existing calls with the rule for repeated and outdated steps (REQ-TRADE-138) and
+  the flight's own audit rules; the map adds no event. A reader watches without buttons.
+- When the flight ends, the route stays with "Flug beendet" and no buttons.
+
+**Acceptance**
+
+- [ ] A step on the map reaches the open flight view of another crew member in place, and the reverse.
+- [ ] Two devices that take the same step move the flight once.
+- [ ] A reader's map carries no step button.
+
+#### REQ-TRADE-195 — A small map accompanies each route
+
+- The planner's result, the route page, the expanded plan of a mission route and the flight view show a
+  small map: the top view of the route view without controls. Choosing it opens the starmap with the
+  route.
+- A route across systems has one field per system flown through, in flight order; choosing a field opens
+  that system. On a phone the fields lie side by side, about 130 px high, and scroll sideways with the
+  next one showing at the edge.
+- It loads only once it is visible, and its failure leaves the page usable.
+
+**Acceptance**
+
+- [ ] A page whose small map stays off screen requests no map data.
+
+#### REQ-TRADE-196 — The place details of the starmap show the ratings
+
+- The head of a place shows its danger rating; *Handel* shows the bug rating of each terminal and the
+  availability per commodity and side, each with the marks of REQ-TRADE-125 and REQ-TRADE-126.
+- "Melden" opens the dialog of REQ-TRADE-130, and a link leads to the place's page (REQ-TRADE-129).
+- They show to whoever may use the route tool (REQ-TRADE-165), and only while the switch is on
+  (REQ-TRADE-168).
+
+**Acceptance**
+
+- [ ] A member without access to the route tool, and any member while the switch is off, sees no rating
+  on the map.
