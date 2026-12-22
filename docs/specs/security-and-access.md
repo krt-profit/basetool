@@ -3575,7 +3575,9 @@ included, on every response that carries a unit (the mission reads and writes, `
 unit writes) and in the managers' ship picker (`GET /api/v1/missions/{id}/unit-ship-options`). The
 ship's name, insurance, location, `fitted` mark, pledge data, origin, owning org unit and versions
 never leave through a mission; another member's location and `fitted` leave the hangar API only as
-REQ-HANGAR-003 says. The owner of a peer's response goes through `cleanupShipForPeer`, which drops
+REQ-HANGAR-003 says. A ship's loadout is no field of a mission either: managers and participants read
+it through a request of its own (REQ-LOADOUT-033, REQ-LOADOUT-034; specified, not implemented). The
+owner of a peer's response goes through `cleanupShipForPeer`, which drops
 the username next to a display name. A mission response MUST NOT embed the hangar's `ShipDto`: a
 field added there would reach every reader of a public mission.
 
@@ -3604,6 +3606,7 @@ asserts that a redaction method is *called*, never that the redaction is *comple
   username next to a display name.
 - [x] A ship in a mission read, in a unit write and in the ship picker has exactly the fields `id`,
   `shipType`, `owner` and `loaner`, for a member and for an admin.
+- [ ] No mission response carries a loadout, a value computed from one or the owner's choice of one.
 - [x] ~~The strict outsider level inherits the pass from the member-peer level.~~ Retired with the
   outsider tier (ADR-0159); there is one level left.
 - [x] A unit with no assigned ship redacts without error.

@@ -155,6 +155,11 @@ A loaner enters these scopes through its **own** org unit, never its granting sh
 presets it (REQ-HANGAR-036), and the member and an administrator change it like a ship's. A loaner
 whose granting ship sits in another unit therefore counts only in the loaner's unit.
 
+> [!note] Specified, not implemented
+> For the loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316)), an owner row also carries a line with DPS and shield of
+> the ship's active loadout, which opens it in a window (REQ-LOADOUT-033 to REQ-LOADOUT-035). It
+> follows the same officer-reach check per ship and needs no further permission.
+
 **Acceptance**
 
 - [ ] Without a pin, a multi-unit member's overview counts ships from every Staffel and SK they belong
@@ -170,6 +175,7 @@ whose granting ship sits in another unit therefore counts only in the loaner's u
   officer-reach drill-down as the type rows; who holds which concept ship leaves the hangar API only
   through its owner rows.
 - [x] A loaner counts in the scope of its own unit; its owner row never names its granting type.
+- [ ] An active loadout leaves this overview only with the owner row it belongs to.
 
 **Enforced by:** `ScopeKernelTest` (`CurrentUnitOverviewScopeTests`), `HangarUnitOverviewServiceTest`,
 `ShipRepositoryUnitOverviewTest`, `AuthorizationMatrixTest`, `HangarUserEndpointsSecurityTest` ·

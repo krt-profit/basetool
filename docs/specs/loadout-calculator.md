@@ -21,7 +21,7 @@ sustained damage or signatures, no evidenced rule is known. The calculator says 
 and leaves out what has no rule.
 
 The terms are in [arc42 §12.12](../arc42/12-glossary.md#1212-loadouts). Where the calculator stands on
-the page follows with the editor's section of [`hangar-loadouts.md`](hangar-loadouts.md).
+the page is in REQ-LOADOUT-028 and REQ-LOADOUT-035.
 
 ## Requirements
 
@@ -205,8 +205,8 @@ is another loadout. Differences then come from parts and quality alone.
 
 #### REQ-LCALC-009 — A member can report a wrong value
 
-„Wert stimmt nicht" takes the value and the number the game showed, with an optional sentence on the
-setup.
+„Wert stimmt nicht" stands in the editor of an own loadout only. It takes the value and the number the
+game showed, with an optional sentence on the setup.
 
 - The report holds the ship type, the Build, the formula version, the parts with their qualities, the
   weapon assignment, the calculator's value and the member's. **It never holds notes, the loadout's
