@@ -916,6 +916,55 @@ exhaustive domain switches carry the case. The area is exempt from `AuditDomainS
   one `REPUTATION_STANDINGS_RESET_BY_PATCH` and no per-standing event
   (`ReputationPatchResetServiceTest`, `PatchChangeTriggerIntegrationTest`).
 
+#### The trade-route area (REQ-TRADE-170)
+
+> **Status: specified, not implemented** ([`trade-routes.md`](trade-routes.md), REQ-TRADE-170…175).
+> The counts of areas and tabs in this spec and in §8.8 of arc42 rise by one with the slice that adds
+> the domain.
+
+The coverage list gains the **Handelsrouten** area and entries in two existing areas:
+
+- **Handelsrouten** (`AuditDomain.TRADE_ROUTE`, `ADMIN` only, every channel) — saved routes
+  (`SAVED_ROUTE_CREATED`, `SAVED_ROUTE_LABEL_CHANGED`, `SAVED_ROUTE_CONTENT_REPLACED`,
+  `SAVED_ROUTE_DELETED`), shares (`SHARED_ROUTE_CREATED`, `SHARED_ROUTE_REVOKED`), unit routes
+  (`UNIT_ROUTE_CREATED`, `UNIT_ROUTE_LABEL_CHANGED`, `UNIT_ROUTE_CONTENT_REPLACED`,
+  `UNIT_ROUTE_DELETED`, the owning unit as `kind:id`), the tool switch
+  (`TRADE_ROUTE_SETTINGS_CHANGED`), the admin reset of stop ratings (`STOP_RATINGS_RESET`: scale,
+  object, number removed), the daily rating cleanup as a system summary
+  (`STOP_RATING_CLEANUP_FINISHED`: ended by age, by patch change; a run that deleted nothing records
+  nothing), one summary per deleted account (`TRADE_ROUTES_PURGED_ON_USER_DELETION`: saved routes,
+  shares, unit routes left without a contributor), and `TRADE_ROUTE_AUDIT_EXPORTED` /
+  `TRADE_ROUTE_AUDIT_PURGED`. The subject label of a route is its stop sequence of UEX terminal names,
+  never its name; name, note and share code never enter a row (REQ-TRADE-171). A client's write names
+  its client (REQ-AUDIT-005). The area is exempt from `AuditDomainSilenceAnomaly`, since its switch is
+  off by default.
+- **Missionen** — mission routes added, relabelled, plan updated (with its cause), fleet changed,
+  reordered and removed (`MISSION_ROUTE_*`, `MISSION_ROUTES_REORDERED`, REQ-TRADE-172), and every
+  state change of a mission flight (`MISSION_FLIGHT_*`, the expiry with the system as actor,
+  REQ-TRADE-173). Ids, quantities and amounts only; the crew-board's "fleet changed" marker is no
+  event of its own.
+- **Katalog** — `CATALOGUE_SYNC_RUN_FINISHED` of the hourly price job and the daily orbit-distance and
+  jump-point jobs carries the detail `job` (`prices`, `distances`, `jump_points`, REQ-TRADE-174).
+
+**Deliberately not audited** (REQ-TRADE-175): route jobs of every lane and channel, with a working
+state's edits and marks — computations, counted by their metrics; a saved route's automatic snapshot
+refresh and "last opened" — a consequence of reading; a member's stop overheads and convoy
+surcharges — personal settings, like the navigation preferences; **single rating reports** (a
+report, its same-day replacement, deleting one's own; web and exchange) — a row stores the actor's
+handle, and ratings are anonymous to everyone, admins included; a report's stored origin names a
+client; **personal flights and the flight history** — a member's own working state, where a trail
+would record personal habits.
+
+The types join the viewer's per-area event-type lists and the DE/EN labels
+(`admin.audit.domain.TRADE_ROUTE`, `admin.audit.event.*`, `pdf.audit.title.TRADE_ROUTE`); both
+exhaustive domain switches carry the new case.
+
+**Acceptance**
+
+- [ ] Each audited trade-route write records exactly one event of its type, a client's with its
+  client id.
+- [ ] A search, a single rating report and a personal flight's tick record no row.
+
 ### REQ-AUDIT-002 — Unified admin audit viewer
 
 All seventeen logs are read on **one** admin page (`/admin/audit-log`) with a **tab switcher**

@@ -572,3 +572,23 @@ Authority: [REQ-HANGAR-034…037, REQ-HANGAR-041](../specs/hangar-loaners.md),
 Authority: [REQ-CATX-001…027](../specs/catalogue-exchange.md),
 [ADR-0465](../adr/0465-the-catalogue-reaches-clients-in-a-member-and-a-public-variant.md),
 [ADR-0466](../adr/0466-catalogue-domains-are-delivered-as-versioned-snapshots.md).
+
+## 6.21 A member computes a trade route (specified, not built)
+
+1. **The gate.** The planner's request passes the member gate and the tool switch; while the switch
+   is off it answers `404 TRADE_ROUTES_DISABLED` (REQ-TRADE-165, REQ-TRADE-168).
+2. **The job.** The backend answers `202` with a route job held in Redis, or the result of a matching
+   finished job at once (REQ-TRADE-039, REQ-TRADE-040). A worker of the search lane runs it on its
+   replica's snapshot; a full lane answers `503` and counts the refusal (REQ-TRADE-042,
+   REQ-TRADE-178).
+3. **The progress.** Each status change and intermediate result publishes to the member's room
+   `traderoutes:{userId}`; the page fetches the job state and replaces the route in place, polling
+   while the socket is down (REQ-TRADE-041, REQ-TRADE-183).
+4. **The end.** The job ends at completion, at the 60-second deadline or on "stop"; the outcome
+   counts in the route-job metrics and writes no audit row (REQ-TRADE-175).
+5. **New data.** After the next price sync the room `traderoutes-data` makes the open page show "new
+   prices – check route"; the route changes only on the member's click (REQ-TRADE-008,
+   REQ-TRADE-186).
+
+Authority: [`trade-routes.md`](../specs/trade-routes.md),
+[ADR-0473](../adr/0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md).

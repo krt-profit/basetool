@@ -221,6 +221,10 @@ distribution's own `dnf-automatic.timer` with a role drop-in; none rides the con
 | `basetool-container-cleanup` | Saturday 02:00 UTC | `deploy` | Weekly prune of stopped containers, superseded image names, unused images and networks — never volumes (§7.4a) |
 | `dnf-automatic` | daily 07:00 (+ up to 15 min) | `root` | Security advisories only, container runtime excluded, never reboots; each run records itself for `HostSecurityUpdates*` / `HostRebootRequired` (`REQ-OPS-032`) |
 
+The application's own scheduled jobs are no host timers: they run inside the backend as
+`ScheduledJob`s with task metrics (REQ-OBS-011). The specified route tool adds five of them, which run
+whatever its switch ([`trade-routes.md`](../specs/trade-routes.md), REQ-TRADE-169, REQ-TRADE-177).
+
 ### 7.4a The weekly cleanup never prunes volumes
 
 `basetool-container-cleanup` (ADR-0194) runs `container-cleanup.sh` through `lib/container-runtime.sh`

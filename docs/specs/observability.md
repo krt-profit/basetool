@@ -5391,3 +5391,57 @@ cache's hit ratio and page answers by cache status.
 `monitoring/grafana/dashboards/15-exchange.json`, `scripts/check-edge-nginx.sh` · **Related:**
 REQ-CATX-016, REQ-CATX-017, REQ-OBS-006,
 REQ-OBS-011, REQ-OBS-012 · **Issues:** #3109
+
+### REQ-OBS-028 — The route tool is measured and alerted
+
+> [!note] Specified, not implemented. The route tool's own spec holds the rules
+> ([`trade-routes.md`](trade-routes.md), REQ-TRADE-177…182); this entry is the map the monitoring
+> plane reads them from.
+
+The route tool ([`trade-routes.md`](trade-routes.md)) is a lean metric core on the backend job
+(`application="basetool-backend"`). Every label is a fixed enumeration; no member, unit, mission,
+route, flight or job id is a label (REQ-OBS-006).
+
+- **Scheduled jobs** (REQ-TRADE-177). `uex_price_sync` (hourly), `uex_distance_sync`,
+  `uex_jump_point_sync`, `stop_rating_cleanup` and `traderoute_flight_cleanup` (daily) report through
+  `TaskMetrics` like the wrapped jobs of REQ-OBS-011 and run whatever the tool switch. The price step
+  leaves `uex_sync`.
+- **Route jobs** (REQ-TRADE-178). `basetool_traderoute_jobs_total{lane,type,length,channel,outcome}`,
+  `basetool_traderoute_job_duration_seconds{lane,type,length}` and
+  `basetool_traderoute_job_refusals_total{reason}`, every reason registered at zero. Exchange clients
+  also count in the per-client counters of REQ-XCH-028.
+- **Gauges** (REQ-TRADE-179). `basetool_traderoute_enabled` (the tool switch, the guard of the engine
+  alerts), `basetool_traderoute_snapshot_age_seconds` per replica while the switch is on, and
+  `basetool_uex_price_rows{freshness}`.
+- **Flights** (REQ-TRADE-180). `basetool_traderoute_flights_total{kind,outcome}` and
+  `basetool_traderoute_flight_conflicts_total{part}`.
+- **Audit.** The `TRADE_ROUTE` domain counts in `basetool_audit_events_total{domain}` and is excluded
+  from `AuditDomainSilenceAnomaly` (REQ-TRADE-170).
+
+Alerts, all `warning`, each with a promtool rule test that fires and stays silent
+(REQ-TRADE-181):
+
+- **`TradeRoutePriceSyncStale`**: no successful `uex_price_sync` for 3 hours, guarded by the job's own
+  `basetool_scheduled_job_enabled`, whatever the tool switch. `ExternalSyncStale` no longer covers
+  prices.
+- `ScheduledJobStale` gains `uex_distance_sync`, `uex_jump_point_sync`, `stop_rating_cleanup` and
+  `traderoute_flight_cleanup`.
+- Only while `basetool_traderoute_enabled == 1`: **`TradeRouteSnapshotStale`** (a replica's snapshot
+  older than 2 hours, for 10 minutes), **`TradeRouteJobFailures`** (`failed` plus `lease_expired`
+  above 5 % of the route jobs over 30 minutes), **`TradeRouteSearchLaneSaturated`** (more than 20
+  `search_lane_full` refusals in 15 minutes, for 15 minutes) and **`TradeRouteDeadlineHits`** (more
+  than 25 % of the `length="short"` searches ending at the deadline over 1 hour).
+
+The dashboard `monitoring/grafana/dashboards/16-trade-routes.json` shows the data jobs, the route jobs
+split by length and channel, the refusals, the snapshot and price age, the switch and the flights
+(REQ-TRADE-182).
+
+**Acceptance**
+
+- [ ] Every alert above has a promtool rule test that fires and stays silent; the engine alerts stay
+  silent while the switch is off.
+- [ ] The five jobs appear in the scheduled-job panels and their staleness alerts.
+- [ ] The dashboard renders each panel from a metric listed here.
+
+**Related:** REQ-OBS-005, REQ-OBS-006, REQ-OBS-011, REQ-XCH-028, REQ-TRADE-177…182 · **Issues:**
+[#3467](https://github.com/krt-profit/basetool/issues/3467)
