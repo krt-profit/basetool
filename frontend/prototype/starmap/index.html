@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYP – Sternenkarte</title>
+<meta name="claude:search" content="Interactive throwaway prototype of a dark star map with a place list. Compares a top view, a schematic line view and a 3D view, with zoom levels, filters, stock signs and a specimen page of symbols and planet surfaces.">
+<style nonce="{{NONCE}}">
+{{CSS}}
+</style>
+</head>
+<body>
+{{SPRITE}}
+<div id="proto"></div>
+<header class="sm-head">
+  <h1>Sternenkarte</h1>
+  <nav id="crumbs" aria-label="Ebene"></nav>
+  <div id="tools"></div>
+</header>
+<main class="sm-body">
+  <div id="stage" tabindex="0" role="group" aria-label="Sternenkarte. Pfeiltasten wählen einen Ort, Enter öffnet ihn, Plus und Minus zoomen, Escape geht eine Ebene höher. Alle Orte stehen auch in der Ortsliste.">
+    <canvas id="gl" aria-hidden="true"></canvas>
+    <svg id="map" aria-hidden="true"></svg>
+    <div id="controls"></div>
+  </div>
+  <aside id="panel" aria-label="Ortsliste" data-size="peek">
+    <button type="button" id="sheet" aria-controls="list"><span id="sheet-title">Ortsliste</span></button>
+    <div class="sm-search"><input type="search" id="search" placeholder="Ort suchen …" aria-label="Ort suchen"></div>
+    <h2 id="list-title"></h2>
+    <div id="list"></div>
+  </aside>
+  <div id="filter"></div>
+  <div id="specimen"></div>
+</main>
+<div id="live" class="visually-hidden" aria-live="polite"></div>
+<script nonce="{{NONCE}}">
+{{JS}}
+</script>
+</body>
+</html>
