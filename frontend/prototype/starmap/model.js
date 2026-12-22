@@ -93,7 +93,7 @@ const EQUIPMENT = {
 const state = {
   variant: 'A', at: 'stanton', selected: null, cursor: null, kinds: {}, equipment: new Set(), mine: false, org: false,
   onlyStock: false, stars: true, sign: 'crate', exponent: 0.6, query: '', panel: 'peek', filterOpen: false,
-  layout: '1', switches: 'open', routeTone: 'blue', badge: 'chip', recede: 'half', layersOpen: false, listOpen: false,
+  layout: '2', switches: 'menu', routeTone: 'blue', badge: 'chip', recede: 'half', layersOpen: false, listOpen: false,
   ware: null, source: null, tab: 'info', bodyInfo: false, shop: null, itemQuery: '', shown: 60, terminal: 0,
   route: null, showRoute: true, flight: null, reader: false, routeState: null, measure: null, avoid: false, calcFailed: false,
   load: {}, notice: null, limited: false, wareFailed: false, scenario: '', flash: false, page: null, bump: 0,

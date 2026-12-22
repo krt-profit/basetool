@@ -25,7 +25,7 @@ function mini(key) {
   const box = h('div', { class: `sm-mini sm-mini--${systems.length}` });
   const fill = () => box.replaceChildren(...systems.map((id) => {
     const across = Math.max(1, Math.min(systems.length, Math.floor((box.clientWidth + 8) / 308)));
-    const wide = (box.clientWidth - 8 * (across - 1)) / across;
+    const wide = systems.length > 1 && innerWidth < 768 ? box.clientWidth * 0.84 : (box.clientWidth - 8 * (across - 1)) / across;
     const tall = systems.length > across ? 132 : 190;
     return h('button', { type: 'button', class: 'sm-mini__field', 'aria-label': `Route in ${byId.get(id).n} auf der Sternenkarte öffnen`, onclick: () => { state.page = null; openRoute(key); go(id); } }, smallMap(key, id, Math.round(wide) - 2, tall), h('span', {}, byId.get(id).n));
   }));

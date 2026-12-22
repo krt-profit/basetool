@@ -55,6 +55,7 @@ function placeLabels(nodes, w, ht, fixed, taken = [], mini = false) {
   for (const n of [...nodes].sort((a, b) => rank(a) - rank(b))) {
     if (n.focus || n.items || n.planets || (mini && !mini.has(n.o.id))) continue;
     if (recede && !fixed && isPlace(n.o) && !keepSet.has(n.o.id) && n.o.id !== state.selected) continue;
+    if (touch() && state.measure?.points.length > 1 && isPlace(n.o) && !keepSet.has(n.o.id) && n.o.id !== state.selected) continue;
     const body = !isPlace(n.o);
     const count = body && !mini && n.o.k !== 'star' ? placesUnder(n.o).length : null;
     const size = body ? 13 : 11.5;

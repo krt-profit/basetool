@@ -117,7 +117,7 @@ function renderBars() {
   ].filter(Boolean));
   $('filter').replaceChildren(...(state.filterOpen ? [filterPanel()] : []));
   $('views').replaceChildren(...[state.switches === 'open' ? viewSwitch() : null,
-    h('button', { type: 'button', class: 'btn btn-ghost sm-layerbtn', 'aria-expanded': String(state.layersOpen), 'aria-label': state.switches === 'open' ? 'Ebenen' : 'Ansicht', onclick: () => set({ layersOpen: !state.layersOpen, filterOpen: false }) }, own('layers'), h('span', {}, state.switches === 'open' ? 'Ebenen' : 'Ansicht')),
+    h('button', { type: 'button', class: 'btn btn-ghost sm-layerbtn', 'aria-expanded': String(state.layersOpen), 'aria-label': state.switches === 'open' ? 'Ebenen' : `Ansicht: ${variant().name}`, onclick: () => set({ layersOpen: !state.layersOpen, filterOpen: false }) }, own('layers'), h('span', { class: state.switches === 'open' ? '' : 'sm-viewname' }, state.switches === 'open' ? 'Ebenen' : variant().name)),
     state.layersOpen ? layersPop() : null].filter(Boolean));
   $('controls').replaceChildren(
     button('Hineinzoomen', 'plus', () => zoomBy(1.6, size()[0] / 2, size()[1] / 2)),
