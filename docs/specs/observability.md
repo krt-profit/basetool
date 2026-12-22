@@ -5452,3 +5452,22 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 **Related:** REQ-OBS-005, REQ-OBS-006, REQ-OBS-011, REQ-XCH-028, REQ-TRADE-177…182 · **Issues:**
 [#3467](https://github.com/krt-profit/basetool/issues/3467)
+
+### REQ-OBS-029 — The starmap is measured and alerted
+
+> [!note] Specified, not implemented. The rules are REQ-MAP-007 and REQ-MAP-036 of
+> [`starmap.md`](starmap.md); this entry is the map the monitoring plane reads them from.
+
+- **Metrics.** `basetool_starmap_objects{kind}`, `basetool_starmap_measurements_total{outcome}` and
+  `basetool_starmap_measurement_duration_seconds` on the backend job. Every label is a fixed
+  enumeration; no member, place, commodity, ship or search text is a label (REQ-OBS-006).
+- **Alerts**, all `warning`: `StarmapObjectsMissing`, `StarmapErrors`, `StarmapSlow`.
+- **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`.
+
+**Acceptance**
+
+- [ ] Every alert above has a promtool rule test that fires and stays silent.
+- [ ] The dashboard renders each panel from an existing metric.
+
+**Related:** REQ-OBS-006, REQ-OBS-011, REQ-MAP-007, REQ-MAP-036 · **Issues:**
+[#4355](https://github.com/krt-profit/basetool/issues/4355)
