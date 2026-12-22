@@ -85,8 +85,8 @@ class MissionPeerRedactionSentinelTest {
 
     assertThat(leaks).isEmpty();
     assertThat(usersSeen)
-        .as("the walk must reach the participant users and the ship owners, else it proves nothing")
-        .isGreaterThanOrEqualTo(2);
+        .as("the walk must reach the participant users, else it proves nothing")
+        .isPositive();
   }
 
   /** A reader sees the owner and the managers of the mission, without their usernames. */

@@ -19,11 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.internal;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserDtoRedaction;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantDto;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionShipDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnitDto;
 import java.util.List;
 import java.util.Set;
@@ -109,7 +109,8 @@ public class MissionPeerRedactor {
   }
 
   /**
-   * Redacts an assigned unit for a peer by cleaning its nested {@link ShipDto} (REQ-SEC-040).
+   * Redacts an assigned unit for a peer by cleaning its nested {@link MissionShipDto}
+   * (REQ-SEC-040).
    *
    * @param dto the unit DTO from the mapper; never {@code null}
    * @return a copy whose ship owner is reduced to the public callsign tuple
@@ -130,32 +131,15 @@ public class MissionPeerRedactor {
   }
 
   /**
-   * Redacts a ship DTO for a peer by reducing its owner via {@link #cleanupUserForPeer}
-   * (REQ-SEC-040).
+   * Redacts a mission's ship for a peer by reducing its owner to the peer reference (REQ-SEC-040).
    *
-   * @param dto the ship DTO nested in an assigned unit; never {@code null}
-   * @return a copy whose owner is redacted for a peer and which carries no pledge data and no
-   *     origin; the loaner mark stays, since a loaner has neither (REQ-HANGAR-035)
+   * @param dto the ship of an assigned unit or of the unit ship picker; never {@code null}
+   * @return a copy whose owner is redacted for a peer
    */
   @NotNull
-  public ShipDto cleanupShipForPeer(@NotNull ShipDto dto) {
-    return new ShipDto(
-        dto.id(),
-        dto.name(),
-        dto.shipType(),
-        dto.insurance(),
-        dto.location(),
-        dto.fitted(),
-        dto.owner() == null ? null : cleanupUserForPeer(dto.owner()),
-        dto.owningSquadron(),
-        dto.version(),
-        dto.owningOrgUnitVersion(),
-        null,
-        null,
-        dto.relocationPending(),
-        dto.loaner(),
-        null,
-        false);
+  public MissionShipDto cleanupShipForPeer(@NotNull MissionShipDto dto) {
+    return new MissionShipDto(
+        dto.id(), dto.shipType(), UserDtoRedaction.toPeerReference(dto.owner()), dto.loaner());
   }
 
   /**

@@ -24,7 +24,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
@@ -51,8 +53,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultMatcher;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.WebApplicationContext;
@@ -238,6 +243,70 @@ class MissionUnitShipOptionsTest {
             content()
                 .string(
                     Matchers.not(Matchers.containsString(nonParticipantShip.getId().toString()))));
+  }
+
+  @Test
+  void unitShipOptions_carryOnlyWhatTheMissionPageShowsOfAShip() throws Exception {
+    mockMvc
+        .perform(
+            get("/api/v1/missions/" + mission.getId() + "/unit-ship-options")
+                .with(callerWithRole(UUID.randomUUID(), "ROLE_ADMIN")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(carriesOnlyMissionShipFields("$[0]"))
+        .andExpect(carriesOnlyMissionShipFields("$[1]"));
+  }
+
+  @Test
+  void aMissionReadByAMember_carriesOnlyWhatTheMissionPageShowsOfAnAssignedShip() throws Exception {
+    missionStructureService.addUnitToMission(
+        mission.getId(),
+        "Alpha",
+        null,
+        participantShipSameOrgUnit.getId(),
+        false,
+        null,
+        null,
+        null);
+
+    mockMvc
+        .perform(
+            get("/api/v1/missions/" + mission.getId())
+                .with(
+                    callerWithRole(
+                        participantShipOtherOrgUnit.getOwner().getId(), "ROLE_KRT_MEMBER")))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.assignedUnits[0].ship.id")
+                .value(participantShipSameOrgUnit.getId().toString()))
+        .andExpect(jsonPath("$.assignedUnits[0].ship.owner.effectiveName").value("ship_opts_a"))
+        .andExpect(carriesOnlyMissionShipFields("$.assignedUnits[0].ship"));
+  }
+
+  @Test
+  void aUnitWriteByAnAdmin_carriesOnlyWhatTheMissionPageShowsOfTheShip() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/v1/missions/" + mission.getId() + "/units")
+                .with(callerWithRole(UUID.randomUUID(), "ROLE_ADMIN"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"name\":\"Alpha\",\"isHighValueUnit\":false,\"shipId\":\""
+                        + participantShipSameOrgUnit.getId()
+                        + "\"}"))
+        .andExpect(status().isOk())
+        .andExpect(carriesOnlyMissionShipFields("$[0].ship"));
+  }
+
+  private static ResultMatcher carriesOnlyMissionShipFields(String shipPath) {
+    return jsonPath(
+        shipPath + ".keys()", Matchers.containsInAnyOrder("id", "shipType", "owner", "loaner"));
+  }
+
+  private static RequestPostProcessor callerWithRole(UUID subject, String role) {
+    return jwt()
+        .jwt(builder -> builder.subject(subject.toString()))
+        .authorities(new SimpleGrantedAuthority(role));
   }
 
   private User saveUser(String username) {

@@ -19,14 +19,13 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.web;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipMapper;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import de.greluc.krt.profit.basetool.backend.mission.api.Mission;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionCrew;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionCrewDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionMapper;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionShipDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnit;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnitDto;
 import de.greluc.krt.profit.basetool.backend.mission.internal.AddCrewRequest;
@@ -65,7 +64,6 @@ public class MissionStructureController {
 
   private final MissionStructureService missionStructureService;
   private final MissionMapper missionMapper;
-  private final ShipMapper shipMapper;
   private final MissionHttpProjection projection;
 
   /**
@@ -193,10 +191,10 @@ public class MissionStructureController {
               + "by registered participants (regardless of OrgUnit, concept ships excluded) plus "
               + "ships already assigned to a unit of the mission; `loaner` marks a loaner. "
               + "Restricted to callers who may manage the mission.")
-  public List<ShipDto> getUnitShipOptions(@PathVariable @NotNull UUID id) {
+  public List<MissionShipDto> getUnitShipOptions(@PathVariable @NotNull UUID id) {
     return projection.cleanupShipsForPeer(
         missionStructureService.getSelectableUnitShips(id).stream()
-            .map(shipMapper::toDto)
+            .map(missionMapper::toDto)
             .toList());
   }
 

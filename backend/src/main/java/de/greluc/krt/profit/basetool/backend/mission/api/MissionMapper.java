@@ -24,7 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.FrequencyTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.JobTypeDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeMapper;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipMapper;
+import de.greluc.krt.profit.basetool.backend.hangar.api.Ship;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.kernel.OrgUnitKind;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.OrgUnit;
@@ -48,7 +48,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 /** MapStruct mapper between Mission entities and DTOs. */
 @Mapper(
     config = CentralMapperConfig.class,
-    uses = {ShipMapper.class, ShipTypeMapper.class, UserMapper.class, SquadronMapper.class})
+    uses = {ShipTypeMapper.class, UserMapper.class, SquadronMapper.class})
 public abstract class MissionMapper {
 
   /** Projects the operation a mission belongs to from the per-transaction operation memo. */
@@ -96,8 +96,8 @@ public abstract class MissionMapper {
   }
 
   /**
-   * Seeds the {@link UserMapper} request memo for every participant user and ship owner of the full
-   * mission DTO in two queries (REQ-DATA-003).
+   * Seeds the {@link UserMapper} request memo for every participant user of the full mission DTO in
+   * two queries (REQ-DATA-003).
    *
    * <p>Runs only when the target is {@link MissionDto}.
    *
@@ -112,11 +112,6 @@ public abstract class MissionMapper {
     List<User> users = new ArrayList<>();
     for (MissionParticipant participant : mission.getParticipants()) {
       users.add(participant.getUser());
-    }
-    for (MissionUnit unit : mission.getAssignedUnits()) {
-      if (unit.getShip() != null) {
-        users.add(unit.getShip().getOwner());
-      }
     }
     rosterUserMapper.primeStaffelMemberships(users);
   }
@@ -157,6 +152,14 @@ public abstract class MissionMapper {
   /** Maps a {@link MissionUnit} to its DTO with a deterministic leader-first crew ordering. */
   @Mapping(target = "crew", expression = "java(resolveCrew(unit))")
   public abstract MissionUnitDto toDto(MissionUnit unit);
+
+  /**
+   * Maps a hangar {@link Ship} to the fields a mission shows of it (REQ-SEC-040).
+   *
+   * @param ship the entity to project; {@code null} returns {@code null}
+   * @return the ship as a mission shows it
+   */
+  public abstract MissionShipDto toDto(Ship ship);
 
   /** Maps a {@link MissionCrew} entity to its DTO, flattening the participant id / display name. */
   @Mapping(target = "participantId", source = "participant.id")

@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.frontend.mission.client;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.FrequencyTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.JobTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
-import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
@@ -47,6 +46,7 @@ import de.greluc.krt.profit.basetool.frontend.mission.model.MissionFrequencyDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionListDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionObjectiveDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionParticipantDto;
+import de.greluc.krt.profit.basetool.frontend.mission.model.MissionShipDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionStepDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionUnitDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.PatchMissionCoreRequest;
@@ -106,8 +106,8 @@ public class MissionBackendClient {
   private static final ParameterizedTypeReference<PageResponse<FrequencyTypeDto>>
       FREQUENCY_TYPE_PAGE = new ParameterizedTypeReference<PageResponse<FrequencyTypeDto>>() {};
 
-  private static final ParameterizedTypeReference<List<ShipDto>> SHIP_LIST =
-      new ParameterizedTypeReference<List<ShipDto>>() {};
+  private static final ParameterizedTypeReference<List<MissionShipDto>> SHIP_LIST =
+      new ParameterizedTypeReference<List<MissionShipDto>>() {};
 
   private static final ParameterizedTypeReference<PageResponse<ShipTypeDto>> SHIP_TYPE_PAGE =
       new ParameterizedTypeReference<PageResponse<ShipTypeDto>>() {};
@@ -299,7 +299,7 @@ public class MissionBackendClient {
    * @return the ships, or {@code null} when the backend sent no body
    */
   @Nullable
-  public List<ShipDto> unitShipOptions(@NotNull UUID id) {
+  public List<MissionShipDto> unitShipOptions(@NotNull UUID id) {
     return backendApiClient.get("/api/v1/missions/{id}/unit-ship-options", SHIP_LIST, id);
   }
 

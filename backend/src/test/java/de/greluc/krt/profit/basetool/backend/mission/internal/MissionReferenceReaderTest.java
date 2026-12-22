@@ -54,7 +54,7 @@ class MissionReferenceReaderTest {
 
   @BeforeEach
   void setUp() {
-    MissionMapper mapper = new MissionMapperImpl(null, null, null, null);
+    MissionMapper mapper = new MissionMapperImpl(null, null, null);
     reader = new MissionReferenceReader(missionRepository, missionVisibility, mapper);
   }
 

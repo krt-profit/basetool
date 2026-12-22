@@ -64,6 +64,7 @@ import de.greluc.krt.profit.basetool.frontend.mission.model.MissionDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionFinanceTotalsDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionFrequencyDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionParticipantDto;
+import de.greluc.krt.profit.basetool.frontend.mission.model.MissionShipDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionTemplatePlan;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionUnitDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.UpdateCustomFrequencyRequest;
@@ -2107,38 +2108,10 @@ class MissionPageControllerMvcTest {
     de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto shipType =
         new de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto(
             shipTypeId, "Fighter", null, null, null, false);
-    de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto participantShip =
-        new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
-            participantShipId,
-            "P-Ship",
-            shipType,
-            "10",
-            null,
-            false,
-            participantUser,
-            null,
-            1L,
-            0L,
-            null,
-            null,
-            false,
-            false);
-    de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto outsiderShip =
-        new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
-            outsiderShipId,
-            "O-Ship",
-            shipType,
-            "10",
-            null,
-            false,
-            outsiderUser,
-            null,
-            1L,
-            0L,
-            null,
-            null,
-            false,
-            false);
+    MissionShipDto participantShip =
+        new MissionShipDto(participantShipId, shipType, referenceTo(participantUser), false);
+    MissionShipDto outsiderShip =
+        new MissionShipDto(outsiderShipId, shipType, referenceTo(outsiderUser), false);
 
     MissionDto mission =
         new MissionDto(
@@ -2278,54 +2251,12 @@ class MissionPageControllerMvcTest {
     de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto shipType =
         new de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto(
             shipTypeId, "Fighter", null, null, null, false);
-    de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto participantShip =
-        new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
-            participantShipId,
-            "P-Ship",
-            shipType,
-            "10",
-            null,
-            false,
-            participantUser,
-            null,
-            1L,
-            0L,
-            null,
-            null,
-            false,
-            false);
-    de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto assignedShip =
-        new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
-            assignedShipId,
-            "A-Ship",
-            shipType,
-            "10",
-            null,
-            false,
-            outsiderUser,
-            null,
-            1L,
-            0L,
-            null,
-            null,
-            false,
-            false);
-    de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto strayShip =
-        new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
-            strayShipId,
-            "S-Ship",
-            shipType,
-            "10",
-            null,
-            false,
-            outsiderUser,
-            null,
-            1L,
-            0L,
-            null,
-            null,
-            false,
-            false);
+    MissionShipDto participantShip =
+        new MissionShipDto(participantShipId, shipType, referenceTo(participantUser), false);
+    MissionShipDto assignedShip =
+        new MissionShipDto(assignedShipId, shipType, referenceTo(outsiderUser), false);
+    MissionShipDto strayShip =
+        new MissionShipDto(strayShipId, shipType, referenceTo(outsiderUser), false);
 
     de.greluc.krt.profit.basetool.frontend.mission.model.MissionUnitDto assignedUnit =
         new de.greluc.krt.profit.basetool.frontend.mission.model.MissionUnitDto(
@@ -2957,22 +2888,8 @@ class MissionPageControllerMvcTest {
             "Polaris",
             false,
             de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus.FLIGHT_READY);
-    de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto loaner =
-        new de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto(
-            UUID.randomUUID(),
-            null,
-            polaris,
-            null,
-            null,
-            false,
-            kestrel,
-            null,
-            0L,
-            0L,
-            null,
-            null,
-            false,
-            true);
+    MissionShipDto loaner =
+        new MissionShipDto(UUID.randomUUID(), polaris, referenceTo(kestrel), true);
     MissionUnitDto carrier =
         new MissionUnitDto(
             UUID.randomUUID(), "Carrier", polaris, loaner, null, false, null, null, 0L, List.of());
@@ -3014,6 +2931,18 @@ class MissionPageControllerMvcTest {
     assertThat(html.split("Polaris \\(Kestrel\\) · Loaner", -1))
         .as("the add and the edit dialog offer the loaner with its suffix")
         .hasSize(3);
+  }
+
+  /**
+   * Builds the reference a mission carries of a ship's owner.
+   *
+   * @param user the owner
+   * @return the owner's reference
+   */
+  private static UserReferenceDto referenceTo(
+      de.greluc.krt.profit.basetool.frontend.identity.model.UserDto user) {
+    return new UserReferenceDto(
+        user.id(), user.username(), user.displayName(), user.effectiveName(), user.rank());
   }
 
   /**

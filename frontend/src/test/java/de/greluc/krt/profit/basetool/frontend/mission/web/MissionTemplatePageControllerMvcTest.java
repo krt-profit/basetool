@@ -32,7 +32,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ConceptOverrideDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeStatus;
-import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.LayoutContextLoader.MeLayoutResponse;
@@ -44,6 +43,7 @@ import de.greluc.krt.profit.basetool.frontend.mission.model.MissionDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionFrequencyDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionObjectiveDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionObjectiveKind;
+import de.greluc.krt.profit.basetool.frontend.mission.model.MissionShipDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionStepDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionTemplateOwnerDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionTemplateSummaryDto;
@@ -194,7 +194,7 @@ class MissionTemplatePageControllerMvcTest {
                     UUID.randomUUID(),
                     "Scout",
                     shipType,
-                    mock(ShipDto.class),
+                    mock(MissionShipDto.class),
                     127.46,
                     true,
                     mock(UserReferenceDto.class),

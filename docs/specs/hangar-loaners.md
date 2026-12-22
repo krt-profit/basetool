@@ -65,9 +65,9 @@ never changes (REQ-HANGAR-017).
   `ShipCommands`). The pledge data are written only by the hangar import, which never matches a
   loaner. Its location, fitted mark and unit stay writable under the ship's rules.
 - **Bulk origin marks** (REQ-HANGAR-018) skip loaners and count them as skipped.
-- **Marked for every caller.** `ShipDto.loaner` is `true` for a loaner wherever a ship is read; the
-  peer redaction keeps it, since a loaner carries no pledge data or origin to withhold. A mission
-  unit takes a loaner like a ship (REQ-MISSION-006, REQ-HANGAR-005).
+- **Marked for every caller.** `loaner` is `true` for a loaner wherever a ship is read, in the
+  hangar's `ShipDto` and in a mission's `MissionShipDto` (REQ-SEC-040). A mission unit takes a
+  loaner like a ship (REQ-MISSION-006, REQ-HANGAR-005).
 - **Kept away where loaners are not shown.** The Exchange's ship feed never carries a loaner:
   `trg_ship_exchange_change`, the re-announcements of a ship type's ships, of a unit's ships and of
   a location's ships skip `LOANER` rows, and `ShipRepository#EXCHANGE_SHIPS` excludes them. A ship

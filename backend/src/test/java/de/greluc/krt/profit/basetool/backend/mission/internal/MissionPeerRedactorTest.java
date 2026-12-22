@@ -21,10 +21,6 @@ package de.greluc.krt.profit.basetool.backend.mission.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOrigin;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipOriginDto;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipPledgeDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.PayoutPreference;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
@@ -32,9 +28,9 @@ import de.greluc.krt.profit.basetool.backend.kernel.SquadronReferenceDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionOperationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantDto;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionShipDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionStepDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnitDto;
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
@@ -143,47 +139,29 @@ class MissionPeerRedactorTest {
     assertThat(redacted.participants().iterator().next().user().email()).isNull();
   }
 
-  /**
-   * The owner of each assigned unit's ship is redacted like any other user leaving the API
-   * (REQ-SEC-040).
-   */
+  /** The owner of each assigned unit's ship keeps the peer reference only (REQ-SEC-040). */
   @Test
   void cleanupMissionForPeer_redactsTheOwnerOfEachAssignedUnitsShip() {
-    UserDto shipOwner = fullUser();
-    MissionDto full = missionWithUnit(unitWithShipOwnedBy(shipOwner));
+    UserReferenceDto shipOwner = shipOwner();
+    MissionDto full = missionWithUnit(unitWithShip(shipOwner, false));
 
     MissionDto redacted = redactor.cleanupMissionForPeer(full);
 
-    UserDto owner = redacted.assignedUnits().getFirst().ship().owner();
-    assertThat(owner.roles()).isNull();
-    assertThat(owner.permissions()).isNull();
-    assertThat(owner.email()).isNull();
-    assertThat(owner.joinDate()).isNull();
-    assertThat(owner.discordLinked()).isNull();
-    assertThat(owner.isLogistician()).isFalse();
-    assertThat(owner.isMissionManager()).isFalse();
+    MissionUnitDto unit = redacted.assignedUnits().getFirst();
+    assertThat(unit.name()).isEqualTo("Alpha");
+    assertThat(unit.ship().id()).isEqualTo(full.assignedUnits().getFirst().ship().id());
+    UserReferenceDto owner = unit.ship().owner();
+    assertThat(owner.id()).isEqualTo(shipOwner.id());
     assertThat(owner.username()).isNull();
+    assertThat(owner.effectiveName()).isEqualTo("Bob");
     assertThat(owner.rank()).isEqualTo(5);
-    assertThat(redacted.assignedUnits().getFirst().name()).isEqualTo("Alpha");
-    assertThat(redacted.assignedUnits().getFirst().ship().name()).isEqualTo("Rocinante");
-  }
-
-  /** A peer never sees the ship owner's pledge data or origin (REQ-HANGAR-015, REQ-HANGAR-017). */
-  @Test
-  void cleanupMissionForPeer_dropsTheShipsPledgeAndOrigin() {
-    MissionDto redacted =
-        redactor.cleanupMissionForPeer(missionWithUnit(unitWithShipOwnedBy(fullUser())));
-
-    ShipDto ship = redacted.assignedUnits().getFirst().ship();
-    assertThat(ship.pledge()).isNull();
-    assertThat(ship.origin()).isNull();
   }
 
   /** A peer sees that a unit flies a loaner, which carries no pledge data or origin. */
   @Test
   void cleanupMissionForPeer_keepsTheLoanerMark() {
     MissionDto redacted =
-        redactor.cleanupMissionForPeer(missionWithUnit(unitWithShip(fullUser(), true)));
+        redactor.cleanupMissionForPeer(missionWithUnit(unitWithShip(shipOwner(), true)));
 
     assertThat(redacted.assignedUnits().getFirst().ship().loaner()).isTrue();
   }
@@ -202,31 +180,14 @@ class MissionPeerRedactorTest {
     assertThat(redacted.frequency()).isEqualTo(12.5);
   }
 
-  private static MissionUnitDto unitWithShipOwnedBy(UserDto owner) {
-    return unitWithShip(owner, false);
-  }
-
-  private static MissionUnitDto unitWithShip(UserDto owner, boolean loaner) {
-    ShipDto ship =
-        new ShipDto(
-            UUID.randomUUID(),
-            "Rocinante",
-            null,
-            "LTI",
-            null,
-            true,
-            owner,
-            new SquadronReferenceDto(UUID.randomUUID(), "Squadron", "SQ"),
-            1L,
-            0L,
-            new ShipPledgeDto("1001", LocalDate.of(2026, 1, 2), BigDecimal.TEN, "USD", true, true),
-            new ShipOriginDto(ShipOrigin.IN_GAME, false),
-            false,
-            loaner,
-            null,
-            false);
+  private static MissionUnitDto unitWithShip(UserReferenceDto owner, boolean loaner) {
+    MissionShipDto ship = new MissionShipDto(UUID.randomUUID(), null, owner, loaner);
     return new MissionUnitDto(
         UUID.randomUUID(), "Alpha", null, ship, 8.5, true, null, "note", 1L, List.of());
+  }
+
+  private static UserReferenceDto shipOwner() {
+    return new UserReferenceDto(UUID.randomUUID(), "bob.callsign", "Bob", "Bob", 5);
   }
 
   private static MissionDto missionWithUnit(MissionUnitDto unit) {
