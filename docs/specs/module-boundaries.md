@@ -343,8 +343,9 @@ The navigation preference store is the module `navigation`:
 - The domain map gains `module travel 3` and `module starmap 4`, each with a `package` rule, in the
   slice that creates the module, and the module floors rise with it.
 - `travel` depends on `catalogue` and lower ranks only. It publishes `travel.api`: the path and the
-  travel time between map objects, and an SPI that the hangar implements to give a stored ship's
-  drive.
+  travel time between map objects, and an SPI that gives a stored ship's drive. The hangar
+  implements it until the module `loadout` exists, which then implements it in the hangar's place
+  (REQ-LOADOUT-044).
 - `starmap` depends on `travel`, `catalogue` and lower ranks only. It publishes `starmap.api`, whose
   stock-source SPI `inventory`, `personalinventory`, `hangar` and `refinery` implement
   ([`starmap.md`](starmap.md)). `personalinventory` keeps publishing nothing.
