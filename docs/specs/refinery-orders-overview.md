@@ -538,6 +538,23 @@ after every in-place re-render (REQ-FE-001):
 `RefineryOrderPageController.viewOrderDetail`, `refinery-orders-details.html`,
 `refinery-hidden-input.js`, `refinery-good-scu.js`
 
+### REQ-REFINERY-031 — The refinery list filters by location
+
+> **Status:** Specified, not implemented.
+
+`/api/v1/refinery-orders/all`, `/my-orders` and `/counts` take an optional `locationId` that keeps the
+orders at that storage place, as AND with segment, search and owner. Unlike the search it narrows the
+counters too. It has a control on the page, stays in page and size links, is remembered (REQ-UI-017)
+and mirrored to the address, so the starmap links to it (REQ-MAP-034). It never widens the endpoint's
+scope.
+
+**Acceptance**
+
+- [ ] List and counters agree for a filtered place, in every segment.
+- [ ] A link with a `locationId` beats the remembered choice.
+
+**Issues:** [#4349](https://github.com/krt-profit/basetool/issues/4349)
+
 ## Out of scope
 
 - The order **detail**, **create**, **store**, **cancel** and screenshot-**import** flows — covered

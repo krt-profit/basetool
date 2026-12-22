@@ -524,6 +524,10 @@ Invariants that must hold:
   evict through the backend instead: `ShipTypeService` and `ManufacturerService` announce the global
   `catalogue` room after the commit (`CatalogueLiveSync`), and the Redis consumer of every frontend
   instance evicts `SHIP_TYPE` and `MANUFACTURER` with the other source catalogues below.
+- **The starmap's objects are a catalogue of their own** (REQ-MAP-013; specified, not built). One
+  entry holds all systems and is handed out per system. A P4K APPLY, a UEX sync that changes places,
+  terminals or jump connections, and an admin's change to a map object, link, storage place, shop or
+  terminal evict it. It holds no price and no stock.
 - **Per-principal calls are never URI-cached.** `/api/v1/users/me`, `/api/v1/me/capabilities`,
   `/api/v1/org-units/me/active`, `/api/v1/org-units/me/switchable` and `/api/v1/me/layout` share a URI across users; a URI-keyed cache would cross-contaminate
   them, so they remain plain `get(...)`.
