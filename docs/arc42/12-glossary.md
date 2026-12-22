@@ -363,6 +363,7 @@ Specified in [`hangar-loadouts.md`](../specs/hangar-loadouts.md) and
 | **belegt (evidenced)** | A calculator value that is a stored game value, or a sum whose name says exactly what it adds. |
 | **geschätzt (estimated)** | A calculator value from a written formula that predicts behaviour in the game; shown with its assumption. |
 | **strittig (disputed)** | A mark on a calculator value, on top of its level of evidence, that three members reported as wrong in the same direction. |
+| **effektiver Laderaum (effective cargo capacity)** | The freight a hangar ship holds with the loadout that counts. |
 | **Formelversion (formula version)** | The version of p4kx's formula contract a value was computed by. |
 | **geteiltes Loadout (shared loadout)** | The live view of a member's loadout, without crafting quality or its owner, that any signed-in member opens with its share code. |
 | **Teilen-Sperre (sharing ban)** | An admin's withdrawal of a member's right to share routes and loadouts by code. |
