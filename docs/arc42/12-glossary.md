@@ -323,3 +323,13 @@ shows.
 | **Ladung an Bord (cargo aboard)** | The commodities a flight's ships carry after their ticked loading jobs, already paid and still to be sold. |
 | **Flugverlauf (flight history)** | A member's list of ended personal flights, shown as „Meine Flüge“. |
 | **Etappenweg (leg path)** | The ordered starmap objects a leg was computed over: its two ends, the quantum-travel waypoints and the gateways. |
+
+## 12.11 Starmap
+
+Specified in [`docs/specs/starmap.md`](../specs/starmap.md), not built.
+
+| Term | Means |
+| --- | --- |
+| **Messung (measurement)** | A chain of measuring points on the starmap with the distance and, for a chosen ship, the flight time between them. |
+| **Messpunkt (measuring point)** | A place, Lagrange point or celestial body in a measurement. |
+| **Abschnitt (section)** | The way between two consecutive measuring points. Not a leg, which joins two stops of a trade route. |
