@@ -265,7 +265,7 @@ shows.
 | **Sprung-Zuschlag (jump overhead)** | Spool, calibration, alignment and cooldown time of a quantum jump. |
 | **Stopp-Zuschlag (stop overhead)** | The time at a stop besides loading: ship retrieval, take-off, ATC, atmosphere, landing. |
 | **Tunnelquerung (jump-tunnel crossing)** | The passage from one system to another through a jump point. |
-| **Ladeauftrag (loading job)** | One auto-load or auto-unload order at a commodity kiosk. |
+| **Ladeauftrag (loading job)** | One purchase or sale of one commodity by one ship at one stop: one auto-load or auto-unload order at a commodity kiosk, ticked in a flight with its actual quantity and price. |
 | **geschätzt (estimated)** | A time that rests on a substitute or a coarse input, shown with its reason. |
 | **Routenschiff / Schiffsliste (route ship / ship list)** | The ships a route is planned for, each with its drive, reserved cargo and starting capital. |
 | **reservierte Fracht (reserved cargo)** | The SCU a ship keeps free; the route plans with the capacity minus it. |
@@ -317,3 +317,8 @@ shows.
 | **Verfügbarkeit (availability)** | Whether the stock or demand UEX shows for a commodity at a terminal on one side was really there. |
 | **Zuverlässigkeit (reliability)** | Aggregated availability in percent. |
 | **Bewertungsergebnis (rating aggregate)** | The decayed, member-weighted value of one scale for one object, with its member count. |
+| **Flug (flight)** | A server-held copy of a route that a member or a mission route's fleet follows stop by stop, with its progress. |
+| **Einsatzflug (mission flight)** | The one flight of a mission route that its whole route fleet flies together, with one convoy position. |
+| **Ist-Menge / Ist-Preis (actual quantity / actual price)** | What a ship really loaded or sold at a loading job, and at which price per SCU. |
+| **Ladung an Bord (cargo aboard)** | The commodities a flight's ships carry after their ticked loading jobs, already paid and still to be sold. |
+| **Flugverlauf (flight history)** | A member's list of ended personal flights, shown as „Meine Flüge“. |
