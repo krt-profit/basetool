@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.frontend.mission.model;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
-import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.UserReferenceDto;
 import java.util.List;
@@ -37,7 +36,7 @@ public record MissionUnitDto(
     UUID id,
     String name,
     ShipTypeDto shipType,
-    ShipDto ship,
+    MissionShipDto ship,
     Double frequency,
     Boolean highValueUnit,
     UserReferenceDto responsibleUser,

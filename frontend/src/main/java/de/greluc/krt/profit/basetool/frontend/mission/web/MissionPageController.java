@@ -24,7 +24,6 @@ import static de.greluc.krt.profit.basetool.frontend.kernel.web.BackendErrorResp
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.FrequencyTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.JobTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
-import de.greluc.krt.profit.basetool.frontend.hangar.model.ShipDto;
 import de.greluc.krt.profit.basetool.frontend.identity.model.UserDto;
 import de.greluc.krt.profit.basetool.frontend.inventory.model.InventoryItemDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
@@ -46,6 +45,7 @@ import de.greluc.krt.profit.basetool.frontend.mission.model.MissionFinanceTotals
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionForm;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionListDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.MissionParticipantDto;
+import de.greluc.krt.profit.basetool.frontend.mission.model.MissionShipDto;
 import de.greluc.krt.profit.basetool.frontend.mission.model.ParticipantForm;
 import de.greluc.krt.profit.basetool.frontend.mission.model.UnitForm;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.OrgUnitMembershipOptionDto;
@@ -195,7 +195,7 @@ public class MissionPageController {
         parallelPageLoader.loadAsync(() -> contentOf(missionClient.frequencyTypes()));
     final CompletableFuture<List<ShipTypeDto>> allShipTypes =
         parallelPageLoader.loadAsync(() -> contentOf(missionClient.shipTypes()));
-    final CompletableFuture<List<ShipDto>> unitShipOptions =
+    final CompletableFuture<List<MissionShipDto>> unitShipOptions =
         withUnitShipOptions
             ? parallelPageLoader.loadAsync(() -> missionClient.unitShipOptions(id))
             : null;

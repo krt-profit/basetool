@@ -19,9 +19,9 @@
 
 package de.greluc.krt.profit.basetool.backend.mission.web;
 
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionParticipantDto;
+import de.greluc.krt.profit.basetool.backend.mission.api.MissionShipDto;
 import de.greluc.krt.profit.basetool.backend.mission.api.MissionUnitDto;
 import de.greluc.krt.profit.basetool.backend.mission.internal.MissionPeerRedactor;
 import de.greluc.krt.profit.basetool.backend.platform.api.AuthHelperService;
@@ -100,7 +100,7 @@ public class MissionHttpProjection {
    * @param ships the selectable ships
    * @return the same list for admins, otherwise a redacted copy
    */
-  public List<ShipDto> cleanupShipsForPeer(List<ShipDto> ships) {
+  public List<MissionShipDto> cleanupShipsForPeer(List<MissionShipDto> ships) {
     return authHelperService.isAdmin()
         ? ships
         : ships.stream().map(missionPeerRedactor::cleanupShipForPeer).toList();

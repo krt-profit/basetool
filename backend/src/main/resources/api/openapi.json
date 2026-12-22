@@ -47595,7 +47595,7 @@
                 "schema" : {
                   "type" : "array",
                   "items" : {
-                    "$ref" : "#/components/schemas/ShipDto"
+                    "$ref" : "#/components/schemas/MissionShipDto"
                   }
                 }
               }
@@ -108758,6 +108758,24 @@
           }
         }
       },
+      "MissionShipDto" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "loaner" : {
+            "type" : "boolean"
+          },
+          "owner" : {
+            "$ref" : "#/components/schemas/UserReferenceDto"
+          },
+          "shipType" : {
+            "$ref" : "#/components/schemas/ShipTypeDto"
+          }
+        }
+      },
       "MissionStepDto" : {
         "type" : "object",
         "properties" : {
@@ -108991,7 +109009,7 @@
             "$ref" : "#/components/schemas/UserReferenceDto"
           },
           "ship" : {
-            "$ref" : "#/components/schemas/ShipDto"
+            "$ref" : "#/components/schemas/MissionShipDto"
           },
           "shipType" : {
             "$ref" : "#/components/schemas/ShipTypeDto"

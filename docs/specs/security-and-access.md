@@ -3563,13 +3563,23 @@ stock's Logistician:
 > `peerReadableMissionEndpointsMustRedactPii`. The requirement — every nested user record gets its
 > own pass — is unchanged. The text below keeps the guest-era names where it tells the history.
 
+**A mission carries of a ship only what the mission page shows.** `MissionShipDto` holds the ship's
+`id`, `shipType`, `owner` as a `UserReferenceDto` and the `loaner` mark — for every reader, admins
+included, on every response that carries a unit (the mission reads and writes, `/missions/next`, the
+unit writes) and in the managers' ship picker (`GET /api/v1/missions/{id}/unit-ship-options`). The
+ship's name, insurance, location, `fitted` mark, pledge data, origin, owning org unit and versions
+never leave through a mission; another member's location and `fitted` leave the hangar API only as
+REQ-HANGAR-003 says. The owner of a peer's response goes through `cleanupShipForPeer`, which drops
+the username next to a display name. A mission response MUST NOT embed the hangar's `ShipDto`: a
+field added there would reach every reader of a public mission.
+
 The mission guest redactor's compiler-enforced exhaustiveness (the explicit full-field record
 reconstruction) only holds for records it actually **descends into**. A nested collection forwarded
 by reference is a hole in it, and MUST NOT contain a record that reaches a user, a squadron or free
 text without its own `cleanup…ForGuest` (now `cleanup…ForPeer`) pass.
 
-Concretely: `assignedUnits` is forwarded to outsiders as mission planning data, and each unit's
-`ship` carries a full `UserDto` owner. `UserMapper` nulls only `email`, so an un-redacted
+The leak that led here: `assignedUnits` was forwarded to outsiders as mission planning data, and
+each unit's `ship` carried a full `UserDto` owner. `UserMapper` nulls only `email`, so an un-redacted
 pass-through handed an **unauthenticated** caller of the public mission detail the ship owner's
 `roles` and `permissions` — i.e. who holds `ADMIN`/`OFFICER` — plus their free-text `description`,
 org-unit memberships, `joinDate` and `discordLinked`. `Ship.owner` is `nullable = false`, so any
@@ -3583,17 +3593,19 @@ asserts that a redaction method is *called*, never that the redaction is *comple
 
 **Acceptance**
 
-- [x] A peer's `GET /api/v1/missions/{id}` (written for the outsider, who no longer exists) returns
-  `assignedUnits[].ship.owner` with `roles`, `permissions`, `description`, `email`, `squadron`,
-  `squadrons`, `joinDate` and `discordLinked` all null, and the callsign tuple (`username`,
-  `displayName`, `effectiveName`, `rank`) intact.
+- [x] `assignedUnits[].ship.owner` is a `UserReferenceDto`, which has no field for roles,
+  permissions, description, e-mail, squadrons, join date or the Discord link; a peer gets no
+  username next to a display name.
+- [x] A ship in a mission read, in a unit write and in the ship picker has exactly the fields `id`,
+  `shipType`, `owner` and `loaner`, for a member and for an admin.
 - [x] ~~The strict outsider level inherits the pass from the member-peer level.~~ Retired with the
   outsider tier (ADR-0159); there is one level left.
 - [x] A unit with no assigned ship redacts without error.
 - [x] A walk over the types, not a list of cases: every record reachable from `MissionDto` is filled with sentinel values, peer redaction runs, and every `UserDto` left anywhere in the result holds only the public tuple (`id`, `username`, `displayName`, `effectiveName`, `rank`, `inKeycloak`, `version`); the owner and managers are hidden from a reader; no other type reachable from a mission declares a private member component (PRV-10). Proven able to fail with a planted `email`.
 
-**Enforced by:** `MissionPeerRedactorTest`, `MissionPeerRedactionSentinelTest` · **Code:** `MissionPeerRedactor#cleanupUnitForPeer`,
-`#cleanupShipForPeer` · **Related:** REQ-SEC-007, REQ-SEC-009, ADR-0159 (supersedes ADR-0034)
+**Enforced by:** `MissionPeerRedactorTest`, `MissionPeerRedactionSentinelTest`,
+`MissionUnitShipOptionsTest` · **Code:** `MissionPeerRedactor#cleanupUnitForPeer`,
+`#cleanupShipForPeer`, `MissionShipDto` · **Related:** REQ-SEC-007, REQ-SEC-009, ADR-0159 (supersedes ADR-0034)
 
 ### REQ-SEC-041 — The mission description is gated on membership, not on authentication
 

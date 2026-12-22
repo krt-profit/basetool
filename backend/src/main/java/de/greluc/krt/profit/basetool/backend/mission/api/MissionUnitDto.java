@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.mission.api;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeDto;
-import de.greluc.krt.profit.basetool.backend.hangar.api.ShipDto;
 import de.greluc.krt.profit.basetool.backend.identity.api.UserReferenceDto;
 import java.util.List;
 import java.util.UUID;
@@ -35,7 +34,7 @@ public record MissionUnitDto(
     UUID id,
     String name,
     @Nullable ShipTypeDto shipType,
-    @Nullable ShipDto ship,
+    @Nullable MissionShipDto ship,
     @Nullable Double frequency,
     Boolean highValueUnit,
     @Nullable UserReferenceDto responsibleUser,

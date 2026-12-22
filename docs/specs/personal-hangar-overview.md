@@ -476,7 +476,8 @@ format is detected from the payload, like the other formats (REQ-HANGAR-014 keep
   overwrites imported data.
 - **Privacy.** Pledge data are the owner's purchase data. They leave the backend only on the
   owner's own hangar endpoints (`/my-ships`, the owner's add / edit / unit change) and on the
-  admin member hangar; the mission views and every other `ShipDto` carry `pledge = null`.
+  admin member hangar; every other `ShipDto` carries `pledge = null`, and a mission's
+  ship has no such field (REQ-SEC-040).
 - **Schema.** `V463` drops the column `ship.production_status` and its check: a JSON imported
   before it keeps its ships and pledge data, and the status it stored is gone. Before that
   release, the owner reads the concept-ship override candidates from the column

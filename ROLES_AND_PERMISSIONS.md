@@ -83,12 +83,15 @@ Mission responses are cleaned up server-side in [`MissionController`](backend/sr
 through [`MissionPeerRedactor`](backend/src/main/java/de/greluc/krt/profit/basetool/backend/mission/internal/MissionPeerRedactor.java):
 
 - **Peer** (`cleanupMissionForPeer` / `cleanupParticipantForPeer` / `cleanupUnitForPeer` /
-  `cleanupShipForPeer`, all funnelling into `cleanupUserForPeer`) — for **every non-admin**: the owner, the managers and every nested user — participant, assigned ship's owner — are
+  `cleanupShipForPeer`) — for **every non-admin**: the owner, the managers and every nested user — participant, assigned ship's owner (as a reference: names and rank only) — are
   reduced to the peer shape (display/effective name, rank, description, squadrons; the username only
   without a display name): e-mail, roles, permissions, flags, join date and the Discord-link flag are dropped. The
   roster itself stays, as do the description, the organisation, the units, the frequencies, the
   Ablauf steps, the Ziele and each participant's payout preference and comment — a peer is a member
   of the organisation and reads the Einsatz's own planning data.
+- **Ships** — a mission shows of an assigned ship, and the managers' ship picker of each offered
+  ship, only its type, its owner and the loaner mark, to every reader including admins: no name,
+  insurance, location, fitted mark, owning unit or version (`MissionShipDto`, REQ-SEC-040).
 - The caller’s own `canEdit` and `canManageManagers` flags survive redaction. Anyone who may see the mission can see its owner and managers in the peer shape.
 
 Mission read access is decided upstream by `MissionAccessPolicy.canSeeMission`. The mission and every parent must pass the read check. An internal mission with an owning unit requires read scope in that unit, while members may read an ownerless internal mission.
