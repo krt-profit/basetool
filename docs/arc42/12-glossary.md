@@ -336,6 +336,8 @@ Specified in [`docs/specs/starmap.md`](../specs/starmap.md), not built.
 | **Oberflächentyp (surface type)** | How a planet or moon is drawn when shown large: one of seven types an admin sets. |
 | **Aufsicht / Schema / 3D** | The three views of the starmap: seen from above, as a tree without distances, and as a scene that can be turned. |
 | **Kartenebene (map layer)** | Something drawn over the map objects that a member can switch on, such as stock, a route or a measurement. |
+| **Routenansicht (route view)** | The map layer of one trade route or flight. |
+| **Kleine Karte (small map)** | The top view of a route without controls, inside a route or flight page. |
 | **Messung (measurement)** | A chain of measuring points on the starmap with the distance and, for a chosen ship, the flight time between them. |
 | **Messpunkt (measuring point)** | A place, Lagrange point or celestial body in a measurement. |
 | **Abschnitt (section)** | The way between two consecutive measuring points. Not a leg, which joins two stops of a trade route. |
