@@ -444,6 +444,13 @@ The platform modules reach the domains only through SPIs they own and the domain
 > data jobs, its audit domain `TRADE_ROUTE`, its switch and its live-sync rooms are REQ-TRADE-165…186;
 > the exchange family is [`trade-routes-exchange.md`](../specs/trade-routes-exchange.md).
 
+> **The modules `travel` and `starmap`** (specified, not built). `travel` holds positions,
+> obstructions, the system graph and the travel-time model that trade routes and the starmap share;
+> `starmap` serves the map objects, their details, filters and measuring, and reads stock through an
+> SPI that `inventory`, `personalinventory`, `hangar` and `refinery` implement
+> ([`starmap.md`](../specs/starmap.md);
+> [ADR-0481](../adr/0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md)).
+
 > **The `loadout` module** (specified, not built). It owns the loadouts of hangar ships, their slot
 > entries and private notes, and the calculator, at rank 8 above `hangar` and `blueprint`; missions,
 > trade routes and the exchange read it through `loadout.api`, and the hangar reports ship changes
