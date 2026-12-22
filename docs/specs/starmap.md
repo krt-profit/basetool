@@ -442,6 +442,7 @@ accepted this.
 
 - `/starmap` takes the chosen object by its id (a system, body or place), the open tab, kinds,
   equipment, and one commodity or item with its direction. The object also sets level and position.
+- An open route or flight stands in the address by kind and id (REQ-TRADE-193).
 - **Never in the address:** zoom and centre, the search text, the stock switches, *Nur Orte mit
   Bestand*, a stock source and a measurement.
 - Filters in a link replace the remembered ones (REQ-UI-017); a commodity is applied but not
@@ -489,7 +490,8 @@ accepted this.
 - Stock is cached nowhere (`no-store`, REQ-SEC-031). Place and commodity ids travel in the query
   string. No log line and no metric label names a member, place, search text, commodity, ship or
   stock.
-- Reading the map changes nothing and records no audit event (REQ-AUDIT-001).
+- Reading the map changes nothing and records no audit event (REQ-AUDIT-001). Its one writing place,
+  the step buttons of a running flight, follows the flight's rules (REQ-TRADE-194).
 
 **Acceptance**
 
