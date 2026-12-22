@@ -1,6 +1,7 @@
 # ADR-0345 — The P4K starmap tree leads and UEX locations link to it
 
-- **Status:** Accepted
+- **Status:** Accepted — decisions 1, 4 and 5 superseded by
+  [ADR-0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md)
 - **Date:** 2026-11-05
 - **Deciders:** @greluc
 - **Related:** the P4K catalogue spec (REQ-P4K-034…039, REQ-OBS-022) · the exchange spec · the audit spec · the observability
