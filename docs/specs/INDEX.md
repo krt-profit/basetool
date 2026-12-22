@@ -48,6 +48,7 @@ where one exists. Architecture decisions have a separate [ADR register](../adr/R
 | [Catalogue exchange: domains, variants and snapshots](catalogue-exchange.md) | CATX | Current |
 | [Kartellbank through the Exchange](bank-exchange.md) | BXCH | Current · [#3112](https://github.com/krt-profit/basetool/issues/3112) |
 | [Job orders through the Exchange](orders-exchange.md) | OXCH | Implemented · [#3607](https://github.com/krt-profit/basetool/issues/3607) |
+| [Trade routes on the exchange](trade-routes-exchange.md) | TXCH | Specified · [#4175](https://github.com/krt-profit/basetool/issues/4175) |
 
 ### Catalogue, stock and blueprints
 
@@ -197,7 +198,7 @@ REQ-<AREA>-<NNN>     e.g. REQ-MOD-002, REQ-SEC-088
 `<AREA>` is drawn from the same vocabulary as the issue "Affected Area" and the labels:
 `AUTH`, `SEC`, `ORG`, `ORDERS`, `INV`, `MISSION`, `REFINERY`, `HANGAR`, `BANK`,
 `ADMIN`, `UEX`, `UI`, `BE`, `FE`, `I18N`, `DATA`, `OPS`, `OBS`, `API`, `NOTIF`, `INGEST`,
-`AUDIT`, `ROLE`, `MARKET`, `XCH` (the external client exchange), `BXCH` (the Kartellbank on the exchange), `OXCH` (job orders on the exchange), `SUP` (Bedarf & Spenden), `PUR` (Ankauf), `MOD` (backend module boundaries), `P4K` (the P4K catalogue import), `PATCH` (the patch change), `REP` (the members' faction reputation), `TRADE` (trade routes). Numbers are never reused, even
+`AUDIT`, `ROLE`, `MARKET`, `XCH` (the external client exchange), `BXCH` (the Kartellbank on the exchange), `OXCH` (job orders on the exchange), `SUP` (Bedarf & Spenden), `PUR` (Ankauf), `MOD` (backend module boundaries), `P4K` (the P4K catalogue import), `PATCH` (the patch change), `REP` (the members' faction reputation), `TRADE` (trade routes), `TXCH` (trade routes on the exchange). Numbers are never reused, even
 after a requirement is removed — mark it superseded instead: keep the heading, suffix it with
 `*(superseded)*` and open the body with a dated callout naming what replaced it (the convention
 `security-and-access.md` uses for REQ-SEC-018 / REQ-SEC-021). `REQ-APP-*` (e.g. `REQ-APP-SYNC-*`)

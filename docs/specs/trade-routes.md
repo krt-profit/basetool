@@ -25,7 +25,8 @@ avoided places, a budget with cash flow and a duration from the ship's own quant
 This file holds the computation: the data a route rests on, the time model, the ship list, the
 route request, the system graph, the engine and its route jobs. Editing a route, the planner's
 surfaces, saved, shared, unit and mission routes, stop ratings, flights, permissions, audit and
-monitoring follow in their own sections of this file; the exchange contract lives in its own spec.
+monitoring follow in their own sections of this file; the exchange contract lives in its own spec,
+[`trade-routes-exchange.md`](trade-routes-exchange.md).
 The terms are in [arc42 §12.10](../arc42/12-glossary.md#1210-trade-routes).
 
 Configurable values below are Spring properties of the `traderoute` module, bound and validated at
@@ -657,7 +658,7 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - **One search job per member and channel:** a new search of a channel replaces its older one.
 - A Bucket4j budget per member for route jobs of both lanes, web and exchange together (30 per
   minute, `traderoute.jobs.budget`); `429` beyond it. Exchange clients have a daily cap of their own
-  in the exchange spec.
+  ([REQ-TXCH-009](trade-routes-exchange.md#req-txch-009--starting-a-route-job-is-a-computation-with-a-daily-cap)).
 - Each job runs single-threaded.
 
 **Acceptance**
