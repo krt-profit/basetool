@@ -411,7 +411,7 @@ either end.
 | [0342](0342-blueprint-stat-base-values-come-from-the-p4k-catalogue-and-the-sc-wiki-fills-gaps.md) | Blueprint stat base values come from the P4K catalogue and the SC Wiki fills gaps | Accepted |
 | [0343](0343-a-personal-blueprint-is-keyed-by-its-produced-items-guid.md) | A personal blueprint is keyed by its produced item's GUID | Accepted |
 | [0344](0344-game-texts-and-game-media-never-leave-the-basetool-to-third-parties.md) | Game texts and game media never leave the Basetool to third parties | Accepted |
-| [0345](0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) | The P4K starmap tree leads and UEX locations link to it | Accepted |
+| [0345](0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) | The P4K starmap tree leads and UEX locations link to it | Accepted · partly superseded by [ADR-0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md) |
 | [0346](0346-catalogue-admin-activity-is-audited-in-its-own-domain.md) | Catalogue admin activity is audited in its own domain | Accepted |
 | [0347](0347-p4k-shops-join-uex-terminals-by-place.md) | P4K shops join UEX terminals by place | Accepted |
 | [0348](0348-the-member-rank-is-set-freely-by-the-admin.md) | The member rank is set freely by the admin | Accepted |
@@ -516,7 +516,7 @@ either end.
 | [0447](0447-stored-change-digests-share-one-canonical-encoding-in-the-kernel.md) | Stored change digests share one canonical encoding in the kernel | Accepted |
 | [0448](0448-the-p4k-import-stores-each-values-origin-bound-to-the-value-by-a-digest.md) | The P4K import stores each value's origin, bound to the value by a digest | Accepted |
 | [0449](0449-a-weapons-damage-and-fire-rate-are-stored-per-fire-mode-and-ammunition.md) | A weapon's damage and fire rate are stored per fire mode and ammunition | Accepted |
-| [0450](0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md) | The P4K import proposes storage places, and an admin confirms or dismisses them | Accepted |
+| [0450](0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md) | The P4K import proposes storage places, and an admin confirms or dismisses them | Accepted · amended by [ADR-0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md) |
 | [0451](0451-ship-types-carry-rsi-identities-from-p4kxs-curated-sources.md) | Ship types carry RSI identities from p4kx's curated sources | Accepted |
 | [0452](0452-the-p4k-import-keeps-the-reputation-records-and-reads-the-contracts-in-part.md) | The P4K import keeps the reputation records and reads the contracts in part | Accepted |
 | [0453](0453-catalogue-upkeep-is-a-permission-the-catalogue-curator-role-carries.md) | Catalogue upkeep is a permission the Catalogue Curator role carries | Accepted |
@@ -546,3 +546,4 @@ either end.
 | [0477](0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md) | Unit and mission routes are independent copies, and a mission route's stored plan is binding until a manager updates it | Accepted |
 | [0478](0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md) | Stop ratings are anonymous per-visit reports, one member one vote, decayed by half-life, organisation-wide | Accepted |
 | [0479](0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md) | Route flights are server-held copies with per-part locking and one shared flight per mission route | Accepted |
+| [0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md) | A storage place and its starmap object share one id | Accepted, not implemented |
