@@ -1,7 +1,9 @@
 # ADR-0450 — The P4K import proposes storage places, and an admin confirms or dismisses them
 
 - **Status:** Accepted — Amendment 1 puts a place whose player storage is gone up for review;
-  Amendment 2 proposes storage the game hides in the starmap and drops storage inside storage
+  Amendment 2 proposes storage the game hides in the starmap and drops storage inside storage;
+  [ADR-0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md) proposes UEX cities and
+  stations as well
 - **Date:** 2026-12-13
 - **Deciders:** Repository owner (@greluc), by merging the change that brings it
 - **Related:** [ADR-0345](0345-the-p4k-starmap-tree-leads-and-uex-locations-link-to-it.md) (the

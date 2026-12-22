@@ -168,7 +168,7 @@ These terms come with ADR-0335…0347 (map #2884); the rules are in
 | **Playability** | The catalogue's classification of a ship or item: `player`, `ai`, `mission`, `special` or `null`. Only `player` is ever created; `null` and `special` are **unclear** and go to the review list (REQ-P4K-009). It means "has the markers of a player entity", not "a player can obtain it". |
 | **Variant group** | Ships or items the catalogue marks as structurally identical through `variantOf`, which names the group's base. A class name resolves to its own ship type, else to its base's; variants are never merged (REQ-P4K-032, ADR-0341). |
 | **Starmap object** | A node of the game archive's location tree (`starmap_object`): star system, planet, moon, station, jump point, POI, with parent and position. It leads the location tree; the UEX location tables are the trade layer that links to it (REQ-P4K-034…038, ADR-0345). |
-| **Lagerort / storage place** | A `location` where stock can lie: a city or station from UEX, or any visible starmap object an admin picks. The import never creates one (REQ-P4K-036). |
+| **Lagerort / storage place** | A `location` where stock can lie. It sits on a starmap object, shares its id and exists only once an admin confirmed it; neither UEX nor the import creates one (REQ-P4K-036, REQ-P4K-115, ADR-0480). |
 | **Fire-mode entry** | One row of `game_item_weapon_mode`: a weapon's projectiles per discharge, damage of one projectile and discharges per minute, a beam's damage per second and damage ranges, or a tool beam's repair rates, material efficiency, dose or collection rate, for one fire mode and ammunition, the primary ammunition first, written by the P4K import only. A mode whose values the catalogue does not state has an entry without values (REQ-P4K-030, ADR-0449). |
 | **Mining laser values** | One row of `game_item_mining_laser`: a mining laser's throttle minimum and its modifiers as changes in percent (instability, optimal charge window size and rate, resistance, shatter damage, cluster factor, catastrophic charge rate, ore filter), written by the P4K import only and shown after the fire-mode entries of its recipe. Its power and ranges are its beams' fire-mode entries (REQ-P4K-105, ADR-0449). |
 | **Item fact** | One row of `game_item_fact`: a value a shield generator, quantum drive, suit or vehicle armour or resource component states beside the blueprint stat base values, such as a shield's resistance range per damage type, a quantum drive's spool-up time, an armour's damage threshold or a component's power draw, with its unit and origin, written by the P4K import only and delivered in the exchange catalogue's item `stats` (REQ-P4K-111). |
@@ -323,6 +323,16 @@ shows.
 | **Ladung an Bord (cargo aboard)** | The commodities a flight's ships carry after their ticked loading jobs, already paid and still to be sold. |
 | **Flugverlauf (flight history)** | A member's list of ended personal flights, shown as „Meine Flüge“. |
 | **Etappenweg (leg path)** | The ordered starmap objects a leg was computed over: its two ends, the quantum-travel waypoints and the gateways. |
+
+## 12.11 Starmap
+
+Specified in [`docs/specs/starmap.md`](../specs/starmap.md), not built.
+
+| Term | Means |
+| --- | --- |
+| **Messung (measurement)** | A chain of measuring points on the starmap with the distance and, for a chosen ship, the flight time between them. |
+| **Messpunkt (measuring point)** | A place, Lagrange point or celestial body in a measurement. |
+| **Abschnitt (section)** | The way between two consecutive measuring points. Not a leg, which joins two stops of a trade route. |
 
 ## 12.12 Loadouts
 
