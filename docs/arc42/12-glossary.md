@@ -322,3 +322,4 @@ shows.
 | **Ist-Menge / Ist-Preis (actual quantity / actual price)** | What a ship really loaded or sold at a loading job, and at which price per SCU. |
 | **Ladung an Bord (cargo aboard)** | The commodities a flight's ships carry after their ticked loading jobs, already paid and still to be sold. |
 | **Flugverlauf (flight history)** | A member's list of ended personal flights, shown as „Meine Flüge“. |
+| **Etappenweg (leg path)** | The ordered starmap objects a leg was computed over: its two ends, the quantum-travel waypoints and the gateways. |
