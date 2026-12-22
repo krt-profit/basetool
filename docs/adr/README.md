@@ -537,7 +537,7 @@ either end.
 | [0468](0468-members-get-the-english-display-names-of-contracts-and-factions.md) | Members get the English display names of contracts and factions | Accepted · amended by [ADR-0475](0475-trade-routes-on-the-exchange.md) |
 | [0469](0469-catalogue-routes-narrow-to-their-domain-scopes-after-a-transition.md) | Catalogue routes narrow to their domain scopes after a transition | Accepted |
 | [0470](0470-trade-routes-run-on-an-own-engine-over-the-synced-uex-prices.md) | Trade routes run on an own engine over the synced UEX prices | Accepted |
-| [0471](0471-route-durations-come-from-an-own-travel-time-model-on-p4k-drive-data.md) | Route durations come from an own travel-time model on P4K drive data | Accepted |
+| [0471](0471-route-durations-come-from-an-own-travel-time-model-on-p4k-drive-data.md) | Route durations come from an own travel-time model on P4K drive data | Accepted · amended by [ADR-0481](0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md) |
 | [0472](0472-the-route-search-is-pure-java-without-a-native-solver.md) | The route search is pure Java without a native solver | Accepted |
 | [0473](0473-route-computations-are-redis-held-jobs-with-a-shared-result-cache.md) | Route computations are Redis-held jobs with a shared result cache | Accepted |
 | [0474](0474-convoy-routes-share-one-stop-sequence-with-cash-per-ship.md) | Convoy routes share one stop sequence with cash per ship | Accepted |
@@ -547,3 +547,4 @@ either end.
 | [0478](0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md) | Stop ratings are anonymous per-visit reports, one member one vote, decayed by half-life, organisation-wide | Accepted |
 | [0479](0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md) | Route flights are server-held copies with per-part locking and one shared flight per mission route | Accepted |
 | [0480](0480-a-storage-place-and-its-starmap-object-share-one-id.md) | A storage place and its starmap object share one id | Accepted, not implemented |
+| [0481](0481-travel-geometry-and-the-starmap-are-two-modules-and-stock-reaches-the-map-through-an-spi.md) | Travel geometry and the starmap are two modules, and stock reaches the map through an SPI | Accepted, not implemented |
