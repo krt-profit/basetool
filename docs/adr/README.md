@@ -530,7 +530,7 @@ either end.
 | [0461](0461-the-patch-change-trigger-holds-the-profit-hierarchy-exclusively.md) | The patch-change trigger holds the Profit hierarchy exclusively | Accepted |
 | [0462](0462-the-basetool-follows-the-live-design-3-0-for-text-status-and-forms.md) | The Basetool follows the live Design 3.0 for text, status and forms | Accepted |
 | [0463](0463-a-list-of-named-groups-with-their-own-fields-renders-as-group-bands.md) | A list of named groups with their own fields renders as group bands | Accepted |
-| [0464](0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md) | Values by crafting quality follow the p4kx formula contract | Accepted |
+| [0464](0464-values-by-crafting-quality-follow-the-p4kx-formula-contract.md) | Values by crafting quality follow the p4kx formula contract | Accepted · decision 5 replaced by [ADR-0493](0493-the-calculator-shows-evidenced-values-and-p4kx-owns-every-formula.md) |
 | [0465](0465-the-catalogue-reaches-clients-in-a-member-and-a-public-variant.md) | The catalogue reaches exchange clients in a member and a public variant | Accepted |
 | [0466](0466-catalogue-domains-are-delivered-as-versioned-snapshots.md) | Catalogue domains are delivered as versioned snapshots | Accepted |
 | [0467](0467-the-catalogue-has-an-anonymous-public-route.md) | The catalogue has an anonymous public route | Accepted |
@@ -549,3 +549,4 @@ either end.
 | [0490](0490-the-loadout-module-owns-the-loadouts-of-hangar-ships.md) | The loadout module owns the loadouts of hangar ships | Accepted |
 | [0491](0491-a-loadout-stores-only-what-the-member-set.md) | A loadout stores only what the member set | Accepted |
 | [0492](0492-erkul-is-linked-and-never-read.md) | Erkul is linked and never read | Accepted |
+| [0493](0493-the-calculator-shows-evidenced-values-and-p4kx-owns-every-formula.md) | The calculator shows evidenced values and p4kx owns every formula | Accepted |

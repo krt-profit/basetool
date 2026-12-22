@@ -938,6 +938,9 @@ recipe, at the view's branch and slider qualities
   change without a stored base, or its outcome text (REQ-INV-074) when no value is available.
 - **Fire modes.** Each projectile mode shows its alpha and nominal DPS computed from the damage and
   fire rate at the qualities (REQ-P4K-030).
+- **Estimated** (specified, not implemented). For a ship weapon, a fire rate that a quality changes
+  and the DPS computed from it carry the mark „geschätzt" with the assumption (REQ-LCALC-001), since
+  the contract shows the effect for personal weapons only.
 - **Live update.** A slider or toggle recomputes in place after 150 ms of rest; a response a later
   request overtook is dropped (REQ-FE-001). The per-group chips keep showing that group's own
   change.
@@ -951,6 +954,8 @@ recipe, at the view's branch and slider qualities
   a quality of an unchosen option or a malformed slot path is `unknownSlot`.
   *`RecipeQualitiesTest`.*
 - [x] The view sends a quality only for the positions of its branch. *`blueprint-quality-request.test.mjs`.*
+- [ ] The changed fire rate and DPS of a ship weapon carry the mark; its alpha and a personal weapon do
+  not.
 - [x] Only the owner reaches the endpoint, which records no audit event.
   *`BlueprintModuleContractTest`.*
 

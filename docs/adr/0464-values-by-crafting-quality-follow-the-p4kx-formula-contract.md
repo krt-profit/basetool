@@ -1,6 +1,6 @@
 # ADR-0464 — Values by crafting quality follow the p4kx formula contract
 
-- **Status:** Accepted
+- **Status:** Accepted · decision 5 replaced by [ADR-0493](0493-the-calculator-shows-evidenced-values-and-p4kx-owns-every-formula.md)
 - **Date:** 2026-12-19
 - **Deciders:** @greluc. He chose that the Basetool computes values by quality itself, by the
   shared contract, and does not take computed values from p4kx (#4127).
