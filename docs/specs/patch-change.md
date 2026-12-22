@@ -78,6 +78,11 @@ The patch kind presets the options, and the admin may change each before the tri
 | Home-location prompt | on | on |
 | Reset faction standings | off | on |
 
+> [!note] Specified, not implemented
+> A sixth option for the loadouts of hangar ships ([#4316](https://github.com/krt-profit/basetool/issues/4316)): „Aktive
+> Loadouts zurücksetzen", off for a rebuild and on for a full wipe. It clears the active mark of every
+> loadout marked before the live time and keeps the loadouts (REQ-LOADOUT-023).
+
 The wipe groups are fixed: consumables, FPS equipment, ship components and vehicle weapons, raw
 materials, refined materials, materials that cannot be refined, other items and in-game ships
 (#3251, REQ-PATCH-010); exceptions keep or wipe single entries beside them (REQ-PATCH-011). The
@@ -91,6 +96,7 @@ refinery effect (REQ-PATCH-006), the wipe (REQ-PATCH-012, REQ-PATCH-015), the re
 
 - [x] Each kind's preset matches the table; an option switched off leaves its area untouched and
   is stored as off.
+- [ ] „Aktive Loadouts zurücksetzen" is preset off for a rebuild and on for a full wipe.
 
 **Enforced by:** `PatchChangeTriggerIntegrationTest`, `PatchChangeOptionsTest` · **Code:**
 `PatchChangeOptions`, `PatchKind`, `WipeGroup`
@@ -461,7 +467,9 @@ The preview counts, from what the live time selects:
 - per wipe group, selected or not, the rows (ships for the in-game ships) and the members who hold
   them, shown in the group table;
 - per exception, the rows of its entry, shown on its chip;
-- the selected stock rows written after the live time, shown as a warning (REQ-PATCH-003).
+- the selected stock rows written after the live time, shown as a warning (REQ-PATCH-003);
+- the ships whose active loadout mark would go, while the option of REQ-LOADOUT-023 is on (specified,
+  not implemented).
 
 One survey per transaction and plan serves the tiles and the breakdown, so they agree
 (`WipeSurvey`). There is no list of removed rows for members and no undo; the preview and the typed

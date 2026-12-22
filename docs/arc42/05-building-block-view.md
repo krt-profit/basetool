@@ -444,6 +444,12 @@ The platform modules reach the domains only through SPIs they own and the domain
 > data jobs, its audit domain `TRADE_ROUTE`, its switch and its live-sync rooms are REQ-TRADE-165…186;
 > the exchange family is [`trade-routes-exchange.md`](../specs/trade-routes-exchange.md).
 
+> **The `loadout` module** (specified, not built). It owns the loadouts of hangar ships, their slot
+> entries and private notes, and the calculator, at rank 8 above `hangar` and `blueprint`; missions,
+> trade routes and the exchange read it through `loadout.api`, and the hangar reports ship changes
+> through observer SPIs ([`hangar-loadouts.md`](../specs/hangar-loadouts.md), REQ-LOADOUT-025,
+> REQ-LOADOUT-026; [ADR-0480](../adr/0480-the-loadout-module-owns-the-loadouts-of-hangar-ships.md)).
+
 ## 5.3 Level 2 — inside `frontend`
 
 Mission writes use focused participant, leadership, unit/crew, frequency, plan and core adapters.

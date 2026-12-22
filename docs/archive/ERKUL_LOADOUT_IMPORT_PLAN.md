@@ -1,3 +1,10 @@
+> **Archived 2026-12-22.** Doc type: Historical record — the proposal was **never built** and is
+> frozen, kept for its research on Erkul's share links. A loadout only links to an Erkul build; the
+> Basetool never reads one ([ADR-0482](../adr/0482-erkul-is-linked-and-never-read.md)).
+>
+> **Current truth:** [`hangar-loadouts.md`](../specs/hangar-loadouts.md). Index of the archive:
+> [`README.md`](README.md).
+
 # Erkul loadout import — research notes and plan
 
 Doc type: **Living spec** — draft proposal for member loadouts. The owner has parked the proposal.
@@ -152,11 +159,11 @@ Conclusions:
 
 - A member's hangar ship carries the `fitted` flag. Its existing imports cover ownership and
   pledge data. Member-specific equipment overrides are the subject of this proposal.
-  See [Personal hangar](specs/personal-hangar-overview.md).
+  See [Personal hangar](../specs/personal-hangar-overview.md).
 - Each ship type's default equipment comes from the P4K `loadouts` import. A port records its
   parent, name, size bounds, accepted types, flags, required tags and default item GUID. The GUID
   survives even where the catalogue lacks the item row. The importer also records which paints fit
-  each ship. See [P4K loadouts and paints](specs/p4k-catalogue.md#loadouts-and-paints)
+  each ship. See [P4K loadouts and paints](../specs/p4k-catalogue.md#loadouts-and-paints)
   (REQ-P4K-040/041, `P4kLoadoutImportTest`).
 - The SC links menu points to the Erkul calculator. The backend's `UexClient` and `ScWikiClient`
   are examples of calling an external catalogue with a configured Spring `RestClient`.
@@ -218,7 +225,7 @@ Conclusions:
 ### Re-running the catalogue match
 
 The catalogue query used in §2 runs in a read-only session. For production, follow the
-[host access rules](agents/production-host-access.md).
+[host access rules](../agents/production-host-access.md).
 
 ```sql
 SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY;

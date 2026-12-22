@@ -74,6 +74,8 @@ never changes (REQ-HANGAR-017).
   change set naming a loaner's id is `rejected / IS_LOANER`, and `lockOwnedById` and the
   mass-change guard's denominator (`countOwnedBy`) never see one (REQ-XCH-017). The hangar import
   never matches a loaner (REQ-HANGAR-015).
+- **Loadouts** (specified, not implemented). A loaner carries loadouts like a ship
+  ([`hangar-loadouts.md`](hangar-loadouts.md), REQ-LOADOUT-014); the write guard does not refuse them.
 
 **Acceptance**
 
@@ -101,7 +103,8 @@ and applies the difference to their loaner rows, synchronously in the transactio
   the member's only stampable unit; else none (REQ-ORG-004).
 - **A loaner no longer held** is deleted through `HangarShipRemoval`, which releases its mission
   units with the gap notice of REQ-HANGAR-006 and the cause `LOANER_ENDED`. A loaner that returns
-  starts afresh.
+  starts afresh. Its loadouts and their notes go with it (REQ-LOADOUT-019; specified, not
+  implemented).
 - **Granting types.** Every loaner row keeps the distinct types of the member's own ships that
   grant it (`ship.loaner_granting_types`), written with a new loaner. At every trigger the planner
   compares the stored types of each loaner it keeps with the ones it computes, and the reconciler
@@ -312,7 +315,9 @@ loaners of one type, which the partial unique index refuses, the loaner the memb
 stays and the one the merge moves goes, before any row moves: it leaves its mission units with the
 gap notice of REQ-HANGAR-006 and the cause `LOANER_ENDED`, and is recorded and counted as every
 loaner the reconciler removes (`LoanerMerges`, `LoanerHoldings#dropDuplicates`). The hide marks
-follow the merges by the same rule (REQ-HANGAR-044).
+follow the merges by the same rule (REQ-HANGAR-044). A loaner carried over keeps its loadouts and
+their active mark; a dropped one takes its loadouts with it (REQ-LOADOUT-019, REQ-LOADOUT-021;
+specified, not implemented).
 
 - **Account merge.** `HangarUserReassignment` is a `PreparedUserReassignmentParticipant`: it
   takes the loaner-grants lock shared and both accounts' loaner locks before the merge locks the

@@ -524,7 +524,7 @@ either end.
 | [0455](0455-member-reputation-is-its-own-module-keyed-by-faction-and-scope.md) | Member reputation is its own module, keyed by faction and scope | Accepted |
 | [0456](0456-scmdb-corrections-are-read-per-build-and-followed-at-apply.md) | scmdb corrections are read per build and followed at APPLY | Accepted |
 | [0457](0457-an-items-own-default-loadout-is-stored-as-a-port-tree-beside-the-ships.md) | An item's own default loadout is stored as a port tree beside the ship's | Accepted |
-| [0458](0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md) | A loadout fit rule judges conservatively and trusts the factory occupant | Accepted |
+| [0458](0458-a-loadout-fit-rule-judges-conservatively-and-trusts-the-factory-occupant.md) | A loadout fit rule judges conservatively and trusts the factory occupant | Accepted · amended by [ADR-0481](0481-a-loadout-stores-only-what-the-member-set.md) |
 | [0459](0459-a-ships-container-sizes-are-derived-from-its-cargo-grids-in-any-orientation.md) | A ship's container sizes are derived from its cargo grids, in any orientation | Accepted |
 | [0460](0460-a-code-scanning-category-names-the-scanned-image-never-its-version.md) | A code-scanning category names the scanned image, never its version | Accepted |
 | [0461](0461-the-patch-change-trigger-holds-the-profit-hierarchy-exclusively.md) | The patch-change trigger holds the Profit hierarchy exclusively | Accepted |
@@ -546,3 +546,6 @@ either end.
 | [0477](0477-unit-and-mission-routes-are-independent-copies-with-a-binding-mission-plan.md) | Unit and mission routes are independent copies, and a mission route's stored plan is binding until a manager updates it | Accepted |
 | [0478](0478-stop-ratings-are-anonymous-per-visit-reports-one-member-one-vote-decayed-by-half-life-organisation-wide.md) | Stop ratings are anonymous per-visit reports, one member one vote, decayed by half-life, organisation-wide | Accepted |
 | [0479](0479-route-flights-are-server-held-copies-with-per-part-locking-and-one-shared-flight-per-mission-route.md) | Route flights are server-held copies with per-part locking and one shared flight per mission route | Accepted |
+| [0480](0480-the-loadout-module-owns-the-loadouts-of-hangar-ships.md) | The loadout module owns the loadouts of hangar ships | Accepted |
+| [0481](0481-a-loadout-stores-only-what-the-member-set.md) | A loadout stores only what the member set | Accepted |
+| [0482](0482-erkul-is-linked-and-never-read.md) | Erkul is linked and never read | Accepted |

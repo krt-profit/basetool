@@ -1,6 +1,7 @@
 # ADR-0458 — A loadout fit rule judges conservatively and trusts the factory occupant
 
-- **Status:** Accepted
+- **Status:** Accepted · amended by
+  [ADR-0481](0481-a-loadout-stores-only-what-the-member-set.md) (which hidden ports the reads show)
 - **Date:** 2026-12-17
 - **Deciders:** Repository owner (@greluc). He chose a backend rule with its member reads and no
   page of its own for now, consumed by the hangar loadouts (#2820). He also chose to mark an item
