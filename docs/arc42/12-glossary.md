@@ -304,7 +304,7 @@ shows.
 | **Momentaufnahme (route snapshot)** | The stops, cargo plan, prices, duration and data version of a route as last computed. |
 | **Abweichung (deviation)** | A difference the tool marks between a route recomputed on current data and its stored snapshot or plan. |
 | **geteilte Route (shared route)** | A frozen copy of a route, without member data, that any signed-in member opens with its share code. |
-| **Freigabecode (share code)** | The ten-character code that opens a shared route. |
+| **Freigabecode (share code)** | The ten-character code that opens a shared route or a shared loadout. |
 | **Einheitsroute (unit route)** | A route an org unit keeps in its unit route list, contributed by one of its members. |
 | **Einsatzroute (mission route)** | A route attached to a mission whose stored plan is the briefing for its route fleet. |
 | **Routenflotte (route fleet)** | The mission units chosen to carry cargo on a mission route. |
@@ -346,3 +346,5 @@ Specified in [`hangar-loadouts.md`](../specs/hangar-loadouts.md) and
 | **geschätzt (estimated)** | A calculator value from a written formula that predicts behaviour in the game; shown with its assumption. |
 | **strittig (disputed)** | A mark on a calculator value, on top of its level of evidence, that three members reported as wrong in the same direction. |
 | **Formelversion (formula version)** | The version of p4kx's formula contract a value was computed by. |
+| **geteiltes Loadout (shared loadout)** | The live view of a member's loadout, without crafting quality or its owner, that any signed-in member opens with its share code. |
+| **Teilen-Sperre (sharing ban)** | An admin's withdrawal of a member's right to share routes and loadouts by code. |
