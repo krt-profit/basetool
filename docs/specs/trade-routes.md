@@ -950,9 +950,15 @@ exactly, the best 10 shown.
 
 - Seeded synthetic instances shaped like the real data (about 160 terminals, the offer
   distribution), single ships and convoys of 2–3 ships; no UEX data in the repository.
-- Up to 4 stops an exhaustive search on a reduced instance is the reference: the heuristic reaches
-  at least 99 % of the optimum on every instance and the optimum on at least 90 %.
-- **Monotonicity:** for every instance, up to n stops is never worse than up to n − 1, n = 3…10.
+- Up to 4 stops among 10 terminals and 3 stops among 60, with start, end, forced stops, planned runs
+  and round trips, trying every order is the reference: the heuristic reaches at least 99 % of the
+  optimum on every instance and the optimum on at least 90 %.
+- A second reference shares no code with the engine: every order with every cargo in whole 32 SCU
+  boxes, for one ship and convoys, every loading mode, limited cash and time limits. The heuristic
+  reaches at least 99 % of it, and the profit and duration it states are recomputed from its trades.
+  Where time counts, the ships of a convoy are equal there and carry the same (REQ-TRADE-038).
+- **Monotonicity:** for every instance, up to n stops is never worse than up to n − 1, n = 3…10. A
+  search publishes its answers after every length, which are those of a request for that length.
 - A benchmark task (`:backend:measureRouteSearch`, `-ProuteMarket=<folder>` with the stored UEX
   answers `terminals.json` and `commodities_prices_all.json`, a seeded market of the same size without
   it) on a locally fetched live snapshot reports n = 2…10 and every building block on a
