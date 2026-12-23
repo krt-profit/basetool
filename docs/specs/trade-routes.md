@@ -837,32 +837,42 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 
 - A search or an edit step starts a **route job**: `202` with a job id. The job lives in Redis with
   its owner, channel, status, input fingerprint, data version, result and intermediate results; it
-  expires 30 minutes after it ends. The worker holds a lease; when a backend dies, the lease
-  expires and the job ends as "aborted, start again".
+  expires 30 minutes after it ends. The worker renews a lease of 15 seconds every second; when a
+  backend dies, the lease expires and the job ends as "aborted, start again". A backend that shuts
+  down gives its leases back at once.
+- Without Redis no job starts, is read or stopped: `503`.
 - A job is read, stopped and saved from only by its member, through the channel that started it
   (the web, or one exchange client).
 
 **Acceptance**
 
-- [ ] Another member, or the same member through another channel, gets `404` for the job.
-- [ ] An expired lease ends the job as aborted.
+- [x] Another member, or the same member through another channel, gets `404` for the job.
+- [x] An expired lease ends the job as aborted.
+
+**Enforced by:** `RouteJobsTest`, `RouteJobsControllerTest`, `RedisSharedStoreIntegrationTest`
 
 #### REQ-TRADE-040 — Finished jobs are a result cache shared across members
 
 - A request whose fingerprint and data version match a finished job of the last 10 minutes gets its
-  result at once; one that matches a running job joins it with a handle of its own.
+  result at once; one that matches a running job joins it with a handle of its own. Neither happens
+  once a price the result uses, or for a running job any price of its data, has changed its age band
+  since: the next request judges it anew (REQ-TRADE-043). A stopped, discarded or aborted job answers
+  nobody else, one cut by the deadline does.
 - The fingerprint covers every effective input: the ship list with types, effective drive values,
   capacities minus reserves, container sizes and starting capitals; filters and lists; avoided
   connections and systems; objective; stop overheads and convoy surcharges; planned runs; rating thresholds; the
-  edit step's base and changes. A route holds no member data, so the cache is shared.
+  edit step's base and changes. An absent danger or bug limit is a value of its own, for no limit of
+  the allowed range lets every rating pass. A route holds no member data, so the cache is shared.
 - Marks and hints that come from a loadout are added to each member's answer and are not part of the
   shared result.
 
 **Acceptance**
 
-- [ ] Two members with identical effective inputs get one computation.
-- [ ] Changing any listed input changes the fingerprint.
+- [x] Two members with identical effective inputs get one computation.
+- [x] Changing any listed input changes the fingerprint.
 - [ ] A cached result shows a second member no mark from the first one's loadout.
+
+**Enforced by:** `RouteFingerprintTest`, `RouteJobsTest`
 
 #### REQ-TRADE-041 — A job reports its progress and ends at completion, deadline or stop
 
@@ -877,27 +887,39 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 **Acceptance**
 
 - [ ] A search cut by the deadline returns its best route with the hint.
+- [x] A stopped search keeps the best route found so far.
+
+**Enforced by:** `RouteJobsTest`
 
 #### REQ-TRADE-042 — Jobs run in a search lane and a fast lane, with one search per member and channel
 
 - **Search lane:** full searches and "optimise with pinned stops"; two slots for short jobs and one
   slot for **long jobs** (a search over more than 5 stops; the boundary is one constant). In the long
-  slot's queue web jobs go ahead of exchange jobs. Exchange searches hold at most one of the two
-  short slots. A full queue answers `503` with `Retry-After` and its reason (short lane busy,
-  exchange share busy, long slot full).
+  slot's queue web jobs go ahead of exchange jobs. At most one exchange job is in the short lane,
+  running or waiting; a further one is refused, not queued, unless it replaces the same client's
+  search of the same member. A full queue answers `503` with its reason and `Retry-After`: 10 s for
+  the short lane and the exchange share, 30 s for the long slot, 2 s for the fast lane.
+- **Queues** are per replica: 4 short searches, 2 long ones and 16 edit steps may wait
+  (`traderoute.jobs.short-queue`, `.long-queue`, `.fast-queue`). A job takes at most the deadline of
+  60 s, so with two short slots and one long slot nobody waits longer than two full runs.
+  An edit step takes about 3 s at most (ten ships, nine stops, 160 terminals), so a full fast lane is
+  worked off in under half a minute.
 - **Fast lane:** re-plan cargo, candidates for a position and alternative commodities at a stop; its
   own executor of 2 threads with a short queue. Fast-lane jobs neither count as a search nor cancel
   one.
 - **One search job per member and channel:** a new search of a channel replaces its older one.
-- A Bucket4j budget per member for route jobs of both lanes, web and exchange together (30 per
-  minute, `traderoute.jobs.budget`); `429` beyond it. Exchange clients have a daily cap of their own
+- A budget per member for route jobs of both lanes, web and exchange together, counted across the
+  replicas (30 per clock minute, `traderoute.jobs.budget`); beyond it `429` with `Retry-After` up to
+  the next minute. Exchange clients have a daily cap of their own
   ([REQ-TXCH-009](trade-routes-exchange.md#req-txch-009--starting-a-route-job-is-a-computation-with-a-daily-cap)).
 - Each job runs single-threaded.
 
 **Acceptance**
 
-- [ ] A second web search of the member cancels the first; a fast-lane job does not.
-- [ ] A waiting web long job starts before an earlier waiting exchange long job.
+- [x] A second web search of the member cancels the first; a fast-lane job does not.
+- [x] A waiting web long job starts before an earlier waiting exchange long job.
+
+**Enforced by:** `JobLaneTest`, `RouteJobsTest`, `JobBudgetTest`
 
 #### REQ-TRADE-043 — The engine computes on an in-memory snapshot per data version
 
@@ -938,7 +960,7 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 Each block is a route job on **current** data and returns one route with its last full cargo plan.
 A block names a **base** (the job id and route index of a readable route job of the same member and
 channel, or a flight) and sends only what changes; the job layer resolves the base and feeds the
-engine.
+engine. The web calls are `POST /api/v1/trade-routes/jobs/{replan,optimise,candidates,alternatives}`.
 
 1. **Re-plan cargo** for a given stop order, with a diff against the base's plan naming what can no
    longer be sold as planned. A **keep mode** bounds each buy-sell path by the base's last full plan.
@@ -954,6 +976,16 @@ engine.
 4. **Alternative commodities at a stop:** fills the hold and cash a mark freed with new buy-sell
    paths to later planned stops while the rest of the plan stays fixed. Fast lane.
 
+A terminal at which the longer route would trade nothing is no candidate, unless its onward flight
+is worth it or it is a missing forced terminal (REQ-TRADE-061). Alternatives a member takes are added
+to the plan in full or the step is refused (`TRADE_ROUTE_PATH_NOT_FITTING`).
+
+A block refuses, before it starts a job: an unknown or expired base (`404`); a base that is a list or
+has no route at the index, a missing base where cargo is kept, and kept cargo of another number of
+ships (`TRADE_ROUTE_BASE_NOT_USABLE`); fewer than two stops, more than the route limit or a terminal
+named twice (`TRADE_ROUTE_STOPS_INVALID`); a position off the route; a given mark off the route (the
+marks of a stop an edit removes go with it); a build start without a start terminal.
+
 Every block takes the member's sold-out and no-demand marks (closed offers and remaining
 quantities) and an optional **fixed prefix**: done stops and loading jobs with actual quantities and
 prices, cargo aboard and cash at hand (a flight's frozen part, or the hold mode of building stop by
@@ -962,9 +994,13 @@ exactly, the best 10 shown.
 
 **Acceptance**
 
-- [ ] A block on an expired base fails with "unknown or expired job"; re-plan cargo then runs
+- [x] A block on an expired base fails with "unknown or expired job"; re-plan cargo then runs
   without one.
 - [ ] The fixed prefix is never changed by a block.
+
+**Enforced by:** `EditedCargoTest`, `RouteEditorTest`, `CandidateSearchTest`, `RouteReplanTest`,
+`RouteChoicesTest`, `RouteJobsControllerTest` · **Code:** `RouteEdits`, `EditPreparation`,
+`RouteEditComputation`
 
 #### REQ-TRADE-045 — A seeded corpus gates the search quality; a benchmark reports run times
 
@@ -1094,8 +1130,10 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] An edit on an expired base re-plans without a base and shows neither a diff nor a kept plan.
-- [ ] A kept plan after several steps is computed from the last step's own full plan.
+- [x] An edit on an expired base re-plans without a base and shows neither a diff nor a kept plan.
+- [x] A kept plan after several steps is computed from the last step's own full plan.
+
+**Enforced by:** `RouteReplanTest`
 
 #### REQ-TRADE-051 — A re-planned step shows its diff to the plan before it
 
@@ -1139,7 +1177,9 @@ of a saved, unit or mission route is in the sections of those routes.
 
 - [ ] A named terminal outside a filter is inserted and marked; a terminal on the route cannot be
   chosen.
-- [ ] An inserted stop starts pinned.
+- [x] An inserted stop starts pinned.
+
+**Enforced by:** `RouteReplanTest`
 
 #### REQ-TRADE-054 — Appending ranks candidates up to here and with the onward flight
 
@@ -1166,7 +1206,9 @@ of a saved, unit or mission route is in the sections of those routes.
 - [ ] The two keys return their own top 10; the dialog opens on "Mit Weiterflug".
 - [ ] A round trip, an end terminal and the append that fills the route limit show one key with
   its hint.
-- [ ] Under a time limit a candidate over it ranks last and is marked.
+- [x] Under a time limit a candidate over it ranks last and is marked.
+
+**Enforced by:** `CandidateSearchTest`; the figures and the keys by `RouteChoicesTest`
 
 #### REQ-TRADE-055 — A candidate line shows its figures first and its reasons on expanding
 
@@ -1208,8 +1250,10 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] Under "Halten" no loading job before the former last stop changes.
+- [x] Under "Halten" no loading job before the former last stop changes.
 - [ ] The switch keeps its value across appends in the same browser tab.
+
+**Enforced by:** `EditedCargoTest`, `RouteReplanTest`, `RouteChoicesTest`
 
 #### REQ-TRADE-057 — Reordering shows the kept plan before the commodities are recomputed
 
@@ -1226,8 +1270,10 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] Moving a stop and back yields the original plan.
+- [x] Moving a stop and back yields the original plan.
 - [ ] A path whose sale precedes its purchase is struck through, never re-planned silently.
+
+**Enforced by:** `RouteReplanTest`
 
 #### REQ-TRADE-058 — Pinned stops hold while "Rest optimieren" searches the others
 
@@ -1244,8 +1290,10 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] Fixed stops keep their positions in the result.
+- [x] Fixed stops keep their positions in the result.
 - [ ] On a route longer than the search limit the action is disabled with its hint.
+
+**Enforced by:** `RouteSearchTest`, `SearchQualityTest`, `RouteChoicesTest`
 
 #### REQ-TRADE-059 — Sold-out and no-demand marks take the missing quantity out of the plan
 
@@ -1264,8 +1312,10 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] A mark with remaining quantity 0 removes the line and every sale that depended on it.
+- [x] A mark with remaining quantity 0 removes the line and every sale that depended on it.
 - [ ] No availability report is sent without the click; a saved route carries no mark.
+
+**Enforced by:** `MarkedOffersTest`, `RouteReplanTest`
 
 #### REQ-TRADE-060 — A mark offers alternative commodities or other buyers
 
@@ -1282,8 +1332,10 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] Taken alternatives never exceed the freed hold or cash; the rest of the plan stays unchanged.
-- [ ] Sell-side insert candidates all buy the unsold commodity.
+- [x] Taken alternatives never exceed the freed hold or cash; the rest of the plan stays unchanged.
+- [x] Sell-side insert candidates all buy the unsold commodity.
+
+**Enforced by:** `EditedCargoTest`, `CandidateSearchTest`, `RouteChoicesTest`
 
 #### REQ-TRADE-061 — Forced terminals not yet on the route lead every candidate list
 
@@ -1307,12 +1359,15 @@ of a saved, unit or mission route is in the sections of those routes.
     an edit step with undo. The stop sequence never changes: a stop that now fails the request (a
     place filter, an exclusion, the shape of n, round trip, start or end terminal) stays and is
     marked with what it violates; a forced terminal missing from it raises the warning of
-    REQ-TRADE-061.
+    REQ-TRADE-061. A stop in an avoided star system can no longer be reached: the step is refused
+    like a search for it (REQ-TRADE-029).
 - This is also "compute with my ships" on a unit or shared route and swapping one ship of a convoy.
 
 **Acceptance**
 
-- [ ] "Nur Fracht neu planen" keeps the stop sequence and marks every violation.
+- [x] "Nur Fracht neu planen" keeps the stop sequence and marks every violation.
+
+**Enforced by:** `RouteReplanTest`, `StopViolationsTest`, `TerminalAdmissionTest`
 
 #### REQ-TRADE-063 — Edits beat the working request; a round trip's return follows its first stop
 
@@ -1324,8 +1379,10 @@ of a saved, unit or mission route is in the sections of those routes.
 
 **Acceptance**
 
-- [ ] The worked example of the round trip holds; a removed forced terminal stays out after "Rest
+- [x] The worked example of the round trip holds; a removed forced terminal stays out after "Rest
   optimieren".
+
+**Enforced by:** `RouteReplanTest`, `RouteChoicesTest`
 
 #### REQ-TRADE-064 — Edits keep a route within the route limit
 
@@ -1350,7 +1407,9 @@ Every edit of a convoy route re-plans the per-ship cargo plan with its fairness 
 
 **Acceptance**
 
-- [ ] After an edit every ship's shopping list matches the per-ship plan.
+- [x] After an edit every ship's shopping list matches the per-ship plan.
+
+**Enforced by:** `EditedCargoTest`, `RouteReplanTest`
 
 #### REQ-TRADE-066 — In a flight, edits work on the part after the current stop
 

@@ -103,6 +103,8 @@ Consequences worth stating:
   wait until the rendered ACL carries that grant. *On production both since the go-live of
   2026-09-28: the ACL rendered with the `exchange:*` grants, the mirror on, and ingest serving
   `/exchange/v1/**` as the internet-facing exchange endpoint.*
+  The backend alone reads and writes the `traderoute:*` family, the route jobs every replica shares
+  (REQ-TRADE-039, ADR-0473); until the rendered ACL grants it, route jobs answer `503`.
   `redis-session`'s unit carries `--notify-keyspace-events Egx`, and both units an unauthenticated
   `PING` health probe, so neither depends on which ACL users exist.
 - **Each service mounts its own keystore and an internal truststore** — `/run/secrets/keystore.p12`

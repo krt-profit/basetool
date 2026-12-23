@@ -27,7 +27,7 @@ search's whole run, and would show no intermediate result.
    `krtFetch`, polls while the socket is down, and replaces intermediate results in place. The
    exchange polls the same job resource.
 4. **Bounds:** a 60-second deadline with the best route so far, a stop control, a per-member
-   Bucket4j budget, and **lanes**: a search lane with two short slots and one long slot (web jobs
+   budget counted in Redis per clock minute, and **lanes**: a search lane with two short slots and one long slot (web jobs
    first in its queue, exchange searches on at most one short slot), and a fast lane for the edit
    blocks that neither counts as a search nor cancels one. One search per member and channel.
 5. **Edit steps name a base**: a readable job of the same member and channel, or a flight. The job
@@ -39,6 +39,8 @@ search's whole run, and would show no intermediate result.
 - No request thread waits on a search; replicas share the cache and the job state through Redis.
 - A second identical request costs nothing; members see intermediate results within a second or
   two.
+- The lanes and their queues belong to a replica; the budget, the one search per member and channel
+  and the cache hold across replicas. Without Redis route jobs answer `503`.
 - Job state is transient: an expired job is gone, and an edit on it falls back to re-planning
   without a base.
 - Lanes and budgets need their own metrics and alerts; the jobs are not audited (they change no
