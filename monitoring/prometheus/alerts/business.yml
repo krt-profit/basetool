@@ -91,7 +91,7 @@ groups:
           severity: warning
         annotations:
           summary: "Commodity price sync stale >3h"
-          description: "The hourly UEX commodity price sync last succeeded more than 3 hours ago — the material price lists and the route tool show older prices than UEX has. Check the UEX tab of the sync reports and the backend logs."
+          description: "The hourly UEX commodity price sync last succeeded more than 3 hours ago — the material price lists and the route tool show older prices than UEX has. The price list could not be read, was empty or cut off, or rows could not be stored. Check the UEX tab of the sync reports and the backend logs."
 
       - alert: LoanerMatrixReadStale
         expr: ((time() - (basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"} > 0)) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1)) or (absent(basetool_catalogue_attempt_last_complete_timestamp_seconds{source="RSI",aggregate="LOANER_MATRIX"}) and on() (time() - max(process_start_time_seconds{job="basetool-backend"})) > 691200 and on() (basetool_scheduled_job_enabled{task="loaner_matrix_sync"} == 1))

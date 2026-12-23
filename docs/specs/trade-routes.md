@@ -63,13 +63,21 @@ UEX dataset keeps its daily schedule. A failed run keeps the last stored prices.
 `traderoute.prices.initial-delay` (1 minute) after the boot and waits for the sweep the boot starts;
 the interval is at least 5 minutes, so the job cannot flood UEX.
 
+A complete price list clears the stored prices it no longer holds; an empty, cut-off or partly stored
+one clears none and leaves the run `PARTIAL`. A row of a terminal the catalogue lacks matches no
+stored price: it is counted as skipped, and the run stays complete. The UEX sync report names each
+such terminal (`UNKNOWN_TERMINAL`) and holds those of the last run only, so the hourly job does not
+push the daily sweeps out of its retention.
+
 **Acceptance**
 
 - [x] The price job runs on its own interval and the daily sweep no longer writes prices.
 - [x] A failed price run leaves the stored prices and the data version unchanged.
+- [x] A row of an unknown terminal is skipped and named, vanished prices are still cleared and the run
+      succeeds; an empty or cut-off list clears nothing.
 
 **Enforced by:** `UexCommodityPriceSchedulerTest`, `UexCommodityPriceSyncServiceTest`,
-`UexSchedulerTest` · **Code:** `UexCommodityPriceScheduler`, `UexCommodityPriceSyncService`,
+`SyncReportServiceTest`, `UexSchedulerTest` · **Code:** `UexCommodityPriceScheduler`, `UexCommodityPriceSyncService`,
 `CommodityPriceProperties`
 
 #### REQ-TRADE-003 — A price row stores UEX's inventory grade per side

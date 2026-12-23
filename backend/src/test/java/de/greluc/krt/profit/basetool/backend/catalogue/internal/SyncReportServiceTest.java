@@ -37,6 +37,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -101,6 +102,28 @@ class SyncReportServiceTest {
                 SyncEventType.CREATED_WIKI_ONLY.name())
             .counter()
             .count());
+  }
+
+  @Test
+  void replaceUexFindings_dropsTheFindingsOfThatKindBeforeItStoresTheNewOnes() {
+    UUID runId = UUID.randomUUID();
+
+    service.replaceUexFindings(
+        runId,
+        SyncEventType.UNKNOWN_TERMINAL,
+        "commodity_price",
+        List.of(new SyncFinding("Terminal 9999", "terminal=9999;prices=2")));
+
+    InOrder order = inOrder(repository);
+    order
+        .verify(repository)
+        .deleteFindings(SyncSourceSystem.UEX, SyncEventType.UNKNOWN_TERMINAL, "commodity_price");
+    ArgumentCaptor<ExternalSyncReport> saved = ArgumentCaptor.forClass(ExternalSyncReport.class);
+    order.verify(repository).save(saved.capture());
+    assertEquals(runId, saved.getValue().getRunId());
+    assertEquals(SyncSourceSystem.UEX, saved.getValue().getSourceSystem());
+    assertEquals("Terminal 9999", saved.getValue().getExternalName());
+    assertEquals("terminal=9999;prices=2", saved.getValue().getDetail());
   }
 
   @Test

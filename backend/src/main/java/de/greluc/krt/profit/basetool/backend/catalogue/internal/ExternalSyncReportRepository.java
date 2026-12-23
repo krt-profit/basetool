@@ -162,6 +162,24 @@ public interface ExternalSyncReportRepository extends JpaRepository<ExternalSync
       @Param("keptRunIds") Collection<UUID> keptRunIds);
 
   /**
+   * Deletes the findings of one kind of a source's aggregate, whichever run recorded them.
+   *
+   * @param sourceSystem the catalogue the findings belong to
+   * @param eventType the kind of finding
+   * @param aggregate the aggregate the findings concern
+   */
+  @Modifying
+  @Query(
+      """
+      DELETE FROM ExternalSyncReport r WHERE r.sourceSystem = :source
+      AND r.eventType = :eventType AND r.aggregate = :aggregate
+      """)
+  void deleteFindings(
+      @Param("source") SyncSourceSystem sourceSystem,
+      @Param("eventType") SyncEventType eventType,
+      @Param("aggregate") String aggregate);
+
+  /**
    * Deletes every event of any source whose {@code ran_at} predates {@code cutoff}.
    *
    * @param cutoff the exclusive upper bound; rows strictly older than this are removed

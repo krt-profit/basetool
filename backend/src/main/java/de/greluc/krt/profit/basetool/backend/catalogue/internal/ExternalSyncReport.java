@@ -81,9 +81,9 @@ public class ExternalSyncReport {
   private SyncEventType eventType;
 
   /**
-   * The aggregate the event concerns: {@code "commodity"}, {@code "blueprint"}, {@code "game_item"}
-   * or {@code "ship_type"}. Kept a free-form string (not an enum) because the set is small and the
-   * admin filter treats it as an opaque label.
+   * The aggregate the event concerns, such as {@code "commodity"}, {@code "commodity_price"},
+   * {@code "blueprint"}, {@code "game_item"} or {@code "ship_type"}. Kept a free-form string (not
+   * an enum) because the set is small and the admin filter treats it as an opaque label.
    */
   @Column(name = "aggregate", nullable = false, length = 64)
   private String aggregate;

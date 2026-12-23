@@ -24,6 +24,7 @@ import static de.greluc.krt.profit.basetool.backend.service.UexRefs.pair;
 import static de.greluc.krt.profit.basetool.backend.service.UexRefs.ref;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -36,6 +37,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.MasterDataCacheE
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialRedirectRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncChunkWriter;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncFinding;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncReportService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SyncRunProgress;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.TerminalRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexClient;
@@ -79,6 +83,8 @@ class UexCommodityPriceSyncServiceTest {
   @Spy
   private SyncChunkWriter chunkWriter =
       new SyncChunkWriter(new RecordingTransactionManager(), new SyncRunProgress());
+
+  @Mock private SyncReportService reports;
 
   @Mock private MasterDataCacheEvictionService caches;
 
@@ -503,6 +509,54 @@ class UexCommodityPriceSyncServiceTest {
     ArgumentCaptor<Collection<UUID>> idsCap = ArgumentCaptor.captor();
     verify(materialPriceRepository).clearPricesByIds(idsCap.capture());
     assertEquals(Set.of(stalePriceId), Set.copyOf(idsCap.getValue()));
+  }
+
+  @Test
+  void aRowOfAnUnknownTerminal_isSkippedAndNamed_andTheVanishedPricesAreCleared() {
+    UUID run = UUID.randomUUID();
+    UUID stored = UUID.randomUUID();
+    UUID vanished = UUID.randomUUID();
+    when(uexClient.getCommoditiesPricesAll())
+        .thenReturn(fetched(List.of(price(1, 10, "5"), price(1, 9999, "6"), price(2, 9999, "7"))));
+    when(materialRepository.findUexCommodityRefs())
+        .thenReturn(List.of(ref(1, UUID.randomUUID()), ref(2, UUID.randomUUID())));
+    when(terminalRepository.findUexTerminalRefs()).thenReturn(List.of(ref(10, UUID.randomUUID())));
+    when(materialPriceRepository.save(any(MaterialPrice.class)))
+        .thenAnswer(invocation -> {
+          MaterialPrice saved = invocation.getArgument(0);
+          saved.setId(stored);
+          return saved;
+        });
+    when(materialPriceRepository.findIdsWithLivePrices()).thenReturn(List.of(stored, vanished));
+    when(reports.beginRun()).thenReturn(run);
+
+    assertEquals(1, priceSync.syncCommodityPrices());
+
+    ArgumentCaptor<Collection<UUID>> cleared = ArgumentCaptor.captor();
+    verify(materialPriceRepository).clearPricesByIds(cleared.capture());
+    assertEquals(Set.of(vanished), Set.copyOf(cleared.getValue()));
+    verify(chunkWriter).recordSweep(true);
+    verify(chunkWriter, never()).recordSweep(false);
+    verify(reports)
+        .replaceUexFindings(
+            run,
+            SyncEventType.UNKNOWN_TERMINAL,
+            "commodity_price",
+            List.of(new SyncFinding("Terminal 9999", "terminal=9999;prices=2")));
+  }
+
+  @Test
+  void aRunThatKnowsEveryTerminal_dropsTheFindingsOfTheLastOne() {
+    when(uexClient.getCommoditiesPricesAll()).thenReturn(fetched(List.of(price(1, 10, "5"))));
+    when(materialRepository.findUexCommodityRefs()).thenReturn(List.of(ref(1, UUID.randomUUID())));
+    when(terminalRepository.findUexTerminalRefs()).thenReturn(List.of(ref(10, UUID.randomUUID())));
+    stubPriceSaveAssignsId();
+
+    priceSync.syncCommodityPrices();
+
+    verify(reports)
+        .replaceUexFindings(
+            any(), eq(SyncEventType.UNKNOWN_TERMINAL), eq("commodity_price"), eq(List.of()));
   }
 
   @Test

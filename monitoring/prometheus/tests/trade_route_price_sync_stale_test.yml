@@ -20,7 +20,7 @@ tests:
               task: "uex_price_sync"
             exp_annotations:
               summary: "Commodity price sync stale >3h"
-              description: "The hourly UEX commodity price sync last succeeded more than 3 hours ago — the material price lists and the route tool show older prices than UEX has. Check the UEX tab of the sync reports and the backend logs."
+              description: "The hourly UEX commodity price sync last succeeded more than 3 hours ago — the material price lists and the route tool show older prices than UEX has. The price list could not be read, was empty or cut off, or rows could not be stored. Check the UEX tab of the sync reports and the backend logs."
 
   - name: fires - the price job stopped succeeding
     interval: 1m
@@ -38,7 +38,7 @@ tests:
               task: "uex_price_sync"
             exp_annotations:
               summary: "Commodity price sync stale >3h"
-              description: "The hourly UEX commodity price sync last succeeded more than 3 hours ago — the material price lists and the route tool show older prices than UEX has. Check the UEX tab of the sync reports and the backend logs."
+              description: "The hourly UEX commodity price sync last succeeded more than 3 hours ago — the material price lists and the route tool show older prices than UEX has. The price list could not be read, was empty or cut off, or rows could not be stored. Check the UEX tab of the sync reports and the backend logs."
 
   - name: silent - the price job succeeds every hour
     interval: 1m

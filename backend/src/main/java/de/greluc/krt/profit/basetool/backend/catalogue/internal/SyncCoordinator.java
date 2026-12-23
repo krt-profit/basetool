@@ -91,7 +91,7 @@ public class SyncCoordinator {
     if (!acquired) {
       log.warn(
           "Skipping {} sync: the {} sync did not finish within {} ms — not starting a concurrent"
-              + " run; the next daily tick will retry.",
+              + " run; its next scheduled run will retry.",
           label,
           activeLabel == null ? "previous" : activeLabel,
           maxWaitMillis);

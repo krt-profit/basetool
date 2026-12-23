@@ -32,6 +32,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -46,7 +47,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Stores the prices of UEX's commodity-price matrix in {@code material_price} (REQ-TRADE-002).
  *
- * <p>Materials the matrix names but the catalogue lacks are created, unknown terminals are skipped.
+ * <p>Materials the matrix names but the catalogue lacks are created. A row of an unknown terminal
+ * matches no stored price: it is skipped, named in the sync report and leaves the run complete.
  * Rows are written through {@link SyncChunkWriter} with no transaction held across the HTTP call.
  * Rows UEX no longer lists are cleared via {@link MaterialPriceRepository#clearPricesByIds} unless
  * the run was incomplete; an empty feed leaves the stored prices untouched. The prices of a listing
@@ -62,6 +64,9 @@ public class UexCommodityPriceSyncService {
   /** Maximum length of an upstream commodity name in log lines, logged through {@link LogSafe}. */
   private static final int MAX_NAME_LOG_LENGTH = 64;
 
+  /** The sync report's aggregate of the price run's findings. */
+  private static final String REPORT_AGGREGATE = "commodity_price";
+
   private final UexClient uexClient;
   private final MaterialRepository materialRepository;
   private final MaterialPriceRepository materialPriceRepository;
@@ -73,6 +78,7 @@ public class UexCommodityPriceSyncService {
   /** Knows the UEX commodity ids a material merge left behind (REQ-DATA-046). */
   private final MaterialRedirectRepository redirects;
 
+  private final SyncReportService reports;
   private final MasterDataCacheEvictionService caches;
 
   /** Tells the route engine's data about stored prices. */
@@ -127,6 +133,7 @@ public class UexCommodityPriceSyncService {
     UexMergedListings loaded = chunkWriter.inNewTransaction(this::loadPriceLookups);
     UexMatrixLookups lookups = loaded.lookups();
     createMissingMaterials(usable, lookups);
+    reportUnknownTerminals(usable, lookups);
     List<UexCommodityPriceDto> written =
         loaded.withoutListedTwinPrices(
             usable, UexCommodityPriceDto::idCommodity, UexCommodityPriceDto::idTerminal);
@@ -151,7 +158,7 @@ public class UexCommodityPriceSyncService {
         priceFetch.complete()
             && outcome.failedRows() == 0
             && usable.size() == dtos.size()
-            && everyPriceReferenceResolves(usable, lookups);
+            && everyMaterialResolves(usable, lookups);
     if (seenPriceIds.isEmpty() || !cleanupAllowed) {
       chunkWriter.recordSweep(false);
       log.warn(
@@ -179,12 +186,35 @@ public class UexCommodityPriceSyncService {
     return outcome.results().size();
   }
 
-  private static boolean everyPriceReferenceResolves(
-      List<UexCommodityPriceDto> rows, UexMatrixLookups lookups) {
-    return rows.stream()
-        .allMatch(row ->
-            lookups.parentId(row.idCommodity()) != null
-                && lookups.terminalId(row.idTerminal()) != null);
+  private static boolean everyMaterialResolves(
+      @NotNull List<UexCommodityPriceDto> rows, @NotNull UexMatrixLookups lookups) {
+    return rows.stream().allMatch(row -> lookups.parentId(row.idCommodity()) != null);
+  }
+
+  /** Names each terminal the catalogue lacks once, in place of those the last run named. */
+  private void reportUnknownTerminals(
+      @NotNull List<UexCommodityPriceDto> rows, @NotNull UexMatrixLookups lookups) {
+    Map<Integer, List<UexCommodityPriceDto>> unknown =
+        rows.stream()
+            .filter(row -> lookups.terminalId(row.idTerminal()) == null)
+            .collect(
+                Collectors.groupingBy(
+                    UexCommodityPriceDto::idTerminal, TreeMap::new, Collectors.toList()));
+    List<SyncFinding> findings =
+        unknown.entrySet().stream()
+            .map(terminal ->
+                new SyncFinding(
+                    LogSafe.text(
+                        terminal.getValue().getFirst().terminalName(), MAX_NAME_LOG_LENGTH),
+                    SyncReportDetails.of("terminal", terminal.getKey())
+                        .with("prices", terminal.getValue().size())
+                        .toString()))
+            .toList();
+    reports.replaceUexFindings(
+        reports.beginRun(), SyncEventType.UNKNOWN_TERMINAL, REPORT_AGGREGATE, findings);
+    if (!findings.isEmpty()) {
+      log.info("Skipped the prices of {} terminal(s) the catalogue lacks.", findings.size());
+    }
   }
 
   /**
