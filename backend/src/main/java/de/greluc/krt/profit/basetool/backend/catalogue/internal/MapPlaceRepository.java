@@ -20,11 +20,14 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 /** Reads what the starmap shows of the UEX places, terminals, shops and storage places. */
 interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
@@ -64,6 +67,56 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
   /** Leaves out the rows without a link. */
   String LINKED = " WHERE x.starmap_object_id IS NOT NULL AND x.name IS NOT NULL ";
 
+  /** The planets, moons, cities, space stations, outposts and points of interest with a link. */
+  String LINKED_PLACES =
+      NAMES
+          + NO_NICKNAME
+          + NO_STATION
+          + " FALSE AS refinery"
+          + NO_FACILITIES
+          + " FROM planet x"
+          + LINKED
+          + " UNION ALL "
+          + NAMES
+          + NO_NICKNAME
+          + NO_STATION
+          + " FALSE AS refinery"
+          + NO_FACILITIES
+          + " FROM moon x"
+          + LINKED
+          + " UNION ALL "
+          + NAMES
+          + NO_NICKNAME
+          + NO_STATION
+          + " x.has_refinery_terminal AS refinery"
+          + FACILITIES
+          + " FROM city x"
+          + LINKED
+          + " UNION ALL "
+          + NAMES
+          + NICKNAME
+          + " TRUE AS station, COALESCE(x.is_jump_point, FALSE) AS gateway,"
+          + " x.has_refinery_terminal AS refinery"
+          + FACILITIES
+          + " FROM space_station x"
+          + LINKED
+          + " UNION ALL "
+          + NAMES
+          + NICKNAME
+          + NO_STATION
+          + " FALSE AS refinery"
+          + FACILITIES
+          + " FROM outpost x"
+          + LINKED
+          + " UNION ALL "
+          + NAMES
+          + NICKNAME
+          + NO_STATION
+          + " FALSE AS refinery"
+          + FACILITIES
+          + " FROM poi x"
+          + LINKED;
+
   /**
    * Reads the planets, moons, cities, space stations, outposts and points of interest that are
    * linked to a starmap object. Orbits and star systems share the names of the bodies they stand
@@ -71,58 +124,19 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
    *
    * @return the linked rows, ordered by object and name
    */
-  @Query(
-      value =
-          NAMES
-              + NO_NICKNAME
-              + NO_STATION
-              + " FALSE AS refinery"
-              + NO_FACILITIES
-              + " FROM planet x"
-              + LINKED
-              + " UNION ALL "
-              + NAMES
-              + NO_NICKNAME
-              + NO_STATION
-              + " FALSE AS refinery"
-              + NO_FACILITIES
-              + " FROM moon x"
-              + LINKED
-              + " UNION ALL "
-              + NAMES
-              + NO_NICKNAME
-              + NO_STATION
-              + " x.has_refinery_terminal AS refinery"
-              + FACILITIES
-              + " FROM city x"
-              + LINKED
-              + " UNION ALL "
-              + NAMES
-              + NICKNAME
-              + " TRUE AS station, COALESCE(x.is_jump_point, FALSE) AS gateway,"
-              + " x.has_refinery_terminal AS refinery"
-              + FACILITIES
-              + " FROM space_station x"
-              + LINKED
-              + " UNION ALL "
-              + NAMES
-              + NICKNAME
-              + NO_STATION
-              + " FALSE AS refinery"
-              + FACILITIES
-              + " FROM outpost x"
-              + LINKED
-              + " UNION ALL "
-              + NAMES
-              + NICKNAME
-              + NO_STATION
-              + " FALSE AS refinery"
-              + FACILITIES
-              + " FROM poi x"
-              + LINKED
-              + " ORDER BY objectId, name, code",
-      nativeQuery = true)
+  @Query(value = LINKED_PLACES + " ORDER BY objectId, name, code", nativeQuery = true)
   List<LinkedPlaceRow> findLinkedPlaces();
+
+  /**
+   * Reads the places of {@link #findLinkedPlaces()} that are linked to one of some objects.
+   *
+   * @param objectIds the starmap objects, at least one
+   * @return the linked rows
+   */
+  @Query(
+      value = "SELECT * FROM (" + LINKED_PLACES + ") place WHERE place.objectId IN (:objectIds)",
+      nativeQuery = true)
+  List<LinkedPlaceRow> findPlacesLinkedTo(@Param("objectIds") Collection<UUID> objectIds);
 
   /**
    * Reads the terminals that are live and that no admin hid.
@@ -159,6 +173,15 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
    */
   @Query("SELECT l.id AS id, l.name AS name FROM Location l")
   List<StorageRow> findStoragePlaces();
+
+  /**
+   * Finds the storage places among some objects.
+   *
+   * @param objectIds the starmap objects
+   * @return the ids of those that are a storage place
+   */
+  @Query("SELECT l.id FROM Location l WHERE l.id IN :objectIds")
+  Set<UUID> findStoragePlacesAmong(@Param("objectIds") Collection<UUID> objectIds);
 
   /** A UEX place that is linked to a starmap object. */
   interface LinkedPlaceRow {

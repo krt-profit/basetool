@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -34,6 +35,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.ShownObjects;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapProperties;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasuredStepDto.Kind;
 import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasurementRequest.MeasuringShip;
@@ -59,6 +61,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -69,6 +72,10 @@ import org.junit.jupiter.params.provider.EnumSource;
 class MeasurementServiceTest {
 
   private static final double MM = 1_000_000;
+
+  /** The objects of the geometry the map does not show. */
+  private static final Set<UUID> HIDDEN = Set.of(id("hidden station"), id("hidden sun"));
+
   private static final MeasuringShip SHIP = new MeasuringShip(id("ship"), null);
 
   /**
@@ -82,6 +89,8 @@ class MeasurementServiceTest {
               .station("west", -10 * MM, 0)
               .station("east", 10 * MM, 0)
               .station("north", 0, 5 * MM)
+              .station("hidden station", 0, 900 * MM)
+              .object(kind("hidden sun", TravelObjectKind.STAR))
               .unplaced("lost", null)
               .unplaced("orbiting", "far orbit")
               .unplaced("circling", "near orbit")
@@ -114,6 +123,7 @@ class MeasurementServiceTest {
               .build(),
           new TravelTimes(10, 300));
 
+  private final ShownObjects shownObjects = mock(ShownObjects.class);
   private final TravelGeometrySource geometries = mock(TravelGeometrySource.class);
   private final MeasuringShips ships = mock(MeasuringShips.class);
   private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
@@ -224,9 +234,11 @@ class MeasurementServiceTest {
     "planet, celestialBody",
     "moon, celestialBody",
     "system, starSystem",
-    "nowhere, unknown"
+    "nowhere, unknown",
+    "hidden station, unknown",
+    "hidden sun, unknown"
   })
-  @DisplayName("a celestial body, a star system and an unknown object are no measuring points")
+  @DisplayName("a body, a star system, an unknown and a hidden object are no measuring points")
   void onlyPlacesAreMeasuringPoints(String point, String reason) {
     assertRefused("error.starmap.measure.points." + reason, "west", point);
     assertThat(measured()).isZero();
@@ -385,7 +397,13 @@ class MeasurementServiceTest {
 
   private MeasurementService service(int maxPoints) {
     when(geometries.current()).thenReturn(geometry);
+    when(shownObjects.among(anySet()))
+        .thenAnswer(call ->
+            call.<Set<UUID>>getArgument(0).stream()
+                .filter(point -> !HIDDEN.contains(point))
+                .collect(Collectors.toSet()));
     return new MeasurementService(
+        shownObjects,
         geometries,
         ships,
         new StarmapProperties(

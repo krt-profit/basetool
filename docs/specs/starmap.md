@@ -521,7 +521,19 @@ accepted this.
 
 #### REQ-MAP-001 — A measurement is a chain of up to ten measuring points
 
-- A **measuring point** is a place, a Lagrange point or a celestial body. A star system is none.
+- A **measuring point** is a place, a Lagrange point or a celestial body that the map draws or lists
+  (REQ-MAP-009). A star system is none.
+- An object the map shows nowhere, because an admin hid it, the game hides it or the last import no
+  longer has it, is refused with the same answer as an unknown id, so nobody learns that it exists.
+- **A point that disappears while a chain is open** stays in the chain until the member acts. When a
+  measurement is refused, or the changed objects are taken over (REQ-MAP-014), or a chain is restored
+  after a reload, the page compares the chain with the objects it has just read again. A point that is
+  missing there keeps its letter and its last name, is marked "nicht mehr auf der Karte" with *Punkt
+  entfernen*, and has no marker; the line breaks off there. The sections at it show no value and no
+  time, the total reads
+  "unbekannt", and the page sends no request with it. The other sections keep their values. Removing
+  the point joins its neighbours and measures again. A refusal while no point is missing is a failure
+  (REQ-MAP-006).
 - A measurement holds 2 to 10 points (`starmap.measure.max-points`). The way between two consecutive
   points is a **section**. Each section and the total show.
 - A measurement lives in the browser tab. It survives a reload and a change of page and ends with
@@ -530,6 +542,10 @@ accepted this.
 **Acceptance**
 
 - [x] An eleventh point is refused by the backend (`MeasurementServiceTest`).
+- [x] An object the map does not show gets the answer of an unknown one (`MeasurementServiceTest`,
+  `MeasurementControllerTest`).
+- [ ] A point an admin hides while the chain is open is marked, keeps the other sections' values and
+  can be removed; the page sends no further request with it.
 - [ ] An eleventh point is refused by the page.
 - [ ] A reload keeps the chain; a new tab starts without one.
 
@@ -614,7 +630,8 @@ accepted this.
 #### REQ-MAP-007 — Measuring is a direct request that works whatever the trade-route switch says
 
 - The backend computes a measurement in the request, without a route job, on the geometry `travel`
-  keeps ready (REQ-TRADE-043), also while `traderoutes.enabled` is off.
+  keeps ready (REQ-TRADE-043), also while `traderoutes.enabled` is off. Only whether the map shows the
+  points is read from the database each time, so an admin's change counts at once on every replica.
 - Every signed-in member may measure. A member has a budget of 60 measurements per minute
   (`starmap.measure.budget`, REQ-SEC-033), beyond it `429` with `Retry-After`; the last result stays
   visible with a note, and the page tries again after that time.
