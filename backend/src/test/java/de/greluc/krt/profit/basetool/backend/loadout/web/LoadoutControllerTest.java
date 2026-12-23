@@ -72,7 +72,8 @@ class LoadoutControllerTest {
 
   @Test
   void readAndCreate_actOnTheCallersShip() {
-    ShipLoadoutsDto view = new ShipLoadoutsDto(SHIP, true, ACTIVE, List.of(STORED));
+    ShipLoadoutsDto view =
+        new ShipLoadoutsDto(SHIP, true, ACTIVE, List.of(STORED), List.of(STORED.id()));
     LoadoutCreateRequest request = new LoadoutCreateRequest("Escort", null);
     when(service.view(CALLER, SHIP)).thenReturn(view);
     when(service.create(CALLER, SHIP, request)).thenReturn(STORED);

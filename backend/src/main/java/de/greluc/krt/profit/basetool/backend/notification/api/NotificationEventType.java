@@ -504,6 +504,12 @@ public enum NotificationEventType {
   LOADOUT_ACTIVE_CLEARED_BY_PATCH,
 
   /**
+   * A P4K import made loadouts of a member stale that were not stale before (REQ-LOADOUT-022). The
+   * default rule notifies that member, the actor included.
+   */
+  LOADOUT_STALE_AFTER_IMPORT,
+
+  /**
    * A kept revision of the loaner matrix started waiting for text confirmations or for an
    * administrator to apply it past the half-rows threshold (REQ-HANGAR-033). The default rule
    * notifies the admins; the event clears the earlier waiting notice.

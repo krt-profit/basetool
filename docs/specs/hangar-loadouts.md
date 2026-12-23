@@ -439,8 +439,13 @@ takes its loadouts with it. An erasure removes every loadout and note of the mem
 
 **Acceptance**
 
-- [ ] An import that makes three loadouts of one member stale sends that member one notice.
-- [ ] The next import, which changes nothing about them, sends none.
+- [x] An import that makes three loadouts of one member stale sends that member one notice.
+- [x] The next import, which changes nothing about them, sends none.
+
+A dormant loadout carries no flag. The import compares the loadouts before and after its writes, so an
+admin's hide of an item shows the flag at once and sends no notice.
+
+**Tests:** `LoadoutConditionsTest`, `P4kLoadoutStalenessImportTest`
 
 #### REQ-LOADOUT-023 — A patch change can clear the active marks
 
@@ -940,8 +945,9 @@ Loadouts that an import makes stale are measured (REQ-LOADOUT-053), not audited.
 No notice carries a loadout's name, a code, a report's text or the reporter.
 
 > Built: the notice of a patch change, `LOADOUT_ACTIVE_CLEARED_BY_PATCH`, with the patch label and the
-> number of ships (`LoadoutPatchResetServiceTest`, `SeededNotificationRulesIntegrationTest`). The other
-> five come with what they report.
+> number of ships, and the notice of an import, `LOADOUT_STALE_AFTER_IMPORT`, with the numbers of ships
+> and loadouts (`LoadoutPatchResetServiceTest`, `LoadoutConditionsTest`,
+> `SeededNotificationRulesIntegrationTest`). The other four come with what they report.
 
 **Acceptance**
 

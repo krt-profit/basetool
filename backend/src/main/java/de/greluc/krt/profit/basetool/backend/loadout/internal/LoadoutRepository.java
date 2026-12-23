@@ -78,6 +78,34 @@ public interface LoadoutRepository extends JpaRepository<Loadout, UUID> {
    */
   long countByShipIdIn(Collection<UUID> shipIds);
 
+  /** One header per loadout aliased {@code l} on a ship aliased {@code s}. */
+  String HEADERS =
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.loadout.internal.LoadoutHeader(
+        l.id, s.id, s.owner.id, s.shipType.id, l.paintItemId)
+      FROM Loadout l JOIN Ship s ON s.id = l.shipId
+      """;
+
+  /** Keeps the loadouts of one ship type together. */
+  String BY_TYPE = " ORDER BY s.shipType.id, l.id";
+
+  /**
+   * Lists every loadout.
+   *
+   * @return the headers, those of one ship type together
+   */
+  @Query(HEADERS + BY_TYPE)
+  List<LoadoutHeader> findHeaders();
+
+  /**
+   * Lists the loadouts of some ships.
+   *
+   * @param shipIds the ships
+   * @return the headers, those of one ship type together
+   */
+  @Query(HEADERS + " WHERE s.id IN :shipIds" + BY_TYPE)
+  List<LoadoutHeader> findHeadersOf(@Param("shipIds") Collection<UUID> shipIds);
+
   /**
    * Lists a ship's loadouts.
    *

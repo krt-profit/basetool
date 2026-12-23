@@ -21,7 +21,9 @@ package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.stereotype.Service;
@@ -37,6 +39,7 @@ public class LoadoutMarksService {
   public static final int MAX_SHIPS = 200;
 
   private final LoadoutRepository loadouts;
+  private final LoadoutConditions conditions;
 
   /**
    * Reads the marks of some ships.
@@ -48,6 +51,13 @@ public class LoadoutMarksService {
   public @NotNull LoadoutMarksDto of(@NotNull UUID userId, @NotNull Collection<UUID> shipIds) {
     List<ShipLoadoutMark> marks =
         shipIds.isEmpty() ? List.of() : loadouts.findMarksHeldBy(userId, shipIds);
-    return new LoadoutMarksDto(loadouts.countByOwnerId(userId), marks);
+    Set<UUID> flagged =
+        conditions.ofShips(marks.stream().map(ShipLoadoutMark::shipId).toList()).stream()
+            .filter(LoadoutCondition::needsAttention)
+            .map(LoadoutCondition::shipId)
+            .collect(Collectors.toUnmodifiableSet());
+    return new LoadoutMarksDto(
+        loadouts.countByOwnerId(userId),
+        marks.stream().map(mark -> mark.withAttention(flagged.contains(mark.shipId()))).toList());
   }
 }

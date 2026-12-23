@@ -1,0 +1,78 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.loadout.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueApplied;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueApplyObserver;
+import de.greluc.krt.profit.basetool.backend.loadout.api.events.LoadoutNotices;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Tells each member once how many of their loadouts a P4K import made stale (REQ-LOADOUT-022). It
+ * writes no loadout.
+ */
+@Component
+@RequiredArgsConstructor
+@Transactional(propagation = Propagation.MANDATORY)
+public class LoadoutImportObserver implements CatalogueApplyObserver {
+
+  private final LoadoutConditions conditions;
+  private final ApplicationEventPublisher eventPublisher;
+
+  @Override
+  public @NotNull CatalogueApplied beforeApply() {
+    Set<UUID> staleBefore =
+        stale().map(LoadoutCondition::loadoutId).collect(Collectors.toUnmodifiableSet());
+    return () -> announce(staleBefore);
+  }
+
+  /**
+   * Publishes one notice per member with a loadout that is stale now and was not before.
+   *
+   * @param staleBefore the loadouts that were stale before the import
+   */
+  private void announce(@NotNull Set<UUID> staleBefore) {
+    Map<UUID, List<LoadoutCondition>> byMember =
+        stale()
+            .filter(loadout -> !staleBefore.contains(loadout.loadoutId()))
+            .collect(Collectors.groupingBy(LoadoutCondition::ownerId));
+    byMember.forEach((memberId, loadouts) ->
+        eventPublisher.publishEvent(
+            LoadoutNotices.staleAfterImport(
+                memberId,
+                loadouts.stream().map(LoadoutCondition::shipId).distinct().count(),
+                loadouts.size())));
+  }
+
+  private @NotNull Stream<LoadoutCondition> stale() {
+    return conditions.all().stream().filter(LoadoutCondition::stale);
+  }
+}

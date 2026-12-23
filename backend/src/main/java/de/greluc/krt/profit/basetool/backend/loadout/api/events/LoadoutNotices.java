@@ -59,4 +59,26 @@ public final class LoadoutNotices {
         .renderParams(params)
         .build();
   }
+
+  /**
+   * A P4K import made loadouts of a member stale that were not stale before.
+   *
+   * @param memberId the ships' owner, the single recipient
+   * @param ships how many of their ships have such a loadout
+   * @param loadouts how many loadouts it made stale
+   * @return the event
+   */
+  @NotNull
+  public static NoticeEvent staleAfterImport(@NotNull UUID memberId, long ships, long loadouts) {
+    Map<String, String> params = new LinkedHashMap<>();
+    params.put("ships", Long.toString(ships));
+    params.put("loadouts", Long.toString(loadouts));
+    return NoticeEvent.builder()
+        .eventType(NotificationEventType.LOADOUT_STALE_AFTER_IMPORT)
+        .entityType(LOADOUTS_ENTITY_TYPE)
+        .entityId(memberId)
+        .contextRecipientUserId(memberId)
+        .renderParams(params)
+        .build();
+  }
 }

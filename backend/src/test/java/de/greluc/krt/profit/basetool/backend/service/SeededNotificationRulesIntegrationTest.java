@@ -282,6 +282,11 @@ class SeededNotificationRulesIntegrationTest {
             false,
             SelectorKind.EVENT_RECIPIENT),
         rule(
+            NotificationEventType.LOADOUT_STALE_AFTER_IMPORT,
+            NotificationType.LOADOUT_STALE_AFTER_IMPORT,
+            false,
+            SelectorKind.EVENT_RECIPIENT),
+        rule(
             NotificationEventType.LOANER_MATRIX_REVISION_WAITING,
             NotificationType.LOANER_MATRIX_REVISION_WAITING,
             true,

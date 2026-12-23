@@ -22,8 +22,14 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptShips;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutShipTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeRepository;
+import java.util.Collection;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,9 +40,21 @@ import org.springframework.transaction.annotation.Transactional;
 public class LoadoutShipTypeService implements LoadoutShipTypes {
 
   private final ShipTypeLoadoutPortRepository ports;
+  private final ShipTypeRepository shipTypes;
 
   @Override
   public boolean carriesLoadouts(@NotNull ShipType shipType) {
     return !ConceptShips.isConceptShip(shipType) && ports.existsByShipTypeId(shipType.getId());
+  }
+
+  @Override
+  public @NotNull @Unmodifiable Set<UUID> carrying(@NotNull Collection<UUID> shipTypeIds) {
+    if (shipTypeIds.isEmpty()) {
+      return Set.of();
+    }
+    return shipTypes.findAllById(ports.findShipTypesWithTree(shipTypeIds)).stream()
+        .filter(type -> !ConceptShips.isConceptShip(type))
+        .map(ShipType::getId)
+        .collect(Collectors.toUnmodifiableSet());
   }
 }

@@ -34,19 +34,27 @@ public class LoadoutBusinessGauges implements BusinessGaugeSource {
 
   private final LoadoutRepository loadouts;
   private final ActiveLoadoutRepository activeLoadouts;
+  private final LoadoutConditionCounts conditionCounts;
   private final AtomicLong total = new AtomicLong();
   private final AtomicLong active = new AtomicLong();
+  private final AtomicLong stale = new AtomicLong();
+  private final AtomicLong dormant = new AtomicLong();
 
   @Override
   public void register(@NotNull MeterRegistry registry) {
     registerState(registry, LoadoutMetricNames.STATE_TOTAL, total);
     registerState(registry, LoadoutMetricNames.STATE_ACTIVE, active);
+    registerState(registry, LoadoutMetricNames.STATE_STALE, stale);
+    registerState(registry, LoadoutMetricNames.STATE_DORMANT, dormant);
   }
 
   @Override
   public void sample() {
     total.set(loadouts.count());
     active.set(activeLoadouts.countByLoadoutIdNotNull());
+    LoadoutConditionCounts.Counts counts = conditionCounts.current();
+    stale.set(counts.stale());
+    dormant.set(counts.dormant());
   }
 
   /**

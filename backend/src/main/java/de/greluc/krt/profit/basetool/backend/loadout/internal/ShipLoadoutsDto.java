@@ -32,9 +32,27 @@ import org.jetbrains.annotations.Unmodifiable;
  *     loadout is dormant and can only be read and deleted (REQ-LOADOUT-014)
  * @param active which of them is active, none or one
  * @param loadouts the ship's loadouts, oldest first
+ * @param needAttention the loadouts with a stale entry, a stale paint or a flagged quality, in the
+ *     order of {@code loadouts} (REQ-LOADOUT-022)
  */
 public record ShipLoadoutsDto(
     @NotNull UUID shipId,
     boolean carriesLoadouts,
     @NotNull ActiveLoadoutDto active,
-    @NotNull @Unmodifiable List<LoadoutDto> loadouts) {}
+    @NotNull @Unmodifiable List<LoadoutDto> loadouts,
+    @NotNull @Unmodifiable List<UUID> needAttention) {
+
+  /**
+   * Copies the lists.
+   *
+   * @param shipId the ship
+   * @param carriesLoadouts whether the ship's type carries loadouts
+   * @param active which of them is active
+   * @param loadouts the ship's loadouts
+   * @param needAttention the loadouts that carry the flag
+   */
+  public ShipLoadoutsDto {
+    loadouts = List.copyOf(loadouts);
+    needAttention = List.copyOf(needAttention);
+  }
+}

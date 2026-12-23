@@ -428,6 +428,12 @@ public enum NotificationType {
   LOADOUT_ACTIVE_CLEARED_BY_PATCH,
 
   /**
+   * A P4K import made loadouts of the recipient stale (REQ-LOADOUT-022), rendered with the number
+   * of {@code ships} and of {@code loadouts}.
+   */
+  LOADOUT_STALE_AFTER_IMPORT,
+
+  /**
    * A revision of the loaner matrix waits (REQ-HANGAR-033), rendered with its stamp {@code
    * revision} and the number {@code open} of its open texts; its {@code reasonCode} picks the text.
    */
@@ -659,6 +665,7 @@ public enum NotificationType {
           HANGAR_CHANGED_BY_CATALOGUE,
           HANGAR_POSSIBLE_FORMER_LOANERS,
           LOADOUT_ACTIVE_CLEARED_BY_PATCH,
+          LOADOUT_STALE_AFTER_IMPORT,
           LOANER_MATRIX_REVISION_WAITING,
           BLUEPRINT_CHANGED_BY_ADMIN,
           BLUEPRINT_PURGED_BY_ADMIN,

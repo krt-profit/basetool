@@ -2842,7 +2842,10 @@ line with the mark (above); the exchange brings every ship of the type into the 
 so a client's `typeStatus` is never stale ([REQ-XCH-017](external-exchange.md)). Queries of
 other modules read the mark through `ConceptShipJpql.CONCEPT_SHIP_TYPE_IDS`, the subquery form of
 `ConceptShips.isConceptShip`; the unit overview leaves concept types out of its type rows and counts
-them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.md)).
+them in the box „Nicht flugbereit" ([REQ-HANGAR-001](hangar-squadron-overview.md)). A module that
+compares the catalogue before and after an APPLY run implements `catalogue.api.CatalogueApplyObserver`:
+it is called before the first write and again after the last one, in the run's transaction. The loadouts
+find the entries a Build made stale that way ([REQ-LOADOUT-022](hangar-loadouts.md)).
 
 **Acceptance**
 

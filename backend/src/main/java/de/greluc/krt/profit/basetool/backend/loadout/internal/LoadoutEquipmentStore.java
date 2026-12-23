@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.loadout.internal;
 
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +52,35 @@ class LoadoutEquipmentStore {
         rows(loadout.getId()).stream().map(LoadoutEquipmentStore::entry).toList(),
         assignmentRows(loadout.getId()).stream().map(LoadoutEquipmentStore::assignment).toList(),
         loadout.getPaintItemId());
+  }
+
+  /**
+   * Reads the entries and paints of some loadouts with one query, without their weapon assignments.
+   *
+   * @param headers the loadouts
+   * @return the parts each of them sets, by loadout
+   */
+  @NotNull
+  @Unmodifiable
+  Map<UUID, LoadoutEquipment> partsOf(@NotNull Collection<LoadoutHeader> headers) {
+    Map<UUID, List<SlotEntry>> byLoadout =
+        entries
+            .findByLoadoutIdInOrderBySlotPath(
+                headers.stream().map(LoadoutHeader::loadoutId).toList())
+            .stream()
+            .collect(
+                Collectors.groupingBy(
+                    LoadoutEntry::getLoadoutId,
+                    Collectors.mapping(LoadoutEquipmentStore::entry, Collectors.toList())));
+    return headers.stream()
+        .collect(
+            Collectors.toUnmodifiableMap(
+                LoadoutHeader::loadoutId,
+                header ->
+                    LoadoutEquipment.of(
+                        byLoadout.getOrDefault(header.loadoutId(), List.of()),
+                        List.of(),
+                        header.paintItemId())));
   }
 
   /**

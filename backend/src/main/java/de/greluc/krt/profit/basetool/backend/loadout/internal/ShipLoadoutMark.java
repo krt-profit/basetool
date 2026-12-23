@@ -30,9 +30,40 @@ import org.jetbrains.annotations.Nullable;
  * @param loadouts how many loadouts it has, dormant ones included
  * @param activeLoadoutId the active loadout, or {@code null} for none
  * @param activeName the active loadout's name, or {@code null} for none
+ * @param needsAttention whether one of its loadouts has a stale entry, a stale paint or a flagged
+ *     quality (REQ-LOADOUT-022)
  */
 public record ShipLoadoutMark(
     @NotNull UUID shipId,
     long loadouts,
     @Nullable UUID activeLoadoutId,
-    @Nullable String activeName) {}
+    @Nullable String activeName,
+    boolean needsAttention) {
+
+  /**
+   * Reads a mark without the condition of the ship's loadouts.
+   *
+   * @param shipId the ship
+   * @param loadouts how many loadouts it has
+   * @param activeLoadoutId the active loadout, or {@code null}
+   * @param activeName the active loadout's name, or {@code null}
+   */
+  public ShipLoadoutMark(
+      @NotNull UUID shipId,
+      long loadouts,
+      @Nullable UUID activeLoadoutId,
+      @Nullable String activeName) {
+    this(shipId, loadouts, activeLoadoutId, activeName, false);
+  }
+
+  /**
+   * Adds the condition of the ship's loadouts.
+   *
+   * @param attention whether one of them needs attention
+   * @return the mark with it
+   */
+  @NotNull
+  ShipLoadoutMark withAttention(boolean attention) {
+    return new ShipLoadoutMark(shipId, loadouts, activeLoadoutId, activeName, attention);
+  }
+}

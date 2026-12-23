@@ -102,6 +102,18 @@ record ResolvedLoadout(
   }
 
   /**
+   * Tells whether something the member set no longer holds (REQ-LOADOUT-016).
+   *
+   * @return {@code true} when an entry has no slot, does not fit or is retired, or the paint is
+   *     stale
+   */
+  boolean stale() {
+    return !withoutSlot.isEmpty()
+        || (paint != null && paint.stale())
+        || placedByKey().values().stream().map(PlacedEntry::judged).anyMatch(JudgedEntry::stale);
+  }
+
+  /**
    * Visits every port, each before the ones below it.
    *
    * @param visitor takes the ports in game order

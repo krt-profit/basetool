@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueApplied;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kRejectionReason;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionOverlay;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.correction.P4kCorrectionRunSettlement;
@@ -97,6 +98,7 @@ public class P4kImportService {
   private final AuditRecorder auditRecorder;
   private final P4kCatalogueRevision revision;
   private final CatalogueAdminLiveSync adminLiveSync;
+  private final P4kApplyObservers applyObservers;
 
   /**
    * What an APPLY needs besides the catalogue.
@@ -154,7 +156,8 @@ public class P4kImportService {
    * mark: the APPLY notes every such type as pending and takes no loaner-grants lock for it, and
    * {@link P4kLoanerSettlement} settles them and the members' loaners after the commit
    * (REQ-HANGAR-036). An APPLY that wrote an item tells the open admin items pages after the commit
-   * (REQ-P4K-048).
+   * (REQ-P4K-048), and the modules that compare the catalogue before and after are called around
+   * the writes ({@link P4kApplyObservers}).
    *
    * @param payload the stored upload
    * @param request the job, the uploader and the admin's choices
@@ -170,6 +173,7 @@ public class P4kImportService {
     P4kBuild build = requireBuild(raw.head());
     P4kBuildOrder.Admission admission =
         buildOrder.admit(build, request.choices().overrideAppliedBuild());
+    final CatalogueApplied observers = applyObservers.beforeApply();
     List<P4kCorrectionOverlay.ReportRow> scmdbFindings = scmdbCorrections.follow(raw);
     P4kCorrectionOverlay.Result corrections =
         correctionOverlay.overlay(raw).withFindings(scmdbFindings);
@@ -214,6 +218,7 @@ public class P4kImportService {
             .with("conceptMarksPending", pendingMarks)
             .with("unmatchedRowsDropped", unmatchedRowsDropped));
     syncReportService.pruneRuns(SyncSourceSystem.P4K);
+    observers.applied();
     revision.changed();
     if (context.getReport().wroteRowsOf(P4kKind.ITEM)) {
       adminLiveSync.itemsChanged();

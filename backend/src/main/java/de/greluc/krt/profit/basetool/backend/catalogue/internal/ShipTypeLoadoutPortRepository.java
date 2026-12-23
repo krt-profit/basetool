@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import jakarta.persistence.QueryHint;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
+import org.hibernate.jpa.HibernateHints;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.QueryHints;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -49,11 +52,21 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
   boolean existsByShipTypeId(UUID shipTypeId);
 
   /**
-   * Reads the port trees of some ship types.
+   * Lists those of some ship types the import stored a port tree for.
    *
    * @param shipTypeIds the ship types
-   * @return their ports in no particular order
+   * @return the types with at least one port
    */
+  @Query("SELECT DISTINCT p.shipTypeId FROM ShipTypeLoadoutPort p WHERE p.shipTypeId IN :ids")
+  List<UUID> findShipTypesWithTree(@Param("ids") Collection<UUID> shipTypeIds);
+
+  /**
+   * Reads the port trees of some ship types, whose rows a flush does not check for changes.
+   *
+   * @param shipTypeIds the ship types
+   * @return their ports in no particular order, to be read only
+   */
+  @QueryHints(@QueryHint(name = HibernateHints.HINT_READ_ONLY, value = "true"))
   List<ShipTypeLoadoutPort> findByShipTypeIdIn(Collection<UUID> shipTypeIds);
 
   /**

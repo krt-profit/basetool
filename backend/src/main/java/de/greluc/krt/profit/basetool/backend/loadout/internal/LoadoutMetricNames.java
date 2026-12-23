@@ -37,5 +37,11 @@ public final class LoadoutMetricNames {
   /** The state label that counts the loadouts marked active. */
   public static final String STATE_ACTIVE = "active";
 
+  /** The state label that counts the loadouts with an entry or a paint that no longer holds. */
+  public static final String STATE_STALE = "stale";
+
+  /** The state label that counts the loadouts whose ship type carries none at present. */
+  public static final String STATE_DORMANT = "dormant";
+
   private LoadoutMetricNames() {}
 }

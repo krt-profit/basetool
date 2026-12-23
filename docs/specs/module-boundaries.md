@@ -127,7 +127,9 @@ the hangar implements both (`HangarCatalogueLoaners` and the unit overview's
 REQ-HANGAR-037).
 
 The module `loadout` (rank 8, ADR-0490) depends on `hangar`, `blueprint` and `catalogue` and on lower
-ranks. It asks `catalogue.api.LoadoutShipTypes` which ship types carry loadouts and reads and locks a
+ranks. An applied P4K import calls `catalogue.api.CatalogueApplyObserver` (`@ObserverSpi`) before it
+writes and after its last write; `LoadoutImportObserver` compares the loadouts with it
+(REQ-LOADOUT-022). It asks `catalogue.api.LoadoutShipTypes` which ship types carry loadouts and reads and locks a
 member's ship through `hangar.api.ShipRepository`; the hangar names none of its types and reports ship
 changes through `hangar.api.ShipLoadoutObserver`, which `ShipLoadoutEffects` implements
 (REQ-LOADOUT-026). `loadout.api`, through which missions, trade routes and the exchange read loadouts,

@@ -19,7 +19,11 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.util.Collection;
+import java.util.Set;
+import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /** Tells which ship types carry loadouts of hangar ships (REQ-LOADOUT-014). */
 public interface LoadoutShipTypes {
@@ -32,4 +36,15 @@ public interface LoadoutShipTypes {
    * @return {@code true} when a ship of the type carries loadouts
    */
   boolean carriesLoadouts(@NotNull ShipType shipType);
+
+  /**
+   * Tells which of some ship types carry loadouts, with a number of queries that does not depend on
+   * how many there are.
+   *
+   * @param shipTypeIds the ship types
+   * @return those whose ships carry loadouts
+   */
+  @NotNull
+  @Unmodifiable
+  Set<UUID> carrying(@NotNull Collection<UUID> shipTypeIds);
 }

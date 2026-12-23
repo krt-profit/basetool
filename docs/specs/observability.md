@@ -5479,8 +5479,8 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-030 — Loadouts, their calculator and share codes are measured and alerted
 
-> [!note] In progress. `basetool_loadouts` with the states `total` and `active` is sampled by
-> `LoadoutBusinessGauges`, and `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`; the
+> [!note] In progress. `basetool_loadouts` with the states `total`, `active`, `stale` and `dormant` is
+> sampled by `LoadoutBusinessGauges`, the last two counted anew every 15 minutes at most, and `basetool_share_code_lookups_total` is counted by `ShareLookupMetrics`; the
 > operations dashboard shows both. The other states and metrics, the alerts and the dashboard of their
 > own are specified, not implemented. The rules are in
 > [`hangar-loadouts.md`](hangar-loadouts.md)

@@ -29,6 +29,7 @@ import de.greluc.krt.profit.basetool.backend.kernel.OptimisticLock;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutProblemCode;
 import de.greluc.krt.profit.basetool.backend.loadout.api.LoadoutRefusedException;
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -62,6 +63,7 @@ public class LoadoutService {
   private final ActiveLoadoutService activeLoadouts;
   private final LoadoutEquipmentStore equipment;
   private final LoadoutNoteStore notes;
+  private final LoadoutConditions conditions;
   private final AuditRecorder auditRecorder;
 
   /**
@@ -69,19 +71,26 @@ public class LoadoutService {
    *
    * @param userId the member's {@code app_user.id}
    * @param shipId the ship
-   * @return the ship's loadouts, which of them is active and whether its type carries any
+   * @return the ship's loadouts, which of them is active, which need attention and whether its type
+   *     carries any
    * @throws NotFoundException when the member has no such ship
    */
   @Transactional(readOnly = true)
   public @NotNull ShipLoadoutsDto view(@NotNull UUID userId, @NotNull UUID shipId) {
     Ship ship = ships.held(userId, shipId);
+    List<LoadoutDto> listed =
+        loadouts.findByShipIdOrderByCreatedAtAscIdAsc(shipId).stream().map(LoadoutDto::of).toList();
+    Set<UUID> flagged =
+        conditions.ofShips(List.of(shipId)).stream()
+            .filter(LoadoutCondition::needsAttention)
+            .map(LoadoutCondition::loadoutId)
+            .collect(Collectors.toUnmodifiableSet());
     return new ShipLoadoutsDto(
         shipId,
         ships.carriesLoadouts(ship),
         activeLoadouts.of(shipId),
-        loadouts.findByShipIdOrderByCreatedAtAscIdAsc(shipId).stream()
-            .map(LoadoutDto::of)
-            .toList());
+        listed,
+        listed.stream().map(LoadoutDto::id).filter(flagged::contains).toList());
   }
 
   /**
