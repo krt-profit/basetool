@@ -148,6 +148,23 @@ class RouteJobsControllerTest {
         .andExpect(jsonPath("$.code").value("TRADE_ROUTE_JOB_EXPIRED"));
   }
 
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"edit\":{\"base\":{}}}",
+        "{\"edit\":{\"base\":%s,\"stops\":[{}]}}",
+        "{\"edit\":{\"base\":%s,\"stops\":[null]}}",
+        "{\"edit\":{\"base\":%s,\"marks\":[{}]}}",
+        "{\"edit\":{\"base\":%s},\"mode\":\"ADD\",\"taken\":[{\"sellStop\":1,\"scu\":1}]}"
+      })
+  void anEditWithoutAnIdIsRefused(String body) throws Exception {
+    String base = "{\"jobId\":\"%s\"}".formatted(UUID.randomUUID());
+
+    edit("replan", body.replace("%s", base))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+  }
+
   @Test
   void takenAlternativesAndTheModeThatAddsThemGoTogether() throws Exception {
     String base = "\"edit\":{\"base\":{\"jobId\":\"%s\"}}".formatted(UUID.randomUUID());

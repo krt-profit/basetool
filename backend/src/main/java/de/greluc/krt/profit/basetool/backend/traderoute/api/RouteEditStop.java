@@ -19,8 +19,8 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
+import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**

@@ -287,12 +287,17 @@ class RouteReplanTest {
 
   @Test
   void anAppendBeforeTheEndTerminalHoldsToo() {
-    RouteJob base = desk.plan(three.withEndTerminalId(id("C")), "A", "B", "C");
+    world.sells("A", "wax", 10).buys("D", "wax", 2_000);
+    EditDesk holding = new EditDesk(world);
+    RouteJob base = holding.plan(three.withEndTerminalId(id("C")), "A", "B", "C");
 
-    assertThat(changes(routeOf(desk.hold(base, "A", "B", "D", "C"))))
-        .contains("UNCHANGED ore A>B 100>100");
+    assertThat(changes(routeOf(holding.replan(base, "A", "B", "D", "C"))))
+        .contains("NEW wax A>D 0>100");
+    assertThat(changes(routeOf(holding.hold(base, "A", "B", "D", "C"))))
+        .contains("NEW ore A>D 0>100")
+        .noneMatch(change -> change.contains("wax"));
     refuses(
-        () -> desk.hold(base, "A", "B", "C", "D"),
+        () -> holding.hold(base, "A", "B", "C", "D"),
         TradeRouteProblemCode.TRADE_ROUTE_HOLD_NOT_ALLOWED);
   }
 

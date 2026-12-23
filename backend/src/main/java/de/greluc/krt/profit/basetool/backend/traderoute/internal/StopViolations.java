@@ -40,7 +40,6 @@ final class StopViolations {
   private final Map<UUID, RouteTerminal> terminals;
   private final Set<UUID> avoided;
   private final PlaceRules places;
-  private final int maxStops;
 
   /**
    * Reads the rules.
@@ -52,7 +51,6 @@ final class StopViolations {
     this.terminals = request.snapshot().terminals();
     this.avoided = request.data().geometry().avoidedTerminals(request.travel().avoided());
     this.places = new PlaceRules(this.request.places());
-    this.maxStops = RouteRequestResolver.stopsOf(this.request);
   }
 
   /**
@@ -86,7 +84,7 @@ final class StopViolations {
     if (position == stops.size() - 1 && isOther(terminal, request.endTerminalId())) {
       broken.add(StopViolation.END);
     }
-    if (position >= maxStops) {
+    if (request.maxStops() != null && position >= request.maxStops()) {
       broken.add(StopViolation.STOP_COUNT);
     }
     return broken;

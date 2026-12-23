@@ -21,7 +21,7 @@ package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
-import org.jetbrains.annotations.NotNull;
+import jakarta.validation.constraints.NotNull;
 
 /**
  * Asks what else a stop can load while the rest of the plan stays (REQ-TRADE-044, block 4).

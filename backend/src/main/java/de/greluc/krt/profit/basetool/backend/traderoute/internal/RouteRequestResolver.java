@@ -168,10 +168,12 @@ public class RouteRequestResolver {
    * Returns the most stops a request asks for.
    *
    * @param request the request
-   * @return its number, or a fresh form's
+   * @return its number, or a fresh form's as far as a search plans that many
    */
-  public static int stopsOf(@NotNull RouteRequest request) {
-    return request.maxStops() == null ? DEFAULT_STOPS : request.maxStops();
+  public int stopsOf(@NotNull RouteRequest request) {
+    return request.maxStops() == null
+        ? Math.min(DEFAULT_STOPS, properties.limits().search())
+        : request.maxStops();
   }
 
   /**

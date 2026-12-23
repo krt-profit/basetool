@@ -97,7 +97,7 @@ class EditPreparation {
     EditDraft draft = draft(asked.edit(), owner);
     requireRoute(draft);
     requireBase(draft);
-    int maxStops = Math.max(RouteRequestResolver.stopsOf(draft.request()), draft.stops().size());
+    int maxStops = Math.max(resolver.stopsOf(draft.request()), draft.stops().size());
     resolver.requireSearchable(maxStops);
     ResolvedRequest resolved =
         resolver.resolve(

@@ -20,7 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import jakarta.validation.Valid;
-import org.jetbrains.annotations.NotNull;
+import jakarta.validation.constraints.NotNull;
 
 /**
  * Asks for the best stops around the pinned ones (REQ-TRADE-044, block 2).

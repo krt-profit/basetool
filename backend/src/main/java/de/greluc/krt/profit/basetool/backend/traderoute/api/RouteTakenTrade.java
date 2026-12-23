@@ -20,8 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
-import org.jetbrains.annotations.NotNull;
 
 /**
  * An alternative a member takes at a stop (REQ-TRADE-060).
