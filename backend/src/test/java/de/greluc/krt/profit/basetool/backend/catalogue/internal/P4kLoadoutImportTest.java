@@ -74,6 +74,8 @@ class P4kLoadoutImportTest {
 
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
+  @Autowired private P4kImportRunRepository runRepository;
+  @Autowired private P4kImportChangeRepository changeRepository;
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private GameItemRepository gameItemRepository;
   @Autowired private ShipTypeLoadoutPortRepository portRepository;
@@ -525,6 +527,31 @@ class P4kLoadoutImportTest {
           assertThat(c.getNewValue()).isEqualTo("left");
           assertThat(c.getOldValue()).isEqualTo("2");
         });
+  }
+
+  @Test
+  void aPortTypeOnNeitherListIsReportedByNameAndCounted() {
+    ship("Avenger Titan", "AEGS_Avenger_Titan");
+    ObjectNode root = P4kTestCatalogues.tree();
+    ((ObjectNode) titanPort(root, "hardpoint_paint").at("/types/value/0/type"))
+        .put("value", "HoloEmitter");
+
+    runs.apply(P4kTestCatalogues.bytes(root), false);
+
+    UUID runId = runRepository.findTop2ByOrderByAppliedAtDesc().getFirst().getId();
+    assertThat(changeRepository.findAll())
+        .filteredOn(c -> P4kImportReport.PORT_TYPE_FIELD.equals(c.getFieldName()))
+        .singleElement()
+        .satisfies(c -> {
+          assertThat(c.getChangeType()).isEqualTo(P4kChangeType.UNKNOWN_VALUE);
+          assertThat(c.getGuid()).isEqualTo(P4kTestCatalogues.PLAYER_SHIP);
+          assertThat(c.getNewValue()).isEqualTo("HoloEmitter");
+          assertThat(c.getOldValue()).isEqualTo("1");
+        });
+    assertThat(
+            changeRepository.countDistinctNewValues(
+                runId, P4kChangeType.UNKNOWN_VALUE, P4kImportReport.PORT_TYPE_FIELD))
+        .isEqualTo(1L);
   }
 
   @Test

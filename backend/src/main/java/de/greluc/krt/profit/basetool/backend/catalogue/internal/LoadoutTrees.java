@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPortTypes;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kClosedSet;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGameTexts;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGuids;
@@ -49,6 +50,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.UnmodifiableView;
+import org.springframework.util.StringUtils;
 
 /**
  * One run's pass over the loadouts of one kind of owner, ships or items (REQ-P4K-040, REQ-P4K-101):
@@ -111,7 +113,10 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
   private final Map<UUID, byte[]> pendingDigests = new LinkedHashMap<>();
 
   /** The flags p4kx does not interpret, each with the ports that carry it. */
-  private final Map<String, UnknownFlag> unknownFlags = new TreeMap<>();
+  private final Map<String, PortCount> unknownFlags = new TreeMap<>();
+
+  /** The port types on neither list of REQ-LOADOUT-029, each with the ports that carry it. */
+  private final Map<String, PortCount> unknownTypes = new TreeMap<>();
 
   /** The trees the run rewrote. */
   private int rewritten;
@@ -228,11 +233,25 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     }
   }
 
-  /** Writes the trees still queued and reports each flag p4kx does not interpret once. */
+  /**
+   * Writes the trees still queued and reports each flag p4kx does not interpret and each port type
+   * the loadouts do not know once.
+   */
   final void finish() {
     writePending();
-    unknownFlags.forEach(
-        (word, flag) -> context.getReport().unknownPortFlag(kind, flag.owner, word, flag.ports));
+    report(P4kImportReport.PORT_FLAG_FIELD, unknownFlags);
+    report(P4kImportReport.PORT_TYPE_FIELD, unknownTypes);
+  }
+
+  /**
+   * Reports the unknown values of one port field.
+   *
+   * @param field the catalogue field
+   * @param values the values with the ports that carry them
+   */
+  private void report(@NotNull String field, @NotNull Map<String, PortCount> values) {
+    values.forEach((value, count) ->
+        context.getReport().unknownPortValue(kind, count.firstOwner, field, value, count.ports));
   }
 
   /**
@@ -458,6 +477,7 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       port.setMinSize(P4kFields.nonNegative(dto.minSize()));
       port.setMaxSize(P4kFields.nonNegative(dto.maxSize()));
       port.setTypes(types(listOf(dto.types())));
+      countUnknownTypes(listOf(dto.types()));
       port.setFlags(List.copyOf(listOf(dto.flags())));
       port.setVisibility(known(P4kPortVisibility.class, VISIBILITY, dto.visibility().value()));
       port.setVisibilityValueOrigin(
@@ -488,9 +508,31 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
       }
       port.setMountEditability(known(P4kPortEditability.class, EDITABILITY, flags.editability()));
       port.setMountSwapOnly(flags.swapOnly());
-      flags
-          .unknownWords()
-          .forEach(word -> unknownFlags.computeIfAbsent(word, _ -> new UnknownFlag(owner)).ports++);
+      flags.unknownWords().forEach(word -> count(unknownFlags, word));
+    }
+
+    /**
+     * Counts a port's types the loadouts neither offer nor leave out.
+     *
+     * @param types the port's types
+     */
+    private void countUnknownTypes(@NotNull List<P4kPortTypeDto> types) {
+      types.stream()
+          .map(P4kPortTypeDto::type)
+          .filter(StringUtils::hasText)
+          .filter(type -> !LoadoutPortTypes.isKnown(type))
+          .distinct()
+          .forEach(type -> count(unknownTypes, type));
+    }
+
+    /**
+     * Counts one more port with a value.
+     *
+     * @param counts the counts by value
+     * @param value the value
+     */
+    private void count(@NotNull Map<String, PortCount> counts, @NotNull String value) {
+      counts.computeIfAbsent(value, _ -> new PortCount(owner)).ports++;
     }
 
     /**
@@ -534,12 +576,12 @@ abstract class LoadoutTrees<P extends LoadoutPortColumns> {
     }
   }
 
-  /** The ports that carry one flag p4kx does not interpret. */
+  /** The ports that carry one value the run reports once. */
   @RequiredArgsConstructor
-  private static final class UnknownFlag {
+  private static final class PortCount {
 
     /** The owner of the first port that carries it, for the report row. */
-    @NotNull private final P4kRecord owner;
+    @NotNull private final P4kRecord firstOwner;
 
     /** How many ports carry it. */
     private int ports;

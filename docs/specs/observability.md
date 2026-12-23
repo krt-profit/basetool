@@ -5485,7 +5485,9 @@ Every label is a fixed enumeration (REQ-OBS-006).
   `basetool_loadout_disputed_values`.
 - `basetool_share_code_lookups_total{outcome}` with `loadout`, `route`, `unknown`, `limited`, and
   `basetool_sharing_bans`.
-- `basetool_catalogue_weapons_several_fire_modes` and `basetool_catalogue_port_types_unknown`.
+- `basetool_catalogue_weapons_several_fire_modes`.
+- `basetool_catalogue_port_types_unknown` (implemented, `P4kCatalogueBusinessGauges`): the distinct
+  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`.
 - `loadout_report_cleanup` (daily) reports through `TaskMetrics` and joins `ScheduledJobStale`.
 
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,
