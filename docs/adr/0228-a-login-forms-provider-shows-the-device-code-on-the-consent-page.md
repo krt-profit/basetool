@@ -81,3 +81,29 @@ and client mappers); having `krt-freemarker` compute a flag from the effective s
 (reliable, but more Keycloak-internal surface for a sentence the page does not need); keeping the
 sentence and relying on applying the extractor's shape on release day (a false statement in the
 window between the two).
+
+## Amendment 2 — 2026-12-23: the provider also repairs the expired page's language links
+
+- **Related:** spec [`discord-integration.md`](../specs/discord-integration.md) (`REQ-SEC-071`)
+
+A used Discord button or callback ends on Keycloak's expired page, rendered at
+`/broker/discord/{login|endpoint}`. For this page alone `FreeMarkerLoginFormsProvider` (26.8.4, and
+Keycloak's `main` on 2026-12-23) builds the language links from the request path plus `client_id`,
+`tab_id` and `client_data`. It does so to let a login action's expired page stay in place when the
+language changes. The broker endpoints need `session_code` or `state` as well, so on their paths
+every language link answered `400` and logged an `ERROR`. In production these
+lines came in pairs, one per language, from crawlers that follow every link of the login pages.
+
+**`krt-freemarker` overrides `createCommonAttributes`** and, only for the expired page on a broker
+path, replaces the `locale` attribute with one built from the page's action URI: the login's last
+step, which the page's own continue link opens. The chosen language applies there, and the visitor
+is back in the login. Login-action paths keep Keycloak's links.
+
+An upgrade re-checks, beside the list above, that `createCommonAttributes`, the `actionUri` field,
+the `locale` attribute and `LocaleBean`'s constructor are unchanged. The override goes once Keycloak
+builds working links for a broker path itself.
+
+Rejected: rewriting the links in the theme (FreeMarker cannot change the bean, and the theme has no
+automated test); putting the used `session_code` or `state` back into the links (keeps the visitor
+on a dead page and copies login state into more URLs); dropping the log line or answering the
+incomplete request at the edge (hides the symptom, the links stay broken).

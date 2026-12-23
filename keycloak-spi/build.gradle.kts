@@ -30,6 +30,7 @@ dependencies {
   testImplementation(platform(libs.protobuf.bom))
   testImplementation(platform(libs.opentelemetry.bom))
   testRuntimeOnly(libs.resteasy.core)
+  testRuntimeOnly(libs.freemarker)
   testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

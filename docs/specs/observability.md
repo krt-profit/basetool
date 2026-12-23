@@ -1031,7 +1031,7 @@ the second line of defence and produce the same `?***`, so a line passes them un
   owner-approved data-protection decision (2026-07-02) for security monitoring and abuse
   detection; it is conditioned on the privacy-policy extension (`shell/privacy.html` + DE/EN
   bundles) that ships with the Phase-2 PR, and Loki is deliberately excluded from backups so
-  the GFS retention cannot silently extend those 31 days (ADR-0072). The host-auth and auditd
+  the backups' retention cannot silently extend those 31 days (ADR-0072). The host-auth and auditd
   tails pass `loki.process.host_credential_mask`, which masks the value of every `NAME=value`
   argument whose name holds `password`, `passwd`, `secret` or `token`: `sudo`'s `COMMAND=` and
   auditd's `EXECVE` record quote a command line verbatim, so a credential typed as an argument
@@ -1434,7 +1434,7 @@ NPM itself: the native edge (ADR-0162) has no admin UI, and its configuration is
 Binding conditions on this retention:
 
 - **31 days, then automatic deletion**, enforced by the Loki compactor (`retention_period: 744h`);
-  Loki is **deliberately excluded from backups** so restic's GFS retention cannot silently extend the
+  Loki is **deliberately excluded from backups** so the backups' retention cannot silently extend the
   31 days (ADR-0072).
 - **The host journal is held to the same 31 days** (since 2026-09-22). Under Podman every container
   logs with `LogDriver=journald`, so the edge's access log — every client address — sits in the host's

@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-09.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-23.
 > **Owner area:** BANK · **Related ADRs:** ADR-0009, ADR-0010, ADR-0011 (foundation); ADR-0020,
 > ADR-0028, ADR-0043 (org-unit seam, responsibility, visibility); ADR-0021, ADR-0022, ADR-0133
 > (booking requests); ADR-0039, ADR-0040 (holders); ADR-0041, ADR-0052 (transfer fee); ADR-0054
@@ -210,10 +210,13 @@ whole aUEC via the frontend `MoneyFormat` bean. Amount inputs use
 **Acceptance**
 
 - [x] `500.00` accepted, `500.5` rejected (400) on every booking endpoint.
+- [x] An amount with a very large positive or negative exponent is rejected (400) at once: the
+  wholeness check never writes the number out (`OrgUnitBankControllerTest`).
 - [x] `0` and negative request amounts are rejected (sign is determined by the
   transaction type, not by the caller).
 
-**Enforced by:** `BankControllerSecurityTest` (fractional amount rejected with 400) · **Code:** `@WholeNumber` on `model/dto/request/Bank*Request` · **Issues:** #556
+**Enforced by:** `BankControllerSecurityTest` (fractional amount rejected with 400),
+`OrgUnitBankControllerTest` (amounts outside the rules), `WholeNumberValidatorTest` · **Code:** `@WholeNumber` on `model/dto/request/Bank*Request` · **Issues:** #556
 
 ### REQ-BANK-006 — No account overdraft (holders may go negative)
 
@@ -1672,7 +1675,12 @@ superseding the carve-out model of ADR-0041):
   fee plus the amount that arrived (`|leg| − fee`).
 - **Rate:** the same runtime-editable setting the operation payout uses
   (`operation.transfer_fee_rate`, default 0.5%, editable at `/admin/settings`) — one rate for the
-  whole org.
+  whole org. The settings page takes a percentage from 0 to below 100 with at most four decimals,
+  the six decimals of the stored fraction, and refuses any other before it writes, with a text that
+  names the range (`AdminSettingsPageControllerTest`). The settings store holds the same rule: a
+  written rate outside `[0, 1)` or with more than six decimals answers `400` and stores nothing. A
+  stored rate that is no number in `[0, 1)` or lies beyond the number limit of REQ-API-030 counts as
+  the default.
 - **Overdraft (REQ-BANK-006):** the source-account no-overdraft guard runs against the **gross**
   (`amount + fee`) — a booking whose account cannot cover the amount **plus** its fee is refused
   (`BANK_OVERDRAFT`), so the fee can never drive an account negative. The holder dimension may
@@ -1729,8 +1737,10 @@ superseding the carve-out model of ADR-0041):
   the account legs still net to `−transfer_fee`; `amount − fee ≤ 0` is rejected
   `BANK_FEE_EXCEEDS_AMOUNT`; a booking request never carries the flag (confirmation books on-top);
   the preview shows "wird abgebucht" and "kommt an" for the selected mode; default is off.
+- [x] The settings store refuses a transfer-fee rate outside `[0, 1)` or with more than six decimals
+  and keeps the old one (`SystemSettingServiceTest`).
 
-**Enforced by:** `BankLedgerServiceTest` (fee added on top / fee-inclusive debit + amount−fee to destination + BANK_FEE_EXCEEDS_AMOUNT, full amount to destination, overdraft against the actual debit, same-holder fee exemption, legs net to −fee), `TransferFeePolicyTest` (rate resolution, exact whole-aUEC rounding, normalized snapshots and retained historical basis after a setting change), `BankHolderTransferFeeTest` (KRT fee ownership), `BankLedgerIntegrityServiceTest`, `BankControllerSecurityTest` (rate endpoint), frontend `BankInPlaceFragmentMvcTest` (fee-inclusive toggle renders) / `BankPageControllerTest` / `BankManagePageControllerTest` / `BankAccountDetailFragmentMvcTest` / `BankHolderDetailFragmentMvcTest` · **Code:** `admin/api/TransferFeePolicy` (`snapshot` + explicit-basis `feeOn`), `admin/internal/ConfiguredTransferFeePolicy`, `bank/internal/BankLedgerService` (deposit/withdrawal/transfer/holder-transfer), `bank/internal/BankWithdrawalRequest` + `BankTransferRequest` (`feeInclusive`), `bank/internal/BankTransaction#transferFee`, `bank/web/BankBookingController#getTransferFeeRate`, `bank/internal/BankTransactionRepository` + `BankHolderPostingRepository` (integrity), `db/migration/V183`, frontend `bank/web/BankPageController` / `BankManagePageController`, `static/js/bank/bank.js`, `templates/bank/fragments/bank-movement-modal.html`, `templates/bank/bank-account-detail.html` / `bank/bank-manage.html` / `bank/bank-holder-detail.html` · **ADR:** [ADR-0052](../adr/0052-bank-transfer-fee-borne-by-debited-account.md) (supersedes [ADR-0041](../adr/0041-bank-in-game-transfer-fee.md)) · **Issues:** #556, #999
+**Enforced by:** `BankLedgerServiceTest` (fee added on top / fee-inclusive debit + amount−fee to destination + BANK_FEE_EXCEEDS_AMOUNT, full amount to destination, overdraft against the actual debit, same-holder fee exemption, legs net to −fee), `TransferFeePolicyTest` (rate resolution, exact whole-aUEC rounding, normalized snapshots and retained historical basis after a setting change), `BankHolderTransferFeeTest` (KRT fee ownership), `BankLedgerIntegrityServiceTest`, `BankControllerSecurityTest` (rate endpoint), frontend `BankInPlaceFragmentMvcTest` (fee-inclusive toggle renders) / `BankPageControllerTest` / `BankManagePageControllerTest` / `BankAccountDetailFragmentMvcTest` / `BankHolderDetailFragmentMvcTest` · **Code:** `admin/api/TransferFeePolicy` (`snapshot` + explicit-basis `feeOn`), `admin/internal/ConfiguredTransferFeePolicy`, `admin/internal/TransferFeeRateSetting`, `bank/internal/BankLedgerService` (deposit/withdrawal/transfer/holder-transfer), `bank/internal/BankWithdrawalRequest` + `BankTransferRequest` (`feeInclusive`), `bank/internal/BankTransaction#transferFee`, `bank/web/BankBookingController#getTransferFeeRate`, `bank/internal/BankTransactionRepository` + `BankHolderPostingRepository` (integrity), `db/migration/V183`, frontend `bank/web/BankPageController` / `BankManagePageController`, `static/js/bank/bank.js`, `templates/bank/fragments/bank-movement-modal.html`, `templates/bank/bank-account-detail.html` / `bank/bank-manage.html` / `bank/bank-holder-detail.html` · **ADR:** [ADR-0052](../adr/0052-bank-transfer-fee-borne-by-debited-account.md) (supersedes [ADR-0041](../adr/0041-bank-in-game-transfer-fee.md)) · **Issues:** #556, #999
 
 ### REQ-BANK-034 — Per-account responsible holder (derived, "Kontoverantwortliche/r")
 

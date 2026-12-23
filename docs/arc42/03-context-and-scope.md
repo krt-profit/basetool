@@ -19,10 +19,10 @@
                          └───────────────────────────────────────────────┘      (account mails)
                                 │                 │                │
                                 ▼                 ▼                ▼
-                        Let's Encrypt        GHCR + GitHub      Nextcloud
+                        Let's Encrypt        GHCR + GitHub      Backup store
                         (certificates)       + Sigstore         (off-site
                                              (images, bundles,   backup via
-                                              signatures)        restic/rclone)
+                                              signatures)        restic)
 ```
 
 | Neighbour | Direction | What crosses the boundary | Why it is outside |
@@ -38,7 +38,7 @@
 | **SMTP relay** | out | Lettermint (EU, [processors.md](../privacy/processors.md#outbound-e-mail-relay)): Keycloak's address confirmation and password reset, and the backend's approval and rejection notices (`REQ-NOTIF-013/-014`, a no-op unless `SPRING_MAIL_HOST` is set) | Mail delivery is not something to host |
 | **Let's Encrypt** | out | ACME HTTP-01 for the three public names | Certificate authority |
 | **GHCR / GitHub / Sigstore** | out | Signed images, the promotable config and provider-JAR bundles, provenance and attestations; the host verifies every digest against Sigstore before applying it (`REQ-OPS-015`) | Build and distribution |
-| **Nextcloud (WebDAV)** | out | The nightly encrypted restic backup | Off-site storage, deliberately not on the same host or provider account |
+| **Backup store (`rest-server`)** | out | The nightly encrypted restic backup; append-only for the host (ADR-0496) | Off-site storage, deliberately not on the same host or provider account |
 
 > [!note] WoltLab is not a neighbour yet
 > The organisation's forum is intended to become the roster's source of truth. Nothing in the code talks to it or anticipates it today.

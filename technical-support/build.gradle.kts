@@ -9,6 +9,7 @@ description = "technical-support"
 
 dependencies {
   api("io.micrometer:micrometer-observation")
+  compileOnly("org.springframework:spring-beans")
   compileOnly("org.springframework.data:spring-data-redis")
   compileOnly("org.slf4j:slf4j-api")
   testImplementation(libs.junit.jupiter)

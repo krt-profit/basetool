@@ -20,6 +20,8 @@
 package de.greluc.krt.profit.basetool.backend.platform.internal;
 
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
+import de.greluc.krt.profit.basetool.technical.LimitedBigDecimalEditor;
+import java.math.BigDecimal;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.web.bind.WebDataBinder;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -27,13 +29,15 @@ import org.springframework.web.bind.annotation.InitBinder;
 
 /**
  * Registers the {@link NormalizedStringEditor} for every bound {@code String} request property:
- * trimmed, NFC-normalized and capped at {@link StringNormalization#MAX_FREE_TEXT_LENGTH}.
+ * trimmed, NFC-normalized and capped at {@link StringNormalization#MAX_FREE_TEXT_LENGTH}, and the
+ * {@link LimitedBigDecimalEditor} for every bound {@link BigDecimal}.
  */
 @ControllerAdvice
 public class GlobalBindingAdvice {
   /**
    * Registers a trimming {@link NormalizedStringEditor} capped at {@link
-   * StringNormalization#MAX_FREE_TEXT_LENGTH} for every {@code String} binding target.
+   * StringNormalization#MAX_FREE_TEXT_LENGTH} for every {@code String} binding target and the
+   * limiting editor for every {@link BigDecimal} one.
    *
    * @param binder Spring's data binder for the current request
    */
@@ -41,5 +45,6 @@ public class GlobalBindingAdvice {
   public void initBinder(@NotNull WebDataBinder binder) {
     binder.registerCustomEditor(
         String.class, new NormalizedStringEditor(StringNormalization.MAX_FREE_TEXT_LENGTH, true));
+    binder.registerCustomEditor(BigDecimal.class, new LimitedBigDecimalEditor());
   }
 }

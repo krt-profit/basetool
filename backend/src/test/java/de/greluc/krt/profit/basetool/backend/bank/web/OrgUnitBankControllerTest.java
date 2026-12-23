@@ -28,6 +28,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -56,6 +57,8 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -63,8 +66,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 /**
@@ -213,6 +218,46 @@ class OrgUnitBankControllerTest {
 
     assertSame(dto, controller.createBookingRequest(request));
     verify(orgUnitBankRequestService).createBookingRequest(request);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1", "500", "500.00", "1000000000000"})
+  void createBookingRequest_acceptsAWholeAmount(String amount) throws Exception {
+    when(orgUnitBankRequestService.createBookingRequest(any())).thenReturn(requestDto());
+
+    postDepositRequest(amount).andExpect(status().isOk());
+
+    ArgumentCaptor<CreateBankBookingRequest> request = ArgumentCaptor.captor();
+    verify(orgUnitBankRequestService).createBookingRequest(request.capture());
+    assertEquals(new BigDecimal(amount), request.getValue().amount());
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "0",
+        "-500",
+        "500.50",
+        "1000000000001",
+        "1E+2147483647",
+        "-1E+2147483647",
+        "1E-2147483647"
+      })
+  void createBookingRequest_refusesAnAmountOutsideTheRules(String amount) throws Exception {
+    postDepositRequest(amount).andExpect(status().isBadRequest());
+
+    verify(orgUnitBankRequestService, never()).createBookingRequest(any());
+  }
+
+  private ResultActions postDepositRequest(String amount) throws Exception {
+    return MockMvcBuilders.standaloneSetup(controller)
+        .build()
+        .perform(
+            post("/api/v1/bank/org-units/requests")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"sourceAccountId\":\"%s\",\"type\":\"DEPOSIT\",\"splitEnabled\":false,\"amount\":%s}"
+                        .formatted(UUID.randomUUID(), amount)));
   }
 
   @Test

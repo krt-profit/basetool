@@ -191,9 +191,10 @@ and a granted erasure request clears matching names (REQ-SEC-062).
 - **Protection:** client-side encrypted before it leaves the host (REQ-OPS-008); the storage target
   only ever receives encrypted blobs. The target is operated by the controller on their own hardware,
   so no third party receives the backup at all — see [`processors.md`](processors.md).
-- **Retention:** GFS — 7 daily, 4 weekly, 6 monthly, so **an erased record can persist in backups for
-  up to roughly six months**. Backups are not searched or edited to serve an erasure request; the
-  data leaves as the snapshots expire. If a backup is ever restored, the erasures that had been
+- **Retention:** one repository per month, deleted by the store 120 days after the month's last
+  snapshot (metrics: 35 days), plus at most four weekly copies of the store, so **an erased record can
+  persist in backups for up to roughly six months** (REQ-OPS-074). Backups are not searched or edited
+  to serve an erasure request; the data leaves as the snapshots expire. If a backup is ever restored, the erasures that had been
   applied since that snapshot are re-applied before the system is returned to service: the erasure
   register (REQ-DATA-048) holds the ids of the deleted accounts for 12 months, the newest register
   is loaded into the restored database and the backend deletes those accounts again at startup,
@@ -478,7 +479,7 @@ The single table every other statement about retention must agree with.
 | Exchange catalogue read log lines (member pseudonym, A13) | **31 days** | Loki compactor retention, as the platform logs | `BASETOOL_EXCHANGE_CATALOG_PSEUDONYM_KEY` keys the pseudonym |
 | Exchange staged mass change | **30 minutes** | Expiry of the staged change (REQ-XCH-021) | `ExchangeMassChangeService.STAGING_REACH` |
 | Exchange client session, online and offline (Keycloak) | **30 days** idle, **90 days** at most | Keycloak client attributes (REQ-XCH-005) | `EXCHANGE_OFFLINE_SESSION_*` and `EXCHANGE_SESSION_*` in `scripts/provision-keycloak-realm.py` |
-| Backups                                 | Up to ~6 months (7d/4w/6m)                                                     | `restic forget` (REQ-OPS-008)                                              | `BASETOOL_KEEP_DAILY` / `_WEEKLY` / `_MONTHLY` in `scripts/backup.sh` |
+| Backups | Up to ~6 months (120 days after the month's last snapshot, metrics 35 days, plus four weekly copies) | `backup-store-expire.sh` on the store (REQ-OPS-074) | `BACKUP_KEEP_DAYS_CORE` / `_METRICS` in `scripts/lib/backup-months.sh` |
 | Bank booking history and holder register (handle snapshots) | Kept beyond account deletion under Art. 6(1)(f), subject to an Art. 17 request; after the account's deletion the name goes **3 years** after the booking or the holder's last activity | `NameRetentionTask`, area `bank_ledger` (REQ-DATA-047) | `app.privacy.name-retention.max-age` |
 | Audit trail handle snapshots            | Outlive the account, but only to the 24-month ceiling above                    | `AuditRetentionTask` (REQ-AUDIT-006)                                       | `app.audit.retention.max-age`                           |
 | Approval reasons; names of external participants and party leads; notes, reasons and handles of booking requests; names in the money operations and handovers of closed job orders | **3 years** after the decision, the mission's end or the order's last change; the records stay | `NameRetentionTask` (REQ-DATA-047) | `app.privacy.name-retention.max-age` |
