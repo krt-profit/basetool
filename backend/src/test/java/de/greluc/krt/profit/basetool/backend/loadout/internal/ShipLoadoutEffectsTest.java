@@ -42,6 +42,7 @@ import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarLoanerVisibil
 import de.greluc.krt.profit.basetool.backend.hangar.internal.HangarService;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
 import de.greluc.krt.profit.basetool.backend.support.HangarFixtures;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -357,8 +358,7 @@ class ShipLoadoutEffectsTest {
   private UUID homeLocation() {
     City city = new City();
     city.setName("ShipEffects " + UUID.randomUUID());
-    Location location = new Location();
-    location.setId(UUID.randomUUID());
+    Location location = TestPlaces.onOwnObject(new Location(), jdbc);
     location.setName("ShipEffects " + UUID.randomUUID());
     location.setCity(cities.saveAndFlush(city));
     location.setHomeLocation(true);
