@@ -26,8 +26,6 @@ import static org.mockito.Mockito.*;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
@@ -87,8 +85,6 @@ class UexUniverseSyncServiceTest {
   @Mock private SpaceStationRepository spaceStationRepository;
   @Mock private TerminalRepository terminalRepository;
 
-  @Mock private LocationRepository locationRepository;
-
   /** A real chunk writer, so the rows are actually written through its callbacks (BE-PERF-09). */
   @Spy
   private SyncChunkWriter chunkWriter =
@@ -123,12 +119,6 @@ class UexUniverseSyncServiceTest {
           return c;
         });
 
-    de.greluc.krt.profit.basetool.backend.catalogue.api.Location mockLocation =
-        new de.greluc.krt.profit.basetool.backend.catalogue.api.Location();
-    when(locationRepository.findForUexChunk(any(), any(), any())).thenReturn(List.of(mockLocation));
-
-    when(locationRepository.save(any())).thenReturn(mockLocation);
-
     service.syncCities();
 
     verify(uexClient, times(1)).getCities();
@@ -153,25 +143,6 @@ class UexUniverseSyncServiceTest {
     service.syncCities();
 
     verify(cityRepository, never()).save(any());
-    verify(locationRepository, never()).save(any());
-  }
-
-  @Test
-  void syncCities_doesNotMaterialiseLocation_whenCityNotAvailableLive() {
-    UexCityDto offline = UexCityDto.builder().id(2).name("Old Lorville").isAvailableLive(0).build();
-    when(uexClient.getCities()).thenReturn(fetched(List.of(offline)));
-
-    when(cityRepository.save(any(City.class)))
-        .thenAnswer(invocation -> {
-          City c = invocation.getArgument(0);
-          if (c.getId() == null) c.setId(UUID.randomUUID());
-          return c;
-        });
-
-    service.syncCities();
-
-    verify(cityRepository, atLeastOnce()).save(any(City.class));
-    verify(locationRepository, never()).save(any());
   }
 
   @Test
@@ -421,7 +392,7 @@ class UexUniverseSyncServiceTest {
   }
 
   @Test
-  void syncSpaceStations_upsertsAndMaterializesLocation_whenAvailableLive() {
+  void syncSpaceStations_upsertsNewSpaceStation() {
     UexSpaceStationDto dto =
         UexSpaceStationDto.builder()
             .id(70)
@@ -439,176 +410,16 @@ class UexUniverseSyncServiceTest {
           return s;
         });
 
-    when(locationRepository.save(any())).thenAnswer(i -> i.getArgument(0));
-
     service.syncSpaceStations();
 
     verify(spaceStationRepository, atLeastOnce()).save(any(SpaceStation.class));
-    verify(locationRepository, atLeastOnce()).save(any());
-  }
-
-  @Test
-  void syncSpaceStations_doesNotMaterializeLocation_whenNotAvailableLive() {
-    UexSpaceStationDto offline =
-        UexSpaceStationDto.builder()
-            .id(71)
-            .name("Decommissioned Station")
-            .isAvailableLive(0)
-            .build();
-    when(uexClient.getSpaceStations()).thenReturn(fetched(List.of(offline)));
-
-    when(spaceStationRepository.save(any(SpaceStation.class)))
-        .thenAnswer(i -> {
-          SpaceStation s = i.getArgument(0);
-          if (s.getId() == null) s.setId(UUID.randomUUID());
-          return s;
-        });
-
-    service.syncSpaceStations();
-
-    verify(spaceStationRepository, atLeastOnce()).save(any());
-    verify(locationRepository, never()).save(any());
-  }
-
-  @Test
-  void syncCities_clearsTheReferenceOnlyMarker_whenTheCityBecomesLive() {
-    City city = savedCity(3, "Rising City");
-    Location marked = referenceOnly(city, "Rising City");
-    when(uexClient.getCities()).thenReturn(fetched(List.of(cityDto(3, "Rising City", 1))));
-
-    when(locationRepository.findForUexChunk(any(), any(), any())).thenReturn(List.of(marked));
-
-    service.syncCities();
-
-    assertFalse(marked.getReferenceOnly());
-    assertEquals("Rising City", marked.getName());
-    verify(locationRepository).save(marked);
-  }
-
-  @Test
-  void syncCities_keepsAReferenceOnlyLocationOfAnOfflineCityNamedAfterIt() {
-    City city = savedCity(4, "Renamed City");
-    Location marked = referenceOnly(city, "Old Name");
-    when(uexClient.getCities()).thenReturn(fetched(List.of(cityDto(4, "Renamed City", 0))));
-
-    when(locationRepository.findForUexChunk(any(), any(), any())).thenReturn(List.of(marked));
-
-    service.syncCities();
-
-    assertTrue(marked.getReferenceOnly());
-    assertEquals("Renamed City", marked.getName());
-    verify(locationRepository).save(marked);
-  }
-
-  @Test
-  void syncCities_keepsTheNameOfAReferenceOnlyLocation_whenAnotherLocationHoldsIt() {
-    City city = savedCity(5, "Shared Name");
-    Location marked = referenceOnly(city, "Shared Name (UEX city 5)");
-    Location other = new Location();
-    other.setId(UUID.randomUUID());
-    other.setName("Shared Name");
-    when(uexClient.getCities()).thenReturn(fetched(List.of(cityDto(5, "Shared Name", 1))));
-
-    when(locationRepository.findForUexChunk(any(), any(), any()))
-        .thenReturn(List.of(marked, other));
-
-    service.syncCities();
-
-    assertFalse(marked.getReferenceOnly());
-    assertEquals("Shared Name (UEX city 5)", marked.getName());
-  }
-
-  @Test
-  void syncCities_givesALiveCityItsOwnLocation_whenAStarmapNodePlaceHoldsItsName() {
-    City city = savedCity(6, "Krt Node Name");
-    Location nodePlace = new Location();
-    nodePlace.setId(UUID.randomUUID());
-    nodePlace.setName("Krt Node Name");
-    nodePlace.setStarmapObjectId(UUID.randomUUID());
-    when(uexClient.getCities()).thenReturn(fetched(List.of(cityDto(6, "Krt Node Name", 1))));
-
-    when(locationRepository.findForUexChunk(any(), any(), any())).thenReturn(List.of(nodePlace));
-
-    service.syncCities();
-
-    ArgumentCaptor<Location> cap = ArgumentCaptor.forClass(Location.class);
-    verify(locationRepository).save(cap.capture());
-    assertNotSame(nodePlace, cap.getValue());
-    assertEquals("Krt Node Name (UEX city 6)", cap.getValue().getName());
-    assertSame(city, cap.getValue().getCity());
-    assertNull(nodePlace.getCity());
-  }
-
-  @Test
-  void syncCities_createsNoLocation_whenBothNamesAreHeld() {
-    savedCity(8, "Krt Taken");
-    when(uexClient.getCities()).thenReturn(fetched(List.of(cityDto(8, "Krt Taken", 1))));
-
-    Location firstTaken = new Location();
-    firstTaken.setName("Krt Taken");
-    Location secondTaken = new Location();
-    secondTaken.setName("Krt Taken (UEX city 8)");
-    when(locationRepository.findForUexChunk(any(), any(), any()))
-        .thenReturn(List.of(firstTaken, secondTaken));
-
-    service.syncCities();
-
-    verify(locationRepository, never()).save(any());
-  }
-
-  @Test
-  void syncSpaceStations_leavesALocationThatIsNotReferenceOnly_whenNotAvailableLive() {
-    SpaceStation station = new SpaceStation();
-    station.setId(UUID.randomUUID());
-    station.setIdSpaceStation(72);
-    station.setName("Quiet Station");
-    Location storage = new Location();
-    storage.setName("Curated Name");
-    storage.setSpaceStation(station);
-    UexSpaceStationDto dto =
-        UexSpaceStationDto.builder().id(72).name("Quiet Station").isAvailableLive(0).build();
-    when(uexClient.getSpaceStations()).thenReturn(fetched(List.of(dto)));
-
-    when(spaceStationRepository.save(any(SpaceStation.class))).thenAnswer(i -> i.getArgument(0));
-    when(spaceStationRepository.findByIdSpaceStationInOrNameInOrderByIdAsc(any(), any()))
-        .thenReturn(List.of(station));
-    when(locationRepository.findForUexChunk(any(), any(), any())).thenReturn(List.of(storage));
-
-    service.syncSpaceStations();
-
-    assertEquals("Curated Name", storage.getName());
-    verify(locationRepository, never()).save(any());
-  }
-
-  private static UexCityDto cityDto(int uexId, String name, int live) {
-    return UexCityDto.builder().id(uexId).name(name).isAvailableLive(live).build();
-  }
-
-  private City savedCity(int uexId, String name) {
-    City city = new City();
-    city.setId(UUID.randomUUID());
-    city.setIdCity(uexId);
-    city.setName(name);
-    when(cityRepository.findByIdCityInOrNameInOrderByIdAsc(any(), any())).thenReturn(List.of(city));
-
-    when(cityRepository.save(any(City.class))).thenAnswer(i -> i.getArgument(0));
-    return city;
-  }
-
-  private static Location referenceOnly(City city, String name) {
-    Location location = new Location();
-    location.setId(UUID.randomUUID());
-    location.setName(name);
-    location.setCity(city);
-    location.setReferenceOnly(true);
-    return location;
   }
 
   @Test
   void syncSpaceStations_emptyResponse_aborts() {
     when(uexClient.getSpaceStations()).thenReturn(fetched(List.of()));
     service.syncSpaceStations();
-    verifyNoInteractions(spaceStationRepository, locationRepository);
+    verifyNoInteractions(spaceStationRepository);
   }
 
   @Test

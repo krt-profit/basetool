@@ -25,24 +25,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 
 /** The squadron-write guard on storage places (REQ-P4K-039). */
 class OfferedLocationsTest {
 
   @Test
   void anOfferedPlacePasses() {
-    Location offered = NotOfferedPlaces.place(false, false);
+    Location offered = PlaceFixtures.offeredPlace();
 
     assertThat(OfferedLocations.isOffered(offered)).isTrue();
     assertThat(OfferedLocations.requireOffered(offered)).isSameAs(offered);
     assertThat(OfferedLocations.require(Optional.of(offered), "missing")).isSameAs(offered);
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void aPlaceNoPickerOffersIsRefused(Location place) {
+  @Test
+  void aPlaceNoPickerOffersIsRefused() {
+    Location place = PlaceFixtures.hiddenPlace();
     assertThat(OfferedLocations.isOffered(place)).isFalse();
     assertThatThrownBy(() -> OfferedLocations.requireOffered(place))
         .isInstanceOf(LocationNotOfferedException.class);
@@ -57,19 +55,19 @@ class OfferedLocationsTest {
         .hasMessage("missing");
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void anEntryKeepingItsPlaceStaysEditable(Location place) {
-    Location sameRowLoadedAgain = NotOfferedPlaces.place(true, true);
+  @Test
+  void anEntryKeepingItsPlaceStaysEditable() {
+    Location place = PlaceFixtures.hiddenPlace();
+    Location sameRowLoadedAgain = PlaceFixtures.hiddenPlace();
     sameRowLoadedAgain.setId(place.getId());
 
     assertThat(OfferedLocations.requireOfferedOrCurrent(place, sameRowLoadedAgain)).isSameAs(place);
   }
 
-  @ParameterizedTest
-  @MethodSource("de.greluc.krt.profit.basetool.backend.catalogue.api.NotOfferedPlaces#places")
-  void anEntryMovingOntoAPlaceNoPickerOffersIsRefused(Location place) {
-    Location current = NotOfferedPlaces.place(false, false);
+  @Test
+  void anEntryMovingOntoAPlaceNoPickerOffersIsRefused() {
+    Location place = PlaceFixtures.hiddenPlace();
+    Location current = PlaceFixtures.offeredPlace();
 
     assertThatThrownBy(() -> OfferedLocations.requireOfferedOrCurrent(place, current))
         .isInstanceOf(LocationNotOfferedException.class);
@@ -79,8 +77,8 @@ class OfferedLocationsTest {
 
   @Test
   void anEntryMovingOntoAnOfferedPlacePasses() {
-    Location offered = NotOfferedPlaces.place(false, false);
-    Location current = NotOfferedPlaces.place(true, false);
+    Location offered = PlaceFixtures.offeredPlace();
+    Location current = PlaceFixtures.hiddenPlace();
 
     assertThat(OfferedLocations.requireOfferedOrCurrent(offered, current)).isSameAs(offered);
   }

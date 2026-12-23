@@ -41,8 +41,10 @@ import org.springframework.stereotype.Component;
  * Links the nine UEX location tables to the starmap tree on APPLY (REQ-P4K-035, REQ-P4K-060,
  * ADR-0345, ADR-0395): each row the import owns links as {@link StarmapLinkRun} decides, parents
  * first. A row left unlinked counts as unmatched and opens a review case unless the case could
- * settle nothing; a row an admin linked or unlinked by hand is left alone. A run closes the link
- * cases it no longer finds.
+ * settle nothing; a row an admin linked or unlinked by hand is left alone. A city or space station
+ * with a storage place only ever links to the object the place stands for: a run that would link it
+ * elsewhere, or unlink it, opens a review case instead. A run closes the link cases it no longer
+ * finds.
  */
 @Component
 @RequiredArgsConstructor
@@ -53,13 +55,17 @@ public class P4kStarmapLinker {
 
   /** The reasons this linker owns. */
   static final List<P4kReviewReason> REASONS =
-      List.of(P4kReviewReason.STARMAP_LINK_AMBIGUOUS, P4kReviewReason.STARMAP_LINK_NOT_FOUND);
+      List.of(
+          P4kReviewReason.STARMAP_LINK_AMBIGUOUS,
+          P4kReviewReason.STARMAP_LINK_NOT_FOUND,
+          P4kReviewReason.STARMAP_LINK_PROTECTED);
 
   /** Prefixes the row a case GUID is derived from. */
   private static final String CASE_GUID_PREFIX = "starmap-link:";
 
   private final StarmapPlaceRows placeRows;
   private final LocationRepository locationRepository;
+  private final UexStoragePlaceRows uexStoragePlaceRows;
   private final P4kRunResolvedCases runResolvedCases;
 
   /**
@@ -85,14 +91,12 @@ public class P4kStarmapLinker {
                 rows.getOrDefault(StarmapPlaceKind.TERMINAL, List.of()),
                 storagePlaces(guidById)),
             rows.getOrDefault(StarmapPlaceKind.PLANET, List.of()));
-    Set<P4kRunResolvedCases.Found> found = new HashSet<>();
+    LinkPass pass =
+        new LinkPass(run, tree, guidById, placeGuids(guidById), new HashSet<>(), context);
     for (StarmapPlaceKind kind : StarmapPlaceKind.values()) {
       Map<UUID, UUID> writes = new LinkedHashMap<>();
       for (StarmapPlaceRow row : rows.getOrDefault(kind, List.of())) {
-        UUID link =
-            row.manual()
-                ? guidById.get(row.starmapObjectId())
-                : linkRow(row, run, tree, guidById, found, writes, context);
+        UUID link = row.manual() ? guidById.get(row.starmapObjectId()) : linkRow(row, pass, writes);
         run.record(row, link);
       }
       if (context.isApply()) {
@@ -100,7 +104,7 @@ public class P4kStarmapLinker {
       }
     }
     if (context.isApply()) {
-      runResolvedCases.settle(KIND, REASONS, found, context.getNow());
+      runResolvedCases.settle(KIND, REASONS, pass.found(), context.getNow());
     }
   }
 
@@ -117,50 +121,44 @@ public class P4kStarmapLinker {
   }
 
   /**
-   * Links one row the import owns, reporting a changed link, an unmatched row and its case.
+   * Links one row the import owns, reporting a changed link, an unmatched row and its case; a row
+   * with a storage place links to no object but the place's.
    *
    * @param row the row
-   * @param run the run's decisions
-   * @param tree the starmap tree
-   * @param guidById the GUIDs of the stored objects by id
-   * @param found the cases this run found, extended
+   * @param pass the run's state
    * @param writes the links of the row's table the APPLY writes, extended by the row's
-   * @param context the run
    * @return the GUID the row links to after the run, or {@code null}
    */
   @Nullable
   private UUID linkRow(
-      @NotNull StarmapPlaceRow row,
-      @NotNull StarmapLinkRun run,
-      @NotNull P4kStarmapTree tree,
-      @NotNull Map<UUID, UUID> guidById,
-      @NotNull Set<P4kRunResolvedCases.Found> found,
-      @NotNull Map<UUID, UUID> writes,
-      @NotNull P4kImportContext context) {
-    StarmapLinkRun.Decision decision = run.decide(row);
+      @NotNull StarmapPlaceRow row, @NotNull LinkPass pass, @NotNull Map<UUID, UUID> writes) {
+    StarmapLinkRun.Decision decision = pass.run().decide(row);
     UUID target = decision.target();
-    UUID current = guidById.get(row.starmapObjectId());
+    UUID current = pass.guidById().get(row.starmapObjectId());
     PlaceRecord record = new PlaceRecord(row);
     if (!Objects.equals(current, target)) {
-      context
-          .getReport()
+      if (pass.placeGuids().containsKey(row.id())
+          && !Objects.equals(pass.placeGuids().get(row.id()), target)) {
+        pass.review(record, P4kReviewReason.STARMAP_LINK_PROTECTED);
+        return current;
+      }
+      pass.report()
           .changed(
               KIND,
               record,
               row.kind().getTable() + ".starmap_object_id",
               current == null ? null : current.toString(),
               target == null ? null : target.toString());
-      if (context.isApply()) {
-        StarmapObject object = tree.object(target);
+      if (pass.context().isApply()) {
+        StarmapObject object = pass.tree().object(target);
         writes.put(row.id(), object == null ? null : object.getId());
       }
     }
     if (target == null) {
-      context.getReport().unmatched(KIND, record);
+      pass.report().unmatched(KIND, record);
       P4kReviewReason reason = decision.caseReason();
       if (reason != null) {
-        found.add(new P4kRunResolvedCases.Found(record.caseGuid(), reason));
-        context.getReport().review(KIND, record, record.caseGuid(), reason, null);
+        pass.review(record, reason);
       }
     }
     return target;
@@ -175,13 +173,69 @@ public class P4kStarmapLinker {
   @NotNull
   private Set<UUID> storagePlaces(@NotNull Map<UUID, UUID> guidById) {
     Set<UUID> guids = new HashSet<>();
-    for (UUID objectId : locationRepository.findStarmapObjectIds()) {
+    for (UUID objectId : locationRepository.findAllIds()) {
       UUID guid = guidById.get(objectId);
       if (guid != null) {
         guids.add(guid);
       }
     }
     return guids;
+  }
+
+  /**
+   * Returns the starmap object each city and space station with a storage place belongs to.
+   *
+   * @param guidById the GUIDs of the stored objects by id
+   * @return the GUID of the place's object by the id of the city or space station row
+   */
+  @NotNull
+  private Map<UUID, UUID> placeGuids(@NotNull Map<UUID, UUID> guidById) {
+    Map<UUID, UUID> guids = new HashMap<>();
+    uexStoragePlaceRows
+        .storagePlacesByStation()
+        .forEach((station, place) -> guids.put(station, guidById.get(place.getLocationId())));
+    return guids;
+  }
+
+  /**
+   * The state of one linking run.
+   *
+   * @param run the run's decisions
+   * @param tree the starmap tree
+   * @param guidById the GUIDs of the stored objects by id
+   * @param placeGuids the starmap object of the storage place of each city and space station row
+   *     that has one
+   * @param found the cases the run found, extended while it links
+   * @param context the import run
+   */
+  private record LinkPass(
+      @NotNull StarmapLinkRun run,
+      @NotNull P4kStarmapTree tree,
+      @NotNull Map<UUID, UUID> guidById,
+      @NotNull Map<UUID, UUID> placeGuids,
+      @NotNull Set<P4kRunResolvedCases.Found> found,
+      @NotNull P4kImportContext context) {
+
+    /**
+     * Returns the change report of the run.
+     *
+     * @return the report
+     */
+    @NotNull
+    P4kImportReport report() {
+      return context.getReport();
+    }
+
+    /**
+     * Raises a row's review case.
+     *
+     * @param record the row
+     * @param reason why it is up for review
+     */
+    void review(@NotNull PlaceRecord record, @NotNull P4kReviewReason reason) {
+      found.add(new P4kRunResolvedCases.Found(record.caseGuid(), reason));
+      report().review(KIND, record, record.caseGuid(), reason, null);
+    }
   }
 
   /**

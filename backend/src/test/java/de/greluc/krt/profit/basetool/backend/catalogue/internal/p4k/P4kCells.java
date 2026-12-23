@@ -42,6 +42,21 @@ public final class P4kCells {
   private P4kCells() {}
 
   /**
+   * Builds a cell without a value.
+   *
+   * @param state the cell's state, e.g. {@code unreadable}
+   * @return the cell
+   */
+  @NotNull
+  public static ObjectNode withState(@NotNull String state) {
+    return MAPPER
+        .createObjectNode()
+        .put("state", state)
+        .putNull("value")
+        .put("containsEncryptedSource", false);
+  }
+
+  /**
    * Wraps a value in a present cell with an unencrypted source.
    *
    * @param value the value's JSON

@@ -38,6 +38,8 @@ import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CatalogueMetricNames;
 import de.greluc.krt.profit.basetool.backend.livesync.api.AdminDashboardLiveSync;
 import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncPublisher;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopic;
+import de.greluc.krt.profit.basetool.backend.livesync.api.LiveSyncTopicClass;
 import de.greluc.krt.profit.basetool.backend.service.RecordingTransactionManager;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.LinkedHashMap;
@@ -365,6 +367,47 @@ class SyncRunServiceTest {
         });
     assertThat(stored.values().stream().skip(1).findFirst().orElseThrow().getStatus())
         .isEqualTo(SyncRunStatus.PARTIAL);
+  }
+
+  @Test
+  void aJumpPointRunThatChangedAnEdgeNamesTheMapObjects() {
+    LiveSyncTopic room = LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE);
+
+    service.run(SyncSourceSystem.UEX, SyncAggregate.JUMP_POINT, null, () -> 0);
+    verify(catalogueUpdates, never()).publishAfterCommit(any(), any());
+
+    service.run(
+        SyncSourceSystem.UEX,
+        SyncAggregate.JUMP_POINT,
+        null,
+        () -> {
+          progress.applied(2);
+          return 2;
+        });
+    verify(catalogueUpdates).publishAfterCommit(room, List.of("starmap"));
+  }
+
+  @Test
+  void aUexSweepNamesTheMapObjects_aWikiSweepDoesNot() {
+    LiveSyncTopic room = LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE);
+
+    sweep(SyncSourceSystem.SCWIKI);
+    verify(catalogueUpdates).publishAfterCommit(room, List.of("catalogue"));
+
+    sweep(SyncSourceSystem.UEX);
+    verify(catalogueUpdates).publishAfterCommit(room, List.of("catalogue", "starmap"));
+  }
+
+  private void sweep(SyncSourceSystem source) {
+    service.run(
+        source,
+        SyncAggregate.CATALOGUE,
+        null,
+        () -> {
+          progress.fetched(1, 1, true);
+          progress.applied(1);
+          return 1;
+        });
   }
 
   @Test

@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.personalinventory.web;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto;
 import de.greluc.krt.profit.basetool.backend.kernel.PageResponse;
 import de.greluc.krt.profit.basetool.backend.personalinventory.internal.PersonalInventoryItemCreateRequest;
 import de.greluc.krt.profit.basetool.backend.personalinventory.internal.PersonalInventoryItemResponse;
@@ -72,11 +73,16 @@ public class PersonalInventoryController {
    * Lists the caller's own personal-inventory items. Owner is taken from the JWT {@code sub} —
    * never from the request body — so a caller cannot view another user's items.
    *
+   * @param q optional name filter
+   * @param locationId optional storage place the items lie at (REQ-INV-076); an unknown id lists
+   *     nothing
    * @return paged response DTOs
    */
   @GetMapping
   @Operation(
-      summary = "List own personal inventory entries (paginated, sortable, optional name filter).")
+      summary =
+          "List own personal inventory entries (paginated, sortable, optional name and place"
+              + " filter).")
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "Paginated list of the caller's items."),
     @ApiResponse(responseCode = "401", description = "Authentication required.")
@@ -86,6 +92,7 @@ public class PersonalInventoryController {
       @RequestParam(required = false) Integer size,
       @RequestParam(required = false) String sort,
       @RequestParam(required = false) String q,
+      @RequestParam(required = false) UUID locationId,
       @CurrentUserId UUID ownerUserId) {
     Pageable pageable =
         PaginationUtil.createPageRequest(
@@ -94,8 +101,26 @@ public class PersonalInventoryController {
             sort,
             PersonalInventoryItemService.SORTABLE_FIELDS,
             PersonalInventoryItemService.DEFAULT_SORT_FIELD);
-    Page<PersonalInventoryItemResponse> result = service.listOwn(ownerUserId, q, pageable);
+    Page<PersonalInventoryItemResponse> result =
+        service.listOwn(ownerUserId, q, locationId, pageable);
     return PageResponse.of(result);
+  }
+
+  /**
+   * Lists the storage places the caller's items name, the choice of the page's location filter
+   * (REQ-INV-076).
+   *
+   * @param ownerUserId the caller, from the JWT
+   * @return each place once, by name
+   */
+  @GetMapping("/item-locations")
+  @Operation(summary = "List the storage places the caller's personal inventory entries name.")
+  @ApiResponses({
+    @ApiResponse(responseCode = "200", description = "Each place once, sorted by name."),
+    @ApiResponse(responseCode = "401", description = "Authentication required.")
+  })
+  public List<LocationReferenceDto> listItemLocations(@CurrentUserId UUID ownerUserId) {
+    return service.listItemLocations(ownerUserId);
   }
 
   /**

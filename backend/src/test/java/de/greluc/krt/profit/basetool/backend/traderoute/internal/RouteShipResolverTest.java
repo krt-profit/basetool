@@ -287,6 +287,14 @@ class RouteShipResolverTest {
   }
 
   @Test
+  @DisplayName("a chosen drive the catalogue has withdrawn is refused")
+  void aWithdrawnDriveIsRefused() {
+    drives(_ -> new ShipDrive.Refused(DriveRefusal.NOT_OFFERED));
+
+    refuses("error.traderoute.ship.driveNotOffered");
+  }
+
+  @Test
   @DisplayName("a drive id that names no quantum drive is unknown")
   void anotherItemIsNoDrive() {
     UUID item = UUID.randomUUID();

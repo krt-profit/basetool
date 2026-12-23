@@ -22,10 +22,11 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDetails;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.events.TravelDataChangedEvent;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
 import de.greluc.krt.profit.basetool.backend.kernel.LikePatterns;
 import de.greluc.krt.profit.basetool.backend.kernel.ListPages;
@@ -67,6 +68,7 @@ public class StarmapAdminService {
   private final StarmapPlaceRows placeRows;
   private final StarmapVisibility visibility;
   private final LocationRepository locationRepository;
+  private final UexStoragePlaceRows uexStoragePlaceRows;
   private final AuditRecorder auditRecorder;
   private final CatalogueAdminLiveSync adminLiveSync;
   private final ApplicationEventPublisher events;
@@ -93,9 +95,9 @@ public class StarmapAdminService {
             query == null ? null : LikePatterns.contains(query.toLowerCase(Locale.ROOT)),
             pageable);
     Set<String> liveSystems = visibility.liveSystems();
-    Map<UUID, UUID> places = storagePlaces(page.getContent());
+    Set<UUID> places = storagePlaces(page.getContent());
     Map<UUID, StarmapObject> inventories = storageInventories(page.getContent());
-    return page.map(o -> toDto(o, liveSystems, places.get(o.getId()), inventoryOf(o, inventories)));
+    return page.map(o -> toDto(o, liveSystems, places, inventoryOf(o, inventories)));
   }
 
   /**
@@ -133,7 +135,7 @@ public class StarmapAdminService {
     return toDto(
         object,
         visibility.liveSystems(),
-        storagePlaces(one).get(object.getId()),
+        storagePlaces(one),
         inventoryOf(object, storageInventories(one)));
   }
 
@@ -165,13 +167,18 @@ public class StarmapAdminService {
             .toList();
     Page<StarmapPlaceRow> page = ListPages.page(rows, pageable);
     Map<UUID, StarmapObject> objects = linkedObjects(page.getContent());
-    return page.map(
-        r -> toDto(r, r.starmapObjectId() == null ? null : objects.get(r.starmapObjectId())));
+    Map<UUID, StationStoragePlaceRow> storagePlaces = uexStoragePlaceRows.storagePlacesByStation();
+    return page.map(r ->
+        toDto(
+            r,
+            r.starmapObjectId() == null ? null : objects.get(r.starmapObjectId()),
+            storagePlaces.get(r.id())));
   }
 
   /**
    * Sets, clears or releases a UEX location row's starmap link by hand (REQ-P4K-035), when the row
-   * still holds the link the admin saw.
+   * still holds the link the admin saw. The link of a city or space station with a storage place is
+   * not cleared.
    *
    * @param kind the table
    * @param id the row
@@ -183,6 +190,7 @@ public class StarmapAdminService {
    * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when the row or the
    *     object does not exist
    * @throws BadRequestException when {@code SET} names no object
+   * @throws BusinessConflictException when {@code CLEAR} meets a row with a storage place
    * @throws ObjectOptimisticLockingFailureException when the row's link changed meanwhile
    */
   @Transactional
@@ -196,6 +204,11 @@ public class StarmapAdminService {
       @Nullable UUID expectedStarmapObjectId,
       boolean expectedManual) {
     StarmapPlaceRow row = requireRow(kind, id);
+    StationStoragePlaceRow storagePlace = uexStoragePlaceRows.storagePlacesByStation().get(id);
+    if (action == StarmapLinkAction.CLEAR && storagePlace != null) {
+      throw new BusinessConflictException(
+          "The link of a city or space station with a storage place cannot be cleared.");
+    }
     StarmapObject target =
         switch (action) {
           case SET -> {
@@ -235,7 +248,7 @@ public class StarmapAdminService {
     adminLiveSync.starmapLinksChanged();
     events.publishEvent(new TravelDataChangedEvent());
     StarmapPlaceRow after = requireRow(kind, id);
-    return toDto(after, target);
+    return toDto(after, target, storagePlace);
   }
 
   /**
@@ -262,20 +275,17 @@ public class StarmapAdminService {
   }
 
   /**
-   * Reads the storage places on a set of objects.
+   * Reads which of a set of objects carry a storage place.
    *
    * @param objects the objects
-   * @return the storage place id by object id
+   * @return the ids of those that do, which are the places' ids (REQ-P4K-115)
    */
   @NotNull
-  private Map<UUID, UUID> storagePlaces(@NotNull List<StarmapObject> objects) {
-    if (objects.isEmpty()) {
-      return Map.of();
-    }
-    return locationRepository
-        .findByStarmapObjectIdIn(objects.stream().map(StarmapObject::getId).toList())
-        .stream()
-        .collect(Collectors.toMap(Location::getStarmapObjectId, Location::getId));
+  private Set<UUID> storagePlaces(@NotNull List<StarmapObject> objects) {
+    return objects.isEmpty()
+        ? Set.of()
+        : Set.copyOf(
+            locationRepository.findIdsIn(objects.stream().map(StarmapObject::getId).toList()));
   }
 
   /**
@@ -339,7 +349,7 @@ public class StarmapAdminService {
    *
    * @param o the object
    * @param liveSystems the live star systems
-   * @param storagePlaceId the storage place on it, or {@code null}
+   * @param storagePlaces the storage places
    * @param inventory the object whose storage it uses, or {@code null}
    * @return its DTO
    */
@@ -347,9 +357,8 @@ public class StarmapAdminService {
   private static StarmapObjectAdminDto toDto(
       @NotNull StarmapObject o,
       @NotNull Set<String> liveSystems,
-      @Nullable UUID storagePlaceId,
+      @NotNull Set<UUID> storagePlaces,
       @Nullable StarmapObject inventory) {
-    Integer slots = o.getStorageSlots();
     return new StarmapObjectAdminDto(
         o.getId(),
         Objects.requireNonNullElse(o.getVersion(), 0L),
@@ -365,14 +374,8 @@ public class StarmapAdminService {
         o.getVisibilityOverride(),
         StarmapVisibility.isVisible(o, liveSystems),
         o.isP4kRetired(),
-        storagePlaceId,
-        slots == null
-            ? null
-            : new StarmapStorageDto(
-                slots,
-                o.getStorageVisibleToPlayer(),
-                o.getStorageLawful(),
-                o.getStorageImpoundLocation()),
+        storagePlaces.contains(o.getId()) ? o.getId() : null,
+        StarmapStorageDto.of(o),
         inventory == null
             ? null
             : new StarmapObjectRefDto(
@@ -387,11 +390,14 @@ public class StarmapAdminService {
    *
    * @param row the row
    * @param object its linked object, or {@code null}
+   * @param storagePlace its storage place, or {@code null}
    * @return its DTO
    */
   @NotNull
   private static StarmapPlaceLinkDto toDto(
-      @NotNull StarmapPlaceRow row, @Nullable StarmapObject object) {
+      @NotNull StarmapPlaceRow row,
+      @Nullable StarmapObject object,
+      @Nullable StationStoragePlaceRow storagePlace) {
     return new StarmapPlaceLinkDto(
         row.kind(),
         row.id(),
@@ -400,7 +406,9 @@ public class StarmapAdminService {
         row.starmapObjectId(),
         object == null ? null : object.getP4kUuid(),
         object == null ? null : object.getClassName(),
-        row.manual());
+        row.manual(),
+        storagePlace == null ? null : storagePlace.getLocationId(),
+        storagePlace == null ? null : storagePlace.getName());
   }
 
   /**

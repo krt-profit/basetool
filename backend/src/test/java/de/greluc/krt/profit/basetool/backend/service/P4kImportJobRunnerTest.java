@@ -565,7 +565,7 @@ class P4kImportJobRunnerTest {
 
     InOrder order = inOrder(importService, catalogueUpdates);
     order.verify(importService).applyImport(eq(bytes), any(P4kImportService.P4kApplyRequest.class));
-    order.verify(catalogueUpdates).publish(any(), eq(List.of("catalogue")));
+    order.verify(catalogueUpdates).publish(any(), eq(List.of("catalogue", "starmap")));
   }
 
   @Test
@@ -580,7 +580,8 @@ class P4kImportJobRunnerTest {
     runner.run(job, P4kImportJobKind.APPLY, ADMIN);
 
     verify(catalogueUpdates)
-        .publish(LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE), List.of("catalogue"));
+        .publish(
+            LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE), List.of("catalogue", "starmap"));
   }
 
   @Test

@@ -1,0 +1,71 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.starmap.internal;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
+import org.jetbrains.annotations.NotNull;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.validation.annotation.Validated;
+
+/**
+ * Settings of the starmap, bound from {@code starmap.*} and checked at startup.
+ *
+ * @param grouping how places are grouped
+ * @param measure the limits of measuring
+ */
+@Validated
+@ConfigurationProperties(prefix = "starmap")
+public record StarmapProperties(
+    @DefaultValue @NotNull @Valid Grouping grouping,
+    @DefaultValue @NotNull @Valid Measure measure) {
+
+  /**
+   * The limits of measuring (REQ-MAP-001, REQ-MAP-007).
+   *
+   * @param maxPoints the most points of a measurement
+   * @param budget how many measurements a member may send per minute
+   */
+  public record Measure(
+      @DefaultValue("10") @Min(2) int maxPoints, @DefaultValue("60") @Min(1) int budget) {}
+
+  /**
+   * How places are grouped by celestial body (REQ-MAP-011).
+   *
+   * @param maxDistance how far a place may lie from the centre of a planet or moon to belong to it,
+   *     in kilometres
+   */
+  public record Grouping(@DefaultValue("100000") @Positive long maxDistance) {
+
+    /** Metres in a kilometre. */
+    private static final double METRES = 1_000;
+
+    /**
+     * Returns the distance in the unit of the stored positions.
+     *
+     * @return the distance in metres
+     */
+    double maxDistanceMetres() {
+      return maxDistance * METRES;
+    }
+  }
+}

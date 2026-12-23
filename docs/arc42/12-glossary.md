@@ -327,7 +327,7 @@ shows.
 
 ## 12.11 Starmap
 
-Specified in [`docs/specs/starmap.md`](../specs/starmap.md), not built.
+Specified in [`docs/specs/starmap.md`](../specs/starmap.md).
 
 | Term | Means |
 | --- | --- |

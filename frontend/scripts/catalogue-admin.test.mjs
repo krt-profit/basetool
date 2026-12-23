@@ -243,6 +243,17 @@ await test('the storage-place dialog starts with an empty name, never the game-t
         'the dialog shows the English game name of the object the place goes on',
     );
     assert.deepEqual(page.ui.opened, ['starmap-storage-modal']);
+
+    page.fn('openStorageDialog')({
+        id: 'o-2',
+        name: 'Area18',
+        className: 'Stanton3_Area18',
+        uexPlaces: [
+            { kind: 'CITY', id: 'c-1', name: 'Area 18' },
+            { kind: 'SPACE_STATION', id: 's-1', name: 'Area 18 Port' },
+        ],
+    });
+    assert.equal(name.value, 'Area 18', 'a UEX place gives the curated name its first value');
 });
 
 /**
@@ -313,6 +324,32 @@ await test('the storage cell shows the registration, its noteworthy flags and th
         '',
         'an unregistered object leaves the cell empty',
     );
+});
+
+await test('a link row with a storage place names it and offers no clear', () => {
+    const page = load('catalogue/starmap.js', {}, undefined, {
+        '/js/catalogue/catalogue-link-admin.js': LINK_ADMIN_AS_IMPORTED,
+    });
+    const placeRow = page.fn('placeRow');
+    const linked = {
+        id: 'c-1',
+        kind: 'CITY',
+        name: 'Area 18',
+        starmapObjectId: 'o-1',
+        starmapObjectClassName: 'Stanton3_Area18',
+        manual: true,
+    };
+
+    const free = rendered(placeRow(linked));
+    assert.match(free, /data-link-action="CLEAR"/);
+    assert.doesNotMatch(free, /storagePlace/);
+
+    const placed = rendered(
+        placeRow({ ...linked, storagePlaceId: 'l-1', storagePlaceName: 'Area18 Lager' }),
+    );
+    assert.match(placed, /cell-sub">storagePlace: Area18 Lager</);
+    assert.doesNotMatch(placed, /data-link-action="CLEAR"/);
+    assert.match(placed, /data-link-action="RELEASE"/);
 });
 
 /**
@@ -397,6 +434,27 @@ await test('a proposal on an object the game hides in the starmap says so', asyn
     );
 });
 
+await test('a proposal of a UEX place names it and says that the game registers no player storage', async () => {
+    const { page } = proposalPage();
+    const row = rendered(
+        page.fn('proposalRow')({
+            ...PROPOSAL,
+            storage: null,
+            sharedBy: [],
+            uexPlaces: [
+                { kind: 'CITY', id: 'c-1', name: 'Area 18' },
+                { kind: 'SPACE_STATION', id: 's-1', name: 'Area 18 Port' },
+            ],
+        }),
+    );
+    assert.match(row, /data-testid="starmap-proposal-uex">proposalUex: Area 18, Area 18 Port</);
+    assert.match(row, /chip--muted" data-testid="starmap-proposal-no-storage">proposalNoStorage</);
+    assert.doesNotMatch(row, /storageRegistered/);
+
+    const plain = rendered(page.fn('proposalRow')(PROPOSAL));
+    assert.doesNotMatch(plain, /proposalUex|proposalNoStorage/);
+});
+
 await test('the proposal list renders its page and shows the empty state only without proposals', async () => {
     const answers = [
         { content: [PROPOSAL], page: 0, totalPages: 1 },
@@ -428,6 +486,68 @@ await test('the proposal list renders its page and shows the empty state only wi
     await settled();
     assert.equal(elements['starmap-proposals-empty'].hidden, false);
     assert.deepEqual(elements['starmap-proposals'].markup, []);
+});
+
+await test('the waiting list names each UEX place without an object and its empty state', async () => {
+    const answers = [
+        {
+            content: [{ kind: 'CITY', id: 'c-1', name: 'Area 18', starSystem: 'Stanton' }],
+            page: 0,
+            totalPages: 1,
+        },
+        { content: [], page: 0, totalPages: 0 },
+    ];
+    const elements = {
+        'starmap-waiting': new FakeElement('starmap-waiting'),
+        'starmap-waiting-empty': new FakeElement('starmap-waiting-empty'),
+    };
+    const reads = [];
+    const page = load(
+        'catalogue/starmap.js',
+        elements,
+        (url) => {
+            reads.push(url);
+            return Promise.resolve(answers.shift());
+        },
+        STARMAP_STUBS,
+    );
+
+    page.fn('loadWaiting')(0);
+    await settled();
+    assert.deepEqual(reads, ['/admin/starmap/waiting-places?page=0']);
+    assert.equal(elements['starmap-waiting-empty'].hidden, true);
+    const row = rendered(elements['starmap-waiting'].markup[0]);
+    assert.match(row, /cell-title">Area 18</);
+    assert.match(row, /<td>waitingKind.CITY<\/td><td>Stanton<\/td>/);
+
+    page.fn('reloadWaiting')();
+    await settled();
+    assert.equal(elements['starmap-waiting-empty'].hidden, false);
+});
+
+await test('an own link change and a peer change reload the proposals and the waiting places', async () => {
+    const reads = [];
+    const page = load(
+        'catalogue/starmap.js',
+        {},
+        (url) => {
+            reads.push(url);
+            return new Promise(() => {});
+        },
+        STARMAP_STUBS,
+    );
+    const unconfirmed = [
+        '/admin/starmap/storage-proposals?page=0',
+        '/admin/starmap/waiting-places?page=0',
+    ];
+
+    page.fn('changeLink')({ id: 'c-1', kind: 'CITY' }, 'SET', 'o-1', null);
+    page.ui.linkChanges[0].show({ id: 'c-1', kind: 'CITY', starmapObjectId: 'o-1' });
+    assert.deepEqual(reads, unconfirmed);
+
+    reads.length = 0;
+    page.live.sections[0].receiver.refresh();
+    assert.deepEqual(reads.slice(0, 2), unconfirmed);
 });
 
 await test('a confirmed dismissal posts once, toasts and reloads the proposals', async () => {

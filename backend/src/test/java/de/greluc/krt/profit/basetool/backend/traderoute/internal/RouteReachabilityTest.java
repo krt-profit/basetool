@@ -28,11 +28,10 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TradeCatalogueReader;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.AvoidedConnection;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LocationKind;
-import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteCommodityFilters;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteObjective;
 import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteOfferFilters;
@@ -46,7 +45,9 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteSna
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
+import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
+import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
 import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
@@ -69,10 +70,15 @@ class RouteReachabilityTest {
   private static final UUID HOME = id("home");
   private static final UUID GATEWAY = id("gateway");
   private static final UUID FAR = id("far");
+  private static final UUID FAR_GATEWAY = id("far gateway");
   private static final RouteSnapshot SNAPSHOT =
       new RouteSnapshot(
           Set.of(id("stanton"), id("nyx")),
-          Stream.of(terminal(HOME, "stanton"), terminal(GATEWAY, "stanton"), terminal(FAR, "nyx"))
+          Stream.of(
+                  terminal(HOME, "stanton"),
+                  terminal(GATEWAY, "stanton"),
+                  terminal(FAR, "nyx"),
+                  terminal(FAR_GATEWAY, "nyx"))
               .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
           Set.of(),
           Map.of(),
@@ -84,12 +90,13 @@ class RouteReachabilityTest {
           new TravelFactsBuilder()
               .tunnel("stanton", "nyx")
               .gateway(gate("stanton", "nyx"), "jump point")
-              .jumpPoint("jump point", 1, LandingPadSize.L)
+              .jumpPoint("jump point", 1, JumpTunnelSize.L)
               .terminal("home", "home orbit")
               .terminal("gateway", gate("stanton", "nyx"))
               .terminal("gateway office", gate("stanton", "nyx"))
               .in("nyx")
               .terminal("far", "far orbit")
+              .terminal("far gateway", gate("nyx", "stanton"))
               .build(),
           new TravelTimes(10, 300));
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
@@ -131,15 +138,24 @@ class RouteReachabilityTest {
   void anAvoidedGatewayIsExcluded() {
     RouteQuery restricted = restrict(query(HOME, null, Set.of(GATEWAY)), avoiding());
 
-    assertThat(restricted.excludedTerminalIds()).containsExactly(GATEWAY);
+    assertThat(restricted.excludedTerminalIds()).containsExactlyInAnyOrder(GATEWAY, FAR_GATEWAY);
     assertThat(restricted.forcedTerminalIds()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("a forced terminal at an avoided gateway inside an avoided system is refused")
+  void anAvoidedSystemRefusesItsGatewaysToo() {
+    Avoidances both = new Avoidances(Set.of(connection("stanton", "nyx")), Set.of(id("nyx")));
+
+    refusesNyx(query(HOME, null, Set.of(FAR_GATEWAY)), under(both));
+    refusesNyx(query(null, null, Set.of(FAR_GATEWAY)), under(both));
   }
 
   @Test
   @DisplayName("the terminals of an avoided system count as excluded")
   void anAvoidedSystemIsExcluded() {
     assertThat(restrict(query(HOME, null, Set.of()), avoidingNyx()).excludedTerminalIds())
-        .containsExactly(FAR);
+        .containsExactlyInAnyOrder(FAR, FAR_GATEWAY);
   }
 
   @Test
@@ -159,21 +175,6 @@ class RouteReachabilityTest {
 
     assertThat(reachability.restrict(query, large, SNAPSHOT, geometry)).isEqualTo(query);
     refusesNyx(query, large.withLargestShip(LandingPadSize.XL));
-  }
-
-  @Test
-  @DisplayName("an avoided connection is found from either end, one gone from the graph is ignored")
-  void theAvoidedConnectionsAreFoundInTheGraph() {
-    AvoidedConnection known =
-        new AvoidedConnection(id(gate("nyx", "stanton")), id(gate("stanton", "nyx")));
-    AvoidedConnection gone = new AvoidedConnection(id("gone"), id(gate("stanton", "nyx")));
-    AvoidedConnection same = new AvoidedConnection(id("gone"), id("gone"));
-
-    assertThat(
-            RouteReachability.avoidancesOf(
-                new RouteAvoidances(Set.of(known, gone, same), Set.of(id("pyro"))),
-                geometry.systemGraph()))
-        .isEqualTo(new Avoidances(Set.of(connection("stanton", "nyx")), Set.of(id("pyro"))));
   }
 
   @Test

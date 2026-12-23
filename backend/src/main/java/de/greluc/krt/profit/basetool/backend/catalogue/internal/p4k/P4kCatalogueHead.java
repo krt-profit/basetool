@@ -99,6 +99,17 @@ public record P4kCatalogueHead(
   }
 
   /**
+   * Whether the export lists no row of a dataset a field is built from.
+   *
+   * @param catalogueField the field, e.g. {@code fuelTanks}
+   * @return {@code true} when the field is incomplete because a dataset of it is empty
+   */
+  public boolean isEmpty(@NotNull String catalogueField) {
+    P4kKindCompleteness entry = completeness.get(catalogueField);
+    return entry != null && entry.isEmpty();
+  }
+
+  /**
    * Returns the Build of the source, if both are present.
    *
    * @return the Build, or {@code null}

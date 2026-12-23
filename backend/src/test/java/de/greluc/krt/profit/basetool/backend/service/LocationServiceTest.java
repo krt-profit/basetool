@@ -34,9 +34,9 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.CatalogueAdminLi
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.LocationService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObject;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceRows;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposals;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapVisibility;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.UexStoragePlaceRows;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.DuplicateEntityException;
 import de.greluc.krt.profit.basetool.backend.kernel.EntityInUseException;
@@ -70,7 +70,7 @@ class LocationServiceTest {
 
   @Mock private StarmapVisibility starmapVisibility;
 
-  @Mock private StarmapPlaceRows starmapPlaceRows;
+  @Mock private UexStoragePlaceRows uexStoragePlaceRows;
   @Mock private StarmapStorageProposals storageProposals;
   @Mock private CatalogueAdminLiveSync adminLiveSync;
 
@@ -86,7 +86,7 @@ class LocationServiceTest {
             auditRecorder,
             starmapObjectRepository,
             starmapVisibility,
-            starmapPlaceRows,
+            uexStoragePlaceRows,
             storageProposals,
             adminLiveSync);
   }
@@ -102,7 +102,7 @@ class LocationServiceTest {
     node.setPositionZ(3.0);
     Location inputLocation = new Location();
     inputLocation.setName("Port Olisar");
-    inputLocation.setStarmapObjectId(node.getId());
+    inputLocation.setId(node.getId());
 
     when(locationRepository.existsByNameIgnoreCase("Port Olisar")).thenReturn(false);
     when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
@@ -123,7 +123,7 @@ class LocationServiceTest {
     StarmapObject node = hiddenNode();
     Location inputLocation = new Location();
     inputLocation.setName("Onyx Depot");
-    inputLocation.setStarmapObjectId(node.getId());
+    inputLocation.setId(node.getId());
 
     when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
     when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
@@ -140,7 +140,7 @@ class LocationServiceTest {
     StarmapObject node = hiddenNode();
     Location inputLocation = new Location();
     inputLocation.setName("Hidden Depot");
-    inputLocation.setStarmapObjectId(node.getId());
+    inputLocation.setId(node.getId());
 
     when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
     when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
@@ -221,6 +221,7 @@ class LocationServiceTest {
     verify(shipUsage).isUsed(locId);
     verify(orderUsage).isUsed(locId);
     verify(locationRepository).delete(location);
+    verify(adminLiveSync).starmapChanged();
   }
 
   @Test
@@ -264,18 +265,17 @@ class LocationServiceTest {
     Location lorville = new Location();
     lorville.setName("Lorville");
     LocationDto orisonDto =
-        new LocationDto(UUID.randomUUID(), "Orison", null, false, true, 0L, null, null, null);
+        new LocationDto(UUID.randomUUID(), "Orison", null, false, true, 0L, null, null, null, null);
     LocationDto lorvilleDto =
-        new LocationDto(UUID.randomUUID(), "Lorville", null, false, true, 0L, null, null, null);
-    when(locationRepository
-            .findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc())
+        new LocationDto(
+            UUID.randomUUID(), "Lorville", null, false, true, 0L, null, null, null, null);
+    when(locationRepository.findByHomeLocationTrueAndHiddenFalseOrderByNameDesc())
         .thenReturn(List.of(orison, lorville));
     when(locationMapper.toDto(orison)).thenReturn(orisonDto);
     when(locationMapper.toDto(lorville)).thenReturn(lorvilleDto);
 
     assertEquals(List.of(orisonDto, lorvilleDto), locationService.getHomeLocations());
-    verify(locationRepository, times(1))
-        .findByHomeLocationTrueAndHiddenFalseAndReferenceOnlyFalseOrderByNameDesc();
+    verify(locationRepository, times(1)).findByHomeLocationTrueAndHiddenFalseOrderByNameDesc();
   }
 
   @Test
@@ -292,10 +292,29 @@ class LocationServiceTest {
     when(locationRepository.save(any(Location.class)))
         .thenAnswer(invocation -> invocation.getArgument(0));
 
-    LocationDto dto = new LocationDto(id, "Lorville", "Hurston", false, true, 1L, null, null, null);
+    LocationDto dto =
+        new LocationDto(id, "Lorville", "Hurston", false, true, 1L, null, null, null, null);
     Location result = locationService.updateLocation(id, dto);
 
     assertTrue(result.getHomeLocation(), "updateLocation must copy the homeLocation flag from DTO");
+    verify(adminLiveSync).starmapChanged();
+  }
+
+  @Test
+  void updateLocation_WithoutAChange_AnnouncesNothing() {
+    UUID id = UUID.randomUUID();
+    Location existing = new Location();
+    existing.setId(id);
+    existing.setName("Lorville");
+    existing.setVersion(1L);
+    existing.setHidden(false);
+    existing.setHomeLocation(false);
+    when(locationRepository.findById(id)).thenReturn(Optional.of(existing));
+
+    locationService.updateLocation(
+        id, new LocationDto(id, "Lorville", null, false, false, 1L, null, null, null, null));
+
+    verify(adminLiveSync, never()).starmapChanged();
   }
 
   /**

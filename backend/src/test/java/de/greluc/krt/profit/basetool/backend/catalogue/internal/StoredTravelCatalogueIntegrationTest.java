@@ -22,7 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GatewayFacts;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpTunnelSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.OrbitDistanceFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
@@ -111,9 +111,9 @@ class StoredTravelCatalogueIntegrationTest {
   @Test
   @DisplayName("a jump point carries the largest ship its tunnel takes")
   void aJumpPointCarriesItsLargestShip() {
-    assertThat(read(stored(object -> object.setLargestShipSize(LandingPadSize.XL))))
+    assertThat(read(stored(object -> object.setLargestShipSize(JumpTunnelSize.XL))))
         .extracting(TravelObjectFacts::largestShipSize)
-        .isEqualTo(LandingPadSize.XL);
+        .isEqualTo(JumpTunnelSize.XL);
   }
 
   @Test
@@ -179,6 +179,21 @@ class StoredTravelCatalogueIntegrationTest {
   }
 
   @Test
+  @DisplayName("without a folder an object lies in the system of its UEX place or of its parent")
+  void theSystemIsFoundLikeOnTheMap() {
+    StarmapObject station = stored(object -> object.setStarSystem(null));
+    StarmapObject shop =
+        stored(object -> {
+          object.setStarSystem(null);
+          object.setParentId(station.getId());
+        });
+    link("space_station", station("Travel-Station", orbit("Travel-Orbit")).getId(), station);
+
+    assertThat(read(station).starSystemId()).isEqualTo(system.getId());
+    assertThat(read(shop).starSystemId()).isEqualTo(system.getId());
+  }
+
+  @Test
   @DisplayName("an ignored or retired object obstructs nothing")
   void anIgnoredOrRetiredObjectObstructsNothing() {
     StarmapObject ignored = stored(object -> object.setIgnoredAsObstacle(true));
@@ -212,7 +227,7 @@ class StoredTravelCatalogueIntegrationTest {
   }
 
   @Test
-  @DisplayName("a terminal names its own object, then those of its places, and never the star")
+  @DisplayName("a terminal names its place, then what the place lies at, and never the star")
   void aTerminalNamesItsObjectsNearestFirst() {
     StarmapObject star = stored(object -> object.setType("Star"));
     StarmapObject planet = stored(object -> object.setType("Planet"));
@@ -229,7 +244,8 @@ class StoredTravelCatalogueIntegrationTest {
         .isEqualTo(
             new TravelTerminalFacts(
                 terminal.getId(),
-                List.of(desk.getId(), station.getId(), planet.getId()),
+                List.of(desk.getId(), station.getId()),
+                List.of(planet.getId()),
                 system.getId(),
                 orbit.getId()));
     assertThat(read(station).orbitId()).isEqualTo(orbit.getId());
@@ -242,7 +258,8 @@ class StoredTravelCatalogueIntegrationTest {
     Orbit orbit = orbit("Travel-Orbit");
     Terminal terminal = terminal("Travel-Nowhere", orbit);
 
-    assertThat(read(terminal).objectIds()).isEmpty();
+    assertThat(read(terminal).placeObjectIds()).isEmpty();
+    assertThat(read(terminal).surroundingObjectIds()).isEmpty();
     assertThat(read(terminal).orbitId()).isEqualTo(orbit.getId());
   }
 

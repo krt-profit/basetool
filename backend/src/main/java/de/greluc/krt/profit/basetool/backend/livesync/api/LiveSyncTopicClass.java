@@ -215,7 +215,7 @@ public enum LiveSyncTopicClass {
   public Set<String> allowedSections() {
     return switch (this) {
       case INVENTORY_ALL -> INVENTORY_ALL_SECTIONS;
-      case CATALOGUE -> Set.of("catalogue", "loaners");
+      case CATALOGUE -> Set.of("catalogue", "loaners", "starmap");
       case CATALOGUE_ADMIN -> CATALOGUE_ADMIN_SECTIONS;
       case ORDER ->
           Set.of(

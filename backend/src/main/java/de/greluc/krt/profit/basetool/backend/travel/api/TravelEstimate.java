@@ -30,6 +30,9 @@ public enum TravelEstimate {
   /** UEX's distance between two orbits stands in for a missing position. */
   ORBIT_DISTANCE(true),
 
+  /** The position of the body around an end stands in for the end's own missing one. */
+  SURROUNDING_POSITION(true),
+
   /** The jumps around the body both ends stand on are not modelled, only the arc between them. */
   SURFACE_ARC(false);
 

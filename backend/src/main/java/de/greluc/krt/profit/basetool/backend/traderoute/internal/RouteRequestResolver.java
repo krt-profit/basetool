@@ -94,8 +94,7 @@ public class RouteRequestResolver {
             overheads.effective(memberId),
             known.plannedRuns());
     TravelConditions conditions =
-        FlyingShip.conditionsOf(
-            flying, RouteReachability.avoidancesOf(known.avoided(), geometry.systemGraph()));
+        FlyingShip.conditionsOf(flying, known.avoided().in(geometry.systemGraph()));
     RouteQuery query = reachability.restrict(asked, conditions, snapshot, geometry);
     requireAllowedEnds(query);
     requireRoomForNamedTerminals(query);

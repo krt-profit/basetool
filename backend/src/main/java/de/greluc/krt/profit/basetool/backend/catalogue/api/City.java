@@ -25,6 +25,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -111,4 +112,11 @@ public class City extends AbstractEntity<UUID> {
    */
   @Column(nullable = false)
   private Boolean hasLoadingDockOverridden = false;
+
+  /**
+   * Since when the row is without a storage place (REQ-P4K-086): when it was stored, went live or
+   * lost its place, whichever came last; without meaning while it has a place.
+   */
+  @Column(name = "storage_place_missing_since", nullable = false)
+  private Instant storagePlaceMissingSince = Instant.now();
 }

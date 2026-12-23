@@ -2580,9 +2580,9 @@ reports.
   and a sudden swing from `forwarded` to `peer` is the signature of an edge/proxy-trust
   misconfiguration that would silently collapse every caller onto one bucket. The address itself
   never becomes a label. The per-subject limiter (`SubjectRateLimitingFilter`, REQ-SEC-033) writes
-  the same two counters with the bounded values `bucket="subject"` (writes and stream connects) and,
-  since 2026-09-22, `bucket="subject_export"` (the export carve-out, APPSEC-10); both are covered by
-  the `by (application, bucket)` aggregation of `RateLimitRejectionRatioHigh` without a rule change.
+  the same two counters with the bounded values `bucket="subject"` (writes and stream connects), `bucket="subject_export"` (the
+  export carve-out, APPSEC-10) and one label per operation with a budget of its own, so far
+  `bucket="subject_measure"` (REQ-MAP-007); all are covered by the `by (application, bucket)` aggregation of `RateLimitRejectionRatioHigh` without a rule change.
 
 - `basetool_api_client_requests_total{client_id}` counter (`ApiClientMetricsFilter`, A8) — one per
   authenticated `/api/**` request, keyed on the token's `azp` and bounded by
@@ -4852,17 +4852,20 @@ alerts never carry `source="P4K"`.
   no alert: a hide is an admin decision, audited one event per change.
 - **Storage-place proposals.** `basetool_catalogue_storage_place_proposals_open` (untagged,
   `StorageProposalBusinessGauges`) counts the open storage-place proposals of the admin starmap
-  page (REQ-P4K-086), read on every sample; the dashboard below shows it beside the hidden items.
+  page (REQ-P4K-086), those of the player storage and those of the live UEX cities and stations,
+  read on every sample; the dashboard below shows it beside the hidden items.
   It has no alert: a proposal waits for an admin's decision and harms nothing while it waits. A
   jump after an APPLY shows the registrations the game added; a drop to zero while places are
   still missing shows registrations the import stopped writing (REQ-P4K-083).
-- **UEX places without a storage place** (specified, not implemented).
-  `basetool_catalogue_uex_places_unconfirmed{state}` counts the live UEX cities and space stations
+- **UEX places without a storage place.**
+  `basetool_catalogue_uex_places_unconfirmed{state}` (`UnconfirmedUexPlaceGauges`) counts the live UEX cities and space stations
   without a storage place whose proposal was not dismissed, `state` being `proposed` or `waiting`
   (no starmap object yet), and
-  `basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds` the age of the oldest (REQ-P4K-086).
-  `StoragePlaceUnconfirmed` (`warning`) fires when that age exceeds seven days, since members cannot
-  store there.
+  `basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds` the age of the oldest (REQ-P4K-086),
+  counted from when its row was stored, went live or lost its storage place, whichever came last, and
+  `0` while there is none. Both are read on every sample; the dashboard below shows them under the
+  storage-place proposals. `StoragePlaceUnconfirmed` (`warning`) fires when that age exceeds seven
+  days, since members cannot store there.
 - **Live P4K corrections.** `basetool_p4k_corrections_live{source}` (`P4kCorrectionBusinessGauges`)
   counts the live corrections of single P4K values per source, `CURATOR` or `SCMDB` (REQ-P4K-091),
   read on every sample; both sources are registered at zero at start. The dashboard below shows it
@@ -4955,7 +4958,8 @@ alerts never carry `source="P4K"`.
 - **Refused uploads.** `basetool_p4k_import_rejected_total{reason}` counts every upload the
   synchronous gate refuses, and every PREVIEW or APPLY the Build order refuses, with `reason` one of
   `channel`, `schema_version`, `build_missing`, `incomplete_export`, `older_build`, `same_build`
-  (an APPLY of the newest applied run's Build without the override, REQ-P4K-107) and `too_large`;
+  (an APPLY of the newest applied run's Build without the override, REQ-P4K-107), `too_large` and
+  `unstorable_text`;
   every reason's series is registered at zero at start, so the first refusal is an increase.
 - **Alerts.** All `severity: warning`, in `monitoring/prometheus/alerts/business.yml`, each with a
   rule test in `monitoring/prometheus/tests/p4k_catalogue_alerts_test.yml`: `P4kImportDue` above;
@@ -4970,7 +4974,8 @@ alerts never carry `source="P4K"`.
   key or with encrypted entries unread; `P4kImportRunningStuck` (REQ-OBS-011), a job RUNNING for
   more than 3 h; `P4kScmdbSetMismatch`, the scmdb list in force has not been the imported build's for
   more than 7 days, and `P4kScmdbReadFailed`, an scmdb read broke off before it stored its outcome
-  (rule tests `p4k_scmdb_alerts_test.yml`).
+  (rule tests `p4k_scmdb_alerts_test.yml`); `StoragePlaceUnconfirmed`, a live UEX city or space
+  station has had no storage place for more than 7 days (rule tests `storage_place_alerts_test.yml`).
 - **Dashboard.** The Grafana dashboard "P4K catalogue" (`12-p4k-catalogue.json`, uid
   `basetool-p4k-catalogue`) shows the panels above; panel 29 „Pledge dataset held" stands beside
   the unknown values in the row „Last APPLY run", and the row „Loaner" gathers the loaner and
@@ -5463,14 +5468,16 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-029 — The starmap is measured and alerted
 
-> [!note] Specified, not implemented. The rules are REQ-MAP-007 and REQ-MAP-036 of
+> [!note] Partly implemented: the two measuring metrics and their panels. The object gauge, the
+> alerts and the other panels are specified. The rules are REQ-MAP-007 and REQ-MAP-036 of
 > [`starmap.md`](starmap.md); this entry is the map the monitoring plane reads them from.
 
 - **Metrics.** `basetool_starmap_objects{kind}`, `basetool_starmap_measurements_total{outcome}` and
   `basetool_starmap_measurement_duration_seconds` on the backend job. Every label is a fixed
   enumeration; no member, place, commodity, ship or search text is a label (REQ-OBS-006).
 - **Alerts**, all `warning`: `StarmapObjectsMissing`, `StarmapErrors`, `StarmapSlow`.
-- **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`.
+- **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`. It also shows the measurements refused
+  over the budget, from the `bucket="subject_measure"` series of REQ-SEC-033.
 
 **Acceptance**
 
@@ -5495,7 +5502,8 @@ Every label is a fixed enumeration (REQ-OBS-006).
   `basetool_sharing_bans`.
 - `basetool_catalogue_weapons_several_fire_modes`.
 - `basetool_catalogue_port_types_unknown` (implemented, `P4kCatalogueBusinessGauges`): the distinct
-  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`.
+  port types of the last APPLY run's `UNKNOWN_VALUE` rows with `field_name` `types`. Its alert
+  `PortTypeUnknown` and its panel come with #4479.
 - `loadout_report_cleanup` (daily) reports through `TaskMetrics` and joins `ScheduledJobStale`.
 
 Alerts, all `warning`: **`LoadoutCalculatorSlow`**, **`LoadoutCalculatorFailures`**,

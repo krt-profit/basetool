@@ -185,6 +185,9 @@ arrival and departure together.
 - A leg's distance is the straight line between **P4K starmap positions** (`starmap_object`, metres
   in the system frame). A place's position is that of its nearest linked ancestor: terminal → space
   station / city / outpost → moon / planet (REQ-P4K-035).
+- **A position taken from the moon, planet or orbit around a place** is not the place's own: the leg
+  is marked estimated with a reason of its own. Two ends are the same place only when they share
+  the same real place; two places known only by the same body take the fallback below.
 - **Two places on the surface of the same body** are joined by the **arc over its surface**; that arc
   is the leg's distance, for its length and its time. The time is marked estimated, since jumps
   around a body are not modelled. A surface place is an object of the types outpost, landing zone or
@@ -202,7 +205,8 @@ arrival and departure together.
   distance between known orbits, keep every stored distance and fail the run; a pair answered with
   an empty list keeps its own. A row with an unknown orbit or without a distance is skipped and
   counted.
-- With neither source the leg, and the route's duration, are **unknown**. The review case for an
+- With neither source the leg, and the route's duration, are **unknown**; that holds as well for two
+  places known only by the same body in an unknown orbit. The review case for an
   unlinked place (REQ-P4K-035) closes the gap.
 
 **Acceptance**
@@ -210,6 +214,7 @@ arrival and departure together.
 - [x] A leg uses the position chain, else the orbit distance marked estimated, else stays unknown.
 - [x] Two outposts on opposite sides of a moon are half its circumference apart, not its diameter,
   and the time is marked estimated.
+- [x] Two unplaced outposts of one moon are never 0 m and 0 s apart without a mark.
 
 **Enforced by:** `LegWithinSystemTest`, `StoredTravelCatalogueIntegrationTest`; the job by
 `UexOrbitDistanceSyncServiceTest`, `UexTravelDataSchedulerTest`
@@ -234,9 +239,14 @@ arrival and departure together.
 
 #### REQ-TRADE-012 — A jump line avoids obstruction spheres over quantum-travel waypoints
 
-- A jump line must not cross a body's obstruction sphere; otherwise the leg takes the shortest path
-  over quantum-travel waypoints (`validQuantumTravelDestination`), each extra jump with its own
-  acceleration, deceleration and overhead.
+- A jump line must not cross a body's obstruction sphere; otherwise the leg goes over quantum-travel
+  waypoints (`validQuantumTravelDestination`), each extra jump with its own acceleration,
+  deceleration and overhead.
+- **With known drives the leg takes the path of the least travel time**, overheads included, so the
+  path depends on the drives; in a convoy the time of its slowest ship counts. Of equally fast
+  paths the shorter one is taken, of equally long ones the one with fewer jumps. **Without a ship,
+  or with one whose drive is unknown,** the path of the least distance is taken, then the one with
+  fewer jumps. Between systems REQ-TRADE-029 decides the same way.
 - The radii (`obstructionRadius`, `arrivalRadius`, `adoptionRadius` of
   `definitions.starmapObjects.rows[].quantumTravelData`) are metres, compared directly with the
   system-frame distances. A radius counts only when present and finite; an explicit zero is kept;
@@ -245,15 +255,18 @@ arrival and departure together.
   waypoint.
 - A surface stop's own body does not obstruct its legs, nor does a sphere that holds an end of the
   leg; ascent and descent belong to the stop overhead. Orbital (spline) jumps are not modelled.
-- A waypoint is a visible object with a position outside every obstruction sphere. The shortest path
-  is the one with the least distance, whatever the drive; of two equal ones the one with fewer jumps.
-  A leg no waypoint leads past the bodies in its way is unknown.
+- A waypoint is a visible object with a position outside every obstruction sphere. A leg no waypoint
+  leads past the bodies in its way is unknown.
 
 **Acceptance**
 
 - [x] A leg through a planet takes a waypoint; a leg past a body without a radius goes straight.
+- [x] From Security Post Awala to the comm array `Stanton2_comm001` (4.10.0) a Beacon drive takes
+  the one waypoint of 173.4 Mm and 47.7 s, not the two of 171.0 Mm and 72.3 s; without a ship the
+  leg is the one of 171.0 Mm.
 
-**Enforced by:** `DetourTest`, `SphereTest`, `StoredTravelCatalogueIntegrationTest`
+**Enforced by:** `FastestWayTest`, `JumpCostTest`, `DetourTest`, `SphereTest`,
+`StoredTravelCatalogueIntegrationTest`
 
 #### REQ-TRADE-013 — A jump-tunnel crossing costs one global constant
 
@@ -308,8 +321,8 @@ a row cost their loading only, no second overhead.
 #### REQ-TRADE-016 — A gap is estimated and marked; a missing distance stays unknown
 
 - One marker, **estimated**, on the route and on the affected leg or stop, with its reason: UEX
-  orbit distance, an arc over a surface (REQ-TRADE-010), substitute drive, default loading values,
-  missing box-size list, a factory part
+  orbit distance, the position of the body around a place, the arc over a surface (REQ-TRADE-010),
+  substitute drive, default loading values, missing box-size list, a factory part
   standing in for a stale loadout entry (names the slot), no drive in the loadout, a cargo grid
   without a readable capacity.
 - A drive missing one of the model fields, or failing the plausibility check (`engageSpeed ≥
@@ -385,8 +398,11 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 
 - **Precedence:** the drive chosen in the request > the drive of the hangar ship's loadout > the
   type's default drive (the default item of its `QuantumDrive` port).
-- **A crafted drive** in a loadout changes the model's top speed, computed by p4kx's formula. A drive
-  whose fit is unverified counts like a fitting one.
+- **A crafted drive** in a loadout changes the model's top speed, computed by p4kx's formula; when a
+  size median stands in for it, it no longer counts as crafted. A drive whose fit is unverified counts
+  like a fitting one.
+- **A withdrawn drive** (REQ-P4K-080) named in the request is refused like a withdrawn ship type; one
+  fitted in a stored loadout still counts.
 - **A stale drive entry or an empty drive slot** counts as the factory drive, marked estimated with
   its own reason (REQ-TRADE-016).
 - **Choice:** only fitting drives, by p4kx's advisory fit rule: type and subtype match ignoring
@@ -402,6 +418,7 @@ loading):** `LoadingTimesTest`, `CatalogueLoadingRulesTest`
 **Acceptance**
 
 - [x] The precedence holds; a non-fitting drive is refused; a missing default takes the median.
+- [x] A withdrawn drive is refused in the request and counts in a stored loadout.
 - [x] A stale entry and an empty slot each use the factory drive and name their reason.
 
 **Enforced by:** `EffectiveShipDrivesTest`, `DrivePortFitTest`, `RouteShipResolverTest`,
@@ -595,8 +612,9 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   size. Without a known drive it takes the fewest crossings, then the shortest distance. A leg
   between two stops in one system never leaves it.
 - A path with an unknown part (REQ-TRADE-010) is taken for none; when no other one is left, the leg
-  is unknown. A leg to a system the open connections do not lead to is **unreachable** and says what
-  is closed; when no known connection leads there at all, it is unknown.
+  is unknown. A leg to a system the open connections do not lead to is **unreachable** and names the
+  closures on the ways that take the fewest closed tunnels; when no known connection leads there at
+  all, it is unknown.
 - An **avoided jump connection** closes its tunnel in both directions and takes both gateways out
   of every route: no terminal of a gateway station is a stop and no gateway is a waypoint. Their
   terminals count as excluded terminals.
@@ -605,7 +623,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 - When start, end and forced terminals cannot all reach each other, validation fails and names the
   unreachable system (`TRADE_ROUTE_SYSTEM_UNREACHABLE`). Otherwise the engine never places two
   mutually unreachable terminals in a row. A forced terminal at an avoided gateway is dropped like
-  any other excluded one; one in an avoided system is unreachable.
+  any other excluded one; one in an avoided system is unreachable, at a gateway as well.
 - The request names an avoided connection by the orbits of its two gateways. A connection or system
   the graph does not hold is passed over.
 - Both lists are kept per browser like the rest of the form and enter the fingerprint
@@ -619,7 +637,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   validation with the system's name.
 
 **Enforced by:** `CrossSystemLegTest`, `TunnelRouteSearchTest`, `RouteReachabilityTest`,
-`RouteRequestValidationTest`
+`AvoidingRouteRequestTest`, `RouteRequestValidationTest`
 
 #### REQ-TRADE-030 — A detoured leg tells the pilot which way not to fly
 
@@ -641,12 +659,14 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   placed object); else UEX `/orbits_distances` with the gateway orbit as an end, marked estimated;
   else the leg is unknown.
 - When both are known, a jump point's `largestShipSizeCode` is compared with each ship's `pad_type`
-  (XS < S < M < L < XL). A larger ship closes the tunnel, not the gateway stations, for the request;
-  in a convoy the largest ship decides. A missing value leaves the tunnel open.
+  (TINY < XS < S < M < L < XL). A larger ship closes the tunnel, not the gateway stations, for the
+  request; in a convoy the largest ship decides. No ship has the pad type `TINY`, so a `TINY` tunnel is
+  closed to every ship. A missing value leaves the tunnel open.
 
 **Acceptance**
 
-- [x] Each step of the chain is taken in order; an XL ship at an L gate gets the closure marker.
+- [x] Each step of the chain is taken in order; an XL ship at an L gate gets the closure marker, and
+  so does every ship at a `TINY` gate.
 
 **Enforced by:** `CrossSystemLegTest`, `StoredTravelCatalogueIntegrationTest`
 
@@ -888,8 +908,8 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
   (15 minutes) at the latest. Its version is a digest of the data, so equal data has equal versions on
   every replica, and a rebuild that finds nothing new keeps the geometry.
 - While the switch is on, each replica builds a snapshot per **data version**: offers by terminal and
-  commodity, terminal attributes, the leg geometry per terminal pair (distances, jump segments,
-  obstruction detours) taken from `travel`, and the rating aggregates. It is rebuilt after a price
+  commodity, terminal attributes, the ends of the legs taken from `travel`, and the rating
+  aggregates. It is rebuilt after a price
   sync, a new geometry, the hourly rating aggregation or an admin change to terminals. A computation
   sees one consistent data version, geometry included. A replica that did not make a change follows
   after `traderoute.snapshot.max-age` (15 minutes) at the latest; every
@@ -899,8 +919,8 @@ Recorded in [ADR-0474](../adr/0474-convoy-routes-share-one-stop-sequence-with-ca
 - The version is a digest of the rows as stored and of the age and grade limits, never of the time: a
   price that ages changes no version. Age, expiry and availability of a price are judged when a
   request is computed, once for the whole computation.
-- Drive-dependent leg times are computed per request from the geometry; avoided connections and
-  systems change the cross-system paths per request.
+- The path of a leg depends on the drives and the avoidances, so legs are computed per request from
+  the geometry. A leg may be kept only together with its drives, avoidances and ship size.
 
 **Acceptance**
 

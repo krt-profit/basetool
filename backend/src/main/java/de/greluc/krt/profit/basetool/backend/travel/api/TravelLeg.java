@@ -33,8 +33,8 @@ public sealed interface TravelLeg {
    *
    * @param path the points in flying order, a single one when both ends are the same place
    * @param sections the way between each two points, one less than the points
-   * @param straightMetres the straight line between the ends in metres, or {@code null} when an end
-   *     has no position
+   * @param straightMetres the straight line between the ends in metres, or {@code null} when their
+   *     positions do not tell it
    * @param seconds the travel time of the slowest ship in seconds, or {@code null} without a ship
    * @param estimates why the leg is an estimate, empty when it is none
    * @param detour how it differs from the leg without a closure, or {@code null} when that leg
@@ -88,7 +88,8 @@ public sealed interface TravelLeg {
    *
    * @param from where it starts
    * @param to where it leads
-   * @param reasons why tunnels or an end are closed, never empty
+   * @param reasons why an end is no stop, else what closes the ways that take the fewest closed
+   *     tunnels; never empty
    */
   record Unreachable(
       @NotNull PathPoint from,

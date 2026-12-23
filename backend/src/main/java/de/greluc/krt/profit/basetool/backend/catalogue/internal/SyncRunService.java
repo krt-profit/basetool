@@ -28,7 +28,6 @@ import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Instant;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -50,10 +49,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Slf4j
 @Service
 public class SyncRunService {
-
-  /** The slices whose stored rows are announced to the member views; a sweep announces once. */
-  private static final Set<SyncAggregate> ANNOUNCED =
-      Set.of(SyncAggregate.CATALOGUE, SyncAggregate.COMMODITY_PRICE);
 
   private final ExternalSyncRunRepository repository;
   private final SyncRunProgress progress;
@@ -211,6 +206,28 @@ public class SyncRunService {
     });
   }
 
+  /**
+   * Tells the open pages what a run that changed something wrote: a source sweep its catalogues, a
+   * UEX sweep the map objects too, the price run its prices, and the jump-point run the connections
+   * of the starmap.
+   *
+   * @param key the run's source and aggregate
+   */
+  private void announce(RunKey key) {
+    switch (key.aggregate()) {
+      case JUMP_POINT -> catalogueLiveSync.starmapChanged();
+      case COMMODITY_PRICE -> catalogueLiveSync.announceAfterCommit();
+      case CATALOGUE -> {
+        if (key.source() == SyncSourceSystem.UEX) {
+          catalogueLiveSync.announceWithStarmapAfterCommit();
+        } else {
+          catalogueLiveSync.announceAfterCommit();
+        }
+      }
+      default -> {}
+    }
+  }
+
   private void finish(
       UUID id, RunKey key, SyncRunProgress.Snapshot snapshot, SyncRunStatus status) {
     Instant finishedAt = Instant.now();
@@ -228,8 +245,8 @@ public class SyncRunService {
       repository.save(run);
       recordSummary(run);
       liveSync.syncStatusChanged();
-      if (ANNOUNCED.contains(key.aggregate()) && snapshot.getApplied() > 0) {
-        catalogueLiveSync.announceAfterCommit();
+      if (snapshot.getApplied() > 0) {
+        announce(key);
       }
     });
     registry

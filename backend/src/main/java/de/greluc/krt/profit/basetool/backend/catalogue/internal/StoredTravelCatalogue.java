@@ -19,7 +19,6 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraphSource;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
@@ -55,14 +54,18 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
   @Override
   public TravelCatalogueFacts read() {
     Set<String> liveSystems = visibility.liveSystems();
-    TravelPlaces places = new TravelPlaces(LinkedPlaces.read(placeRows));
+    LinkedPlaces linked = LinkedPlaces.read(placeRows);
+    TravelPlaces places = new TravelPlaces(linked);
     Map<UUID, UUID> orbits = places.orbitsByObject();
+    List<StarmapObject> rows = objects.findAll(BY_ID);
+    MapObjectSystems systems =
+        new MapObjectSystems(places.starSystems(), rows, linked.starSystemNamesByObject());
     List<TravelObjectFacts> facts =
-        objects.findAll(BY_ID).stream()
+        rows.stream()
             .map(object ->
                 facts(
                     object,
-                    places.starSystemId(object.getStarSystem()),
+                    systems.systemOf(object),
                     orbits.get(object.getId()),
                     StarmapVisibility.isVisible(object, liveSystems)))
             .toList();
@@ -83,7 +86,7 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
         kindOf(object.getType()),
         starSystemId,
         orbitId,
-        positionOf(object),
+        object.position(),
         obstructs(object) ? finite(object.getObstructionRadius()) : null,
         finite(object.getArrivalRadius()),
         visible
@@ -99,6 +102,7 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
   @NotNull
   private static TravelObjectKind kindOf(@Nullable String type) {
     return switch (StarmapPlaceKind.typeFamily(type)) {
+      case "solarsystem" -> TravelObjectKind.STAR_SYSTEM;
       case "star" -> TravelObjectKind.STAR;
       case "planet" -> TravelObjectKind.PLANET;
       case "moon" -> TravelObjectKind.MOON;
@@ -106,14 +110,6 @@ class StoredTravelCatalogue implements TravelCatalogueReader {
       case "manmade" -> TravelObjectKind.STATION;
       case null, default -> TravelObjectKind.OTHER;
     };
-  }
-
-  @Nullable
-  private static StarmapPosition positionOf(@NotNull StarmapObject object) {
-    Double x = finite(object.getPositionX());
-    Double y = finite(object.getPositionY());
-    Double z = finite(object.getPositionZ());
-    return x == null || y == null || z == null ? null : new StarmapPosition(x, y, z);
   }
 
   @Nullable

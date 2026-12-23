@@ -48,6 +48,7 @@ class StarmapStorageProposalDismissalTest {
 
   private final StarmapObjectRepository objectRepository = mock(StarmapObjectRepository.class);
   private final StarmapVisibility visibility = mock(StarmapVisibility.class);
+  private final UexStoragePlaceRows uexPlaceRows = mock(UexStoragePlaceRows.class);
   private final AuditRecorder auditRecorder = mock(AuditRecorder.class);
   private final CatalogueAdminLiveSync adminLiveSync = mock(CatalogueAdminLiveSync.class);
 
@@ -57,7 +58,8 @@ class StarmapStorageProposalDismissalTest {
   @BeforeEach
   void setUp() {
     proposals =
-        new StarmapStorageProposals(objectRepository, visibility, auditRecorder, adminLiveSync);
+        new StarmapStorageProposals(
+            objectRepository, visibility, uexPlaceRows, auditRecorder, adminLiveSync);
     object = new StarmapObject();
     object.setId(UUID.randomUUID());
     object.setP4kUuid(UUID.randomUUID());
@@ -89,7 +91,7 @@ class StarmapStorageProposalDismissalTest {
             eq("krt_outpost"),
             isNull(),
             any());
-    order.verify(adminLiveSync).starmapChanged();
+    order.verify(adminLiveSync).storageProposalsChanged();
   }
 
   @Test

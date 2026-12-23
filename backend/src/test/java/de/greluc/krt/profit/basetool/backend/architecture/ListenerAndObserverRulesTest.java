@@ -74,10 +74,10 @@ class ListenerAndObserverRulesTest {
       new ClassFileImporter().importPackagesOf(ListenerAndObserverFixtures.class);
 
   /** Today's count of after-commit and asynchronous methods. */
-  private static final int AFTER_COMMIT_OR_ASYNC_FLOOR = 8;
+  private static final int AFTER_COMMIT_OR_ASYNC_FLOOR = 18;
 
   /** Today's count of listener methods: after-commit, asynchronous and synchronous. */
-  private static final int LISTENER_FLOOR = 14;
+  private static final int LISTENER_FLOOR = 35;
 
   /**
    * The least number of observer SPIs the selection must find; the fixtures prove the rule fails on

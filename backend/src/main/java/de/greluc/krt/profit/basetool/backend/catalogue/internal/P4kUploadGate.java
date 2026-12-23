@@ -123,11 +123,15 @@ public class P4kUploadGate {
       if (headRefusal != null) {
         return Inspection.refused(headRefusal);
       }
-      try (InputStream in = P4kCompression.openDecompressed(upload, limit)) {
+      try (P4kUnstorableTextScan in =
+          new P4kUnstorableTextScan(P4kCompression.openDecompressed(upload, limit))) {
         reader.drain(
             in,
             properties.heldLimitBytes(),
             new P4kStreamedRowLimit(properties.loadoutRowLimitBytes()));
+        if (in.isFound()) {
+          return Inspection.refused(P4kRejectionReason.UNSTORABLE_TEXT);
+        }
       }
       return new Inspection(null, head.build());
     } catch (P4kContentTooLargeException _) {

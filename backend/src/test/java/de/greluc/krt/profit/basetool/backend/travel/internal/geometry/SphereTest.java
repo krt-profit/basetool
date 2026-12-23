@@ -54,6 +54,23 @@ class SphereTest {
     assertThat(SPHERE.blocks(to, from)).isEqualTo(blocks);
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "13, -17, 30, 2.9999, false",
+    "13, -17, 30, 3.0001, true",
+    "9, -19, 34, 4.2426, false",
+    "9, -19, 34, 4.2427, true"
+  })
+  @DisplayName("a slanted line passes the centre at three metres, or ends before it does")
+  void aSlantedLineIsMeasuredInSpace(double x, double y, double z, double radius, boolean blocks) {
+    Sphere sphere = new Sphere(UUID.randomUUID(), new StarmapPosition(10, -20, 30), radius);
+    StarmapPosition from = new StarmapPosition(7, -20, 36);
+    StarmapPosition to = new StarmapPosition(x, y, z);
+
+    assertThat(sphere.blocks(from, to)).isEqualTo(blocks);
+    assertThat(sphere.blocks(to, from)).isEqualTo(blocks);
+  }
+
   @Test
   @DisplayName("a line without a length is blocked only inside")
   void aLineWithoutALengthIsAPoint() {

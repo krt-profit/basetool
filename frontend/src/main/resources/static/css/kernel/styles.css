@@ -122,6 +122,39 @@
         --krt-item-class-stealth-text: #d9b5cb;
         --krt-item-class-competition: #449c80;
         --krt-item-class-competition-text: #91d2bc;
+        --krt-star: #f3e6c8;
+        --krt-body-rock-1: #4a4745;
+        --krt-body-rock-2: #67625e;
+        --krt-body-rock-3: #837d76;
+        --krt-body-rock-4: #9d968d;
+        --krt-body-ice-1: #5f7a8d;
+        --krt-body-ice-2: #86a0b2;
+        --krt-body-ice-3: #afc4d1;
+        --krt-body-ice-4: #dbe6ec;
+        --krt-body-desert-1: #6b4a2c;
+        --krt-body-desert-2: #8f6a3f;
+        --krt-body-desert-3: #b38d58;
+        --krt-body-desert-4: #cdaf7e;
+        --krt-body-gas-1: #7d5a4c;
+        --krt-body-gas-2: #a47a66;
+        --krt-body-gas-3: #c79f88;
+        --krt-body-gas-4: #dcc0a9;
+        --krt-body-city-1: #2c2723;
+        --krt-body-city-2: #443a31;
+        --krt-body-city-3: #5d4d3d;
+        --krt-body-city-4: #e0b878;
+        --krt-body-temperate-1: #234c66;
+        --krt-body-temperate-2: #2f6d84;
+        --krt-body-temperate-3: #5f7a45;
+        --krt-body-temperate-4: #8d8f5c;
+        --krt-body-volcanic-1: #241d1d;
+        --krt-body-volcanic-2: #3b2b2b;
+        --krt-body-volcanic-3: #553630;
+        --krt-body-volcanic-4: #c2452c;
+        --krt-body-star-1: #d9a75a;
+        --krt-body-star-2: #f0cf8c;
+        --krt-body-star-3: #fbe9bd;
+        --krt-body-star-4: #fffaf0;
         --color-danger-hover: #d41a25;
         --color-success-hover: #2ebc3d;
 
@@ -257,6 +290,10 @@
         :root:has(.mobile-tabbar) {
             --krt-tabbar-height: calc(64px + env(safe-area-inset-bottom));
         }
+    }
+
+    [hidden]:not([hidden='until-found']) {
+        display: none !important;
     }
 }
 
@@ -6067,10 +6104,6 @@
         min-height: var(--touch-target);
     }
 
-    .krt-loading-indicator[hidden] {
-        display: none !important;
-    }
-
     .krt-spinner {
         width: 20px;
         height: 20px;
@@ -7314,6 +7347,48 @@
         background: var(--color-bg-dark-gray);
         border: var(--border-hairline);
     }
+    .place-name {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--space-1);
+        min-width: 0;
+    }
+    .place-map {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: var(--touch-target-dense);
+        height: var(--touch-target-dense);
+        margin-block: calc((1lh - var(--touch-target-dense)) / 2);
+        border-radius: var(--radius-control);
+        color: var(--color-gray-2-text);
+        transition:
+            background-color 0.2s,
+            color 0.2s;
+    }
+    .place-map:hover {
+        background-color: var(--control-bg);
+        color: var(--color-accent-light);
+    }
+    .place-map .krt-icon {
+        width: 17px;
+        height: 17px;
+    }
+    @media (width <= 1024px), (pointer: coarse) {
+        .place-map {
+            width: var(--touch-target);
+            height: var(--touch-target);
+            margin-block: calc((1lh - var(--touch-target)) / 2);
+            margin-inline-start: calc(-1 * var(--space-2));
+        }
+
+        .place-map .krt-icon {
+            width: 19px;
+            height: 19px;
+        }
+    }
+
     .master-row {
         display: flex;
         justify-content: space-between;
@@ -7851,6 +7926,15 @@
         padding-left: 2.25rem;
         margin: 0;
     }
+    .toolbar__select {
+        flex: 0 1 280px;
+        min-width: 0;
+    }
+    .toolbar__select select {
+        width: 100%;
+        min-height: 40px;
+        margin: 0;
+    }
     .toolbar__spacer {
         flex: 1 1 auto;
     }
@@ -7870,6 +7954,10 @@
         .toolbar__search input {
             min-height: var(--touch-target);
             font-size: 1rem;
+        }
+        .toolbar__select {
+            flex: 1 1 100%;
+            order: 3;
         }
     }
 
@@ -8772,7 +8860,8 @@
     }
 
     @media (width <= 1024px), (pointer: coarse) {
-        .toolbar__search input {
+        .toolbar__search input,
+        .toolbar__select select {
             min-height: var(--touch-target);
         }
     }

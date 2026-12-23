@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.JumpConnection;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.kernel.CanonicalDigest;
 import de.greluc.krt.profit.basetool.backend.travel.api.Avoidances;
@@ -124,6 +125,12 @@ public final class StarmapGeometry implements TravelGeometry {
     return systemGraph;
   }
 
+  @Nullable
+  @Override
+  public TravelObjectKind kindOf(@NotNull UUID starmapObjectId) {
+    return ends.kindOf(starmapObjectId);
+  }
+
   @NotNull
   @Override
   public TravelLeg leg(
@@ -138,22 +145,24 @@ public final class StarmapGeometry implements TravelGeometry {
     if (!closedEnds.isEmpty()) {
       return new TravelLeg.Unreachable(start.point(), end.point(), closedEnds);
     }
-    if (!isReachable(start, end, closures)) {
-      return isReachable(start, end, Closures.none())
-          ? new TravelLeg.Unreachable(start.point(), end.point(), closures.reasons())
-          : new TravelLeg.Unknown(start.point(), end.point(), TravelGap.NO_TUNNEL);
+    UUID startSystem = start.starSystemId();
+    UUID endSystem = end.starSystemId();
+    if (startSystem != null && endSystem != null) {
+      SystemReach reach = SystemReach.from(systemGraph, closures, startSystem);
+      if (!reach.isJoinedTo(endSystem)) {
+        return new TravelLeg.Unknown(start.point(), end.point(), TravelGap.NO_TUNNEL);
+      }
+      if (!reach.isOpenTo(endSystem)) {
+        return new TravelLeg.Unreachable(
+            start.point(),
+            end.point(),
+            SystemReach.closuresBetween(systemGraph, closures, startSystem, endSystem));
+      }
     }
     return switch (wayBetween(start, end, conditions.drives(), closures)) {
       case WaySearch.Blocked(TravelGap gap) ->
           new TravelLeg.Unknown(start.point(), end.point(), gap);
-      case LegPath path ->
-          new TravelLeg.Known(
-              path.points(),
-              path.sections(),
-              straightMetres(start, end),
-              slowestSeconds(path, conditions.drives()),
-              path.estimates(),
-              detourOf(path, start, end, conditions.drives(), closures));
+      case WaySearch.Found found -> known(found.best(), start, end, conditions.drives(), closures);
     };
   }
 
@@ -186,8 +195,24 @@ public final class StarmapGeometry implements TravelGeometry {
 
   private boolean reachEachOther(
       @NotNull UUID first, @NotNull UUID second, @NotNull Closures closures) {
-    return SystemReach.of(systemGraph, closures, first).contains(second)
-        && SystemReach.of(systemGraph, closures, second).contains(first);
+    return SystemReach.from(systemGraph, closures, first).isOpenTo(second)
+        && SystemReach.from(systemGraph, closures, second).isOpenTo(first);
+  }
+
+  @NotNull
+  private TravelLeg known(
+      @NotNull LegPath path,
+      @NotNull LegEnd from,
+      @NotNull LegEnd to,
+      @NotNull List<QuantumDrive> drives,
+      @NotNull Closures closures) {
+    return new TravelLeg.Known(
+        path.points(),
+        path.sections(),
+        straightMetres(from, to),
+        slowestSeconds(path, drives),
+        path.estimates(),
+        detourOf(path, from, to, drives, closures));
   }
 
   @NotNull
@@ -198,15 +223,8 @@ public final class StarmapGeometry implements TravelGeometry {
       @NotNull Closures closures) {
     return areInDifferentSystems(from, to)
         ? new TunnelRoute(systemGraph, ends, ways, times, drives, closures).between(from, to)
-        : ways.between(from, to, closures::isOpenWaypoint);
-  }
-
-  /** Whether tunnels lead from the one end's system to the other's, as far as both are known. */
-  private boolean isReachable(
-      @NotNull LegEnd from, @NotNull LegEnd to, @NotNull Closures closures) {
-    return from.starSystemId() == null
-        || to.starSystemId() == null
-        || SystemReach.of(systemGraph, closures, from.starSystemId()).contains(to.starSystemId());
+        : ways.between(
+            from, to, drives.stream().map(times::paceOf).toList(), closures::isOpenWaypoint);
   }
 
   @Nullable
@@ -218,12 +236,14 @@ public final class StarmapGeometry implements TravelGeometry {
       @NotNull Closures closures) {
     if (closures.isEmpty()
         || !areInDifferentSystems(from, to)
-        || !(wayBetween(from, to, drives, Closures.none()) instanceof LegPath free)) {
+        || !(wayBetween(from, to, drives, Closures.none()) instanceof WaySearch.Found found)) {
       return null;
     }
+    LegPath free = found.best();
     List<ClosedTunnel> closed = new ArrayList<>();
     for (PathSection section : free.sections()) {
-      if (section instanceof PathSection.Crossing(JumpConnection connection)) {
+      if (section instanceof PathSection.Crossing crossing) {
+        JumpConnection connection = crossing.connection();
         ClosureReason reason = closures.ofTunnel(connection);
         if (reason != null) {
           closed.add(new ClosedTunnel(connection, reason));
@@ -259,7 +279,10 @@ public final class StarmapGeometry implements TravelGeometry {
 
   @Nullable
   private static Double straightMetres(@NotNull LegEnd from, @NotNull LegEnd to) {
-    return from.position() == null || to.position() == null || areInDifferentSystems(from, to)
+    return from.position() == null
+            || to.position() == null
+            || from.sharesStandInWith(to)
+            || areInDifferentSystems(from, to)
         ? null
         : from.position().distanceTo(to.position());
   }

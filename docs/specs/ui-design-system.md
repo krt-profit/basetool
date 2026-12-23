@@ -78,6 +78,11 @@ components in `krt-components.css`.
   declares the same 48 tokens in `colors_and_type.css` (krt-profit/design-system#4, submodule at
   `06e47e5`); all 48 values were compared and are identical, case aside.
 
+- [x] The starmap's tones are tokens as well: `--krt-star`, the one tone of all stars, and four steps
+  `--krt-body-<type>-1` … `-4` for each of the eight painted surfaces (rock, ice, desert, gas, city,
+  temperate, volcanic, star). They tell a celestial body apart and carry no status
+  (`StarmapPatternsTest`).
+
 - [x] Every fallback-free `var(--token)` in the stylesheets, the templates (inline and `th:style`
   values) and the scripts names a custom property that a stylesheet, a script or a template
   declares; an undefined one silently drops its declaration (the material demand search header was
@@ -114,15 +119,15 @@ components in `krt-components.css`.
   A literal `z-index` is allowed only below 50, where it orders the parts of one component (sticky
   table cells, a lifted overflow menu); a new layer that competes across the page is a new token in
   its place in the scale. `ZIndexScaleTest` pins the order and fails on a literal of 50 or more.
-- [ ] **A component that sets its own `display` honours the `hidden` attribute** through a
-  `[hidden]` rule of its own (`.btn[hidden]`, `.chip[hidden]`, `.card[hidden]`, `.alert[hidden]`,
-  the layout primitives `.stack`, `.cluster`, `.split` and `.grid-auto`, and the other entries of
-  the kernel's hidden list), so a script or template hides it with `hidden` alone and a page adds
-  no rule for it.
+- [x] **The `hidden` attribute hides every element**, whatever `display` its class sets, through one
+  important rule in the base layer of `styles.css` (all but `hidden="until-found"`). A script or
+  template shows and hides an element by the attribute alone, never by an inline `display`, and
+  neither a component nor a page adds a rule for it. *`HiddenAttributeTest`,
+  `krt-fetch-swap-press.test.mjs`.*
 
-**Enforced by:** design review, `CustomPropertyExistenceTest`, `ColourTokenCopyTest`,
-`ZIndexScaleTest` (each proven against a planted fixture), plus one lint rule:
-`declaration-property-value-disallowed-list` in `frontend/.stylelintrc.json` and
+**Enforced by:** design review, `HiddenAttributeTest`, `CustomPropertyExistenceTest`,
+`ColourTokenCopyTest`, `ZIndexScaleTest` (the last three proven against a planted fixture), plus
+one lint rule: `declaration-property-value-disallowed-list` in `frontend/.stylelintrc.json` and
 `.stylelintrc.templates.json` fails `:frontend:lintCss` / `:frontend:lintCssInline` on a hex fallback
 inside `var()` (2026-09-22), and an override applies `color-no-hex` to `materials-overview.css`
 (2026-09-23). No gate checks that a colour which is not yet a token should become one.
@@ -1253,11 +1258,11 @@ bank request-queue/dashboard/org-layout modules and the grouping toggles): Mater
 scope, and per view min quality, min amount, sort and „Ohne gestohlene"; key
 `materialboerse_filters`), Mein Lager + Einheitslager (all multi-selects, min quality,
 „Gestohlen", the „Alle · Persönlich · Gemeinsam" segment stored as the two personal flags, per
-view), Raffinerie (the segment „Läuft · Abholbereit · Abgeschlossen · Alle" + only-mine, key
+view), Raffinerie (the segment „Läuft · Abholbereit · Abgeschlossen · Alle" + only-mine + the place, key
 `refinery_orders_filter`; a stored status list of the former checkboxes maps onto a segment),
 Profitberechnung (ship, systems, category, grouping and order), Missionen/Operationen (the period segment „Kommend · Vergangen ·
 Alle"; a stored `showPast` migrates), Aufträge scope „Meine · Zu bearbeiten · Alle" (`orders_scope_filter`,
-REQ-ORDERS-040), Benachrichtigungen „Ungelesen · Alle" (`notifications_filter`, REQ-NOTIF-022),
+REQ-ORDERS-040), Hangar „Meine Schiffe" (the place, `hangar_filter`, REQ-HANGAR-045), Mein Inventar (the place, `personal_inventory_filter`, REQ-INV-076), Benachrichtigungen „Ungelesen · Alle" (`notifications_filter`, REQ-NOTIF-022),
 Persönliche Blueprints (refinery + craftable toggles), Bank-Freigaben (view + account /
 employee selection), Bank-Kontodetail chart range (both detail pages) and the Kontodetail tab (both
 detail pages: `bank_account_tab_<user>`, `org_unit_bank_account_tab_<user>`), the bank request
@@ -1270,8 +1275,7 @@ member selection of the personal-inventory/blueprints admin pages.
 equipment filter, the layers with *Nur Orte mit Bestand*, the star field, and for measuring the ship
 with its drive and *Gemiedenes beachten*. Its **commodity or item filter is a named exception** and
 starts empty, because a forgotten one looks like an empty map; a stock source chosen from a celestial
-body is not remembered either. The location filters of Hangar, Inventar and the refinery list
-(REQ-HANGAR-045, REQ-INV-076, REQ-REFINERY-031) are remembered like their pages' other filters.
+body is not remembered either.
 
 **Acceptance**
 
@@ -1582,7 +1586,7 @@ app had the same screen (`REQ-APP-SET-006` in `basetool-android`), and the web p
   `Spring-Boot-Jar-Type` is `dependencies-starter` or `development-tool`), for `keycloak-spi` its
   runtime classpath. A packed jar without a Licensee entry fails the build. Plus the non-Maven
   components listed in
-  `frontend/oss-bundled-components.json`: the Lato font, the Temurin JRE and the Alpine layer of the
+  `frontend/oss-bundled-components.json`: the Lato font, the vendored three.js, the Temurin JRE and the Alpine layer of the
   application images, and Keycloak, the Temurin 25 JRE and the UBI 10 Micro layer of the
   public `basetool-sandbox-keycloak` image. Every image the project publishes is covered, the
   public sandbox images included. Generated by `:frontend:generateOssLicenses` on every build and
@@ -1612,7 +1616,8 @@ app had the same screen (`REQ-APP-SET-006` in `basetool-android`), and the web p
 - **Nothing on it mutates**, so there is no live-update wiring (`REQ-FE-001…010` do not apply). The
   sections fold with a native `<details>`.
 - **Licence texts of bundled files ship beside them:** `OFL.txt` next to every Lato copy, the
-  maintenance page's included (`OssBundledComponentsTest`).
+  maintenance page's included, and `three.LICENSE.txt` next to the vendored three.js, whose row
+  names the version `package-lock.json` installs (`OssBundledComponentsTest`).
 - **Unused third-party artwork is deleted, not listed:** the backend jar's
   `META-INF/resources/logos/` holds only the org mark `krt.*` the PDF exports use.
 

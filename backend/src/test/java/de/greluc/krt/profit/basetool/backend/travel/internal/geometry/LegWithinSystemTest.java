@@ -64,20 +64,72 @@ class LegWithinSystemTest {
   }
 
   @Test
-  @DisplayName("a terminal lies at the nearest of its objects that has a position")
+  @DisplayName("a terminal lies at the nearest of its places that has a position")
   void aTerminalTakesTheNearestPosition() {
     TravelFactsBuilder map =
         new TravelFactsBuilder()
-            .unplaced("station", null)
-            .moon("moon", new StarmapPosition(10, 0, 0), null, null)
+            .unplaced("shop", null)
+            .station("station", 10, 0)
             .planet("planet", 99, null)
             .station("b", 0, 0)
-            .terminal("admin", null, "station", "moon", "planet");
+            .terminal("admin", null, List.of("shop", "station"), List.of("planet"));
 
     TravelLeg.Known leg = known(map, terminal("admin"), object("b"));
 
-    assertThat(leg.path()).containsExactly(point("moon"), point("b"));
+    assertThat(leg.path()).containsExactly(point("station"), point("b"));
     assertThat(leg.metres()).isEqualTo(10);
+    assertThat(leg.estimates()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("the moon around a place without a position stands in for it, estimated")
+  void theMoonStandsInForAnUnplacedOutpost() {
+    TravelFactsBuilder map =
+        new TravelFactsBuilder()
+            .unplaced("outpost", null)
+            .moon("moon", new StarmapPosition(10, 0, 0), null, null)
+            .planet("planet", 99, null)
+            .station("b", 0, 0)
+            .terminal("linked", null, List.of("outpost"), List.of("moon", "planet"))
+            .terminal("unlinked", null, List.of(), List.of("moon", "planet"));
+
+    TravelLeg.Known linked = known(map, terminal("linked"), object("b"));
+    TravelLeg.Known unlinked = known(map, object("b"), terminal("unlinked"));
+
+    assertThat(linked.path()).containsExactly(point("outpost"), point("b"));
+    assertThat(unlinked.path())
+        .containsExactly(point("b"), new PathPoint.UnlinkedTerminal(id("unlinked")));
+    for (TravelLeg.Known leg : List.of(linked, unlinked)) {
+      assertThat(leg.metres()).isEqualTo(10);
+      assertThat(leg.estimates()).containsExactly(TravelEstimate.SURROUNDING_POSITION);
+    }
+    assertThat(TravelEstimate.SURROUNDING_POSITION.isOfDistance()).isTrue();
+  }
+
+  @Test
+  @DisplayName("two places known only by one moon take their orbits, never a distance of nothing")
+  void twoPlacesOfOneMoonAreNotTheSamePlace() {
+    TravelFactsBuilder map =
+        new TravelFactsBuilder()
+            .moon("moon", MOON, null, null)
+            .terminal("a", "orbit", List.of(), List.of("moon"))
+            .terminal("b", "orbit", List.of(), List.of("moon"))
+            .terminal("c", null, List.of(), List.of("moon"));
+
+    TravelLeg.Known leg = (TravelLeg.Known) leg(map, terminal("a"), terminal("b"), WITH_TS_2);
+
+    assertThat(leg.path())
+        .containsExactly(
+            new PathPoint.UnlinkedTerminal(id("a")), new PathPoint.UnlinkedTerminal(id("b")));
+    assertThat(leg.seconds()).isEqualTo(TestDrives.TS_2.spoolUpSeconds() + ALIGNMENT_SECONDS);
+    assertThat(leg.straightMetres()).isNull();
+    assertThat(leg.estimates()).containsExactly(TravelEstimate.ORBIT_DISTANCE);
+    for (TravelPlace other : List.of(terminal("c"), object("moon"))) {
+      assertThat(leg(map, terminal("a"), other, WITH_TS_2))
+          .isInstanceOfSatisfying(
+              TravelLeg.Unknown.class,
+              unknown -> assertThat(unknown.gap()).isEqualTo(TravelGap.NO_DISTANCE));
+    }
   }
 
   @Test

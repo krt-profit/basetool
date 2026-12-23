@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
@@ -83,7 +82,6 @@ class UserDeletionShipReleaseIntegrationTest {
   @Autowired private ShipTypeRepository shipTypeRepository;
   @Autowired private ManufacturerRepository manufacturerRepository;
   @Autowired private LocationRepository locationRepository;
-  @Autowired private CityRepository cityRepository;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private EntityManager entityManager;
   @Autowired private ApplicationEvents events;
@@ -191,7 +189,7 @@ class UserDeletionShipReleaseIntegrationTest {
   private void fixtures(String tag) {
     location = new Location();
     location.setName("Release Hub " + tag);
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
     Manufacturer manufacturer = new Manufacturer();
     manufacturer.setName("Release Works " + tag);
     manufacturer.setAbbreviation("RW" + tag.substring(0, 3));

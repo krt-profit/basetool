@@ -31,7 +31,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Blueprint;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.BlueprintRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
@@ -105,7 +104,6 @@ class JobOrderProductionResourcePlanningIntegrationTest {
   @Autowired private RoleRepository roles;
   @Autowired private OrgUnitMembershipRepository memberships;
   @Autowired private LocationRepository locations;
-  @Autowired private CityRepository cities;
   @Autowired private MaterialRepository materials;
   @Autowired private GameItemRepository gameItems;
   @Autowired private BlueprintRepository blueprints;
@@ -650,8 +648,8 @@ class JobOrderProductionResourcePlanningIntegrationTest {
       committed.user(holder.getId());
       Location location = new Location();
       location.setName("Production target " + UUID.randomUUID());
-      location = locations.saveAndFlush(TestPlaces.onOwnCity(location, cities));
-      committed.city(location.getCity().getId());
+      location = locations.saveAndFlush(TestPlaces.onOwnObject(location, jdbc));
+      committed.place(location.getId());
       GameItem item = new GameItem();
       item.setName("Planned output " + UUID.randomUUID());
       item = gameItems.saveAndFlush(item);

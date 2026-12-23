@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -47,6 +46,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -63,7 +63,7 @@ class InventoryLotWriteHandleIntegrationTest {
   @Autowired private UserRepository users;
   @Autowired private MaterialRepository materials;
   @Autowired private LocationRepository locations;
-  @Autowired private CityRepository cities;
+  @Autowired private JdbcTemplate jdbc;
 
   /** Removes the accounts, materials and places each test commits, with their stock. */
   @RegisterExtension private final CommittedRows committed = new CommittedRows();
@@ -319,8 +319,8 @@ class InventoryLotWriteHandleIntegrationTest {
       committed.material(material.getId());
       Location location = new Location();
       location.setName("Handle target " + UUID.randomUUID());
-      location = locations.saveAndFlush(TestPlaces.onOwnCity(location, cities));
-      committed.city(location.getCity().getId());
+      location = locations.saveAndFlush(TestPlaces.onOwnObject(location, jdbc));
+      committed.place(location.getId());
       StockLot lot = new StockLot(material, null, location, 500, false);
       commands.bookIn(holder.getId(), lot, 2.0);
       return new Fixture(holder.getId(), lot);

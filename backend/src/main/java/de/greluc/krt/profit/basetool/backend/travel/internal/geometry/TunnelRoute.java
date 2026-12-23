@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.travel.api.PathPoint;
 import de.greluc.krt.profit.basetool.backend.travel.api.PathSection;
 import de.greluc.krt.profit.basetool.backend.travel.api.QuantumDrive;
 import de.greluc.krt.profit.basetool.backend.travel.api.TravelGap;
+import de.greluc.krt.profit.basetool.backend.travel.internal.time.JumpPace;
 import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -53,6 +54,7 @@ final class TunnelRoute {
   private final SystemWays ways;
   private final TravelTimes times;
   private final List<QuantumDrive> drives;
+  private final List<JumpPace> paces;
   private final Closures closures;
 
   /** The ways inside a system the search has already computed. */
@@ -88,6 +90,7 @@ final class TunnelRoute {
     this.ways = ways;
     this.times = times;
     this.drives = drives;
+    this.paces = drives.stream().map(times::paceOf).toList();
     this.closures = closures;
   }
 
@@ -103,7 +106,7 @@ final class TunnelRoute {
     follow(new Partial(from, LegPath.at(from.point()), List.of(), 0, false), from, to);
     for (Partial best = open.poll(); best != null; best = open.poll()) {
       if (best.end().equals(to)) {
-        return best.way();
+        return WaySearch.Found.of(best.way());
       }
       if (isBeaten(best)) {
         continue;
@@ -118,8 +121,7 @@ final class TunnelRoute {
   private void follow(@NotNull Partial partial, @NotNull LegEnd from, @NotNull LegEnd to) {
     UUID system = partial.end().starSystemId();
     if (to.starSystemId() != null && to.starSystemId().equals(system)) {
-      LegPath rest = stretch(partial.end(), to);
-      if (rest != null) {
+      for (LegPath rest : stretch(partial.end(), to)) {
         open.add(partial(to, partial.way().then(rest), partial.crossings()));
       }
       return;
@@ -133,29 +135,28 @@ final class TunnelRoute {
       JumpConnection connection = JumpConnection.of(edge);
       LegEnd arrival = ends.ofGateway(edge.to(), connection);
       LegEnd departure = ends.ofGateway(edge.from(), connection);
-      LegPath toGateway = stretch(partial.end(), departure);
-      if (toGateway != null) {
-        LegPath tunnel =
-            LegPath.direct(departure, arrival, new PathSection.Crossing(connection), Set.of());
+      LegPath tunnel = LegPath.direct(departure, arrival, new PathSection.Crossing(edge), Set.of());
+      for (LegPath toGateway : stretch(partial.end(), departure)) {
         open.add(
             partial(arrival, partial.way().then(toGateway).then(tunnel), partial.crossings() + 1));
       }
     }
   }
 
-  @Nullable
-  private LegPath stretch(@NotNull LegEnd from, @NotNull LegEnd to) {
+  /** Finds the ways between two places of a system, none when a part of them is unknown. */
+  @NotNull
+  private List<LegPath> stretch(@NotNull LegEnd from, @NotNull LegEnd to) {
     WaySearch found =
         stretches.computeIfAbsent(
             new Stretch(from.point(), to.point()),
-            _ -> ways.between(from, to, closures::isOpenWaypoint));
+            _ -> ways.between(from, to, paces, closures::isOpenWaypoint));
     return switch (found) {
-      case LegPath path -> path;
+      case WaySearch.Found(List<LegPath> known) -> known;
       case WaySearch.Blocked blocked -> {
         if (gap == null) {
           gap = blocked;
         }
-        yield null;
+        yield List.of();
       }
     };
   }

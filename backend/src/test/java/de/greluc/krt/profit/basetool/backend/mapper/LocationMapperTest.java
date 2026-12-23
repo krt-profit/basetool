@@ -47,6 +47,7 @@ class LocationMapperTest {
 
     assertNotNull(dto);
     assertEquals(id, dto.id());
+    assertEquals(id, dto.starmapObjectId());
     assertEquals("Port Olisar", dto.name());
     assertEquals("Crusader station", dto.description());
     assertFalse(dto.hidden());
@@ -58,7 +59,7 @@ class LocationMapperTest {
   void toEntity_shouldMapExposedFields() {
     UUID id = UUID.randomUUID();
     LocationDto dto =
-        new LocationDto(id, "Lorville", "Hurston city", true, true, 1L, null, null, null);
+        new LocationDto(id, "Lorville", "Hurston city", true, true, 1L, null, null, null, null);
 
     Location entity = mapper.toEntity(dto);
 
@@ -74,28 +75,26 @@ class LocationMapperTest {
   }
 
   @Test
-  void stripServerManaged_shouldClearIdAndVersion() {
-    Location entity = new Location();
-    entity.setId(UUID.randomUUID());
-    entity.setVersion(5L);
-    entity.setName("Untainted");
+  void toNewEntity_takesTheIdOfTheStarmapObject_andNeitherTheSentIdNorTheVersion() {
+    UUID object = UUID.randomUUID();
+    LocationDto dto =
+        new LocationDto(
+            UUID.randomUUID(), "New", "Text", false, true, 5L, object, null, null, null);
 
-    Location stripped = LocationMapper.stripServerManaged(entity);
+    Location entity = mapper.toNewEntity(dto);
 
-    assertSame(entity, stripped, "stripServerManaged must mutate and return the same instance");
-    assertNull(stripped.getId());
-    assertNull(stripped.getVersion());
-    assertEquals("Untainted", stripped.getName());
-  }
-
-  @Test
-  void stripServerManaged_shouldHandleNullEntity() {
-    assertNull(LocationMapper.stripServerManaged(null));
+    assertEquals(object, entity.getId());
+    assertNull(entity.getVersion());
+    assertTrue(entity.isNew());
+    assertEquals("New", entity.getName());
+    assertEquals("Text", entity.getDescription());
+    assertTrue(entity.getHomeLocation());
   }
 
   @Test
   void nullSafety_shouldReturnNull_whenSourceNull() {
     assertNull(mapper.toDto(null));
     assertNull(mapper.toEntity(null));
+    assertNull(mapper.toNewEntity(null));
   }
 }

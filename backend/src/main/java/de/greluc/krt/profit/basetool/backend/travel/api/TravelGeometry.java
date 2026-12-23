@@ -20,10 +20,12 @@
 package de.greluc.krt.profit.basetool.backend.travel.api;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SystemGraph;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 
 /**
@@ -47,6 +49,15 @@ public interface TravelGeometry {
    */
   @NotNull
   SystemGraph systemGraph();
+
+  /**
+   * Tells what an object of the starmap is.
+   *
+   * @param starmapObjectId the object
+   * @return its kind, or {@code null} for an object this geometry does not know
+   */
+  @Nullable
+  TravelObjectKind kindOf(@NotNull UUID starmapObjectId);
 
   /**
    * Computes the way between two places (REQ-TRADE-010…013).

@@ -212,11 +212,7 @@ public class P4kShipReconciler {
     if (ship.powerPools() != null) {
       ship.powerPools().unreadable().stream()
           .sorted()
-          .forEach(path ->
-              context
-                  .getReport()
-                  .unknownValue(
-                      P4kKind.SHIP, ship, POWER_POOLS + path, P4kItemRowReconciler.UNREADABLE));
+          .forEach(path -> context.getReport().unreadable(P4kKind.SHIP, ship, POWER_POOLS + path));
     }
   }
 

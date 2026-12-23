@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kSourced;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -53,24 +54,33 @@ final class P4kReducedStarmapAmenities {
    * Resolves the amenities of an object.
    *
    * @param links the cell of the links, or {@code null}
-   * @return the names in the order of the links with the strictest origin of links and names; the
-   *     absent value when the links are not stated or one of them leads to no name
+   * @return the names in the order of the links with the strictest origin of links and names;
+   *     without one of them, the gap of the links, {@link P4kGap#UNREADABLE} for a link or name the
+   *     catalogue cannot read and {@link P4kGap#UNKNOWN} for one it does not name
    */
   @NotNull
   P4kSourced<List<String>> resolve(@Nullable JsonNode links) {
     if (!P4kReducedCells.value(links).isArray()) {
-      return P4kSourced.absent();
+      return P4kSourced.missing(P4kReducedCells.gap(links));
     }
     List<String> resolved = new ArrayList<>();
     P4kValueOrigin origin = P4kReducedCells.strictest(links);
-    for (JsonNode link : P4kReducedCells.list(links)) {
-      P4kSourced<String> name = names.getOrDefault(P4kReducedCells.link(link), P4kSourced.absent());
+    for (JsonNode element : P4kReducedCells.elements(links)) {
+      P4kSourced<String> name = name(P4kReducedCells.sourcedLink(element));
       if (name.value() == null) {
-        return P4kSourced.absent();
+        return P4kSourced.missing(
+            name.gap() == P4kGap.UNREADABLE ? P4kGap.UNREADABLE : P4kGap.UNKNOWN);
       }
       resolved.add(name.value());
       origin = origin.and(name.origin());
     }
-    return P4kSourced.of(List.copyOf(resolved), origin);
+    return new P4kSourced<>(List.copyOf(resolved), origin);
+  }
+
+  @NotNull
+  private P4kSourced<String> name(@NotNull P4kSourced<String> link) {
+    return link.value() == null
+        ? link
+        : names.getOrDefault(link.value(), P4kSourced.missing(P4kGap.UNKNOWN));
   }
 }

@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapLinkRequest
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapObjectAdminDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapPlaceLinkDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapStorageProposalDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.StarmapVisibilityRequest;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
@@ -54,6 +55,9 @@ public class StarmapBackendClient {
 
   private static final ParameterizedTypeReference<PageResponse<StarmapStorageProposalDto>>
       PROPOSAL_PAGE = new ParameterizedTypeReference<>() {};
+
+  private static final ParameterizedTypeReference<PageResponse<StarmapUexPlaceDto>> WAITING_PAGE =
+      new ParameterizedTypeReference<>() {};
 
   private final BackendApiClient backendApiClient;
 
@@ -157,6 +161,20 @@ public class StarmapBackendClient {
    */
   public void dismissStorageProposal(@NotNull UUID objectId) {
     backendApiClient.post(BASE + "/storage-proposals/{id}/dismissal", null, Void.class, objectId);
+  }
+
+  /**
+   * Reads one page of the live UEX cities and space stations that wait for a starmap object.
+   *
+   * @param page zero-based page index
+   * @param size page size
+   * @return the page, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public PageResponse<StarmapUexPlaceDto> waitingPlaces(int page, int size) {
+    QueryTemplate uri =
+        new QueryTemplate(BASE + "/waiting-places").param("page", page).param("size", size);
+    return backendApiClient.get(uri.template(), WAITING_PAGE, uri.variables());
   }
 
   /**

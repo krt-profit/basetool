@@ -66,7 +66,6 @@ import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -227,8 +226,52 @@ class P4kReducedCatalogueReaderTest {
     P4kCatalogueHead head = read(root).head();
 
     assertThat(head.isComplete(P4kKind.ITEM)).isFalse();
-    assertThat(Arrays.stream(P4kKind.values()).filter(kind -> kind != P4kKind.ITEM))
+    assertThat(P4kKind.values())
+        .filteredOn(kind -> kind != P4kKind.ITEM)
         .allSatisfy(kind -> assertThat(head.isComplete(kind)).as(kind.name()).isTrue());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"available", "absent", "unavailable"})
+  void aDatasetWithoutRows_isEmpty_whateverItsSelectionSays(String availability) {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, "configurations.ifcs").removeAll();
+    P4kReducedRecords.available(root, "configurations.ifcs", availability);
+
+    P4kCatalogueHead head = read(root).head();
+
+    assertThat(head.isComplete(P4kCatalogue.FLIGHT_CONTROLLERS)).isFalse();
+    assertThat(head.isComplete(P4kCatalogue.PILOT_CONTROL)).isTrue();
+  }
+
+  @Test
+  void aDatasetTheExportCouldNotRead_isNotComplete_evenWithRows() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.available(root, "configurations.ifcs", "unavailable");
+
+    assertThat(read(root).head().isComplete(P4kCatalogue.FLIGHT_CONTROLLERS)).isFalse();
+  }
+
+  @Test
+  void aKindWithAnEmptySource_isNotComplete() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, "configurations.quantumDrives").removeAll();
+
+    P4kCatalogueHead head = read(root).head();
+
+    assertThat(head.isComplete(P4kKind.ITEM)).isFalse();
+    assertThat(head.isComplete(P4kKind.SHIP)).isTrue();
+  }
+
+  @Test
+  void loadoutsWithoutARow_areNotComplete() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    P4kReducedRecords.rows(root, P4kReducedRecords.LOADOUTS).removeAll();
+
+    P4kCatalogueHead head = read(root).head();
+
+    assertThat(head.isComplete(P4kCatalogue.LOADOUTS)).isFalse();
+    assertThat(head.isComplete(P4kCatalogue.DEFAULT_MOUNTS)).isFalse();
   }
 
   @Test
@@ -306,7 +349,8 @@ class P4kReducedCatalogueReaderTest {
 
     assertThat(catalogue.shipStorePledges().rows()).hasSize(27);
     assertThat(catalogue.head().isComplete(P4kKind.SHIP_PLEDGE)).isFalse();
-    assertThat(Arrays.stream(P4kKind.values()).filter(kind -> kind != P4kKind.SHIP_PLEDGE))
+    assertThat(P4kKind.values())
+        .filteredOn(kind -> kind != P4kKind.SHIP_PLEDGE)
         .allSatisfy(kind -> assertThat(catalogue.head().isComplete(kind)).as(kind.name()).isTrue());
   }
 

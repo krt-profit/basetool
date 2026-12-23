@@ -26,13 +26,9 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventType;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditService;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kImportJobRepository;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import java.util.List;
 import java.util.Optional;
@@ -62,12 +58,6 @@ class P4kStoragePlaceReviewTest {
   /** The admin who resolves the cases of these tests. */
   private static final UUID ADMIN = UUID.fromString("00000000-0000-0000-0000-00000000a4d3");
 
-  /** The UEX id of the city these tests link to the rest stop. */
-  private static final int CITY_UEX_ID = 940_871;
-
-  /** The UEX id of the space station these tests link to the rest stop. */
-  private static final int STATION_UEX_ID = 940_872;
-
   @Autowired private P4kImportService service;
   @Autowired private P4kImportJobRepository jobRepository;
   @Autowired private P4kImportChangeRepository changeRepository;
@@ -76,8 +66,6 @@ class P4kStoragePlaceReviewTest {
   @Autowired private P4kReviewWorkspaceService workspace;
   @Autowired private StarmapObjectRepository objectRepository;
   @Autowired private LocationRepository locationRepository;
-  @Autowired private CityRepository cityRepository;
-  @Autowired private SpaceStationRepository stationRepository;
   @Autowired private AuditService auditService;
   @Autowired private JdbcTemplate jdbc;
 
@@ -191,7 +179,7 @@ class P4kStoragePlaceReviewTest {
     runs.apply(starRedirected(), true);
     Location place = new Location();
     place.setName("Storage Review Star");
-    place.setStarmapObjectId(object(P4kStorageRows.PYRO_STAR).getId());
+    place.setId(object(P4kStorageRows.PYRO_STAR).getId());
     locationRepository.saveAndFlush(place);
 
     runs.apply(starRedirected(), true);
@@ -212,46 +200,6 @@ class P4kStoragePlaceReviewTest {
   }
 
   @Test
-  void thePlacesOfACityAndASpaceStationLinkedToTheObject_shareOneCase() {
-    runs.apply(restStopRegistered(true, false), true);
-    UUID restStop = object(P4kStorageRows.REST_STOP).getId();
-    City city = new City();
-    city.setIdCity(CITY_UEX_ID);
-    city.setName("Storage Review City");
-    city.setHasRefineryTerminal(false);
-    city = cityRepository.saveAndFlush(city);
-    SpaceStation station = new SpaceStation();
-    station.setIdSpaceStation(STATION_UEX_ID);
-    station.setName("Storage Review Station");
-    station = stationRepository.saveAndFlush(station);
-    jdbc.update(
-        "UPDATE city SET starmap_object_id = ?, starmap_link_manual = true WHERE id = ?",
-        restStop,
-        city.getId());
-    jdbc.update(
-        "UPDATE space_station SET starmap_object_id = ?, starmap_link_manual = true WHERE id = ?",
-        restStop,
-        station.getId());
-    Location onCity = new Location();
-    onCity.setName("Storage Review City Place");
-    onCity.setCity(city);
-    Location onStation = new Location();
-    onStation.setName("Storage Review Station Place");
-    onStation.setSpaceStation(station);
-    locationRepository.saveAllAndFlush(List.of(onCity, onStation));
-
-    UUID runId = runs.apply(noRegistration(), true).runId();
-
-    assertThat(storageCase(P4kStorageRows.REST_STOP)).isPresent();
-    assertThat(P4kImportRuns.report(changeRepository, runId))
-        .filteredOn(change -> change.getChangeType() == P4kChangeType.REVIEW)
-        .filteredOn(change -> P4kStorageRows.REST_STOP.equals(change.getGuid()))
-        .singleElement()
-        .extracting(P4kImportChange::getNameEn)
-        .isEqualTo("Storage Review City Place, Storage Review Station Place");
-  }
-
-  @Test
   void anObjectAMissingStarmapObjectStoresAPlaceOn_opensTheCase() {
     runs.apply(restStopRegistered(true, false), true);
     UUID gone = UUID.fromString("5f0a0000-0000-4000-8000-00000000d087");
@@ -263,7 +211,7 @@ class P4kStoragePlaceReviewTest {
         "Storage_Review_Gone");
     Location place = new Location();
     place.setName("Storage Review Gone Place");
-    place.setStarmapObjectId(goneId);
+    place.setId(goneId);
     locationRepository.saveAndFlush(place);
 
     runs.apply(restStopRegistered(true, false), true);
@@ -381,7 +329,7 @@ class P4kStoragePlaceReviewTest {
   private Location place(@NotNull String name) {
     Location place = new Location();
     place.setName(name);
-    place.setStarmapObjectId(object(P4kStorageRows.REST_STOP).getId());
+    place.setId(object(P4kStorageRows.REST_STOP).getId());
     return locationRepository.saveAndFlush(place);
   }
 
