@@ -93596,6 +93596,881 @@
         "x-domain" : "traderoute"
       }
     },
+    "/api/v1/trade-routes/jobs/alternatives" : {
+      "post" : {
+        "operationId" : "startRouteAlternatives",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RouteAlternativesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The job, waiting, running or answered."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "Too many routes are being edited right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Find what else a stop can load while the rest stays.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/jobs/candidates" : {
+      "post" : {
+        "operationId" : "startRouteCandidates",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RouteCandidatesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The job, waiting, running or answered."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "Too many routes are being edited right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Find the best terminals for one more stop.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/jobs/optimise" : {
+      "post" : {
+        "operationId" : "startRouteOptimisation",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RouteOptimiseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The job, waiting, running or answered."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "No search can be taken on right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Search better stops around the pinned ones.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/jobs/replan" : {
+      "post" : {
+        "operationId" : "startRouteReplan",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RouteReplanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The job, waiting, running or answered."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "Too many routes are being edited right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Plan the cargo of given stops.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/jobs/search" : {
+      "post" : {
+        "operationId" : "startRouteSearch",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RouteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The job, waiting, running or answered."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          },
+          "503" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "No search can be taken on right now."
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Start a search for the best trade routes.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/jobs/{jobId}" : {
+      "get" : {
+        "operationId" : "readRouteJob",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "jobId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The job with its result so far.",
+            "headers" : {
+              "Cache-Control" : {
+                "description" : "Caching policy: private, no-store",
+                "schema" : {
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Read one of the caller's route jobs.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
+    "/api/v1/trade-routes/jobs/{jobId}/stop" : {
+      "post" : {
+        "operationId" : "stopRouteJob",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "jobId",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RouteJob"
+                }
+              }
+            },
+            "description" : "The ended job."
+          },
+          "400" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Unauthorized"
+          },
+          "403" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Forbidden"
+          },
+          "404" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Not Found"
+          },
+          "409" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Conflict"
+          },
+          "429" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Too Many Requests: a rate limit was exceeded (RATE_LIMIT_EXCEEDED); Retry-After says how many seconds to wait",
+            "headers" : {
+              "Retry-After" : {
+                "$ref" : "#/components/headers/Retry-After"
+              },
+              "X-Rate-Limit-Limit" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Limit"
+              },
+              "X-Rate-Limit-Remaining" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Remaining"
+              },
+              "X-Rate-Limit-Retry-After-Seconds" : {
+                "$ref" : "#/components/headers/X-Rate-Limit-Retry-After-Seconds"
+              }
+            }
+          },
+          "500" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description" : "Internal Server Error"
+          }
+        },
+        "security" : [ {
+          "bearer-jwt" : [ ]
+        } ],
+        "summary" : "Stop one of the caller's route jobs and keep the best route found.",
+        "tags" : [ "traderoute" ],
+        "x-domain" : "traderoute"
+      }
+    },
     "/api/v1/trade-routes/state" : {
       "get" : {
         "operationId" : "readTradeRouteState",
@@ -101072,6 +101947,22 @@
           }
         }
       },
+      "Cargo" : {
+        "type" : "object",
+        "properties" : {
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "commodityName" : {
+            "type" : "string"
+          },
+          "scu" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "ChooseHomeLocationRequest" : {
         "type" : "object",
         "properties" : {
@@ -101167,6 +102058,18 @@
           "version" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "Closure" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "AVOIDED_CONNECTION", "AVOIDED_SYSTEM", "SHIP_SIZE" ]
+          },
+          "tunnel" : {
+            "$ref" : "#/components/schemas/TradeRouteTunnel"
           }
         }
       },
@@ -116490,7 +117393,7 @@
           "code" : {
             "type" : "string",
             "description" : "The stable reason, one of the values in x-problem-codes (the ProblemCode registry, REQ-API-019). The exchange operations under /api/v1/exchange answer the codes of the frozen exchange contract instead (ExchangeProblemException). The list grows; a client treats an unknown code by its status.",
-            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
+            "x-problem-codes" : [ "ACCESS_DENIED", "ACTING_MEMBER_REFUSED", "BAD_REQUEST", "BANK_ACCOUNT_CLOSED", "BANK_ACCOUNT_HAS_PENDING_REQUESTS", "BANK_ACCOUNT_NOT_EMPTY", "BANK_ALREADY_REVERSED", "BANK_APPROVER_NOTE_REQUIRED", "BANK_CARTEL_APPROVAL_REQUIRED", "BANK_FEE_EXCEEDS_AMOUNT", "BANK_FOUR_EYES_REQUIRED", "BANK_GRANTEE_MISSING_ROLE", "BANK_HOLDER_INACTIVE", "BANK_HOLDER_OVERDRAFT", "BANK_JUSTIFICATION_REQUIRED", "BANK_NOT_REVERSIBLE", "BANK_OPEN_REQUEST_CAP", "BANK_OVERDRAFT", "BANK_OWNER_APPROVAL_REQUIRED", "BANK_REQUEST_ALREADY_APPROVED", "BANK_REQUEST_NOT_PENDING", "BANK_SELF_TRANSFER", "BANK_SPLIT_NO_TARGETS", "BANK_SPLIT_TOO_SMALL", "BUSINESS_CONFLICT", "CATALOGUE_BLUEPRINT_RETIRED", "CATALOGUE_ITEM_RETIRED", "CATALOGUE_LOANER_PAIR_OVERRIDE_REFUSED", "CATALOGUE_LOANER_TEXT_MAPPING_REFUSED", "CATALOGUE_MATERIAL_RETIRED", "CATALOGUE_SHIP_TYPE_NOT_OFFERED", "CONSTRAINT_VIOLATION", "DATA_INTEGRITY_VIOLATION", "DUPLICATE_ENTITY", "ENTITY_IN_USE", "EXTERNAL_SERVICE_ERROR", "HANGAR_LOANERS_BUSY", "HANGAR_LOANER_WRITE_REFUSED", "HOME_LOCATION_ALREADY_CHOSEN", "HOME_LOCATION_NOT_ASKED", "HOME_LOCATION_NOT_OFFERED", "HOME_LOCATION_PHASE_CHANGED", "HOME_LOCATION_REQUIRED", "ILLEGAL_ARGUMENT", "INTERNAL_ERROR", "LAST_ADMIN", "LEADERSHIP_SEAT_REQUIRES_KRT_MEMBER", "LOCATION_NOT_OFFERED", "METHOD_NOT_ALLOWED", "MISSION_PARTICIPANT_REQUIRED", "MISSION_TEMPLATE_STALE", "MONEY_PROVISION_REFUSED", "NOT_ACCEPTABLE", "NOT_FOUND", "NO_ROLE", "OPTIMISTIC_LOCK", "OVER_ALLOCATION", "OWNER_ORG_UNIT_REQUIRED", "P4K_UPLOAD_REJECTED", "PENDING_APPROVAL", "PESSIMISTIC_LOCK", "PRODUCTION_ALLOCATION", "PURCHASING_ADVANCE_ABOVE_CLASS_SHARE", "PURCHASING_AMOUNT_EXCEEDS_NEED", "PURCHASING_BUDGET_EXCEEDED", "PURCHASING_COUNTERPARTY_IS_MEMBER", "PURCHASING_DEAL_STATE", "PURCHASING_DELEGATE_ACTIVE", "PURCHASING_DELIVERY_EXCEEDS_UNDELIVERED", "PURCHASING_DISABLED", "PURCHASING_FUNDING_ACCOUNT_MISSING", "PURCHASING_LIMIT_EXCEEDED", "PURCHASING_NEED_NOT_OPEN", "PURCHASING_NEED_NOT_PURCHASABLE", "PURCHASING_PARTNER_BLOCKED", "PURCHASING_PARTNER_NOT_KNOWN", "PURCHASING_PAUSED", "PURCHASING_PRICE_ABOVE_MAXIMUM", "PURCHASING_QUALITY_BELOW_TIER", "PURCHASING_SELF_ACCEPTANCE", "PURCHASING_SETTLEMENT_INVALID", "PURCHASING_TIER_NOT_ALLOWED", "PURCHASING_TOTAL_ABOVE_CLASS_MAXIMUM", "PURCHASING_TRANCHE_EXCEEDS_TOTAL", "RATE_LIMIT_EXCEEDED", "RELOCATION_PENDING", "REPORT_GENERATION_FAILED", "REQUEST_BODY_TOO_LARGE", "SERVICE_UNAVAILABLE", "SUPPLY_DISABLED", "SUPPLY_DONATION_DOES_NOT_FIT_NEED", "SUPPLY_DONATION_NOT_PLEDGED", "SUPPLY_NEED_NOT_OPEN", "SUPPLY_NEED_UNIT_MISMATCH", "SUPPLY_ROW_NOT_OWNED", "SUPPLY_UNIT_CANNOT_RAISE", "SUPPLY_UNIT_CANNOT_RECEIVE", "TERMS_NOT_ACCEPTED", "TRADE_ROUTES_DISABLED", "TRADE_ROUTE_BASE_NOT_USABLE", "TRADE_ROUTE_BUDGET_EXCEEDED", "TRADE_ROUTE_BUILD_START_INVALID", "TRADE_ROUTE_FAST_LANE_BUSY", "TRADE_ROUTE_HOLD_NOT_ALLOWED", "TRADE_ROUTE_JOB_EXPIRED", "TRADE_ROUTE_LONG_SLOT_FULL", "TRADE_ROUTE_MARK_INVALID", "TRADE_ROUTE_N_ABOVE_SEARCH_LIMIT", "TRADE_ROUTE_PATH_NOT_FITTING", "TRADE_ROUTE_POSITION_INVALID", "TRADE_ROUTE_SEARCH_BUSY", "TRADE_ROUTE_STOPS_INVALID", "TRADE_ROUTE_SYSTEM_UNREACHABLE", "TRADE_ROUTE_UNKNOWN_REFERENCE", "TYPE_MISMATCH", "UNAUTHENTICATED", "UNKNOWN_ROLE_PERMISSION", "UNSUPPORTED_MEDIA_TYPE", "VALIDATION_FAILED" ]
           },
           "correlationId" : {
             "type" : "string",
@@ -118414,6 +119317,20 @@
           }
         }
       },
+      "RouteAlternativesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "edit" : {
+            "$ref" : "#/components/schemas/RouteEdit"
+          },
+          "stop" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "edit" ]
+      },
       "RouteAvoidances" : {
         "type" : "object",
         "properties" : {
@@ -118437,6 +119354,467 @@
             "uniqueItems" : true
           }
         }
+      },
+      "RouteBase" : {
+        "type" : "object",
+        "properties" : {
+          "jobId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "routeIndex" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          }
+        },
+        "required" : [ "jobId" ]
+      },
+      "RouteCandidatesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "edit" : {
+            "$ref" : "#/components/schemas/RouteEdit"
+          },
+          "holdEarlierCargo" : {
+            "type" : "boolean"
+          },
+          "position" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "soldCommodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "edit" ]
+      },
+      "RouteCommodityFilters" : {
+        "type" : "object",
+        "properties" : {
+          "categoryIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "excludedIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "illegalAllowed" : {
+            "type" : "boolean"
+          },
+          "includedIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "warningAllowed" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "RouteEdit" : {
+        "type" : "object",
+        "properties" : {
+          "base" : {
+            "$ref" : "#/components/schemas/RouteBase"
+          },
+          "marks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RouteMark"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          },
+          "request" : {
+            "$ref" : "#/components/schemas/RouteRequest"
+          },
+          "stops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RouteEditStop"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          }
+        }
+      },
+      "RouteEditStop" : {
+        "type" : "object",
+        "properties" : {
+          "pinned" : {
+            "type" : "boolean"
+          },
+          "terminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "terminalId" ]
+      },
+      "RouteJob" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "deadlineSeconds" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "endedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "SEARCH", "REPLAN", "OPTIMISE", "CANDIDATES", "ALTERNATIVES" ]
+          },
+          "request" : {
+            "$ref" : "#/components/schemas/RouteRequest"
+          },
+          "result" : {
+            "$ref" : "#/components/schemas/TradeRouteResult"
+          },
+          "ships" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RouteJobShip"
+            }
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "QUEUED", "RUNNING", "COMPLETED", "DEADLINE", "STOPPED", "DISCARDED", "ABORTED" ]
+          },
+          "vanished" : {
+            "$ref" : "#/components/schemas/RouteAvoidances"
+          }
+        }
+      },
+      "RouteJobShip" : {
+        "type" : "object",
+        "properties" : {
+          "driveEstimates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SUBSTITUTE_VALUES", "STALE_LOADOUT_ENTRY", "EMPTY_LOADOUT_SLOT" ]
+            },
+            "uniqueItems" : true
+          },
+          "driveItemId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "driveSource" : {
+            "type" : "string",
+            "enum" : [ "CHOSEN", "LOADOUT", "FACTORY" ]
+          },
+          "hangarShipId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "plannedScu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "shipTypeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "RouteMark" : {
+        "type" : "object",
+        "properties" : {
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "remainingScu" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "PURCHASE", "SALE" ]
+          },
+          "terminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "commodityId", "side", "terminalId" ]
+      },
+      "RouteOfferFilters" : {
+        "type" : "object",
+        "properties" : {
+          "maxBugs" : {
+            "type" : "number",
+            "maximum" : 4.5,
+            "minimum" : 1
+          },
+          "maxDanger" : {
+            "type" : "number",
+            "maximum" : 4.5,
+            "minimum" : 1
+          },
+          "minAvailabilityPercent" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 90,
+            "minimum" : 10
+          },
+          "probablyAvailableOnly" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "RouteOptimiseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "edit" : {
+            "$ref" : "#/components/schemas/RouteEdit"
+          }
+        },
+        "required" : [ "edit" ]
+      },
+      "RoutePlaceFilters" : {
+        "type" : "object",
+        "properties" : {
+          "armisticeOnly" : {
+            "type" : "boolean"
+          },
+          "loadingModes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "AUTO_LOAD", "LOADING_DOCK", "FREIGHT_ELEVATOR" ]
+            },
+            "minItems" : 1,
+            "uniqueItems" : true
+          },
+          "locationKinds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "SPACE_STATION", "CITY", "OUTPOST", "OTHER" ]
+            },
+            "minItems" : 1,
+            "uniqueItems" : true
+          },
+          "monitoring" : {
+            "type" : "string",
+            "enum" : [ "ANY", "MONITORED", "UNMONITORED" ]
+          },
+          "refuellingOnly" : {
+            "type" : "boolean"
+          },
+          "starSystemIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
+          }
+        },
+        "required" : [ "loadingModes", "locationKinds" ]
+      },
+      "RouteReplanRequest" : {
+        "type" : "object",
+        "properties" : {
+          "edit" : {
+            "$ref" : "#/components/schemas/RouteEdit"
+          },
+          "mode" : {
+            "type" : "string",
+            "enum" : [ "REPLAN", "KEEP", "HOLD", "ADD" ]
+          },
+          "taken" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RouteTakenTrade"
+            },
+            "maxItems" : 500,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "edit" ]
+      },
+      "RouteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "avoided" : {
+            "$ref" : "#/components/schemas/RouteAvoidances"
+          },
+          "commodities" : {
+            "$ref" : "#/components/schemas/RouteCommodityFilters"
+          },
+          "endTerminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "excludedTerminalIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "forcedTerminalIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "maxItems" : 500,
+            "minItems" : 0,
+            "uniqueItems" : true
+          },
+          "maxStops" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 2
+          },
+          "minimumProfit" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 1000000000000,
+            "minimum" : 1
+          },
+          "objective" : {
+            "type" : "string",
+            "enum" : [ "MAX_PROFIT", "PROFIT_PER_HOUR", "FASTEST" ]
+          },
+          "offers" : {
+            "$ref" : "#/components/schemas/RouteOfferFilters"
+          },
+          "places" : {
+            "$ref" : "#/components/schemas/RoutePlaceFilters"
+          },
+          "plannedRuns" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          },
+          "roundTrip" : {
+            "type" : "boolean"
+          },
+          "ships" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RouteShipEntry"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          },
+          "startTerminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "timeLimitMinutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        },
+        "required" : [ "ships" ]
+      },
+      "RouteShipEntry" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 10,
+            "minimum" : 1
+          },
+          "hangarShipId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "quantumDriveId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "reservedScu" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "shipTypeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "startingCapital" : {
+            "type" : "integer",
+            "format" : "int64",
+            "maximum" : 1000000000000,
+            "minimum" : 0
+          }
+        }
+      },
+      "RouteTakenTrade" : {
+        "type" : "object",
+        "properties" : {
+          "buyStop" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "scu" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          },
+          "sellStop" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        },
+        "required" : [ "commodityId" ]
       },
       "ScmdbDisableDto" : {
         "type" : "object",
@@ -120801,6 +122179,452 @@
           }
         }
       },
+      "TradeRoute" : {
+        "type" : "object",
+        "properties" : {
+          "capital" : {
+            "type" : "number"
+          },
+          "change" : {
+            "$ref" : "#/components/schemas/TradeRouteChange"
+          },
+          "estimated" : {
+            "type" : "boolean"
+          },
+          "legs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteLeg"
+            }
+          },
+          "lots" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteLot"
+            }
+          },
+          "marks" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RouteMark"
+            }
+          },
+          "missingForcedTerminalIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid"
+            },
+            "uniqueItems" : true
+          },
+          "oldestPriceAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "profit" : {
+            "type" : "number"
+          },
+          "profitPerHour" : {
+            "type" : "number"
+          },
+          "revenue" : {
+            "type" : "number"
+          },
+          "roundTrip" : {
+            "type" : "boolean"
+          },
+          "runsCovered" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "ships" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteShare"
+            }
+          },
+          "stops" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteStop"
+            }
+          },
+          "title" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TradeRouteAlternative" : {
+        "type" : "object",
+        "properties" : {
+          "buyStop" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "commodityName" : {
+            "type" : "string"
+          },
+          "profit" : {
+            "type" : "number"
+          },
+          "purchasePrice" : {
+            "type" : "number"
+          },
+          "salePrice" : {
+            "type" : "number"
+          },
+          "scu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sellStop" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sellTerminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sellTerminalName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TradeRouteCandidate" : {
+        "type" : "object",
+        "properties" : {
+          "addedPurchases" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteChangeLine"
+            }
+          },
+          "changedLines" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "figures" : {
+            "$ref" : "#/components/schemas/TradeRouteFigures"
+          },
+          "movedSales" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteChangeLine"
+            }
+          },
+          "onward" : {
+            "$ref" : "#/components/schemas/TradeRouteOnwardHop"
+          },
+          "overTimeLimit" : {
+            "type" : "boolean"
+          },
+          "rank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reachesMinimumProfit" : {
+            "type" : "boolean"
+          },
+          "stop" : {
+            "$ref" : "#/components/schemas/TradeRouteStop"
+          }
+        }
+      },
+      "TradeRouteCandidates" : {
+        "type" : "object",
+        "properties" : {
+          "forced" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteCandidate"
+            }
+          },
+          "now" : {
+            "$ref" : "#/components/schemas/TradeRouteFigures"
+          },
+          "upToHere" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteCandidate"
+            }
+          },
+          "withOnwardFlight" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteCandidate"
+            }
+          }
+        }
+      },
+      "TradeRouteChange" : {
+        "type" : "object",
+        "properties" : {
+          "before" : {
+            "$ref" : "#/components/schemas/TradeRouteFigures"
+          },
+          "keptPlan" : {
+            "type" : "boolean"
+          },
+          "lines" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteChangeLine"
+            }
+          }
+        }
+      },
+      "TradeRouteChangeLine" : {
+        "type" : "object",
+        "properties" : {
+          "buyTerminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "buyTerminalName" : {
+            "type" : "string"
+          },
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "commodityName" : {
+            "type" : "string"
+          },
+          "scuAfter" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scuBefore" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scuPerShipAfter" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "scuPerShipBefore" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "sellTerminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "sellTerminalName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "UNCHANGED", "CHANGED", "DROPPED", "NOT_SELLABLE_AS_PLANNED", "NEW", "KEPT", "REDUCED" ]
+          }
+        }
+      },
+      "TradeRouteDetour" : {
+        "type" : "object",
+        "properties" : {
+          "closed" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Closure"
+            }
+          },
+          "extraMetres" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "extraSeconds" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "TradeRouteFigures" : {
+        "type" : "object",
+        "properties" : {
+          "profit" : {
+            "type" : "number"
+          },
+          "profitPerHour" : {
+            "type" : "number"
+          },
+          "profitPerShip" : {
+            "type" : "array",
+            "items" : {
+              "type" : "number"
+            }
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "TradeRouteLeg" : {
+        "type" : "object",
+        "properties" : {
+          "detour" : {
+            "$ref" : "#/components/schemas/TradeRouteDetour"
+          },
+          "estimates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "ORBIT_DISTANCE", "SURROUNDING_POSITION", "SURFACE_ARC" ]
+            },
+            "uniqueItems" : true
+          },
+          "gap" : {
+            "type" : "string",
+            "enum" : [ "NO_DISTANCE", "NO_PATH", "NO_TUNNEL" ]
+          },
+          "metres" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteLegPoint"
+            }
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "sections" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteLegSection"
+            }
+          }
+        }
+      },
+      "TradeRouteLegPoint" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "nameDe" : {
+            "type" : "string"
+          },
+          "starmapObjectId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
+      "TradeRouteLegSection" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "JUMP", "ARC", "CROSSING" ]
+          },
+          "metres" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "tunnel" : {
+            "$ref" : "#/components/schemas/TradeRouteTunnel"
+          }
+        }
+      },
+      "TradeRouteLot" : {
+        "type" : "object",
+        "properties" : {
+          "buyStop" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "purchasePrice" : {
+            "type" : "number"
+          },
+          "salePrice" : {
+            "type" : "number"
+          },
+          "scuPerShip" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "sellStop" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "TradeRouteOnwardHop" : {
+        "type" : "object",
+        "properties" : {
+          "cargo" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Cargo"
+            }
+          },
+          "placeName" : {
+            "type" : "string"
+          },
+          "profit" : {
+            "type" : "number"
+          },
+          "seconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "terminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "terminalName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TradeRouteResult" : {
+        "type" : "object",
+        "properties" : {
+          "alternatives" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteAlternative"
+            }
+          },
+          "candidates" : {
+            "$ref" : "#/components/schemas/TradeRouteCandidates"
+          },
+          "dataVersion" : {
+            "type" : "string"
+          },
+          "routes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRoute"
+            }
+          }
+        }
+      },
       "TradeRouteSettingsResponse" : {
         "type" : "object",
         "properties" : {
@@ -120826,11 +122650,153 @@
         },
         "required" : [ "enabled", "version" ]
       },
+      "TradeRouteShare" : {
+        "type" : "object",
+        "properties" : {
+          "capital" : {
+            "type" : "number"
+          },
+          "profit" : {
+            "type" : "number"
+          },
+          "profitPerHour" : {
+            "type" : "number"
+          },
+          "revenue" : {
+            "type" : "number"
+          },
+          "shipTypeId" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }
+      },
       "TradeRouteStateResponse" : {
         "type" : "object",
         "properties" : {
           "enabled" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "TradeRouteStop" : {
+        "type" : "object",
+        "properties" : {
+          "bodyName" : {
+            "type" : "string"
+          },
+          "estimates" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "DEFAULT_LOADING_VALUES", "MISSING_BOX_SIZES" ]
+            },
+            "uniqueItems" : true
+          },
+          "inserted" : {
+            "type" : "boolean"
+          },
+          "loadingSeconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "locationKind" : {
+            "type" : "string",
+            "enum" : [ "SPACE_STATION", "CITY", "OUTPOST", "OTHER" ]
+          },
+          "overheadSeconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "pinned" : {
+            "type" : "boolean"
+          },
+          "placeName" : {
+            "type" : "string"
+          },
+          "starSystemName" : {
+            "type" : "string"
+          },
+          "surchargeSeconds" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "terminalId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "terminalName" : {
+            "type" : "string"
+          },
+          "trades" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TradeRouteTrade"
+            }
+          },
+          "violations" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "STAR_SYSTEM", "LOCATION_KIND", "LOADING_MODE", "REFUELLING", "ARMISTICE", "MONITORING", "EXCLUDED", "AVOIDED", "START", "END", "STOP_COUNT" ]
+            },
+            "uniqueItems" : true
+          }
+        }
+      },
+      "TradeRouteTrade" : {
+        "type" : "object",
+        "properties" : {
+          "age" : {
+            "type" : "string",
+            "enum" : [ "FRESH", "STALE", "EXPIRED" ]
+          },
+          "commodityId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "commodityName" : {
+            "type" : "string"
+          },
+          "likely" : {
+            "type" : "boolean"
+          },
+          "offeredScu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "reportedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "scu" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "scuPerShip" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int32"
+            }
+          },
+          "side" : {
+            "type" : "string",
+            "enum" : [ "PURCHASE", "SALE" ]
+          }
+        }
+      },
+      "TradeRouteTunnel" : {
+        "type" : "object",
+        "properties" : {
+          "fromSystemName" : {
+            "type" : "string"
+          },
+          "toSystemName" : {
+            "type" : "string"
           }
         }
       },
