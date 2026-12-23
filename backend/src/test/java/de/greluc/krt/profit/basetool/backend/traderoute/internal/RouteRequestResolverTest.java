@@ -355,6 +355,12 @@ class RouteRequestResolverTest {
     private Set<UUID> forced = Set.of();
     private Set<UUID> excluded = Set.of();
     private RouteCommodityFilters commodities = RouteCommodityFilters.DEFAULT;
+    private RouteAvoidances avoided = RouteAvoidances.DEFAULT;
+
+    Draft avoided(RouteAvoidances avoidances) {
+      avoided = avoidances;
+      return this;
+    }
 
     Draft start(UUID terminal) {
       start = terminal;
@@ -417,7 +423,7 @@ class RouteRequestResolverTest {
           excluded,
           commodities,
           RouteOfferFilters.DEFAULT,
-          RouteAvoidances.DEFAULT);
+          avoided);
     }
 
     @Override

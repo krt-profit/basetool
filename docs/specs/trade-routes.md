@@ -560,8 +560,9 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   size. Without a known drive it takes the fewest crossings, then the shortest distance. A leg
   between two stops in one system never leaves it.
 - A path with an unknown part (REQ-TRADE-010) is taken for none; when no other one is left, the leg
-  is unknown. A leg to a system the open connections do not lead to is **unreachable** and says what
-  is closed; when no known connection leads there at all, it is unknown.
+  is unknown. A leg to a system the open connections do not lead to is **unreachable** and names the
+  closures on the ways that take the fewest closed tunnels; when no known connection leads there at
+  all, it is unknown.
 - An **avoided jump connection** closes its tunnel in both directions and takes both gateways out
   of every route: no terminal of a gateway station is a stop and no gateway is a waypoint. Their
   terminals count as excluded terminals.
@@ -570,7 +571,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 - When start, end and forced terminals cannot all reach each other, validation fails and names the
   unreachable system (`TRADE_ROUTE_SYSTEM_UNREACHABLE`). Otherwise the engine never places two
   mutually unreachable terminals in a row. A forced terminal at an avoided gateway is dropped like
-  any other excluded one; one in an avoided system is unreachable.
+  any other excluded one; one in an avoided system is unreachable, at a gateway as well.
 - The request names an avoided connection by the orbits of its two gateways. A connection or system
   the graph does not hold is passed over.
 - Both lists are kept per browser like the rest of the form and enter the fingerprint
@@ -583,7 +584,7 @@ far. One ship's money never funds another ship's purchase. No member balance pre
   validation with the system's name.
 
 **Enforced by:** `CrossSystemLegTest`, `TunnelRouteSearchTest`, `RouteReachabilityTest`,
-`RouteRequestValidationTest`
+`AvoidingRouteRequestTest`, `RouteRequestValidationTest`
 
 #### REQ-TRADE-030 — A detoured leg tells the pilot which way not to fly
 

@@ -68,10 +68,15 @@ class RouteReachabilityTest {
   private static final UUID HOME = id("home");
   private static final UUID GATEWAY = id("gateway");
   private static final UUID FAR = id("far");
+  private static final UUID FAR_GATEWAY = id("far gateway");
   private static final RouteSnapshot SNAPSHOT =
       new RouteSnapshot(
           Set.of(id("stanton"), id("nyx")),
-          Stream.of(terminal(HOME, "stanton"), terminal(GATEWAY, "stanton"), terminal(FAR, "nyx"))
+          Stream.of(
+                  terminal(HOME, "stanton"),
+                  terminal(GATEWAY, "stanton"),
+                  terminal(FAR, "nyx"),
+                  terminal(FAR_GATEWAY, "nyx"))
               .collect(Collectors.toMap(RouteTerminal::id, Function.identity())),
           Set.of(),
           Map.of());
@@ -87,6 +92,7 @@ class RouteReachabilityTest {
               .terminal("gateway office", gate("stanton", "nyx"))
               .in("nyx")
               .terminal("far", "far orbit")
+              .terminal("far gateway", gate("nyx", "stanton"))
               .build(),
           new TravelTimes(10, 300));
   private final TradeCatalogueReader catalogue = mock(TradeCatalogueReader.class);
@@ -112,15 +118,24 @@ class RouteReachabilityTest {
   void anAvoidedGatewayIsExcluded() {
     RouteQuery restricted = restrict(query(HOME, null, Set.of(GATEWAY)), avoiding());
 
-    assertThat(restricted.excludedTerminalIds()).containsExactly(GATEWAY);
+    assertThat(restricted.excludedTerminalIds()).containsExactlyInAnyOrder(GATEWAY, FAR_GATEWAY);
     assertThat(restricted.forcedTerminalIds()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("a forced terminal at an avoided gateway inside an avoided system is refused")
+  void anAvoidedSystemRefusesItsGatewaysToo() {
+    Avoidances both = new Avoidances(Set.of(connection("stanton", "nyx")), Set.of(id("nyx")));
+
+    refusesNyx(query(HOME, null, Set.of(FAR_GATEWAY)), under(both));
+    refusesNyx(query(null, null, Set.of(FAR_GATEWAY)), under(both));
   }
 
   @Test
   @DisplayName("the terminals of an avoided system count as excluded")
   void anAvoidedSystemIsExcluded() {
     assertThat(restrict(query(HOME, null, Set.of()), avoidingNyx()).excludedTerminalIds())
-        .containsExactly(FAR);
+        .containsExactlyInAnyOrder(FAR, FAR_GATEWAY);
   }
 
   @Test

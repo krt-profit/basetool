@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /** Takes the avoided places out of a request and refuses one whose terminals are cut off. */
@@ -69,7 +70,8 @@ class RouteReachability {
 
   /**
    * Excludes the terminals the avoidances take out. A forced terminal at an avoided gateway is
-   * dropped like any other excluded one; a named terminal in an avoided system is refused.
+   * dropped like any other excluded one; a named terminal in an avoided system is refused, one at a
+   * gateway included.
    *
    * @param query the query
    * @param conditions under which conditions its legs are flown
@@ -91,7 +93,9 @@ class RouteReachability {
     RouteQuery open =
         query.withForcedTerminalIds(
             query.forcedTerminalIds().stream()
-                .filter(terminal -> !atGateways.contains(terminal))
+                .filter(terminal ->
+                    !atGateways.contains(terminal)
+                        || isIn(avoided.starSystemIds(), systemOf(terminal, snapshot)))
                 .collect(Collectors.toSet()));
     requireReachable(open, conditions, snapshot, geometry);
     Set<UUID> excluded = new HashSet<>(geometry.avoidedTerminals(avoided));
@@ -111,9 +115,7 @@ class RouteReachability {
                 Stream.ofNullable(query.endTerminalId()),
                 query.forcedTerminalIds().stream().sorted())
             .flatMap(terminals -> terminals)
-            .flatMap(terminal -> Stream.ofNullable(snapshot.terminals().get(terminal)))
-            .map(RouteTerminal::starSystemId)
-            .flatMap(Stream::ofNullable)
+            .flatMap(terminal -> Stream.ofNullable(systemOf(terminal, snapshot)))
             .distinct()
             .toList();
     List<UUID> unreachable = geometry.unreachableSystems(systems, conditions);
@@ -122,5 +124,15 @@ class RouteReachability {
       throw TradeRouteProblemException.unreachable(
           unreachable.stream().flatMap(system -> Stream.ofNullable(names.get(system))).toList());
     }
+  }
+
+  private static boolean isIn(@NotNull Set<UUID> systems, @Nullable UUID system) {
+    return system != null && systems.contains(system);
+  }
+
+  @Nullable
+  private static UUID systemOf(@NotNull UUID terminalId, @NotNull RouteSnapshot snapshot) {
+    RouteTerminal terminal = snapshot.terminals().get(terminalId);
+    return terminal == null ? null : terminal.starSystemId();
   }
 }
