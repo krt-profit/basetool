@@ -28,7 +28,8 @@ import java.util.UUID;
  *
  * @param id the star system
  * @param name its name
- * @param checksum a digest that changes with the name and the objects and with nothing else
+ * @param checksum a digest that changes with the name, the objects and the system's jump
+ *     connections, and with nothing else
  * @param counts how many objects of each kind it holds
  * @param objects the objects
  */

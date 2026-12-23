@@ -27,6 +27,8 @@ import de.greluc.krt.profit.basetool.frontend.kernel.model.DtoMirror;
  *
  * @param kind the kind of map objects
  * @param count how many objects of the kind the system holds
+ * @param shownAtFirst how many of them show before the member switches a kind
  */
 @DtoMirror
-public record StarmapKindCountDto(@BackendEnumAsString("starmap.kind") String kind, int count) {}
+public record StarmapKindCountDto(
+    @BackendEnumAsString("starmap.kind") String kind, int count, int shownAtFirst) {}

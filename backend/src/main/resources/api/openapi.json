@@ -118466,6 +118466,10 @@
           "kind" : {
             "type" : "string",
             "enum" : [ "CELESTIAL_BODY", "LANDING_ZONE", "GATEWAY", "STATION", "OUTPOST", "LAGRANGE_POINT", "ASTEROID_BASE", "INSTALLATION", "SPECIAL_SITE" ]
+          },
+          "shownAtFirst" : {
+            "type" : "integer",
+            "format" : "int64"
           }
         }
       },

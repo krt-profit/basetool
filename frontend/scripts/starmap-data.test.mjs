@@ -169,14 +169,17 @@ function model() {
     const under = new StarmapModel();
     under.setOverview({
         systems: [
-            { id: 'pyro', name: 'Pyro', counts: [{ kind: 'OUTPOST', count: 3 }] },
+            { id: 'pyro', name: 'Pyro', counts: [{ kind: 'OUTPOST', count: 3, shownAtFirst: 3 }] },
             {
                 id: 'stanton',
                 name: 'Stanton',
                 counts: [
-                    { kind: 'CELESTIAL_BODY', count: 4 },
-                    { kind: 'OUTPOST', count: 3 },
-                    { kind: 'STATION', count: 1 },
+                    { kind: 'CELESTIAL_BODY', count: 4, shownAtFirst: 4 },
+                    { kind: 'LANDING_ZONE', count: 1, shownAtFirst: 1 },
+                    { kind: 'GATEWAY', count: 1, shownAtFirst: 1 },
+                    { kind: 'STATION', count: 1, shownAtFirst: 1 },
+                    { kind: 'OUTPOST', count: 3, shownAtFirst: 3 },
+                    { kind: 'INSTALLATION', count: 1, shownAtFirst: 0 },
                 ],
             },
         ],
@@ -188,7 +191,12 @@ function model() {
 
 {
     const under = model();
-    assert.equal(under.systems.get('stanton').places, 4, 'a body is no place');
+    const listed = placeGroups(under, 'stanton').flatMap((group) => group.rows);
+    assert.equal(
+        under.systems.get('stanton').places,
+        listed.filter(({ body }) => body === null).length,
+        'a system counts the places its list names',
+    );
     assert.deepEqual(
         [null, 'stanton', 'Hurston', 'Arial'].map((id) => under.levelOf(id)),
         ['overview', 'system', 'planet', 'moon'],
@@ -226,5 +234,23 @@ function model() {
             ['Arial', ['HDMS-Bezdek']],
         ],
         'a body on screen stands for everything on it',
+    );
+}
+
+{
+    const under = model();
+    const at = (x, y) => ({ position: { x, y, z: 0 } });
+    under.setSystem({
+        ...ANSWER,
+        objects: [
+            object('Hurston', 'CELESTIAL_BODY', { body: 'PLANET', ...at(100, 0) }),
+            object('Outer', 'CELESTIAL_BODY', { body: 'MOON', bodyId: 'Hurston', ...at(70, 0) }),
+            object('Inner', 'CELESTIAL_BODY', { body: 'MOON', bodyId: 'Hurston', ...at(110, 0) }),
+        ],
+    });
+    assert.deepEqual(
+        placeGroups(under, 'stanton').map(({ body }) => body?.name),
+        ['Hurston', 'Inner', 'Outer'],
+        'moons follow from their planet outwards, not from the star',
     );
 }

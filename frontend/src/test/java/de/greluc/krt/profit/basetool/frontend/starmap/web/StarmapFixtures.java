@@ -42,24 +42,34 @@ class StarmapFixtures {
   static final UUID STRAY = UUID.fromString("0b1ec700-0000-4000-8000-000000000004");
   static final UUID LORVILLE = UUID.fromString("0b1ec700-0000-4000-8000-000000000005");
 
-  static final StarmapResponse STARMAP =
-      new StarmapResponse(
-          List.of(
-              new StarmapSystemDto(PYRO, "Pyro", "c0ffee", List.of(), List.of()),
-              new StarmapSystemDto(
-                  STANTON,
-                  "Stanton",
-                  "decade",
-                  List.of(
-                      new StarmapKindCountDto("CELESTIAL_BODY", 4),
-                      new StarmapKindCountDto("LANDING_ZONE", 1)),
-                  List.of(
-                      body(HURSTON, "Hurston", "PLANET", null),
-                      body(ARIAL, "Arial", "MOON", HURSTON),
-                      body(NAMELESS, "Hurston IX", "PLANET", null),
-                      body(STRAY, "Stray", "MOON", null),
-                      object(LORVILLE, "Lorville", "LANDING_ZONE", null, HURSTON)))),
-          List.of(new StarmapConnectionDto(PYRO, "Stanton Gateway", STANTON, "Pyro Gateway")));
+  static final StarmapResponse STARMAP = withHurstonNamed("Hurston");
+
+  /**
+   * Builds the starmap with another name for Hurston under the same checksum, so the planet's tone
+   * differs and the checksum does not tell.
+   *
+   * @param hurston the planet's name
+   * @return the starmap
+   */
+  static StarmapResponse withHurstonNamed(String hurston) {
+    return new StarmapResponse(
+        List.of(
+            new StarmapSystemDto(PYRO, "Pyro", "c0ffee", List.of(), List.of()),
+            new StarmapSystemDto(
+                STANTON,
+                "Stanton",
+                "decade",
+                List.of(
+                    new StarmapKindCountDto("CELESTIAL_BODY", 4, 4),
+                    new StarmapKindCountDto("LANDING_ZONE", 1, 1)),
+                List.of(
+                    body(HURSTON, hurston, "PLANET", null),
+                    body(ARIAL, "Arial", "MOON", HURSTON),
+                    body(NAMELESS, "Hurston IX", "PLANET", null),
+                    body(STRAY, "Stray", "MOON", null),
+                    object(LORVILLE, "Lorville", "LANDING_ZONE", null, HURSTON)))),
+        List.of(new StarmapConnectionDto(PYRO, "Stanton Gateway", STANTON, "Pyro Gateway")));
+  }
 
   private static StarmapObjectDto body(UUID id, String name, String body, @Nullable UUID planetId) {
     return object(id, name, "CELESTIAL_BODY", body, planetId);

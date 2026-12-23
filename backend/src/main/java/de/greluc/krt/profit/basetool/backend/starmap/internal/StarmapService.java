@@ -30,15 +30,15 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -61,46 +61,52 @@ public class StarmapService {
   @NotNull
   public StarmapResponse read() {
     MapCatalogueFacts facts = catalogue.read();
-    List<StarmapSystemDto> systems =
-        facts.systems().stream()
-            .map(system -> build(system, facts.objects()))
-            .filter(Objects::nonNull)
-            .sorted(Comparator.comparing(StarmapSystemDto::name))
-            .toList();
-    Set<UUID> shown = systems.stream().map(StarmapSystemDto::id).collect(Collectors.toSet());
+    Map<MapSystemFacts, List<Shown>> shown = new LinkedHashMap<>();
+    facts.systems().stream()
+        .sorted(Comparator.comparing(MapSystemFacts::name))
+        .forEach(system -> {
+          List<Shown> objects = shownIn(system, facts.objects());
+          if (system.live() || !objects.isEmpty()) {
+            shown.put(system, objects);
+          }
+        });
+    List<StarmapConnectionDto> connections =
+        connectionsBetween(
+            shown.keySet().stream().map(MapSystemFacts::id).collect(Collectors.toSet()));
     return new StarmapResponse(
-        systems,
-        systemGraph.current().connections().stream()
-            .map(StarmapConnectionDto::of)
-            .filter(connection ->
-                shown.contains(connection.firstSystemId())
-                    && shown.contains(connection.secondSystemId()))
-            .toList());
+        shown.entrySet().stream()
+            .map(entry -> build(entry.getKey(), entry.getValue(), connections))
+            .toList(),
+        connections);
   }
 
-  /**
-   * Builds a system the starmap shows: a live one, or one that holds a map object.
-   *
-   * @param system the star system
-   * @param all the objects of every system
-   * @return the system, or {@code null} when the starmap does not show it
-   */
-  @Nullable
+  @NotNull
+  @Unmodifiable
+  private List<StarmapConnectionDto> connectionsBetween(@NotNull Set<UUID> systems) {
+    return systemGraph.current().connections().stream()
+        .map(StarmapConnectionDto::of)
+        .filter(connection ->
+            systems.contains(connection.firstSystemId())
+                && systems.contains(connection.secondSystemId()))
+        .toList();
+  }
+
+  @NotNull
   private StarmapSystemDto build(
-      @NotNull MapSystemFacts system, @NotNull List<MapObjectFacts> all) {
-    List<Shown> shown = shownIn(system, all);
-    if (shown.isEmpty() && !system.live()) {
-      return null;
-    }
+      @NotNull MapSystemFacts system,
+      @NotNull List<Shown> shown,
+      @NotNull List<StarmapConnectionDto> connections) {
     BodyGroups groups =
         new BodyGroups(
             shown.stream().filter(one -> one.standing().drawn()).map(Shown::facts).toList(),
             properties.grouping().maxDistanceMetres());
     List<StarmapObjectDto> objects = shown.stream().map(one -> object(one, groups)).toList();
+    List<StarmapConnectionDto> own =
+        connections.stream().filter(connection -> connection.touches(system.id())).toList();
     return new StarmapSystemDto(
         system.id(),
         system.name(),
-        checksum(system.name(), objects),
+        checksum(system.name(), objects, own),
         StarmapKindCountDto.countsOf(objects),
         objects);
   }
@@ -164,11 +170,15 @@ public class StarmapService {
   }
 
   @NotNull
-  private String checksum(@NotNull String name, @NotNull List<StarmapObjectDto> objects) {
+  private String checksum(
+      @NotNull String name,
+      @NotNull List<StarmapObjectDto> objects,
+      @NotNull List<StarmapConnectionDto> connections) {
     try {
       MessageDigest digest = MessageDigest.getInstance("SHA-256");
       return HexFormat.of()
-          .formatHex(digest.digest(jsonMapper.writeValueAsBytes(List.of(name, objects))));
+          .formatHex(
+              digest.digest(jsonMapper.writeValueAsBytes(List.of(name, objects, connections))));
     } catch (NoSuchAlgorithmException missing) {
       throw new IllegalStateException("Every Java runtime provides SHA-256", missing);
     }

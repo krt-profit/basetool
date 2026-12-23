@@ -53,7 +53,7 @@ import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
  * @typedef {object} MapSystem
  * @property {string} id the star system
  * @property {string} name its name
- * @property {number} places how many places it holds
+ * @property {number} places how many places it holds that show in the starting state
  */
 
 /**
@@ -148,7 +148,7 @@ export class StarmapModel {
                     name: system.name,
                     places: system.counts
                         .filter((entry) => entry.kind !== BODY_KIND)
-                        .reduce((sum, entry) => sum + (entry.count || 0), 0),
+                        .reduce((sum, entry) => sum + (entry.shownAtFirst || 0), 0),
                 },
             ]),
         );

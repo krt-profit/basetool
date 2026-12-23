@@ -24,7 +24,7 @@
 
 import { MARKER_RADIUS, objectNode, overviewFrame } from '/js/starmap/starmap-frame.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
-import { compareBodies, comparePlaces } from '/js/starmap/starmap-place-groups.js';
+import { comparePlaces, fromCentreOutwards } from '/js/starmap/starmap-place-groups.js';
 
 /** @import { MapFrame, MapLine, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { ViewPoint } from '/js/starmap/starmap-glide.js' */
@@ -70,7 +70,7 @@ function treeOf(model, focus) {
     return {
         root,
         rows: [
-            ...others.filter((object) => !isPlace(object)).sort(compareBodies),
+            ...others.filter((object) => !isPlace(object)).sort(fromCentreOutwards(model, focus)),
             ...others.filter(isPlace).sort(comparePlaces),
         ],
     };

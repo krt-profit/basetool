@@ -24,7 +24,7 @@
 import { compareKinds } from '/js/starmap/starmap-kinds.js';
 import { isPlace } from '/js/starmap/starmap-model.js';
 
-/** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { MapObject, MapVector, StarmapModel } from '/js/starmap/starmap-model.js' */
 
 /**
  * A celestial body with its places, or the places and star that stand free in the system.
@@ -35,26 +35,27 @@ import { isPlace } from '/js/starmap/starmap-model.js';
  */
 
 /**
- * The squared distance of an object from its star; an object without a position is farthest.
+ * Where the star of a system stands.
  *
- * @param {MapObject} object the object
- * @returns {number} the squared distance
+ * @type {MapVector}
  */
-function farness(object) {
-    return object.position
-        ? object.position.reduce((sum, value) => sum + value * value, 0)
-        : Infinity;
-}
+const STAR_POSITION = [0, 0, 0];
 
 /**
- * Orders planets or moons from the star outwards.
+ * Orders the planets of a system, or the moons of a planet, from the centre outwards. An object
+ * without a position comes last.
  *
- * @param {MapObject} a a planet or moon
- * @param {MapObject} b another one
- * @returns {number} negative when `a` comes first
+ * @param {StarmapModel} model the loaded objects
+ * @param {string} focus the star system or planet
+ * @returns {(a: MapObject, b: MapObject) => number} the order
  */
-export function compareBodies(a, b) {
-    return farness(a) - farness(b) || a.name.localeCompare(b.name);
+export function fromCentreOutwards(model, focus) {
+    const centre = model.objects.get(focus)?.position ?? STAR_POSITION;
+    const farness = (/** @type {MapObject} */ { position }) =>
+        position
+            ? Math.hypot(...position.map((value, axis) => value - centre[axis]))
+            : Number.MAX_VALUE;
+    return (a, b) => farness(a) - farness(b) || a.name.localeCompare(b.name);
 }
 
 /**
@@ -73,8 +74,8 @@ export function comparePlaces(a, b) {
 }
 
 /**
- * Groups the objects of a level by celestial body: the free ones, then every planet with its moons
- * from the star outwards.
+ * Groups the objects of a level by celestial body: the free ones, then every planet with its moons,
+ * both from their centre outwards.
  *
  * @param {StarmapModel} model the loaded objects
  * @param {string} focus the star system, planet or moon on screen
@@ -96,7 +97,7 @@ export function placeGroups(model, focus, visible = () => true) {
         if (body || rows.length > 0) groups.push({ body, rows: rows.sort(comparePlaces) });
         members
             .filter((object) => !rows.includes(object))
-            .sort(compareBodies)
+            .sort(fromCentreOutwards(model, id))
             .forEach((object) => collect(object.id, object, () => true));
     };
     collect(focus, model.objects.get(focus) || null, visible);

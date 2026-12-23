@@ -164,17 +164,21 @@ class StarmapServiceTest {
   }
 
   @Test
-  @DisplayName("each system counts its objects by kind")
+  @DisplayName(
+      "each system counts its objects by kind, all of them and those the starting state shows")
   void eachSystemCountsItsObjects() {
     assertThat(
             read(
                     object("Outpost", "One").facts(),
                     object("Planet", "Hurston").facts(),
-                    object("Outpost", "Two").withPosition(null).linked().facts())
+                    object("Outpost", "Two").withPosition(null).linked().facts(),
+                    object("AsteroidBase", "Unlinked").facts(),
+                    object("AsteroidBase", "Linked").linked().facts())
                 .counts())
         .containsExactly(
-            new StarmapKindCountDto(MapObjectKind.CELESTIAL_BODY, 1),
-            new StarmapKindCountDto(MapObjectKind.OUTPOST, 2));
+            new StarmapKindCountDto(MapObjectKind.CELESTIAL_BODY, 1, 1),
+            new StarmapKindCountDto(MapObjectKind.OUTPOST, 2, 2),
+            new StarmapKindCountDto(MapObjectKind.ASTEROID_BASE, 2, 1));
   }
 
   @Test
