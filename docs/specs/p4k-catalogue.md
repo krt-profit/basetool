@@ -3745,8 +3745,9 @@ A page that sends no GUID, or no body at all, was loaded from an older version o
 frontend answers `422` with the message to reload the page, which the scripts of that version show.
 
 **A link change locks before it reads.** Like a move it runs under the `SyncCoordinator` lock. It waits
-up to five seconds for it, long enough for another admin's change, and is refused with `409` while an
-import or a source sync runs on, so the two never wait for each other's objects. It locks the picked object, the one the row links to so far and the one of the
+at most 1.5 s for it, half the frontend's shortest limit on a backend call, so the answer arrives before
+the page gives up. That lets another admin's change end first; while an import or a source sync runs on,
+the change is refused with `409`, so the two never wait for each other's objects. It locks the picked object, the one the row links to so far and the one of the
 place left behind, in the order of their ids, and only then reads the row and its storage place. A
 place created meanwhile is therefore seen, and its link stays protected.
 
@@ -3764,11 +3765,13 @@ the space station that link to B; one that stays with A is without a storage pla
   its link can be cleared.
 - [x] A `CLEAR` or a `SET` that meets a storage place created at the same moment waits and is refused.
 - [x] A link change while an import runs is refused with `409` and changes nothing.
-- [x] A link change or a move waits for another admin's change that ends within five seconds.
+- [x] A link change or a move waits for another admin's change that ends within 1.5 s, and its wait
+  stays at or below half of the frontend's shortest limit.
 - [x] A creation, a dismissal, a link and a move with a GUID the object no longer has are refused with
   `409`, also when the move that changed it is still running; without the GUID they are `400`.
 
-**Enforced by:** `StoragePlaceRelinkTest`, `StarmapObjectLocksTest`, `StarmapObjectWriteContractTest`,
+**Enforced by:** `StoragePlaceRelinkTest`, `StarmapLinkWaitBoundTest`, `StarmapObjectLocksTest`,
+`StarmapObjectWriteContractTest`,
 `StarmapStorageProposalDismissalTest`, `LocationStarmapNodeTest`, `P4kLocationReviewActionsTest`,
 `StarmapObjectMoverColumnsTest`, `AdminStarmapControllerTest`, `AdminStarmapControllerMvcTest`,
 `frontend/scripts/catalogue-admin.test.mjs` · **Code:** `StoragePlaceRelinker`,

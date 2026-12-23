@@ -67,8 +67,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class StarmapAdminService {
 
-  /** How long a link write waits for the lock: long enough for another admin's change to end. */
-  private static final Duration LOCK_WAIT = Duration.ofSeconds(5);
+  /**
+   * How long a link write waits for the lock: at most half the frontend's shortest limit, so the
+   * write or its refusal answers before the frontend gives up on the request.
+   */
+  static final Duration LOCK_WAIT = Duration.ofMillis(1500);
 
   /** The label the shared sync lock logs while a link changes. */
   private static final String LINK_LOCK_LABEL = "starmap link change";
