@@ -80,10 +80,24 @@ final class ReputationFixtures {
   }
 
   /**
+   * Creates a named standing that begins at a reputation value.
+   *
+   * @param name the English name
+   * @param minReputation the reputation at which it begins
+   * @return the saved standing
+   */
+  @NotNull
+  ReputationStanding standing(@NotNull String name, long minReputation) {
+    ReputationStanding standing = standing(name);
+    standing.setMinReputation(minReputation);
+    return standings.save(standing);
+  }
+
+  /**
    * Creates a scope.
    *
    * @param name the English name
-   * @param ladder the standings, lowest first
+   * @param ladder the standings, in the game files' order
    * @return the saved scope
    */
   @NotNull

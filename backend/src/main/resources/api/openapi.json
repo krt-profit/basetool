@@ -97697,7 +97697,9 @@
             "format" : "uuid"
           },
           "value" : {
-            "type" : "number"
+            "type" : "number",
+            "maximum" : 999.99,
+            "minimum" : 0
           }
         },
         "required" : [ "frequencyTypeId", "value" ]

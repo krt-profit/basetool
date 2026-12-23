@@ -37,7 +37,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Slf4j
 public class ConfiguredTransferFeePolicy implements TransferFeePolicy {
 
-  private static final String SETTING_KEY = "operation.transfer_fee_rate";
   private static final RateSnapshot DEFAULT_BASIS = new RateSnapshot(new BigDecimal("0.005"));
 
   private final SystemSettings systemSettings;
@@ -50,16 +49,19 @@ public class ConfiguredTransferFeePolicy implements TransferFeePolicy {
   @Override
   @Transactional(readOnly = true)
   public @NotNull RateSnapshot snapshot() {
-    Optional<String> raw = systemSettings.getSettingValue(SETTING_KEY);
+    Optional<String> raw = systemSettings.getSettingValue(TransferFeeRateSetting.KEY);
     if (raw.isEmpty() || raw.get().isBlank()) {
       log.warn(
-          "System setting '{}' is missing or blank; using default transfer-fee rate", SETTING_KEY);
+          "System setting '{}' is missing or blank; using default transfer-fee rate",
+          TransferFeeRateSetting.KEY);
       return DEFAULT_BASIS;
     }
     try {
-      return new RateSnapshot(new BigDecimal(raw.get().trim()));
+      return TransferFeeRateSetting.parse(raw.get());
     } catch (IllegalArgumentException _) {
-      log.warn("System setting '{}' is invalid; using default transfer-fee rate", SETTING_KEY);
+      log.warn(
+          "System setting '{}' is invalid; using default transfer-fee rate",
+          TransferFeeRateSetting.KEY);
       return DEFAULT_BASIS;
     }
   }

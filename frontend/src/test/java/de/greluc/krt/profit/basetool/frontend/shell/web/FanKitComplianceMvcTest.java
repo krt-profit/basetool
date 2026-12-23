@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.shell.web;
 import static de.greluc.krt.profit.basetool.frontend.support.ResponseTypeMatchers.anyTypeRef;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -49,12 +50,8 @@ import org.springframework.web.context.WebApplicationContext;
 @SpringBootTest
 class FanKitComplianceMvcTest {
 
-  /**
-   * The trademark notice exactly as prescribed by Fan Kit Guidelines section 2b, including the
-   * space before the third registered-trademark sign — the wording is quoted, not paraphrased, so a
-   * "tidied up" message value fails the comparison instead of silently shipping.
-   */
-  private static final String REQUIRED_TRADEMARK_NOTICE =
+  /** The Fan Kit Guidelines section 2b line, which the band leaves out (ADR-0497). */
+  private static final String REDUNDANT_TRADEMARK_NOTICE =
       "Star Citizen®, Roberts Space Industries® and Cloud Imperium ®"
           + " are registered trademarks of Cloud Imperium Rights LLC";
 
@@ -101,15 +98,15 @@ class FanKitComplianceMvcTest {
    * The home page is reachable without a login ({@code "/"} is permitAll in {@code
    * SecurityConfig}), which is what makes it a valid public placement under section 2b. An
    * anonymous {@code GET /} must therefore already carry the unmodified logo artwork and the
-   * notice.
+   * Agreement notice, and not the redundant section 2b line.
    */
   @Test
-  void homePage_ShouldCarryFanKitLogoAndTrademarkNotice_ForAnonymousVisitor() throws Exception {
+  void homePage_ShouldCarryFanKitLogoAndOneNotice_ForAnonymousVisitor() throws Exception {
     mockMvc
         .perform(get("/"))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("images/made-by-the-community.png")))
-        .andExpect(content().string(containsString(REQUIRED_TRADEMARK_NOTICE)))
+        .andExpect(content().string(not(containsString(REDUNDANT_TRADEMARK_NOTICE))))
         .andExpect(content().string(containsString(REQUIRED_AGREEMENT_NOTICE)));
   }
 
@@ -154,17 +151,6 @@ class FanKitComplianceMvcTest {
         .containsOnly("pattern.svg", "pattern_big.svg");
   }
 
-  /** The trademark notice stays verbatim English in every locale bundle. */
-  @Test
-  void trademarkNotice_ShouldStayVerbatimEnglish_InEveryLocale() {
-    assertThat(messageSource.getMessage("fankit.trademark", null, Locale.GERMAN))
-        .as("German bundle must not translate the prescribed trademark notice")
-        .isEqualTo(REQUIRED_TRADEMARK_NOTICE);
-    assertThat(messageSource.getMessage("fankit.trademark", null, Locale.ENGLISH))
-        .as("English bundle must carry the prescribed trademark notice")
-        .isEqualTo(REQUIRED_TRADEMARK_NOTICE);
-  }
-
   /**
    * The legal pages carry the Fan Kit band too, checked anonymously.
    *
@@ -178,7 +164,7 @@ class FanKitComplianceMvcTest {
         .perform(get(path))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("images/made-by-the-community.png")))
-        .andExpect(content().string(containsString(REQUIRED_TRADEMARK_NOTICE)))
+        .andExpect(content().string(not(containsString(REDUNDANT_TRADEMARK_NOTICE))))
         .andExpect(content().string(containsString(REQUIRED_AGREEMENT_NOTICE)));
   }
 
@@ -195,25 +181,5 @@ class FanKitComplianceMvcTest {
     assertThat(messageSource.getMessage("fankit.disclaimer", null, Locale.ENGLISH))
         .as("English bundle must carry the prescribed clause 2(g) notice")
         .isEqualTo(REQUIRED_AGREEMENT_NOTICE);
-  }
-
-  /**
-   * The two notices are not interchangeable and must not drift into each other.
-   *
-   * <p>The tempting "cleanup" is to give both the same spacing before ® or to fold one into the
-   * other. Either would leave a plausible-looking band that satisfies neither document, so the
-   * difference itself is asserted rather than left to a reviewer's eye.
-   */
-  @Test
-  void theTwoNotices_ShouldKeepTheirDifferingRegisteredSignSpacing() {
-    assertThat(REQUIRED_TRADEMARK_NOTICE)
-        .as("§2b prose carries a space before its third registered sign")
-        .contains("Cloud Imperium ®");
-    assertThat(REQUIRED_AGREEMENT_NOTICE)
-        .as("clause 2(g) carries no space before any registered sign")
-        .doesNotContain(" ®");
-    assertThat(REQUIRED_AGREEMENT_NOTICE)
-        .as("clause 2(g) writes Ltd with two full stops")
-        .contains("Cloud Imperium Rights Ltd.. Star Citizen");
   }
 }

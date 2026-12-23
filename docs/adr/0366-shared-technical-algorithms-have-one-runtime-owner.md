@@ -1,6 +1,7 @@
 # ADR-0366 — Shared technical algorithms have one runtime owner
 
-Status: Accepted — amendment 1 (2026-11-17) adds the resilient Redis listener container
+Status: Accepted — amendment 1 (2026-11-17) adds the resilient Redis listener container,
+amendment 2 (2026-12-23) the limit on inbound decimal numbers
 
 ## Context
 
@@ -39,3 +40,13 @@ package `de.greluc.krt.profit.basetool.technical.redis`.
 It is a technical component with no domain and no bean registration; each application still builds
 and wires its container. Spring Data Redis and SLF4J are `compileOnly`: every application that
 uses the class ships both, and the library's own runtime dependency stays Micrometer observation.
+
+## Amendment 2 — the limit on inbound decimal numbers (2026-12-23)
+
+The backend's JSON mappers and the form and parameter binding of both applications refuse a
+decimal number whose scale is beyond the range of a double (REQ-API-030). All of them must apply the
+same limit, so its rule, `DecimalLimits`, lives in this library beside the inbound-string
+normalization. So does `LimitedBigDecimalEditor`: the applications bind it identically, unlike the
+string editors, whose caps differ. Spring Beans is `compileOnly`, since each application that binds
+ships it. The Jackson module stays in the backend, its only user, and each application registers the
+editor itself.

@@ -221,6 +221,17 @@ class CatalogueFactionReaderServiceTest {
   }
 
   @Test
+  void aLadderTheGameListsHighestFirstIsReadLowestFirst() {
+    hauling.setStandingIds(List.of(rookie.getId(), neutral.getId()));
+
+    CatalogueFactionFacts.Scope scope = service.allFactions().getFirst().scopes().value().getLast();
+
+    assertThat(scope.standings().value())
+        .extracting(CatalogueFactionFacts.Standing::guid)
+        .containsExactly(neutral.getP4kUuid(), rookie.getP4kUuid());
+  }
+
+  @Test
   void thePerkListsFollowTheFactionsOrderWithoutHiddenListsAndEachPerkKeepsItsOrigin() {
     CatalogueAttested<List<CatalogueFactionFacts.PerkList>> lists =
         service.allFactions().getFirst().perkLists();

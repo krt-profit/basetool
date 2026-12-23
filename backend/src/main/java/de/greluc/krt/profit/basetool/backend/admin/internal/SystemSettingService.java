@@ -110,6 +110,8 @@ public class SystemSettingService implements SystemSettings {
    * @param dto new value + expected version
    * @return the persisted setting DTO
    * @throws NotFoundException when the key is absent
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.BadRequestException when the value is no
+   *     storable transfer-fee rate under that key
    * @throws org.springframework.orm.ObjectOptimisticLockingFailureException when the supplied
    *     version no longer matches
    */
@@ -120,6 +122,9 @@ public class SystemSettingService implements SystemSettings {
 
     OptimisticLock.check(setting.getVersion(), dto.version(), SystemSetting.class, key);
 
+    if (TransferFeeRateSetting.KEY.equals(key)) {
+      TransferFeeRateSetting.requireStorable(dto.value());
+    }
     setting.setValue(dto.value());
     return systemSettingMapper.toDto(systemSettingRepository.saveAndFlush(setting));
   }
