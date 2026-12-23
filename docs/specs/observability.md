@@ -2575,9 +2575,9 @@ reports.
   and a sudden swing from `forwarded` to `peer` is the signature of an edge/proxy-trust
   misconfiguration that would silently collapse every caller onto one bucket. The address itself
   never becomes a label. The per-subject limiter (`SubjectRateLimitingFilter`, REQ-SEC-033) writes
-  the same two counters with the bounded values `bucket="subject"` (writes and stream connects) and,
-  since 2026-09-22, `bucket="subject_export"` (the export carve-out, APPSEC-10); both are covered by
-  the `by (application, bucket)` aggregation of `RateLimitRejectionRatioHigh` without a rule change.
+  the same two counters with the bounded values `bucket="subject"` (writes and stream connects), `bucket="subject_export"` (the
+  export carve-out, APPSEC-10) and one label per operation with a budget of its own, so far
+  `bucket="subject_measure"` (REQ-MAP-007); all are covered by the `by (application, bucket)` aggregation of `RateLimitRejectionRatioHigh` without a rule change.
 
 - `basetool_api_client_requests_total{client_id}` counter (`ApiClientMetricsFilter`, A8) — one per
   authenticated `/api/**` request, keyed on the token's `azp` and bounded by
@@ -5461,14 +5461,16 @@ split by length and channel, the refusals, the snapshot and price age, the switc
 
 ### REQ-OBS-029 — The starmap is measured and alerted
 
-> [!note] Specified, not implemented. The rules are REQ-MAP-007 and REQ-MAP-036 of
+> [!note] Partly implemented: the two measuring metrics and their panels. The object gauge, the
+> alerts and the other panels are specified. The rules are REQ-MAP-007 and REQ-MAP-036 of
 > [`starmap.md`](starmap.md); this entry is the map the monitoring plane reads them from.
 
 - **Metrics.** `basetool_starmap_objects{kind}`, `basetool_starmap_measurements_total{outcome}` and
   `basetool_starmap_measurement_duration_seconds` on the backend job. Every label is a fixed
   enumeration; no member, place, commodity, ship or search text is a label (REQ-OBS-006).
 - **Alerts**, all `warning`: `StarmapObjectsMissing`, `StarmapErrors`, `StarmapSlow`.
-- **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`.
+- **Dashboard** `monitoring/grafana/dashboards/17-starmap.json`. It also shows the measurements refused
+  over the budget, from the `bucket="subject_measure"` series of REQ-SEC-033.
 
 **Acceptance**
 

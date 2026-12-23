@@ -1,0 +1,410 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.starmap.internal.measure;
+
+import static de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder.gate;
+import static de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder.id;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectFacts;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.TravelObjectKind;
+import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.StarmapProperties;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasuredStepDto.Kind;
+import de.greluc.krt.profit.basetool.backend.starmap.internal.measure.MeasurementRequest.MeasuringShip;
+import de.greluc.krt.profit.basetool.backend.travel.TestDrives;
+import de.greluc.krt.profit.basetool.backend.travel.api.AvoidedConnection;
+import de.greluc.krt.profit.basetool.backend.travel.api.ClosureReason;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.DriveSource;
+import de.greluc.krt.profit.basetool.backend.travel.api.RouteAvoidances;
+import de.greluc.krt.profit.basetool.backend.travel.api.ShipDrive;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelConditions;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelEstimate;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelGap;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelGeometrySource;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelLeg;
+import de.greluc.krt.profit.basetool.backend.travel.api.TravelPlace;
+import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.StarmapGeometry;
+import de.greluc.krt.profit.basetool.backend.travel.internal.geometry.TravelFactsBuilder;
+import de.greluc.krt.profit.basetool.backend.travel.internal.time.TravelTimes;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/** Measuring over a chain of points (REQ-MAP-001…007). */
+class MeasurementServiceTest {
+
+  private static final double MM = 1_000_000;
+  private static final MeasuringShip SHIP = new MeasuringShip(id("ship"), null);
+
+  /**
+   * West and east lie 20 Mm apart with a planet of 1 Mm between them; north lies 5 Mm beside it.
+   * Three systems form a triangle, so an avoided connection leaves a way through the third.
+   */
+  private final StarmapGeometry geometry =
+      StarmapGeometry.of(
+          new TravelFactsBuilder()
+              .planet("planet", 0, MM)
+              .station("west", -10 * MM, 0)
+              .station("east", 10 * MM, 0)
+              .station("north", 0, 5 * MM)
+              .unplaced("lost", null)
+              .unplaced("orbiting", "far orbit")
+              .unplaced("circling", "near orbit")
+              .orbitDistance("near orbit", "far orbit", 3)
+              .object(kind("sun", TravelObjectKind.STAR))
+              .object(kind("moon", TravelObjectKind.MOON))
+              .object(kind("system", TravelObjectKind.STAR_SYSTEM))
+              .tunnel("stanton", "pyro")
+              .tunnel("stanton", "nyx")
+              .tunnel("nyx", "pyro")
+              .gateway(gate("stanton", "pyro"), "s-p")
+              .gateway(gate("stanton", "nyx"), "s-n")
+              .jumpPoint("s-p", 40 * MM, null)
+              .jumpPoint("s-n", 50 * MM, null)
+              .in("pyro")
+              .station("ruin", 0, 0)
+              .gateway(gate("pyro", "stanton"), "p-s")
+              .gateway(gate("pyro", "nyx"), "p-n")
+              .jumpPoint("p-s", 30 * MM, LandingPadSize.M)
+              .jumpPoint("p-n", 60 * MM, null)
+              .in("nyx")
+              .gateway(gate("nyx", "stanton"), "n-s")
+              .gateway(gate("nyx", "pyro"), "n-p")
+              .jumpPoint("n-s", 0, null)
+              .jumpPoint("n-p", 70 * MM, null)
+              .build(),
+          new TravelTimes(10, 300));
+
+  private final TravelGeometrySource geometries = mock(TravelGeometrySource.class);
+  private final MeasuringShips ships = mock(MeasuringShips.class);
+  private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
+  private final MeasurementService service = service(10);
+
+  @Test
+  @DisplayName("each section and the total show")
+  void aChainIsMeasuredBySection() {
+    MeasurementResponse answer = measure("west", "north", "east");
+
+    assertThat(answer.sections())
+        .extracting(MeasuredSectionDto::metres)
+        .allSatisfy(metres -> assertThat(metres).isCloseTo(11.18034 * MM, within(10.0)));
+    assertThat(answer.metres()).isCloseTo(22.36068 * MM, within(10.0));
+    assertThat(answer.seconds()).isNull();
+    assertThat(answer.drive()).isNull();
+  }
+
+  @Test
+  @DisplayName("a section past a planet shows the path over its waypoint and the straight line")
+  void aSectionPastAPlanetShowsBoth() {
+    MeasuredSectionDto section = measure("west", "east").sections().getFirst();
+
+    assertThat(section.status()).isEqualTo(MeasuredSectionStatus.KNOWN);
+    assertThat(section.path())
+        .extracting(MeasuredPathPointDto::starmapObjectId)
+        .containsExactly(id("west"), id("north"), id("east"));
+    assertThat(section.steps()).extracting(MeasuredStepDto::kind).containsOnly(Kind.JUMP);
+    assertThat(section.metres()).isCloseTo(22.36068 * MM, within(10.0));
+    assertThat(section.straightMetres()).isEqualTo(20 * MM);
+  }
+
+  @Test
+  @DisplayName("a free section is its own straight line and shows none beside it")
+  void aFreeSectionShowsNoStraightLine() {
+    assertThat(measure("west", "north").sections().getFirst().straightMetres()).isNull();
+    assertThat(measure("west", "west").sections().getFirst())
+        .satisfies(section -> {
+          assertThat(section.metres()).isZero();
+          assertThat(section.straightMetres()).isNull();
+        });
+  }
+
+  @Test
+  @DisplayName("a section between two systems names its gateways in order and no straight line")
+  void aSectionAcrossSystemsNamesItsGateways() {
+    MeasuredSectionDto there = measure("east", "ruin").sections().getFirst();
+    MeasuredSectionDto back = measure("ruin", "east").sections().getFirst();
+
+    assertThat(there.straightMetres()).isNull();
+    assertThat(there.steps())
+        .containsExactly(
+            new MeasuredStepDto(Kind.JUMP, 30 * MM, null, null),
+            new MeasuredStepDto(Kind.TUNNEL, 0, gate("stanton", "pyro"), gate("pyro", "stanton")),
+            new MeasuredStepDto(Kind.JUMP, 30 * MM, null, null));
+    assertThat(back.steps().get(1))
+        .isEqualTo(
+            new MeasuredStepDto(Kind.TUNNEL, 0, gate("pyro", "stanton"), gate("stanton", "pyro")));
+  }
+
+  @Test
+  @DisplayName("an unknown section keeps the others' values and makes the total unknown")
+  void anUnknownSectionMakesTheTotalUnknown() {
+    fliesWith(known(Set.of()), null);
+
+    MeasurementResponse answer =
+        service.measure(new MeasurementRequest(ids("west", "north", "lost"), SHIP, null));
+
+    assertThat(answer.sections().getFirst().metres()).isNotNull();
+    assertThat(answer.sections().getFirst().seconds()).isNotNull();
+    assertThat(answer.sections().getLast())
+        .satisfies(section -> {
+          assertThat(section.status()).isEqualTo(MeasuredSectionStatus.UNKNOWN);
+          assertThat(section.gap()).isEqualTo(TravelGap.NO_DISTANCE);
+          assertThat(section.metres()).isNull();
+        });
+    assertThat(answer.metres()).isNull();
+    assertThat(answer.seconds()).isNull();
+    assertThat(count("unknown")).isOne();
+  }
+
+  @Test
+  @DisplayName("an orbit distance is an estimate")
+  void anOrbitDistanceIsAnEstimate() {
+    MeasurementResponse answer = measure("circling", "orbiting");
+
+    assertThat(answer.metres()).isEqualTo(3_000 * MM);
+    assertThat(answer.distanceEstimated()).isTrue();
+    assertThat(answer.timeEstimated()).isFalse();
+    assertThat(answer.sections().getFirst().estimates())
+        .containsExactly(TravelEstimate.ORBIT_DISTANCE);
+    assertThat(count("estimated")).isOne();
+  }
+
+  @Test
+  @DisplayName("ten points are measured, an eleventh is refused")
+  void anEleventhPointIsRefused() {
+    assertThat(measure(Collections.nCopies(10, "west").toArray(String[]::new)).sections())
+        .hasSize(9);
+    assertRefused(
+        "error.starmap.measure.points.tooMany",
+        Collections.nCopies(11, "west").toArray(String[]::new));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "sun, celestialBody",
+    "planet, celestialBody",
+    "moon, celestialBody",
+    "system, starSystem",
+    "nowhere, unknown"
+  })
+  @DisplayName("a celestial body, a star system and an unknown object are no measuring points")
+  void onlyPlacesAreMeasuringPoints(String point, String reason) {
+    assertRefused("error.starmap.measure.points." + reason, "west", point);
+    assertThat(measured()).isZero();
+  }
+
+  @Test
+  @DisplayName("the time is that of a trade-route leg between the same places")
+  void theTimeIsThatOfATradeRouteLeg() {
+    fliesWith(known(Set.of()), LandingPadSize.S);
+
+    MeasurementResponse answer =
+        service.measure(new MeasurementRequest(ids("west", "ruin"), SHIP, null));
+
+    TravelLeg leg =
+        geometry.leg(
+            new TravelPlace.MapObject(id("west")),
+            new TravelPlace.MapObject(id("ruin")),
+            TravelConditions.with(List.of(TestDrives.BEACON)));
+    assertThat(leg)
+        .isInstanceOfSatisfying(
+            TravelLeg.Known.class,
+            known -> {
+              assertThat(answer.seconds()).isEqualTo(known.seconds());
+              assertThat(answer.metres()).isEqualTo(known.metres());
+            });
+    assertThat(answer.drive())
+        .isEqualTo(new MeasuredDriveDto(id("beacon"), DriveSource.FACTORY, Set.of()));
+    assertThat(count("complete")).isOne();
+  }
+
+  @Test
+  @DisplayName("a drive with stand-in values makes the time an estimate, not the distance")
+  void aStandInDriveEstimatesTheTimeAlone() {
+    fliesWith(known(Set.of(DriveEstimate.SUBSTITUTE_VALUES)), null);
+
+    MeasurementResponse answer =
+        service.measure(new MeasurementRequest(ids("west", "north"), SHIP, null));
+
+    assertThat(answer.timeEstimated()).isTrue();
+    assertThat(answer.distanceEstimated()).isFalse();
+    assertThat(count("estimated")).isOne();
+  }
+
+  @Test
+  @DisplayName("a ship whose drive nothing tells has a distance and no time")
+  void anUnknownDriveLeavesTheDistance() {
+    fliesWith(null, null);
+
+    MeasurementResponse answer =
+        service.measure(new MeasurementRequest(ids("west", "north"), SHIP, null));
+
+    assertThat(answer.metres()).isNotNull();
+    assertThat(answer.seconds()).isNull();
+    assertThat(answer.drive()).isNull();
+    assertThat(count("unknown")).isOne();
+  }
+
+  @Test
+  @DisplayName("only the lists of a request bring a detour with its extra time")
+  void anAvoidedConnectionShowsItsDetour() {
+    fliesWith(known(Set.of()), null);
+    AvoidedConnection avoided =
+        new AvoidedConnection(id(gate("pyro", "stanton")), id(gate("stanton", "pyro")));
+
+    MeasuredSectionDto open = eastToRuin(null);
+    MeasuredSectionDto detoured = eastToRuin(new RouteAvoidances(Set.of(avoided), Set.of()));
+
+    assertThat(open.detour()).isNull();
+    assertThat(detoured.detour()).isNotNull();
+    assertThat(detoured.detour().closed())
+        .singleElement()
+        .extracting(MeasuredDetourDto.LeftOut::reason)
+        .isEqualTo(ClosureReason.AVOIDED_CONNECTION);
+    assertThat(detoured.detour().extraSeconds())
+        .isEqualTo(detoured.seconds() - open.seconds())
+        .isPositive();
+  }
+
+  @Test
+  @DisplayName("a point in an avoided system is unreachable, never unknown")
+  void anAvoidedSystemIsUnreachable() {
+    MeasurementResponse answer =
+        service.measure(
+            new MeasurementRequest(
+                ids("lost", "west", "ruin"),
+                null,
+                new RouteAvoidances(Set.of(), Set.of(id("pyro")))));
+
+    assertThat(answer.sections().getLast())
+        .satisfies(section -> {
+          assertThat(section.status()).isEqualTo(MeasuredSectionStatus.UNREACHABLE);
+          assertThat(section.closures()).containsExactly(ClosureReason.AVOIDED_SYSTEM);
+          assertThat(section.gap()).isNull();
+        });
+    assertThat(count("unreachable")).isOne();
+  }
+
+  @Test
+  @DisplayName("a tunnel too small for the ship is left out")
+  void aTunnelTooSmallIsClosed() {
+    fliesWith(known(Set.of()), LandingPadSize.L);
+
+    assertThat(eastToRuin(null).detour().closed())
+        .extracting(MeasuredDetourDto.LeftOut::reason)
+        .containsExactly(ClosureReason.SHIP_SIZE);
+  }
+
+  @Test
+  @DisplayName("a calculation that breaks off is counted as failed and passed on")
+  void aFailureIsCounted() {
+    IllegalStateException broken = new IllegalStateException("broken");
+    when(geometries.current()).thenThrow(broken);
+
+    assertThatThrownBy(() -> measure("west", "east")).isSameAs(broken);
+    assertThat(count("failed")).isOne();
+  }
+
+  @ParameterizedTest
+  @EnumSource
+  @DisplayName("every outcome has its series before the first measurement")
+  void everySeriesStartsAtZero(MeasurementOutcome outcome) {
+    assertThat(count(outcome.label())).isZero();
+  }
+
+  private MeasurementService service(int maxPoints) {
+    when(geometries.current()).thenReturn(geometry);
+    return new MeasurementService(
+        geometries,
+        ships,
+        new StarmapProperties(
+            new StarmapProperties.Grouping(100_000), new StarmapProperties.Measure(maxPoints, 60)),
+        new MeasurementMetrics(meters));
+  }
+
+  private MeasuredSectionDto eastToRuin(RouteAvoidances avoided) {
+    return service
+        .measure(new MeasurementRequest(ids("east", "ruin"), SHIP, avoided))
+        .sections()
+        .getFirst();
+  }
+
+  private MeasurementResponse measure(String... points) {
+    return service.measure(new MeasurementRequest(ids(points), null, null));
+  }
+
+  private void assertRefused(String message, String... points) {
+    assertThatThrownBy(() -> measure(points))
+        .isInstanceOf(BadRequestException.class)
+        .hasMessage(message);
+  }
+
+  private void fliesWith(ShipDrive.Known drive, LandingPadSize size) {
+    when(ships.resolve(any())).thenReturn(new MeasuringShips.Resolved(drive, size));
+  }
+
+  private double count(String outcome) {
+    return meters.get("basetool.starmap.measurements").tag("outcome", outcome).counter().count();
+  }
+
+  private long measured() {
+    return meters.get("basetool.starmap.measurement.duration").timer().count();
+  }
+
+  private static ShipDrive.Known known(Set<DriveEstimate> estimates) {
+    return new ShipDrive.Known(
+        TestDrives.BEACON, id("beacon"), DriveSource.FACTORY, false, estimates);
+  }
+
+  private static List<UUID> ids(String... names) {
+    return Arrays.stream(names).map(TravelFactsBuilder::id).toList();
+  }
+
+  private static TravelObjectFacts kind(String name, TravelObjectKind kind) {
+    return new TravelObjectFacts(
+        id(name),
+        null,
+        kind,
+        TravelFactsBuilder.STANTON,
+        null,
+        new StarmapPosition(0, 0, 900 * MM),
+        null,
+        null,
+        false,
+        null);
+  }
+}

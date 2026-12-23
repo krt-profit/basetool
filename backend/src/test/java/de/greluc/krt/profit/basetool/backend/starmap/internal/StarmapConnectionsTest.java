@@ -70,7 +70,8 @@ class StarmapConnectionsTest {
                         new MapSystemFacts(TERRA, "Terra", false)),
                     List.of()),
             () -> new SystemGraph(List.of(edges)),
-            new StarmapProperties(new StarmapProperties.Grouping(100_000)),
+            new StarmapProperties(
+                new StarmapProperties.Grouping(100_000), new StarmapProperties.Measure(10, 60)),
             JsonMapper.builder().build())
         .read()
         .connections();

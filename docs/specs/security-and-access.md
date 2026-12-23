@@ -2768,14 +2768,18 @@ bucket map MUST be bounded so a flood of distinct subjects cannot grow it withou
 > the bounded label `bucket="subject_export"`, which the existing per-bucket alert
 > `RateLimitRejectionRatioHigh` and the operations dashboard pick up without a change.
 
-**The starmap's reads have two buckets of their own** (specified, not built): measuring, 60 per minute
-(REQ-MAP-007), and the commodity and stock filters together, 120 per minute (REQ-MAP-035). Both are
+**The starmap's reads have two buckets of their own**: measuring, 60 per minute (REQ-MAP-007), and the
+commodity and stock filters together, 120 per minute (REQ-MAP-035; specified, not built). Both are
 separate from the write and export buckets, keep the rejection contract above, are configurable per
 host and count under the bounded labels `bucket="subject_measure"` and `bucket="subject_map_filter"`.
+A module gives an operation such a bucket by contributing a `SubjectBudget` bean; the operation then
+spends from it and never from the write bucket.
 
 **Acceptance**
 
-- [ ] A measurement and a filter read spend from their own buckets and never from the write bucket.
+- [x] A measurement spends from its own bucket and never from the write bucket
+  (`SubjectRateLimitingFilterTest`, `RateLimitRuleCoverageTest`).
+- [ ] A filter read spends from its own bucket and never from the write bucket.
 - [x] A second write beyond the budget from the same subject is refused with `429` and a retry hint.
 - [x] The `429` carries `Retry-After` equal to `X-Rate-Limit-Retry-After-Seconds` and a non-null
   `correlationId` equal to its `X-Correlation-Id` header, also through the real filter chain
@@ -2792,7 +2796,7 @@ host and count under the bounded labels `bucket="subject_measure"` and `bucket="
 
 **Enforced by:** `SubjectRateLimitingFilterTest`, `SecurityFilterChainOrderTest` (the export sweep),
 `BackendPropertiesValidationTest`, `ProblemCodeRuntimeProbeTest` · **Code:** `SubjectRateLimitingFilter`,
-`RateLimitProperties.Subject`, `RateLimitProperties.Export`, `SecurityConfig`
+`SubjectBudget`, `RateLimitProperties.Subject`, `RateLimitProperties.Export`, `SecurityConfig`
 
 ### REQ-SEC-034 — A rejected registration MUST be recoverable through a supported admin action
 

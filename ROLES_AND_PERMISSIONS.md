@@ -1293,8 +1293,8 @@ are documented exceptions (REQ-TRADE-170…175).
 
 ### 3.16 Sternenkarte (starmap, REQ-MAP-\*)
 
-> **Specified, not implemented** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020,
-> REQ-MAP-035).
+> **Partly implemented** ([`starmap.md`](docs/specs/starmap.md), REQ-MAP-007, REQ-MAP-020,
+> REQ-MAP-035): the backend serves the map objects and measures; the pages are not built.
 
 | Action | Any signed-in member | Unit member | Admin |
 |:---|:---|:---|:---|

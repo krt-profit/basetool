@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -50,6 +52,21 @@ class StarmapPropertiesTest {
     runner
         .withPropertyValues("starmap.grouping.max-distance=0")
         .run(context -> assertThat(context).hasFailed());
+  }
+
+  @Test
+  @DisplayName("ten points and sixty measurements a minute are the defaults of the spec")
+  void theMeasuringDefaultsAreThoseOfTheSpec() {
+    runner.run(context ->
+        assertThat(context.getBean(StarmapProperties.class).measure())
+            .isEqualTo(new StarmapProperties.Measure(10, 60)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"starmap.measure.max-points=1", "starmap.measure.budget=0"})
+  @DisplayName("a limit that lets nobody measure stops the start")
+  void aLimitThatLetsNobodyMeasureIsRefused(String property) {
+    runner.withPropertyValues(property).run(context -> assertThat(context).hasFailed());
   }
 
   @EnableConfigurationProperties(StarmapProperties.class)

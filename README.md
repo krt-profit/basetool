@@ -477,11 +477,15 @@ and computes distances and flight times on it. These canonical Spring properties
 ### Starmap
 
 The starmap groups places by celestial body
-([REQ-MAP-011](docs/specs/starmap.md#req-map-011--places-belong-to-the-nearest-body-and-the-map-has-four-levels)):
+([REQ-MAP-011](docs/specs/starmap.md#req-map-011--places-belong-to-the-nearest-body-and-the-map-has-four-levels))
+and measures the way between them
+([REQ-MAP-007](docs/specs/starmap.md#req-map-007--measuring-is-a-direct-request-that-works-whatever-the-trade-route-switch-says)):
 
 | Property | Default | Contract |
 | --- | --- | --- |
 | `starmap.grouping.max-distance` | `100000` | How far a place may lie from the centre of a planet or moon to belong to it, in kilometres; above zero. |
+| `starmap.measure.max-points` | `10` | The most points of a measurement; at least two. |
+| `starmap.measure.budget` (`STARMAP_MEASURE_BUDGET`) | `60` | How many measurements one member may send per minute; at least one. Over it the backend answers `429` with `Retry-After`. |
 
 ### Loaner matrix read
 

@@ -529,7 +529,8 @@ accepted this.
 
 **Acceptance**
 
-- [ ] An eleventh point is refused by the page and by the backend.
+- [x] An eleventh point is refused by the backend (`MeasurementServiceTest`).
+- [ ] An eleventh point is refused by the page.
 - [ ] A reload keeps the chain; a new tab starts without one.
 
 #### REQ-MAP-002 — The distance of a section is the flown path
@@ -545,8 +546,10 @@ accepted this.
 
 **Acceptance**
 
-- [ ] A section past an obstructing planet shows the path over its waypoint and the straight line.
-- [ ] A section between two systems shows no straight line and names its gateways in order.
+- [x] A section past an obstructing planet carries the path over its waypoint and the straight line; one
+  between two systems carries no straight line and names its gateways in order
+  (`MeasurementServiceTest`).
+- [ ] The page shows both.
 
 #### REQ-MAP-003 — A celestial body is measured to its surface
 
@@ -578,8 +581,8 @@ accepted this.
 **Acceptance**
 
 - [ ] A ship without cargo space can be chosen and gives a time.
-- [ ] The time of a section equals the travel part of a trade-route leg between the same places with
-  the same drive.
+- [x] The time of a section equals the travel part of a trade-route leg between the same places with
+  the same drive (`MeasurementServiceTest`).
 
 #### REQ-MAP-005 — "Gemiedenes beachten" applies the avoided connections and systems
 
@@ -603,7 +606,8 @@ accepted this.
 
 **Acceptance**
 
-- [ ] One unknown section leaves the others' values and makes the total unknown.
+- [x] One unknown section leaves the others' values and makes the total unknown
+  (`MeasurementServiceTest`).
 - [ ] A backend error shows the failure state and keeps the chain.
 
 #### REQ-MAP-007 — Measuring is a direct request that works whatever the trade-route switch says
@@ -621,8 +625,22 @@ accepted this.
 **Acceptance**
 
 - [ ] With the trade-route switch off a measurement answers.
-- [ ] The 61st measurement of a member within a minute answers `429` with `Retry-After`.
-- [ ] A benchmark of ten points across systems is recorded before the budget is final.
+- [x] The 61st measurement a member sends at once answers `429` with `Retry-After`
+  (`SubjectRateLimitingFilterTest`, `MeasurementControllerTest`). The bucket refills evenly, one
+  measurement a second (REQ-SEC-033).
+- [x] A benchmark of ten points across systems is recorded before the budget is final:
+  measured on 2026-12-23 over 300 random chains of ten places, each section into another of the three
+  systems, on the 1,208 placed objects of the LIVE export, with a Ryzen 9 9950X3D whose cores other
+  programs kept at 99 %. The backend's calculation without HTTP and database took:
+
+  | Case | Median | p95 | p99 | Longest |
+  | --- | --- | --- | --- | --- |
+  | One ship, right after start | 0.21 ms | 2.21 ms | 6.84 ms | 86.9 ms (the first) |
+  | One ship | 0.14 ms | 0.83 ms | 1.71 ms | 7.2 ms |
+  | No ship | 0.11 ms | 1.61 ms | 3.62 ms | 7.8 ms |
+  | One ship, Pyro–Nyx avoided | 0.18 ms | 1.89 ms | 2.83 ms | 7.2 ms |
+
+  60 measurements a minute cost one member less than a second of one core, so the budget stays at 60.
 
 #### REQ-MAP-008 — A measurement is started, extended and ended on the map or from the list
 

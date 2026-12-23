@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -30,10 +31,22 @@ import org.springframework.validation.annotation.Validated;
  * Settings of the starmap, bound from {@code starmap.*} and checked at startup.
  *
  * @param grouping how places are grouped
+ * @param measure the limits of measuring
  */
 @Validated
 @ConfigurationProperties(prefix = "starmap")
-public record StarmapProperties(@DefaultValue @NotNull @Valid Grouping grouping) {
+public record StarmapProperties(
+    @DefaultValue @NotNull @Valid Grouping grouping,
+    @DefaultValue @NotNull @Valid Measure measure) {
+
+  /**
+   * The limits of measuring (REQ-MAP-001, REQ-MAP-007).
+   *
+   * @param maxPoints the most points of a measurement
+   * @param budget how many measurements a member may send per minute
+   */
+  public record Measure(
+      @DefaultValue("10") @Min(2) int maxPoints, @DefaultValue("60") @Min(1) int budget) {}
 
   /**
    * How places are grouped by celestial body (REQ-MAP-011).
