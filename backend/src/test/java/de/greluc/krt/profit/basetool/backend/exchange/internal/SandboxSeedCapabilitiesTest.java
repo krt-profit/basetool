@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.exchange.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import de.greluc.krt.profit.basetool.testsupport.exchange.ExchangeSeam;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -33,8 +34,8 @@ import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
 /**
- * The sandbox seed grants {@code sandbox-client} every capability and switches the bank route
- * family, the job-order family and the job-order writes on, as the sandbox page promises
+ * The sandbox seed grants {@code sandbox-client} every capability a route demands and switches the
+ * bank route family, the job-order family and the job-order writes on, as the sandbox page promises
  * (REQ-XCH-029).
  */
 class SandboxSeedCapabilitiesTest {
@@ -47,11 +48,12 @@ class SandboxSeedCapabilitiesTest {
   private static final Pattern SCOPE = Pattern.compile("'(exchange\\.[a-z.]+)'");
 
   @Test
-  void theSandboxClientIsGrantedEveryCapability() throws IOException {
-    Set<String> every = new TreeSet<>();
-    Arrays.stream(ExchangeCapability.values()).forEach(c -> every.add(c.getScope()));
+  void theSandboxClientIsGrantedEveryCapabilityWithARoute() throws IOException {
+    Set<String> routed = new TreeSet<>();
+    Arrays.stream(ExchangeCapability.values()).forEach(c -> routed.add(c.getScope()));
+    routed.removeAll(ExchangeSeam.UNROUTED_SCOPES);
 
-    assertThat(sandboxClientScopes()).containsExactlyElementsOf(every);
+    assertThat(sandboxClientScopes()).containsExactlyElementsOf(routed);
   }
 
   @Test

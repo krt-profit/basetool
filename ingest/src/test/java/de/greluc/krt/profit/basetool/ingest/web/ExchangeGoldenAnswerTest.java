@@ -65,6 +65,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
@@ -121,7 +122,11 @@ class ExchangeGoldenAnswerTest {
 
   private static final String USER_AGENT = "VerseKit/2.1.0";
 
-  private static final Set<String> SCOPES = ExchangeSeam.CAPABILITY_SCOPES;
+  /** Every scope a route reads, which is what the golden client holds. */
+  private static final Set<String> SCOPES =
+      ExchangeSeam.CAPABILITY_SCOPES.stream()
+          .filter(scope -> !ExchangeSeam.UNROUTED_SCOPES.contains(scope))
+          .collect(Collectors.toUnmodifiableSet());
 
   /** Relayed request headers left out of a golden, each with the reason. */
   private static final Map<String, String> UNRECORDED_RELAY_HEADERS =

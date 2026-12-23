@@ -24,7 +24,7 @@ import java.nio.file.Path;
 import org.jetbrains.annotations.NotNull;
 
 /** Resolves repository-relative paths for tests that read files outside the frontend module. */
-final class RepositoryPaths {
+public final class RepositoryPaths {
 
   private RepositoryPaths() {}
 
@@ -35,7 +35,7 @@ final class RepositoryPaths {
    * @param repositoryRelative the path relative to the repository root
    * @return the module-relative candidate if it exists, the root-relative one otherwise
    */
-  static @NotNull Path resolve(@NotNull String repositoryRelative) {
+  public static @NotNull Path resolve(@NotNull String repositoryRelative) {
     Path fromModule = Path.of("..").resolve(repositoryRelative);
     return Files.exists(fromModule) ? fromModule : Path.of(repositoryRelative);
   }

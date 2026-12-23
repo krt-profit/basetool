@@ -117,6 +117,12 @@ body:
         - label: exchange.catalog.loadouts.read
         - label: exchange.catalog.starmap.read
         - label: exchange.catalog.shops.read
+        - label: exchange.traderoutes.plan
+        - label: exchange.traderoutes.read
+        - label: exchange.traderoutes.write
+        - label: exchange.traderoutes.fly
+        - label: exchange.stopratings.read
+        - label: exchange.stopratings.write
 
   - type: textarea
     id: purpose

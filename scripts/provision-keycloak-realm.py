@@ -189,6 +189,12 @@ EXCHANGE_SCOPES: list[tuple[str, str]] = [
     ("exchange.catalog.loadouts.read", "xchConsentCatalogRead"),
     ("exchange.catalog.starmap.read", "xchConsentCatalogRead"),
     ("exchange.catalog.shops.read", "xchConsentCatalogRead"),
+    ("exchange.traderoutes.plan", "xchConsentTradeRoutesPlan"),
+    ("exchange.traderoutes.read", "xchConsentTradeRoutesRead"),
+    ("exchange.traderoutes.write", "xchConsentTradeRoutesWrite"),
+    ("exchange.traderoutes.fly", "xchConsentTradeRoutesFly"),
+    ("exchange.stopratings.read", "xchConsentStopRatingsRead"),
+    ("exchange.stopratings.write", "xchConsentStopRatingsWrite"),
 ]
 EXCHANGE_SCOPE_NAMES = [name for name, _ in EXCHANGE_SCOPES]
 

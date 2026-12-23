@@ -376,8 +376,8 @@ account check; the others have none.
 one: public, device grant only, consent required, DPoP-bound tokens, no redirect URI, every
 `exchange.*` scope and `offline_access` optional. Its Web Origins are `*`, as for an approved
 extension with a Firefox build, so a browser extension can sign in with it. The registry lists it
-`ACTIVE` with every capability, the three bank scopes and the two job-order scopes included, and
-the default limits.
+`ACTIVE` with every capability a route demands, the three bank scopes and the two job-order scopes
+included, and the default limits.
 
 `sandbox-suspended-client` has the same shape, but the registry lists it `SUSPENDED`, with only
 `exchange.connect` and `exchange.blueprints.read`: every call with its token is refused with

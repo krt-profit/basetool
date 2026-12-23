@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.exchange.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -30,13 +31,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeCapability;
 import de.greluc.krt.profit.basetool.backend.exchange.internal.ExchangeSwitch;
+import jakarta.persistence.EntityManager;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -67,6 +74,8 @@ class AdminExchangeRegistryControllerTest {
       """;
 
   @Autowired private WebApplicationContext context;
+
+  @Autowired private EntityManager entityManager;
 
   private MockMvc mockMvc;
 
@@ -162,29 +171,87 @@ class AdminExchangeRegistryControllerTest {
         .andExpect(status().isBadRequest());
   }
 
-  @Test
-  void thePatchChangeWriteIsGrantedOnlyWithItsRead() throws Exception {
+  @ParameterizedTest
+  @CsvSource({
+    "exchange.patch.write, exchange.patch.read",
+    "exchange.traderoutes.write, exchange.traderoutes.read",
+    "exchange.stopratings.write, exchange.stopratings.read"
+  })
+  void aWriteIsGrantedOnlyWithItsRead(String write, String read) throws Exception {
     mockMvc
         .perform(
             post(CLIENTS)
                 .with(admin())
                 .header("Accept-Language", "en")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    VALID.replace(
-                        "\"exchange.connect\",", "\"exchange.connect\",\"exchange.patch.write\",")))
+                .content(granting(write)))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.detail").value(containsString("only together with")));
+        .andExpect(
+            jsonPath("$.detail")
+                .value(
+                    allOf(
+                        containsString(write),
+                        containsString("only together with"),
+                        containsString(read))));
+    String created =
+        mockMvc
+            .perform(
+                post(CLIENTS)
+                    .with(admin())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(granting(read, write)))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    String id = JsonPath.read(created, "$.id");
+    Number version = JsonPath.read(created, "$.version");
+    mockMvc
+        .perform(
+            put(CLIENTS + "/" + id)
+                .with(admin())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"displayName":"VerseKit","capabilities":["exchange.connect","%s"],
+                     "contactUrl":"https://example.org/privacy","version":%s}
+                    """
+                        .formatted(write, version)))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void everyCapabilityCanBeGranted() throws Exception {
+    String[] scopes =
+        Arrays.stream(ExchangeCapability.values())
+            .filter(capability -> capability != ExchangeCapability.CONNECT)
+            .map(ExchangeCapability::getScope)
+            .toArray(String[]::new);
     mockMvc
         .perform(
             post(CLIENTS)
                 .with(admin())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    VALID.replace(
-                        "\"exchange.connect\",",
-                        "\"exchange.connect\",\"exchange.patch.read\",\"exchange.patch.write\",")))
-        .andExpect(status().isCreated());
+                .content(granting(scopes)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.capabilities.length()").value(scopes.length + 1));
+    entityManager.flush();
+  }
+
+  /**
+   * The valid registration with further capabilities beside its own.
+   *
+   * @param scopes the further scopes
+   * @return the request body
+   */
+  private static @NotNull String granting(@NotNull String... scopes) {
+    return VALID.replace(
+        "\"exchange.connect\",\"exchange.blueprints.read\"",
+        Stream.concat(Stream.of("exchange.connect"), Arrays.stream(scopes))
+            .distinct()
+            .map(scope -> "\"" + scope + "\"")
+            .collect(Collectors.joining(",")));
   }
 
   @Test

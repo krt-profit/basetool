@@ -655,7 +655,7 @@ public final class ExchangeSeam {
           INSTALLATION_HEADER,
           CONNECTED_AT_HEADER);
 
-  /** The thirty-five capability scopes. */
+  /** The forty-one capability scopes. */
   public static final @Unmodifiable Set<String> CAPABILITY_SCOPES =
       Set.of(
           CONNECT,
@@ -692,7 +692,13 @@ public final class ExchangeSeam {
           "exchange.catalog.ships.read",
           "exchange.catalog.loadouts.read",
           "exchange.catalog.starmap.read",
-          "exchange.catalog.shops.read");
+          "exchange.catalog.shops.read",
+          "exchange.traderoutes.plan",
+          "exchange.traderoutes.read",
+          "exchange.traderoutes.write",
+          "exchange.traderoutes.fly",
+          "exchange.stopratings.read",
+          "exchange.stopratings.write");
 
   /**
    * The capability scopes that gate no route of their own and add to the answer of another route's
@@ -700,6 +706,16 @@ public final class ExchangeSeam {
    */
   public static final @Unmodifiable Set<String> ADDITIVE_SCOPES =
       Set.of("exchange.orgstock.details", "exchange.demand.details");
+
+  /** The capability scopes no route demands and no client is granted (REQ-TXCH-002). */
+  public static final @Unmodifiable Set<String> UNROUTED_SCOPES =
+      Set.of(
+          "exchange.traderoutes.plan",
+          "exchange.traderoutes.read",
+          "exchange.traderoutes.write",
+          "exchange.traderoutes.fly",
+          "exchange.stopratings.read",
+          "exchange.stopratings.write");
 
   /**
    * The registry gate's codes, each with the only status either side answers it with (REQ-XCH-025).

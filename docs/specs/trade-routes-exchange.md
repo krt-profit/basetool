@@ -95,9 +95,12 @@ The guiding rules:
 
 **Acceptance**
 
-- [ ] The six scopes exist in the registry, the realm, the consent screen (DE/EN), the admin client
-  page and the application form; no client is granted them.
-- [ ] A grant of a write scope without its read scope is refused.
+- [x] The six scopes exist in the registry, the realm, the consent screen (DE/EN), the admin client
+  page and the application form; no client is granted them. *`ExchangeCapabilitySurfacesTest`,
+  `AdminExchangeRegistryControllerTest`, `provision-keycloak-realm.test.sh`,
+  `build-sandbox-realm.py --check`; `SandboxSeedCapabilitiesTest` holds the sandbox seed to it.*
+- [x] A grant of a write scope without its read scope is refused.
+  *`AdminExchangeRegistryControllerTest`.*
 - [ ] Opening a saved route without `.read`, a flight base without `.fly` and a hangar ship without
   `exchange.hangar.read` each answer `403 SCOPE_MISSING`.
 

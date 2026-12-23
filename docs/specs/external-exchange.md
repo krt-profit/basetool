@@ -364,6 +364,11 @@ Loadouts add `exchange.loadouts.read` / `.write` / `.notes` / `.share` (specifie
 `.read` is granted only with `exchange.hangar.read`, the other three only with `.read`
 ([REQ-LXCH-002](loadouts-exchange.md#req-lxch-002--four-scopes-each-with-its-consent-line)).
 
+Trade routes add `exchange.traderoutes.plan` / `.read` / `.write` / `.fly` and
+`exchange.stopratings.read` / `.write`. The scopes exist and gate no route yet, and no client is
+granted them; each `.write` is granted only with its `.read`
+([REQ-TXCH-002](trade-routes-exchange.md#req-txch-002--six-scopes-each-with-its-consent-line)).
+
 **Acceptance**
 
 - [x] Gate tests for a scope missing from the token, a scope not granted in the registry, and a
@@ -2736,8 +2741,9 @@ admin suspension), `ExchangeSyncE2eTest` (corpus round trip, confirmed mass chan
       and the DPoP-signed call it shares with the smoke test live in `scripts/sandbox_client.py`.
       `docker-compose.sandbox-load.yml` adds the management ports, which the metrics need, and
       makes the budget and the answers' lifetime settable.*
-- [x] The seed grants `sandbox-client` every capability the registry knows, the bank scopes
-      included, and switches the exchange and the bank route family on (REQ-BXCH-006).
+- [x] The seed grants `sandbox-client` every capability a route demands, the bank scopes
+      included, and switches the exchange and the bank route family on (REQ-BXCH-006). A capability
+      whose routes do not exist yet is granted to no client (REQ-TXCH-002).
       *`SandboxSeedCapabilitiesTest` compares the seeded capabilities with `ExchangeCapability`.*
 - [x] Third parties try the whole job-order family, writes included (REQ-OXCH-001…010). The realm
       and the seed carry `sandbox-logistician` (`5a4d0000-0000-4000-8000-000000000004`), a member
