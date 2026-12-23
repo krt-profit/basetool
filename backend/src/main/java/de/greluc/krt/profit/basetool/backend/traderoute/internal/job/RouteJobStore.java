@@ -1,0 +1,276 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.traderoute.internal.job;
+
+import de.greluc.krt.profit.basetool.backend.traderoute.api.RouteJobStatus;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Keeps the route jobs where every replica finds them (REQ-TRADE-039). A job is readable for thirty
+ * minutes after its end.
+ */
+@Component
+@RequiredArgsConstructor
+class RouteJobStore {
+
+  /** How long a job is readable after its end. */
+  static final Duration READABLE = Duration.ofMinutes(30);
+
+  /** How long a computation counts as alive without a sign of its worker. */
+  static final Duration LEASE = Duration.ofSeconds(15);
+
+  /** Longer than any computation waits, runs and is read; only a lost one lives so long. */
+  private static final Duration UNFINISHED = Duration.ofHours(2);
+
+  private static final String ROOT = "traderoute:";
+  private static final String JOB = ROOT + "job:";
+  private static final String RUN = ROOT + "run:";
+  private static final String HOLDERS = ROOT + "holders:";
+  private static final String LEASED = ROOT + "lease:";
+  private static final String FINGERPRINT = ROOT + "fingerprint:";
+  private static final String SEARCH = ROOT + "search:";
+
+  private final SharedStore store;
+  private final JsonMapper json;
+  private final Clock clock;
+
+  /**
+   * Stores a job.
+   *
+   * @param ticket the job
+   * @param run its computation
+   */
+  void save(@NotNull JobTicket ticket, @NotNull RouteRun run) {
+    store.write(JOB + ticket.id(), CompactJson.write(json, ticket), lifetimeOf(run));
+  }
+
+  /**
+   * Stores a computation. An ended one lives for the readable time from now on.
+   *
+   * @param run the computation
+   */
+  void save(@NotNull RouteRun run) {
+    store.write(RUN + run.id(), CompactJson.write(json, run), lifetimeOf(run));
+  }
+
+  /**
+   * Finds a job of a member and channel.
+   *
+   * @param jobId the job
+   * @param owner who asks
+   * @return the job, or nothing when it is unknown, expired or another's
+   */
+  @NotNull
+  Optional<JobTicket> find(@NotNull UUID jobId, @NotNull JobOwner owner) {
+    return store
+        .read(JOB + jobId)
+        .map(text -> CompactJson.read(json, text, JobTicket.class))
+        .filter(ticket -> ticket.owner().equals(owner));
+  }
+
+  /**
+   * Finds a computation. One whose worker gave no sign for too long has ended as aborted.
+   *
+   * @param runId the computation
+   * @return the computation, or nothing when it is unknown or expired
+   */
+  @NotNull
+  Optional<RouteRun> find(@NotNull UUID runId) {
+    Optional<RouteRun> found = read(runId);
+    if (found.isEmpty() || found.get().status().isEnded() || isLeased(runId)) {
+      return found;
+    }
+    return read(runId)
+        .map(run -> {
+          if (run.status().isEnded()) {
+            return run;
+          }
+          RouteRun aborted =
+              run.ended(RouteJobStatus.ABORTED, clock.instant(), null, run.currentUntil());
+          save(aborted);
+          return aborted;
+        });
+  }
+
+  @NotNull
+  private Optional<RouteRun> read(@NotNull UUID runId) {
+    return store.read(RUN + runId).map(text -> CompactJson.read(json, text, RouteRun.class));
+  }
+
+  /**
+   * Forgets a computation nobody waits for.
+   *
+   * @param runId the computation
+   */
+  void forget(@NotNull UUID runId) {
+    store.remove(RUN + runId);
+    store.remove(LEASED + runId);
+    store.remove(HOLDERS + runId);
+  }
+
+  /**
+   * Forgets a job.
+   *
+   * @param ticket the job
+   */
+  void forget(@NotNull JobTicket ticket) {
+    store.remove(JOB + ticket.id());
+  }
+
+  /**
+   * Marks a computation as alive.
+   *
+   * @param runId the computation
+   */
+  void lease(@NotNull UUID runId) {
+    store.write(LEASED + runId, "", LEASE);
+  }
+
+  /**
+   * Gives a sign of life.
+   *
+   * @param runId the computation
+   * @return {@code false} when the last sign is too old and the computation counts as aborted
+   */
+  boolean renewLease(@NotNull UUID runId) {
+    return store.prolong(LEASED + runId, LEASE);
+  }
+
+  private boolean isLeased(@NotNull UUID runId) {
+    return store.read(LEASED + runId).isPresent();
+  }
+
+  /**
+   * Ends the bookkeeping of a computation that is over and lets its jobs live for the readable
+   * time.
+   *
+   * @param runId the computation
+   */
+  void settle(@NotNull UUID runId) {
+    holders(runId).forEach(holder -> store.prolong(JOB + holder.jobId(), READABLE));
+    store.remove(HOLDERS + runId);
+    store.remove(LEASED + runId);
+  }
+
+  /**
+   * Lets a job wait for a computation.
+   *
+   * @param runId the computation
+   * @param holder the job
+   */
+  void hold(@NotNull UUID runId, @NotNull JobHolder holder) {
+    store.add(HOLDERS + runId, holder.text(), UNFINISHED);
+  }
+
+  /**
+   * Takes a job off a computation.
+   *
+   * @param runId the computation
+   * @param holder the job
+   */
+  void release(@NotNull UUID runId, @NotNull JobHolder holder) {
+    store.take(HOLDERS + runId, holder.text());
+  }
+
+  /**
+   * Lists the jobs that wait for a computation.
+   *
+   * @param runId the computation
+   * @return the jobs
+   */
+  @NotNull
+  @Unmodifiable
+  List<JobHolder> holders(@NotNull UUID runId) {
+    return store.members(HOLDERS + runId).stream().map(JobHolder::parse).toList();
+  }
+
+  /**
+   * Finds the computation of a request.
+   *
+   * @param fingerprint the request's fingerprint
+   * @return the computation, or nothing when no lately asked request equals it
+   */
+  @NotNull
+  Optional<UUID> runOf(@NotNull String fingerprint) {
+    return store.read(FINGERPRINT + fingerprint).map(UUID::fromString);
+  }
+
+  /**
+   * Names the computation of a request unless one is named.
+   *
+   * @param fingerprint the request's fingerprint
+   * @param runId the computation
+   * @return whether none was named
+   */
+  boolean claim(@NotNull String fingerprint, @NotNull UUID runId) {
+    return store.claim(FINGERPRINT + fingerprint, runId.toString(), UNFINISHED);
+  }
+
+  /**
+   * Names the computation of a request, whichever was named before.
+   *
+   * @param fingerprint the request's fingerprint
+   * @param runId the computation
+   */
+  void replace(@NotNull String fingerprint, @NotNull UUID runId) {
+    store.write(FINGERPRINT + fingerprint, runId.toString(), UNFINISHED);
+  }
+
+  /**
+   * Stops offering a computation to equal requests.
+   *
+   * @param fingerprint the request's fingerprint
+   * @param runId the computation
+   */
+  void withdraw(@NotNull String fingerprint, @NotNull UUID runId) {
+    if (runOf(fingerprint).filter(runId::equals).isPresent()) {
+      store.remove(FINGERPRINT + fingerprint);
+    }
+  }
+
+  /**
+   * Makes a job the one search of its member and channel (REQ-TRADE-042).
+   *
+   * @param ticket the job
+   * @return the search it replaces, or nothing when there was none
+   */
+  @NotNull
+  Optional<UUID> replaceSearch(@NotNull JobTicket ticket) {
+    JobOwner owner = ticket.owner();
+    String channel = owner.channel().isExchange() ? owner.channel().clientId() : "";
+    return store
+        .swap(SEARCH + owner.memberId() + ":" + channel, ticket.id().toString(), UNFINISHED)
+        .map(UUID::fromString);
+  }
+
+  @NotNull
+  private static Duration lifetimeOf(@NotNull RouteRun run) {
+    return run.status().isEnded() ? READABLE : UNFINISHED;
+  }
+}
