@@ -1,4 +1,4 @@
-> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-11-02.
+> **Doc type:** Living spec — kept in sync with `main`. Last reviewed: 2026-12-23.
 > **Owner area:** API · **Related:** [`security-and-access.md`](security-and-access.md), [`observability.md`](observability.md)
 
 # API conventions
@@ -1903,6 +1903,47 @@ unreadable body.
 `TechnicalContractsTest`, `ExchangeMassChangeControllerTest` · **Code:**
 `NormalizedStringDeserializer`, `GlobalBindingAdvice`, `StringNormalization#capFor` · **Related:**
 REQ-API-003, REQ-API-015, REQ-XCH-021
+
+---
+
+### REQ-API-030 — An inbound decimal number has a bounded scale
+
+A decimal number is read only when its scale lies between -325 and 325, the range a double needs
+when it is written as a decimal, so no number a browser can hold is refused. The limit applies
+before validation and before any arithmetic, so the cost of a number depends on the digits sent and
+never on its exponent. The limit is `DecimalLimits` in `technical-support`:
+
+- **JSON (backend):** every `BigDecimal` of a body, sent as a number or as a string, in a property,
+  a list or a map (`LimitedBigDecimalDeserializer`).
+- **Form binding (frontend):** every `BigDecimal` form field and request parameter
+  (`LimitedBigDecimalEditor` through `GlobalBindingAdvice`). The text also has at most 1 000
+  characters, the length Jackson allows a JSON number.
+- **JSON (ingest gateway):** no limit of its own. The gateway reads every body as a JSON tree, whose
+  decimals are doubles, and relays that tree.
+- **JSON (frontend):** no limit of its own. The frontend relays a decimal of a JSON body unchanged,
+  and the backend refuses it.
+
+A number beyond the limit answers `400` as an unreadable body, in a form as a binding error of its
+field. A number within the limit reaches the ordinary validation (REQ-API-003), so a field keeps its
+own bounds.
+
+A number read from text by hand is outside this limit and needs its own bound. So is a body read as
+a JSON tree, whose decimals are doubles.
+
+**Acceptance**
+
+- [x] The mapper reads every decimal up to the limit with its value and scale, the largest and the
+  smallest double and the largest and smallest amount a `NUMERIC(19, 4)` column stores included, and
+  refuses one beyond it in a property, a string, a list, a map and at the root
+  (`JacksonConfigTest`).
+- [x] A bank deposit with an amount beyond the limit answers `400` as an unreadable body
+  (`BankControllerSecurityTest`).
+- [x] A form decimal within the limit binds unchanged and an empty one as `null`; one beyond the
+  limit, or longer than 1 000 characters, is a binding error (`GlobalBindingAdviceTest`).
+
+**Enforced by:** `JacksonConfigTest`, `BankControllerSecurityTest`, `GlobalBindingAdviceTest`,
+`DecimalLimitsTest` · **Code:** `DecimalLimits`, `LimitedBigDecimalDeserializer`, `JacksonConfig`,
+`LimitedBigDecimalEditor`, `GlobalBindingAdvice` · **Related:** REQ-API-003, REQ-API-024
 
 ---
 

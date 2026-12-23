@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.kernel.web;
 import de.greluc.krt.profit.basetool.frontend.kernel.layout.UsesLayoutModel;
 import jakarta.validation.constraints.Size;
 import java.lang.reflect.Field;
+import java.math.BigDecimal;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.core.ResolvableType;
@@ -30,9 +31,9 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.InitBinder;
 
 /**
- * Registers the trimming, length-capping {@code String} property editor for every controller,
- * including the REST controllers whose {@code @RequestParam} and {@code @PathVariable} strings go
- * through the {@link WebDataBinder}.
+ * Registers the trimming, length-capping {@code String} property editor and the limiting {@link
+ * BigDecimal} one for every controller, including the REST controllers whose {@code @RequestParam}
+ * and {@code @PathVariable} values go through the {@link WebDataBinder}.
  *
  * <p>Deliberately not scoped to {@link UsesLayoutModel}.
  */
@@ -43,6 +44,7 @@ public class GlobalBindingAdvice {
    * and length-capped before validation runs. The cap is {@link
    * StringNormalization#MAX_FREE_TEXT_LENGTH}, or the largest {@link Size#max()} a {@code String}
    * field of the bound form declares above it; each field's own {@link Size} then validates it.
+   * Registers {@link LimitedBigDecimalEditor} for every decimal number.
    */
   @InitBinder
   public void initBinder(@NotNull WebDataBinder binder) {
@@ -50,6 +52,7 @@ public class GlobalBindingAdvice {
         String.class,
         new NormalizedStringEditor(
             StringNormalization.capFor(longestDeclaredString(formType(binder))), true));
+    binder.registerCustomEditor(BigDecimal.class, new LimitedBigDecimalEditor());
   }
 
   @Nullable
