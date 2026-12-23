@@ -175,6 +175,7 @@ public class CatalogueMentionSource implements PersonMentionSource {
         "game_item_stat",
         "game_item_tags",
         "game_item_weapon_mode",
+        "jump_point_edge",
         "jurisdiction",
         "loaner_matrix_application",
         "loaner_matrix_revision",
