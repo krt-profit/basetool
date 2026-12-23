@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MapPlaceRepository.LinkedPlaceRow;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -49,7 +50,7 @@ final class MapObjectSystems {
    */
   MapObjectSystems(
       @NotNull List<StarSystem> systems,
-      @NotNull List<StarmapObject> objects,
+      @NotNull Collection<StarmapObject> objects,
       @NotNull Map<UUID, List<LinkedPlaceRow>> linked) {
     for (StarSystem system : systems) {
       String name = StarmapNames.normalise(system.getName());

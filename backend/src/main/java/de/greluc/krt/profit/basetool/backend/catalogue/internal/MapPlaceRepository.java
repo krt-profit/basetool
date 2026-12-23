@@ -20,7 +20,9 @@
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.Query;
@@ -67,67 +69,84 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
   String LINKED = " WHERE x.starmap_object_id IS NOT NULL AND x.name IS NOT NULL ";
 
   /**
-   * Reads the planets, moons, cities, space stations, outposts and points of interest that are
+   * Selects the planets, moons, cities, space stations, outposts and points of interest that are
    * linked to a starmap object. Orbits and star systems share the names of the bodies they stand
    * for and are left out.
+   */
+  String LINKED_PLACES =
+      NAMES
+          + NO_NICKNAME
+          + NO_STATION
+          + " FALSE AS refinery"
+          + NO_FACILITIES
+          + " FROM planet x"
+          + LINKED
+          + " UNION ALL "
+          + NAMES
+          + NO_NICKNAME
+          + NO_STATION
+          + " FALSE AS refinery"
+          + NO_FACILITIES
+          + " FROM moon x"
+          + LINKED
+          + " UNION ALL "
+          + NAMES
+          + NO_NICKNAME
+          + NO_STATION
+          + " x.has_refinery_terminal AS refinery"
+          + FACILITIES
+          + " FROM city x"
+          + LINKED
+          + " UNION ALL "
+          + NAMES
+          + NICKNAME
+          + " TRUE AS station, COALESCE(x.is_jump_point, FALSE) AS gateway,"
+          + " x.has_refinery_terminal AS refinery"
+          + FACILITIES
+          + " FROM space_station x"
+          + LINKED
+          + " UNION ALL "
+          + NAMES
+          + NICKNAME
+          + NO_STATION
+          + " FALSE AS refinery"
+          + FACILITIES
+          + " FROM outpost x"
+          + LINKED
+          + " UNION ALL "
+          + NAMES
+          + NICKNAME
+          + NO_STATION
+          + " FALSE AS refinery"
+          + FACILITIES
+          + " FROM poi x"
+          + LINKED;
+
+  /** The order of {@link #LINKED_PLACES}. */
+  String BY_OBJECT = " ORDER BY objectId, name, code";
+
+  /**
+   * Reads the linked UEX places.
    *
+   * @return the linked rows, ordered by object and name
+   */
+  @Query(value = LINKED_PLACES + BY_OBJECT, nativeQuery = true)
+  List<LinkedPlaceRow> findLinkedPlaces();
+
+  /**
+   * Reads the UEX places linked to some objects.
+   *
+   * @param objectIds the starmap objects; never empty
    * @return the linked rows, ordered by object and name
    */
   @Query(
       value =
-          NAMES
-              + NO_NICKNAME
-              + NO_STATION
-              + " FALSE AS refinery"
-              + NO_FACILITIES
-              + " FROM planet x"
-              + LINKED
-              + " UNION ALL "
-              + NAMES
-              + NO_NICKNAME
-              + NO_STATION
-              + " FALSE AS refinery"
-              + NO_FACILITIES
-              + " FROM moon x"
-              + LINKED
-              + " UNION ALL "
-              + NAMES
-              + NO_NICKNAME
-              + NO_STATION
-              + " x.has_refinery_terminal AS refinery"
-              + FACILITIES
-              + " FROM city x"
-              + LINKED
-              + " UNION ALL "
-              + NAMES
-              + NICKNAME
-              + " TRUE AS station, COALESCE(x.is_jump_point, FALSE) AS gateway,"
-              + " x.has_refinery_terminal AS refinery"
-              + FACILITIES
-              + " FROM space_station x"
-              + LINKED
-              + " UNION ALL "
-              + NAMES
-              + NICKNAME
-              + NO_STATION
-              + " FALSE AS refinery"
-              + FACILITIES
-              + " FROM outpost x"
-              + LINKED
-              + " UNION ALL "
-              + NAMES
-              + NICKNAME
-              + NO_STATION
-              + " FALSE AS refinery"
-              + FACILITIES
-              + " FROM poi x"
-              + LINKED
-              + " ORDER BY objectId, name, code",
+          "SELECT * FROM (" + LINKED_PLACES + ") p WHERE p.objectId IN (:objectIds)" + BY_OBJECT,
       nativeQuery = true)
-  List<LinkedPlaceRow> findLinkedPlaces();
+  List<LinkedPlaceRow> findLinkedPlacesOf(@Param("objectIds") Collection<UUID> objectIds);
 
   /**
-   * Reads what UEX states about the places linked to one object.
+   * Reads what UEX states about the live places linked to one object.
    *
    * @param objectId the starmap object
    * @return one row per linked place, by name
@@ -139,54 +158,87 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
           s.monitored AS monitored FROM (
             SELECT name, faction_name AS faction, jurisdiction_name AS jurisdiction,
               CAST(NULL AS BOOLEAN) AS armistice, CAST(NULL AS BOOLEAN) AS monitored
-            FROM planet WHERE starmap_object_id = :objectId
+            FROM planet WHERE starmap_object_id = :objectId AND is_available_live IS NOT FALSE
             UNION ALL
             SELECT name, faction_name, jurisdiction_name, NULL, NULL
-            FROM moon WHERE starmap_object_id = :objectId
+            FROM moon WHERE starmap_object_id = :objectId AND is_available_live IS NOT FALSE
             UNION ALL
             SELECT name, faction_name, jurisdiction_name, is_armistice, is_monitored
-            FROM city WHERE starmap_object_id = :objectId
+            FROM city WHERE starmap_object_id = :objectId AND is_available_live IS NOT FALSE
             UNION ALL
             SELECT name, faction_name, jurisdiction_name, is_armistice, is_monitored
-            FROM space_station WHERE starmap_object_id = :objectId
+            FROM space_station WHERE starmap_object_id = :objectId AND is_available_live IS NOT FALSE
             UNION ALL
             SELECT name, faction_name, jurisdiction_name, is_armistice, is_monitored
-            FROM outpost WHERE starmap_object_id = :objectId
+            FROM outpost WHERE starmap_object_id = :objectId AND is_available_live IS NOT FALSE
             UNION ALL
             SELECT name, faction_name, jurisdiction_name, is_armistice, is_monitored
-            FROM poi WHERE starmap_object_id = :objectId) s
+            FROM poi WHERE starmap_object_id = :objectId AND is_available_live IS NOT FALSE) s
           ORDER BY s.name
           """,
       nativeQuery = true)
   List<PlaceStatementRow> findStatements(@Param("objectId") UUID objectId);
 
-  /**
-   * Reads the terminals that are live and that no admin hid.
-   *
-   * @return the terminals by name
-   */
-  @Query(
+  /** Selects the terminals that are live and that no admin hid. */
+  String SHOWN_TERMINALS =
       """
       SELECT t.id AS id, t.name AS name, t.code AS code, t.type AS type FROM Terminal t
       WHERE t.hidden = FALSE AND t.name IS NOT NULL
         AND (t.isAvailableLive IS NULL OR t.isAvailableLive = TRUE)
-      ORDER BY t.name, t.id
-      """)
+      """;
+
+  /** The order of {@link #SHOWN_TERMINALS}. */
+  String BY_TERMINAL_NAME = " ORDER BY t.name, t.id";
+
+  /**
+   * Reads the terminals the starmap shows.
+   *
+   * @return the terminals by name
+   */
+  @Query(SHOWN_TERMINALS + BY_TERMINAL_NAME)
   List<TerminalRow> findShownTerminals();
 
   /**
-   * Reads the shops the last import has.
+   * Reads those of some terminals that the starmap shows.
    *
-   * @return the shops by name
+   * @param ids the terminals
+   * @return the shown ones by name
    */
-  @Query(
+  @Query(SHOWN_TERMINALS + " AND t.id IN :ids" + BY_TERMINAL_NAME)
+  List<TerminalRow> findShownTerminalsAmong(@Param("ids") Collection<UUID> ids);
+
+  /** Selects the shops the last import has. */
+  String SHOWN_SHOPS =
       """
       SELECT s.id AS id, COALESCE(s.registryName, s.entityName, s.shopKey) AS name,
       s.kind AS kind, s.starmapObjectId AS objectId, s.terminalId AS terminalId FROM Shop s
       WHERE s.p4kDeletedAt IS NULL AND s.p4kHiddenAt IS NULL
-      ORDER BY COALESCE(s.registryName, s.entityName, s.shopKey), s.id
-      """)
+      """;
+
+  /** The order of {@link #SHOWN_SHOPS}. */
+  String BY_SHOP_NAME = " ORDER BY COALESCE(s.registryName, s.entityName, s.shopKey), s.id";
+
+  /**
+   * Reads the shops the starmap shows.
+   *
+   * @return the shops by name
+   */
+  @Query(SHOWN_SHOPS + BY_SHOP_NAME)
   List<ShopRow> findShownShops();
+
+  /**
+   * Reads the shown shops the import puts at an object or that are linked to one of some terminals.
+   *
+   * @param objectId the starmap object
+   * @param terminalIds the terminals
+   * @return the shops by name
+   */
+  @Query(
+      SHOWN_SHOPS
+          + " AND (s.starmapObjectId = :objectId OR s.terminalId IN :terminalIds)"
+          + BY_SHOP_NAME)
+  List<ShopRow> findShownShopsOf(
+      @Param("objectId") UUID objectId, @Param("terminalIds") Collection<UUID> terminalIds);
 
   /**
    * Reads the names of the storage places, whose ids are those of their starmap objects.
@@ -195,6 +247,15 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
    */
   @Query("SELECT l.id AS id, l.name AS name FROM Location l")
   List<StorageRow> findStoragePlaces();
+
+  /**
+   * Reads the name of an object's storage place.
+   *
+   * @param objectId the starmap object
+   * @return the storage place, one taken out of the pickers included
+   */
+  @Query("SELECT l.id AS id, l.name AS name FROM Location l WHERE l.id = :objectId")
+  Optional<StorageRow> findStoragePlace(@Param("objectId") UUID objectId);
 
   /** A UEX place that is linked to a starmap object. */
   interface LinkedPlaceRow {

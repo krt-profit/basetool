@@ -23,24 +23,18 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapStationLink;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MapPlaceRepository.LinkedPlaceRow;
-import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
-import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -58,14 +52,14 @@ class StoredMapCatalogue implements MapCatalogueReader {
 
   private final StarmapObjectRepository objects;
   private final StarSystemRepository starSystems;
-  private final MapPlaceRepository places;
-  private final TerminalPlaceObjects terminalPlaces;
+  private final MapPlaceContentsReader contents;
   private final StarmapVisibility visibility;
 
   @NotNull
   @Override
   public MapCatalogueFacts read() {
     List<StarSystem> systems = starSystems.findAll(BY_ID);
+    List<StarmapObject> rows = objects.findAll(BY_ID);
     return new MapCatalogueFacts(
         systems.stream()
             .map(system ->
@@ -74,33 +68,38 @@ class StoredMapCatalogue implements MapCatalogueReader {
                     system.getName(),
                     Boolean.TRUE.equals(system.getIsAvailableLive())))
             .toList(),
-        factsOf(objects.findAll(BY_ID), systems));
+        factsOf(rows, rows, systems, contents.all()));
   }
 
   /**
-   * Reads one stored starmap object as {@link #read()} does.
+   * Reads one stored starmap object as {@link #read()} does, from the rows that concern it.
    *
    * @param objectId the object
    * @return the object, or empty when there is none
    */
   @NotNull
   Optional<MapObjectFacts> find(@NotNull UUID objectId) {
-    List<StarmapObject> line = lineOf(objectId);
-    return line.isEmpty()
-        ? Optional.empty()
-        : factsOf(line, starSystems.findAll(BY_ID)).stream()
-            .filter(facts -> facts.id().equals(objectId))
-            .findFirst();
+    Map<UUID, StarmapObject> line = lineOf(objectId);
+    if (line.isEmpty()) {
+      return Optional.empty();
+    }
+    return factsOf(
+            List.of(line.get(objectId)),
+            line.values(),
+            starSystems.findAll(BY_ID),
+            contents.at(objectId, line.keySet()))
+        .stream()
+        .findFirst();
   }
 
   /**
    * Reads an object and its ancestors, which decide the star system of one that names none.
    *
    * @param objectId the object
-   * @return the object first, or nothing when it does not exist
+   * @return the objects by id, empty when the object does not exist
    */
   @NotNull
-  private List<StarmapObject> lineOf(@NotNull UUID objectId) {
+  private Map<UUID, StarmapObject> lineOf(@NotNull UUID objectId) {
     Map<UUID, StarmapObject> line = new LinkedHashMap<>();
     UUID next = objectId;
     while (next != null && !line.containsKey(next)) {
@@ -111,29 +110,30 @@ class StoredMapCatalogue implements MapCatalogueReader {
       line.put(next, object);
       next = object.getParentId();
     }
-    return List.copyOf(line.values());
+    return line;
   }
 
+  /**
+   * Puts objects together.
+   *
+   * @param rows the objects
+   * @param known the objects and their ancestors
+   * @param systems the UEX star systems
+   * @param contents what stands at the objects
+   * @return the objects in their order
+   */
   @NotNull
   private List<MapObjectFacts> factsOf(
-      @NotNull List<StarmapObject> rows, @NotNull List<StarSystem> systems) {
-    Map<UUID, List<LinkedPlaceRow>> linked =
-        places.findLinkedPlaces().stream()
-            .collect(Collectors.groupingBy(LinkedPlaceRow::getObjectId));
-    Map<UUID, UUID> placeByTerminal = placeByTerminal();
-    Map<UUID, List<MapTerminalFacts>> terminals = terminalsByPlace(placeByTerminal);
-    Map<UUID, List<MapShopFacts>> shops = shopsByPlace(placeByTerminal);
-    Map<UUID, String> storage =
-        places.findStoragePlaces().stream()
-            .collect(
-                Collectors.toMap(
-                    MapPlaceRepository.StorageRow::getId, MapPlaceRepository.StorageRow::getName));
+      @NotNull List<StarmapObject> rows,
+      @NotNull Collection<StarmapObject> known,
+      @NotNull List<StarSystem> systems,
+      @NotNull MapPlaceContents contents) {
     Set<String> liveSystems = visibility.liveSystems();
-    MapObjectSystems systemOf = new MapObjectSystems(systems, rows, linked);
+    MapObjectSystems systemOf = new MapObjectSystems(systems, known, contents.linked());
     return rows.stream()
         .map(row -> {
           UUID id = row.getId();
-          List<LinkedPlaceRow> links = linked.getOrDefault(id, List.of());
+          List<LinkedPlaceRow> links = contents.linked().getOrDefault(id, List.of());
           return new MapObjectFacts(
               id,
               systemOf.systemOf(row),
@@ -142,7 +142,7 @@ class StoredMapCatalogue implements MapCatalogueReader {
               row.getClassName(),
               row.getName(),
               row.getNameDe(),
-              storage.get(id),
+              contents.storage().get(id),
               positionOf(row),
               row.getBodyRadius(),
               row.getSurfaceType(),
@@ -152,8 +152,8 @@ class StoredMapCatalogue implements MapCatalogueReader {
                   .map(link -> new MapUexName(link.getName(), link.getCode(), link.getNickname()))
                   .toList(),
               MapPlaceEquipment.of(amenitiesOf(row), links),
-              terminals.getOrDefault(id, List.of()),
-              shops.getOrDefault(id, List.of()));
+              contents.terminals().getOrDefault(id, List.of()),
+              contents.shops().getOrDefault(id, List.of()));
         })
         .toList();
   }
@@ -168,54 +168,6 @@ class StoredMapCatalogue implements MapCatalogueReader {
   static List<String> amenitiesOf(@NotNull StarmapObject object) {
     List<String> amenities = object.getAmenities();
     return amenities == null ? List.of() : amenities;
-  }
-
-  @NotNull
-  private Map<UUID, UUID> placeByTerminal() {
-    Map<UUID, UUID> byTerminal = new HashMap<>();
-    terminalPlaces.byTerminal().forEach((terminal, place) -> byTerminal.put(terminal.id(), place));
-    return byTerminal;
-  }
-
-  @NotNull
-  private Map<UUID, List<MapTerminalFacts>> terminalsByPlace(
-      @NotNull Map<UUID, UUID> placeByTerminal) {
-    Map<UUID, List<MapTerminalFacts>> byPlace = new LinkedHashMap<>();
-    for (MapPlaceRepository.TerminalRow terminal : places.findShownTerminals()) {
-      UUID place = placeByTerminal.get(terminal.getId());
-      if (place != null) {
-        byPlace
-            .computeIfAbsent(place, _ -> new ArrayList<>())
-            .add(
-                new MapTerminalFacts(
-                    terminal.getId(),
-                    terminal.getName(),
-                    terminal.getCode(),
-                    MapTerminalKind.of(terminal.getType())));
-      }
-    }
-    return byPlace;
-  }
-
-  @NotNull
-  private Map<UUID, List<MapShopFacts>> shopsByPlace(@NotNull Map<UUID, UUID> placeByTerminal) {
-    Map<UUID, List<MapShopFacts>> byPlace = new LinkedHashMap<>();
-    for (MapPlaceRepository.ShopRow shop : places.findShownShops()) {
-      UUID terminalId = shop.getTerminalId();
-      UUID place =
-          shop.getObjectId() != null || terminalId == null
-              ? shop.getObjectId()
-              : placeByTerminal.get(terminalId);
-      if (place != null) {
-        P4kShopKind kind = shop.getKind();
-        byPlace
-            .computeIfAbsent(place, _ -> new ArrayList<>())
-            .add(
-                new MapShopFacts(
-                    shop.getId(), shop.getName(), kind == null ? null : kind.name(), terminalId));
-      }
-    }
-    return byPlace;
   }
 
   @NotNull

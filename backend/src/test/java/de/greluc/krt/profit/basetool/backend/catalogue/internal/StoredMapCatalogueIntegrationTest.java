@@ -47,6 +47,8 @@ import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Consumer;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -217,6 +219,99 @@ class StoredMapCatalogueIntegrationTest {
         .containsExactly(
             new MapShopFacts(placed.getId(), "a-shop", "BAR", null),
             new MapShopFacts(byTerminal.getId(), "b-shop", "BAR", own.getId()));
+  }
+
+  @Test
+  @DisplayName("a shop stands once, where its shown terminal does")
+  void aShopStandsWhereItsShownTerminalDoes() {
+    StarmapObject moon = rows.stored(_ -> {});
+    StarmapObject settlement = rows.stored(object -> object.setParentId(moon.getId()));
+    rows.station(settlement, _ -> {});
+    Terminal arms = atSettlement("Arms desk", terminal -> terminal.setType("item"));
+    Terminal trade = atSettlement("Trade desk", _ -> {});
+    Terminal hidden = atSettlement("Hidden desk", terminal -> terminal.setHidden(true));
+    Terminal unplaced =
+        rows.terminal(terminal -> terminal.setStarSystemName("Elsewhere"), "Lost desk");
+    Shop withArms = shopAt(moon, "arms", arms);
+    Shop withTrade = shopAt(moon, "trade", trade);
+    Shop withHidden = shopAt(moon, "hidden", hidden);
+    Shop withUnplaced = shopAt(moon, "unplaced", unplaced);
+    Shop byHidden = shopAt(null, "by-hidden", hidden);
+    Shop alone = rows.shop("z-alone", shop -> shop.setStarmapObjectId(moon.getId()));
+
+    assertThat(read(settlement).shops())
+        .extracting(MapShopFacts::id)
+        .containsExactly(withArms.getId(), byHidden.getId(), withTrade.getId());
+    assertThat(read(moon).shops())
+        .extracting(MapShopFacts::id)
+        .containsExactly(withHidden.getId(), withUnplaced.getId(), alone.getId());
+  }
+
+  private Terminal atSettlement(String name, Consumer<Terminal> changes) {
+    return rows.terminal(
+        changes.andThen(terminal -> terminal.setSpaceStationName("Map Station")), name);
+  }
+
+  private Shop shopAt(@Nullable StarmapObject place, String key, Terminal terminal) {
+    Shop shop = rows.shop(key, row -> row.setStarmapObjectId(place == null ? null : place.getId()));
+    rows.update("UPDATE shop SET terminal_id = ?1 WHERE id = ?2", terminal.getId(), shop.getId());
+    return shop;
+  }
+
+  @Test
+  @DisplayName("a terminal stands at its nearest linked place, and nowhere by an ambiguous name")
+  void aTerminalStandsAtItsNearestPlace() {
+    StarmapObject moon = rows.stored(_ -> {});
+    Moon named = new Moon();
+    named.setName("Map Moon");
+    named.setStarSystemName(StoredMapRows.SYSTEM);
+    entities.persist(named);
+    rows.link("moon", named.getId(), moon);
+    StarmapObject one = rows.stored(_ -> {});
+    StarmapObject other = rows.stored(_ -> {});
+    rows.station(one, station -> station.setName("Map Únique"));
+    rows.station(one, station -> station.setName("Twin"));
+    rows.station(other, station -> station.setName("Twin"));
+    Consumer<Terminal> onMoon = terminal -> terminal.setMoonName("Map Moon");
+    Terminal near =
+        rows.terminal(
+            onMoon.andThen(terminal -> terminal.setSpaceStationName("map unique")), "Near desk");
+    Terminal twin =
+        rows.terminal(
+            onMoon.andThen(terminal -> terminal.setSpaceStationName("Twin")), "Twin desk");
+
+    assertThat(read(one).terminals())
+        .extracting(MapTerminalFacts::id)
+        .containsExactly(near.getId());
+    assertThat(read(other).terminals()).isEmpty();
+    assertThat(read(moon).terminals())
+        .extracting(MapTerminalFacts::id)
+        .containsExactly(twin.getId());
+  }
+
+  @Test
+  @DisplayName("what UEX states about a place it no longer has live does not count")
+  void aPlaceThatIsNotLiveStatesNothing() {
+    StarmapObject object = rows.stored(_ -> {});
+    rows.station(
+        object,
+        station -> {
+          station.setName("Gone");
+          station.setIsAvailableLive(false);
+          station.setIsArmistice(true);
+          station.setIsMonitored(true);
+          station.setFactionName("UEE");
+          station.setJurisdictionName("UEE");
+        });
+    rows.station(object, station -> station.setIsMonitored(false));
+    entities.flush();
+
+    MapPlaceDetails details = places.details(object.getId()).orElseThrow();
+
+    assertThat(details.armistice()).isNull();
+    assertThat(details.monitored()).isFalse();
+    assertThat(details.faction()).isNull();
+    assertThat(details.jurisdiction()).isNull();
   }
 
   @Test
