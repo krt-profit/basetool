@@ -206,25 +206,29 @@ public class StarmapAdminService {
       @Nullable SeenStarmapObject picked,
       @Nullable UUID expectedStarmapObjectId,
       boolean expectedManual) {
+    List<SeenStarmapObject> named =
+        switch (action) {
+          case SET -> {
+            if (picked == null) {
+              throw new BadRequestException("A link names the starmap object and its P4K GUID.");
+            }
+            yield List.of(picked);
+          }
+          case CLEAR, RELEASE -> List.of();
+        };
+    objectLocks.lock(named, expectedStarmapObjectId);
     StarmapPlaceRow row = requireRow(kind, id);
     StationStoragePlaceRow storagePlace = uexStoragePlaceRows.storagePlacesByStation().get(id);
     if (action == StarmapLinkAction.CLEAR && storagePlace != null) {
       throw new BusinessConflictException(
           "The link of a city or space station with a storage place cannot be cleared.");
     }
-    StarmapObject target =
+    UUID targetId =
         switch (action) {
-          case SET -> {
-            if (picked == null) {
-              throw new BadRequestException("A link names the starmap object and its P4K GUID.");
-            }
-            yield objectLocks.lock(picked);
-          }
+          case SET -> named.getFirst().id();
           case CLEAR -> null;
-          case RELEASE ->
-              row.starmapObjectId() == null ? null : requireObject(row.starmapObjectId());
+          case RELEASE -> expectedStarmapObjectId;
         };
-    UUID targetId = target == null ? null : target.getId();
     if (action == StarmapLinkAction.SET
         && storagePlace != null
         && !storagePlace.getLocationId().equals(targetId)) {

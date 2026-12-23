@@ -27,8 +27,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.jetbrains.annotations.Unmodifiable;
 import org.springframework.stereotype.Component;
 
@@ -66,8 +68,32 @@ public class StarmapObjectLocks {
   @NotNull
   @Unmodifiable
   public List<StarmapObject> lock(@NotNull List<SeenStarmapObject> seen) {
+    return lock(seen, null);
+  }
+
+  /**
+   * Locks the objects a link change names and the one its row links to so far, in the order of
+   * their ids, until the transaction ends, so no storage place appears on one of them meanwhile.
+   *
+   * @param seen the objects as the admin saw them
+   * @param linked the object the row links to so far, or {@code null}; one that is gone is skipped
+   * @return the seen objects in the given order
+   * @throws de.greluc.krt.profit.basetool.backend.kernel.NotFoundException when a seen one does not
+   *     exist
+   * @throws BusinessConflictException when an id stands for another object of the game by now
+   */
+  @NotNull
+  @Unmodifiable
+  public List<StarmapObject> lock(@NotNull List<SeenStarmapObject> seen, @Nullable UUID linked) {
+    List<UUID> ids =
+        Stream.concat(seen.stream().map(SeenStarmapObject::id), Stream.ofNullable(linked))
+            .distinct()
+            .toList();
+    if (ids.isEmpty()) {
+      return List.of();
+    }
     Map<UUID, StarmapObject> objects =
-        objectRepository.lockByIdIn(seen.stream().map(SeenStarmapObject::id).toList()).stream()
+        objectRepository.lockByIdIn(ids).stream()
             .collect(Collectors.toMap(StarmapObject::getId, Function.identity()));
     return seen.stream().map(object -> requireUnchanged(object, objects)).toList();
   }

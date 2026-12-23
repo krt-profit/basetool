@@ -53,18 +53,28 @@ class StarmapObjectLocksTest {
   @Autowired private LocationService locationService;
   @Autowired private LocationRepository locationRepository;
   @Autowired private StarmapStorageProposals proposals;
+  @Autowired private StarmapAdminService adminService;
 
   private UUID objectId;
   private UUID guid;
+  private UUID cityId;
 
   @BeforeEach
   void setUp() {
     objectId = TestPlaces.visibleNode(jdbc);
     guid = TestPlaces.guidOf(jdbc, objectId);
+    cityId = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO city (id, version, name, starmap_object_id) VALUES (?, 0, ?, ?)",
+        cityId,
+        "Krt Lock City",
+        objectId);
   }
 
   @AfterEach
   void deleteTheObject() {
+    jdbc.update("UPDATE location SET city_id = NULL WHERE city_id = ?", cityId);
+    jdbc.update("DELETE FROM city WHERE id = ?", cityId);
     TestPlaces.deleteLocation(jdbc, objectId);
   }
 
@@ -91,18 +101,79 @@ class StarmapObjectLocksTest {
         .isZero();
   }
 
+  @Test
+  void aClearedLinkThatMeetsANewStoragePlace_waits_andIsRefused() {
+    assertRefusedAfter(
+        this::placeOnTheObject,
+        () ->
+            adminService.changeLink(
+                StarmapPlaceKind.CITY, cityId, StarmapLinkAction.CLEAR, null, objectId, false),
+        "cannot be cleared");
+
+    assertThat(linkOfTheCity()).isEqualTo(objectId);
+  }
+
+  @Test
+  void aLinkElsewhereThatMeetsANewStoragePlace_waits_andIsRefused() {
+    UUID other = TestPlaces.visibleNode(jdbc);
+    SeenStarmapObject picked = new SeenStarmapObject(other, TestPlaces.guidOf(jdbc, other));
+    try {
+      assertRefusedAfter(
+          this::placeOnTheObject,
+          () ->
+              adminService.changeLink(
+                  StarmapPlaceKind.CITY, cityId, StarmapLinkAction.SET, picked, objectId, false),
+          "would move the storage place");
+
+      assertThat(linkOfTheCity()).isEqualTo(objectId);
+    } finally {
+      TestPlaces.deleteLocation(jdbc, other);
+    }
+  }
+
+  /** Creates a storage place on the object, which takes the city over. */
+  private void placeOnTheObject() {
+    jdbc.queryForList("SELECT id FROM starmap_object WHERE id = ? FOR UPDATE", objectId);
+    jdbc.update(
+        "INSERT INTO location (id, name, hidden, city_id) VALUES (?, ?, false, ?)",
+        objectId,
+        "Krt Lock Depot " + objectId,
+        cityId);
+  }
+
+  private UUID linkOfTheCity() {
+    return jdbc.queryForObject(
+        "SELECT starmap_object_id FROM city WHERE id = ?", UUID.class, cityId);
+  }
+
   /**
    * Gives the object's id to another object of the game while a write waits for it.
    *
    * @param write the write of an admin who saw the object before
    */
   private void assertRefusedAfterAMove(@NotNull Runnable write) {
+    assertRefusedAfter(
+        () ->
+            jdbc.update(
+                "UPDATE starmap_object SET p4k_uuid = ?, version = version + 1 WHERE id = ?",
+                UUID.randomUUID(),
+                objectId),
+        write,
+        "another object of the game");
+  }
+
+  /**
+   * Asserts that a write waits for the transaction of another change and is refused after it.
+   *
+   * @param change the change that holds the object
+   * @param write the write that meets it
+   * @param reason a part of the refusal's message
+   */
+  private void assertRefusedAfter(
+      @NotNull Runnable change, @NotNull Runnable write, @NotNull String reason) {
     CompletableFuture<Void> waiting =
         transactions.execute(_ -> {
-          jdbc.update(
-              "UPDATE starmap_object SET p4k_uuid = ?, version = version + 1 WHERE id = ?",
-              UUID.randomUUID(),
-              objectId);
+          change.run();
           CompletableFuture<Void> started =
               CompletableFuture.runAsync(write, task -> Thread.ofVirtual().start(task));
           await()
@@ -117,7 +188,7 @@ class StarmapObjectLocksTest {
         .withThrowableOfType(ExecutionException.class)
         .extracting(Throwable::getCause, InstanceOfAssertFactories.THROWABLE)
         .isInstanceOf(BusinessConflictException.class)
-        .hasMessageContaining("another object of the game");
+        .hasMessageContaining(reason);
   }
 
   /**
