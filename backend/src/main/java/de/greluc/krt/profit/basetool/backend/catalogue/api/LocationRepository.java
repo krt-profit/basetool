@@ -173,14 +173,17 @@ public interface LocationRepository extends LookupTableRepository<Location, UUID
   List<UUID> findAllIds();
 
   /**
-   * Finds which of a set of starmap objects carry a storage place, hidden ones included
-   * (REQ-P4K-036).
+   * Finds the storage places on a set of starmap objects, hidden ones included (REQ-P4K-036).
    *
    * @param ids the starmap objects; never empty
-   * @return the ids of those that carry one
+   * @return the id, which is the object's, and the name of each place
    */
-  @Query("SELECT l.id FROM Location l WHERE l.id IN :ids")
-  List<UUID> findIdsIn(@Param("ids") Collection<UUID> ids);
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.catalogue.api.LocationReferenceDto(l.id,
+      l.name) FROM Location l WHERE l.id IN :ids
+      """)
+  List<LocationReferenceDto> findReferencesIn(@Param("ids") Collection<UUID> ids);
 
   /**
    * Pages the non-hidden storage places.

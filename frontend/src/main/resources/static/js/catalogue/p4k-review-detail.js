@@ -79,6 +79,7 @@ export function createReviewDetail({ pageUrl, t, sections, onApplied, onConflict
             ['reviewP4kGuid', candidate.p4kGuid],
             ['reviewWikiUuid', candidate.scwikiUuid],
             ['reviewUexIds', candidate.uexIds?.join(', ')],
+            ['reviewStoragePlace', candidate.storagePlaceName],
         ]);
     }
 

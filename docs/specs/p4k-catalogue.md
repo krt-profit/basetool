@@ -3389,8 +3389,8 @@ overwritten by an import, and each manual change is an audit event (REQ-P4K-046)
 nor moves it while its object is alive, and links such a row to no object but the place's: a run that
 would relink or unlink it, or that finds no successor for a vanished object (REQ-P4K-116), leaves the
 link and opens a review case. An admin's
-`CLEAR` is refused with `409`, and `SET` moves the storage place along (REQ-P4K-117). A `SET` names
-the object by id and P4K GUID (REQ-P4K-117).
+`CLEAR` is refused with `409`, and `SET` to another object says whether the storage place moves along
+or stays (REQ-P4K-117). A `SET` names the object by id and P4K GUID (REQ-P4K-117).
 
 **Acceptance**
 
@@ -3491,6 +3491,13 @@ a row another place references is never taken. This happens in every APPLY for a
 without writing it; after every UEX sync; and for the one place when an admin links a row to its
 object.
 
+**A link by which a place takes a city or station needs a confirmation.** Such a link is protected
+from then on, so the page names the place before it is set, for a row without a place and for one
+that leaves its own. The request says so with `joinsStoragePlace`; without it the link is refused
+with `409` and changes nothing. A P4K review case offers it as `JOIN_STORAGE_PLACE` and names the
+place. A link to an object whose place keeps its own live city or station takes nothing and needs no
+confirmation.
+
 **Acceptance**
 
 - [x] The UEX sync creates no `location` row for a new live city or station.
@@ -3499,6 +3506,8 @@ object.
   the feeds announce the entries at the place, and its link is protected (REQ-P4K-035).
 - [x] A live station replaces one UEX no longer reports, whether UEX marks it as not live or drops it
   from the feed; a second live station replaces none, and an incomplete feed replaces none.
+- [x] A link by which a place would take a city or station is refused without the admin's
+  confirmation; the page and the review case ask for it and name the place.
 - [x] An admin creates a storage place on a visible outpost; a hidden object is refused.
 - [x] An admin creates a storage place on a hidden object with an open proposal; the object stays
   hidden, and a second place on it is refused.
@@ -3605,14 +3614,25 @@ two rows and the feeds announce a place's entries once.
 
 ### REQ-P4K-117 — an admin moves a storage place to another object by relinking its station
 
-Setting the link of a city or space station with a storage place from object A to object B, both
-alive, asks for a confirmation that names the place and both objects. The two rows then swap GUID and
+Setting the link of a city or space station with a storage place from object A to object B asks what
+the place does, and names the place and both objects: **move along**, or **stay at A**.
+
+**The place moves along.** The rows of A and B swap GUID and
 game data: the place keeps its id and now stands for B, and every reference to one of the objects
 follows its GUID. The request is refused with `409` when B already carries a place or when the link
 changed meanwhile. The move is an audit event of its own (REQ-P4K-046) and announces the feeds'
 entries at the place (REQ-XCH-018).
 
-The request names the storage place it moves (`expectedStoragePlaceId`); a `SET` to another object
+**The place stays at A.** Only the row links to B: the place keeps its id, its object, its name and
+everything stored there, and no longer references the row. Another city or station that links to A
+takes the free reference (REQ-P4K-036), and the row is without a storage place from then on
+(REQ-P4K-086) unless B carries one that takes it, which needs its own confirmation (REQ-P4K-036).
+That is how an admin takes back a wrong link; the link of the row can then be cleared again. It is
+one `CATALOGUE_STARMAP_LINK_SET` event that names the place left behind. When B already carries a
+place, the page offers this choice only.
+
+The request names the row's storage place (`expectedStoragePlaceId`) and what it does
+(`storagePlaceChange`, `MOVE` or `LEAVE`; `400` without it); a `SET` to another object
 than the place's that names none, or another place, is refused with `409`, and so is a move onto an
 object that left the game or while an import or a source sync runs. A may have left the game: that is
 how an admin settles the `STARMAP_LINK_PROTECTED` case of a place without a clear successor
@@ -3626,6 +3646,12 @@ place therefore send, beside each object's id, the P4K GUID the admin saw: `star
 `expectedStoragePlaceGuid` for the object the moved place stands for. The backend locks the objects,
 so a running move finishes first, and then compares: an id without its GUID is `400`, an id that stands
 for another object by now is `409` and changes nothing. The page then says so and reloads its list.
+A page that sends no GUID was loaded from an older version of the app; the frontend answers `400`
+with the message to reload the page.
+
+**A link change locks before it reads.** It locks the picked object, the one the row links to so far
+and the one of the place left behind, in the order of their ids, and only then reads the row and its
+storage place. A place created meanwhile is therefore seen, and its link stays protected.
 
 What an admin set on an object, its visibility override and its hiding (REQ-P4K-038), follows the
 GUID too. The station's link counts as set by hand afterwards. The place then references the city and
@@ -3637,15 +3663,19 @@ the space station that link to B; one that stays with A is without a storage pla
 - [x] After the move the place's stock stands at B, A has no place, and a UEX terminal or shop linked
   to A still is.
 - [x] A move onto an object that carries a place is refused.
+- [x] A place that stays keeps its id, name and stock at A; the row links to B without a place, and
+  its link can be cleared.
+- [x] A `CLEAR` or a `SET` that meets a storage place created at the same moment waits and is refused.
 - [x] A creation, a dismissal, a link and a move with a GUID the object no longer has are refused with
   `409`, also when the move that changed it is still running; without the GUID they are `400`.
 
 **Enforced by:** `StoragePlaceRelinkTest`, `StarmapObjectLocksTest`, `StarmapObjectWriteContractTest`,
 `StarmapStorageProposalDismissalTest`, `LocationStarmapNodeTest`, `P4kLocationReviewActionsTest`,
-`StarmapObjectMoverColumnsTest`, `AdminStarmapControllerMvcTest`,
+`StarmapObjectMoverColumnsTest`, `AdminStarmapControllerTest`, `AdminStarmapControllerMvcTest`,
 `frontend/scripts/catalogue-admin.test.mjs` · **Code:** `StoragePlaceRelinker`,
-`StarmapObjectLocks`, `StarmapObjectMover`, `UexStoragePlaceRows`, `P4kStarmapReviewActions`,
-`static/js/catalogue/starmap.js` · **ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
+`StarmapLinkChange`, `StarmapAdminService`, `StarmapObjectLocks`, `StarmapObjectMover`,
+`UexStoragePlaceRows`, `P4kStarmapReviewActions`, `static/js/catalogue/starmap.js`,
+`static/js/catalogue/starmap-link-choice.js` · **ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
 
 ### REQ-P4K-118 — an admin sets the surface type of a celestial body
 
@@ -4158,7 +4188,9 @@ detail record of a run, whose `UNMATCHED` rows a later complete run of the kind 
 
 The starmap's events are recorded: `CATALOGUE_STARMAP_LINK_SET`, `…_LINK_CLEARED` and
 `…_LINK_RELEASED` (subject the UEX row, details `kind`, `starmapObjectId`,
-`previousStarmapObjectId`), `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`,
+`previousStarmapObjectId`, and for a set link the storage place left behind as `leftStoragePlaceId`
+and the row's own as `storagePlaceId`, each when there is one),
+`CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`,
 `CATALOGUE_STORAGE_PLACE_CREATED` and `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the
 starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` and
 `CATALOGUE_STORAGE_PLACE_RELINKED` (subject the place, details `guid`, `previousGuid`); the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and

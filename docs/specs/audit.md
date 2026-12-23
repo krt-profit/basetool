@@ -688,7 +688,9 @@ The coverage list holds the **Katalog** area
     REQ-P4K-035…038): `CATALOGUE_STARMAP_LINK_SET`, `CATALOGUE_STARMAP_LINK_CLEARED` and
     `CATALOGUE_STARMAP_LINK_RELEASED` when an admin links, unlinks or hands back to the import the
     starmap link of a UEX location (subject the UEX row, label its UEX name, details `kind`,
-    `starmapObjectId` and `previousStarmapObjectId`); `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`
+    `starmapObjectId` and `previousStarmapObjectId`, and for a set link the storage place left behind
+    as `leftStoragePlaceId` and the row's own as `storagePlaceId`, each when there is one);
+    `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`
     (subject the starmap object, label its class name, `visibility=VISIBLE|HIDDEN|RULE`); and
     `CATALOGUE_STORAGE_PLACE_CREATED` when an admin creates a storage place on a starmap object
     (subject the location, details `starmapObjectId` and `hidden`), and

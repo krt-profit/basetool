@@ -585,7 +585,8 @@ class AdminP4kImportPageControllerMvcTest {
             null,
             review.guid(),
             List.of(216),
-            List.of("EXACT_SCWIKI_UUID", "EXACT_CLASS"));
+            List.of("EXACT_SCWIKI_UUID", "EXACT_CLASS"),
+            null);
     when(backendApiClient.get(
             BASE + "/review-workspace/{caseId}", P4kReviewWorkspaceDetailDto.class, CASE))
         .thenReturn(

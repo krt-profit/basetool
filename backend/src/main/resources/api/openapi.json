@@ -111180,7 +111180,7 @@
         "properties" : {
           "action" : {
             "type" : "string",
-            "enum" : [ "INSPECT", "ATTACH_MANUFACTURER_ALIAS", "KEEP_MANUFACTURER_NAME", "MERGE_MANUFACTURER", "ATTACH_P4K", "CORRECT_P4K_GUID", "CANCEL_SHIP_REPAIR", "MERGE_ITEM", "LINK_UEX_PLACE", "MOVE_STORAGE_PLACE", "LINK_UEX_TERMINAL", "LINK_UEX_FACTION" ]
+            "enum" : [ "INSPECT", "ATTACH_MANUFACTURER_ALIAS", "KEEP_MANUFACTURER_NAME", "MERGE_MANUFACTURER", "ATTACH_P4K", "CORRECT_P4K_GUID", "CANCEL_SHIP_REPAIR", "MERGE_ITEM", "LINK_UEX_PLACE", "JOIN_STORAGE_PLACE", "MOVE_STORAGE_PLACE", "LINK_UEX_TERMINAL", "LINK_UEX_FACTION" ]
           },
           "subjectVersion" : {
             "type" : "integer",
@@ -111238,7 +111238,7 @@
         "properties" : {
           "action" : {
             "type" : "string",
-            "enum" : [ "INSPECT", "ATTACH_MANUFACTURER_ALIAS", "KEEP_MANUFACTURER_NAME", "MERGE_MANUFACTURER", "ATTACH_P4K", "CORRECT_P4K_GUID", "CANCEL_SHIP_REPAIR", "MERGE_ITEM", "LINK_UEX_PLACE", "MOVE_STORAGE_PLACE", "LINK_UEX_TERMINAL", "LINK_UEX_FACTION" ]
+            "enum" : [ "INSPECT", "ATTACH_MANUFACTURER_ALIAS", "KEEP_MANUFACTURER_NAME", "MERGE_MANUFACTURER", "ATTACH_P4K", "CORRECT_P4K_GUID", "CANCEL_SHIP_REPAIR", "MERGE_ITEM", "LINK_UEX_PLACE", "JOIN_STORAGE_PLACE", "MOVE_STORAGE_PLACE", "LINK_UEX_TERMINAL", "LINK_UEX_FACTION" ]
           },
           "className" : {
             "type" : "string"
@@ -111260,6 +111260,9 @@
           "scwikiUuid" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "storagePlaceName" : {
+            "type" : "string"
           },
           "subjectVersion" : {
             "type" : "integer",
@@ -117870,6 +117873,9 @@
             "type" : "string",
             "format" : "uuid"
           },
+          "joinsStoragePlace" : {
+            "type" : "boolean"
+          },
           "starmapObjectGuid" : {
             "type" : "string",
             "format" : "uuid"
@@ -117877,6 +117883,10 @@
           "starmapObjectId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "storagePlaceChange" : {
+            "type" : "string",
+            "enum" : [ "MOVE", "LEAVE" ]
           }
         },
         "required" : [ "action", "expectedManual" ]
@@ -117926,6 +117936,9 @@
           "storagePlaceId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "storagePlaceName" : {
+            "type" : "string"
           },
           "type" : {
             "type" : "string"

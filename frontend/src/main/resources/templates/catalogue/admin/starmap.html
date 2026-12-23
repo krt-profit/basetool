@@ -210,6 +210,38 @@
         </div>
     </th:block>
 </th:block>
+
+<th:block th:replace="~{kernel/fragments/modal-wrapper :: modal(modalId='starmap-relink-modal', titleKey='admin.starmap.relink.title', body=~{::starmap-relink-modal-body})}">
+    <th:block th:ref="starmap-relink-modal-body">
+        <div class="krt-modal-body">
+            <p id="starmap-relink-text" class="mt-0"></p>
+            <div class="choice-list" role="group" th:aria-label="#{admin.starmap.relink.title}">
+                <div class="choice-tile">
+                    <div class="choice-tile__name">
+                        <span id="starmap-relink-move" class="choice-tile__title" th:text="#{admin.starmap.relink.move}">Lagerort mitnehmen</span>
+                        <span id="starmap-relink-move-hint" class="choice-tile__sub" th:text="#{admin.starmap.relink.move.hint}">Der Lagerort zieht samt Beständen und Schiffen auf das neue Objekt um.</span>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-xs" data-relink-choice="MOVE" data-testid="starmap-relink-move"
+                            aria-labelledby="starmap-relink-move" aria-describedby="starmap-relink-move-hint"
+                            th:text="#{admin.starmap.dialog.link.pick}">Auswählen</button>
+                </div>
+                <div class="choice-tile">
+                    <div class="choice-tile__name">
+                        <span id="starmap-relink-leave" class="choice-tile__title" th:text="#{admin.starmap.relink.leave}">Nur den UEX-Ort verknüpfen</span>
+                        <span id="starmap-relink-leave-hint" class="choice-tile__sub" th:text="#{admin.starmap.relink.leave.hint}">Der Lagerort bleibt mit Beständen und Schiffen auf seinem Objekt, ohne diesen UEX-Ort.</span>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-xs" data-relink-choice="LEAVE" data-testid="starmap-relink-leave"
+                            aria-labelledby="starmap-relink-leave" aria-describedby="starmap-relink-leave-hint"
+                            th:text="#{admin.starmap.dialog.link.pick}">Auswählen</button>
+                </div>
+            </div>
+        </div>
+        <div class="krt-modal-foot">
+            <button type="button" class="btn btn-ghost" data-trigger="close-modal-display"
+                    data-modal-id="starmap-relink-modal" th:text="#{general.cancel}">Abbrechen</button>
+        </div>
+    </th:block>
+</th:block>
 </th:block>
 <th:block th:fragment="pageTail">
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
@@ -249,15 +281,18 @@
         'actionClear': /*[[#{admin.starmap.action.clear}]]*/ 'Unlink',
         'actionRelease': /*[[#{admin.starmap.action.release}]]*/ 'Hand back to import',
         'pick': /*[[#{admin.starmap.dialog.link.pick}]]*/ 'Select',
-        'relinkTitle': /*[[#{admin.starmap.relink.title}]]*/ 'Move the storage place?',
-        'relinkText': /*[[#{admin.starmap.relink.text}]]*/ 'The storage place "{0}" stands for {1}. This link moves it to {2}.',
-        'relinkConfirm': /*[[#{admin.starmap.relink.confirm}]]*/ 'Move',
+        'relinkText': /*[[#{admin.starmap.relink.text}]]*/ '"{2}" belongs to the storage place "{0}" on {1} and is linked to {3}.',
+        'leaveText': /*[[#{admin.starmap.leave.text}]]*/ 'The storage place "{0}" stays on {1}, without "{2}".',
+        'joinTitle': /*[[#{admin.starmap.join.title}]]*/ 'Link to an object with a storage place?',
+        'joinText': /*[[#{admin.starmap.join.text}]]*/ 'The storage place "{0}" on {1} can take "{2}".',
+        'joinConfirm': /*[[#{admin.starmap.join.confirm}]]*/ 'Link',
         'toastVisibility': /*[[#{admin.starmap.toast.visibility}]]*/ 'Visibility saved.',
         'toastStorage': /*[[#{admin.starmap.toast.storage}]]*/ 'Storage place created.',
         'toastLinked': /*[[#{admin.starmap.toast.linked}]]*/ 'Link set.',
         'toastCleared': /*[[#{admin.starmap.toast.cleared}]]*/ 'Link removed.',
         'toastReleased': /*[[#{admin.starmap.toast.released}]]*/ 'Link handed back to the import.',
         'toastRelinked': /*[[#{admin.starmap.toast.relinked}]]*/ 'Storage place moved.',
+        'toastLeft': /*[[#{admin.starmap.toast.left}]]*/ 'Link set. The storage place stayed on its object.',
         'relinkConflict': /*[[#{admin.starmap.toast.relinkConflict}]]*/ 'The storage place was not moved.',
         'toastDismissed': /*[[#{admin.starmap.toast.dismissed}]]*/ 'Proposal dismissed.',
         'conflict': /*[[#{admin.starmap.toast.conflict}]]*/ 'The entry changed meanwhile.',

@@ -364,57 +364,112 @@ const PLACED_CITY = {
     storagePlaceObject: { id: 'o-1', guid: 'g-1', name: 'Area18', className: 'Stanton3_Area18' },
 };
 
-/** The starmap page's stand-ins with the placeholders of the move's confirmation. */
+/** The dictionary entries of the link's questions, with their placeholders. */
+const LINK_QUESTIONS = {
+    relinkText: '{2} on {1} as {0}, to {3}',
+    leaveText: '{0} stays on {1}.',
+    joinText: '{0} on {1} takes {2}.',
+};
+
+/** The starmap page's stand-ins with the placeholders of the link's questions. */
 const RELINK_STUBS = Object.fromEntries(
     Object.entries(STARMAP_STUBS).map(([path, source]) => [
         path,
         source.replace(
             'const dictionaryLabels = () => (key) => key;',
-            "const dictionaryLabels = () => (key) => (key === 'relinkText' ? '{0}: {1} -> {2}' : key);",
+            `const dictionaryLabels = () => (key) => (${JSON.stringify(LINK_QUESTIONS)}[key] ?? key);`,
         ),
     ]),
 );
 
+/** A button of the storage-place choice, as a click's target. */
+class ChoiceButton extends FakeElement {
+    /** @param {string} choice what the button decides */
+    constructor(choice) {
+        super('');
+        this.dataset = { relinkChoice: choice };
+    }
+
+    closest(selector) {
+        return selector === '[data-relink-choice]' ? this : null;
+    }
+}
+
 /**
- * Loads the starmap page with two candidates in its link picker.
+ * Loads the starmap page with three candidates in its link picker, the last one with a storage
+ * place, and its storage-place choice wired.
  *
  * @param {string[]} reads collects the URLs the page reads
- * @returns {Promise<object>} the loaded page
+ * @returns {Promise<object>} the loaded page with its choice dialog and that dialog's text
  */
 async function pickerPage(reads = []) {
+    const dialog = new FakeElement('starmap-relink-modal');
+    const question = new FakeElement('starmap-relink-text');
     const page = load(
         'catalogue/starmap.js',
-        {},
+        { [dialog.id]: dialog, [question.id]: question },
         (url) => {
             reads.push(url);
             return Promise.resolve({
                 content: [
                     { id: 'o-1', guid: 'g-1', name: 'Area18', className: 'Stanton3_Area18' },
                     { id: 'o-2', guid: 'g-2', name: 'Area18', className: 'Stanton3_Area18_New' },
+                    {
+                        id: 'o-3',
+                        guid: 'g-3',
+                        name: 'Lorville',
+                        className: 'Stanton1_Lorville',
+                        storagePlaceId: 'o-3',
+                        storagePlaceName: 'Lorville Lager',
+                    },
                 ],
             });
         },
         RELINK_STUBS,
     );
+    page.fn('bindLinkChoice')();
     page.fn('loadCandidates')();
     await settled();
-    return page;
+    return { ...page, dialog, question };
 }
 
-await test('another object for a row with a storage place asks first and names the place and both objects', async () => {
+/**
+ * Answers the open storage-place choice.
+ *
+ * @param {object} page the page
+ * @param {string | null} choice the button to click, or null to dismiss the dialog
+ */
+function answerChoice(page, choice) {
+    if (choice) page.dialog.listeners.click({ target: new ChoiceButton(choice) });
+    page.dialog.listeners.close();
+}
+
+/** A city row on no storage place. */
+const FREE_CITY = {
+    ...PLACED_CITY,
+    storagePlaceId: null,
+    storagePlaceName: null,
+    storagePlaceObject: null,
+};
+
+await test('another object for a row with a storage place asks what the place does and names it and both objects', async () => {
     const page = await pickerPage();
     const [picker] = page.ui.pickers;
 
-    page.ui.confirmAnswer = false;
-    assert.equal(await picker.cfg.link(PLACED_CITY, 'o-2', null), false);
-    assert.equal(page.ui.linkChanges.length, 0, 'a declined confirmation sends nothing');
-    assert.match(
-        JSON.stringify(page.ui.confirms[0]),
-        /Area18 Lager: Area18 \(Stanton3_Area18\) -> Area18 \(Stanton3_Area18_New\)/,
+    const dismissed = picker.cfg.link(PLACED_CITY, 'o-2', null);
+    assert.deepEqual(page.ui.opened, ['starmap-relink-modal']);
+    assert.equal(
+        page.question.textContent,
+        'Area 18 on Area18 (Stanton3_Area18) as Area18 Lager, to Area18 (Stanton3_Area18_New)',
     );
+    answerChoice(page, null);
+    assert.equal(await dismissed, false);
+    assert.equal(page.ui.linkChanges.length, 0, 'a dismissed choice sends nothing');
 
-    page.ui.confirmAnswer = true;
-    await picker.cfg.link(PLACED_CITY, 'o-2', null);
+    const moved = picker.cfg.link(PLACED_CITY, 'o-2', null);
+    answerChoice(page, 'MOVE');
+    await moved;
+    assert.deepEqual(page.ui.closed, ['starmap-relink-modal']);
     const [change] = page.ui.linkChanges;
     assert.equal(change.payload.action, 'SET');
     assert.equal(change.payload.starmapObjectId, 'o-2');
@@ -422,42 +477,115 @@ await test('another object for a row with a storage place asks first and names t
     assert.equal(change.payload.starmapObjectGuid, 'g-2');
     assert.equal(change.payload.expectedStoragePlaceId, 'o-1');
     assert.equal(change.payload.expectedStoragePlaceGuid, 'g-1');
+    assert.equal(change.payload.storagePlaceChange, 'MOVE');
     assert.equal(change.labels.saved, 'toastRelinked');
     assert.equal(change.labels.conflict, 'relinkConflict');
 });
 
-await test('a moved storage place reloads every list in place', async () => {
+await test('a row can leave its storage place where it is', async () => {
+    const page = await pickerPage();
+
+    const left = page.ui.pickers[0].cfg.link(PLACED_CITY, 'o-2', null);
+    answerChoice(page, 'LEAVE');
+    await left;
+
+    const [change] = page.ui.linkChanges;
+    assert.equal(change.payload.starmapObjectId, 'o-2');
+    assert.equal(change.payload.expectedStoragePlaceId, 'o-1');
+    assert.equal(change.payload.expectedStoragePlaceGuid, 'g-1');
+    assert.equal(change.payload.storagePlaceChange, 'LEAVE');
+    assert.equal('joinsStoragePlace' in change.payload, false);
+    assert.equal(change.labels.saved, 'toastLeft');
+    assert.equal(change.labels.conflict, 'conflict');
+});
+
+await test('a link to an object with a storage place asks first and names the place', async () => {
+    const page = await pickerPage();
+    const [picker] = page.ui.pickers;
+
+    page.ui.confirmAnswer = false;
+    assert.equal(await picker.cfg.link(FREE_CITY, 'o-3', null), false);
+    assert.equal(page.ui.linkChanges.length, 0, 'a declined confirmation sends nothing');
+    assert.equal(
+        page.ui.confirms[0].message,
+        'Lorville Lager on Lorville (Stanton1_Lorville) takes Area 18.',
+    );
+
+    page.ui.confirmAnswer = true;
+    await picker.cfg.link(FREE_CITY, 'o-3', null);
+    const [change] = page.ui.linkChanges;
+    assert.equal(change.payload.joinsStoragePlace, true);
+    assert.equal('storagePlaceChange' in change.payload, false);
+    assert.equal(change.labels.saved, 'toastLinked');
+    assert.equal(change.labels.conflict, 'conflict');
+});
+
+await test('a row with a storage place only leaves it for an object that carries another one', async () => {
+    const page = await pickerPage();
+
+    await page.ui.pickers[0].cfg.link(PLACED_CITY, 'o-3', null);
+
+    assert.deepEqual(page.ui.opened, [], 'two storage places on one object are no choice');
+    assert.equal(
+        page.ui.confirms[0].message,
+        'Area18 Lager stays on Area18 (Stanton3_Area18).' +
+            ' Lorville Lager on Lorville (Stanton1_Lorville) takes Area 18.',
+    );
+    const [change] = page.ui.linkChanges;
+    assert.equal(change.payload.storagePlaceChange, 'LEAVE');
+    assert.equal(change.payload.joinsStoragePlace, true);
+    assert.equal(change.labels.saved, 'toastLeft');
+});
+
+await test('a link that changes a storage place reloads every list in place', async () => {
     const reads = [];
     const page = await pickerPage(reads);
-    await page.ui.pickers[0].cfg.link(PLACED_CITY, 'o-2', null);
-    reads.length = 0;
+    for (const [row, objectId, choice] of [
+        [PLACED_CITY, 'o-2', 'MOVE'],
+        [PLACED_CITY, 'o-2', 'LEAVE'],
+        [FREE_CITY, 'o-3', null],
+    ]) {
+        page.ui.linkChanges.length = 0;
+        const linked = page.ui.pickers[0].cfg.link(row, objectId, null);
+        if (choice) answerChoice(page, choice);
+        await linked;
+        reads.length = 0;
 
-    page.ui.linkChanges[0].show(PLACED_CITY);
+        page.ui.linkChanges[0].show(row);
 
-    for (const list of ['/objects?', '/places/CITY?', '/storage-proposals?', '/waiting-places?']) {
-        assert.ok(
-            reads.some((url) => url.includes(list)),
-            `${list} reloads`,
-        );
+        for (const list of [
+            '/objects?',
+            '/places/CITY?',
+            '/storage-proposals?',
+            '/waiting-places?',
+        ]) {
+            assert.ok(
+                reads.some((url) => url.includes(list)),
+                `${list} reloads`,
+            );
+        }
     }
 });
 
-await test('a link that moves no storage place is sent without asking', async () => {
+await test('a link that touches no storage place is sent without asking', async () => {
     const page = await pickerPage();
     const [picker] = page.ui.pickers;
 
     await picker.cfg.link(PLACED_CITY, 'o-1', null);
-    await picker.cfg.link({ ...PLACED_CITY, storagePlaceId: null }, 'o-2', null);
+    await picker.cfg.link(FREE_CITY, 'o-2', null);
+    await picker.cfg.link({ ...FREE_CITY, kind: 'OUTPOST' }, 'o-3', null);
 
     assert.equal(page.ui.confirms.length, 0);
-    assert.equal(page.ui.linkChanges.length, 2);
+    assert.equal(page.ui.opened.length, 0);
+    assert.equal(page.ui.linkChanges.length, 3);
     assert.deepEqual(
         page.ui.linkChanges.map((change) => change.payload.starmapObjectGuid),
-        ['g-1', 'g-2'],
+        ['g-1', 'g-2', 'g-3'],
         'a link names the game object the admin saw',
     );
     page.ui.linkChanges.forEach((change) => {
         assert.equal('expectedStoragePlaceId' in change.payload, false);
+        assert.equal('joinsStoragePlace' in change.payload, false);
         assert.equal(change.labels, undefined);
     });
 });
@@ -991,7 +1119,14 @@ await test('a detail refresh keeps the same preview and clears a stale one', asy
     const detail = {
         review: { id: 'c-1', version: 1 },
         options: {
-            candidates: [{ action: 'ATTACH_P4K', targetId: 'target-1', targetVersion: 2 }],
+            candidates: [
+                {
+                    action: 'JOIN_STORAGE_PLACE',
+                    targetId: 'target-1',
+                    targetVersion: 2,
+                    storagePlaceName: 'Everus Lager',
+                },
+            ],
             storagePlace: { name: 'Area18 Lager', objectPath: 'Stanton / Area18' },
         },
     };
@@ -1001,6 +1136,11 @@ await test('a detail refresh keeps the same preview and clears a stale one', asy
         JSON.stringify(content.markup),
         /Area18 Lager · Stanton \/ Area18/,
         'the case names the storage place and the object it stands for',
+    );
+    assert.match(
+        JSON.stringify(content.markup),
+        /reviewStoragePlace.*Everus Lager/,
+        'a candidate names the storage place that would take the location',
     );
     click('data-review-preview');
     const preview = content.markup;

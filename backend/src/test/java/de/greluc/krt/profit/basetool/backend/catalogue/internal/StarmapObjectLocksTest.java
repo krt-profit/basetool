@@ -107,7 +107,15 @@ class StarmapObjectLocksTest {
         this::placeOnTheObject,
         () ->
             adminService.changeLink(
-                StarmapPlaceKind.CITY, cityId, StarmapLinkAction.CLEAR, null, objectId, false),
+                new StarmapLinkChange(
+                    StarmapPlaceKind.CITY,
+                    cityId,
+                    StarmapLinkAction.CLEAR,
+                    null,
+                    null,
+                    false,
+                    objectId,
+                    false)),
         "cannot be cleared");
 
     assertThat(linkOfTheCity()).isEqualTo(objectId);
@@ -122,7 +130,15 @@ class StarmapObjectLocksTest {
           this::placeOnTheObject,
           () ->
               adminService.changeLink(
-                  StarmapPlaceKind.CITY, cityId, StarmapLinkAction.SET, picked, objectId, false),
+                  new StarmapLinkChange(
+                      StarmapPlaceKind.CITY,
+                      cityId,
+                      StarmapLinkAction.SET,
+                      picked,
+                      null,
+                      false,
+                      objectId,
+                      false)),
           "would move the storage place");
 
       assertThat(linkOfTheCity()).isEqualTo(objectId);

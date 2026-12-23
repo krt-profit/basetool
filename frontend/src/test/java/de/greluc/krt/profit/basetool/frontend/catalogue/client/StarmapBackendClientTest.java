@@ -112,7 +112,9 @@ class StarmapBackendClientTest {
     backend.answerJson("{}");
 
     client.changeLink(
-        "CITY", ROW, new StarmapLinkRequest("SET", OBJECT, GUID, null, false, ROW, PLACE_GUID));
+        "CITY",
+        ROW,
+        new StarmapLinkRequest("SET", OBJECT, GUID, null, false, ROW, PLACE_GUID, "MOVE", null));
 
     String body =
         backend
@@ -125,7 +127,8 @@ class StarmapBackendClientTest {
         .contains("\"expectedManual\":false")
         .contains("\"starmapObjectGuid\":\"" + GUID + "\"")
         .contains("\"expectedStoragePlaceId\":\"" + ROW + "\"")
-        .contains("\"expectedStoragePlaceGuid\":\"" + PLACE_GUID + "\"");
+        .contains("\"expectedStoragePlaceGuid\":\"" + PLACE_GUID + "\"")
+        .contains("\"storagePlaceChange\":\"MOVE\"");
   }
 
   @Test

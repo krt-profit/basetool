@@ -33,10 +33,14 @@ import java.util.UUID;
  * @param starmapObjectGuid the P4K GUID of that object the admin saw, required with it
  * @param expectedStarmapObjectId the link the admin saw, or {@code null} when the row showed none
  * @param expectedManual the manual flag the admin saw
- * @param expectedStoragePlaceId the storage place that {@code SET} moves to another object, which
- *     the admin confirmed (REQ-P4K-117), else {@code null}
+ * @param expectedStoragePlaceId the row's storage place, when {@code SET} names another object than
+ *     the place's (REQ-P4K-117), else {@code null}
  * @param expectedStoragePlaceGuid the P4K GUID of the object that place stands for, as the admin
  *     saw it, required with it
+ * @param storagePlaceChange {@code MOVE} when that place moves to the linked object, {@code LEAVE}
+ *     when it stays on its own without the row; required with it
+ * @param joinsStoragePlace whether the admin confirmed that the storage place of the linked object
+ *     takes the row (REQ-P4K-036), or {@code null} for no
  */
 @DtoMirror
 public record StarmapLinkRequest(
@@ -46,4 +50,6 @@ public record StarmapLinkRequest(
     UUID expectedStarmapObjectId,
     @NotNull Boolean expectedManual,
     UUID expectedStoragePlaceId,
-    UUID expectedStoragePlaceGuid) {}
+    UUID expectedStoragePlaceGuid,
+    @BackendEnumAsString String storagePlaceChange,
+    Boolean joinsStoragePlace) {}

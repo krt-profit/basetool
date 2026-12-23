@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditDomain;
 import de.greluc.krt.profit.basetool.backend.audit.api.AuditEventDto;
@@ -264,12 +265,15 @@ class StoragePlaceRelinkTest {
         .containsExactly(ship.toString());
     assertThatThrownBy(() ->
             adminService.changeLink(
-                StarmapPlaceKind.SPACE_STATION,
-                gate.getId(),
-                StarmapLinkAction.CLEAR,
-                null,
-                placeId,
-                true))
+                new StarmapLinkChange(
+                    StarmapPlaceKind.SPACE_STATION,
+                    gate.getId(),
+                    StarmapLinkAction.CLEAR,
+                    null,
+                    null,
+                    false,
+                    placeId,
+                    true)))
         .isInstanceOf(BusinessConflictException.class);
   }
 
@@ -336,22 +340,28 @@ class StoragePlaceRelinkTest {
   void aLinkSetWithoutNamingThePlace_isRefused_exceptOnThePlacesOwnObject() {
     assertThatThrownBy(() ->
             adminService.changeLink(
-                StarmapPlaceKind.CITY,
-                city.getId(),
-                StarmapLinkAction.SET,
-                new SeenStarmapObject(targetId, guidB),
-                placeId,
-                false))
+                new StarmapLinkChange(
+                    StarmapPlaceKind.CITY,
+                    city.getId(),
+                    StarmapLinkAction.SET,
+                    new SeenStarmapObject(targetId, guidB),
+                    null,
+                    false,
+                    placeId,
+                    false)))
         .isInstanceOf(BusinessConflictException.class);
     assertUnmoved();
 
     adminService.changeLink(
-        StarmapPlaceKind.CITY,
-        city.getId(),
-        StarmapLinkAction.SET,
-        new SeenStarmapObject(placeId, guidA),
-        placeId,
-        false);
+        new StarmapLinkChange(
+            StarmapPlaceKind.CITY,
+            city.getId(),
+            StarmapLinkAction.SET,
+            new SeenStarmapObject(placeId, guidA),
+            null,
+            false,
+            placeId,
+            false));
     assertThat(placeRows.row(StarmapPlaceKind.CITY, city.getId()).orElseThrow().manual()).isTrue();
   }
 
@@ -479,6 +489,186 @@ class StoragePlaceRelinkTest {
     assertThat(events(CatalogueAuditEventType.CATALOGUE_STORAGE_PLACE_RELINKED)).hasSize(1);
   }
 
+  @Test
+  void aStationThatWouldJoinAPlace_needsTheAdminsConfirmation() {
+    SpaceStation gate = station("Krt Gate", targetId);
+
+    assertThatThrownBy(() ->
+            adminService.changeLink(
+                new StarmapLinkChange(
+                    StarmapPlaceKind.SPACE_STATION,
+                    gate.getId(),
+                    StarmapLinkAction.SET,
+                    new SeenStarmapObject(placeId, guidA),
+                    null,
+                    false,
+                    targetId,
+                    false)))
+        .isInstanceOf(BusinessConflictException.class)
+        .hasMessageContaining("does not confirm");
+  }
+
+  @Test
+  void theObjectList_namesThePlaceOnAnObject() {
+    assertThat(
+            adminService
+                .objects("krtstanton", "LandingZone", "Krt Lorville", PageRequest.of(0, 50))
+                .getContent())
+        .extracting(
+            StarmapObjectAdminDto::id,
+            StarmapObjectAdminDto::storagePlaceId,
+            StarmapObjectAdminDto::storagePlaceName)
+        .containsExactlyInAnyOrder(tuple(placeId, placeId, DEPOT), tuple(targetId, null, null));
+  }
+
+  @Test
+  void aWrongLink_isTakenBack_andLeavesThePlaceAsItWas() {
+    SpaceStation gate = station("Krt Gate", targetId);
+    setStation(gate, targetId);
+    UUID ship = ship();
+    final Instant before = Instant.now();
+
+    StarmapPlaceLinkDto row = leave(StarmapPlaceKind.SPACE_STATION, gate.getId(), true, false);
+
+    assertThat(row.starmapObjectId()).isEqualTo(targetId);
+    assertThat(row.manual()).isTrue();
+    assertThat(row.storagePlaceId()).isNull();
+    assertUnmoved();
+    assertThat(locationRepository.findById(placeId).orElseThrow())
+        .satisfies(place -> {
+          assertThat(place.getName()).isEqualTo(DEPOT);
+          assertThat(place.getCity()).isEqualTo(city);
+          assertThat(place.getSpaceStation()).isNull();
+        });
+    assertThat(jdbc.queryForObject("SELECT location_id FROM ship WHERE id = ?", UUID.class, ship))
+        .isEqualTo(placeId);
+    assertThat(stationRepository.findEarliestStoragePlaceMissingSince(Set.of(gate.getId())))
+        .hasValueSatisfying(since -> assertThat(since).isAfterOrEqualTo(before));
+    adminService.changeLink(
+        new StarmapLinkChange(
+            StarmapPlaceKind.SPACE_STATION,
+            gate.getId(),
+            StarmapLinkAction.CLEAR,
+            null,
+            null,
+            false,
+            targetId,
+            true));
+    assertThat(linkOf(StarmapPlaceKind.SPACE_STATION, gate.getId())).isNull();
+  }
+
+  @Test
+  void aCityThatLeavesItsPlace_isOneAuditEvent_andNamesThePlace() {
+    leave(StarmapPlaceKind.CITY, city.getId(), false, false);
+
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_SET))
+        .filteredOn(event -> city.getId().equals(event.subjectId()))
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.details())
+                .contains("starmapObjectId=" + targetId)
+                .contains("leftStoragePlaceId=" + placeId)
+                .doesNotContain(" storagePlaceId="));
+    assertThat(locationRepository.findById(placeId).orElseThrow().getCity()).isNull();
+  }
+
+  @Test
+  void anotherCityOnTheObject_takesThePlaceTheFirstOneLeaves() {
+    City next = new City();
+    next.setName("Krt New Lorville");
+    next.setStarSystemName(P4kStarmapFixtures.SYSTEM);
+    next.setIsAvailableLive(true);
+    cityRepository.saveAndFlush(next);
+    link(StarmapPlaceKind.CITY, next.getId(), placeId);
+
+    leave(StarmapPlaceKind.CITY, city.getId(), false, false);
+
+    assertThat(locationRepository.findById(placeId).orElseThrow().getCity()).isEqualTo(next);
+  }
+
+  @Test
+  void aCityThatLeavesItsPlaceForAnotherOne_joinsItOnlyWhenConfirmed() {
+    storagePlace(targetId, "Krt Second Depot", null, null);
+
+    StarmapPlaceLinkDto row = leave(StarmapPlaceKind.CITY, city.getId(), false, true);
+
+    assertThat(row.storagePlaceId()).isEqualTo(targetId);
+    assertThat(locationRepository.findById(placeId).orElseThrow().getCity()).isNull();
+    assertThat(locationRepository.findById(targetId).orElseThrow().getCity()).isEqualTo(city);
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_SET))
+        .filteredOn(event -> city.getId().equals(event.subjectId()))
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.details())
+                .contains("leftStoragePlaceId=" + placeId)
+                .contains(" storagePlaceId=" + targetId));
+  }
+
+  @Test
+  void aCityThatWouldLeaveItsPlaceForAnotherOneUnconfirmed_isRefused() {
+    storagePlace(targetId, "Krt Second Depot", null, null);
+
+    assertThatThrownBy(() -> leave(StarmapPlaceKind.CITY, city.getId(), false, false))
+        .isInstanceOf(BusinessConflictException.class)
+        .hasMessageContaining("does not confirm");
+  }
+
+  @Test
+  void aPlaceTheRowDoesNotHave_orTheRowsOwnObject_isNoPlaceToLeave() {
+    SeenStarmapObject own = new SeenStarmapObject(placeId, guidA);
+    SeenStarmapObject other = new SeenStarmapObject(targetId, guidB);
+
+    for (StarmapLinkChange change :
+        List.of(
+            leaving(city.getId(), own, own),
+            leaving(city.getId(), other, other),
+            leaving(city.getId(), other, new SeenStarmapObject(placeId, UUID.randomUUID())))) {
+      assertThatThrownBy(() -> adminService.changeLink(change))
+          .isInstanceOf(BusinessConflictException.class);
+    }
+    assertUnmoved();
+    assertThat(locationRepository.findById(placeId).orElseThrow().getCity()).isEqualTo(city);
+  }
+
+  /**
+   * Links a row on the place's object to the other one and leaves the place where it is.
+   *
+   * @param kind the row's table
+   * @param rowId the row
+   * @param manual whether an admin set the row's present link
+   * @param joins whether the admin confirmed that the other object's place takes the row
+   * @return the row
+   */
+  @NotNull
+  private StarmapPlaceLinkDto leave(
+      @NotNull StarmapPlaceKind kind, @NotNull UUID rowId, boolean manual, boolean joins) {
+    return adminService.changeLink(
+        new StarmapLinkChange(
+            kind,
+            rowId,
+            StarmapLinkAction.SET,
+            new SeenStarmapObject(targetId, guidB),
+            new SeenStarmapObject(placeId, guidA),
+            joins,
+            placeId,
+            manual));
+  }
+
+  /**
+   * A change of the city's link that leaves a storage place behind.
+   *
+   * @param cityId the city
+   * @param target the object to link
+   * @param left the storage place left behind
+   * @return the change
+   */
+  @NotNull
+  private StarmapLinkChange leaving(
+      @NotNull UUID cityId, @NotNull SeenStarmapObject target, @NotNull SeenStarmapObject left) {
+    return new StarmapLinkChange(
+        StarmapPlaceKind.CITY, cityId, StarmapLinkAction.SET, target, left, true, placeId, false);
+  }
+
   /** Asserts that the place still stands for its first object and nothing recorded a move. */
   private void assertUnmoved() {
     assertThat(guidOf(placeId)).isEqualTo(guidA);
@@ -580,12 +770,15 @@ class StoragePlaceRelinkTest {
   private StarmapPlaceLinkDto setStation(
       @NotNull SpaceStation station, @NotNull UUID linkedBefore) {
     return adminService.changeLink(
-        StarmapPlaceKind.SPACE_STATION,
-        station.getId(),
-        StarmapLinkAction.SET,
-        new SeenStarmapObject(placeId, guidA),
-        linkedBefore,
-        false);
+        new StarmapLinkChange(
+            StarmapPlaceKind.SPACE_STATION,
+            station.getId(),
+            StarmapLinkAction.SET,
+            new SeenStarmapObject(placeId, guidA),
+            null,
+            true,
+            linkedBefore,
+            false));
   }
 
   private void referenceStation(@NotNull SpaceStation station) {

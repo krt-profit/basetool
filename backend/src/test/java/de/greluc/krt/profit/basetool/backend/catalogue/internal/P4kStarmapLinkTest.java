@@ -202,12 +202,15 @@ class P4kStarmapLinkTest {
     City city = fixtures.city("Krt Lorville", P4kStarmapFixtures.SYSTEM, "Krt Hurston");
     runs.apply(tree(), false);
     adminService.changeLink(
-        StarmapPlaceKind.CITY,
-        city.getId(),
-        StarmapLinkAction.SET,
-        seenOf(OTHER_LORVILLE),
-        idOf(LORVILLE),
-        false);
+        new StarmapLinkChange(
+            StarmapPlaceKind.CITY,
+            city.getId(),
+            StarmapLinkAction.SET,
+            seenOf(OTHER_LORVILLE),
+            null,
+            false,
+            idOf(LORVILLE),
+            false));
 
     runs.apply(tree(), false);
 
@@ -250,7 +253,15 @@ class P4kStarmapLinkTest {
     runs.apply(tree(), false);
 
     adminService.changeLink(
-        StarmapPlaceKind.CITY, city.getId(), StarmapLinkAction.SET, seenOf(LORVILLE), null, false);
+        new StarmapLinkChange(
+            StarmapPlaceKind.CITY,
+            city.getId(),
+            StarmapLinkAction.SET,
+            seenOf(LORVILLE),
+            null,
+            false,
+            null,
+            false));
     runs.apply(tree(), false);
 
     assertThat(
@@ -285,12 +296,15 @@ class P4kStarmapLinkTest {
     Terminal manual = terminal("Krt Admin - Krt Lorville");
     runs.apply(tree(), false);
     adminService.changeLink(
-        StarmapPlaceKind.TERMINAL,
-        manual.getId(),
-        StarmapLinkAction.SET,
-        seenOf(LORVILLE),
-        null,
-        false);
+        new StarmapLinkChange(
+            StarmapPlaceKind.TERMINAL,
+            manual.getId(),
+            StarmapLinkAction.SET,
+            seenOf(LORVILLE),
+            null,
+            false,
+            null,
+            false));
 
     runs.apply(tree(), false);
 
@@ -411,12 +425,15 @@ class P4kStarmapLinkTest {
 
     assertThatThrownBy(() ->
             adminService.changeLink(
-                StarmapPlaceKind.CITY,
-                city.getId(),
-                StarmapLinkAction.CLEAR,
-                null,
-                lorville,
-                false))
+                new StarmapLinkChange(
+                    StarmapPlaceKind.CITY,
+                    city.getId(),
+                    StarmapLinkAction.CLEAR,
+                    null,
+                    null,
+                    false,
+                    lorville,
+                    false)))
         .isInstanceOf(BusinessConflictException.class);
 
     assertThat(linkOf(StarmapPlaceKind.CITY, city.getId())).isEqualTo(lorville);

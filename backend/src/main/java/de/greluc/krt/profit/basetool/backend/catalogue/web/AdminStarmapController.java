@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.web;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.SeenStarmapObject;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapAdminService;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapLinkAction;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapLinkChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapObjectAdminDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapPlaceLinkDto;
@@ -29,6 +30,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStoragePr
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapStorageProposals;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapUexPlaceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StarmapVisibilityOverride;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.StoragePlaceChange;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.StoragePlaceRelinker;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.UnconfirmedUexPlaces;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
@@ -108,10 +110,13 @@ public class AdminStarmapController {
    * @param starmapObjectGuid the P4K GUID of that object the admin saw, required with it
    * @param expectedStarmapObjectId the link the admin saw, or {@code null}
    * @param expectedManual the manual flag the admin saw
-   * @param expectedStoragePlaceId the storage place that {@code SET} moves to another object, which
-   *     the admin confirmed, else {@code null}
+   * @param expectedStoragePlaceId the row's storage place, when {@code SET} names another object
+   *     than the place's, else {@code null}
    * @param expectedStoragePlaceGuid the P4K GUID of the object that place stands for, as the admin
    *     saw it, required with it
+   * @param storagePlaceChange what that place does, required with it
+   * @param joinsStoragePlace whether the admin confirmed that the storage place of the linked
+   *     object takes the row; {@code null} is no
    */
   public record StarmapLinkRequest(
       @NotNull StarmapLinkAction action,
@@ -120,7 +125,9 @@ public class AdminStarmapController {
       @Nullable UUID expectedStarmapObjectId,
       @NotNull Boolean expectedManual,
       @Nullable UUID expectedStoragePlaceId,
-      @Nullable UUID expectedStoragePlaceGuid) {
+      @Nullable UUID expectedStoragePlaceGuid,
+      @Nullable StoragePlaceChange storagePlaceChange,
+      @Nullable Boolean joinsStoragePlace) {
 
     /**
      * Returns the object to link.
@@ -136,19 +143,21 @@ public class AdminStarmapController {
     }
 
     /**
-     * Returns the storage place to move.
+     * Returns the row's storage place the link concerns.
      *
      * @return the place with the object the admin saw it stand for, or {@code null} when the
      *     request names none
-     * @throws BadRequestException when it names the place without the GUID
+     * @throws BadRequestException when it names the place without the GUID or without saying what
+     *     the place does
      */
     @Nullable
-    SeenStarmapObject movedStoragePlace() {
+    SeenStarmapObject storagePlace() {
       if (expectedStoragePlaceId == null) {
         return null;
       }
-      if (expectedStoragePlaceGuid == null) {
-        throw new BadRequestException("A moved storage place names the P4K GUID it stands for.");
+      if (expectedStoragePlaceGuid == null || storagePlaceChange == null) {
+        throw new BadRequestException(
+            "A storage place names the P4K GUID it stands for and whether it moves.");
       }
       return new SeenStarmapObject(expectedStoragePlaceId, expectedStoragePlaceGuid);
     }
@@ -243,7 +252,7 @@ public class AdminStarmapController {
 
   /**
    * Sets, clears or releases a row's link by hand. A link that names the row's storage place moves
-   * the place to the linked object (REQ-P4K-117).
+   * the place to the linked object or leaves it where it is (REQ-P4K-117).
    *
    * @param kind the table
    * @param id the row
@@ -256,7 +265,9 @@ public class AdminStarmapController {
     @ApiResponse(responseCode = "200", description = "The row."),
     @ApiResponse(
         responseCode = "400",
-        description = "A link names no object, or an object without its P4K GUID."),
+        description =
+            "A link names no object, an object without its P4K GUID, or a storage place without"
+                + " saying what it does."),
     @ApiResponse(responseCode = "403", description = "Caller does not hold CATALOGUE_CORRECT."),
     @ApiResponse(responseCode = "404", description = "No row or object with the given id."),
     @ApiResponse(
@@ -264,15 +275,19 @@ public class AdminStarmapController {
         description =
             "The row's link or storage place changed since it was read, a named object's id stands"
                 + " for another object of the game by now, the object to move the storage place to"
-                + " carries one or left the game, or an import is running.")
+                + " carries one or left the game, the linked object's storage place would take the"
+                + " row unconfirmed, or an import is running.")
   })
   public StarmapPlaceLinkDto changeLink(
       @PathVariable("kind") StarmapPlaceKind kind,
       @PathVariable("id") UUID id,
       @RequestBody @Valid StarmapLinkRequest request) {
     SeenStarmapObject picked = request.picked();
-    SeenStarmapObject storagePlace = request.movedStoragePlace();
-    if (request.action() == StarmapLinkAction.SET && picked != null && storagePlace != null) {
+    SeenStarmapObject storagePlace = request.storagePlace();
+    if (request.action() == StarmapLinkAction.SET
+        && request.storagePlaceChange() == StoragePlaceChange.MOVE
+        && picked != null
+        && storagePlace != null) {
       return service.relinkStoragePlace(
           new StoragePlaceRelinker.Relink(
               kind,
@@ -283,12 +298,15 @@ public class AdminStarmapController {
               request.expectedManual()));
     }
     return service.changeLink(
-        kind,
-        id,
-        request.action(),
-        picked,
-        request.expectedStarmapObjectId(),
-        request.expectedManual());
+        new StarmapLinkChange(
+            kind,
+            id,
+            request.action(),
+            picked,
+            storagePlace,
+            Boolean.TRUE.equals(request.joinsStoragePlace()),
+            request.expectedStarmapObjectId(),
+            request.expectedManual()));
   }
 
   /**

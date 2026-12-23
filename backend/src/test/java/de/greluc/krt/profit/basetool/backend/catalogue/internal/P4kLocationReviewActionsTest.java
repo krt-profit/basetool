@@ -89,12 +89,15 @@ class P4kLocationReviewActionsTest {
         });
     verify(admin)
         .changeLink(
-            terminal.kind(),
-            terminal.id(),
-            StarmapLinkAction.SET,
-            P4kStarmapFixtures.seen(depot),
-            null,
-            false);
+            new StarmapLinkChange(
+                terminal.kind(),
+                terminal.id(),
+                StarmapLinkAction.SET,
+                P4kStarmapFixtures.seen(depot),
+                null,
+                false,
+                null,
+                false));
   }
 
   @Test
@@ -132,10 +135,9 @@ class P4kLocationReviewActionsTest {
                     StarmapPlaceKind.PLANET, UUID.randomUUID(), "Hurston", null, planet.getId())));
     when(objects.findAll()).thenReturn(List.of(planet, current, successor, taken));
     when(objects.findById(current.getId())).thenReturn(Optional.of(current));
-    when(locations.findAllIds()).thenReturn(List.of(current.getId(), taken.getId()));
-    StationStoragePlaceRow depot = mock(StationStoragePlaceRow.class);
-    when(depot.getLocationId()).thenReturn(current.getId());
-    when(depot.getName()).thenReturn("Everus Lager");
+    StationStoragePlaceRow depot = storagePlace(current, "Everus Lager");
+    StationStoragePlaceRow other = storagePlace(taken, "Anderes Lager");
+    when(locations.findStationStoragePlaces()).thenReturn(List.of(depot, other));
     when(storagePlaces.storagePlacesByStation()).thenReturn(Map.of(station.id(), depot));
     P4kReviewCaseDto review =
         review(
@@ -167,6 +169,63 @@ class P4kLocationReviewActionsTest {
                 P4kStarmapFixtures.seen(successor),
                 P4kStarmapFixtures.seen(current),
                 current.getId(),
+                false));
+  }
+
+  @Test
+  void aStationWithoutAPlace_namesTheStoragePlaceThatCanTakeIt() {
+    StarmapPlaceRows placeRows = mock(StarmapPlaceRows.class);
+    StarmapObjectRepository objects = mock(StarmapObjectRepository.class);
+    StarmapAdminService admin = mock(StarmapAdminService.class);
+    LocationRepository locations = mock(LocationRepository.class);
+    P4kStarmapReviewActions actions =
+        new P4kStarmapReviewActions(
+            placeRows,
+            objects,
+            admin,
+            mock(StoragePlaceRelinker.class),
+            locations,
+            mock(UexStoragePlaceRows.class));
+    StarmapObject planet = object("Hurston", "Planet", null);
+    StarmapObject harbor = object("Everus Harbor", "Manmade", planet.getId());
+    StarmapPlaceRow station =
+        place(StarmapPlaceKind.SPACE_STATION, UUID.randomUUID(), "Everus Harbor", "Hurston", null);
+    when(placeRows.rows(StarmapPlaceKind.SPACE_STATION)).thenReturn(List.of(station));
+    when(placeRows.rows(StarmapPlaceKind.PLANET))
+        .thenReturn(
+            List.of(
+                place(
+                    StarmapPlaceKind.PLANET, UUID.randomUUID(), "Hurston", null, planet.getId())));
+    when(objects.findAll()).thenReturn(List.of(planet, harbor));
+    StationStoragePlaceRow depot = storagePlace(harbor, "Everus Lager");
+    when(locations.findStationStoragePlaces()).thenReturn(List.of(depot));
+    P4kReviewCaseDto review =
+        review(
+            P4kKind.STARMAP_OBJECT,
+            P4kStarmapLinker.caseGuid(station.kind(), station.id()),
+            P4kReviewReason.STARMAP_LINK_NOT_FOUND,
+            "space_station",
+            "Everus Harbor",
+            null);
+
+    assertThat(actions.options(review, null).candidates())
+        .singleElement()
+        .satisfies(candidate -> {
+          assertThat(candidate.action()).isEqualTo(P4kReviewAction.JOIN_STORAGE_PLACE);
+          assertThat(candidate.storagePlaceName()).isEqualTo("Everus Lager");
+          actions.apply(review, candidate, UUID.randomUUID());
+        });
+
+    verify(admin)
+        .changeLink(
+            new StarmapLinkChange(
+                station.kind(),
+                station.id(),
+                StarmapLinkAction.SET,
+                P4kStarmapFixtures.seen(harbor),
+                null,
+                true,
+                null,
                 false));
   }
 
@@ -327,6 +386,13 @@ class P4kLocationReviewActionsTest {
         mock(StoragePlaceRelinker.class),
         mock(LocationRepository.class),
         mock(UexStoragePlaceRows.class));
+  }
+
+  private static StationStoragePlaceRow storagePlace(StarmapObject object, String name) {
+    StationStoragePlaceRow place = mock(StationStoragePlaceRow.class);
+    when(place.getLocationId()).thenReturn(object.getId());
+    when(place.getName()).thenReturn(name);
+    return place;
   }
 
   private static P4kReviewCaseSource starmapReview(StarmapPlaceRow row) {

@@ -204,6 +204,25 @@ public class UexStoragePlaceRows {
   }
 
   /**
+   * Takes the city or the space station from a storage place that stays on its object; another row
+   * that links there takes its place, and the one that left is without a storage place from now on.
+   *
+   * @param placeId the storage place
+   * @param kind the table of the row that leaves
+   */
+  public void leave(@NotNull UUID placeId, @NotNull StarmapPlaceKind kind) {
+    Location place = Entities.require(locationRepository.findById(placeId), "Location not found");
+    if (kind == StarmapPlaceKind.CITY) {
+      Objects.requireNonNull(place.getCity()).setStoragePlaceMissingSince(Instant.now());
+      place.setCity(null);
+    } else {
+      Objects.requireNonNull(place.getSpaceStation()).setStoragePlaceMissingSince(Instant.now());
+      place.setSpaceStation(null);
+    }
+    completeReferences(placeId);
+  }
+
+  /**
    * Gives a new storage place the city and the space station that link to its starmap object; of
    * several of one table a live one wins, then the lowest UEX id.
    *
@@ -250,12 +269,17 @@ public class UexStoragePlaceRows {
    *
    * @param placeId the storage place, whose id its starmap object shares; without a place there it
    *     does nothing
+   * @return the cities and space stations the place took
    */
-  public void completeReferences(@NotNull UUID placeId) {
-    write(
+  @NotNull
+  @Unmodifiable
+  public List<NewReference> completeReferences(@NotNull UUID placeId) {
+    List<NewReference> references =
         newReferences(StarmapPlaceRow::starmapObjectId).stream()
             .filter(reference -> reference.placeId().equals(placeId))
-            .toList());
+            .toList();
+    write(references);
+    return references;
   }
 
   /**
