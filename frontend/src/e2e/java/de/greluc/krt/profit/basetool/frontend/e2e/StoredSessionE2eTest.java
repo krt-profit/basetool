@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.frontend.e2e;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -37,8 +38,8 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /**
  * Verifies the sessions {@link E2eSupport#authenticatedStorageState} saves: the states of two
- * accounts stay two identities, and a repeated login of one account starts a new application
- * session.
+ * accounts stay two identities, a repeated login of one account starts a new application session in
+ * the same Keycloak session, and a change of memberships ends that reuse.
  */
 @Tag("e2e")
 class StoredSessionE2eTest {
@@ -48,9 +49,13 @@ class StoredSessionE2eTest {
 
   private static final String ADMIN = "test-admin";
   private static final String MEMBER = "test-member";
+  private static final String SQUADRON = "00000000-0000-0000-0000-000000000001";
 
   /** The cookie that carries the application session. */
   private static final String SESSION_COOKIE = "__Host-SESSION";
+
+  /** The cookie that names the Keycloak session. */
+  private static final String KEYCLOAK_COOKIE = "KEYCLOAK_SESSION";
 
   private static Playwright playwright;
   private static Browser browser;
@@ -86,10 +91,29 @@ class StoredSessionE2eTest {
   /** A second login of an account is a session of its own, though Keycloak knows the account. */
   @Test
   void aRepeatedLoginStartsANewApplicationSession() {
-    String first = sessionId(capture(MEMBER));
-    String second = sessionId(capture(MEMBER));
+    Path state = capture(MEMBER);
+    String first = cookie(state, SESSION_COOKIE);
+    String keycloak = cookie(state, KEYCLOAK_COOKIE);
+    capture(MEMBER);
 
-    assertNotEquals(first, second);
+    assertNotEquals(first, cookie(state, SESSION_COOKIE));
+    assertEquals(keycloak, cookie(state, KEYCLOAK_COOKIE));
+  }
+
+  /**
+   * A login after a change of memberships opens a new Keycloak session, because the backend keeps a
+   * member's rights per Keycloak session (REQ-SEC-056).
+   */
+  @Test
+  void aMembershipChangeEndsTheReuseOfTheKeycloakSession() {
+    assumeTrue(STACK.managesStack(), "writes a membership on the isolated stack");
+    String before = cookie(capture(MEMBER), KEYCLOAK_COOKIE);
+
+    try (var grant =
+        new ContextualOrderCreator(new BackendSeeder())
+            .grantWriter(ADMIN, ADMIN + "-pw", MEMBER, MEMBER + "-pw", SQUADRON)) {
+      assertNotEquals(before, cookie(capture(MEMBER), KEYCLOAK_COOKIE));
+    }
   }
 
   private static Path capture(String username) {
@@ -111,10 +135,10 @@ class StoredSessionE2eTest {
     }
   }
 
-  private static String sessionId(Path state) {
+  private static String cookie(Path state, String name) {
     try (BrowserContext context = open(state)) {
-      return context.cookies(STACK.baseUrl()).stream()
-          .filter(cookie -> SESSION_COOKIE.equals(cookie.name))
+      return context.cookies().stream()
+          .filter(cookie -> name.equals(cookie.name))
           .map((Cookie cookie) -> cookie.value)
           .findFirst()
           .orElseThrow();

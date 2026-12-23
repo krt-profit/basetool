@@ -107,6 +107,7 @@ final class E2eSupport {
   /**
    * The Keycloak sign-in of each account, keyed by {@link #accountKey}. A later login of the same
    * account reuses it and skips the credential form; the application session is new every time.
+   * {@link #forgetSignIns} empties it.
    */
   private static final Map<String, KeycloakSignIn> SIGN_INS = new ConcurrentHashMap<>();
 
@@ -284,6 +285,14 @@ final class E2eSupport {
     }
     acceptTermsIfPrompted(page, baseUrl);
     SIGN_INS.put(account, new KeycloakSignIn(keycloakUrl, context.cookies(keycloakUrl)));
+  }
+
+  /**
+   * Makes the next login of every account open a new Keycloak session. Needed after a change of
+   * rights, which the backend may not see within a running session (REQ-SEC-056).
+   */
+  static void forgetSignIns() {
+    SIGN_INS.clear();
   }
 
   /**

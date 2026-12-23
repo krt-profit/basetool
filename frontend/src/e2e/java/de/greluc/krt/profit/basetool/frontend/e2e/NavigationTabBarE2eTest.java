@@ -144,8 +144,7 @@ class NavigationTabBarE2eTest {
         "tabbar-freeze",
         page -> {
           E2eSupport.navigate(page, STACK.baseUrl() + "/missions");
-          page.evaluate(STAR_TWO_PAGES);
-          E2eSupport.navigate(page, STACK.baseUrl() + "/missions");
+          fillEverySlot(page);
           assertThat(slot(page, 0)).hasAttribute("data-entry-key", "refinery.orders");
           assertThat(slot(page, 1)).hasAttribute("data-entry-key", "materials.list");
           assertThat(slot(page, 2)).hasAttribute("data-entry-key", "missions.list");
@@ -189,7 +188,7 @@ class NavigationTabBarE2eTest {
         memberState,
         "tabbar-swap-taken",
         page -> {
-          E2eSupport.navigate(page, STACK.baseUrl() + "/missions");
+          fillEverySlot(page);
           openEditor(page);
           String first = slot(page, 0).getAttribute("data-entry-key");
           String second = slot(page, 1).getAttribute("data-entry-key");
@@ -277,7 +276,7 @@ class NavigationTabBarE2eTest {
         memberState,
         "tabbar-touch-floor",
         page -> {
-          E2eSupport.navigate(page, STACK.baseUrl() + "/missions");
+          fillEverySlot(page);
           for (int index = 0; index < 3; index++) {
             assertFloor(slot(page, index).boundingBox(), "tab " + index);
           }
@@ -310,6 +309,13 @@ class NavigationTabBarE2eTest {
           assertThat(page.getByTestId("mobile-tab-missions.list")).isVisible();
           assertThat(page.getByTestId("mobile-tab-admin.dashboard")).isHidden();
         });
+  }
+
+  /** Stars two pages: a member without an org unit reaches only two of the default tabs. */
+  private static void fillEverySlot(Page page) {
+    E2eSupport.navigate(page, STACK.baseUrl() + "/missions");
+    page.evaluate(STAR_TWO_PAGES);
+    E2eSupport.navigate(page, STACK.baseUrl() + "/missions");
   }
 
   private static void assertFloor(BoundingBox box, String what) {
