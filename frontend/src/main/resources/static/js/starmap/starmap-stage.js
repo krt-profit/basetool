@@ -24,10 +24,12 @@
 
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { composeScene, shownIn } from '/js/starmap/starmap-scene.js';
+import { starfieldMarkup } from '/js/starmap/starmap-starfield.js';
 import { sceneMarkup } from '/js/starmap/starmap-svg.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
+/** @import { LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { MapScene } from '/js/starmap/starmap-scene.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { TopView } from '/js/starmap/starmap-view-top.js' */
@@ -40,6 +42,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @property {string | null} focus the level on screen, or null for the overview
  * @property {string | null} selected the chosen object
  * @property {string | null} cursor the node the keyboard stands on
+ * @property {LayerView} layers the data of the layers
  */
 
 /** Matches a device that is used by finger. */
@@ -48,7 +51,7 @@ const COARSE_POINTER = '(pointer: coarse)';
 /** Draws the map. */
 export class MapStage {
     /**
-     * @param {SVGSVGElement} canvas the drawing
+     * @param {SVGSVGElement} canvas the map area, with a group for the star field and one for the scene
      * @param {TopView} view the view that places the level
      * @param {() => StageState} read what to draw
      * @param {(shown: Set<string>) => void} onDrawn hears which systems and objects are on screen
@@ -56,6 +59,8 @@ export class MapStage {
      */
     constructor(canvas, view, read, onDrawn) {
         this.canvas = canvas;
+        this.stars = /** @type {SVGGElement} */ (canvas.querySelector('.map-starfield'));
+        this.drawing = /** @type {SVGGElement} */ (canvas.querySelector('[data-map-scene]'));
         this.view = view;
         this.read = read;
         this.onDrawn = onDrawn;
@@ -64,7 +69,10 @@ export class MapStage {
         /** @type {Set<string>} */
         this.shown = new Set();
         this.queued = false;
-        new ResizeObserver(() => this.redraw()).observe(canvas);
+        new ResizeObserver(() => {
+            this.scatter();
+            this.redraw();
+        }).observe(canvas);
     }
 
     /**
@@ -78,6 +86,20 @@ export class MapStage {
             height: this.canvas.clientHeight,
             touch: window.matchMedia(COARSE_POINTER).matches,
         };
+    }
+
+    /** Draws the star field for the size of the map area; it stays while the map moves. */
+    scatter() {
+        krtHtml.set(this.stars, starfieldMarkup(this.canvas.clientWidth, this.canvas.clientHeight));
+    }
+
+    /**
+     * Shows or hides the star field.
+     *
+     * @param {boolean} on whether it shows
+     */
+    showStars(on) {
+        this.stars.toggleAttribute('hidden', !on);
     }
 
     /** Asks for a drawing with the next frame; several requests share one. */
@@ -104,10 +126,15 @@ export class MapStage {
     draw() {
         const size = this.size();
         if (size.width === 0 || size.height === 0) return;
-        const { model, focus, selected, cursor } = this.read();
-        this.scene = composeScene(this.view.frame(model, focus, size), size, { selected, cursor });
-        krtHtml.set(this.canvas, sceneMarkup(this.scene));
-        applyTones(this.canvas);
+        const { model, focus, selected, cursor, layers } = this.read();
+        this.scene = composeScene(
+            this.view.frame(model, focus, size),
+            size,
+            { selected, cursor },
+            { layers, model },
+        );
+        krtHtml.set(this.drawing, sceneMarkup(this.scene));
+        applyTones(this.drawing);
         const shown = shownIn(this.scene);
         if (shown.size === this.shown.size && [...shown].every((id) => this.shown.has(id))) return;
         this.shown = shown;

@@ -31,6 +31,7 @@ const source = flattenModule([
     'starmap/starmap-navigator.js',
     'starmap/starmap-view-top.js',
     'starmap/starmap-scene.js',
+    'starmap/starmap-layers.js',
     'starmap/starmap-glide.js',
     'starmap/starmap-gestures.js',
     'starmap/starmap-keys.js',
@@ -45,12 +46,13 @@ const {
     TopView,
     MapNavigator,
     composeScene,
+    LayerRegistry,
     Glide,
     bindGestures,
     keyAction,
     describeNode,
 } = vm.runInThisContext(`(() => { ${source}
-return { StarmapModel, TopView, MapNavigator, composeScene, Glide, bindGestures, keyAction,
+return { StarmapModel, TopView, MapNavigator, composeScene, LayerRegistry, Glide, bindGestures, keyAction,
     describeNode }; })()`);
 
 const KM = 1000;
@@ -99,7 +101,12 @@ function navigator(extra = []) {
     const under = new MapNavigator(model, new TopView());
     const nodes = () => {
         const { focus, selected, cursor } = under.place;
-        return composeScene(under.view.frame(model, focus, SIZE), SIZE, { selected, cursor }).nodes;
+        return composeScene(
+            under.view.frame(model, focus, SIZE),
+            SIZE,
+            { selected, cursor },
+            { layers: new LayerRegistry().collect(model), model },
+        ).nodes;
     };
     /** Does what the page does for a key. */
     const press = (key, held = false) => {

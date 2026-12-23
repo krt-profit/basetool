@@ -23,6 +23,8 @@
  */
 
 import { krtHtml } from '/js/kernel/krt-html.js';
+import { stepsBack } from '/js/starmap/starmap-crowding.js';
+import { marksMarkup, pathsMarkup } from '/js/starmap/starmap-overlay-svg.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
 /** @import { MapNode } from '/js/starmap/starmap-frame.js' */
@@ -160,8 +162,9 @@ function placeMark(node) {
  * @param {SceneState} state what the member chose
  * @returns {KrtHtml} the node
  */
-function nodeMark(node, { selected, cursor }) {
+function nodeMark(node, { selected, cursor, front }) {
     const classes = ['map-marker'];
+    if (stepsBack(node, front, selected)) classes.push('is-aside');
     if (node.id === selected && node.type !== 'group') classes.push('is-selected');
     if (node.id === cursor) classes.push('is-cursor');
     const mark =
@@ -201,7 +204,8 @@ function labelMark(label) {
 }
 
 /**
- * Draws a scene: rings and lines at the back, then the bodies, the markers and the names.
+ * Draws a scene: rings and lines at the back, then the bodies, the ways of the layers, the markers,
+ * the names, and the badges and signs of the layers.
  *
  * @param {MapScene} scene the scene
  * @returns {KrtHtml} the content of the map's `svg`
@@ -215,5 +219,7 @@ export function sceneMarkup(scene) {
             line(type === 'trunk' ? 'map-branch map-branch--trunk' : `map-${type}`, from, to),
     )}${bodies.map((node) => nodeMark(node, scene.state))}${
         equator ? circle('map-equator', equator.r, equator.x, equator.y) : ''
-    }${markers.map((node) => nodeMark(node, scene.state))}${scene.labels.map(labelMark)}`;
+    }${pathsMarkup(scene.overlay.paths)}${markers.map((node) =>
+        nodeMark(node, scene.state),
+    )}${scene.labels.map(labelMark)}${marksMarkup(scene.overlay)}`;
 }

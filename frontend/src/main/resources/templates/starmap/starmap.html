@@ -18,7 +18,22 @@
         </div>
         <div class="map-page__grid">
             <section class="map-page__stage" id="starmap-stage" th:aria-label="#{starmap.page.map}">
-                <svg class="map-page__canvas" id="starmap-canvas" tabindex="0" role="application" th:aria-label="#{starmap.page.map}"></svg>
+                <svg class="map-page__canvas" id="starmap-canvas" tabindex="0" role="application" th:aria-label="#{starmap.page.map}"><g class="map-starfield" aria-hidden="true"></g><g data-map-scene></g></svg>
+                <div class="map-top">
+                    <div class="map-top__row">
+                        <div class="map-menu" id="starmap-menu">
+                            <button type="button" class="btn btn-ghost" aria-expanded="false" aria-controls="starmap-menu-panel"><svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-layers"/></svg> <span data-map-view-name th:text="#{starmap.page.view.top}">Aufsicht</span> <svg class="krt-icon" aria-hidden="true"><use href="#krt-icon-chevron-down"/></svg></button>
+                            <div class="map-menu__panel" id="starmap-menu-panel" hidden>
+                                <h3 class="map-menu__title" id="starmap-views-title" th:text="#{starmap.page.views}">Darstellung</h3>
+                                <div class="krt-segmented krt-segmented--sm" role="group" aria-labelledby="starmap-views-title" data-map-views></div>
+                                <h3 class="map-menu__title" data-map-layers-title hidden th:text="#{starmap.page.layers}">Ebenen</h3>
+                                <div data-map-layers></div>
+                                <h3 class="map-menu__title" th:text="#{starmap.page.background}">Hintergrund</h3>
+                                <label class="krt-switch"><input type="checkbox" role="switch" checked data-map-stars><span th:text="#{starmap.page.stars}">Sternenfeld</span></label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
                 <div class="map-bottom">
                     <div id="starmap-status" role="status"></div>
                     <div id="starmap-alerts" role="alert"></div>
@@ -45,6 +60,8 @@
     window.krtMapI18n = {
         'overview': /*[[#{starmap.page.overview}]]*/ 'Übersicht',
         'canvas': /*[[#{starmap.page.canvas}]]*/ 'Karte: {0}',
+        'menu': /*[[#{starmap.page.menu}]]*/ 'Ansicht und Ebenen: {0}',
+        'view.top': /*[[#{starmap.page.view.top}]]*/ 'Aufsicht',
         'systems': /*[[#{starmap.page.systems}]]*/ 'Systeme',
         'free': /*[[#{starmap.page.free}]]*/ 'Frei im System',
         'empty': /*[[#{starmap.page.empty}]]*/ 'Hier liegen keine Orte.',

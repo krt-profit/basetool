@@ -32,6 +32,7 @@ import { mapText } from '/js/starmap/starmap-text.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
 
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { LoadState } from '/js/starmap/starmap-loader.js' */
 
 /**
@@ -43,6 +44,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @property {string | null} selected the chosen object
  * @property {LoadState} loading the loading state of the focused system, or of the overview
  * @property {(object: MapObject) => boolean} [visible] whether a member of the level is on screen
+ * @property {LayerView['lists']} [lists] the lists of the layers, shown above the places
  */
 
 /**
@@ -109,6 +111,26 @@ function objectRow(model, object) {
         body: !isPlace(object),
         count: isEnterable(object) ? model.placesOn(object.id) : undefined,
     };
+}
+
+/**
+ * Renders the lists of the layers.
+ *
+ * @param {ListState} state what the list shows
+ * @returns {KrtHtml} the lists
+ */
+function layerLists({ model, selected, lists = [] }) {
+    return krtHtml`${lists.map(
+        ({ title, rows }) =>
+            krtHtml`<h3 class="place-list__title">${title}</h3><ul class="place-list">${rows.map(
+                ({ id, name, detail }) => {
+                    const object = model.objects.get(id);
+                    const symbol = object && isPlace(object) ? symbolOf(object.kind) : 'body';
+                    const body = object !== undefined && !isPlace(object);
+                    return rowItem({ id, symbol, name, sub: detail, body }, selected);
+                },
+            )}</ul>`,
+    )}`;
 }
 
 /**
@@ -185,8 +207,8 @@ export function renderPlaceList(target, state) {
         updateRegion(target, missingNote(name ?? null, loading === 'failed'));
         return;
     }
-    if (!updateRegion(target, focus === null ? systemList(model) : placeLists(state, focus)))
-        return;
+    const places = focus === null ? systemList(model) : placeLists(state, focus);
+    if (!updateRegion(target, krtHtml`${layerLists(state)}${places}`)) return;
     applyTones(target);
 }
 

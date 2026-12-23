@@ -24,16 +24,21 @@
 
 import { groupPlaces, pushApart } from '/js/starmap/starmap-crowding.js';
 import { placeLabels } from '/js/starmap/starmap-labels.js';
+import { placeOverlay } from '/js/starmap/starmap-overlay.js';
 
 /** @import { MapFrame, MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 /** @import { MapLabel } from '/js/starmap/starmap-labels.js' */
+/** @import { LayerView } from '/js/starmap/starmap-layers.js' */
+/** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
+/** @import { MapOverlay } from '/js/starmap/starmap-overlay.js' */
 
 /**
- * What the member chose.
+ * What the member chose and what the layers bring forward.
  *
  * @typedef {object} SceneState
  * @property {string | null} selected the chosen object
  * @property {string | null} cursor the node the keyboard stands on
+ * @property {Set<string> | null} front the only places in front, or null when none steps back
  */
 
 /**
@@ -45,6 +50,7 @@ import { placeLabels } from '/js/starmap/starmap-labels.js';
  * @property {MapFrame['lines']} lines the lines
  * @property {MapFrame['orbits']} orbits the rings of planets and moons
  * @property {MapFrame['equator']} equator the equator of the own body
+ * @property {MapOverlay} overlay the placed data of the layers
  * @property {SceneState} state what the member chose
  */
 
@@ -67,20 +73,24 @@ function onScreen({ own, x, y }, { width, height }) {
  *
  * @param {MapFrame} frame what the view shows
  * @param {MapSize} size the map area
- * @param {SceneState} state what the member chose
+ * @param {Pick<SceneState, 'selected' | 'cursor'>} chosen what the member chose
+ * @param {{ layers: LayerView, model: StarmapModel }} over the data of the layers and the loaded
+ *     objects
  * @returns {MapScene} the scene
  */
-export function composeScene(frame, size, state) {
-    const single = new Set(state.selected === null ? [] : [state.selected]);
+export function composeScene(frame, size, { selected, cursor }, { layers, model }) {
+    const { front } = layers;
+    const single = new Set([...layers.single, ...(selected === null ? [] : [selected])]);
     const seen = frame.nodes.filter((node) => onScreen(node, size));
     const nodes = pushApart(groupPlaces(seen, size, single), size);
     return {
         nodes,
-        labels: placeLabels(nodes, size, { selected: state.selected, single }),
+        labels: placeLabels(nodes, size, { selected, single, front }),
         lines: frame.lines,
         orbits: frame.orbits,
         equator: frame.equator,
-        state,
+        overlay: placeOverlay(layers, nodes, model),
+        state: { selected, cursor, front },
     };
 }
 

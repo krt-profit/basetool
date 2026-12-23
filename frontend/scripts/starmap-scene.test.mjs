@@ -34,6 +34,8 @@ const source = flattenModule([
     'starmap/starmap-view-top.js',
     'starmap/starmap-scene.js',
     'starmap/starmap-svg.js',
+    'starmap/starmap-layers.js',
+    'starmap/starmap-starfield.js',
 ]);
 globalThis.window = { krtMapI18n: TEXTS, krtI18nText: (value) => value };
 const {
@@ -46,9 +48,19 @@ const {
     pushApart,
     sceneMarkup,
     symbolOf,
+    LayerRegistry,
+    joinBadges,
+    scatterStars,
+    starfieldMarkup,
 } = vm.runInThisContext(`(() => { ${source}
 return { StarmapModel, TopView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
-    symbolOf }; })()`);
+    symbolOf, LayerRegistry, joinBadges, scatterStars, starfieldMarkup }; })()`);
+
+/** Composes a scene, without layers unless some are given. */
+function compose(frame, size, chosen, model = new StarmapModel(), layers = undefined) {
+    const over = { layers: layers ?? new LayerRegistry().collect(model), model };
+    return composeScene(frame, size, chosen, over);
+}
 
 const KM = 1000;
 const MOUSE = { width: 1000, height: 800, touch: false };
@@ -147,7 +159,7 @@ const laidAt = (level, id) => level.objects.find((entry) => entry.object.id === 
             { firstSystemId: 'nyx', secondSystemId: 'pyro' },
         ],
     );
-    const scene = composeScene(new TopView().frame(under, null, MOUSE), MOUSE, NOTHING);
+    const scene = compose(new TopView().frame(under, null, MOUSE), MOUSE, NOTHING);
     assert.deepEqual([...shownIn(scene)], ['nyx', 'pyro', 'stanton']);
     assert.equal(scene.lines.length, 2, 'one line per jump connection');
     assert.ok(scene.lines.every(({ type }) => type === 'jump'));
@@ -187,7 +199,7 @@ const CROWDED = [
 for (const size of [PHONE, MOUSE]) {
     const under = model(CROWDED);
     const view = new TopView();
-    const scene = composeScene(view.frame(under, 'hurston', size), size, NOTHING);
+    const scene = compose(view.frame(under, 'hurston', size), size, NOTHING);
     const shown = shownIn(scene);
     for (const { id } of CROWDED) assert.ok(shown.has(id), `${id} has a marker or a group`);
     const singles = scene.nodes.filter(({ type }) => type === 'place').map(({ id }) => id);
@@ -207,7 +219,7 @@ for (const size of [PHONE, MOUSE]) {
 
     const group = scene.nodes.find(({ type }) => type === 'group');
     assert.ok(group, 'a crowded planet has groups');
-    const chosen = composeScene(view.frame(under, 'hurston', size), size, {
+    const chosen = compose(view.frame(under, 'hurston', size), size, {
         selected: group.members[1],
         cursor: null,
     });
@@ -263,7 +275,7 @@ for (const size of [PHONE, MOUSE]) {
             ]),
         ),
     ]);
-    const scene = composeScene(new TopView().frame(lagrange, 'stanton', PHONE), PHONE, NOTHING);
+    const scene = compose(new TopView().frame(lagrange, 'stanton', PHONE), PHONE, NOTHING);
     assert.equal(scene.labels.length, 13, 'bodies and stations always show a name');
     assert.ok(
         scene.labels.some(({ text }) => /^HUR-L\d$/.test(text)),
@@ -289,7 +301,7 @@ for (const size of [PHONE, MOUSE]) {
     assert.equal(view.zoom(2, [500, 400], MOUSE), false, 'the view ends at 24 times');
     view.pan(-1e6, 0, MOUSE);
     near(view.centre.x, 1.05, 'the level cannot be lost');
-    const shown = shownIn(composeScene(view.frame(under, 'stanton', MOUSE), MOUSE, NOTHING));
+    const shown = shownIn(compose(view.frame(under, 'stanton', MOUSE), MOUSE, NOTHING));
     assert.equal(shown.has('far'), false, 'what lies outside the map area is not on screen');
     assert.equal(view.zoom(0.0001, [0, 0], MOUSE), true);
     assert.deepEqual([view.scale, view.centre], [1, { x: 0, y: 0 }]);
@@ -307,7 +319,7 @@ for (const size of [PHONE, MOUSE]) {
         onHurston('everus', 'STATION', [-2000, 0, 0]),
     ]);
     const view = new TopView();
-    const scene = composeScene(view.frame(under, 'hurston', MOUSE), MOUSE, {
+    const scene = compose(view.frame(under, 'hurston', MOUSE), MOUSE, {
         selected: 'everus',
         cursor: '<b>Lorville</b>',
     });
@@ -320,9 +332,7 @@ for (const size of [PHONE, MOUSE]) {
     assert.match(markup, /map-body--planet" data-map-tone="hurston"/);
     assert.match(markup, /map-body__ring/, 'a body shown large carries its ring');
     assert.match(markup, /href="#krt-map-landing"/);
-    const overview = String(
-        sceneMarkup(composeScene(view.frame(under, null, MOUSE), MOUSE, NOTHING)),
-    );
+    const overview = String(sceneMarkup(compose(view.frame(under, null, MOUSE), MOUSE, NOTHING)));
     assert.match(overview, /places2/, 'a system names the number of its places');
 }
 
@@ -362,4 +372,140 @@ for (const size of [PHONE, MOUSE]) {
         return [...found[1].matchAll(/ (?:d|cx|cy|r)="([^"]*)"/g)].map(([, value]) => value).join();
     });
     assert.equal(new Set(shapes).size, kinds.length, 'no two kinds share a shape');
+}
+
+/** A layer as a later feature brings one: a way, badges, signs, a list, and places it needs. */
+const TEST_LAYER = {
+    id: 'test',
+    name: 'Test',
+    order: 2,
+    on: true,
+    supply: () => ({
+        paths: [
+            { from: 'lorville', to: 'everus', state: 'current', look: 'route', label: '4 min' },
+        ],
+        badges: [
+            { on: 'lorville', text: '1', state: 'done', look: 'route' },
+            { on: 'everus', text: '2', state: 'current', look: 'route' },
+            { on: 'covered', text: '3', state: 'planned', look: 'route' },
+        ],
+        signs: [
+            { on: 'everus', sign: 'stock-own' },
+            { on: { from: 'lorville', to: 'everus' }, sign: 'ship' },
+        ],
+        list: { title: 'Way', rows: [{ id: 'everus', name: 'Everus', detail: '4 min' }] },
+        single: ['ground'],
+        front: ['lorville', 'everus'],
+    }),
+};
+
+/** A planet with a landing zone, a station and three outposts on one spot. */
+const LAYERED = [
+    HURSTON,
+    onHurston('lorville', 'LANDING_ZONE', [600, 0, 700]),
+    onHurston('everus', 'STATION', [-2000, 0, 0]),
+    onHurston('ground', 'OUTPOST', [0, -900, 100]),
+    onHurston('twin', 'OUTPOST', [0, -900, 100]),
+    onHurston('third', 'OUTPOST', [0, -900, 100]),
+    onHurston('covered', 'INSTALLATION', [0, 0, 1000], { shownAtFirst: false }),
+];
+
+{
+    const layers = new LayerRegistry();
+    layers.register(TEST_LAYER);
+    layers.register({ id: 'below', name: 'Below', order: 1, on: false, supply: () => ({}) });
+    assert.throws(() => layers.register(TEST_LAYER), /layer test already/);
+    assert.deepEqual(
+        layers.layers.map(({ id }) => id),
+        ['below', 'test'],
+        'the layers lie in their order',
+    );
+    assert.deepEqual(
+        layers.layers.map((layer) => layers.isOn(layer)),
+        [false, true],
+    );
+
+    const under = model(LAYERED);
+    const view = new TopView();
+    const draw = (focus) =>
+        compose(view.frame(under, focus, MOUSE), MOUSE, NOTHING, under, layers.collect(under));
+    const scene = draw('hurston');
+    const node = (id) => scene.nodes.find((one) => one.id === id);
+    const { paths, badges, signs } = scene.overlay;
+    assert.deepEqual(paths[0].from, [node('lorville').x, node('lorville').y]);
+    assert.deepEqual(paths[0].to, [node('everus').x, node('everus').y]);
+    assert.deepEqual(
+        badges.map(({ text, state }) => [text, state]),
+        [
+            ['1', 'done'],
+            ['2', 'current'],
+        ],
+        'an object that is not shown leaves its own body without a badge',
+    );
+    assert.deepEqual(
+        signs.map(({ sign }) => sign),
+        ['stock-own', 'ship'],
+    );
+    near(signs[1].at[0], (node('lorville').x + node('everus').x) / 2, 'the ship is under way');
+    assert.equal(node('ground').type, 'place', 'an object a layer needs stays single');
+    assert.deepEqual(
+        scene.labels.map(({ id }) => id).sort(),
+        ['everus', 'lorville'],
+        'what steps back shows no name',
+    );
+    const markup = String(sceneMarkup(scene));
+    assert.match(markup, /map-path__line is-current/);
+    assert.match(markup, /map-path__label"[^>]*>4 min</);
+    assert.match(markup, /map-badge is-done/);
+    assert.match(markup, /class="map-stock" href="#krt-map-stock-own"/);
+    assert.match(markup, /class="map-ship" href="#krt-map-ship"[^>]*rotate/);
+    assert.equal((markup.match(/map-marker is-aside/g) || []).length, 2);
+    assert.doesNotMatch(markup, /NaN|undefined|null|style=/);
+
+    const above = draw('stanton').overlay;
+    assert.equal(above.paths.length, 0, 'a way within one body has no length above it');
+    assert.deepEqual(
+        above.badges.map(({ text, state }) => [text, state]),
+        [['1 · 2 · 3', 'current']],
+        'the body carries what lies on it',
+    );
+    assert.equal(draw(null).overlay.signs[0].sign, 'stock-own', 'the system carries it too');
+    assert.equal(draw('pyro').overlay.badges.length, 0, 'another system shows nothing');
+
+    layers.switchTo('test', false);
+    const off = draw('hurston');
+    assert.equal(off.overlay.badges.length, 0);
+    assert.ok(off.nodes.some(({ type }) => type === 'group'));
+    assert.equal(joinBadges(['1', '5', '7']), '1 · 5 · 7');
+    assert.equal(joinBadges(['1', '5', '7', '9']), '1 · 5 · +2');
+}
+
+{
+    const stars = scatterStars(1000, 520);
+    assert.equal(stars.length, 100, 'one star on about 5,200 square pixels');
+    assert.deepEqual(stars, scatterStars(1000, 520), 'the same area shows the same stars');
+    for (const { x, y, r, opacity } of stars) {
+        assert.ok(x >= 0 && x < 1000 && y >= 0 && y < 520);
+        assert.ok(r >= 0.4 && r <= 0.85, 'a star is smaller than any marker');
+        assert.ok(opacity >= 0.18 && opacity <= 0.48);
+    }
+    const quarters = [0, 0, 0, 0];
+    stars.forEach(({ x, y }) => (quarters[Number(x >= 500) + 2 * Number(y >= 260)] += 1));
+    assert.ok(Math.min(...quarters) >= 12, 'the stars cover the whole area');
+    assert.equal((String(starfieldMarkup(1000, 520)).match(/<circle/g) || []).length, 100);
+
+    const resources = '../src/main/resources/';
+    const read = (path) => readFileSync(new URL(resources + path, import.meta.url), 'utf8');
+    assert.match(
+        read('templates/starmap/starmap.html'),
+        /<g class="map-starfield" aria-hidden="true">/,
+        'a screen reader does not hear the stars',
+    );
+    const forced = read('static/css/kernel/starmap.css').split('forced-colors: active').slice(1);
+    assert.ok(
+        forced.some((block) =>
+            /\.map-starfield \{\s*display: none;/.test(block.split('@media')[0]),
+        ),
+        'forced colours show no star',
+    );
 }

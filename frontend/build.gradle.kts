@@ -1574,6 +1574,24 @@ val testStarmapSceneJs =
         "src/main/resources/templates/kernel/fragments/map-symbols.html",
       ),
     )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/templates/starmap/starmap.html"),
+    )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/css/kernel/starmap.css"),
+    )
+  }
+
+val testStarmapMenuJs =
+  registerNodeScriptTest(
+    "testStarmapMenuJs",
+    "Tests of the map menu: its button names the view, the choices are heard and remembered.",
+    "scripts/starmap-menu.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
 val testStarmapMovesJs =
@@ -1935,6 +1953,7 @@ tasks.named("check").configure {
     testRefineryOrdersFilterJs,
     testReputationUnitJs,
     testStarmapDataJs,
+    testStarmapMenuJs,
     testStarmapMovesJs,
     testStarmapPageJs,
     testStarmapSceneJs,

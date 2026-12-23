@@ -409,7 +409,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] The star field is absent under forced colours and from the accessibility tree.
+- [x] The star field is absent under forced colours and from the accessibility tree.
 
 #### REQ-MAP-031 — Layers supply data, and the views draw them
 

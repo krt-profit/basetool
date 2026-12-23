@@ -24,13 +24,16 @@
  */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
+import { readChoices, storeChoices } from '/js/starmap/starmap-choices.js';
 import { renderCrumbs } from '/js/starmap/starmap-crumbs.js';
 import { nodeAt } from '/js/starmap/starmap-crowding.js';
 import { bindGestures } from '/js/starmap/starmap-gestures.js';
 import { Glide } from '/js/starmap/starmap-glide.js';
 import { keyAction } from '/js/starmap/starmap-keys.js';
+import { LayerRegistry } from '/js/starmap/starmap-layers.js';
 import { listHeading, renderPlaceList } from '/js/starmap/starmap-list.js';
 import { StarmapLoader } from '/js/starmap/starmap-loader.js';
+import { bindMenu, renderMenu } from '/js/starmap/starmap-menu.js';
 import { StarmapModel } from '/js/starmap/starmap-model.js';
 import { MapNavigator } from '/js/starmap/starmap-navigator.js';
 import { renderNotes, RETRY_ALL } from '/js/starmap/starmap-notes.js';
@@ -71,6 +74,7 @@ function initStarmap() {
     const canvas = /** @type {SVGSVGElement} */ (
         /** @type {unknown} */ (pageElement('starmap-canvas'))
     );
+    const menu = pageElement('starmap-menu');
     const controls = pageElement('starmap-controls');
     const upButton = pageElement('starmap-up');
     const crumbs = pageElement('starmap-crumbs');
@@ -87,6 +91,10 @@ function initStarmap() {
     const model = new StarmapModel();
     const view = new TopView();
     const navigator = new MapNavigator(model, view);
+    const layers = new LayerRegistry();
+    const storage = () => window.localStorage;
+    const choices = readChoices(storage);
+    Object.entries(choices.layers).forEach(([id, on]) => layers.switchTo(id, on));
     /** @type {Set<string> | null} */
     let onScreen = null;
     let listTimer = 0;
@@ -101,7 +109,7 @@ function initStarmap() {
     const map = new MapStage(
         canvas,
         view,
-        () => ({ model, ...navigator.place }),
+        () => ({ model, ...navigator.place, layers: layers.collect(model) }),
         (shown) => {
             onScreen = shown;
             window.clearTimeout(listTimer);
@@ -128,6 +136,7 @@ function initStarmap() {
             focus,
             selected,
             loading: system === null ? loader.overview : (loader.systems.get(system) ?? 'waiting'),
+            lists: layers.collect(model).lists,
             visible: ({ id, drawn }) =>
                 listed ? listed.includes(id) : !drawn || onScreen === null || onScreen.has(id),
         };
@@ -154,6 +163,23 @@ function initStarmap() {
         renderPlaceList(list, state);
         renderNotes(regions, loader, model);
         map.redraw();
+    }
+
+    /** Shows and remembers what the member chose in the menu. */
+    function applyChoices() {
+        storeChoices(storage, choices);
+        map.showStars(choices.stars);
+        renderMenu(menu, {
+            views: ['top'],
+            view: 'top',
+            layers: layers.layers.map((layer) => ({
+                id: layer.id,
+                name: layer.name,
+                on: layers.isOn(layer),
+            })),
+            stars: choices.stars,
+        });
+        render();
     }
 
     /**
@@ -268,7 +294,23 @@ function initStarmap() {
         else loader.retry(what);
         /** @type {HTMLElement | null} */ (crumbs.querySelector('[aria-current]'))?.focus();
     });
+    bindMenu(menu, {
+        onView: (id) => {
+            choices.view = id;
+            applyChoices();
+        },
+        onLayer: (id, on) => {
+            choices.layers[id] = on;
+            layers.switchTo(id, on);
+            applyChoices();
+        },
+        onStars: (on) => {
+            choices.stars = on;
+            applyChoices();
+        },
+    });
     bindSheet(page, panel, stage);
+    applyChoices();
     loader.start();
 }
 

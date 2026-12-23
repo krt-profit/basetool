@@ -142,6 +142,19 @@ export function isMarker(node) {
 }
 
 /**
+ * Whether a place steps back behind those a layer brings forward.
+ *
+ * @param {MapNode} node the node
+ * @param {Set<string> | null} front the only places in front, or null when none steps back
+ * @param {string | null} selected the chosen object, which never steps back
+ * @returns {boolean} true for a place or group with nothing in front
+ */
+export function stepsBack(node, front, selected) {
+    if (front === null || !isMarker(node) || node.id === selected) return false;
+    return ![node.id, ...node.members].some((id) => front.has(id));
+}
+
+/**
  * Pushes a marker away from a body, or two markers away from each other.
  *
  * @param {{ x: number, y: number }} marker the marker, which moves

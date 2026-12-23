@@ -136,6 +136,10 @@ function list(state) {
     assert.match(overview, /data-map-id="stanton"/);
     assert.match(overview, /data-map-id="pyro"/);
 
+    const lists = [{ title: 'Way', rows: [{ id: 'lorville', name: 'Lorville', detail: '4 min' }] }];
+    const layered = list({ focus: 'pyro', loading: 'ready', lists }).markup;
+    assert.match(layered, /Way.*data-map-id="lorville".*krt-map-landing.*4 min.*empty/s);
+
     const system = list({ focus: 'stanton', selected: 'lorville', loading: 'ready' });
     assert.equal(system.attributes['aria-busy'], 'false');
     assert.match(system.markup, /&lt;Lorville&gt;/, 'a name is escaped');

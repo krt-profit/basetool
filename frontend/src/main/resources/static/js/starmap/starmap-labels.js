@@ -21,7 +21,7 @@
  * Places the names of the map where there is room (REQ-MAP-012). It knows nothing of the page.
  */
 
-import { isMarker, staysSingle } from '/js/starmap/starmap-crowding.js';
+import { isMarker, staysSingle, stepsBack } from '/js/starmap/starmap-crowding.js';
 
 /** @import { MapNode, MapSize } from '/js/starmap/starmap-frame.js' */
 
@@ -125,11 +125,11 @@ function spotsAround(node, text, fontSize) {
  *
  * @param {MapNode[]} nodes the nodes on screen
  * @param {MapSize} size the map area
- * @param {{ selected: string | null, single: Set<string> }} state the chosen object and the objects
- *     that must stay single
+ * @param {{ selected: string | null, single: Set<string>, front: Set<string> | null }} state the
+ *     chosen object, the objects that must stay single, and the only places that show a name
  * @returns {MapLabel[]} the names
  */
-export function placeLabels(nodes, size, { selected, single }) {
+export function placeLabels(nodes, size, { selected, single, front }) {
     /** @type {LabelBox[]} */
     const taken = nodes
         .filter((node) => !node.own)
@@ -147,7 +147,11 @@ export function placeLabels(nodes, size, { selected, single }) {
     /** @type {MapLabel[]} */
     const labels = [];
     const named = nodes.filter(
-        (node) => !node.own && node.type !== 'group' && node.type !== 'system',
+        (node) =>
+            !node.own &&
+            node.type !== 'group' &&
+            node.type !== 'system' &&
+            !stepsBack(node, front, selected),
     );
     for (const node of named.sort((a, b) => orderOf(a) - orderOf(b))) {
         const body = !isMarker(node);
