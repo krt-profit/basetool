@@ -16,7 +16,8 @@
       "orgunit::api",
       "platform::api",
       "reputation::api",
-      "scope::api"
+      "scope::api",
+      "sharing::api"
     })
 package de.greluc.krt.profit.basetool.backend.loadout;
 

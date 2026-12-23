@@ -73,6 +73,7 @@ public final class OpenApiDocumentAssertions {
           Map.entry("personalinventory", 9),
           Map.entry("loadout", 5),
           Map.entry("reputation", 6),
+          Map.entry("sharing", 1),
           Map.entry("purchasing", 33),
           Map.entry("refinery", 15),
           Map.entry("supply", 26));

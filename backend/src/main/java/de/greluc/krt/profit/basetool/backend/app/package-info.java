@@ -48,6 +48,7 @@
       "refinery::api",
       "reputation::api",
       "scope::api",
+      "sharing::api",
       "supply::api",
       "kernel"
     })

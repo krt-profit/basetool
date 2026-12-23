@@ -1,0 +1,58 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.sharing.api;
+
+import java.util.Optional;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+
+/**
+ * Starts and ends shares for the modules that own the shared things. The caller has checked that
+ * the member may share the target, and audits what it does.
+ */
+public interface ShareCodes {
+
+  /**
+   * Shares a target. A target has at most one code, so sharing it again returns the running one.
+   *
+   * @param target what to share
+   * @param ownerId the member who shares it, an {@code app_user.id}
+   * @return the target's code
+   */
+  @NotNull
+  ShareCode share(@NotNull ShareTarget target, @NotNull UUID ownerId);
+
+  /**
+   * Finds the code of a shared target.
+   *
+   * @param target the target
+   * @return its code, or empty when it is not shared
+   */
+  @NotNull
+  Optional<ShareCode> codeOf(@NotNull ShareTarget target);
+
+  /**
+   * Ends the share of a target. Its code opens nothing from then on and is never used again.
+   *
+   * @param target the target
+   * @return {@code true} when a running share ended
+   */
+  boolean end(@NotNull ShareTarget target);
+}

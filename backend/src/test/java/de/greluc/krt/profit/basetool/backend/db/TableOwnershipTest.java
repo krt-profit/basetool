@@ -93,6 +93,7 @@ class TableOwnershipTest {
           "identity",
           "orgunit",
           "scope",
+          "sharing",
           "admin",
           "dashboard",
           "leadership",

@@ -1,6 +1,6 @@
 # ADR-0494 — Shared loadouts are live and one module owns every share code
 
-- **Status:** Accepted (specified, not implemented) · amends
+- **Status:** Accepted (in progress) · amends
   [ADR-0476](0476-shared-routes-are-frozen-copies-behind-a-member-only-share-code.md)
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)

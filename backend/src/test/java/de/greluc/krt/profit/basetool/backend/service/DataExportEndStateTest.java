@@ -79,6 +79,7 @@ import java.nio.file.Path;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -161,6 +162,7 @@ class DataExportEndStateTest {
     seedImportNamesAndPayouts();
     seedReputation();
     seedLoadout();
+    seedShare();
     entityManager.flush();
     entityManager.clear();
 
@@ -422,6 +424,21 @@ class DataExportEndStateTest {
         "INSERT INTO ship_active_loadout (ship_id, loadout_id, marked_at) VALUES (?, ?, now())",
         ship.getId(),
         loadout);
+  }
+
+  /** Seeds one running share of the subject and one of the other member. */
+  private void seedShare() {
+    Map.of("R1KQ2M9X0D", subject.getId(), "7ZZZZZZZZZ", other.getId())
+        .forEach((code, owner) -> {
+          jdbc.update("INSERT INTO issued_share_code (code) VALUES (?)", code);
+          jdbc.update(
+              "INSERT INTO share_code (id, code, kind, target_id, owner_id)"
+                  + " VALUES (?, ?, 'LOADOUT', ?, ?)",
+              UUID.randomUUID(),
+              code,
+              UUID.randomUUID(),
+              owner);
+        });
   }
 
   private void seedHoldings() {

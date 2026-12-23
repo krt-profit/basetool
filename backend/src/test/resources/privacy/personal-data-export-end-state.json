@@ -338,6 +338,18 @@
     } ],
     "truncated" : false
   }, {
+    "key" : "shares",
+    "right" : "ART_15_20",
+    "activity" : "OPERATIONS",
+    "retention" : "ACCOUNT_LIFETIME",
+    "sources" : [ "MEMBER", "SYSTEM" ],
+    "rows" : [ {
+      "kind" : "LOADOUT",
+      "code" : "R1KQ2M9X0D",
+      "created_at" : "<instant>"
+    } ],
+    "truncated" : false
+  }, {
     "key" : "homeLocationChoices",
     "right" : "ART_15",
     "activity" : "OPERATIONS",

@@ -2472,6 +2472,7 @@ family decides, so a sub-family can differ from its parent.
 | `/api/v1/supply/**`, `/api/v1/purchasing/**` | the needs' purchase fields, donors, deals, partners and the delegates' limits |
 | `/api/v1/patch-changes/**` | the administration of patch changes (REQ-PATCH-008): the history with the triggering admins' names |
 | `/api/v1/loadouts/**` | a member's own loadouts (REQ-LOADOUT-001) |
+| `/api/v1/share-codes/**` | what a share code opens for the caller (REQ-TRADE-090) |
 | `/api/v1/reputation/**` | a member's own faction standings and an admin's view of a member's (REQ-REP-002, REQ-REP-003) |
 | `/api/v1/announcements/**` (the public banner `/api/v1/announcements/current` excepted, the admin read `/api/v1/announcements/current/admin` included) | the read marker is the caller's own state; the admin read is an administration tree |
 | `/api/v1/connected-apps/**` | **new** — the member's installations and their activity |
@@ -5287,7 +5288,8 @@ Beyond the sections above, the export therefore carries:
 | `hangarLoaners` | the member's loaners (REQ-HANGAR-034), which `hangar` leaves out | loaner type, location, fitted mark, unit, the member's own ship types that grant it under the applied loaner matrix, when added and last changed |
 | `hangarLoanerHideMarks` | the loaner types the member hid (REQ-HANGAR-044), held or not | loaner type, when hidden |
 | `loadouts` | the loadouts of the member's ships (REQ-LOADOUT-050) | ship type, the ship's and the loadout's name, Erkul link, since when it is active, when created and last changed |
-| further loadout sections (specified, not implemented) | REQ-LOADOUT-050 | notes, shares, choices for missions, own reports, reports about the member without reporter and text, a sharing ban |
+| `shares` | the member's running shares of loadouts and routes (REQ-LOADOUT-050) | kind, code, since when |
+| further loadout sections (specified, not implemented) | REQ-LOADOUT-050 | notes, choices for missions, own reports, reports about the member without reporter and text, a sharing ban |
 | `refineryOrderGoods` | ores of the member's refinery orders | ore and yield material, quantities, quality |
 | `warehouseReservations` | reservations of the member's warehouse rows | kind, material or item, order number or mission (scrubbed), amount, delivered |
 | `missionCrewAssignments` | crew places of the member's participations | mission and unit (scrubbed), ship type, crew functions |

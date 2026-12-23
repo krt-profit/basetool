@@ -68,6 +68,9 @@ requires it and duplicating it into further files spreads personal data for no g
   found by the admin name search; exported, erased with the ship or the account, REQ-LOADOUT-050),
   `ship_active_loadout` (which of them the member marked active, and when; read, exported and erased
   like the loadout),
+  `share_code` (the code that opens a loadout or route the member shares, and since when; exported,
+  deleted when the member ends the share or with the account), beside `issued_share_code` (every code
+  ever handed out, without a member or a target, so that none is used twice),
   `member_reputation` (the member's standing per game faction and scope as catalogue ids, no free
   text; the members and leaders of the member's org units see it with the member's name, the
   organisation's leadership every member's, REQ-REP-007; exported, erased with the account,
@@ -456,6 +459,7 @@ The single table every other statement about retention must agree with.
 |-----------------------------------------|--------------------------------------------------------------------------------|----------------------------------------------------------------------------|---------------------------------------------------------|
 | Account and its owned data              | Life of the account                                                            | Deletion purges, reassigns or unlinks per REQ-DATA-008                     | —                                                       |
 | Loadouts of a hangar ship               | Life of the ship, at most of the account                                       | `ON DELETE CASCADE` from `ship` (REQ-LOADOUT-021)                          | —                                                       |
+| Share codes of a member                 | Until the member ends the share, at most the life of the account               | Deleted with the share, `ON DELETE CASCADE` from `app_user`                | —                                                       |
 | Refused registration                    | **90 days** after the refusal                                                  | `RejectedRegistrationRetentionTask` (REQ-SEC-057)                          | `app.registrations.rejected-retention.max-age`          |
 | Read notifications                      | **90 days** after being read                                                   | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.max-age`                   |
 | Unread notifications                    | **180 days** after being raised                                                | `NotificationRetentionTask` (REQ-NOTIF-009)                                | `app.notifications.retention.unread-max-age`            |

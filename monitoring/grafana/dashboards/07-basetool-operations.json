@@ -5601,6 +5601,55 @@
         }
       ],
       "description": "Loadouts members keep for their hangar ships, by state (REQ-LOADOUT-053). Follows what members choose to store; not an alert."
+    },
+    {
+      "id": 118,
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 392
+      },
+      "type": "timeseries",
+      "title": "Lookups of share codes",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "expr": "sum by (outcome) (increase(basetool_share_code_lookups_total[$__rate_interval]))",
+          "refId": "A",
+          "legendFormat": "{{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ],
+      "description": "Lookups of share codes by what came of them (REQ-TRADE-090, REQ-LOADOUT-053). Many unknown or limited lookups mean somebody tries codes; not an alert."
     }
   ]
 }

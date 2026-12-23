@@ -382,6 +382,7 @@ exempt-table|game_item_redirect
 exempt-table|game_item_stat
 exempt-table|game_item_tags
 exempt-table|game_item_weapon_mode
+exempt-table|issued_share_code
 exempt-table|jurisdiction
 exempt-table|loaner_matrix_application
 exempt-table|loaner_matrix_revision
@@ -418,6 +419,7 @@ exempt-table|reputation_scope_standing
 exempt-table|reputation_standing
 exempt-table|resource_type
 exempt-table|resource_type_cargo_container
+exempt-table|share_code
 exempt-table|ship_type
 exempt-table|ship_type_loadout_digest
 exempt-table|ship_type_loadout_port

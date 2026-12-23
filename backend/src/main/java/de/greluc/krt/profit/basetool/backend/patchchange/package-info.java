@@ -44,6 +44,7 @@
       "refinery::api",
       "reputation::api",
       "scope::api",
+      "sharing::api",
       "supply::api"
     })
 package de.greluc.krt.profit.basetool.backend.patchchange;

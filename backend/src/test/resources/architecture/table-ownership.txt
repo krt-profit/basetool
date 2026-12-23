@@ -232,6 +232,8 @@ resource_type catalogue
 resource_type_cargo_container catalogue
 role identity
 role_permissions identity
+issued_share_code sharing
+share_code sharing
 ship hangar
 ship_active_loadout loadout
 ship_loadout loadout

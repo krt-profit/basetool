@@ -87,6 +87,7 @@ public final class NoStoreApiScopes {
           "/api/v1/reputation/**",
           "/api/v1/roles/**",
           "/api/v1/settings/**",
+          "/api/v1/share-codes/**",
           "/api/v1/special-commands/*/members/**",
           "/api/v1/squadrons/*/members/**",
           "/api/v1/supply/**",
