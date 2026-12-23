@@ -364,8 +364,9 @@ a row cost their loading only, no second overhead.
 - **A crafted drive** in a loadout changes the model's top speed, computed by p4kx's formula; when a
   size median stands in for it, it no longer counts as crafted. A drive whose fit is unverified counts
   like a fitting one.
-- **A withdrawn drive** (REQ-P4K-080) named in the request is refused like a withdrawn ship type; one
-  fitted in a stored loadout still counts.
+- **A withdrawn drive** (REQ-P4K-080) named in the request is refused like a withdrawn ship type. One
+  fitted in a stored loadout is a stale entry (REQ-LOADOUT-016): the factory drive counts, and the
+  answer names it as such.
 - **A stale drive entry or an empty drive slot** counts as the factory drive, marked estimated with
   its own reason (REQ-TRADE-016).
 - **Choice:** only fitting drives, by p4kx's advisory fit rule: type and subtype match ignoring
@@ -381,7 +382,7 @@ a row cost their loading only, no second overhead.
 **Acceptance**
 
 - [x] The precedence holds; a non-fitting drive is refused; a missing default takes the median.
-- [x] A withdrawn drive is refused in the request and counts in a stored loadout.
+- [x] A withdrawn drive is refused in the request.
 - [x] A stale entry and an empty slot each use the factory drive and name their reason.
 
 **Enforced by:** `EffectiveShipDrivesTest`, `DrivePortFitTest`, `RouteShipResolverTest`,

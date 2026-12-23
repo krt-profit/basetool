@@ -112,15 +112,12 @@ class EffectiveShipDrivesTest {
   }
 
   @Test
-  @DisplayName("a withdrawn drive cannot be chosen, but one a loadout holds still counts")
+  @DisplayName("a withdrawn drive cannot be chosen")
   void aWithdrawnDriveCannotBeChosen() {
     lenient().when(catalogue.drives()).thenReturn(List.of(FACTORY, WITHDRAWN));
-    stored(new StoredShipDrive.Fitted(WITHDRAWN.gameItemId(), null));
 
     assertThat(effective(null, WITHDRAWN.gameItemId()))
         .isEqualTo(new ShipDrive.Refused(DriveRefusal.NOT_OFFERED));
-    assertThat(effective(SHIP, null))
-        .isEqualTo(own(WITHDRAWN, TestDrives.HURACAN, DriveSource.LOADOUT));
   }
 
   @Test
