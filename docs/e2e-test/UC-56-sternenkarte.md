@@ -1,0 +1,17 @@
+# UC-56 — Sternenkarte
+
+| | |
+| --- | --- |
+| **Indexgruppe** | Weitere Bereiche |
+| **Testklasse** | [`StarmapE2eTest`](../../frontend/src/e2e/java/de/greluc/krt/profit/basetool/frontend/e2e/StarmapE2eTest.java) |
+| **Tag** | `e2e` · [REQ-MAP-013](../specs/starmap.md#req-map-013--the-objects-load-system-by-system-from-one-cached-catalogue), [REQ-MAP-028](../specs/starmap.md#req-map-028--the-3d-view-loads-on-demand-and-is-optional) |
+
+## Actor and preconditions
+
+Use the isolated E2E stack and a seeded member of an org unit. The class seeds one star system with a planet and an outpost over JDBC, so it runs only on a stack it manages.
+
+## Flow and expected result
+
+1. Open `/starmap`, go into the system and its planet with the list and choose the outpost. The breadcrumb names the level, the list marks the chosen place, and the live region names it.
+2. Press `Escape` on the map three times. The choice, the planet and the system are left one after the other.
+3. Open the page again, go to the planet and choose *3D* in the map menu. No file of three.js is requested before; then exactly its two files are, under their content-hashed addresses, and the level stays.
