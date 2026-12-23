@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -50,6 +49,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -65,7 +65,7 @@ class LikeEscapeCatalogRepositoriesDataTest {
 
   @Autowired private LocationRepository locationRepository;
 
-  @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   @Autowired private MaterialRepository materialRepository;
   @Autowired private TerminalRepository terminalRepository;
@@ -112,7 +112,7 @@ class LikeEscapeCatalogRepositoriesDataTest {
     Location hidden = new Location();
     hidden.setName(TAG + " Dock_B");
     hidden.setHidden(true);
-    locationRepository.save(TestPlaces.onOwnCity(hidden, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(hidden, jdbc));
     Material visible = saveMaterial(TAG + " Gem%A");
     saveMaterial(TAG + " GemXA");
     Material invisible = saveMaterial(TAG + " Gem_B");
@@ -245,7 +245,7 @@ class LikeEscapeCatalogRepositoriesDataTest {
   private void saveLocation(String name) {
     Location location = new Location();
     location.setName(name);
-    locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
   }
 
   private Material saveMaterial(String name) {

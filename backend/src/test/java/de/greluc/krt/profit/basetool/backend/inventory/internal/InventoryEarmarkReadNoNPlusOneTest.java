@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.inventory.internal;
 import static de.greluc.krt.profit.basetool.backend.support.StatementCounter.measured;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
@@ -84,8 +83,6 @@ class InventoryEarmarkReadNoNPlusOneTest {
   private static final int STATEMENT_BOUND = 15;
 
   @Autowired private InventoryItemService inventoryItemService;
-
-  @Autowired private CityRepository cityRepository;
 
   @Autowired private InventoryItemRepository inventoryItemRepository;
   @Autowired private UserRepository userRepository;
@@ -261,7 +258,7 @@ class InventoryEarmarkReadNoNPlusOneTest {
     created.add(material);
     Location location = new Location();
     location.setName("Earmark Depot " + tag);
-    location = locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    location = locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
     created.add(location);
     Mission shared = mission("Shared " + tag);
     for (int i = 0; i < rows; i++) {

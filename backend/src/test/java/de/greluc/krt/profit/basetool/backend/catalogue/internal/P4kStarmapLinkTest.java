@@ -348,7 +348,7 @@ class P4kStarmapLinkTest {
   private String placeOnLorville() {
     Location place = new Location();
     place.setName("Krt Lorville Depot");
-    place.setStarmapObjectId(idOf(LORVILLE));
+    place.setId(idOf(LORVILLE));
     return locationService.createLocation(place).getName();
   }
 

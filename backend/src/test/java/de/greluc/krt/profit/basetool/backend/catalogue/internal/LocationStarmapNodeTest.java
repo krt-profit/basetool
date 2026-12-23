@@ -97,15 +97,19 @@ class LocationStarmapNodeTest {
   private Location onNode(UUID guid, String name) {
     Location location = new Location();
     location.setName(name);
-    location.setStarmapObjectId(objectRepository.findByP4kUuid(guid).orElseThrow().getId());
+    location.setId(objectRepository.findByP4kUuid(guid).orElseThrow().getId());
     return location;
   }
 
   @Test
-  void anAdminCreatesAStoragePlaceOnAVisibleOutpost_auditedOnce() {
+  void aNewStoragePlace_takesTheIdOfItsStarmapObject_auditedOnce() {
+    UUID objectId = objectRepository.findByP4kUuid(OUTPOST).orElseThrow().getId();
+
     Location saved = locationService.createLocation(onNode(OUTPOST, "Krt Mine Depot"));
 
-    assertThat(locationRepository.findById(saved.getId())).isPresent();
+    assertThat(saved.getId()).isEqualTo(objectId);
+    assertThat(locationRepository.findById(objectId)).isPresent();
+    assertThat(locationService.getLocation(objectId).starmapObjectId()).isEqualTo(objectId);
     assertThat(
             auditService
                 .getEvents(
@@ -140,7 +144,7 @@ class LocationStarmapNodeTest {
 
     Location saved = locationService.createLocation(onNode(HIDDEN, "Krt Secret Depot"));
 
-    assertThat(saved.getStarmapObjectId()).isEqualTo(hidden.getId());
+    assertThat(saved.getId()).isEqualTo(hidden.getId());
     assertThat(objectRepository.findById(hidden.getId()).orElseThrow().getVisibilityOverride())
         .isNull();
     assertThatThrownBy(() -> locationService.createLocation(onNode(HIDDEN, "Krt Secret Depot 2")))
@@ -190,6 +194,7 @@ class LocationStarmapNodeTest {
   void aLinkedCitysPlace_carriesTheP4kNames_whileItsCuratedNameStays() {
     City city = fixtures.city("Krt Daymar City", P4kStarmapFixtures.SYSTEM, "Krt Daymar");
     Location place = new Location();
+    place.setId(objectRepository.findByP4kUuid(CITY).orElseThrow().getId());
     place.setName("Daymar City (curated)");
     place.setCity(city);
     locationRepository.save(place);

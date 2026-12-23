@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.backend.personalinventory.internal;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.CityRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.identity.api.User;
@@ -50,7 +49,6 @@ class PersonalInventoryItemRepositoryTest {
 
   @Autowired private PersonalInventoryItemRepository repository;
 
-  @Autowired private CityRepository cityRepository;
   @Autowired private UserRepository userRepository;
   @Autowired private LocationRepository locationRepository;
   @Autowired private EntityManager entityManager;
@@ -185,7 +183,7 @@ class PersonalInventoryItemRepositoryTest {
     Location location = new Location();
     location.setName(name);
     location.setHidden(hidden);
-    return locationRepository.save(TestPlaces.onOwnCity(location, cityRepository));
+    return locationRepository.save(TestPlaces.onOwnObject(location, jdbc));
   }
 
   private static PersonalInventoryItem item(UUID ownerUserId, String name) {

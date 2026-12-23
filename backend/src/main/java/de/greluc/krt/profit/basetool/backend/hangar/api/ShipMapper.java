@@ -105,6 +105,7 @@ public interface ShipMapper {
   }
 
   /** Nested mapping for the ship's stationing {@link Location}. */
+  @Mapping(target = "starmapObjectId", source = "id")
   @Mapping(target = "p4kName", ignore = true)
   @Mapping(target = "p4kNameDe", ignore = true)
   @Mapping(target = "uexName", ignore = true)

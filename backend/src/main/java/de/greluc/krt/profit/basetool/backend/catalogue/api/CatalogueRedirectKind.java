@@ -19,10 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
-/**
- * The kind of catalogue row a recorded merge retired, the {@code kind} of {@code
- * catalogue_redirect} (REQ-CATX-008).
- */
+/** The kind of catalogue row whose former ids a redirect table keeps as aliases (REQ-CATX-008). */
 public enum CatalogueRedirectKind {
 
   /** A game item merged into another. */
@@ -35,5 +32,10 @@ public enum CatalogueRedirectKind {
   SHIP_TYPE,
 
   /** A material merged into another. */
-  MATERIAL
+  MATERIAL,
+
+  /**
+   * A starmap object that took over the id of its storage place, or that such an object absorbed.
+   */
+  STARMAP_OBJECT
 }

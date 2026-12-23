@@ -31,10 +31,9 @@ import org.jetbrains.annotations.Nullable;
  * @param hidden whether normal dropdowns skip the location
  * @param homeLocation whether the hangar's home-location picker offers it
  * @param version the optimistic-lock version
- * @param starmapObjectId the starmap object the place was created on (REQ-P4K-036), or {@code
- *     null}; required on create, ignored on update
- * @param p4kName the English P4K name of the starmap object the place is linked to, directly or
- *     through its city or space station, or {@code null}; a game text, read-only
+ * @param starmapObjectId the starmap object the place stands for, whose id it shares (REQ-P4K-115);
+ *     required on create, ignored on update
+ * @param p4kName the English P4K name of that object, or {@code null}; a game text, read-only
  * @param p4kNameDe the German P4K name of that object, or {@code null}; a game text, read-only
  * @param uexName the UEX name of the place's city, else its space station, or {@code null};
  *     read-only (REQ-P4K-037)

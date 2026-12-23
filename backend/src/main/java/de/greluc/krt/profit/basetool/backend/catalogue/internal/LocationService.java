@@ -186,7 +186,7 @@ public class LocationService {
    * city and the space station that link to the object. Case-insensitive duplicate name throws
    * {@link DuplicateEntityException} → 409 before the DB unique-constraint would.
    *
-   * @param location transient entity naming its starmap object
+   * @param location transient entity with the id of its starmap object
    * @return the persisted location
    */
   @Transactional
@@ -196,7 +196,7 @@ public class LocationService {
       throw new DuplicateEntityException(
           "A Location with the name '" + location.getName() + "' already exists.");
     }
-    UUID objectId = requirePlaceableNode(location.getStarmapObjectId());
+    UUID objectId = requirePlaceableNode(location.getId());
     uexStoragePlaceRows.reference(location, objectId);
     Location saved = locationRepository.save(location);
     auditRecorder.record(
@@ -233,7 +233,7 @@ public class LocationService {
           "Only a visible starmap object or an open storage-place proposal can carry a storage"
               + " place.");
     }
-    if (!locationRepository.findOnStarmapObjects(List.of(objectId)).isEmpty()) {
+    if (locationRepository.existsById(objectId)) {
       throw new DuplicateEntityException("The starmap object already carries a storage place.");
     }
     return objectId;
@@ -281,31 +281,30 @@ public class LocationService {
   }
 
   /**
-   * Hides every offered storage place on a starmap object, directly or through its city or space
-   * station, for a review case whose registration is gone (REQ-P4K-088): each leaves the pickers
-   * and gets its own {@code CATALOGUE_LOCATION_UPDATED} event, and the admin starmap page is told
-   * after the commit. Runs inside the caller's transaction.
+   * Hides the offered storage place on a starmap object for a review case whose registration is
+   * gone (REQ-P4K-088): it leaves the pickers and gets its own {@code CATALOGUE_LOCATION_UPDATED}
+   * event, and the admin starmap page is told after the commit. Runs inside the caller's
+   * transaction.
    *
-   * @param starmapObjectId the starmap object
-   * @return how many places it hid
+   * @param id the starmap object, whose id its place shares
+   * @return whether it hid a place; {@code false} when none is offered there
    */
   @Transactional(propagation = Propagation.MANDATORY)
   @CacheEvict(cacheNames = CacheConfig.LOCATIONS_CACHE, allEntries = true)
-  public int hidePlacesOnStarmapObject(@NotNull UUID starmapObjectId) {
-    List<Location> places = locationRepository.findOfferedOnStarmapObject(starmapObjectId);
-    for (Location place : places) {
-      auditRecorder.record(
-          CatalogueAuditEventType.CATALOGUE_LOCATION_UPDATED,
-          place.getId(),
-          place.getName(),
-          null,
-          AuditChangedFields.create().compare("hidden", place.getHidden(), true).toDetails());
-      place.setHidden(true);
+  public boolean hideStoragePlace(@NotNull UUID id) {
+    Location place = locationRepository.findById(id).orElse(null);
+    if (place == null || Boolean.TRUE.equals(place.getHidden())) {
+      return false;
     }
-    if (!places.isEmpty()) {
-      adminLiveSync.starmapChanged();
-    }
-    return places.size();
+    auditRecorder.record(
+        CatalogueAuditEventType.CATALOGUE_LOCATION_UPDATED,
+        place.getId(),
+        place.getName(),
+        null,
+        AuditChangedFields.create().compare("hidden", place.getHidden(), true).toDetails());
+    place.setHidden(true);
+    adminLiveSync.starmapChanged();
+    return true;
   }
 
   /**

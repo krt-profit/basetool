@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -48,6 +49,7 @@ class LocationRepositoryTest {
 
   @Autowired private LocationRepository repository;
   @Autowired private CityRepository cityRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   @Test
   void findHomeLocations_returnsOnlyCuratedVisible_orderedByNameDescending() {
@@ -106,7 +108,7 @@ class LocationRepositoryTest {
   }
 
   private Location loc(String name, boolean homeLocation, boolean hidden) {
-    Location location = TestPlaces.onOwnCity(new Location(), cityRepository);
+    Location location = TestPlaces.onOwnObject(new Location(), jdbc);
     location.setName(name);
     location.setHomeLocation(homeLocation);
     location.setHidden(hidden);

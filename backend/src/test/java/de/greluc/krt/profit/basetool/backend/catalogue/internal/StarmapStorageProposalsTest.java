@@ -239,7 +239,7 @@ class StarmapStorageProposalsTest {
     StarmapObject placed = registered("Krt Prop Placed", LIVE);
     Location place = new Location();
     place.setName("Krt Prop Placed Depot");
-    place.setStarmapObjectId(placed.getId());
+    place.setId(placed.getId());
     locationRepository.saveAndFlush(place);
     StarmapObject cityObject = registered("Krt Prop City", LIVE);
     linkedCity("Krt Prop City", false, cityObject);
@@ -285,6 +285,7 @@ class StarmapStorageProposalsTest {
     linkedCity("Krt Prop UEX Hidden", true, hidden);
     linkedCity("Krt Prop UEX Dismissed", true, dismissed);
     Location place = new Location();
+    place.setId(placed.getId());
     place.setName("Krt Prop UEX Depot");
     place.setCity(linkedCity("Krt Prop UEX Placed", true, placed));
     locationRepository.saveAndFlush(place);

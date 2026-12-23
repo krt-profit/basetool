@@ -154,7 +154,7 @@ public class UexStoragePlaceRows {
    * several of one table a live one wins, then the lowest UEX id.
    *
    * @param place the unsaved place
-   * @param objectId its starmap object
+   * @param objectId its starmap object, whose id it shares
    */
   public void reference(@NotNull Location place, @NotNull UUID objectId) {
     Map<StarmapPlaceKind, UUID> first =

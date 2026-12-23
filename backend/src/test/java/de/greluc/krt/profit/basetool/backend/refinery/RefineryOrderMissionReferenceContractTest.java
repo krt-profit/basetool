@@ -46,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrder;
 import de.greluc.krt.profit.basetool.backend.refinery.internal.RefineryOrderRepository;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.UUID;
@@ -116,7 +117,7 @@ class RefineryOrderMissionReferenceContractTest {
     spaceStation.setName("Case Station " + UUID.randomUUID());
     spaceStation.setHasRefineryTerminal(true);
     spaceStationRepository.save(spaceStation);
-    station = new Location();
+    station = TestPlaces.onOwnObject(new Location(), jdbcTemplate);
     station.setName("Case Depot " + UUID.randomUUID());
     station.setSpaceStation(spaceStation);
     station = locationRepository.save(station);

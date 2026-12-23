@@ -35,7 +35,6 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -170,15 +169,13 @@ class LocationControllerTest {
   }
 
   @Test
-  void create_stripsServerManagedFields_andDelegatesToService() {
+  void create_mapsANewPlace_andDelegatesToService() {
     LocationDto request =
         new LocationDto(
             UUID.randomUUID(), "New Loc", "desc", false, false, 99L, null, null, null, null);
     Location mappedEntity = new Location();
-    mappedEntity.setId(request.id());
-    mappedEntity.setVersion(request.version());
 
-    when(mapper.toEntity(request)).thenReturn(mappedEntity);
+    when(mapper.toNewEntity(request)).thenReturn(mappedEntity);
 
     Location persisted = new Location();
     persisted.setId(UUID.randomUUID());
@@ -187,18 +184,12 @@ class LocationControllerTest {
         new LocationDto(
             persisted.getId(), "New Loc", "desc", false, false, 1L, null, null, null, null);
 
-    when(service.createLocation(any())).thenReturn(persisted);
+    when(service.createLocation(mappedEntity)).thenReturn(persisted);
     when(mapper.toDto(persisted)).thenReturn(response);
 
     LocationDto result = controller.createLocation(request);
 
     assertSame(response, result);
-
-    ArgumentCaptor<Location> entityCap = ArgumentCaptor.forClass(Location.class);
-    verify(service).createLocation(entityCap.capture());
-    Location forwarded = entityCap.getValue();
-    assertNull(forwarded.getId(), "id must be stripped to force an INSERT");
-    assertNull(forwarded.getVersion(), "version must be stripped so JPA initialises it");
   }
 
   @Test

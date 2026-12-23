@@ -36,10 +36,10 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
 
   /**
    * The objects a storage place could be proposed on (REQ-P4K-086), placed or not, without those
-   * that carry a storage place, directly or through a city or space station, and those with a
-   * dismissed proposal: an object a live city or space station links to, or one no city or space
-   * station links to with a registration of its own that players see and that holds no impounded
-   * goods, no other object's storage in use and no ancestor with a registration of its own.
+   * that carry a storage place and those with a dismissed proposal: an object a live city or space
+   * station links to, or one no city or space station links to with a registration of its own that
+   * players see and that holds no impounded goods, no other object's storage in use and no ancestor
+   * with a registration of its own.
    */
   String STORAGE_PROPOSAL_CANDIDATES =
       """
@@ -64,10 +64,7 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
             AND NOT EXISTS (SELECT 1 FROM city c WHERE c.starmap_object_id = o.id)
             AND NOT EXISTS (SELECT 1 FROM space_station s WHERE s.starmap_object_id = o.id)))
         AND NOT EXISTS (
-          SELECT 1 FROM location l
-          LEFT JOIN city lc ON lc.id = l.city_id
-          LEFT JOIN space_station ls ON ls.id = l.space_station_id
-          WHERE COALESCE(l.starmap_object_id, lc.starmap_object_id, ls.starmap_object_id) = o.id)
+          SELECT 1 FROM location l WHERE l.id = o.id)
         AND NOT EXISTS (
           SELECT 1 FROM starmap_storage_proposal_dismissal d WHERE d.starmap_object_id = o.id)
       """;
@@ -133,9 +130,8 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
   List<StarmapObject> findByStorageInventoryIdIn(Collection<UUID> inventoryIds);
 
   /**
-   * Reads the source names of a set of locations: the P4K names of the starmap object a place is
-   * linked to, its own node, else its city's object, else its space station's, and the UEX name of
-   * its city, else its space station (REQ-P4K-037).
+   * Reads the source names of a set of locations: the P4K names of the starmap object a place
+   * stands for, and the UEX name of its city, else its space station (REQ-P4K-037).
    *
    * @param ids the locations
    * @return {@code [locationId, name, nameDe, uexName]} tuples, one per location
@@ -144,10 +140,9 @@ public interface StarmapObjectRepository extends JpaRepository<StarmapObject, UU
       value =
           """
           SELECT l.id, so.name, so.name_de, COALESCE(c.name, s.name) FROM location l
+          JOIN starmap_object so ON so.id = l.id
           LEFT JOIN city c ON c.id = l.city_id
           LEFT JOIN space_station s ON s.id = l.space_station_id
-          LEFT JOIN starmap_object so
-            ON so.id = COALESCE(l.starmap_object_id, c.starmap_object_id, s.starmap_object_id)
           WHERE l.id IN (:ids)
           """,
       nativeQuery = true)

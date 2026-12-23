@@ -3342,7 +3342,8 @@ starmap and without a storage place. An admin can set or clear a link by hand; a
 overwritten by an import, and each manual change is an audit event (REQ-P4K-046).
 
 **The link of a city or space station with a storage place is protected.** An import neither clears
-nor moves it while its object is alive: a run that would relink or unlink it, or that finds no
+nor moves it while its object is alive, and links such a row to no object but the place's: a run that
+would relink or unlink it, or that finds no
 successor for a vanished object (REQ-P4K-116), leaves the link and opens a review case. An admin's
 `CLEAR` is refused with `409`, and `SET` moves the storage place along (REQ-P4K-117).
 
@@ -3466,21 +3467,31 @@ exist.
 The migration keeps the storage place's id. The seven tables that point at `location`, and the
 exchange's stock lot keys, stay as they are; the references to the starmap object's id move: the nine
 UEX tables, the parent, the storage inventory, the shops and the dismissed proposals. It runs in one
-transaction and stops, naming the ids, when a storage place has no object, two places share one, or a
-place is marked `reference_only`; nothing changes then and the backend does not start. The moved ids
+transaction and stops, naming the ids, when a storage place has no object, two places share one, a
+place is marked `reference_only`, or the object a place would take gives another `guid` than the
+place has; nothing changes then and the backend does not start. The moved ids
 of the starmap objects are published as redirects (REQ-CATX-008), and the feeds announce nothing,
 since name, `uex` and `guid` of every place stay.
 
 **Acceptance**
 
-- [ ] After the migration every stock row, ship, refinery order and lot key names the same place as
+- [x] After the migration every stock row, ship, refinery order and lot key names the same place as
   before, and every place reads its game data through its own id.
-- [ ] A database with an unlinked place, a shared object or a reference-only place stops the
+- [x] A database with an unlinked place, a shared object or a reference-only place stops the
   migration with the ids and keeps its data.
-- [ ] A `location` without a starmap object of its id is refused by the database.
-- [ ] The migration writes no entry into an exchange feed, and lists each moved id as a redirect.
+- [x] A `location` without a starmap object of its id is refused by the database.
+- [x] The migration writes no entry into an exchange feed, and lists each moved id as a redirect.
 
-**ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
+`V562` finds every foreign key to `starmap_object` in the schema itself. Where a column carries an
+origin attestation (REQ-P4K-085), its digest covers the id and moves with it, so a public value stays
+public. The review cases of a starmap object move as well; an audit event keeps the id it was written
+with, which `starmap_object_redirect` resolves.
+
+**Enforced by:** `V562StoragePlaceIdMigrationTest`, `LocationStarmapNodeTest`,
+`ExchangeLocationReannounceIntegrationTest`, `ExchangeLocationGuidIntegrationTest`,
+`CatalogueRedirectServiceTest`, `ExchangeCatalogStarmapRowsTest` · **Code:** `catalogue.api.Location`,
+`catalogue.internal.StarmapObjectRedirect`,
+`V562__give_a_storage_place_and_its_starmap_object_one_id.sql` · **ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
 
 ### REQ-P4K-116 — a storage place follows its station to a new GUID
 
@@ -3643,14 +3654,14 @@ The owner's decision (@greluc, 2026-11-05) fixes the edges:
 - [x] The migration maps every personal-inventory row with a resolvable UEX id onto the location's
   UUID and keeps the name snapshot; the test covers an existing location, a created one shared by
   two rows, a taken name, and two unresolvable rows (a city and a station id).
-- [ ] No code and no column marks a place for reference only.
+- [x] No code and no column marks a place for reference only.
 - [x] The member picker and the write accept an offered location or one the owner already uses, and
   nothing else.
 - [x] Every squadron write refuses a hidden place with `LOCATION_NOT_OFFERED`,
   keeps an entry's unchanged place, and accepts an offered one; the exchange resolver and the ship
   undo find no such place.
 
-**Enforced by:** `V344MigrationTest`, `LocationRepositoryTest`, `UexUniverseSyncServiceTest`,
+**Enforced by:** `V344MigrationTest`, `V562StoragePlaceIdMigrationTest`, `LocationRepositoryTest`, `UexUniverseSyncServiceTest`,
 `PersonalInventoryItemRepositoryTest`, `PersonalInventoryItemServiceTest`, `OfferedLocationsTest`,
 `InventoryItemServiceTest`, `InventoryItemServiceBookOutTest`,
 `InventoryCheckoutServiceBulkRebookTest`, `JobOrderItemProductionServiceTest`,

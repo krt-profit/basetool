@@ -24,7 +24,6 @@ import de.greluc.krt.profit.basetool.backend.audit.api.AuditRecorder;
 import de.greluc.krt.profit.basetool.backend.audit.api.CatalogueAuditEventType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StoragePlaceObjectRow;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.BusinessConflictException;
 import de.greluc.krt.profit.basetool.backend.kernel.Entities;
@@ -93,9 +92,9 @@ public class StarmapAdminService {
             query == null ? null : LikePatterns.contains(query.toLowerCase(Locale.ROOT)),
             pageable);
     Set<String> liveSystems = visibility.liveSystems();
-    Map<UUID, UUID> places = storagePlaces(page.getContent());
+    Set<UUID> places = storagePlaces(page.getContent());
     Map<UUID, StarmapObject> inventories = storageInventories(page.getContent());
-    return page.map(o -> toDto(o, liveSystems, places.get(o.getId()), inventoryOf(o, inventories)));
+    return page.map(o -> toDto(o, liveSystems, places, inventoryOf(o, inventories)));
   }
 
   /**
@@ -132,7 +131,7 @@ public class StarmapAdminService {
     return toDto(
         object,
         visibility.liveSystems(),
-        storagePlaces(one).get(object.getId()),
+        storagePlaces(one),
         inventoryOf(object, storageInventories(one)));
   }
 
@@ -271,24 +270,17 @@ public class StarmapAdminService {
   }
 
   /**
-   * Reads the storage places on a set of objects.
+   * Reads which of a set of objects carry a storage place.
    *
    * @param objects the objects
-   * @return the storage place id by object id
+   * @return the ids of those that do, which are the places' ids (REQ-P4K-115)
    */
   @NotNull
-  private Map<UUID, UUID> storagePlaces(@NotNull List<StarmapObject> objects) {
-    if (objects.isEmpty()) {
-      return Map.of();
-    }
-    return locationRepository
-        .findOnStarmapObjects(objects.stream().map(StarmapObject::getId).toList())
-        .stream()
-        .collect(
-            Collectors.toMap(
-                StoragePlaceObjectRow::getStarmapObjectId,
-                StoragePlaceObjectRow::getLocationId,
-                (kept, _) -> kept));
+  private Set<UUID> storagePlaces(@NotNull List<StarmapObject> objects) {
+    return objects.isEmpty()
+        ? Set.of()
+        : Set.copyOf(
+            locationRepository.findIdsIn(objects.stream().map(StarmapObject::getId).toList()));
   }
 
   /**
@@ -352,7 +344,7 @@ public class StarmapAdminService {
    *
    * @param o the object
    * @param liveSystems the live star systems
-   * @param storagePlaceId the storage place on it, or {@code null}
+   * @param storagePlaces the storage places
    * @param inventory the object whose storage it uses, or {@code null}
    * @return its DTO
    */
@@ -360,7 +352,7 @@ public class StarmapAdminService {
   private static StarmapObjectAdminDto toDto(
       @NotNull StarmapObject o,
       @NotNull Set<String> liveSystems,
-      @Nullable UUID storagePlaceId,
+      @NotNull Set<UUID> storagePlaces,
       @Nullable StarmapObject inventory) {
     return new StarmapObjectAdminDto(
         o.getId(),
@@ -377,7 +369,7 @@ public class StarmapAdminService {
         o.getVisibilityOverride(),
         StarmapVisibility.isVisible(o, liveSystems),
         o.isP4kRetired(),
-        storagePlaceId,
+        storagePlaces.contains(o.getId()) ? o.getId() : null,
         StarmapStorageDto.of(o),
         inventory == null
             ? null

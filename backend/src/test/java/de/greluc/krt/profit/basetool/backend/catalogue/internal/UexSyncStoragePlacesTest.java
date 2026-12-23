@@ -24,6 +24,7 @@ import static org.mockito.Mockito.when;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexSpaceStationDto;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import de.greluc.krt.profit.basetool.backend.testcontext.LeafServiceMockTest;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -55,8 +56,11 @@ class UexSyncStoragePlacesTest {
   /** Removes the rows the sync committed in its own transactions. */
   @AfterEach
   void cleanUp() {
-    jdbc.update(
-        "DELETE FROM location WHERE city_id IN (SELECT id FROM city WHERE id_city = ?)", UEX_ID);
+    jdbc.queryForList(
+            "SELECT l.id FROM location l JOIN city c ON c.id = l.city_id WHERE c.id_city = ?",
+            UUID.class,
+            UEX_ID)
+        .forEach(place -> TestPlaces.deleteLocation(jdbc, place));
     jdbc.update("DELETE FROM city WHERE id_city = ?", UEX_ID);
     jdbc.update("DELETE FROM space_station WHERE id_space_station = ?", UEX_ID);
   }
@@ -90,11 +94,8 @@ class UexSyncStoragePlacesTest {
         cityId,
         "Krt Old " + cityId,
         UEX_ID);
-    jdbc.update(
-        "INSERT INTO location (id, name, hidden, city_id) VALUES (?, ?, false, ?)",
-        placeId,
-        curated,
-        cityId);
+    TestPlaces.insertLocation(jdbc, placeId, curated);
+    jdbc.update("UPDATE location SET city_id = ? WHERE id = ?", cityId, placeId);
     when(uexClient.getCities())
         .thenReturn(new UexClient.FetchResult<>(List.of(city(uexName)), true));
 

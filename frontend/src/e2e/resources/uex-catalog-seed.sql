@@ -8,6 +8,16 @@ VALUES ('77777777-7777-7777-7777-777777777777', 0, now(), now(), 'E2E Refinery T
         'refinery', true, 'E2E Refinery City', NULL)
 ON CONFLICT (id) DO NOTHING;
 
+-- A storage place shares its id with the starmap object it stands for (REQ-P4K-115).
+INSERT INTO starmap_object (id, p4k_uuid, class_name, name, visibility_override, version)
+VALUES ('22222222-2222-2222-2222-222222222222', '22222222-2222-2222-2222-2222222222a4',
+        'E2E_Refinery_Hub', 'E2E Refinery Hub', 'VISIBLE', 0),
+       ('88888888-8888-8888-8888-888888888888', '88888888-8888-8888-8888-8888888888a4',
+        'E2E_Personal_Inventory_City', 'E2E Personal Inventory City', 'VISIBLE', 0),
+       ('0e2e0000-0000-4000-8000-000000008001', '0e2e0000-0000-4000-8000-0000000080a4',
+        'E2E_Collection_Transfer_Alt_Hub', 'E2E Collection Transfer Alt Hub', 'VISIBLE', 0)
+ON CONFLICT (id) DO NOTHING;
+
 INSERT INTO location (id, version, created_at, updated_at, name, city_id, hidden)
 VALUES ('22222222-2222-2222-2222-222222222222', 0, now(), now(), 'E2E Refinery Hub',
         '11111111-1111-1111-1111-111111111111', false)

@@ -102,7 +102,7 @@ class LocationServiceTest {
     node.setPositionZ(3.0);
     Location inputLocation = new Location();
     inputLocation.setName("Port Olisar");
-    inputLocation.setStarmapObjectId(node.getId());
+    inputLocation.setId(node.getId());
 
     when(locationRepository.existsByNameIgnoreCase("Port Olisar")).thenReturn(false);
     when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
@@ -123,7 +123,7 @@ class LocationServiceTest {
     StarmapObject node = hiddenNode();
     Location inputLocation = new Location();
     inputLocation.setName("Onyx Depot");
-    inputLocation.setStarmapObjectId(node.getId());
+    inputLocation.setId(node.getId());
 
     when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
     when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));
@@ -140,7 +140,7 @@ class LocationServiceTest {
     StarmapObject node = hiddenNode();
     Location inputLocation = new Location();
     inputLocation.setName("Hidden Depot");
-    inputLocation.setStarmapObjectId(node.getId());
+    inputLocation.setId(node.getId());
 
     when(starmapObjectRepository.findById(node.getId())).thenReturn(Optional.of(node));
     when(starmapVisibility.liveSystems()).thenReturn(Set.of("stanton"));

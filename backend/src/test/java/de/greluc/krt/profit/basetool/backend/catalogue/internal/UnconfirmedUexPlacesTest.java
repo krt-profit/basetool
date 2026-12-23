@@ -27,6 +27,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -37,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -66,6 +68,7 @@ class UnconfirmedUexPlacesTest {
   @Autowired private CityRepository cityRepository;
   @Autowired private SpaceStationRepository spaceStationRepository;
   @Autowired private LocationRepository locationRepository;
+  @Autowired private JdbcTemplate jdbc;
 
   @Test
   void aLiveCityAndStationWithoutAnObject_wait_orderedBySystemAndName() {
@@ -165,7 +168,7 @@ class UnconfirmedUexPlacesTest {
 
   @NotNull
   private Location place(@NotNull String name, @NotNull City city) {
-    Location place = new Location();
+    Location place = TestPlaces.onOwnObject(new Location(), jdbc);
     place.setName(name);
     place.setCity(city);
     return locationRepository.saveAndFlush(place);

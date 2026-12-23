@@ -47,6 +47,7 @@ import de.greluc.krt.profit.basetool.backend.orgunit.api.Squadron;
 import de.greluc.krt.profit.basetool.backend.orgunit.api.SquadronRepository;
 import de.greluc.krt.profit.basetool.backend.platform.api.OrgUnitContextualAuthority;
 import de.greluc.krt.profit.basetool.backend.support.OrgUnitFixtures;
+import de.greluc.krt.profit.basetool.backend.support.TestPlaces;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.Arrays;
@@ -124,7 +125,7 @@ class RefineryModuleContractTest {
     city.setName("Refinery City " + tag);
     city.setHasRefineryTerminal(true);
     city = cityRepository.save(city);
-    refinery = new Location();
+    refinery = TestPlaces.onOwnObject(new Location(), jdbc);
     refinery.setName("Refinery " + tag);
     refinery.setCity(city);
     refinery = locationRepository.save(refinery);

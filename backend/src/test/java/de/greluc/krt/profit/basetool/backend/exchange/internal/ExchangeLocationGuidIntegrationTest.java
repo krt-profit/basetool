@@ -56,7 +56,7 @@ class ExchangeLocationGuidIntegrationTest {
   private static final int LINKED_CITY = 990_451;
   private static final int OTHER_CITY = 990_452;
   private static final UUID CITY_GUID = UUID.fromString("5b0a2c7e-1f3d-4e8a-9c6b-2d4f8a1e7c30");
-  private static final UUID NODE_GUID = UUID.fromString("0d6e9a41-7c2b-4f15-8e3a-9b1c4d7e2f60");
+  private static final UUID RETIRED_GUID = UUID.fromString("0d6e9a41-7c2b-4f15-8e3a-9b1c4d7e2f60");
 
   @Autowired private JdbcTemplate jdbc;
   @Autowired private CityRepository cityRepository;
@@ -67,19 +67,18 @@ class ExchangeLocationGuidIntegrationTest {
 
   private Location onLinkedCity;
   private Location onOtherCity;
-  private UUID nodeObject;
 
   @BeforeEach
   void setUp() {
-    City linked = city(LINKED_CITY, "Xch Guid Linked City");
-    City other = city(OTHER_CITY, "Xch Guid Other City");
-    jdbc.update(
-        "UPDATE city SET starmap_object_id = ? WHERE id = ?",
-        starmapObject(CITY_GUID, "Xch Guid Starmap Text"),
-        linked.getId());
-    nodeObject = starmapObject(NODE_GUID, "Xch Guid Node Text");
-    onLinkedCity = location("Xch Guid Linked Place", linked);
-    onOtherCity = location("Xch Guid Other Place", other);
+    onLinkedCity =
+        location(
+            "Xch Guid Linked Place",
+            city(LINKED_CITY, "Xch Guid Linked City"),
+            starmapObject(CITY_GUID, "Xch Guid Starmap Text"));
+    UUID retired = starmapObject(RETIRED_GUID, "Xch Guid Retired Text");
+    jdbc.update("UPDATE starmap_object SET p4k_deleted_at = now() WHERE id = ?", retired);
+    onOtherCity =
+        location("Xch Guid Other Place", city(OTHER_CITY, "Xch Guid Other City"), retired);
   }
 
   @Test
@@ -106,14 +105,15 @@ class ExchangeLocationGuidIntegrationTest {
   }
 
   @Test
-  void aPlaceOnTheStarmapObjectItselfWinsOverOneOnItsCity() {
-    Location onNode = new Location();
-    onNode.setName("Xch Guid Node Place");
-    onNode.setStarmapObjectId(nodeObject);
-    locationRepository.saveAndFlush(onNode);
-    jdbc.update("UPDATE city SET starmap_object_id = ? WHERE id_city = ?", nodeObject, OTHER_CITY);
+  void theObjectOfThePlace_decidesItsGuid_notTheLinkOfItsCity() {
+    UUID foreign = starmapObject(UUID.randomUUID(), "Xch Guid Foreign Text");
+    jdbc.update("UPDATE city SET starmap_object_id = ? WHERE id_city = ?", foreign, LINKED_CITY);
 
-    assertThat(resolver.resolve(new ExchangeLocationRef(null, null, NODE_GUID))).contains(onNode);
+    assertThat(resolver.resolve(new ExchangeLocationRef(null, null, CITY_GUID)))
+        .contains(onLinkedCity);
+    assertThat(locationRepository.findExchangeGuids(List.of(onLinkedCity.getId())))
+        .singleElement()
+        .satisfies(row -> assertThat(row.getGuid()).isEqualTo(CITY_GUID));
   }
 
   @Test
@@ -199,14 +199,17 @@ class ExchangeLocationGuidIntegrationTest {
   }
 
   /**
-   * Stores a storage place on a city.
+   * Stores a storage place on a starmap object and a city.
    *
    * @param name the curated name
    * @param city the city
+   * @param object the starmap object, whose id the place takes
    * @return the stored place
    */
-  private @NotNull Location location(@NotNull String name, @NotNull City city) {
+  private @NotNull Location location(
+      @NotNull String name, @NotNull City city, @NotNull UUID object) {
     Location location = new Location();
+    location.setId(object);
     location.setName(name);
     location.setCity(city);
     return locationRepository.saveAndFlush(location);
