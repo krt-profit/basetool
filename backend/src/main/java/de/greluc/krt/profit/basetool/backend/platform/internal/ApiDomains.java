@@ -205,6 +205,7 @@ public final class ApiDomains {
           Map.entry("StarSystemController", "catalogue"),
           Map.entry("StarmapController", "starmap"),
           Map.entry("StockLevelController", "inventory"),
+          Map.entry("RouteJobsController", "traderoute"),
           Map.entry("StopOverheadsController", "traderoute"),
           Map.entry("TradeRouteAdminController", "traderoute"),
           Map.entry("TradeRouteStateController", "traderoute"),

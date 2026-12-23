@@ -63,7 +63,8 @@ public class StopOverheadsController {
   @ApiResponses({
     @ApiResponse(responseCode = "200", description = "The caller's values and the defaults."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
-    @ApiResponse(responseCode = "403", description = "The caller is no member.")
+    @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(responseCode = "404", description = "The tool is off.")
   })
   public StopOverheadsResponse readStopOverheads(@CurrentUserId UUID memberId) {
     return service.read(memberId);
@@ -83,6 +84,7 @@ public class StopOverheadsController {
     @ApiResponse(responseCode = "400", description = "Validation failed."),
     @ApiResponse(responseCode = "401", description = "Authentication required."),
     @ApiResponse(responseCode = "403", description = "The caller is no member."),
+    @ApiResponse(responseCode = "404", description = "The tool is off."),
     @ApiResponse(responseCode = "409", description = "The version is stale.")
   })
   public StopOverheadsResponse replaceStopOverheads(
