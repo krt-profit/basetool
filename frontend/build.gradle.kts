@@ -1559,6 +1559,23 @@ val testStarmapDataJs =
     inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
   }
 
+val testStarmapSceneJs =
+  registerNodeScriptTest(
+    "testStarmapSceneJs",
+    "Tests of the starmap's drawing core: layout, groups, names, the zoom of the top view and the SVG.",
+    "scripts/starmap-scene.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.file(
+      layout.projectDirectory.file(
+        "src/main/resources/templates/kernel/fragments/map-symbols.html",
+      ),
+    )
+  }
+
 val testStarmapPageJs =
   registerNodeScriptTest(
     "testStarmapPageJs",
@@ -1907,6 +1924,7 @@ tasks.named("check").configure {
     testReputationUnitJs,
     testStarmapDataJs,
     testStarmapPageJs,
+    testStarmapSceneJs,
     testLoanerMatrixJs,
     testLoanerPairsJs,
     testLoanerTextsJs,

@@ -98,7 +98,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 **Acceptance**
 
 - [x] A place 99,000 km from a moon belongs to it; one 101,000 km from every body stands free.
-- [ ] The overview draws one line per jump connection of the system graph.
+- [x] The overview draws one line per jump connection of the system graph.
 
 #### REQ-MAP-012 — Crowded places become a group, and important names always show
 
@@ -111,7 +111,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 
 **Acceptance**
 
-- [ ] Every place of a crowded planet is reachable at 360 px width, through its marker or its group.
+- [x] Every place of a crowded planet is reachable at 360 px width, through its marker or its group.
 
 ### Loading and live update
 
@@ -398,7 +398,7 @@ accepted this.
 
 **Acceptance**
 
-- [ ] The kinds are told apart by shape under a grayscale filter and with forced colours.
+- [x] The kinds are told apart by shape under a grayscale filter and with forced colours.
 
 #### REQ-MAP-030 — A star field lies behind the map
 

@@ -19,7 +19,7 @@
 
 /**
  * The starmap page (REQ-MAP-013, REQ-MAP-025, REQ-MAP-032): loads the systems one after the other
- * and keeps breadcrumb, place list and notes in step with the level on screen.
+ * and keeps map, breadcrumb, place list and notes in step with the level on screen.
  */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
@@ -30,7 +30,9 @@ import { isEnterable, StarmapModel } from '/js/starmap/starmap-model.js';
 import { renderNotes, RETRY_ALL } from '/js/starmap/starmap-notes.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { bindSheet, lowerFullSheet } from '/js/starmap/starmap-sheet.js';
+import { MapStage } from '/js/starmap/starmap-stage.js';
 import { mapText } from '/js/starmap/starmap-text.js';
+import { TopView } from '/js/starmap/starmap-view-top.js';
 
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
 
@@ -53,6 +55,9 @@ function pageElement(id) {
 function initStarmap() {
     const page = pageElement('starmap');
     const stage = pageElement('starmap-stage');
+    const canvas = /** @type {SVGSVGElement} */ (
+        /** @type {unknown} */ (pageElement('starmap-canvas'))
+    );
     const crumbs = pageElement('starmap-crumbs');
     const panel = pageElement('starmap-places');
     const heading = pageElement('starmap-list-heading');
@@ -68,6 +73,18 @@ function initStarmap() {
     let focus = null;
     /** @type {string | null} */
     let selected = null;
+    /** @type {Set<string> | null} */
+    let onScreen = null;
+    const view = new TopView();
+    const map = new MapStage(
+        canvas,
+        view,
+        () => ({ model, focus, selected, cursor: null }),
+        (shown) => {
+            onScreen = shown;
+            renderPlaceList(list, listState());
+        },
+    );
 
     const loader = new StarmapLoader({
         readOverview: () => krtFetch.getJson(`${PAGE_URL}/overview`),
@@ -86,7 +103,13 @@ function initStarmap() {
         const system = focus === null ? null : (model.objects.get(focus)?.systemId ?? focus);
         const loading =
             system === null ? loader.overview : (loader.systems.get(system) ?? 'waiting');
-        return { model, focus, selected, loading };
+        return {
+            model,
+            focus,
+            selected,
+            loading,
+            visible: (object) => !object.drawn || onScreen === null || onScreen.has(object.id),
+        };
     }
 
     /** Renders the breadcrumb. */
@@ -109,8 +132,10 @@ function initStarmap() {
         renderCrumbs();
         heading.textContent = listHeading(state);
         grip.textContent = heading.textContent;
+        canvas.setAttribute('aria-label', mapText('canvas', heading.textContent));
         renderPlaceList(list, state);
         renderNotes(regions, loader, model);
+        map.redraw();
     }
 
     /**
@@ -120,6 +145,10 @@ function initStarmap() {
      * @param {string | null} [choice] the object chosen there
      */
     function go(level, choice = null) {
+        if (level !== focus) {
+            view.reset();
+            onScreen = null;
+        }
         focus = level;
         selected = choice;
         loader.want(level === null ? null : (model.objects.get(level)?.systemId ?? level));
@@ -136,7 +165,10 @@ function initStarmap() {
         const object = model.objects.get(id);
         if (!object) go(id);
         else if (isEnterable(object)) go(id);
-        else go(model.homeOf(object), id);
+        else {
+            go(model.homeOf(object), id);
+            view.bringIntoView(id, model, focus, map.size());
+        }
     }
 
     crumbs.addEventListener('click', (event) => {

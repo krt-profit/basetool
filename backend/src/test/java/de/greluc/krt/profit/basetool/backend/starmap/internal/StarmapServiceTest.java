@@ -77,6 +77,7 @@ class StarmapServiceTest {
                 MapObjectKind.LANDING_ZONE,
                 null,
                 new StarmapPositionDto(2_000_000, 0, 0),
+                null,
                 planet.id(),
                 true,
                 null,
@@ -84,6 +85,14 @@ class StarmapServiceTest {
                 List.of(MapEquipment.REFINERY),
                 List.of(terminal),
                 List.of(shop)));
+  }
+
+  @Test
+  @DisplayName("a body carries its radius in whole metres")
+  void aBodyCarriesItsRadius() {
+    assertThat(read(object("Planet", "Hurston").withBodyRadius(1_000_000.6).facts()).objects())
+        .extracting(StarmapObjectDto::radius)
+        .containsExactly(1_000_001L);
   }
 
   @Test

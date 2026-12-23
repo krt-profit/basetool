@@ -40,6 +40,7 @@ import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
  * @property {string} systemId the star system it lies in
  * @property {string | null} bodyId the planet or moon it belongs to, or null when it stands free
  * @property {MapVector | null} position its position in metres, the star at the origin
+ * @property {number | null} radius the radius of a body's surface in metres
  * @property {boolean} drawn whether the map draws it; otherwise only the list names it
  * @property {string | null} mark what the map says about it
  * @property {boolean} shownAtFirst whether it shows before the member switches its kind
@@ -92,6 +93,7 @@ function toMapObject(dto, answer) {
         systemId: answer.id,
         bodyId: dto.bodyId || null,
         position: at ? [at.x || 0, at.y || 0, at.z || 0] : null,
+        radius: dto.radius ?? null,
         drawn: dto.drawn === true,
         mark: dto.mark || null,
         shownAtFirst: dto.shownAtFirst === true,
@@ -229,13 +231,23 @@ export class StarmapModel {
     }
 
     /**
+     * Lists what belongs directly to a star system or body.
+     *
+     * @param {string} id the star system or body
+     * @returns {MapObject[]} the objects
+     */
+    childrenOf(id) {
+        return this.children.get(id) || [];
+    }
+
+    /**
      * Lists what belongs directly to a star system or body and shows in the starting state.
      *
      * @param {string} id the star system or body
      * @returns {MapObject[]} the objects
      */
     membersOf(id) {
-        return (this.children.get(id) || []).filter((object) => object.shownAtFirst);
+        return this.childrenOf(id).filter((object) => object.shownAtFirst);
     }
 
     /**

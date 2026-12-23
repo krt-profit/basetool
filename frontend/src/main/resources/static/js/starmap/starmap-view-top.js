@@ -1,0 +1,203 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * The view *Aufsicht* (REQ-MAP-026): the level from above, zoomed 1 to 24 times and moved within its
+ * edges. It places the nodes and draws nothing.
+ */
+
+import { objectNode, overviewFrame } from '/js/starmap/starmap-frame.js';
+import { layOutLevel } from '/js/starmap/starmap-layout.js';
+
+/** @import { MapFrame, MapSize, ScreenPoint } from '/js/starmap/starmap-frame.js' */
+/** @import { MapVector, StarmapModel } from '/js/starmap/starmap-model.js' */
+
+/** How far the view zooms in. */
+export const MAX_ZOOM = 24;
+
+/** The zoom that shows a chosen object among its neighbours. */
+const CENTRED_ZOOM = 3;
+
+/** How far the centre of the screen may leave the centre of the level, in unit space. */
+const PAN_LIMIT = 1.05;
+
+/** The room around a level at zoom 1, in pixels. */
+const FRAME_MARGIN = { mouse: 48, touch: 26 };
+
+/** The least radius a level is drawn with, in pixels. */
+const LEAST_FIT = 60;
+
+/** How much a body grows with the zoom at most. */
+const MAX_GROWTH = 4;
+
+/** The radius of the equator seen from above in an equal-area projection of the half globe. */
+const EQUATOR = Math.SQRT1_2;
+
+/**
+ * Limits a number to a range.
+ *
+ * @param {number} value the number
+ * @param {number} least the lower end
+ * @param {number} most the upper end
+ * @returns {number} the limited number
+ */
+function clamp(value, least, most) {
+    return Math.max(least, Math.min(most, value));
+}
+
+/**
+ * Looks at a point from above. A place on the surface is projected with equal areas, so the far side
+ * lies in the outer ring instead of under the near side.
+ *
+ * @param {MapVector} at the point in unit space
+ * @param {number} radius the radius of the body the point stands on, or 0 for a free point
+ * @returns {ScreenPoint} its place, y downwards
+ */
+function fromAbove(at, radius) {
+    if (radius === 0) return [at[0], -at[1]];
+    const flat = Math.hypot(at[0], at[1]);
+    if (flat === 0) return [0, at[2] < 0 ? radius : 0];
+    const reach = Math.sin(Math.acos(clamp(at[2] / radius, -1, 1)) / 2) * radius;
+    return [(at[0] / flat) * reach, (-at[1] / flat) * reach];
+}
+
+/** Places a level as seen from above. */
+export class TopView {
+    constructor() {
+        /** The centre of the screen in unit space, y downwards, and the zoom. */
+        this.centre = { x: 0, y: 0 };
+        this.scale = 1;
+    }
+
+    /** Shows the whole level again. */
+    reset() {
+        this.centre = { x: 0, y: 0 };
+        this.scale = 1;
+    }
+
+    /**
+     * Measures the unit of the level.
+     *
+     * @param {MapSize} size the map area
+     * @returns {number} how many pixels 1 has at zoom 1
+     */
+    unit({ width, height, touch }) {
+        const margin = touch ? FRAME_MARGIN.touch : FRAME_MARGIN.mouse;
+        return Math.max(LEAST_FIT, Math.min(width, height) / 2 - margin);
+    }
+
+    /**
+     * Places a level.
+     *
+     * @param {StarmapModel} model the loaded objects
+     * @param {string | null} focus the star system, planet or moon, or null for the overview
+     * @param {MapSize} size the map area
+     * @returns {MapFrame} the level on screen
+     */
+    frame(model, focus, size) {
+        const { x: cx, y: cy } = this.centre;
+        const middle = { x: size.width / 2, y: size.height / 2 };
+        if (focus === null) {
+            const reach = { x: middle.x * this.scale, y: middle.y * this.scale };
+            return overviewFrame(
+                model,
+                ([x, y]) => [middle.x + (x - cx) * reach.x, middle.y + (y - cy) * reach.y],
+                size,
+                this.scale,
+            );
+        }
+        const unit = this.unit(size) * this.scale;
+        const place = (/** @type {ScreenPoint} */ [x, y]) =>
+            /** @type {ScreenPoint} */ ([middle.x + (x - cx) * unit, middle.y + (y - cy) * unit]);
+        const laid = layOutLevel(model, focus);
+        const [ox, oy] = place([0, 0]);
+        const zoom = Math.min(MAX_GROWTH, Math.sqrt(this.scale));
+        return {
+            nodes: laid.objects.map(({ object, at, surface }) => {
+                const own = object.id === focus;
+                return objectNode(
+                    model,
+                    object,
+                    place(fromAbove(at, surface ? laid.radius : 0)),
+                    own ? { own, radius: laid.radius * unit } : { zoom },
+                );
+            }),
+            lines: [],
+            orbits: laid.objects
+                .filter(({ object }) => object.body !== null && object.id !== focus)
+                .map(({ at }) => ({ x: ox, y: oy, r: Math.hypot(at[0], at[1]) * unit }))
+                .filter(({ r }) => r > 0),
+            equator: laid.radius > 0 ? { x: ox, y: oy, r: laid.radius * unit * EQUATOR } : null,
+        };
+    }
+
+    /**
+     * Moves the level with the pointer.
+     *
+     * @param {number} dx to the right in pixels
+     * @param {number} dy down in pixels
+     * @param {MapSize} size the map area
+     */
+    pan(dx, dy, size) {
+        const unit = this.unit(size) * this.scale;
+        this.centre = {
+            x: clamp(this.centre.x - dx / unit, -PAN_LIMIT, PAN_LIMIT),
+            y: clamp(this.centre.y - dy / unit, -PAN_LIMIT, PAN_LIMIT),
+        };
+    }
+
+    /**
+     * Zooms about a point, which stays where it is.
+     *
+     * @param {number} factor how much nearer, below 1 for farther
+     * @param {ScreenPoint} about the point on screen
+     * @param {MapSize} size the map area
+     * @returns {boolean} whether the zoom changed; false at either end
+     */
+    zoom(factor, [x, y], size) {
+        const scale = clamp(this.scale * factor, 1, MAX_ZOOM);
+        if (scale === this.scale) return false;
+        const unit = this.unit(size);
+        const shift = 1 / (unit * this.scale) - 1 / (unit * scale);
+        this.centre =
+            scale === 1
+                ? { x: 0, y: 0 }
+                : {
+                      x: this.centre.x + (x - size.width / 2) * shift,
+                      y: this.centre.y + (y - size.height / 2) * shift,
+                  };
+        this.scale = scale;
+        this.pan(0, 0, size);
+        return true;
+    }
+
+    /**
+     * Brings an object to the middle of the screen, at least three times zoomed.
+     *
+     * @param {string} id the object
+     * @param {StarmapModel} model the loaded objects
+     * @param {string | null} focus the level
+     * @param {MapSize} size the map area
+     */
+    bringIntoView(id, model, focus, size) {
+        this.scale = Math.max(this.scale, CENTRED_ZOOM);
+        const node = this.frame(model, focus, size).nodes.find((one) => one.id === id);
+        if (node) this.pan(size.width / 2 - node.x, size.height / 2 - node.y, size);
+    }
+}

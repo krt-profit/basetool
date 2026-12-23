@@ -1,0 +1,365 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+/**
+ * Tests of the drawing core of the starmap (REQ-MAP-011, REQ-MAP-012, REQ-MAP-026, REQ-MAP-029): the
+ * compressed layout, the overview's jump connections, groups and markers pushed aside, the names,
+ * the zoom of the view *Aufsicht*, and the SVG it becomes.
+ */
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { flattenModule } from './flatten-module.mjs';
+
+const TEXTS = new Proxy({}, { get: (_target, key) => `${String(key)}{0}` });
+
+const source = flattenModule([
+    'starmap/starmap-view-top.js',
+    'starmap/starmap-scene.js',
+    'starmap/starmap-svg.js',
+]);
+globalThis.window = { krtMapI18n: TEXTS, krtI18nText: (value) => value };
+const {
+    StarmapModel,
+    TopView,
+    layOutLevel,
+    composeScene,
+    shownIn,
+    nodeAt,
+    pushApart,
+    sceneMarkup,
+    symbolOf,
+} = vm.runInThisContext(`(() => { ${source}
+return { StarmapModel, TopView, layOutLevel, composeScene, shownIn, nodeAt, pushApart, sceneMarkup,
+    symbolOf }; })()`);
+
+const KM = 1000;
+const MOUSE = { width: 1000, height: 800, touch: false };
+const PHONE = { width: 360, height: 300, touch: true };
+const NOTHING = { selected: null, cursor: null };
+
+/** Compares two numbers with a tolerance. */
+function near(actual, expected, message) {
+    assert.ok(Math.abs(actual - expected) < 1e-6, `${message ?? ''} ${actual} is not ${expected}`);
+}
+
+/** One object of an answer at a position in kilometres. */
+function object(id, kind, [x, y, z], extra = {}) {
+    return {
+        id,
+        name: id,
+        kind,
+        position: { x: x * KM, y: y * KM, z: z * KM },
+        drawn: true,
+        shownAtFirst: true,
+        ...extra,
+    };
+}
+
+/** Builds a model of one system with the given objects. */
+function model(objects, connections = []) {
+    const under = new StarmapModel();
+    under.setOverview({
+        systems: ['nyx', 'pyro', 'stanton'].map((id) => ({
+            id,
+            name: id,
+            counts: [{ kind: 'OUTPOST', count: 2 }],
+        })),
+        connections,
+    });
+    under.setSystem({ id: 'stanton', checksum: 'a', tones: { hurston: 'hurston' }, objects });
+    return under;
+}
+
+const HURSTON = object('hurston', 'CELESTIAL_BODY', [12_850_457, 0, 0], {
+    body: 'PLANET',
+    radius: 1000 * KM,
+});
+
+/** Places something at an offset from Hurston, in kilometres. */
+function onHurston(id, kind, [x, y, z], extra = {}) {
+    return object(id, kind, [12_850_457 + x, y, z], { bodyId: 'hurston', ...extra });
+}
+
+/** Finds a laid object by its name. */
+const laidAt = (level, id) => level.objects.find((entry) => entry.object.id === id);
+
+{
+    const system = model([
+        object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+        HURSTON,
+        object('far', 'STATION', [0, -40_000_000, 0], { shownAtFirst: false }),
+    ]);
+    const level = layOutLevel(system, 'stanton');
+    assert.equal(level.radius, 0);
+    assert.deepEqual(laidAt(level, 'sun').at, [0, 0, 0]);
+    near(laidAt(level, 'hurston').at[0], (12_850_457 / 40_000_000) ** 0.6);
+    assert.equal(laidAt(level, 'far'), undefined, 'a kind switched off is not shown');
+}
+
+{
+    const level = layOutLevel(
+        model([
+            HURSTON,
+            onHurston('ground', 'OUTPOST', [0, 0, 1000.2]),
+            onHurston('low', 'STATION', [0, 1099, 0]),
+            onHurston('orbit', 'STATION', [0, 1101, 0]),
+            onHurston('edge', 'LAGRANGE_POINT', [-51_000, 0, 0]),
+        ]),
+        'hurston',
+    );
+    near(level.radius, 0.62, 'a planet without moons');
+    assert.equal(laidAt(level, 'low').surface, true, 'below 100 km a place stands on the ground');
+    assert.equal(laidAt(level, 'orbit').surface, false);
+    near(Math.hypot(...laidAt(level, 'ground').at), level.radius);
+    assert.ok(Math.hypot(...laidAt(level, 'orbit').at) > level.radius * 1.14);
+    near(laidAt(level, 'edge').at[0], -1, 'the farthest object lies at the edge');
+    assert.equal(level.objects[0].object.id, 'hurston', 'the own body comes first');
+    const withMoon = layOutLevel(
+        model([HURSTON, onHurston('arial', 'CELESTIAL_BODY', [50_000, 0, 0], { body: 'MOON' })]),
+        'hurston',
+    );
+    near(withMoon.radius, 0.36, 'moons take room from their planet');
+}
+
+{
+    const under = model(
+        [HURSTON],
+        [
+            { firstSystemId: 'pyro', secondSystemId: 'stanton' },
+            { firstSystemId: 'nyx', secondSystemId: 'pyro' },
+        ],
+    );
+    const scene = composeScene(new TopView().frame(under, null, MOUSE), MOUSE, NOTHING);
+    assert.deepEqual([...shownIn(scene)], ['nyx', 'pyro', 'stanton']);
+    assert.equal(scene.lines.length, 2, 'one line per jump connection');
+    assert.ok(scene.lines.every(({ type }) => type === 'jump'));
+    for (const node of scene.nodes) {
+        assert.ok(node.x - node.r > 0 && node.x + node.r < MOUSE.width);
+        assert.ok(node.y - node.r > 0 && node.y + node.r < MOUSE.height);
+    }
+    const [nyx, pyro, stanton] = scene.nodes;
+    for (const [a, b] of [
+        [nyx, pyro],
+        [pyro, stanton],
+        [stanton, nyx],
+    ]) {
+        assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > a.r + b.r, 'no two systems overlap');
+    }
+    assert.equal(stanton.planets.length, 1);
+    assert.equal(pyro.planets.length, 0, 'a system still loading shows no planet');
+}
+
+/** A planet with 72 places close together, as Hurston has them. */
+const CROWDED = [
+    HURSTON,
+    onHurston('lorville', 'LANDING_ZONE', [30, 20, 1000]),
+    onHurston('teasa', 'LANDING_ZONE', [31, 21, 1000]),
+    onHurston('everus', 'STATION', [400, 300, 1200]),
+    ...Array.from({ length: 69 }, (_, index) => {
+        const angle = index * 2.4;
+        const flat = 1000 * Math.sqrt((index + 0.5) / 69);
+        return onHurston(`outpost-${index}`, 'OUTPOST', [
+            flat * Math.cos(angle),
+            flat * Math.sin(angle),
+            Math.sqrt(1000 ** 2 - flat ** 2) * (index % 2 ? -1 : 1),
+        ]);
+    }),
+];
+
+for (const size of [PHONE, MOUSE]) {
+    const under = model(CROWDED);
+    const view = new TopView();
+    const scene = composeScene(view.frame(under, 'hurston', size), size, NOTHING);
+    const shown = shownIn(scene);
+    for (const { id } of CROWDED) assert.ok(shown.has(id), `${id} has a marker or a group`);
+    const singles = scene.nodes.filter(({ type }) => type === 'place').map(({ id }) => id);
+    for (const id of ['lorville', 'teasa', 'everus']) {
+        assert.ok(singles.includes(id), `${id} is never grouped`);
+        assert.ok(
+            scene.labels.some((label) => label.id === id),
+            `${id} always shows its name`,
+        );
+    }
+    const pair = ['lorville', 'teasa'].map((id) => scene.nodes.find((node) => node.id === id));
+    assert.ok(Math.hypot(pair[0].x - pair[1].x, pair[0].y - pair[1].y) > 12);
+    assert.ok(
+        pair.some(({ from }) => from !== null),
+        'a marker pushed aside keeps its true spot',
+    );
+
+    const group = scene.nodes.find(({ type }) => type === 'group');
+    assert.ok(group, 'a crowded planet has groups');
+    const chosen = composeScene(view.frame(under, 'hurston', size), size, {
+        selected: group.members[1],
+        cursor: null,
+    });
+    assert.ok(
+        chosen.nodes.some(({ id, type }) => id === group.members[1] && type === 'place'),
+        'the chosen place leaves its group',
+    );
+}
+
+{
+    const at = (id, type, x, y, extra = {}) => ({
+        id,
+        type,
+        name: id,
+        x,
+        y,
+        r: type === 'place' ? 11 : 20,
+        own: false,
+        kind: 'STATION',
+        members: [],
+        count: null,
+        from: null,
+        ...extra,
+    });
+    const apart = pushApart(
+        [
+            at('a', 'place', 100, 100),
+            at('b', 'place', 100, 100),
+            at('moon', 'moon', 200, 100),
+            at('c', 'place', 205, 100),
+        ],
+        MOUSE,
+    );
+    const [a, b, moon, c] = apart;
+    assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 23.9, 'two markers on one spot part');
+    assert.deepEqual([moon.x, moon.y], [200, 100], 'a body stays where it is');
+    assert.ok(Math.hypot(c.x - moon.x, c.y - moon.y) > 31.9);
+    assert.deepEqual(c.from, [205, 100]);
+    assert.equal(nodeAt(apart, 200, 110).id, 'moon');
+    assert.equal(nodeAt(apart, c.x + 20, c.y).id, 'c', 'a tap within 22 pixels takes the marker');
+    assert.equal(nodeAt(apart, c.x + 23, c.y), null);
+    assert.equal(nodeAt([at('own', 'planet', 50, 50, { own: true })], 50, 50), null);
+}
+
+{
+    const lagrange = model([
+        object('sun', 'CELESTIAL_BODY', [0, 0, 0], { body: 'STAR' }),
+        ...Array.from({ length: 12 }, (_, index) =>
+            object(`HUR-L${index % 5} Faithful Dream Station ${index}`, 'STATION', [
+                1000 * Math.cos(index / 2),
+                1000 * Math.sin(index / 2),
+                0,
+            ]),
+        ),
+    ]);
+    const scene = composeScene(new TopView().frame(lagrange, 'stanton', PHONE), PHONE, NOTHING);
+    assert.equal(scene.labels.length, 13, 'bodies and stations always show a name');
+    assert.ok(
+        scene.labels.some(({ text }) => /^HUR-L\d$/.test(text)),
+        'a name without room is shortened',
+    );
+}
+
+{
+    const under = model([
+        HURSTON,
+        object('stray', 'OUTPOST', [0, 30_000_000, 0]),
+        object('far', 'OUTPOST', [-30_000_000, 0, 0]),
+    ]);
+    const view = new TopView();
+    const find = (id) => view.frame(under, 'stanton', MOUSE).nodes.find((node) => node.id === id);
+    assert.ok(find('stray').y < 400, 'north lies up');
+    const before = find('hurston');
+    assert.equal(view.zoom(2, [before.x, before.y], MOUSE), true);
+    near(find('hurston').x, before.x, 'the point under the pointer stays');
+    near(find('hurston').y, before.y);
+    assert.equal(view.zoom(100, [500, 400], MOUSE), true);
+    assert.equal(view.scale, 24);
+    assert.equal(view.zoom(2, [500, 400], MOUSE), false, 'the view ends at 24 times');
+    view.pan(-1e6, 0, MOUSE);
+    near(view.centre.x, 1.05, 'the level cannot be lost');
+    const shown = shownIn(composeScene(view.frame(under, 'stanton', MOUSE), MOUSE, NOTHING));
+    assert.equal(shown.has('far'), false, 'what lies outside the map area is not on screen');
+    assert.equal(view.zoom(0.0001, [0, 0], MOUSE), true);
+    assert.deepEqual([view.scale, view.centre], [1, { x: 0, y: 0 }]);
+    assert.equal(view.zoom(0.5, [0, 0], MOUSE), false);
+    view.bringIntoView('hurston', under, 'stanton', MOUSE);
+    near(find('hurston').x, 500);
+    near(find('hurston').y, 400);
+    assert.equal(view.scale, 3);
+}
+
+{
+    const under = model([
+        HURSTON,
+        onHurston('<b>Lorville</b>', 'LANDING_ZONE', [600, 0, 1000]),
+        onHurston('everus', 'STATION', [-2000, 0, 0]),
+    ]);
+    const view = new TopView();
+    const scene = composeScene(view.frame(under, 'hurston', MOUSE), MOUSE, {
+        selected: 'everus',
+        cursor: '<b>Lorville</b>',
+    });
+    const markup = String(sceneMarkup(scene));
+    assert.match(markup, /&lt;b&gt;Lorville&lt;&#x2F;b&gt;/, 'a name is escaped');
+    assert.doesNotMatch(markup, /style=/, 'the policy of the page allows no style attribute');
+    assert.doesNotMatch(markup, /NaN|undefined|null/);
+    assert.equal((markup.match(/map-marker is-selected/g) || []).length, 1);
+    assert.equal((markup.match(/map-marker is-cursor/g) || []).length, 1);
+    assert.match(markup, /map-body--planet" data-map-tone="hurston"/);
+    assert.match(markup, /map-body__ring/, 'a body shown large carries its ring');
+    assert.match(markup, /href="#krt-map-landing"/);
+    const overview = String(
+        sceneMarkup(composeScene(view.frame(under, null, MOUSE), MOUSE, NOTHING)),
+    );
+    assert.match(overview, /places2/, 'a system names the number of its places');
+}
+
+{
+    const sprite = readFileSync(
+        new URL(
+            '../src/main/resources/templates/kernel/fragments/map-symbols.html',
+            import.meta.url,
+        ),
+        'utf8',
+    );
+    const kinds = [
+        'LANDING_ZONE',
+        'GATEWAY',
+        'STATION',
+        'OUTPOST',
+        'LAGRANGE_POINT',
+        'ASTEROID_BASE',
+        'INSTALLATION',
+        'SPECIAL_SITE',
+    ];
+    const shapes = kinds.map((kind) => {
+        const found = new RegExp(`<symbol id="krt-map-${symbolOf(kind)}"[^>]*>(.*?)</symbol>`).exec(
+            sprite,
+        );
+        assert.ok(found, `${kind} has a symbol`);
+        const colours = [...found[1].matchAll(/(?:fill|stroke)="([^"]*)"/g)].map(
+            ([, value]) => value,
+        );
+        for (const colour of colours) {
+            assert.match(
+                colour,
+                /^(currentColor|none|var\(--map-halo\))$/,
+                'shape alone tells a kind',
+            );
+        }
+        return [...found[1].matchAll(/ (?:d|cx|cy|r)="([^"]*)"/g)].map(([, value]) => value).join();
+    });
+    assert.equal(new Set(shapes).size, kinds.length, 'no two kinds share a shape');
+}

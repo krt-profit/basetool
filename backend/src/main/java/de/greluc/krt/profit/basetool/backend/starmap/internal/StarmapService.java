@@ -124,6 +124,7 @@ public class StarmapService {
   private static StarmapObjectDto object(@NotNull Shown shown, @NotNull BodyGroups groups) {
     MapObjectFacts facts = shown.facts();
     MapObjectKind kind = MapObjectKind.of(facts);
+    Double radius = facts.bodyRadius();
     return new StarmapObjectDto(
         facts.id(),
         nameOf(facts),
@@ -133,6 +134,7 @@ public class StarmapService {
         kind,
         CelestialBody.of(facts.type()),
         StarmapPositionDto.of(facts.position()),
+        radius == null ? null : Math.round(radius),
         groups.bodyOf(facts, kind),
         shown.standing().drawn(),
         shown.standing().mark(),

@@ -18,6 +18,7 @@
         </div>
         <div class="map-page__grid">
             <section class="map-page__stage" id="starmap-stage" th:aria-label="#{starmap.page.map}">
+                <svg class="map-page__canvas" id="starmap-canvas" tabindex="0" role="img" th:aria-label="#{starmap.page.map}"></svg>
                 <div class="map-bottom">
                     <div id="starmap-status" role="status"></div>
                     <div id="starmap-alerts" role="alert"></div>
@@ -36,6 +37,7 @@
 <script th:inline="javascript" th:attr="nonce=${cspNonce}">
     window.krtMapI18n = {
         'overview': /*[[#{starmap.page.overview}]]*/ 'Übersicht',
+        'canvas': /*[[#{starmap.page.canvas}]]*/ 'Karte: {0}',
         'systems': /*[[#{starmap.page.systems}]]*/ 'Systeme',
         'free': /*[[#{starmap.page.free}]]*/ 'Frei im System',
         'empty': /*[[#{starmap.page.empty}]]*/ 'Hier liegen keine Orte.',

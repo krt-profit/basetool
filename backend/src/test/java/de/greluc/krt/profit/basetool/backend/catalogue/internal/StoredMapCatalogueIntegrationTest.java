@@ -71,7 +71,7 @@ class StoredMapCatalogueIntegrationTest {
   @Test
   @DisplayName("an object carries its names, position and star system")
   void anObjectCarriesItsNamesAndPosition() {
-    StarmapObject object = stored(_ -> {});
+    StarmapObject object = stored(row -> row.setBodyRadius(1_000_000.5));
 
     MapObjectFacts facts = read(object);
 
@@ -82,6 +82,7 @@ class StoredMapCatalogueIntegrationTest {
     assertThat(facts.name()).isEqualTo("Map Test");
     assertThat(facts.nameDe()).isEqualTo("Kartentest");
     assertThat(facts.position()).isEqualTo(new StarmapPosition(1, 2, 3));
+    assertThat(facts.bodyRadius()).isEqualTo(1_000_000.5);
     assertThat(facts.visibility()).isEqualTo(MapObjectVisibility.VISIBLE);
     assertThat(facts.station()).isEqualTo(MapStationLink.NONE);
     assertThat(facts.linked()).isFalse();

@@ -361,15 +361,24 @@
       "shell/sc-links.js"
     ],
     "starmap": [
+      "starmap/starmap-crowding.js",
+      "starmap/starmap-frame.js",
       "starmap/starmap-kinds.js",
+      "starmap/starmap-labels.js",
+      "starmap/starmap-layout.js",
       "starmap/starmap-list.js",
       "starmap/starmap-loader.js",
       "starmap/starmap-model.js",
       "starmap/starmap-notes.js",
       "starmap/starmap-place-groups.js",
       "starmap/starmap-region.js",
+      "starmap/starmap-scene.js",
       "starmap/starmap-sheet.js",
+      "starmap/starmap-stage.js",
+      "starmap/starmap-svg.js",
       "starmap/starmap-text.js",
+      "starmap/starmap-tones.js",
+      "starmap/starmap-view-top.js",
       "starmap/starmap.js"
     ],
     "supply": [

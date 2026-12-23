@@ -76,6 +76,7 @@ class StarmapFixtures {
         kind,
         body,
         new StarmapPositionDto(1, 2, 3),
+        null,
         bodyId,
         true,
         null,

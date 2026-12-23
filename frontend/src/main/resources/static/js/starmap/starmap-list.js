@@ -29,6 +29,7 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
 import { placeGroups } from '/js/starmap/starmap-place-groups.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
+import { applyTones } from '/js/starmap/starmap-tones.js';
 
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { LoadState } from '/js/starmap/starmap-loader.js' */
@@ -186,10 +187,7 @@ export function renderPlaceList(target, state) {
     }
     if (!updateRegion(target, focus === null ? systemList(model) : placeLists(state, focus)))
         return;
-    for (const el of target.querySelectorAll('[data-map-tone]')) {
-        const svg = /** @type {SVGElement} */ (el);
-        svg.style.setProperty('--map-tone', `var(--krt-planet-${svg.dataset.mapTone}-stripe)`);
-    }
+    applyTones(target);
 }
 
 /**

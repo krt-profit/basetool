@@ -118557,6 +118557,10 @@
           "position" : {
             "$ref" : "#/components/schemas/StarmapPositionDto"
           },
+          "radius" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "shops" : {
             "type" : "array",
             "items" : {

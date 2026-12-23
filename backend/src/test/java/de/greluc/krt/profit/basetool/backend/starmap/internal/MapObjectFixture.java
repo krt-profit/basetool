@@ -54,6 +54,7 @@ class MapObjectFixture {
   private final String nameDe;
   private final String storagePlace;
   private final StarmapPosition position;
+  private final Double bodyRadius;
   private final MapObjectVisibility visibility;
   private final MapStationLink station;
   private final List<MapUexName> uexNames;
@@ -72,6 +73,7 @@ class MapObjectFixture {
         null,
         null,
         new StarmapPosition(0, 0, 0),
+        null,
         MapObjectVisibility.VISIBLE,
         MapStationLink.NONE,
         List.of(),
@@ -101,6 +103,7 @@ class MapObjectFixture {
         nameDe,
         storagePlace,
         position,
+        bodyRadius,
         visibility,
         station,
         uexNames,

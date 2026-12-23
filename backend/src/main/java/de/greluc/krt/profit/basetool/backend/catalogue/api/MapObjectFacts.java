@@ -38,6 +38,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param nameDe the German game name, or {@code null}
  * @param storagePlace the curated name of its storage place, or {@code null} without one
  * @param position its position, or {@code null}
+ * @param bodyRadius the radius of a celestial body's surface in metres, or {@code null}
  * @param visibility whether players see it
  * @param station the space station it is linked to
  * @param uexNames the names of the UEX places linked to it
@@ -55,6 +56,7 @@ public record MapObjectFacts(
     @Nullable String nameDe,
     @Nullable String storagePlace,
     @Nullable StarmapPosition position,
+    @Nullable Double bodyRadius,
     @NotNull MapObjectVisibility visibility,
     @NotNull MapStationLink station,
     @NotNull @Unmodifiable List<MapUexName> uexNames,
