@@ -277,6 +277,16 @@ check the edge and `KC_HOSTNAME` first (cookies set on one host and the callback
 fail every login). The member sees an explanation and *"Zurück zur Applikation"*, which appears only
 if `basetool-frontend` has a `baseUrl` — the realm provisioner sets it (ADR-0202 amendment 3).
 
+### 5b. `IDENTITY_PROVIDER_LOGIN_ERROR … reason="invalidRequestMessage"` (REQ-SEC-071)
+
+A request reached `/auth/realms/basetool/broker/discord/login` without `session_code`, `client_id` or
+`tab_id`. Keycloak answers `400` before it reads anything else, so the event names no client, and
+`IdentityBrokerService` adds an `ERROR` line. No login is lost: a login in progress carries all three.
+The pages Keycloak serves link there with all three as well, because the provider JAR repairs the
+expired page's language links (ADR-0228 amendment 2). A pair of such lines per visitor, with that
+same path as the referer in the edge log, means a provider JAR without the repair or a Keycloak
+upgrade that broke it. A single line without a referer is a shortened or hand-typed URL.
+
 ---
 
 ## 6. Secrets & rotation

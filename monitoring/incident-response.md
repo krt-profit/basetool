@@ -770,7 +770,7 @@ More than 1% of rate-limit evaluations on one module/bucket are rejected. Check 
 
 ### KeycloakLoginErrorSpike / KeycloakErrorRateHigh / KeycloakEventMetricsAbsent
 
-Failed logins jumped, Keycloak is logging ERRORs (check the fail-open Discord SPI path first), or the event counter is missing while Keycloak serves token traffic (check `KC_METRICS_ENABLED=true` in `basetool.env` — the generated template defaults it to off). For the spike, `sum by (error) (rate(keycloak_user_events_total{event=~"login\|identity_provider_login", error!=""}[5m]))` names the cause: `invalid_user_credentials` points at password guessing, `cookie_not_found` at abandoned Discord logins (REQ-SEC-071). Keycloak has no `*_error` event names; a failure carries the base event name and a non-empty `error` label.
+Failed logins jumped, Keycloak is logging ERRORs (check the fail-open Discord SPI path first), or the event counter is missing while Keycloak serves token traffic (check `KC_METRICS_ENABLED=true` in `basetool.env` — the generated template defaults it to off). For the spike, `sum by (error) (rate(keycloak_user_events_total{event=~"login\|identity_provider_login", error!=""}[5m]))` names the cause: `invalid_user_credentials` points at password guessing, `cookie_not_found` at abandoned Discord logins (REQ-SEC-071), `identity_provider_error` with `invalidRequestMessage` in the log at incomplete Discord login links ([setup guide §5b](../docs/keycloak/DISCORD_KEYCLOAK_SETUP.md)). Keycloak has no `*_error` event names; a failure carries the base event name and a non-empty `error` label.
 
 ### KeycloakBackendTruststoreUnreadable
 

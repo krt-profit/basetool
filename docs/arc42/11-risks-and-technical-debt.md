@@ -479,8 +479,9 @@ since the go-live of 2026-09-28, so these risks hold now.
   Skipping it logs everyone out at the moment of the move — a user-visible choice rather than a
   technical one. The archived cutover runbook has the copy, including the `--numeric-owner` trap.
 - **The SPI jar leans on Keycloak internals, and a Keycloak upgrade can break it without a compile
-  error at deploy time.** The `krt-freemarker` login forms extend `FreeMarkerLoginFormsProvider`
-  and read the device flow's `OAUTH2_DEVICE_VERIFIED_USER_CODE` note (ADR-0228); the admin
+  error at deploy time.** The `krt-freemarker` login forms extend `FreeMarkerLoginFormsProvider`,
+  read the device flow's `OAUTH2_DEVICE_VERIFIED_USER_CODE` note and replace the expired page's
+  `locale` attribute on a broker path (ADR-0228); the admin
   extension and the Discord providers use other `keycloak-services` classes (ADR-0226). The jar
   compiles against the pinned version only, so every Keycloak bump rebuilds it against the new
   version, re-checks those classes and renders one device consent page (the sandbox smoke test
