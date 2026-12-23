@@ -78,6 +78,7 @@ jobs:
     permissions:
       contents: read
       packages: read
+      pull-requests: read
 
     steps:
       - name: Checkout
@@ -85,12 +86,29 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Decide whether the images need their AOT training
+        id: aot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          training=true
+          if [ -n "$PR_NUMBER" ]; then
+            changed="$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" \
+              --jq '.[] | .filename, (.previous_filename // empty)')"
+            grep -q '^docker/app/' <<< "$changed" || training=false
+          fi
+          echo "AOT training: ${training}"
+          echo "training=${training}" >> "$GITHUB_OUTPUT"
+
       - name: Build, save and upload the E2E images
         uses: ./.github/actions/build-e2e-images
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           cache-write: 'false'
-          aot-training: ${{ github.event_name != 'pull_request' }}
+          aot-training: ${{ steps.aot.outputs.training }}
 
   build-stack-main:
     name: Build E2E images (cache writer)

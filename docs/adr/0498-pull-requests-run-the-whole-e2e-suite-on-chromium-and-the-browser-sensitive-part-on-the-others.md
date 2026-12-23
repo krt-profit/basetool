@@ -39,8 +39,8 @@ pull request until the next night download the dependencies again.
    touch or pointer events, focus and keyboard, cookies and navigation, native form controls, the
    clipboard, script loading. A flow that only submits and reads is not.
 5. **A draft runs no suite.** The gate excludes drafts, and `ready_for_review` starts it.
-6. **A pull request's images carry no AOT cache** (`AOT_TRAINING=false`). They start slower and never
-   leave the run. Every other build trains: the release images, the sandbox images, the nightly E2E
+6. **A pull request's images carry no AOT cache** (`AOT_TRAINING=false`), unless it changes
+   `docker/app/`. They start slower and never leave the run. Every other build trains: the release images, the sandbox images, the nightly E2E
    run and the cache refresh.
 7. **`e2e-image-cache.yml` refreshes the image cache on `main` when a build file changes.** Only
    `main` writes it, as before (ADR-0317).
@@ -56,9 +56,9 @@ of on every page.
 - A defect that only Firefox or WebKit shows in an untagged flow is found by the nightly run, not on
   the pull request. This is the price of the change; the fix then tags the test that found it.
 - A pull request holds 4 E2E runners instead of 12.
-- The AOT cache is not exercised by a pull request's E2E run. An image that cannot be trained still
-  fails: the sandbox build trains it for a changed Dockerfile, and `release-images.yml` trains every
-  image it publishes on `main`.
+- An application change that breaks the AOT training, such as a bean that needs a service while the
+  context starts, is found by `release-images.yml` on `main` and no longer on a pull request that
+  carries `e2e`. That build fails and publishes nothing, so no host gets such an image.
 - A draft pull request has no E2E result until it is marked ready.
 
 ## Alternatives considered

@@ -2358,8 +2358,8 @@ to the shared group and restores the defect exactly.
   run on `main` and also writes it. A pull request never holds `packages: write`, and a run whose
   gate is false builds nothing (ADR-0317). `e2e-image-cache.yml` writes the cache as well, on a push
   to `main` that changes a build file.
-- [ ] Only a pull request's E2E images are built without the AOT cache (`AOT_TRAINING=false`); every
-  other build runs the training of REQ-OPS-030. `E2ePrebuiltImageParityTest` fails when another
+- [ ] Only the E2E images of a pull request that leaves `docker/app/` alone are built without the AOT
+  cache (`AOT_TRAINING=false`); every other build runs the training of REQ-OPS-030. `E2ePrebuiltImageParityTest` fails when another
   build definition names the switch.
 - [ ] `e2e.yml` carries no `merge_group` trigger: its gate admits any event that is not a pull
   request, so a merge group would start the whole suite (REQ-OPS-044).

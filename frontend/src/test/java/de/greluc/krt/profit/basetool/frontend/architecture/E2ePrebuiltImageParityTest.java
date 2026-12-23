@@ -123,7 +123,8 @@ class E2ePrebuiltImageParityTest {
   @Test
   void onlyAPullRequestsE2eRunSkipsTheAotTraining() throws IOException {
     assertThat(Files.readString(WORKFLOW, StandardCharsets.UTF_8))
-        .contains("aot-training: ${{ github.event_name != 'pull_request' }}");
+        .contains("aot-training: ${{ steps.aot.outputs.training }}")
+        .contains("grep -q '^docker/app/' <<< \"$changed\" || training=false");
     assertThat(
             Files.readString(Path.of("..", "docker", "app", "Dockerfile"), StandardCharsets.UTF_8))
         .contains("ARG AOT_TRAINING=true");
