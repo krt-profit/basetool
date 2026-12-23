@@ -1496,6 +1496,9 @@ val testRefineryOrdersFilterJs =
         "src/main/resources/static/js/refinery/refinery-orders-index.js",
       ),
     )
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/kernel/krt-location-filter.js"),
+    )
   }
 
 val testReputationUnitJs =

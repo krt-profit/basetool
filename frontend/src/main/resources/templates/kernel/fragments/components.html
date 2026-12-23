@@ -48,7 +48,7 @@
 
 <th:block th:fragment="locationFilterOptions(filter)">
   <option value="" th:text="#{filter.location.all}">Alle Orte</option>
-  <option th:if="${filter.selectedUnlisted()}" th:value="${filter.selected()}" selected
+  <option th:if="${filter.selectedUnlisted()}" th:value="${filter.selected()}" selected data-location-unlisted
           th:text="#{filter.location.other}">Gew&auml;hlter Ort</option>
   <option th:each="place : ${filter.options()}" th:value="${place.id()}" th:text="${place.name()}"
           th:selected="${place.id() == filter.selected()}">Orison</option>

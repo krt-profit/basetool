@@ -550,8 +550,9 @@ scope.
   segment, from `GET /api/v1/refinery-orders/locations?onlyMine=…` (any authenticated caller, the
   owner and org-unit scope of `/counts`). Every swap of the list brings the current offer along; a
   chosen place no order is at any more stays chosen as „Gewählter Ort".
-- **Remembered.** The place is part of `refinery_orders_filter`. An address that names a segment, a
-  status, the own-orders switch or a place is shown as it is.
+- **Remembered.** The place is part of `refinery_orders_filter` and changes as in REQ-HANGAR-045. An
+  address that names a segment, a status, the own-orders switch, a search or a place is shown as it
+  is. A remembered place that only the remembered own orders lie at is loaded with them.
 - The control and its offer are shared with the hangar (REQ-HANGAR-045) and the personal inventory
   (REQ-INV-076).
 
@@ -560,6 +561,8 @@ scope.
 - [x] List and counters agree for a filtered place, in every segment.
   *`RefineryOrderRepositoryListFilterTest`, `RefineryLocationFilterMvcTest`.*
 - [x] A link with a `locationId` beats the remembered choice. *`refinery-orders-filter.test.mjs`.*
+- [x] The remembered place survives a link that names another filter, a change of another filter and
+  a list that does not offer it. *`refinery-orders-filter.test.mjs`.*
 
 **Enforced by:** `RefineryOrderRepositoryListFilterTest`, `RefineryOrderQueryServiceTest`,
 `RefineryOrderControllerTest`, `RefineryBackendClientTest`, `RefineryLocationFilterMvcTest`,

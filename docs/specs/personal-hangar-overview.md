@@ -847,14 +847,16 @@ has a control on the page. The choice is remembered (REQ-UI-017) and mirrored to
 starmap links to it (REQ-MAP-034). An unknown id lists no ship. A loaner follows its own location.
 
 - **Counters.** `GET /api/v1/hangar/my-ships/readiness` takes the same `locationId`. On the page the
-  shown entries, the readiness and the kind counts follow the filter; the count of ships of unknown
-  origin and of the hidden loaners stay fleet-wide.
+  list, the readiness and the kind counts follow the filter; the tab count, the count of ships of
+  unknown origin and of the hidden loaners stay fleet-wide.
 - **Offer.** The control offers the storage places the listed ships and loaners lie at, from
   `GET /api/v1/hangar/my-ships/locations` (`visibility` as on the list, own ships only, any
   authenticated caller). Every swap of the list brings the current offer along; a chosen place no
   ship lies at any more stays chosen as „Gewählter Ort".
 - **Remembered.** The browser key is `hangar_filter`. An address that names another filter but no
-  place is shown as it is; the remembered place does not narrow it.
+  place is shown as it is; the remembered place does not narrow it. The page and its size are no
+  filter. Only a choice at the control, a link that names a place and „Filter zurücksetzen" change
+  the remembered place: another filter's change or a list that does not offer the place keeps it.
 - The control, its offer and the remembering are shared with the personal inventory (REQ-INV-076)
   and the refinery list (REQ-REFINERY-031).
 

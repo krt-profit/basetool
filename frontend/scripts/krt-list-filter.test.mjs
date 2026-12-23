@@ -82,6 +82,11 @@ class FakeForm {
         this.listeners = {};
     }
 
+    /** The form's controls, which the browser keeps in a live collection of this name. */
+    get elements() {
+        return this.controls;
+    }
+
     addEventListener(type, fn) {
         (this.listeners[type] ||= []).push(fn);
     }
@@ -404,6 +409,44 @@ test('an address that names another control is not narrowed by the stored choice
     });
     assert.deepEqual(urls(h.ui), []);
     assert.deepEqual(JSON.parse(h.stored.member_filter), { faction: 'f-2' });
+});
+
+test('an address that names only the page or its size restores the stored choice', () => {
+    const h = load({
+        remember: REMEMBER,
+        address: '?page=0&size=50',
+        stored: { member_filter: '{"faction":"f-2"}' },
+    });
+    assert.deepEqual(urls(h.ui), [`${LIST}?faction=f-2&sort=name&size=50`]);
+});
+
+test('a switch the address turns on counts as a named filter', () => {
+    const h = load({
+        remember: REMEMBER,
+        address: '?hidden=true',
+        stored: { member_filter: '{"faction":"f-2"}' },
+    });
+    assert.deepEqual(urls(h.ui), []);
+});
+
+test('a change of another control leaves the stored choice alone', () => {
+    const h = load({
+        remember: REMEMBER,
+        address: '?search=Cutlass',
+        stored: { member_filter: '{"faction":"f-2"}' },
+    });
+    h.kinds[0].checked = false;
+    h.kinds[1].checked = true;
+    h.form.fire('change', h.kinds[1]);
+    assert.deepEqual(JSON.parse(h.stored.member_filter), { faction: 'f-2' });
+});
+
+test('a stored choice the list does not offer survives a change of another control', () => {
+    const h = load({ remember: REMEMBER, stored: { member_filter: '{"faction":"f-9"}' } });
+    h.form.fire('change', h.kinds[1]);
+    assert.deepEqual(JSON.parse(h.stored.member_filter), { faction: 'f-9' });
+    h.form.fire('change', h.faction);
+    assert.deepEqual(JSON.parse(h.stored.member_filter), { faction: '' }, 'its own change decides');
 });
 
 test("the empty state's action forgets the remembered choice", () => {

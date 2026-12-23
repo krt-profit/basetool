@@ -42,7 +42,7 @@ function readChoice(key) {
  * Stores a choice; a denied storage leaves the filter unremembered.
  *
  * @param {string} key the storage key
- * @param {Record<string, string>} choice the value per control name
+ * @param {Record<string, unknown>} choice the value per control name
  */
 function writeChoice(key, choice) {
     try {
@@ -54,8 +54,8 @@ function writeChoice(key, choice) {
  * Binds the filter form of a server-filtered list (REQ-FE-001): the search box filters a pause
  * after the last keystroke, every other control at once, and the empty state's „Filter
  * zurücksetzen" clears the form. Each swaps the list in place and writes the filter into the
- * address bar, which paging and the list's live re-pull read. The remembered selects are stored on
- * every change and restored on load, unless the address names a control of the form (REQ-UI-017).
+ * address bar, which paging and the list's live re-pull read. A remembered select is stored when it
+ * changes and restored on load, unless the address names a filter of the form (REQ-UI-017).
  *
  * @param {object} options the list's parts
  * @param {HTMLFormElement | null} options.form the filter form
@@ -138,26 +138,42 @@ export function bindListFilter({ form, results, searchId, listPath, remember }) 
         ).filter((select) => names.includes(select.name));
     }
 
-    /** Stores the current choice of the remembered selects, if the form holds any. */
-    function persist() {
-        const selects = rememberedSelects();
-        if (!remember || selects.length === 0) return;
-        writeChoice(
-            remember.key,
-            Object.fromEntries(selects.map((select) => [select.name, select.value])),
+    /**
+     * Stores what the given selects show; the stored choice of every other one stays.
+     *
+     * @param {HTMLSelectElement[]} decided the remembered selects that were just decided
+     */
+    function persist(decided) {
+        if (!remember || decided.length === 0) return;
+        writeChoice(remember.key, {
+            ...readChoice(remember.key),
+            ...Object.fromEntries(decided.map((select) => [select.name, select.value])),
+        });
+    }
+
+    /**
+     * Tells whether the address names a filter of the form. A hidden input carries the page's state,
+     * such as the page size, and is none.
+     *
+     * @param {URLSearchParams} address the address's query
+     * @returns {boolean} whether a filter is named
+     */
+    function namesFilter(address) {
+        const controls = /** @type {HTMLInputElement[]} */ (Array.from(filterForm.elements));
+        return controls.some(
+            (control) => control.name && control.type !== 'hidden' && address.has(control.name),
         );
     }
 
     /**
-     * Puts the remembered choice back on the first load. An address that names a control of the form
-     * wins: its own remembered values are stored, and nothing else is restored on top of it.
+     * Puts the remembered choice back on the first load. An address that names a filter wins: its
+     * own remembered values are stored, and nothing else is restored on top of it.
      */
     function restore() {
         if (!remember) return;
         const address = new URLSearchParams(window.location.search);
-        const named = Array.from(new FormData(filterForm).keys()).some((name) => address.has(name));
-        if (named) {
-            if (remember.names.some((name) => address.has(name))) persist();
+        if (namesFilter(address)) {
+            persist(rememberedSelects().filter((select) => address.has(select.name)));
             return;
         }
         const stored = readChoice(remember.key);
@@ -181,7 +197,7 @@ export function bindListFilter({ form, results, searchId, listPath, remember }) 
     filterForm.addEventListener('change', (e) => {
         const target = /** @type {HTMLElement | null} */ (e.target);
         if (!target || target.id === searchId) return;
-        persist();
+        persist(rememberedSelects().filter((select) => select === target));
         apply();
     });
 
@@ -196,7 +212,7 @@ export function bindListFilter({ form, results, searchId, listPath, remember }) 
         if (!clear || !list.contains(clear)) return;
         e.preventDefault();
         resetForm();
-        persist();
+        persist(rememberedSelects());
         apply(clear.getAttribute('href'));
     });
 
