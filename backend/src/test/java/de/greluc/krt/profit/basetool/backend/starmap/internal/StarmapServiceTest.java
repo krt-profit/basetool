@@ -26,6 +26,8 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipment;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipmentFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapFactOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
@@ -62,7 +64,7 @@ class StarmapServiceTest {
             .withNameDe("Lorville (DE)")
             .withStoragePlace("Lager Lorville")
             .withUexNames(List.of(new MapUexName("Lorville City", "LOR", "LV")))
-            .withEquipment(List.of(MapEquipment.REFINERY))
+            .withEquipment(List.of(new MapEquipmentFact(MapEquipment.REFINERY, MapFactOrigin.UEX)))
             .withTerminals(List.of(terminal))
             .withShops(List.of(shop))
             .facts();

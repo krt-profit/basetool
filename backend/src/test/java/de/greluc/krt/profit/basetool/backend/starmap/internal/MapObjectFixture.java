@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipment;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipmentFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
@@ -60,7 +60,7 @@ class MapObjectFixture {
   private final MapObjectVisibility visibility;
   private final MapStationLink station;
   private final List<MapUexName> uexNames;
-  private final List<MapEquipment> equipment;
+  private final List<MapEquipmentFact> equipment;
   private final List<MapTerminalFacts> terminals;
   private final List<MapShopFacts> shops;
 

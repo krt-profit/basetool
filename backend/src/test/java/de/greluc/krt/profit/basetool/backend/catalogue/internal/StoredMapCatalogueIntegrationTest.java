@@ -23,15 +23,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.City;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
-import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueReader;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipment;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipmentFact;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapFactOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectVisibility;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPlaceDetails;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapPlaceReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapRefineryYield;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapShopFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapStationLink;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapTerminalFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.RefineryYield;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStation;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.StarmapPosition;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SurfaceType;
@@ -39,6 +46,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kShopKind;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.BeforeEach;
@@ -56,7 +64,8 @@ class StoredMapCatalogueIntegrationTest {
   private static final String SYSTEM = "Maptest";
   private static final String FOLDER = "maptest";
 
-  @Autowired private MapCatalogueReader catalogue;
+  @Autowired private StoredMapCatalogue catalogue;
+  @Autowired private MapPlaceReader places;
   @Autowired private EntityManager entities;
 
   private StarSystem system;
@@ -143,7 +152,10 @@ class StoredMapCatalogueIntegrationTest {
 
     assertThat(facts.station()).isEqualTo(MapStationLink.STATION);
     assertThat(facts.uexNames()).containsExactly(new MapUexName("Map Station", "MTS", "Map"));
-    assertThat(facts.equipment()).containsExactly(MapEquipment.REFUEL, MapEquipment.LOADING_DOCK);
+    assertThat(facts.equipment())
+        .containsExactly(
+            new MapEquipmentFact(MapEquipment.REFUEL, MapFactOrigin.UEX),
+            new MapEquipmentFact(MapEquipment.LOADING_DOCK, MapFactOrigin.UEX));
   }
 
   @Test
@@ -152,7 +164,8 @@ class StoredMapCatalogueIntegrationTest {
     StarmapObject object = stored(_ -> {});
     station(object, station -> station.setHasRefineryTerminal(true));
 
-    assertThat(read(object).equipment()).containsExactly(MapEquipment.REFINERY);
+    assertThat(read(object).equipment())
+        .containsExactly(new MapEquipmentFact(MapEquipment.REFINERY, MapFactOrigin.UEX));
   }
 
   @Test
@@ -213,6 +226,74 @@ class StoredMapCatalogueIntegrationTest {
   }
 
   @Test
+  @DisplayName("the details carry what UEX states, the game's texts and the refinery's yields")
+  void theDetailsOfAPlace() {
+    StarmapObject object =
+        stored(row -> {
+          row.setDescription("A station");
+          row.setDescriptionDe("Eine Station");
+          row.setAmenities(List.of("Hospital", "Zoo"));
+        });
+    station(
+        object,
+        station -> {
+          station.setHasRefineryTerminal(true);
+          station.setIsArmistice(true);
+          station.setFactionName("UEE");
+          station.setJurisdictionName("Hurston Dynamics");
+        });
+    Terminal desk = terminal(_ -> {}, "Refinery desk");
+    link("terminal", desk.getId(), object);
+    Material gold = yieldAt(desk, "Map Gold", 3);
+    Material iron = yieldAt(desk, "Map Iron", 9);
+    entities.flush();
+
+    MapPlaceDetails details = places.details(object.getId()).orElseThrow();
+
+    assertThat(details.armistice()).isTrue();
+    assertThat(details.monitored()).isNull();
+    assertThat(details.faction()).isEqualTo("UEE");
+    assertThat(details.jurisdiction()).isEqualTo("Hurston Dynamics");
+    assertThat(details.description()).isEqualTo("A station");
+    assertThat(details.descriptionDe()).isEqualTo("Eine Station");
+    assertThat(details.furtherAmenities()).containsExactly("Zoo");
+    assertThat(details.facts().equipment())
+        .extracting(MapEquipmentFact::equipment)
+        .containsExactly(MapEquipment.REFINERY, MapEquipment.HOSPITAL);
+    assertThat(details.refineryYields())
+        .containsExactly(
+            new MapRefineryYield(iron.getId(), "Map Iron", null, 9, 8, null),
+            new MapRefineryYield(gold.getId(), "Map Gold", null, 3, 2, null));
+  }
+
+  @Test
+  @DisplayName("a place without a refinery has no yields, and an unknown object no details")
+  void onlyARefineryHasYields() {
+    StarmapObject object = stored(_ -> {});
+    Terminal desk = terminal(_ -> {}, "Closed desk");
+    link("terminal", desk.getId(), object);
+    yieldAt(desk, "Map Tin", 5);
+    entities.flush();
+
+    assertThat(places.details(object.getId()).orElseThrow().refineryYields()).isEmpty();
+    assertThat(places.details(UUID.randomUUID())).isEmpty();
+  }
+
+  private Material yieldAt(Terminal terminal, String name, int bonus) {
+    Material material = new Material();
+    material.setName(name);
+    material.setType(MaterialType.RAW);
+    entities.persist(material);
+    RefineryYield row = new RefineryYield();
+    row.setTerminal(terminal);
+    row.setMaterial(material);
+    row.setYieldBonus(bonus);
+    row.setYieldBonusWeek(bonus - 1);
+    entities.persist(row);
+    return material;
+  }
+
+  @Test
   @DisplayName("a storage place taken out of the pickers still names its object")
   void aHiddenStoragePlaceNamesItsObject() {
     StarmapObject object = stored(_ -> {});
@@ -246,12 +327,16 @@ class StoredMapCatalogueIntegrationTest {
     assertThat(read(lost).systemId()).isNull();
   }
 
+  /** Reads an object with all others and checks that reading it alone says the same. */
   private MapObjectFacts read(StarmapObject object) {
     entities.flush();
-    return catalogue.read().objects().stream()
-        .filter(facts -> facts.id().equals(object.getId()))
-        .findAny()
-        .orElseThrow();
+    MapObjectFacts facts =
+        catalogue.read().objects().stream()
+            .filter(candidate -> candidate.id().equals(object.getId()))
+            .findAny()
+            .orElseThrow();
+    assertThat(catalogue.find(object.getId())).contains(facts);
+    return facts;
   }
 
   private StarmapObject stored(Consumer<StarmapObject> changes) {

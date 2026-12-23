@@ -25,6 +25,7 @@ import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
+import org.springframework.data.repository.query.Param;
 
 /** Reads what the starmap shows of the UEX places, terminals, shops and storage places. */
 interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
@@ -42,14 +43,15 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
       , COALESCE(x.has_clinic, FALSE) AS clinic,
       COALESCE(x.has_refuel, FALSE) AS refuel, COALESCE(x.has_repair, FALSE) AS repair,
       COALESCE(x.has_freight_elevator, FALSE) AS freightElevator,
-      COALESCE(x.has_loading_dock, FALSE) AS loadingDock
+      COALESCE(x.has_loading_dock, FALSE) AS loadingDock,
+      x.has_loading_dock_overridden AS loadingDockOverridden
       """;
 
   /** The columns of a body in place of {@link #FACILITIES}. */
   String NO_FACILITIES =
       """
       , FALSE AS clinic, FALSE AS refuel, FALSE AS repair,
-      FALSE AS freightElevator, FALSE AS loadingDock
+      FALSE AS freightElevator, FALSE AS loadingDock, FALSE AS loadingDockOverridden
       """;
 
   /** What {@link #NAMES} is followed by for a table that holds no stations. */
@@ -123,6 +125,40 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
               + " ORDER BY objectId, name, code",
       nativeQuery = true)
   List<LinkedPlaceRow> findLinkedPlaces();
+
+  /**
+   * Reads what UEX states about the places linked to one object.
+   *
+   * @param objectId the starmap object
+   * @return one row per linked place, by name
+   */
+  @Query(
+      value =
+          """
+          SELECT s.faction AS faction, s.jurisdiction AS jurisdiction, s.armistice AS armistice,
+          s.monitored AS monitored FROM (
+            SELECT name, faction_name AS faction, jurisdiction_name AS jurisdiction,
+              CAST(NULL AS BOOLEAN) AS armistice, CAST(NULL AS BOOLEAN) AS monitored
+            FROM planet WHERE starmap_object_id = :objectId
+            UNION ALL
+            SELECT name, faction_name, jurisdiction_name, NULL, NULL
+            FROM moon WHERE starmap_object_id = :objectId
+            UNION ALL
+            SELECT name, faction_name, jurisdiction_name, is_armistice, is_monitored
+            FROM city WHERE starmap_object_id = :objectId
+            UNION ALL
+            SELECT name, faction_name, jurisdiction_name, is_armistice, is_monitored
+            FROM space_station WHERE starmap_object_id = :objectId
+            UNION ALL
+            SELECT name, faction_name, jurisdiction_name, is_armistice, is_monitored
+            FROM outpost WHERE starmap_object_id = :objectId
+            UNION ALL
+            SELECT name, faction_name, jurisdiction_name, is_armistice, is_monitored
+            FROM poi WHERE starmap_object_id = :objectId) s
+          ORDER BY s.name
+          """,
+      nativeQuery = true)
+  List<PlaceStatementRow> findStatements(@Param("objectId") UUID objectId);
 
   /**
    * Reads the terminals that are live and that no admin hid.
@@ -263,6 +299,49 @@ interface MapPlaceRepository extends Repository<StarmapObject, UUID> {
      * @return an admin's or UEX's statement, {@code false} without one
      */
     boolean getLoadingDock();
+
+    /**
+     * Whether an admin decided about the loading dock.
+     *
+     * @return {@code true} when {@link #getLoadingDock()} is the admin's word
+     */
+    boolean getLoadingDockOverridden();
+  }
+
+  /** What UEX states about a linked place. */
+  interface PlaceStatementRow {
+
+    /**
+     * Returns the faction.
+     *
+     * @return its UEX name, or {@code null}
+     */
+    @Nullable
+    String getFaction();
+
+    /**
+     * Returns the jurisdiction.
+     *
+     * @return its UEX name, or {@code null}
+     */
+    @Nullable
+    String getJurisdiction();
+
+    /**
+     * Whether an armistice holds at the place.
+     *
+     * @return UEX's statement, or {@code null}
+     */
+    @Nullable
+    Boolean getArmistice();
+
+    /**
+     * Whether the place is monitored.
+     *
+     * @return UEX's statement, or {@code null}
+     */
+    @Nullable
+    Boolean getMonitored();
   }
 
   /** A terminal the starmap shows. */

@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.starmap.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapCatalogueReader;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MapEquipmentFact;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapObjectFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapSystemFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MapUexName;
@@ -146,7 +147,7 @@ public class StarmapService {
         shown.standing().drawn(),
         shown.standing().mark(),
         kind.showsAtFirst(facts),
-        facts.equipment(),
+        facts.equipment().stream().map(MapEquipmentFact::equipment).toList(),
         facts.terminals(),
         facts.shops());
   }
