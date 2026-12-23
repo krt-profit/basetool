@@ -1925,6 +1925,7 @@ by the material detail projection.
 `GET /api/v1/ship-types/{id}/loadout` and `GET /api/v1/ship-types/{id}/loadout/fitting-items`,
 for `ADMIN`, `LOGISTICIAN` and `KRT_MEMBER`, return a ship type's shown loadout ports with the
 `path` that names each port, and the items one port takes by the fit rule with their verdict and
-reasons (REQ-P4K-103). The port is a query parameter, `path`, because it holds `/`. The verdicts
+reasons (REQ-P4K-103). The port is a query parameter, `path`, because it holds `/`; the optional
+`mountedItemId` names the item mounted at the port above it. The verdicts
 are computed per request, so the fitting items are sorted and paged in memory through the kernel's
 `ListPages` with the default page ceiling (REQ-API-005). Both are in the `catalogue` domain.

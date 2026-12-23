@@ -49,6 +49,14 @@ public interface ShipTypeLoadoutPortRepository extends JpaRepository<ShipTypeLoa
   boolean existsByShipTypeId(UUID shipTypeId);
 
   /**
+   * Reads the port trees of some ship types.
+   *
+   * @param shipTypeIds the ship types
+   * @return their ports in no particular order
+   */
+  List<ShipTypeLoadoutPort> findByShipTypeIdIn(Collection<UUID> shipTypeIds);
+
+  /**
    * Deletes the whole port trees of some ship types; a bulk delete, so it runs before their new
    * trees are inserted.
    *

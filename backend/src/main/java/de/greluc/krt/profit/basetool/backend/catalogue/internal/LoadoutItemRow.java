@@ -19,12 +19,15 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItemTags;
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * The facts of a catalogue item the fit rule reads (REQ-P4K-103); its tags are read apart.
+ * A catalogue item with its stored tags as {@link LoadoutItemRepository} reads it.
  *
  * @param id the catalogue item
  * @param name the item's name
@@ -32,11 +35,36 @@ import org.jetbrains.annotations.Nullable;
  * @param type the item's type in the game files, or {@code null}
  * @param subType the item's subtype in the game files, or {@code null}
  * @param size the item's size in the game files, or {@code null}
+ * @param selectable whether a new reference may take it
+ * @param tags the tags it carries, or {@code null} without a stored tag row
+ * @param requiredTags the tags it requires, or {@code null} without a stored tag row
  */
-public record LoadoutCandidate(
+public record LoadoutItemRow(
     @NotNull UUID id,
     @NotNull String name,
     @Nullable String nameDe,
     @Nullable String type,
     @Nullable String subType,
-    @Nullable Integer size) {}
+    @Nullable Integer size,
+    boolean selectable,
+    @Nullable List<String> tags,
+    @Nullable List<String> requiredTags) {
+
+  /**
+   * Returns the facts other modules and the fit rule read.
+   *
+   * @return the item, without tags when no tag row is stored
+   */
+  @NotNull
+  LoadoutItem item() {
+    return new LoadoutItem(
+        id,
+        name,
+        nameDe,
+        type,
+        subType,
+        size,
+        selectable,
+        tags == null || requiredTags == null ? null : new LoadoutItemTags(tags, requiredTags));
+  }
+}

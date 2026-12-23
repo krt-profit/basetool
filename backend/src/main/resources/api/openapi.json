@@ -84436,7 +84436,7 @@
     },
     "/api/v1/ship-types/{id}/loadout/fitting-items" : {
       "get" : {
-        "description" : "Judges every item of a type the port names, and the port's factory occupant, by the fit rule: type and subtype, size range, the tags the port requires and the tags the item requires. Lists the items that fit and those whose fit the catalogue cannot verify, each with its verdict and reasons; items that do not fit are left out.",
+        "description" : "Judges every item of a type the port names, and the port's factory occupant, by the fit rule: type and subtype, size range, the tags the port requires and the tags the item requires. Lists the items that fit and those whose fit the catalogue cannot verify, each with its verdict and reasons; items that do not fit are left out. With mountedItemId, the item mounted at the port above, a port below a swapped part is judged by that part's own ports.",
         "operationId" : "getFittingItems",
         "parameters" : [ {
           "in" : "path",
@@ -84452,6 +84452,14 @@
           "required" : true,
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "mountedItemId",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
           }
         }, {
           "in" : "query",
@@ -106740,7 +106748,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "FIXED_PORT", "TYPE_MISMATCH", "TYPE_UNKNOWN", "SIZE_OUT_OF_RANGE", "SIZE_UNKNOWN", "MISSING_REQUIRED_TAG", "LACKS_VEHICLE_TAG", "ITEM_TAGS_UNKNOWN", "VEHICLE_TAGS_UNKNOWN", "PORT_LACKS_TAG", "PORT_TAGS_INCOMPLETE" ]
+              "enum" : [ "FIXED_PORT", "HIDDEN_PORT", "PATH_SHARED", "TYPE_MISMATCH", "TYPE_UNKNOWN", "SIZE_OUT_OF_RANGE", "SIZE_UNKNOWN", "MISSING_REQUIRED_TAG", "LACKS_VEHICLE_TAG", "ITEM_TAGS_UNKNOWN", "VEHICLE_TAGS_UNKNOWN", "PORT_LACKS_TAG", "PORT_TAGS_INCOMPLETE" ]
             }
           },
           "size" : {
@@ -118033,6 +118041,9 @@
           },
           "path" : {
             "type" : "string"
+          },
+          "pathShared" : {
+            "type" : "boolean"
           },
           "portTags" : {
             "type" : "array",

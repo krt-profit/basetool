@@ -1,0 +1,84 @@
+/*
+ * Profit Basetool - squadron-management web app.
+ * Copyright (C) 2026 Lucas Greuloch
+ *
+ * SPDX-License-Identifier: GPL-3.0-only
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, version 3.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+package de.greluc.krt.profit.basetool.backend.catalogue.internal;
+
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutFit;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutItem;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LoadoutPort;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.LoadoutFitRule.VehicleTags;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
+
+/**
+ * The trees and facts {@link LoadoutCatalogueService} read.
+ *
+ * @param shipTrees the ship types' trees by ship type
+ * @param itemTrees the items' trees by item
+ * @param items the items' facts by item
+ * @param vehicleTags the vehicle tags by ship type, without a ship type whose tags are not stated
+ */
+record LoadoutCatalogueSnapshot(
+    @NotNull @Unmodifiable Map<UUID, List<LoadoutPort>> shipTrees,
+    @NotNull @Unmodifiable Map<UUID, List<LoadoutPort>> itemTrees,
+    @NotNull @Unmodifiable Map<UUID, LoadoutItem> items,
+    @NotNull @Unmodifiable Map<UUID, VehicleTags> vehicleTags)
+    implements LoadoutCatalogue {
+
+  /**
+   * Copies the maps.
+   *
+   * @param shipTrees the ship types' trees
+   * @param itemTrees the items' trees
+   * @param items the items' facts
+   * @param vehicleTags the vehicle tags
+   */
+  LoadoutCatalogueSnapshot {
+    shipTrees = Map.copyOf(shipTrees);
+    itemTrees = Map.copyOf(itemTrees);
+    items = Map.copyOf(items);
+    vehicleTags = Map.copyOf(vehicleTags);
+  }
+
+  @Override
+  public @NotNull @Unmodifiable List<LoadoutPort> shipPorts(@NotNull UUID shipTypeId) {
+    return shipTrees.getOrDefault(shipTypeId, List.of());
+  }
+
+  @Override
+  public @NotNull @Unmodifiable List<LoadoutPort> itemPorts(@NotNull UUID itemId) {
+    return itemTrees.getOrDefault(itemId, List.of());
+  }
+
+  @Override
+  public @Nullable LoadoutItem item(@NotNull UUID itemId) {
+    return items.get(itemId);
+  }
+
+  @Override
+  public @NotNull LoadoutFit judge(
+      @NotNull UUID shipTypeId, @NotNull LoadoutPort port, @NotNull LoadoutItem item) {
+    return LoadoutFitRule.of(port, vehicleTags.get(shipTypeId)).judge(item);
+  }
+}
