@@ -64,6 +64,15 @@ class EffectiveShipDrivesTest {
   private static final QuantumDriveFacts CHOSEN = drive(1, TestDrives.HURACAN);
   private static final QuantumDriveFacts LARGE = drive(3, TestDrives.TS_2);
 
+  /** A drive no picker offers any more. */
+  private static final QuantumDriveFacts WITHDRAWN =
+      drive(
+          1,
+          false,
+          TestDrives.HURACAN.driveSpeed(),
+          TestDrives.HURACAN.engageSpeed(),
+          TestDrives.HURACAN);
+
   /** A drive of size 3 without an engage speed. */
   private static final QuantumDriveFacts INCOMPLETE = drive(3, true, 9.0, null, TestDrives.TS_2);
 
@@ -100,6 +109,33 @@ class EffectiveShipDrivesTest {
         .isEqualTo(new ShipDrive.Refused(DriveRefusal.DOES_NOT_FIT));
     assertThat(effective(null, UUID.randomUUID()))
         .isEqualTo(new ShipDrive.Refused(DriveRefusal.NO_QUANTUM_DRIVE));
+  }
+
+  @Test
+  @DisplayName("a withdrawn drive cannot be chosen, but one a loadout holds still counts")
+  void aWithdrawnDriveCannotBeChosen() {
+    lenient().when(catalogue.drives()).thenReturn(List.of(FACTORY, WITHDRAWN));
+    stored(new StoredShipDrive.Fitted(WITHDRAWN.gameItemId(), null));
+
+    assertThat(effective(null, WITHDRAWN.gameItemId()))
+        .isEqualTo(new ShipDrive.Refused(DriveRefusal.NOT_OFFERED));
+    assertThat(effective(SHIP, null))
+        .isEqualTo(own(WITHDRAWN, TestDrives.HURACAN, DriveSource.LOADOUT));
+  }
+
+  @Test
+  @DisplayName("a crafted drive that lacks a value is no longer crafted once the median stands in")
+  void aMedianIsNeverCrafted() {
+    stored(new StoredShipDrive.Fitted(INCOMPLETE.gameItemId(), 300_000_000.0));
+
+    assertThat(effective(SHIP, null))
+        .isEqualTo(
+            new ShipDrive.Known(
+                TestDrives.TS_2,
+                INCOMPLETE.gameItemId(),
+                DriveSource.LOADOUT,
+                false,
+                Set.of(DriveEstimate.SUBSTITUTE_VALUES)));
   }
 
   @Test

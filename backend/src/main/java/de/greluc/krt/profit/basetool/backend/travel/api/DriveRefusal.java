@@ -25,6 +25,9 @@ public enum DriveRefusal {
   /** The item does not exist or is no quantum drive. */
   NO_QUANTUM_DRIVE,
 
+  /** The catalogue has withdrawn the drive, so a new choice cannot take it. */
+  NOT_OFFERED,
+
   /** The ship type's drive port does not take the drive. */
   DOES_NOT_FIT
 }

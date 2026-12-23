@@ -90,6 +90,9 @@ class EffectiveShipDrives implements ShipDrives {
     if (drive == null) {
       return new ShipDrive.Refused(DriveRefusal.NO_QUANTUM_DRIVE);
     }
+    if (!drive.selectable()) {
+      return new ShipDrive.Refused(DriveRefusal.NOT_OFFERED);
+    }
     if (port != null && !DrivePortFit.fits(drive, port)) {
       return new ShipDrive.Refused(DriveRefusal.DOES_NOT_FIT);
     }
@@ -151,7 +154,10 @@ class EffectiveShipDrives implements ShipDrives {
         drives);
   }
 
-  /** Takes a drive's own values, else the median of its size; without either it is unknown. */
+  /**
+   * Takes a drive's own values, else the median of its size, which no crafting changes; without
+   * either it is unknown.
+   */
   @NotNull
   private static ShipDrive known(
       @Nullable QuantumDrive own,
@@ -170,6 +176,6 @@ class EffectiveShipDrives implements ShipDrives {
     }
     Set<DriveEstimate> all = EnumSet.of(DriveEstimate.SUBSTITUTE_VALUES);
     all.addAll(estimates);
-    return new ShipDrive.Known(median, gameItemId, source, crafted, all);
+    return new ShipDrive.Known(median, gameItemId, source, false, all);
   }
 }

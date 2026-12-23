@@ -124,6 +124,7 @@ class RouteShipResolver {
                     "error.traderoute.unknown.quantumDrive",
                     pointer + "/quantumDriveId",
                     Objects.requireNonNull(entry.quantumDriveId()));
+            case NOT_OFFERED -> new BadRequestException("error.traderoute.ship.driveNotOffered");
             case DOES_NOT_FIT -> new BadRequestException("error.traderoute.ship.driveDoesNotFit");
           };
     };
