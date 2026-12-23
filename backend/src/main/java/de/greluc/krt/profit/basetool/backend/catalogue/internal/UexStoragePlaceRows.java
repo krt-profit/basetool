@@ -209,8 +209,11 @@ public class UexStoragePlaceRows {
    *
    * @param placeId the storage place
    * @param kind the table of the row that leaves
+   * @return the cities and space stations the place took
    */
-  public void leave(@NotNull UUID placeId, @NotNull StarmapPlaceKind kind) {
+  @NotNull
+  @Unmodifiable
+  public List<NewReference> leave(@NotNull UUID placeId, @NotNull StarmapPlaceKind kind) {
     Location place = Entities.require(locationRepository.findById(placeId), "Location not found");
     if (kind == StarmapPlaceKind.CITY) {
       Objects.requireNonNull(place.getCity()).setStoragePlaceMissingSince(Instant.now());
@@ -219,7 +222,7 @@ public class UexStoragePlaceRows {
       Objects.requireNonNull(place.getSpaceStation()).setStoragePlaceMissingSince(Instant.now());
       place.setSpaceStation(null);
     }
-    completeReferences(placeId);
+    return completeReferences(placeId);
   }
 
   /**
@@ -256,7 +259,8 @@ public class UexStoragePlaceRows {
 
   /**
    * Gives every storage place the city and the space station on its starmap object that it lacks,
-   * by the current starmap links.
+   * by the current starmap links. The caller holds the {@link SyncCoordinator} lock, so no link
+   * changes and no place moves meanwhile.
    */
   @Transactional
   public void completeReferences() {

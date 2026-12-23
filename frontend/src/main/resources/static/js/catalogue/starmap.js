@@ -501,7 +501,7 @@ function changeLink(p, action, object, submitter, effect) {
         action,
         submitter,
         t,
-        labels: effect?.labels,
+        labels: effect ? effect.labels : { conflict: 'linkConflict' },
         reload() {
             picker.dismiss();
             loadPlaces(placesPage);

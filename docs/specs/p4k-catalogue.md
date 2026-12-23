@@ -3665,8 +3665,8 @@ everything stored there, and no longer references the row. Another city or stati
 takes the free reference (REQ-P4K-036), and the row is without a storage place from then on
 (REQ-P4K-086) unless B carries one that takes it, which needs its own confirmation (REQ-P4K-036).
 That is how an admin takes back a wrong link; the link of the row can then be cleared again. It is
-one `CATALOGUE_STARMAP_LINK_SET` event that names the place left behind. When B already carries a
-place, the page offers this choice only.
+one `CATALOGUE_STARMAP_LINK_SET` event that names the place left behind and the row that takes it
+(REQ-P4K-046). When B already carries a place, the page offers this choice only.
 
 The request names the row's storage place (`expectedStoragePlaceId`) and what it does
 (`storagePlaceChange`, `MOVE` or `LEAVE`; `400` without it); a `SET` to another object
@@ -3686,9 +3686,11 @@ for another object by now is `409` and changes nothing. The page then says so an
 A page that sends no GUID, or no body at all, was loaded from an older version of the app; the
 frontend answers `422` with the message to reload the page, which the scripts of that version show.
 
-**A link change locks before it reads.** It locks the picked object, the one the row links to so far
-and the one of the place left behind, in the order of their ids, and only then reads the row and its
-storage place. A place created meanwhile is therefore seen, and its link stays protected.
+**A link change locks before it reads.** Like a move it runs under the `SyncCoordinator` lock without
+waiting and is refused with `409` while an import or a source sync runs, so the two never wait for
+each other's objects. It locks the picked object, the one the row links to so far and the one of the
+place left behind, in the order of their ids, and only then reads the row and its storage place. A
+place created meanwhile is therefore seen, and its link stays protected.
 
 What an admin set on an object, its visibility override and its hiding (REQ-P4K-038), follows the
 GUID too. The station's link counts as set by hand afterwards. The place then references the city and
@@ -3703,6 +3705,7 @@ the space station that link to B; one that stays with A is without a storage pla
 - [x] A place that stays keeps its id, name and stock at A; the row links to B without a place, and
   its link can be cleared.
 - [x] A `CLEAR` or a `SET` that meets a storage place created at the same moment waits and is refused.
+- [x] A link change while an import runs is refused with `409` and changes nothing.
 - [x] A creation, a dismissal, a link and a move with a GUID the object no longer has are refused with
   `409`, also when the move that changed it is still running; without the GUID they are `400`.
 
@@ -3710,7 +3713,7 @@ the space station that link to B; one that stays with A is without a storage pla
 `StarmapStorageProposalDismissalTest`, `LocationStarmapNodeTest`, `P4kLocationReviewActionsTest`,
 `StarmapObjectMoverColumnsTest`, `AdminStarmapControllerTest`, `AdminStarmapControllerMvcTest`,
 `frontend/scripts/catalogue-admin.test.mjs` · **Code:** `StoragePlaceRelinker`,
-`StarmapLinkChange`, `StarmapAdminService`, `StarmapObjectLocks`, `StarmapObjectMover`,
+`StarmapLinkChanger`, `StarmapAdminService`, `StarmapObjectLocks`, `StarmapObjectMover`,
 `UexStoragePlaceRows`, `P4kStarmapReviewActions`, `static/js/catalogue/starmap.js`,
 `static/js/catalogue/starmap-link-choice.js` · **ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
 
@@ -4273,7 +4276,9 @@ detail record of a run, whose `UNMATCHED` rows a later complete run of the kind 
 The starmap's events are recorded: `CATALOGUE_STARMAP_LINK_SET`, `…_LINK_CLEARED` and
 `…_LINK_RELEASED` (subject the UEX row, details `kind`, `starmapObjectId`,
 `previousStarmapObjectId`, and for a set link the storage place left behind as `leftStoragePlaceId`
-and the row's own as `storagePlaceId`, each when there is one),
+and the row's own as `storagePlaceId`, the other rows these places took as `leftStoragePlaceTakenBy`
+and `storagePlaceTakenBy`, and the rows a place gave up for a live one as `replacedRowIds`, each when
+there is one),
 `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`,
 `CATALOGUE_STORAGE_PLACE_CREATED` and `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the
 starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` and

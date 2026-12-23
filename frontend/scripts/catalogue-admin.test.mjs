@@ -496,7 +496,7 @@ await test('a row can leave its storage place where it is', async () => {
     assert.equal(change.payload.storagePlaceChange, 'LEAVE');
     assert.equal('joinsStoragePlace' in change.payload, false);
     assert.equal(change.labels.saved, 'toastLeft');
-    assert.equal(change.labels.conflict, 'conflict');
+    assert.equal(change.labels.conflict, 'linkConflict');
 });
 
 await test('a link to an object with a storage place asks first and names the place', async () => {
@@ -517,7 +517,7 @@ await test('a link to an object with a storage place asks first and names the pl
     assert.equal(change.payload.joinsStoragePlace, true);
     assert.equal('storagePlaceChange' in change.payload, false);
     assert.equal(change.labels.saved, 'toastLinked');
-    assert.equal(change.labels.conflict, 'conflict');
+    assert.equal(change.labels.conflict, 'linkConflict');
 });
 
 await test('a row with a storage place only leaves it for an object that carries another one', async () => {
@@ -586,7 +586,8 @@ await test('a link that touches no storage place is sent without asking', async 
     page.ui.linkChanges.forEach((change) => {
         assert.equal('expectedStoragePlaceId' in change.payload, false);
         assert.equal('joinsStoragePlace' in change.payload, false);
-        assert.equal(change.labels, undefined);
+        assert.equal(change.labels.conflict, 'linkConflict');
+        assert.equal('saved' in change.labels, false, 'a plain link keeps the toast of its action');
     });
 });
 

@@ -325,8 +325,8 @@ export function createLinkPicker(cfg) {
  * @property {(key: string) => string} t the page's label reader
  * @property {() => void} reload reloads the list after a conflict
  * @property {(updated: T) => void} show shows the saved row in place
- * @property {{ saved: string, conflict: string }} [labels] the dictionary keys of the success and
- *     conflict toast, when the change is more than a link
+ * @property {{ saved?: string, conflict?: string }} [labels] the dictionary keys of the success and
+ *     conflict toast, where the page has its own
  */
 
 /**
@@ -339,7 +339,7 @@ export function createLinkPicker(cfg) {
  */
 export function changeLink(change) {
     const { t } = change;
-    const labels = change.labels || { saved: LINK_TOASTS[change.action], conflict: 'conflict' };
+    const labels = { saved: LINK_TOASTS[change.action], conflict: 'conflict', ...change.labels };
     return change.sections
         .write({
             method: 'POST',
