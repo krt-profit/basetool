@@ -58,6 +58,27 @@ public final class CargoPlanner {
   }
 
   /**
+   * Returns what the plan of {@link #planWithoutBudget} earns without writing it down.
+   *
+   * @param stops what each stop trades, in flying order; at least two
+   * @param scu the SCU the hold carries
+   * @return the profit in hundredths of an aUEC
+   */
+  public long profitWithoutBudget(@NotNull List<StopOffers> stops, int scu) {
+    return flow.solve(stops, scu);
+  }
+
+  /**
+   * Adds up what the plan last made without a budget has spent after each stop.
+   *
+   * @param stops the stops of that plan, with the prices to add up
+   * @param spent takes the hundredths of an aUEC, one entry per stop
+   */
+  public void addUpSpending(@NotNull List<StopOffers> stops, double @NotNull [] spent) {
+    flow.addUpSpending(stops, spent);
+  }
+
+  /**
    * Plans the cargo of a ship whose cash decides what it can buy.
    *
    * @param stops what each stop trades, in flying order; at least two

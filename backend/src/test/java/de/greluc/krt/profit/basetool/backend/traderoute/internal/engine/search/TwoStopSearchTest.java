@@ -144,7 +144,7 @@ class TwoStopSearchTest {
       RouteInstances.Market market, RouteShip ship, RouteObjective objective) {
     RouteQuery query = RouteInstances.query(List.of(ship), 2, false, objective);
     return new RouteSearch(query, market.snapshot(), market.legs(), EFFORT, () -> false)
-        .run()
+        .run(_ -> {})
         .routes();
   }
 

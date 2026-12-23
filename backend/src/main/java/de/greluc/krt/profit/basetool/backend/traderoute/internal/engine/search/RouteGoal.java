@@ -36,8 +36,13 @@ record RouteGoal(@NotNull RouteObjective objective, double limitSeconds, long mi
   /** The value of a route that is no answer, whatever it is compared with. */
   static final double NO_ANSWER = Double.NEGATIVE_INFINITY;
 
-  private static final long HUNDREDTHS = 100;
+  /** Hundredths in an aUEC. */
+  static final long HUNDREDTHS = 100;
+
   private static final double SECONDS_PER_HOUR = 3600;
+
+  /** The share of an amount that rounding may cost. */
+  private static final double ROUNDING = 1e-9;
 
   /**
    * Reads the goal of a request.
@@ -84,6 +89,40 @@ record RouteGoal(@NotNull RouteObjective objective, double limitSeconds, long mi
       case PROFIT_PER_HOUR -> profit * SECONDS_PER_HOUR / seconds;
       case FASTEST -> -seconds * Math.max(1, (double) minimumProfit / profit);
     };
+  }
+
+  /**
+   * Returns what a second costs at a value: a route reaches the value only when its profit pays for
+   * its duration at this price.
+   *
+   * @param value the value to reach, above {@link #NO_ANSWER}
+   * @return hundredths of an aUEC per second
+   */
+  double pricePerSecond(double value) {
+    return switch (objective) {
+      case MAX_PROFIT -> 0;
+      case PROFIT_PER_HOUR -> Math.max(0, value) / SECONDS_PER_HOUR;
+      case FASTEST -> minimumProfit / -value;
+    };
+  }
+
+  /**
+   * Returns what cargo has to earn at least to reach a value, less what its own time costs.
+   *
+   * @param value the value to reach, above {@link #NO_ANSWER}
+   * @param seconds the time no cargo changes
+   * @return hundredths of an aUEC, a little less than exact so that rounding excludes no route
+   */
+  double leastSurplus(double value, double seconds) {
+    double price = pricePerSecond(value);
+    double surplus =
+        (objective == RouteObjective.MAX_PROFIT ? value : 0) + (price == 0 ? 0 : price * seconds);
+    return surplus - Math.abs(surplus) * ROUNDING - 1;
+  }
+
+  /** Returns the longest duration at which a route can still have a value. */
+  double longestSeconds(double value) {
+    return objective == RouteObjective.FASTEST ? -value : limitSeconds;
   }
 
   /** Returns the largest difference between two values the member may see as equal. */

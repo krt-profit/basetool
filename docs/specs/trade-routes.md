@@ -688,10 +688,14 @@ Stops, loading and cargo stay in `traderoute`.
   limited cash the pairs are compared as REQ-TRADE-038 says.
 - **3 up to the search limit:** beam search, then local search (insert, remove, relocate, swap,
   replace a terminal) up to a local optimum; deterministic, no restarts. The beam holds whole stop
-  orders and grows them, at any position, by one terminal or by a purchase and its sale together. It
-  scores an order independently of n and every length is searched like a request of that length, so the result is monotone in n.
+  orders and grows them, at any position, by one terminal or by a purchase and its sale together;
+  with one named terminal those pairs join it from length 3 on. It scores an order independently of n
+  and every length is searched like a request of that length, so the result is monotone in n. An
+  order whose flights and overheads alone take longer than the time limit or, under fastest, than the
+  worst answer kept is not grown, since a further stop takes time as well.
   A forced terminal, the start and the end are in every order from the beginning.
-- A stop the member did not name and at which nothing is traded is left out.
+- A stop the member did not name and at which nothing is traded is left out, also when it only turns
+  out idle once each ship of a convoy pays for its own cargo.
 - A terminal appears at most once per route, except a round trip's return. Different terminals of
   one place may follow each other.
 
@@ -712,15 +716,21 @@ Stops, loading and cargo stay in `traderoute`.
 - The price is constant per SCU (the UEX point price).
 - Several commodities per stop follow from the model; the hold is filled as fully as is profitable.
 - The cargo plan always maximises profit for its stop order; the objective chooses among stop
-  orders. Under the time objectives a clean-up pass drops a loading job that lowers the aUEC/h or
-  breaks the time limit; under fastest the hold is still filled for profit.
+  orders. Under aUEC/h and under a time limit a clean-up pass then leaves cargo behind whose loading
+  costs more than it is worth: a whole trade, everything loaded or unloaded at a landing, by all
+  ships or by one, or the smallest boxes of a trade. When the time limit is missed, a trade is also
+  reduced to the number of boxes that still fits, the largest boxes first. The pass takes what helps
+  most first and never leaves behind what pays for a later purchase. Under fastest the hold is still
+  filled for profit.
 
 **Acceptance**
 
 - [x] Without a binding capital the plan equals the optimum exactly.
 - [x] With a binding capital it is never above the LP's optimum, and the gap stays below what the
-  rounding costs: per buy-sell path that was rounded the profit of one SCU, times what that money
-  could still grow by on the rest of the route.
+  rounding costs: per buy-sell path the LP uses, and per ship of a convoy, the profit of one SCU,
+  times what that money could still grow by on the rest of the route. Rounding one path down can
+  leave a whole SCU of a later one unpaid, so a path the LP fills with whole SCU counts as well.
+- [x] A route that misses the time limit with a full hold is offered with the boxes that fit.
 
 **Enforced by:** `CargoPlannerTest`, `LinearProgramTest`
 

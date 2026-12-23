@@ -63,11 +63,24 @@ final class HandMadeMarket {
     return new UUID(0, number);
   }
 
+  /** Adds a terminal that takes 1 SCU boxes only. */
   HandMadeMarket terminal(int number, int place, LoadingMode mode) {
+    return terminal(number, place, mode, 1);
+  }
+
+  HandMadeMarket terminal(int number, int place, LoadingMode mode, int largestBox) {
     terminals.put(
         id(number),
         new RouteTerminal(
-            id(number), null, id(place), LocationKind.CITY, Set.of(mode), 1, true, true, true));
+            id(number),
+            null,
+            id(place),
+            LocationKind.CITY,
+            Set.of(mode),
+            largestBox,
+            true,
+            true,
+            true));
     return this;
   }
 

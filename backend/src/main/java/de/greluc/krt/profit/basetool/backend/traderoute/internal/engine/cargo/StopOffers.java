@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
 
+import java.util.Arrays;
 import java.util.List;
 import org.jetbrains.annotations.NotNull;
 
@@ -60,6 +61,38 @@ public final class StopOffers {
       highest = Math.max(highest, commodity);
     }
     commodityBound = highest + 1;
+  }
+
+  private StopOffers(
+      @NotNull StopOffers offers, long @NotNull [] purchasePrice, long @NotNull [] salePrice) {
+    this.boughtCommodity = offers.boughtCommodity;
+    this.purchasePrice = purchasePrice;
+    this.stock = offers.stock;
+    this.soldCommodity = offers.soldCommodity;
+    this.salePrice = salePrice;
+    this.demand = offers.demand;
+    this.commodityBound = offers.commodityBound;
+  }
+
+  /**
+   * Weights every price and charges for what an SCU costs beside it. Prices are rounded so that no
+   * trade looks worse than it is.
+   *
+   * @param weight the factor of every price
+   * @param perPurchase what an SCU bought costs on top
+   * @param perSale what an SCU sold costs, taken off its price
+   * @return the same offers with those prices
+   */
+  @NotNull
+  public StopOffers weighted(double weight, double perPurchase, double perSale) {
+    return new StopOffers(
+        this,
+        Arrays.stream(purchasePrice)
+            .map(price -> (long) Math.floor(price * weight + perPurchase))
+            .toArray(),
+        Arrays.stream(salePrice)
+            .map(price -> Math.max(0, (long) Math.ceil(price * weight - perSale)))
+            .toArray());
   }
 
   /**

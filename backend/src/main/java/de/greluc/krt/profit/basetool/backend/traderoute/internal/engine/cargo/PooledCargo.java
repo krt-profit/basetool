@@ -22,7 +22,6 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Unmodifiable;
 
@@ -83,24 +82,17 @@ public final class PooledCargo {
   /** Gives each ship its share of a lot, and the rest to the ship that earned least so far. */
   private void divide(@NotNull CargoLot lot) {
     int[] parts = new int[holds.size()];
+    int[] free = new int[holds.size()];
     int left = lot.scu();
     for (int ship = 0; ship < parts.length; ship++) {
+      free[ship] = free(ship, lot.buyStop());
       long share = (long) lot.scu() * holds.get(ship).scu() / capacity;
-      parts[ship] = Math.min((int) share, free(ship, lot.buyStop()));
+      parts[ship] = Math.min((int) share, free[ship]);
       left -= parts[ship];
     }
     long margin = lot.salePrice() - lot.purchasePrice();
-    while (left > 0) {
-      int poorest =
-          IntStream.range(0, parts.length)
-              .filter(ship -> parts[ship] < free(ship, lot.buyStop()))
-              .boxed()
-              .min(
-                  Comparator.comparingDouble(ship ->
-                      (double) (profits[ship] + parts[ship] * margin) / holds.get(ship).scu()))
-              .orElseThrow();
-      parts[poorest]++;
-      left--;
+    for (; left > 0; left--) {
+      parts[poorest(parts, free, margin)]++;
     }
     for (int ship = 0; ship < parts.length; ship++) {
       if (parts[ship] > 0) {
@@ -118,11 +110,27 @@ public final class PooledCargo {
     }
   }
 
+  /** Finds the ship with room that earned least by its capacity, of equal ones the first. */
+  private int poorest(int @NotNull [] parts, int @NotNull [] free, long margin) {
+    int poorest = 0;
+    double least = Double.POSITIVE_INFINITY;
+    for (int ship = 0; ship < parts.length; ship++) {
+      if (parts[ship] < free[ship]) {
+        double earned = (double) (profits[ship] + parts[ship] * margin) / holds.get(ship).scu();
+        if (earned < least) {
+          poorest = ship;
+          least = earned;
+        }
+      }
+    }
+    return poorest;
+  }
+
   private int free(int ship, int stop) {
-    return holds.get(ship).scu()
-        - lots.get(ship).stream()
-            .filter(lot -> lot.sellStop() > stop)
-            .mapToInt(CargoLot::scu)
-            .sum();
+    int free = holds.get(ship).scu();
+    for (CargoLot lot : lots.get(ship)) {
+      free -= lot.sellStop() > stop ? lot.scu() : 0;
+    }
+    return free;
   }
 }

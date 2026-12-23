@@ -88,7 +88,7 @@ final class RouteSearchMeasurement {
     long start = System.nanoTime();
     List<EvaluatedRoute> routes =
         new RouteSearch(query, market.snapshot(), market.legs(), SearchEffort.THOROUGH, () -> false)
-            .answers();
+            .answers((_, _) -> {});
     double millis = (System.nanoTime() - start) / NANOS_PER_MILLI;
     System.out.printf(
         Locale.ROOT,

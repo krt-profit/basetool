@@ -245,7 +245,7 @@ class RouteSearchTest {
             market.legs(),
             EFFORT,
             () -> asked.incrementAndGet() > questions)
-        .run();
+        .run(_ -> {});
   }
 
   @Test
@@ -259,7 +259,8 @@ class RouteSearchTest {
             market.snapshot().loading(),
             List.of());
 
-    SearchResult result = new RouteSearch(free, empty, market.legs(), EFFORT, () -> false).run();
+    SearchResult result =
+        new RouteSearch(free, empty, market.legs(), EFFORT, () -> false).run(_ -> {});
 
     assertThat(result.routes()).isEmpty();
     assertThat(result.complete()).isTrue();
@@ -270,7 +271,7 @@ class RouteSearchTest {
   }
 
   private static List<RoutePlan> routes(RouteQuery query, RouteSnapshot snapshot, LegTimes legs) {
-    SearchResult result = new RouteSearch(query, snapshot, legs, EFFORT, () -> false).run();
+    SearchResult result = new RouteSearch(query, snapshot, legs, EFFORT, () -> false).run(_ -> {});
     assertThat(result.complete()).isTrue();
     return result.routes();
   }

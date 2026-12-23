@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.R
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.SearchEffort;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search.SearchResult;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.NotNull;
@@ -40,12 +41,15 @@ public class RouteComputation {
    * Searches the best route and its alternatives (REQ-TRADE-037).
    *
    * @param request the request
+   * @param improved takes the best route so far while the search goes on (REQ-TRADE-041)
    * @param stopped asked again and again; once it says yes, the best found so far is the result
    * @return the routes
    */
   @NotNull
   public RouteComputationResult search(
-      @NotNull ResolvedRequest request, @NotNull BooleanSupplier stopped) {
+      @NotNull ResolvedRequest request,
+      @NotNull Consumer<ComputedRoute> improved,
+      @NotNull BooleanSupplier stopped) {
     TravelLegTimes legs = new TravelLegTimes(request.data().geometry(), request.travel());
     SearchResult result =
         new RouteSearch(
@@ -54,7 +58,7 @@ public class RouteComputation {
                 legs,
                 SearchEffort.THOROUGH.withAnswers(1 + properties.search().alternatives()),
                 stopped)
-            .run();
+            .run(plan -> improved.accept(withLegs(plan, legs)));
     return new RouteComputationResult(
         request.data().version(),
         result.routes().stream().map(plan -> withLegs(plan, legs)).toList(),

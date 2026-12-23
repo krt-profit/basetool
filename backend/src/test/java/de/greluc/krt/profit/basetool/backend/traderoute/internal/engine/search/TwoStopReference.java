@@ -25,9 +25,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteShi
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTerminal;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.TradeSide;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * Every trip from one terminal to another with its best cargo, worked out by plain arithmetic
@@ -81,8 +84,8 @@ final class TwoStopReference {
             market.legs().seconds(from, to)
                 + (ends[0].placeId().equals(ends[1].placeId()) ? OVERHEAD : 2 * OVERHEAD);
         Trip best = null;
-        for (int left = 0; left < (leaveBehind ? 1 << cargo.size() : 1); left++) {
-          Trip trip = trip(from, to, without(cargo, left), travel, ends);
+        for (List<Deal> aboard : leaveBehind ? parts(cargo) : List.of(cargo)) {
+          Trip trip = trip(from, to, aboard, travel, ends);
           if (trip.profit > 0 && (best == null || trip.perHour() > best.perHour())) {
             best = trip;
           }
@@ -95,14 +98,24 @@ final class TwoStopReference {
     return trips;
   }
 
-  private static List<Deal> without(List<Deal> cargo, int leftBehind) {
-    List<Deal> kept = new ArrayList<>();
-    for (int i = 0; i < cargo.size(); i++) {
-      if ((leftBehind >> i & 1) == 0) {
-        kept.add(cargo.get(i));
-      }
+  /** Lists the cargo with every part of it that whole boxes of some size can be left with. */
+  private static List<List<Deal>> parts(List<Deal> cargo) {
+    List<List<Deal>> parts = List.of(List.of());
+    for (Deal deal : cargo) {
+      parts =
+          parts.stream()
+              .flatMap(part ->
+                  amounts(deal.scu)
+                      .mapToObj(scu -> new Deal(deal.price, deal.margin, scu))
+                      .map(kept -> Stream.concat(part.stream(), Stream.of(kept)).toList()))
+              .toList();
     }
-    return kept;
+    return parts;
+  }
+
+  private static IntStream amounts(int scu) {
+    return IntStream.concat(IntStream.of(0, scu), Arrays.stream(BOXES).map(box -> scu - scu % box))
+        .distinct();
   }
 
   private static Trip trip(

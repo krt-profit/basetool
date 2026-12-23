@@ -22,8 +22,11 @@ package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading
 import de.greluc.krt.profit.basetool.backend.traderoute.api.LoadingMode;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Set;
+import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Loading and unloading one ship at one terminal (REQ-TRADE-015). Both are jobs of their own, which
@@ -61,6 +64,17 @@ public final class ShipLoading {
     this.unloadingPerBox = rules.unloading().per(sizes);
     this.feePerBox = rules.fee().per(sizes);
     this.boxes = new int[sizes.count()];
+  }
+
+  /**
+   * Lists the box sizes the fastest mode may pack, the largest first.
+   *
+   * @return the sizes in SCU
+   */
+  @NotNull
+  @Unmodifiable
+  public List<Integer> boxSizes() {
+    return IntStream.range(0, sizes.count()).mapToObj(sizes::size).toList();
   }
 
   /**
@@ -105,6 +119,44 @@ public final class ShipLoading {
   @NotNull
   public LoadingJob unload(int @NotNull ... scuPerCommodity) {
     return job(scuPerCommodity, false);
+  }
+
+  /**
+   * Bounds the time of any loading or unloading from below.
+   *
+   * @param loading whether to bound loading rather than unloading
+   * @return the bound
+   */
+  @NotNull
+  public LoadingFloor floor(boolean loading) {
+    double job = Double.POSITIVE_INFINITY;
+    double perScu = Double.POSITIVE_INFINITY;
+    for (LoadingMode mode : modes) {
+      LoadingFloor floor = floor(mode, loading);
+      job = Math.min(job, floor.job());
+      perScu = Math.min(perScu, floor.perScu());
+    }
+    return new LoadingFloor(job, perScu);
+  }
+
+  @NotNull
+  private LoadingFloor floor(@NotNull LoadingMode mode, boolean loading) {
+    return switch (mode) {
+      case AUTO_LOAD ->
+          loading
+              ? new LoadingFloor(rules.loading().base(), leastPerScu(loadingPerBox))
+              : new LoadingFloor(rules.unloading().base(), leastPerScu(unloadingPerBox));
+      case FREIGHT_ELEVATOR ->
+          new LoadingFloor(0, (double) rules.elevatorSecondsPerBox() / sizes.size(0));
+      case LOADING_DOCK -> new LoadingFloor(rules.dockSecondsPerTransfer(), 0);
+    };
+  }
+
+  private double leastPerScu(double @NotNull [] perBox) {
+    return IntStream.range(0, perBox.length)
+        .mapToDouble(index -> perBox[index] / sizes.size(index))
+        .min()
+        .orElse(0);
   }
 
   private void pack(int @NotNull [] scuPerCommodity) {

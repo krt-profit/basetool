@@ -20,7 +20,6 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.search;
 
 import java.util.List;
-import java.util.function.IntUnaryOperator;
 import org.jetbrains.annotations.NotNull;
 
 /**
@@ -47,25 +46,21 @@ final class CashGrowth {
   }
 
   /**
-   * Returns the largest factor along a route.
+   * Returns the largest factor from each landing of a route to its end.
    *
-   * @param landings how many landings the route has
-   * @param stopAt the terminal's number at a landing
-   * @return the factor, at least one
+   * @param stops the terminal's number of each landing
+   * @return the factors, at least one each, the one of the whole route first
    */
-  double along(int landings, @NotNull IntUnaryOperator stopAt) {
-    double[] factors = new double[landings];
+  double @NotNull [] fromEachStop(int @NotNull [] stops) {
+    double[] factors = new double[stops.length];
     double best = 1;
-    for (int landing = 0; landing < landings; landing++) {
-      for (int before = 0; before < landing; before++) {
-        best =
-            Math.max(
-                best,
-                factors[before] * between(stopAt.applyAsInt(before), stopAt.applyAsInt(landing)));
+    for (int landing = stops.length - 1; landing >= 0; landing--) {
+      for (int later = landing + 1; later < stops.length; later++) {
+        best = Math.max(best, factors[later] * between(stops[landing], stops[later]));
       }
       factors[landing] = best;
     }
-    return best;
+    return factors;
   }
 
   private double between(int from, int to) {

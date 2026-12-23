@@ -19,7 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo;
 
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -127,10 +127,10 @@ final class BudgetProgram {
     }
     LinearProgram program = amounts(0);
     double capacity = holds.stream().mapToDouble(CargoHold::scu).sum();
-    Terms everyone = new Terms();
+    Terms everyone = new Terms(best.length);
     for (int ship = 0; ship < holds.size(); ship++) {
       double share = total * holds.get(ship).scu() / capacity;
-      Terms own = new Terms();
+      Terms own = new Terms(paths.size() + 1);
       for (int path = 0; path < paths.size(); path++) {
         double loss = -paths.get(path).margin() / MONEY_UNIT;
         own.add(variable(ship, path), loss);
@@ -177,7 +177,9 @@ final class BudgetProgram {
       @NotNull ToIntFunction<TradePath> amount) {
     Map<TradePath.Side, Terms> sharing = new LinkedHashMap<>();
     for (int path = 0; path < paths.size(); path++) {
-      Terms terms = sharing.computeIfAbsent(side.apply(paths.get(path)), _ -> new Terms());
+      Terms terms =
+          sharing.computeIfAbsent(
+              side.apply(paths.get(path)), _ -> new Terms(holds.size() * paths.size()));
       for (int ship = 0; ship < holds.size(); ship++) {
         terms.add(variable(ship, path), 1);
       }
@@ -188,7 +190,7 @@ final class BudgetProgram {
 
   /** Limits what a ship carries on the leg that starts at a stop. */
   private void limitHold(@NotNull LinearProgram program, int ship, int stop) {
-    Terms terms = new Terms();
+    Terms terms = new Terms(paths.size());
     for (int path = 0; path < paths.size(); path++) {
       if (paths.get(path).buyStop() <= stop && stop < paths.get(path).sellStop()) {
         terms.add(variable(ship, path), 1);
@@ -204,7 +206,7 @@ final class BudgetProgram {
     if (capital == null) {
       return;
     }
-    Terms terms = new Terms();
+    Terms terms = new Terms(paths.size());
     for (int index = 0; index < paths.size(); index++) {
       TradePath path = paths.get(index);
       if (path.buyStop() <= stop) {
@@ -219,20 +221,23 @@ final class BudgetProgram {
   /** A weighted sum of variables under construction. */
   private static final class Terms {
 
-    private final List<Integer> variables = new ArrayList<>();
-    private final List<Double> factors = new ArrayList<>();
+    private final int[] variables;
+    private final double[] factors;
+    private int count;
     private double limit;
 
+    private Terms(int capacity) {
+      variables = new int[capacity];
+      factors = new double[capacity];
+    }
+
     private void add(int variable, double factor) {
-      variables.add(variable);
-      factors.add(factor);
+      variables[count] = variable;
+      factors[count++] = factor;
     }
 
     private void addTo(@NotNull LinearProgram program) {
-      program.limit(
-          limit,
-          variables.stream().mapToInt(Integer::intValue).toArray(),
-          factors.stream().mapToDouble(Double::doubleValue).toArray());
+      program.limit(limit, Arrays.copyOf(variables, count), Arrays.copyOf(factors, count));
     }
   }
 }

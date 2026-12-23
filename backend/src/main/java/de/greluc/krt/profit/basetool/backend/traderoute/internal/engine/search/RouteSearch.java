@@ -28,6 +28,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
@@ -70,6 +71,9 @@ public final class RouteSearch {
   /** The trades worth adding with both of their stops at once. */
   private Set<StopOrder> pairs = Set.of();
 
+  /** The orders whose route was offered as an answer. */
+  private final Set<StopOrder> offered = new HashSet<>();
+
   /** The orders some climb already looked around. */
   private final Set<StopOrder> climbed = new HashSet<>();
 
@@ -103,7 +107,7 @@ public final class RouteSearch {
             market,
             new LoadingTimes(snapshot.loading(), query.places().loadingModes()),
             legTimes);
-    this.evaluator = new RouteEvaluator(query, market, clock, goal);
+    this.evaluator = new RouteEvaluator(query, market, clock, goal, Set.copyOf(rules.required()));
     this.plans = new RoutePlans(market, clock);
     RouteRanking ranking = new RouteRanking(plans, goal);
     this.candidates =
@@ -111,37 +115,53 @@ public final class RouteSearch {
             ? new BestRoutes(effort.answers(), 1, ranking)
             : new BestRoutes(effort.finalists(), ORDERS_PER_FINALIST, ranking);
     this.answers = new BestRoutes(effort.answers(), 1, ranking);
-    this.tradePairs = new TradePairs(market, clock, evaluator.commonScu());
+    this.tradePairs =
+        new TradePairs(market, clock, evaluator.commonScu(), query.roundTrip(), this::isCut);
   }
 
   /**
    * Runs the search.
    *
+   * @param improved takes the best route so far each time a length of stops brought a better one
+   *     (REQ-TRADE-041)
    * @return what it found
    */
   @NotNull
-  public SearchResult run() {
-    List<RoutePlan> routes = answers().stream().map(plans::describe).toList();
-    return new SearchResult(routes, !cut);
+  public SearchResult run(@NotNull Consumer<RoutePlan> improved) {
+    Set<StopOrder> published = new HashSet<>();
+    List<EvaluatedRoute> found =
+        answers((_, routes) ->
+            routes.stream()
+                .limit(1)
+                .filter(route -> published.add(route.order()))
+                .forEach(route -> improved.accept(plans.describe(route))));
+    return new SearchResult(found.stream().map(plans::describe).toList(), !cut);
   }
 
-  /** Searches and returns the answers, the best first. */
+  /**
+   * Searches and returns the answers, the best first.
+   *
+   * @param progress takes every length of stops once it is searched, with the answers so far, which
+   *     are those of a request for that length
+   */
   @NotNull
   @Unmodifiable
-  List<EvaluatedRoute> answers() {
-    Shortlist twoShorter = new Shortlist(effort.width());
-    Shortlist shorter = shortest();
-    settle();
+  List<EvaluatedRoute> answers(@NotNull BiConsumer<Integer, List<EvaluatedRoute>> progress) {
+    Shortlist required = required();
+    boolean oneRequired = rules.required().size() == 1;
     int size = Math.max(StopRules.SMALLEST_ROUTE, rules.required().size());
-    if (size + 1 < query.maxStops()) {
+    Shortlist shorter = shortest(required);
+    settle(size, progress);
+    if (size + (oneRequired ? 1 : 2) <= query.maxStops()) {
       pairs = tradePairs.best(effort.pairs());
     }
+    Shortlist twoShorter = oneRequired ? required : new Shortlist(effort.width());
     while (size < query.maxStops() && !isCut()) {
       size++;
       Shortlist longer = longer(twoShorter, shorter, size);
       twoShorter = shorter;
       shorter = longer;
-      settle();
+      settle(size, progress);
     }
     return answers.inOrder();
   }
@@ -157,24 +177,46 @@ public final class RouteSearch {
   /**
    * Turns the candidates into answers, each planned so that every ship pays for its own cargo. A
    * search told to stop goes on until it has one.
+   *
+   * @param size the length of stops searched so far
+   * @param progress takes the length and the answers
    */
-  private void settle() {
+  private void settle(int size, @NotNull BiConsumer<Integer, List<EvaluatedRoute>> progress) {
     for (EvaluatedRoute candidate : candidates.inOrder()) {
       if (isCut() && !answers.inOrder().isEmpty()) {
-        return;
+        break;
       }
       if (settled.add(candidate.order())) {
-        EvaluatedRoute route = evaluator.payable(candidate);
-        if (goal.isMetBy(route.profit(), route.seconds())) {
-          answers.offer(route);
-        }
+        paid(candidate)
+            .filter(route -> goal.isMetBy(route.profit(), route.seconds()))
+            .ifPresent(answers::offer);
       }
     }
+    progress.accept(size, answers.inOrder());
   }
 
-  /** Starts with every order of two stops, or with the required ones when they are more. */
+  /**
+   * Plans a route so that every ship pays for its own cargo. A stop at which the ships together
+   * could trade may leave none of them anything to do then; the route goes without it.
+   *
+   * @return the route, or nothing when the stops left cannot be flown
+   */
   @NotNull
-  private Shortlist shortest() {
+  private Optional<EvaluatedRoute> paid(@NotNull EvaluatedRoute route) {
+    EvaluatedRoute paid = evaluator.payable(route);
+    StopOrder busy = withoutIdleStops(paid);
+    if (busy.size() == paid.order().size()) {
+      return Optional.of(paid);
+    }
+    settled.add(busy);
+    return busy.size() < StopRules.SMALLEST_ROUTE || evaluator.bound(busy).isEmpty()
+        ? Optional.empty()
+        : evaluator.evaluate(busy, RouteGoal.NO_ANSWER).flatMap(this::paid);
+  }
+
+  /** Lists every order of the required stops alone. */
+  @NotNull
+  private Shortlist required() {
     Shortlist shortlist = new Shortlist(effort.width());
     shortlist.offer(
         new EvaluatedRoute(StopOrder.EMPTY, List.of(), 0, 0, RouteGoal.NO_ANSWER, true), false);
@@ -183,6 +225,13 @@ public final class RouteSearch {
       grow(shortlist, longer, (order, orders) -> rules.insert(order, stop, orders));
       shortlist = longer;
     }
+    return shortlist;
+  }
+
+  /** Starts with every order of two stops, or with the required ones when they are more. */
+  @NotNull
+  private Shortlist shortest(@NotNull Shortlist required) {
+    Shortlist shortlist = required;
     for (int size = rules.required().size() + 1; size <= StopRules.SMALLEST_ROUTE; size++) {
       int width = size == StopRules.SMALLEST_ROUTE ? effort.width() : Integer.MAX_VALUE;
       Shortlist longer = new Shortlist(width);
@@ -226,18 +275,27 @@ public final class RouteSearch {
       if (prospect.bound() < needed || isCut()) {
         return;
       }
-      EvaluatedRoute route = evaluate(prospect.order(), needed);
-      shortlist.offer(route, isBusy(route));
+      if (evaluator.mayReach(prospect.order(), needed)) {
+        evaluate(prospect.order(), needed)
+            .ifPresent(route -> shortlist.offer(route, isBusy(route)));
+      }
     }
   }
 
-  /** Bounds the orders that may be flown and puts the most promising first. */
+  /**
+   * Bounds the orders that may be flown and puts the most promising first. An order whose flights
+   * and overheads alone take too long for an answer is left out: a further stop takes time as well.
+   */
   @NotNull
   private List<Prospect> prospects(@NotNull Collection<StopOrder> orders) {
     List<Prospect> prospects = new ArrayList<>();
+    double longest = goal.longestSeconds(answerThreshold());
     for (StopOrder order : orders) {
       if (isCut()) {
         break;
+      }
+      if (clock.travelSeconds(order) > longest) {
+        continue;
       }
       evaluator.bound(order).ifPresent(bound -> prospects.add(new Prospect(order, bound)));
     }
@@ -266,10 +324,12 @@ public final class RouteSearch {
       if (prospect.bound() < needed || isCut()) {
         break;
       }
-      EvaluatedRoute neighbour = evaluate(prospect.order(), needed);
-      if (neighbour.value() > value) {
-        better = neighbour;
-        value = neighbour.value();
+      if (evaluator.mayReach(prospect.order(), needed)) {
+        EvaluatedRoute neighbour = evaluate(prospect.order(), needed).orElse(null);
+        if (neighbour != null && neighbour.value() > value) {
+          better = neighbour;
+          value = neighbour.value();
+        }
       }
     }
     return better;
@@ -282,12 +342,12 @@ public final class RouteSearch {
 
   /** Evaluates an order and keeps it as an answer when it is one. */
   @NotNull
-  private EvaluatedRoute evaluate(@NotNull StopOrder order, double needed) {
-    EvaluatedRoute route = evaluator.evaluate(order, needed);
-    if (rules.allows(order) && goal.isMetBy(route.profit(), route.seconds())) {
-      answerWith(route);
-    }
-    return route;
+  private Optional<EvaluatedRoute> evaluate(@NotNull StopOrder order, double needed) {
+    Optional<EvaluatedRoute> evaluated = evaluator.evaluate(order, needed);
+    evaluated
+        .filter(route -> rules.allows(order) && goal.isMetBy(route.profit(), route.seconds()))
+        .ifPresent(this::answerWith);
+    return evaluated;
   }
 
   /** Whether a route has something to do at every stop nobody asked for. */
@@ -300,19 +360,28 @@ public final class RouteSearch {
         && !rules.required().contains(route.order().at(position));
   }
 
-  /**
-   * Keeps a route as an answer; one with a stop nobody asked for and nothing to do goes without.
-   */
-  private void answerWith(@NotNull EvaluatedRoute route) {
+  @NotNull
+  private StopOrder withoutIdleStops(@NotNull EvaluatedRoute route) {
     StopOrder busy = route.order();
     for (int position = busy.size() - 1; position >= 0; position--) {
       if (isIdle(route, position)) {
         busy = busy.remove(position);
       }
     }
+    return busy;
+  }
+
+  /**
+   * Keeps a route as an answer; one with a stop nobody asked for and nothing to do goes without.
+   */
+  private void answerWith(@NotNull EvaluatedRoute route) {
+    StopOrder busy = withoutIdleStops(route);
     if (busy.size() == route.order().size()) {
+      offered.add(busy);
       offer(route);
-    } else if (busy.size() >= StopRules.SMALLEST_ROUTE) {
+    } else if (busy.size() >= StopRules.SMALLEST_ROUTE
+        && !offered.contains(busy)
+        && evaluator.bound(busy).orElse(RouteGoal.NO_ANSWER) >= answerThreshold()) {
       evaluate(busy, answerThreshold());
     }
   }
@@ -325,10 +394,9 @@ public final class RouteSearch {
     if (goal.minimumProfit() == 0) {
       candidates.offer(route);
     } else if (route.value() >= answerThreshold()) {
-      EvaluatedRoute paid = evaluator.payable(route);
-      if (goal.isMetBy(paid.profit(), paid.seconds())) {
-        candidates.offer(paid);
-      }
+      paid(route)
+          .filter(paid -> goal.isMetBy(paid.profit(), paid.seconds()))
+          .ifPresent(candidates::offer);
     }
   }
 

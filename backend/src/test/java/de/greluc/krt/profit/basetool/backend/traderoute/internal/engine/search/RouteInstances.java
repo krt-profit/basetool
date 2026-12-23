@@ -120,6 +120,51 @@ final class RouteInstances {
     return new RouteInstances(seed).market(terminals, commodities);
   }
 
+  /** Builds a market whose stocks and demands are small and come in whole boxes of 32 SCU. */
+  static Market wholeBoxes(long seed, int terminals, int commodities) {
+    Market market = market(seed, terminals, commodities);
+    SplittableRandom random = new SplittableRandom(seed);
+    List<RouteOffer> offers = new ArrayList<>();
+    for (UUID commodity : market.snapshot().commodities().keySet().stream().sorted().toList()) {
+      long level = random.nextLong(100_000, 5_000_000);
+      for (UUID terminal : market.terminalIds()) {
+        TradeSide side = random.nextInt(3) == 0 ? TradeSide.PURCHASE : TradeSide.SALE;
+        double premium = side == TradeSide.SALE ? random.nextDouble(1, 1.8) : 1;
+        offers.add(
+            new RouteOffer(
+                terminal,
+                commodity,
+                side,
+                Math.round(level * premium * random.nextDouble(0.9, 1.1)),
+                WholeBoxReference.BOX * random.nextInt(1, 4),
+                PriceAge.FRESH,
+                true,
+                NOW));
+      }
+    }
+    Map<UUID, RouteTerminal> terminalsById = new HashMap<>();
+    for (UUID id : market.terminalIds()) {
+      RouteTerminal terminal = market.snapshot().terminals().get(id);
+      LoadingMode mode = LoadingMode.values()[random.nextInt(LoadingMode.values().length)];
+      terminalsById.put(
+          id,
+          new RouteTerminal(
+              id,
+              terminal.starSystemId(),
+              terminal.placeId(),
+              terminal.locationKind(),
+              Set.of(mode),
+              WholeBoxReference.BOX,
+              true,
+              true,
+              true));
+    }
+    return new Market(
+        new RouteSnapshot(
+            Set.of(), terminalsById, Set.of(), market.snapshot().commodities(), LOADING, offers),
+        market.legs());
+  }
+
   private Market market(int terminalCount, int commodityCount) {
     Map<UUID, RouteTerminal> terminals = new HashMap<>();
     UUID place = id();
@@ -278,6 +323,26 @@ final class RouteInstances {
         RouteOfferFilters.DEFAULT,
         RouteQueries.OVERHEADS,
         1);
+  }
+
+  /** The same request, flown several times. */
+  static RouteQuery repeated(RouteQuery query, int runs) {
+    return new RouteQuery(
+        query.ships(),
+        query.maxStops(),
+        query.roundTrip(),
+        query.startTerminalId(),
+        query.endTerminalId(),
+        query.objective(),
+        query.timeLimit(),
+        query.minimumProfit(),
+        query.places(),
+        query.forcedTerminalIds(),
+        query.excludedTerminalIds(),
+        query.commodities(),
+        query.offers(),
+        query.overheads(),
+        runs);
   }
 
   /** The same request with a time limit. */

@@ -26,8 +26,12 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.Ca
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlanner;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.PooledCargo;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.StopOffers;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.Set;
 import java.util.stream.IntStream;
 import org.jetbrains.annotations.NotNull;
 
@@ -39,7 +43,8 @@ import org.jetbrains.annotations.NotNull;
  */
 final class RouteEvaluator {
 
-  private static final long HUNDREDTHS = 100;
+  /** How many orders are remembered; it bounds the memory of a search. */
+  private static final int REMEMBERED = 200_000;
 
   private final RouteMarket market;
   private final RouteClock clock;
@@ -47,7 +52,11 @@ final class RouteEvaluator {
   private final List<CargoHold> holds;
   private final CargoHold pool;
   private final CashGrowth growth;
+  private final ValueCeiling ceiling;
   private final CargoPlanner planner = new CargoPlanner();
+
+  /** The value each evaluated order cannot exceed, mostly its own. */
+  private final Map<StopOrder, Double> known = new HashMap<>();
 
   /**
    * Prepares the evaluation of a search.
@@ -56,18 +65,21 @@ final class RouteEvaluator {
    * @param market the terminals
    * @param clock the times
    * @param goal what counts
+   * @param required the stops a route keeps even if it trades nothing there
    */
   RouteEvaluator(
       @NotNull RouteQuery query,
       @NotNull RouteMarket market,
       @NotNull RouteClock clock,
-      @NotNull RouteGoal goal) {
+      @NotNull RouteGoal goal,
+      @NotNull Set<Integer> required) {
     this.market = market;
     this.clock = clock;
     this.goal = goal;
     this.holds = query.ships().stream().map(RouteEvaluator::holdOf).toList();
     this.pool = PooledCargo.pool(holds);
     this.growth = new CashGrowth(market);
+    this.ceiling = new ValueCeiling(market, clock, goal, pool, growth, required);
   }
 
   /** Returns the hold of all ships together. */
@@ -79,12 +91,12 @@ final class RouteEvaluator {
   private static CargoHold holdOf(@NotNull RouteShip ship) {
     Long capital = ship.startingCapital();
     return new CargoHold(
-        ship.capacityScu() - ship.reservedScu(), capital == null ? null : capital * HUNDREDTHS);
+        ship.plannedScu(), capital == null ? null : capital * RouteGoal.HUNDREDTHS);
   }
 
   /**
    * Bounds the value of a stop order without working out what limited cash and the loading times
-   * leave of it.
+   * leave of it. An order evaluated before is bound by what that showed.
    *
    * @param order the stops
    * @return a value the route cannot exceed, or nothing when it must not be flown
@@ -93,6 +105,10 @@ final class RouteEvaluator {
   OptionalDouble bound(@NotNull StopOrder order) {
     if (order.size() < StopRules.SMALLEST_ROUTE) {
       return OptionalDouble.of(RouteGoal.NO_ANSWER);
+    }
+    Double value = known.get(order);
+    if (value != null) {
+      return OptionalDouble.of(value);
     }
     double travel = clock.travelSeconds(order);
     if (travel == LegTimes.UNREACHABLE || travel > goal.limitSeconds()) {
@@ -104,26 +120,51 @@ final class RouteEvaluator {
   }
 
   /**
+   * Whether a stop order that has a bound may reach a value once cash and loading times count. The
+   * answer holds for routes that trade at every stop nobody asked for.
+   *
+   * @param order the stops
+   * @param needed the value
+   * @return {@code false} when it certainly does not
+   */
+  boolean mayReach(@NotNull StopOrder order, double needed) {
+    if (order.size() < StopRules.SMALLEST_ROUTE || ceiling.allows(order, needed)) {
+      return true;
+    }
+    remember(order, Math.nextDown(needed));
+    return false;
+  }
+
+  /**
    * Evaluates a stop order that has a bound.
    *
    * @param order the stops
-   * @param needed the value below which the route is of no use; one that cannot reach it keeps the
-   *     cargo that does not pay
-   * @return the route
+   * @param needed the value below which the route is of no use
+   * @return the route, or nothing when it turned out not to reach that value
    */
   @NotNull
-  EvaluatedRoute evaluate(@NotNull StopOrder order, double needed) {
+  Optional<EvaluatedRoute> evaluate(@NotNull StopOrder order, double needed) {
     if (order.size() < StopRules.SMALLEST_ROUTE) {
-      return new EvaluatedRoute(order, List.of(), 0, 0, RouteGoal.NO_ANSWER, true);
+      return Optional.of(new EvaluatedRoute(order, List.of(), 0, 0, RouteGoal.NO_ANSWER, true));
     }
     List<StopOffers> offers = offersAlong(order);
     List<CargoPlan> plans = PooledCargo.divide(planner.plan(offers, pool), holds);
     double travel = clock.travelSeconds(order);
     long profit = plans.stream().mapToLong(CargoPlan::profit).sum();
-    boolean payable = eachPays(plans);
-    return goal.value(profit, travel) < needed
-        ? new CargoTrim(clock, goal, order, plans, travel, this::poolPays).route(payable)
-        : worthwhile(order, plans, travel, payable);
+    double most = goal.value(profit, travel);
+    if (most < needed) {
+      remember(order, most);
+      return Optional.empty();
+    }
+    Optional<EvaluatedRoute> route = worthwhile(order, plans, travel, eachPays(plans), needed);
+    remember(order, route.map(EvaluatedRoute::value).orElse(Math.nextDown(needed)));
+    return route;
+  }
+
+  private void remember(@NotNull StopOrder order, double most) {
+    if (known.size() < REMEMBERED) {
+      known.put(order, most);
+    }
   }
 
   /**
@@ -139,26 +180,30 @@ final class RouteEvaluator {
     }
     StopOrder order = route.order();
     return worthwhile(
-        order,
-        planner.planWithinBudgets(offersAlong(order), holds),
-        clock.travelSeconds(order),
-        true);
+            order,
+            planner.planWithinBudgets(offersAlong(order), holds),
+            clock.travelSeconds(order),
+            true,
+            RouteGoal.NO_ANSWER)
+        .orElseThrow();
   }
 
   @NotNull
-  private EvaluatedRoute worthwhile(
-      @NotNull StopOrder order, @NotNull List<CargoPlan> plans, double travel, boolean payable) {
-    CargoTrim full =
-        new CargoTrim(clock, goal, order, plans, travel, payable ? this::eachPays : this::poolPays);
-    return (goal.trims() ? full.run() : full).route(payable);
+  private Optional<EvaluatedRoute> worthwhile(
+      @NotNull StopOrder order,
+      @NotNull List<CargoPlan> plans,
+      double travel,
+      boolean payable,
+      double needed) {
+    CargoTrim cargo =
+        new CargoTrim(clock, goal, order, plans, travel, payable ? holds : List.of(pool));
+    return !goal.trims() || cargo.run(new CargoCeiling(clock, goal, order, travel), needed)
+        ? Optional.of(cargo.route(payable))
+        : Optional.empty();
   }
 
   private boolean eachPays(@NotNull List<CargoPlan> plans) {
     return IntStream.range(0, plans.size()).allMatch(ship -> holds.get(ship).pays(plans.get(ship)));
-  }
-
-  private boolean poolPays(@NotNull List<CargoPlan> plans) {
-    return pool.pays(new CargoPlan(plans.stream().flatMap(plan -> plan.lots().stream()).toList()));
   }
 
   @NotNull
@@ -176,7 +221,11 @@ final class RouteEvaluator {
         : (long)
             Math.ceil(
                 capital
-                    * (growth.along(clock.landings(order), landing -> clock.stopAt(order, landing))
+                    * (growth
+                            .fromEachStop(
+                                IntStream.range(0, clock.landings(order))
+                                    .map(landing -> clock.stopAt(order, landing))
+                                    .toArray())[0]
                         - 1));
   }
 }

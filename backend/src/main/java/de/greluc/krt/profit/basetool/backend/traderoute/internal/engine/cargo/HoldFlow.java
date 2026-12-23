@@ -115,6 +115,28 @@ final class HoldFlow {
   }
 
   /**
+   * Adds up what the last solution has spent after each stop: its purchases so far less its sales.
+   *
+   * @param stops the stops of that solution, with the prices to add up
+   * @param spent takes the result, one entry per stop
+   */
+  void addUpSpending(@NotNull List<StopOffers> stops, double @NotNull [] spent) {
+    double sum = 0;
+    for (int stop = 0; stop <= legs; stop++) {
+      StopOffers offers = stops.get(stop);
+      for (int i = 0; stop > 0 && i < offers.saleCount(); i++) {
+        int row = rowOf[offers.soldCommodity(i)];
+        sum -= row < 0 ? 0 : (double) sold[(stop - 1) * rows + row] * offers.salePrice(i);
+      }
+      for (int i = 0; stop < legs && i < offers.purchaseCount(); i++) {
+        int row = rowOf[offers.boughtCommodity(i)];
+        sum += row < 0 ? 0 : (double) bought[stop * rows + row] * offers.purchasePrice(i);
+      }
+      spent[stop] = sum;
+    }
+  }
+
+  /**
    * Reads the cargo of the last solution: a commodity's first purchase is its first sale.
    *
    * @return what is bought where and sold where, by commodity and then by stop

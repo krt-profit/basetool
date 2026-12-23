@@ -25,14 +25,20 @@ import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.RouteTer
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.StopOverheads;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoLot;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.cargo.CargoPlan;
+import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.LoadingFloor;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.LoadingTimes;
 import de.greluc.krt.profit.basetool.backend.traderoute.internal.engine.loading.ShipLoading;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.IntUnaryOperator;
 import java.util.function.ToIntFunction;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * The time of a route (REQ-TRADE-009, REQ-TRADE-014, REQ-TRADE-038). It asks for each leg once and
@@ -57,6 +63,9 @@ final class RouteClock {
   private final double[] legs;
   private final ShipLoading[] desks;
 
+  /** The bounds of loading and unloading by stop. */
+  private final LoadingFloor[] floors;
+
   /**
    * Prepares the clock of a search.
    *
@@ -79,6 +88,7 @@ final class RouteClock {
     this.legs = new double[stops.size() * stops.size()];
     Arrays.fill(legs, UNASKED);
     this.desks = new ShipLoading[stops.size() * ships.size()];
+    this.floors = new LoadingFloor[2 * stops.size()];
   }
 
   /** Returns how many times the route lands, its return included. */
@@ -144,61 +154,145 @@ final class RouteClock {
   }
 
   /**
-   * Computes how long the cargo keeps the ships at a landing: the longest loading of one ship.
+   * Computes how long a ship loads and unloads at a landing.
    *
    * @param order the stops
    * @param landing the landing
-   * @param plans the cargo of each ship, in the order of the ships
-   * @return the seconds, without the surcharge of a convoy
+   * @param ship the ship's number
+   * @param unloaded the SCU by commodity that leave it, or {@code null} without any
+   * @param loaded the SCU by commodity that come aboard, or {@code null} without any
+   * @return the seconds
    */
-  double handlingSeconds(@NotNull StopOrder order, int landing, @NotNull List<CargoPlan> plans) {
-    double longest = 0;
-    for (int ship = 0; ship < plans.size(); ship++) {
-      int[] unloaded = amounts(plans.get(ship), landing, CargoLot::sellStop);
-      int[] loaded = amounts(plans.get(ship), landing, CargoLot::buyStop);
-      if (unloaded.length + loaded.length == 0) {
-        continue;
-      }
-      ShipLoading desk = desk(stopAt(order, landing), ship);
-      double seconds =
-          (unloaded.length == 0 ? 0 : desk.unloadSeconds(unloaded))
-              + (loaded.length == 0 ? 0 : desk.loadSeconds(loaded));
-      longest = Math.max(longest, seconds);
+  double loadingSeconds(
+      @NotNull StopOrder order,
+      int landing,
+      int ship,
+      int @Nullable [] unloaded,
+      int @Nullable [] loaded) {
+    ShipLoading desk = desk(stopAt(order, landing), ship);
+    return (unloaded == null ? 0 : desk.unloadSeconds(unloaded))
+        + (loaded == null ? 0 : desk.loadSeconds(loaded));
+  }
+
+  /**
+   * Bounds from below how long any cargo keeps the convoy at a stop. The ships load side by side,
+   * so at best each takes its equal part.
+   *
+   * @param stop the stop's number
+   * @param loading whether to bound loading rather than unloading
+   * @return the bound for the cargo of all ships together
+   */
+  @NotNull
+  LoadingFloor floor(int stop, boolean loading) {
+    int index = 2 * stop + (loading ? 0 : 1);
+    if (floors[index] == null) {
+      floors[index] = convoyFloor(stop, loading);
     }
-    return longest;
+    return floors[index];
+  }
+
+  @NotNull
+  private LoadingFloor convoyFloor(int stop, boolean loading) {
+    double job = Double.POSITIVE_INFINITY;
+    double perScu = Double.POSITIVE_INFINITY;
+    for (int ship = 0; ship < ships.size(); ship++) {
+      LoadingFloor floor = desk(stop, ship).floor(loading);
+      job = Math.min(job, floor.job());
+      perScu = Math.min(perScu, floor.perScu());
+    }
+    return new LoadingFloor(job, perScu / ships.size());
+  }
+
+  /**
+   * Returns what every ship beyond the first adds at a landing at least. Landings at one place in a
+   * row share it, so a route takes at least the sum over its landings of each share times the ships
+   * beyond the first.
+   *
+   * @param order the stops
+   * @return the seconds by landing, zeros for a single ship
+   */
+  double @NotNull [] surchargeShares(@NotNull StopOrder order) {
+    double[] shares = new double[landings(order)];
+    int next;
+    for (int first = 0; ships.size() > 1 && first < shares.length; first = next) {
+      next = first + 1;
+      while (next < shares.length && isAtPlaceOfPrevious(order, next)) {
+        next++;
+      }
+      Arrays.fill(shares, first, next, surchargePerShip(order, first) / (next - first));
+    }
+    return shares;
+  }
+
+  /** Returns what a ship beyond the first that loads or unloads at a landing adds. */
+  double surchargePerShip(@NotNull StopOrder order, int landing) {
+    return overheads.convoySurchargeSeconds(terminalAt(order, landing).locationKind());
+  }
+
+  /** Returns the SCU of the largest hold. */
+  int largestHold() {
+    return ships.stream().mapToInt(RouteShip::plannedScu).max().orElseThrow();
+  }
+
+  /** Whether two ships take the same boxes, so that the same cargo takes them the same time. */
+  boolean loadAlike(int one, int another) {
+    return ships.get(one).containerSizes().equals(ships.get(another).containerSizes());
+  }
+
+  /** Lists the box sizes some ship uses at two landings, the largest first. */
+  @NotNull
+  @Unmodifiable
+  List<Integer> boxSizes(@NotNull StopOrder order, int landing, int other) {
+    return IntStream.range(0, ships.size())
+        .boxed()
+        .flatMap(ship ->
+            Stream.of(landing, other)
+                .flatMap(at -> desk(stopAt(order, at), ship).boxSizes().stream()))
+        .distinct()
+        .sorted(Comparator.reverseOrder())
+        .toList();
   }
 
   /**
    * Returns what the ships beyond the first that load or unload at a landing add. Landings at one
    * place in a row add it once, for the landing with the most ships.
+   *
+   * @param order the stops
+   * @param landing the landing
+   * @param ships how many ships the convoy has
+   * @param shipsAt how many of them load or unload at a landing
+   * @return the seconds
    */
-  double surchargeSeconds(@NotNull StopOrder order, int landing, @NotNull List<CargoPlan> plans) {
-    if (plans.size() == 1) {
+  double surchargeSeconds(
+      @NotNull StopOrder order, int landing, int ships, @NotNull IntUnaryOperator shipsAt) {
+    if (ships == 1) {
       return 0;
     }
-    long charged = 1;
+    int charged = 1;
     for (int before = landing; isAtPlaceOfPrevious(order, before); before--) {
-      charged = Math.max(charged, shipsHandled(before - 1, plans));
+      charged = Math.max(charged, shipsAt.applyAsInt(before - 1));
     }
-    return (double) Math.max(0, shipsHandled(landing, plans) - charged)
-        * overheads.convoySurchargeSeconds(terminalAt(order, landing).locationKind());
+    return (double) Math.max(0, shipsAt.applyAsInt(landing) - charged)
+        * surchargePerShip(order, landing);
   }
 
   /** Adds up the surcharges of a route. */
-  double surchargeSeconds(@NotNull StopOrder order, @NotNull List<CargoPlan> plans) {
-    return plans.size() == 1
-        ? 0
-        : IntStream.range(0, landings(order))
-            .mapToDouble(landing -> surchargeSeconds(order, landing, plans))
-            .sum();
+  double surchargeSeconds(@NotNull StopOrder order, int ships, @NotNull IntUnaryOperator shipsAt) {
+    double seconds = 0;
+    for (int landing = 0; ships > 1 && landing < landings(order); landing++) {
+      seconds += surchargeSeconds(order, landing, ships, shipsAt);
+    }
+    return seconds;
   }
 
-  private static long shipsHandled(int landing, @NotNull List<CargoPlan> plans) {
-    return plans.stream()
-        .filter(plan ->
-            plan.lots().stream()
-                .anyMatch(lot -> lot.buyStop() == landing || lot.sellStop() == landing))
-        .count();
+  /** Returns how many ships load or unload at a landing. */
+  static int shipsHandled(int landing, @NotNull List<CargoPlan> plans) {
+    return (int)
+        plans.stream()
+            .filter(plan ->
+                plan.lots().stream()
+                    .anyMatch(lot -> lot.buyStop() == landing || lot.sellStop() == landing))
+            .count();
   }
 
   /** Describes what each ship does at a landing. */

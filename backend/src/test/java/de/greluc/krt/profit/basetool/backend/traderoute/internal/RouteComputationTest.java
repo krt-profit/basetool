@@ -134,7 +134,7 @@ class RouteComputationTest {
         new RouteAvoidances(
             Set.of(new AvoidedConnection(new UUID(3, 1), new UUID(3, 2))), Set.of());
 
-    RouteComputationResult result = computation.search(request(gone), () -> false);
+    RouteComputationResult result = computation.search(request(gone), _ -> {}, () -> false);
 
     assertThat(result.vanished()).isEqualTo(gone);
     assertThat(result.dataVersion()).isEqualTo("v1");
@@ -145,7 +145,7 @@ class RouteComputationTest {
   }
 
   private RouteComputationResult compute() {
-    return computation.search(request(RouteAvoidances.DEFAULT), () -> false);
+    return computation.search(request(RouteAvoidances.DEFAULT), _ -> {}, () -> false);
   }
 
   private ResolvedRequest request(RouteAvoidances vanished) {

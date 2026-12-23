@@ -283,6 +283,26 @@ class RoutePlanTest {
   }
 
   @Test
+  void aStopNoShipCanPayForOnItsOwnIsLeftOut() {
+    HandMadeMarket market =
+        new HandMadeMarket()
+            .terminal(1, 11, DOCK)
+            .terminal(2, 12, DOCK)
+            .terminal(3, 13, DOCK)
+            .sells(1, ORE, 100, 5)
+            .buys(2, ORE, 200, 5)
+            .sells(2, GAS, 2_400, 1)
+            .buys(3, GAS, 9_000, 1);
+    RouteQuery query =
+        query(RouteObjective.MAX_PROFIT, 3, false, 1, ship(50, 1_000), ship(50, 1_000));
+
+    assertThat(search(market, query).routes())
+        .isNotEmpty()
+        .allSatisfy(plan ->
+            assertThat(plan.stops()).allSatisfy(stop -> assertThat(stop.trades()).isNotEmpty()));
+  }
+
+  @Test
   void onlyProbablyAvailableRowsCountWhenAskedFor() {
     HandMadeMarket market =
         new HandMadeMarket()
@@ -347,7 +367,7 @@ class RoutePlanTest {
             HandMadeMarket.legs(),
             new SearchEffort(5, 5, 8, 2, 8),
             () -> false)
-        .run();
+        .run(_ -> {});
   }
 
   private static RouteQuery query(

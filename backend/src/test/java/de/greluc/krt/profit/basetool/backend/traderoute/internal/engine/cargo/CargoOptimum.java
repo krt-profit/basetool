@@ -26,12 +26,15 @@ import java.util.List;
  * The optimum of the linear program over fractions of an SCU.
  *
  * @param profit its profit
- * @param roundingLoss the margin of one SCU of every path it carries a fraction of, with what that
- *     money could still earn afterwards
+ * @param roundingLoss the margin of one SCU of every path it uses, with what that money could still
+ *     earn afterwards; rounding one path down can leave the cash for a whole SCU of the next one
+ *     short
  */
 record CargoOptimum(double profit, double roundingLoss) {
 
-  private static final double WHOLE = 1e-6;
+  /** The amount up to which the solver's error hides whether a path is used. */
+  private static final double UNUSED = 1e-6;
+
   private static final double RELATIVE_SOLVER_ERROR = 1e-7;
 
   static CargoOptimum of(List<StopOffers> stops, List<CargoHold> holds) {
@@ -44,10 +47,7 @@ record CargoOptimum(double profit, double roundingLoss) {
       TradePath path = paths.get(i % paths.size());
       long margin = path.margin();
       profit += amounts[i] * margin;
-      loss +=
-          Math.abs(amounts[i] - Math.rint(amounts[i])) > WHOLE
-              ? margin * onward[path.sellStop()]
-              : 0;
+      loss += amounts[i] > UNUSED ? margin * onward[path.sellStop()] : 0;
     }
     return new CargoOptimum(profit, loss);
   }

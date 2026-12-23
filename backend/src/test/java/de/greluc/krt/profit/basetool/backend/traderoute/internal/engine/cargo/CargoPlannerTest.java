@@ -187,6 +187,23 @@ class CargoPlannerTest {
   }
 
   @Test
+  void aPathRoundedDownCanLeaveAWholeOneUnpaid() {
+    List<StopOffers> stops =
+        List.of(
+            stop(List.of(new Purchase(ORE, 100, 100)), List.of()),
+            stop(List.of(new Purchase(GAS, 1_153, 1)), List.of(new Sale(ORE, 110, 100))),
+            stop(List.of(), List.of(new Sale(GAS, 5_000, 1))));
+    CargoHold hold = new CargoHold(100, 1_050L);
+
+    CargoPlan plan = planner.plan(stops, hold);
+
+    CargoOptimum optimum = CargoOptimum.of(stops, List.of(hold));
+    assertThat(optimum.profit()).isCloseTo(3_847 + 105, within(0.01));
+    assertThat(plan.profit()).isEqualTo(100);
+    assertThat(optimum.roundingLoss()).isGreaterThanOrEqualTo(optimum.profit() - plan.profit());
+  }
+
+  @Test
   void theSameStopsGiveTheSamePlanWhateverWasPlannedBefore() {
     List<StopOffers> stops = CargoInstances.large(new SplittableRandom(7));
     CargoHold hold = new CargoHold(500, 90_000_000L);

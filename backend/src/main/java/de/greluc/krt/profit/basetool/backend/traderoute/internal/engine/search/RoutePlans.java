@@ -79,7 +79,11 @@ record RoutePlans(@NotNull RouteMarket market, @NotNull RouteClock clock) {
         trades,
         clock.handling(route.order(), landing, route.plans()),
         clock.overheadSeconds(route.order(), landing),
-        clock.surchargeSeconds(route.order(), landing, route.plans()));
+        clock.surchargeSeconds(
+            route.order(),
+            landing,
+            route.plans().size(),
+            at -> RouteClock.shipsHandled(at, route.plans())));
   }
 
   @NotNull
