@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveFacts;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -44,6 +45,7 @@ class StoredQuantumDriveCatalogue implements QuantumDriveCatalogue {
 
   private final ShipTypeLoadoutPortRepository ports;
   private final GameItemRepository gameItems;
+  private final QuantumDriveRepository drives;
 
   @NotNull
   @Override
@@ -66,6 +68,12 @@ class StoredQuantumDriveCatalogue implements QuantumDriveCatalogue {
         .filter(item ->
             ShipComponentType.fromWikiType(item.getWikiType()) == ShipComponentType.QUANTUM_DRIVE)
         .isPresent();
+  }
+
+  @NotNull
+  @Override
+  public List<QuantumDriveFacts> drives() {
+    return drives.findAllOfType(ShipComponentType.QUANTUM_DRIVE.getWikiType());
   }
 
   private static boolean takesDrive(@NotNull ShipTypeLoadoutPort port) {

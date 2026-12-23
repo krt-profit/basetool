@@ -273,7 +273,7 @@ a row cost their loading only, no second overhead.
   without a readable capacity.
 - A drive missing one of the model fields, or failing the plausibility check (`engageSpeed ≥
   driveSpeed`, an acceleration of 0), is replaced by the **median of the complete drives of the same
-  size**.
+  size**, each value by its own median. Only a drive a new reference may take counts for it.
 - Loading values not imported fall back to configured defaults with the 4.10.0 values.
 - A route with an unknown leg has an unknown duration: the time objectives skip it, maximum profit
   without a time limit shows it with "time unknown". Estimated routes compete normally.
@@ -282,6 +282,8 @@ a row cost their loading only, no second overhead.
 **Acceptance**
 
 - [ ] Each gap reason sets the marker; an implausible drive is replaced by the size median.
+
+**Enforced by (the median):** `DriveTableTest`, `QuantumDriveFactsIntegrationTest`
 
 ### Ships
 

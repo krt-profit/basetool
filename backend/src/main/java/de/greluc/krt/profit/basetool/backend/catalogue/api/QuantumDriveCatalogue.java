@@ -19,6 +19,7 @@
 
 package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
+import java.util.List;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 
@@ -41,4 +42,12 @@ public interface QuantumDriveCatalogue {
    * @return {@code true} when the item exists and is one
    */
   boolean isQuantumDrive(@NotNull UUID gameItemId);
+
+  /**
+   * Reads every quantum drive of the catalogue.
+   *
+   * @return the drives, ordered by id
+   */
+  @NotNull
+  List<QuantumDriveFacts> drives();
 }
