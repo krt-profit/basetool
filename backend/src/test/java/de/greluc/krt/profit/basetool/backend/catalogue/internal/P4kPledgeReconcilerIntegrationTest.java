@@ -972,7 +972,7 @@ class P4kPledgeReconcilerIntegrationTest {
   private static P4kImportContext apply(
       @NotNull P4kCatalogue catalogue, boolean createItemsAndShips) {
     return P4kImportContext.forApply(
-        catalogue, NOW, UUID.randomUUID(), createItemsAndShips, Set.of());
+        catalogue, NOW, UUID.randomUUID(), createItemsAndShips, false, Set.of());
   }
 
   @NotNull

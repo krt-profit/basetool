@@ -3191,10 +3191,11 @@ is hidden from players (`visibleToPlayer` `false`) or holds impounded goods (`im
 `true`). Such an object opens one review case `STORAGE_REGISTRATION_GONE` of kind
 `STARMAP_OBJECT` (REQ-P4K-016) with the object's GUID and row; the report names it by the curated
 name of its place. A place whose GUID moves in the same run (REQ-P4K-116) is checked against its new
-game data. A run closes the case once the storage is back or no offered place sits on the object,
-and reopens a case it closed; a run that does not state the registrations opens and closes none,
-and a partial starmap catalogue settles only the objects it lists. The import never deletes or
-hides a place.
+game data, and one whose link case that requirement opens gets no second case. A run closes the case
+once the storage is back or no offered place sits on the object, and reopens a case it closed; a run
+that does not state the registrations checks only the objects a complete starmap catalogue no longer
+lists, and a partial starmap catalogue settles only the objects it lists. The import never deletes
+or hides a place.
 
 An admin resolves the case as **keep**, which leaves the places offered and is never reopened, or
 **hide**, which sets „In Auswahllisten ausblenden" (`location.hidden`) on the offered place on
@@ -3213,7 +3214,8 @@ path. V494 adds the reason to `p4k_review_case`; the open cases count in
   known object opens none.
 - [x] A hidden place opens no case.
 - [x] An object a complete starmap catalogue no longer lists opens the case for the place on it.
-- [x] A run that does not state the registrations opens no case and leaves an open one open.
+- [x] A run that does not state the registrations opens no case for an object it lists and leaves an
+  open one open.
 - [x] Hide hides the places, not the object, and audits the case and each place; keep leaves them
   offered, and the next APPLY does not reopen the case.
 - [x] The workspace shows the object's starmap path, offers no proposal and asks for a decision.
@@ -3343,8 +3345,8 @@ overwritten by an import, and each manual change is an audit event (REQ-P4K-046)
 
 **The link of a city or space station with a storage place is protected.** An import neither clears
 nor moves it while its object is alive, and links such a row to no object but the place's: a run that
-would relink or unlink it, or that finds no
-successor for a vanished object (REQ-P4K-116), leaves the link and opens a review case. An admin's
+would relink or unlink it, or that finds no successor for a vanished object (REQ-P4K-116), leaves the
+link and opens a review case. An admin's
 `CLEAR` is refused with `409`, and `SET` moves the storage place along (REQ-P4K-117).
 
 **Acceptance**
@@ -3505,14 +3507,32 @@ Several matches, or a place without a city or space station, open one review cas
 where there is one. Until an admin decides, the place keeps its id, its stock and its mark „nicht
 mehr im Spiel".
 
+The object is gone when the run's sweep marks it or an earlier one did; a sweep the mass guard holds
+back (REQ-P4K-012) moves nothing. A place on a city and a space station moves only when both together
+match one object. A match that carries a place, that several places without an object match, or that
+belongs to a row an admin linked is no successor. With a match that is no successor the case is
+`STARMAP_LINK_PROTECTED` of the city, else of the space station (REQ-P4K-035); without a match it is
+`STORAGE_REGISTRATION_GONE` (REQ-P4K-088). Several matches that later shrink to one move the place
+and close the case.
+
+The place's row takes every column the import writes, so what an admin set on it stays: its
+visibility override and its hiding (REQ-P4K-038). Every reference to the absorbed row names the
+place's row then, open review cases and origin attestations (REQ-P4K-085) included, and a preview
+reports the move without making it. The change report shows it as a `CHANGED` row `p4k_uuid` with the
+old and the new GUID, named by the place, and lists the old GUID as no vanished object. `V563` makes
+the unique constraint on `starmap_object.p4k_uuid` deferrable, so one statement moves a GUID between
+two rows and the feeds announce a place's entries once.
+
 **Acceptance**
 
-- [ ] A station that returns under a new GUID keeps its storage place, its stock and its id, and the
+- [x] A station that returns under a new GUID keeps its storage place, its stock and its id, and the
   feeds announce its entries with the new `guid`.
-- [ ] Two possible successors move nothing and open one review case.
-- [ ] A partial starmap catalogue moves nothing.
+- [x] Two possible successors move nothing and open one review case.
+- [x] A partial starmap catalogue moves nothing.
 
-**ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
+**Enforced by:** `P4kStoragePlaceFollowTest`, `StarmapObjectMoverColumnsTest` · **Code:**
+`P4kStarmapLinker`, `StarmapGonePlaces`, `P4kStarmapAbsence`, `P4kStoragePlaceFollower`,
+`StarmapObjectMover`, `StarmapObjectReference`, `P4kSweeper` (V563) · **ADR:** [ADR-0480](../adr/0480-a-storage-place-and-its-starmap-object-share-one-id.md) · **Issues:** #4361
 
 ### REQ-P4K-117 — an admin moves a storage place to another object by relinking its station
 
@@ -4018,7 +4038,8 @@ storage case's hide hides (REQ-P4K-088), each
 manual starmap link (REQ-P4K-035), shop link (REQ-P4K-043), visibility override (REQ-P4K-038) and
 surface type (REQ-P4K-118),
 each storage place an admin creates on a non-UEX node (REQ-P4K-036), each storage-place proposal
-an admin dismisses (REQ-P4K-086), each item an admin hides
+an admin dismisses (REQ-P4K-086), each storage place an APPLY moves to a new GUID (REQ-P4K-116),
+each item an admin hides
 as not obtainable or offers again (REQ-P4K-048), each concept-ship override an admin changes and
 each concept mark that moves with it (REQ-P4K-081), each material an APPLY hides as sourceless
 (REQ-P4K-075) or retires as a leftover (REQ-P4K-076…078), and each correction a curator makes,
@@ -4038,7 +4059,8 @@ The starmap's events are recorded: `CATALOGUE_STARMAP_LINK_SET`, `…_LINK_CLEAR
 `…_LINK_RELEASED` (subject the UEX row, details `kind`, `starmapObjectId`,
 `previousStarmapObjectId`), `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN`,
 `CATALOGUE_STORAGE_PLACE_CREATED` and `CATALOGUE_STORAGE_PLACE_PROPOSAL_DISMISSED` (subject the
-starmap object, details `guid`); the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and
+starmap object, details `guid`), and `CATALOGUE_STORAGE_PLACE_GUID_MOVED` (subject the place,
+details `guid`, `previousGuid`); the shop's are `CATALOGUE_SHOP_LINK_SET`, `…_LINK_CLEARED` and
 `…_LINK_RELEASED` (subject the shop, details `terminalId`, `previousTerminalId`); an item's hide
 and offer-again is `CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED` (subject the item, details
 `obtainable`); a ship type's concept-ship override is `CATALOGUE_SHIP_TYPE_CONCEPT_OVERRIDE_CHANGED`
@@ -4049,6 +4071,7 @@ and offer-again is `CATALOGUE_GAME_ITEM_OBTAINABILITY_CHANGED` (subject the item
 `P4kImportJobServiceTest`, `P4kImportJobRunnerTest`, `P4kImportServiceSweepTest` (the mass-guard
 override), `P4kReviewServiceTest` (the review
 resolutions), `P4kStarmapLinkTest`, `StarmapVisibilityTest`, `LocationStarmapNodeTest`,
+`P4kStoragePlaceFollowTest` (the moved storage place),
 `P4kShopTerminalLinkTest`, `GameItemAdminServiceTest` (the item hide),
 `ShipTypeConceptOverrideControllerTest` (the concept-ship override) · **ADR:** [ADR-0346](../adr/0346-catalogue-admin-activity-is-audited-in-its-own-domain.md) · **Issues:** #2901, #3032
 

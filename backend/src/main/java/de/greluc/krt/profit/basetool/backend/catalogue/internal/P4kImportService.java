@@ -138,7 +138,7 @@ public class P4kImportService {
             catalogue, Instant.now(), reviewCaseRepository.findAdminClosedKeys());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
-    sweepAndFollow(catalogue, context, reconciled, false);
+    sweepAndFollow(catalogue, context, reconciled);
     return new P4kPreview(
         result(catalogue, build, context, reconciled.ingredientsResolved()),
         context.getReport().changes());
@@ -187,11 +187,11 @@ public class P4kImportService {
             now,
             run.getId(),
             request.choices().createItemsAndShips(),
+            request.choices().overrideMassGuard(),
             reviewCaseRepository.findAdminClosedKeys());
     corrections.reportInto(context.getReport());
     P4kReconcilers.Outcome reconciled = reconcile(payload, catalogue, context);
-    final List<P4kKind> overridden =
-        sweepAndFollow(catalogue, context, reconciled, request.choices().overrideMassGuard());
+    final List<P4kKind> overridden = sweepAndFollow(catalogue, context, reconciled);
     run.setKinds(kinds(catalogue.head(), context.getReport()));
     final int unmatchedRowsDropped =
         recorder.record(run.getId(), context.getReport(), run.completeKinds());
@@ -231,18 +231,15 @@ public class P4kImportService {
    * @param catalogue the catalogue
    * @param context the run
    * @param reconciled the outcome of reconciliation
-   * @param overrideMassGuard whether a kind is swept past the mass guard
    * @return the kinds swept only because of the override
    */
   @NotNull
   private List<P4kKind> sweepAndFollow(
       @NotNull P4kCatalogue catalogue,
       @NotNull P4kImportContext context,
-      @NotNull P4kReconcilers.Outcome reconciled,
-      boolean overrideMassGuard) {
-    final List<P4kKind> overridden =
-        new ArrayList<>(sweeper.sweep(catalogue, context, overrideMassGuard));
-    if (pledgeReconciler.reconcile(catalogue, context, overrideMassGuard)) {
+      @NotNull P4kReconcilers.Outcome reconciled) {
+    final List<P4kKind> overridden = new ArrayList<>(sweeper.sweep(catalogue, context));
+    if (pledgeReconciler.reconcile(catalogue, context, context.isOverrideMassGuard())) {
       overridden.add(P4kKind.SHIP_PLEDGE);
     }
     reconcilers.reviewMaterials(reconciled, context);

@@ -25,6 +25,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 /**
  * Decides the links of one run's UEX location rows, parents first (REQ-P4K-035, REQ-P4K-060). A
@@ -80,21 +81,22 @@ final class StarmapLinkRun {
     Map<StarmapPlaceKind, Map<String, UUID>> links = linked.byKind();
     if (row.kind() == StarmapPlaceKind.TERMINAL
         || (row.kind() != StarmapPlaceKind.STAR_SYSTEM && row.starSystemLink(links) == null)) {
-      return new Decision(null, null);
+      return new Decision(null, List.of(), null);
     }
     if (row.kind() == StarmapPlaceKind.ORBIT) {
       UUID twin = planetTwin(row);
-      return new Decision(twin == null ? null : linkByRow.get(twin), null);
+      return new Decision(twin == null ? null : linkByRow.get(twin), List.of(), null);
     }
     List<UUID> found = candidates.find(row, row.linkedParents(links));
     if (found.size() == 1) {
-      return new Decision(found.getFirst(), null);
+      return new Decision(found.getFirst(), found, null);
     }
     if (!caseRules.opensCase(row, found)) {
-      return new Decision(null, null);
+      return new Decision(null, found, null);
     }
     return new Decision(
         null,
+        found,
         found.isEmpty()
             ? P4kReviewReason.STARMAP_LINK_NOT_FOUND
             : P4kReviewReason.STARMAP_LINK_AMBIGUOUS);
@@ -129,7 +131,12 @@ final class StarmapLinkRun {
    * A row's decided link.
    *
    * @param target the GUID of the object the row links to, or {@code null}
+   * @param found the GUIDs of the objects its names match; empty for a row that is not matched by
+   *     name
    * @param caseReason the review case an unlinked row opens, or {@code null} for none
    */
-  record Decision(@Nullable UUID target, @Nullable P4kReviewReason caseReason) {}
+  record Decision(
+      @Nullable UUID target,
+      @NotNull @Unmodifiable List<UUID> found,
+      @Nullable P4kReviewReason caseReason) {}
 }

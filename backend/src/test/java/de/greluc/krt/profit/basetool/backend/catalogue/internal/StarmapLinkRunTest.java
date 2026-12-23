@@ -57,7 +57,7 @@ class StarmapLinkRunTest {
     P4kStarmapTree tree = builder.build();
     StarmapLinkRun run =
         new StarmapLinkRun(
-            new StarmapCandidates(tree),
+            new StarmapCandidates(tree, Set.of()),
             new StarmapCaseRules(tree, terminals, storagePlaces),
             planets);
     run.record(
@@ -75,7 +75,8 @@ class StarmapLinkRunTest {
     StarmapPlaceRow terminal =
         StarmapPlaceRowBuilder.terminal("Lorville", "Lorville", "item").build();
 
-    assertThat(run().decide(terminal)).isEqualTo(new StarmapLinkRun.Decision(null, null));
+    assertThat(run().decide(terminal))
+        .isEqualTo(new StarmapLinkRun.Decision(null, List.of(), null));
   }
 
   @Test
@@ -83,7 +84,7 @@ class StarmapLinkRunTest {
     StarmapPlaceRow planet =
         StarmapPlaceRowBuilder.row(StarmapPlaceKind.PLANET, "Hurston").starSystem("Ellis").build();
 
-    assertThat(run().decide(planet)).isEqualTo(new StarmapLinkRun.Decision(null, null));
+    assertThat(run().decide(planet)).isEqualTo(new StarmapLinkRun.Decision(null, List.of(), null));
   }
 
   @Test
@@ -95,7 +96,7 @@ class StarmapLinkRunTest {
     StarmapPlaceRow orbit =
         StarmapPlaceRowBuilder.row(StarmapPlaceKind.ORBIT, "Hurston").uexId(116).build();
 
-    assertThat(run.decide(orbit)).isEqualTo(new StarmapLinkRun.Decision(hurston, null));
+    assertThat(run.decide(orbit)).isEqualTo(new StarmapLinkRun.Decision(hurston, List.of(), null));
   }
 
   @Test
@@ -110,8 +111,8 @@ class StarmapLinkRunTest {
             .uexId(334)
             .build();
 
-    assertThat(run.decide(twin)).isEqualTo(new StarmapLinkRun.Decision(null, null));
-    assertThat(run.decide(lagrange)).isEqualTo(new StarmapLinkRun.Decision(null, null));
+    assertThat(run.decide(twin)).isEqualTo(new StarmapLinkRun.Decision(null, List.of(), null));
+    assertThat(run.decide(lagrange)).isEqualTo(new StarmapLinkRun.Decision(null, List.of(), null));
   }
 
   @Test
@@ -123,7 +124,7 @@ class StarmapLinkRunTest {
     StarmapPlaceRow everus =
         StarmapPlaceRowBuilder.row(StarmapPlaceKind.SPACE_STATION, "Everus Harbor").build();
 
-    assertThat(run().decide(olisar)).isEqualTo(new StarmapLinkRun.Decision(null, null));
+    assertThat(run().decide(olisar)).isEqualTo(new StarmapLinkRun.Decision(null, List.of(), null));
     assertThat(run().decide(everus).caseReason()).isEqualTo(P4kReviewReason.STARMAP_LINK_NOT_FOUND);
   }
 
@@ -133,8 +134,8 @@ class StarmapLinkRunTest {
     StarmapPlaceRow outpost =
         StarmapPlaceRowBuilder.row(StarmapPlaceKind.OUTPOST, "Bloodshot Ridge").build();
 
-    assertThat(run().decide(poi)).isEqualTo(new StarmapLinkRun.Decision(null, null));
-    assertThat(run().decide(outpost)).isEqualTo(new StarmapLinkRun.Decision(null, null));
+    assertThat(run().decide(poi)).isEqualTo(new StarmapLinkRun.Decision(null, List.of(), null));
+    assertThat(run().decide(outpost)).isEqualTo(new StarmapLinkRun.Decision(null, List.of(), null));
   }
 
   @Test
@@ -158,7 +159,7 @@ class StarmapLinkRunTest {
     StarmapPlaceRow poi =
         StarmapPlaceRowBuilder.row(StarmapPlaceKind.POI, "Mining Base #XJZ-JR2").build();
 
-    assertThat(run().decide(poi)).isEqualTo(new StarmapLinkRun.Decision(null, null));
+    assertThat(run().decide(poi).caseReason()).isNull();
     assertThat(run(List.of(), Set.of(depot), List.of()).decide(poi).caseReason())
         .isEqualTo(P4kReviewReason.STARMAP_LINK_AMBIGUOUS);
   }
