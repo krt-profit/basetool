@@ -55,6 +55,7 @@ import org.jetbrains.annotations.Unmodifiable;
  * @param excludedTerminalIds the terminals that are never stops, whatever the other settings
  * @param commodities which commodities may be traded
  * @param offers how good data and ratings must be
+ * @param avoided the jump connections and star systems the route must not take
  */
 public record RouteRequest(
     @NotNull @NotEmpty @Size(max = RouteRequestLimits.MAX_SHIPS)
@@ -72,7 +73,8 @@ public record RouteRequest(
     @With @Unmodifiable @Size(max = RouteRequestLimits.MAX_LISTED)
         Set<@NotNull UUID> excludedTerminalIds,
     @With @Valid RouteCommodityFilters commodities,
-    @Valid RouteOfferFilters offers) {
+    @Valid RouteOfferFilters offers,
+    @Valid RouteAvoidances avoided) {
 
   /** Copies the lists and fills in what the request leaves out. */
   public RouteRequest {
@@ -82,6 +84,7 @@ public record RouteRequest(
     excludedTerminalIds = copyOr(excludedTerminalIds, Set.of());
     commodities = commodities == null ? RouteCommodityFilters.DEFAULT : commodities;
     offers = offers == null ? RouteOfferFilters.DEFAULT : offers;
+    avoided = avoided == null ? RouteAvoidances.DEFAULT : avoided;
   }
 
   /**

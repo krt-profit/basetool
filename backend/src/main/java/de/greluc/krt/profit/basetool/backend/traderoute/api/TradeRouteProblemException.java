@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.backend.traderoute.api;
 
 import de.greluc.krt.profit.basetool.backend.kernel.DomainProblem;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.Getter;
@@ -41,6 +42,9 @@ public final class TradeRouteProblemException extends DomainProblem {
   /** The id an unknown-reference refusal is about; {@code null} for every other code. */
   private final @Nullable UnknownRouteReference unknownReference;
 
+  /** The names of the systems out of reach; empty for every other code. */
+  private final @NotNull @Unmodifiable List<String> unreachableSystems;
+
   /**
    * Creates the exception.
    *
@@ -49,16 +53,18 @@ public final class TradeRouteProblemException extends DomainProblem {
    */
   public TradeRouteProblemException(
       @NotNull TradeRouteProblemCode problemCode, @NotNull String messageKey) {
-    this(problemCode, messageKey, null);
+    this(problemCode, messageKey, null, List.of());
   }
 
   private TradeRouteProblemException(
       @NotNull TradeRouteProblemCode problemCode,
       @NotNull String messageKey,
-      @Nullable UnknownRouteReference unknownReference) {
+      @Nullable UnknownRouteReference unknownReference,
+      @NotNull List<String> unreachableSystems) {
     super(messageKey);
     this.problemCode = problemCode;
     this.unknownReference = unknownReference;
+    this.unreachableSystems = List.copyOf(unreachableSystems);
   }
 
   /**
@@ -76,7 +82,23 @@ public final class TradeRouteProblemException extends DomainProblem {
     return new TradeRouteProblemException(
         TradeRouteProblemCode.TRADE_ROUTE_UNKNOWN_REFERENCE,
         messageKey,
-        new UnknownRouteReference(pointer, id));
+        new UnknownRouteReference(pointer, id),
+        List.of());
+  }
+
+  /**
+   * Creates the refusal of terminals that cannot all reach each other.
+   *
+   * @param systemNames the names of the star systems out of reach
+   * @return the exception
+   */
+  @NotNull
+  public static TradeRouteProblemException unreachable(@NotNull List<String> systemNames) {
+    return new TradeRouteProblemException(
+        TradeRouteProblemCode.TRADE_ROUTE_SYSTEM_UNREACHABLE,
+        "error.traderoute.terminals.systemUnreachable",
+        null,
+        systemNames);
   }
 
   @Override
@@ -93,6 +115,18 @@ public final class TradeRouteProblemException extends DomainProblem {
   @Override
   public String logLabel() {
     return "Trade-route rule";
+  }
+
+  /**
+   * Adds the systems out of reach to the problem body.
+   *
+   * @return {@code starSystems} with their names, or nothing for every other code
+   */
+  @NotNull
+  @Unmodifiable
+  @Override
+  public Map<String, Object> extraProperties() {
+    return unreachableSystems.isEmpty() ? Map.of() : Map.of("starSystems", unreachableSystems);
   }
 
   @NotNull

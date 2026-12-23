@@ -66,6 +66,14 @@ class StoredTradeCatalogue implements TradeCatalogueReader {
   @NotNull
   @Unmodifiable
   @Override
+  public Map<UUID, String> starSystemNames(@NotNull Set<UUID> ids) {
+    return starSystems.findAllById(ids).stream()
+        .collect(Collectors.toUnmodifiableMap(StarSystem::getId, StarSystem::getName));
+  }
+
+  @NotNull
+  @Unmodifiable
+  @Override
   public List<TradeTerminalFacts> terminals() {
     TradePlaces places =
         new TradePlaces(

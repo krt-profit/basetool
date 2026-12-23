@@ -36,6 +36,7 @@ import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.Set;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.jetbrains.annotations.Nullable;
@@ -80,6 +81,13 @@ class StoredTradeCatalogueIntegrationTest {
     system.setName(SYSTEM);
     system.setIsAvailableLive(true);
     starSystems.save(system);
+  }
+
+  @Test
+  @DisplayName("a star system reads with its name, an unknown id is left out")
+  void aStarSystemReadsWithItsName() {
+    assertThat(reader.starSystemNames(Set.of(system.getId(), UUID.randomUUID())))
+        .isEqualTo(Map.of(system.getId(), SYSTEM));
   }
 
   @Test

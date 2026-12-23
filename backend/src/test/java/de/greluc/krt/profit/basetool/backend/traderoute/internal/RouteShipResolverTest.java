@@ -26,6 +26,7 @@ import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import de.greluc.krt.profit.basetool.backend.catalogue.api.LandingPadSize;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveCatalogue;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.QuantumDriveSupport;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
@@ -97,7 +98,7 @@ class RouteShipResolverTest {
   void aCountStandsForIdenticalShips() {
     RouteShipEntry entry = new RouteShipEntry(type.getId(), 3, null, null, 10, 5_000L);
 
-    List<RouteShip> ships = resolver.resolve(List.of(entry), MEMBER);
+    List<RouteShip> ships = ships(entry);
 
     RouteShip each = new RouteShip(type.getId(), null, CAPACITY, 10, 5_000L, null, true);
     assertThat(ships).containsExactly(each, each, each);
@@ -122,7 +123,7 @@ class RouteShipResolverTest {
     type.setHidden(true);
     UUID shipId = hangarShip(MEMBER);
 
-    assertThat(resolver.resolve(List.of(fromHangar(shipId)), MEMBER))
+    assertThat(ships(fromHangar(shipId)))
         .singleElement()
         .satisfies(ship -> {
           assertThat(ship.shipTypeId()).isEqualTo(type.getId());
@@ -200,7 +201,7 @@ class RouteShipResolverTest {
     RouteShipEntry all = new RouteShipEntry(type.getId(), null, null, null, CAPACITY, null);
     RouteShipEntry more = new RouteShipEntry(type.getId(), null, null, null, CAPACITY + 1, null);
 
-    assertThat(resolver.resolve(List.of(all), MEMBER).getFirst().plannedScu()).isZero();
+    assertThat(ships(all).getFirst().plannedScu()).isZero();
     assertThatThrownBy(() -> resolver.resolve(List.of(more), MEMBER))
         .isInstanceOf(BadRequestException.class)
         .hasMessage("error.traderoute.ship.reserveAboveCapacity");
@@ -214,18 +215,35 @@ class RouteShipResolverTest {
     when(quantumDrives.supportOf(type)).thenReturn(QuantumDriveSupport.UNKNOWN_DRIVE);
     drives(query -> query.equals(new ShipDriveQuery(type.getId(), null, null)) ? UNKNOWN : KNOWN);
 
-    List<RouteShip> ships =
+    List<FlyingShip> ships =
         resolver.resolve(
             List.of(ofType(type.getId(), null), ofType(type.getId(), drive), fromHangar(shipId)),
             MEMBER);
 
-    assertThat(ships).extracting(RouteShip::driveKnown).containsExactly(false, true, true);
+    assertThat(ships)
+        .extracting(ship -> ship.ship().driveKnown())
+        .containsExactly(false, true, true);
+    assertThat(ships)
+        .extracting(FlyingShip::drive)
+        .containsExactly(null, TestDrives.TS_2, TestDrives.TS_2);
     verify(shipDrives)
         .effectiveOf(
             List.of(
                 new ShipDriveQuery(type.getId(), null, null),
                 new ShipDriveQuery(type.getId(), null, drive),
                 new ShipDriveQuery(type.getId(), shipId, null)));
+  }
+
+  @Test
+  @DisplayName("a ship carries its landing pad size, an unreadable one counts as unknown")
+  void aShipCarriesItsSize() {
+    type.setPadType("L");
+    assertThat(resolver.resolve(List.of(ofType(type.getId(), null)), MEMBER).getFirst().size())
+        .isEqualTo(LandingPadSize.L);
+
+    type.setPadType("huge");
+    assertThat(resolver.resolve(List.of(ofType(type.getId(), null)), MEMBER).getFirst().size())
+        .isNull();
   }
 
   @Test
@@ -256,6 +274,10 @@ class RouteShipResolverTest {
         .doAnswer(call -> call.<List<ShipDriveQuery>>getArgument(0).stream().map(answer).toList())
         .when(shipDrives)
         .effectiveOf(any());
+  }
+
+  private List<RouteShip> ships(RouteShipEntry entry) {
+    return resolver.resolve(List.of(entry), MEMBER).stream().map(FlyingShip::ship).toList();
   }
 
   private void refuses(String messageKey) {

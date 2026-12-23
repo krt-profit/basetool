@@ -43,7 +43,7 @@ class RouteRequestResolverIntegrationTest {
     RouteShipEntry ship = new RouteShipEntry(null, null, UUID.randomUUID(), null, 0, null);
     RouteRequest request =
         new RouteRequest(
-            List.of(ship), null, false, null, null, null, null, null, null, null, null, null, null);
+            List.of(ship), null, false, null, null, null, null, null, null, null, null, null, null, null);
 
     assertThatThrownBy(() -> resolver.resolve(request, UUID.randomUUID()))
         .isInstanceOf(TradeRouteProblemException.class)

@@ -555,15 +555,22 @@ far. One ship's money never funds another ship's purchase. No member balance pre
 - An **avoided system** is neither a stop nor crossed. It beats the systems filter and every other
   place setting.
 - When start, end and forced terminals cannot all reach each other, validation fails and names the
-  unreachable system. Otherwise the engine never places two mutually unreachable terminals in a row.
+  unreachable system (`TRADE_ROUTE_SYSTEM_UNREACHABLE`). Otherwise the engine never places two
+  mutually unreachable terminals in a row. A forced terminal at an avoided gateway is dropped like
+  any other excluded one; one in an avoided system is unreachable.
+- The request names an avoided connection by the orbits of its two gateways. A connection or system
+  the graph does not hold is passed over.
 - Both lists are kept per browser like the rest of the form and enter the fingerprint
   (REQ-TRADE-040).
 - No jump connection carries a risk value; risk enters only through the two lists.
 
 **Acceptance**
 
-- [ ] An avoided connection reroutes through the third system; an unreachable forced terminal fails
+- [x] An avoided connection reroutes through the third system; an unreachable forced terminal fails
   validation with the system's name.
+
+**Enforced by:** `CrossSystemLegTest`, `TunnelRouteSearchTest`, `RouteReachabilityTest`,
+`RouteRequestValidationTest`
 
 #### REQ-TRADE-030 — A detoured leg tells the pilot which way not to fly
 

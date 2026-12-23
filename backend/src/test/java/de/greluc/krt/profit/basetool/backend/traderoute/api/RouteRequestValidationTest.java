@@ -67,6 +67,7 @@ class RouteRequestValidationTest {
     assertThat(request.places()).isEqualTo(RoutePlaceFilters.DEFAULT);
     assertThat(request.commodities()).isEqualTo(RouteCommodityFilters.DEFAULT);
     assertThat(request.offers()).isEqualTo(RouteOfferFilters.DEFAULT);
+    assertThat(request.avoided()).isEqualTo(RouteAvoidances.DEFAULT);
     RouteShipEntry ship = request.ships().getFirst();
     assertThat(ship.ships()).isOne();
     assertThat(ship.reservedScu()).isZero();
@@ -90,6 +91,10 @@ class RouteRequestValidationTest {
   @ValueSource(
       strings = {
         "\"maxStops\":2",
+        "\"avoided\":{}",
+        "\"avoided\":{\"starSystemIds\":[\"" + ID + "\"]}",
+        "\"avoided\":{\"connections\":[{\"gatewayOrbitId\":\"" + ID + "\","
+            + "\"otherGatewayOrbitId\":\"" + OTHER + "\"}]}",
         "\"roundTrip\":true,\"startTerminalId\":\"" + ID + "\"",
         "\"startTerminalId\":\"" + ID + "\",\"endTerminalId\":\"" + OTHER + "\"",
         "\"objective\":\"MAX_PROFIT\"",
@@ -106,6 +111,9 @@ class RouteRequestValidationTest {
   @ValueSource(
       strings = {
         "\"maxStops\":1",
+        "\"avoided\":{\"starSystemIds\":[null]}",
+        "\"avoided\":{\"connections\":[null]}",
+        "\"avoided\":{\"connections\":[{\"gatewayOrbitId\":\"" + ID + "\"}]}",
         "\"roundTrip\":true,\"endTerminalId\":\"" + ID + "\"",
         "\"startTerminalId\":\"" + ID + "\",\"endTerminalId\":\"" + ID + "\"",
         "\"objective\":\"FASTEST\"",
