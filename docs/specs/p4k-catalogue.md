@@ -1518,7 +1518,7 @@ keep their own translations.
 
 The P4K import writes `name_de` for manufacturers, items, ship types, materials, commodity
 categories and starmap objects from `name.de` (REQ-P4K-025, REQ-P4K-034). A blank German text or
-the game's missing-translation marker (a text starting with `!`) leaves the stored value intact.
+the game's missing-translation marker (REQ-P4K-121) leaves the stored value intact.
 The item merge of the SC Wiki / UEX reconciliation moves `name_de` with the P4K GUID. Imports,
 storage and existing API representations keep the German variants. The ship type DTO's
 `descriptionInEnglish` flag indicates the source of its `description` for the display seam.
@@ -4028,6 +4028,43 @@ anything. V308 decoded the rows stored before. The material detail page shows th
 **Enforced by:** `P4kTextTest`, `V308MigrationTest` · **Code:** `P4kText`, `P4kLocalisedText`,
 V308, `catalogue/material-detail.css` · **Moved from:**
 REQ-DATA-025
+
+### REQ-P4K-121 — a marker of the game files is no text
+
+Where the game has no text, its localisation sometimes writes a marker instead. A display text of
+the catalogue that is, as a whole and apart from surrounding blanks, one of these markers reads as
+absent, in either language and whatever field it fills:
+
+- `$%/3.0_N/A`, with any version number;
+- `PLACEHOLDER`, `PH` and `TBD`, in capitals;
+- an engine marker in arrow brackets, such as `<= DEBUG =>`, `<= PLACEHOLDER =>` or `<-=MISSING=->`;
+- the missing translation, `! GERMAN_(GERMANY) TRANSLATION NOT FOUND FOR LOCID: … !`.
+
+A text that holds anything beside a marker is kept as it is, so a stub such as
+`PH - Navy Surplus Description` or `(PH) S42 Towel Rod` stays, and so does a weapon description with
+the line `Attachments: N/A`. Whether a stub is good enough to name a new item is decided by
+REQ-P4K-009. The localisation key of a marked text is kept.
+
+An absent text never clears a stored one, and the P4K import fills an item's and a ship type's
+description only where there is none, so `V552` clears the markers earlier imports stored in their
+`description_en` and `description_de`, with their attestation (REQ-P4K-085).
+
+Measured on the LIVE export of p4kx 0.5.6 (30,809 texts): 980 are a marker, 957 of them missing
+German translations of item names and descriptions; the others are eight times `$%/3.0_N/A` (four
+texts in both languages, the descriptions of six starmap objects), eight times `PLACEHOLDER` and once `PH` (item names),
+three times `TBD`, twice `<-=MISSING=->` (the Bengal and a jetpack) and once `<= DEBUG =>`. No text
+that says anything is among them.
+
+**Acceptance**
+
+- [x] Each marker reads as absent in both languages; the key stays.
+- [x] A text that holds more than a marker is kept.
+- [x] A starmap object whose description is a marker has none, and an item whose German description
+  is the missing translation has only its English one.
+- [x] V552 clears a stored marker with its attestation and leaves every other description.
+
+**Enforced by:** `P4kTextTest`, `P4kStarmapImportTest`, `P4kNamesTest`,
+`V552ClearGameMarkerDescriptionsMigrationTest` · **Code:** `P4kText`, `P4kLocalisedText`, V552
 
 ### REQ-P4K-046 — catalogue admin activity is audited
 

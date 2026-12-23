@@ -191,6 +191,18 @@ class P4kStarmapImportTest {
   }
 
   @Test
+  void aDescriptionThatIsNothingButAGameMarker_isNoDescription() {
+    ObjectNode planet = profiled("Krt Clinic");
+    ((ObjectNode) planet.get("description")).put("en", "$%/3.0_N/A").put("de", "$%/3.0_N/A");
+
+    runs.apply(P4kTestCatalogues.bytes(withAmenities(planet)), false);
+
+    assertThat(stored(PLANET).getDescription()).isNull();
+    assertThat(stored(PLANET).getDescriptionDe()).isNull();
+    assertThat(stored(PLANET).getP4kValueOrigins().columns()).doesNotContainKey("description");
+  }
+
+  @Test
   void amenitiesTheCatalogueCannotName_keepTheStoredOnes() {
     runs.apply(P4kTestCatalogues.bytes(withAmenities(profiled("Krt Clinic"))), false);
 
