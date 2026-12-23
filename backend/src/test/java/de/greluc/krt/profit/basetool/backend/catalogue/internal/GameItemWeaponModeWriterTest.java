@@ -150,7 +150,7 @@ class GameItemWeaponModeWriterTest {
 
   @Test
   void aToolBeam_storesItsValues_andAChangedValueRewritesTheEntry() {
-    writer.write(item, List.of(REPAIR), ORIGIN, List.of(), false);
+    writer.write(item, List.of(REPAIR), ORIGIN, List.of());
 
     ArgumentCaptor<GameItemWeaponMode> saved = ArgumentCaptor.forClass(GameItemWeaponMode.class);
     verify(repository).save(saved.capture());
@@ -177,8 +177,8 @@ class GameItemWeaponModeWriterTest {
             new P4kItemStats.Tool(null, null, null, 8.0, null),
             null,
             null);
-    assertThat(writer.write(item, List.of(REPAIR), ORIGIN, List.of(row), false)).isFalse();
-    assertThat(writer.write(item, List.of(healing), ORIGIN, List.of(row), false)).isTrue();
+    assertThat(writer.write(item, List.of(REPAIR), ORIGIN, List.of(row))).isFalse();
+    assertThat(writer.write(item, List.of(healing), ORIGIN, List.of(row))).isTrue();
     assertThat(row)
         .extracting(
             GameItemWeaponMode::getModeKind,
@@ -189,7 +189,7 @@ class GameItemWeaponModeWriterTest {
 
   @Test
   void aBeam_storesItsDamagePerSecondAndRangesAlone() {
-    boolean changed = writer.write(item, List.of(BEAM), ORIGIN, List.of(), false);
+    boolean changed = writer.write(item, List.of(BEAM), ORIGIN, List.of());
 
     assertThat(changed).isTrue();
     ArgumentCaptor<GameItemWeaponMode> saved = ArgumentCaptor.forClass(GameItemWeaponMode.class);
@@ -222,8 +222,8 @@ class GameItemWeaponModeWriterTest {
             null,
             null);
 
-    assertThat(writer.write(item, List.of(BEAM), ORIGIN, List.of(beam), false)).isFalse();
-    assertThat(writer.write(item, List.of(stronger), ORIGIN, List.of(beam), false)).isTrue();
+    assertThat(writer.write(item, List.of(BEAM), ORIGIN, List.of(beam))).isFalse();
+    assertThat(writer.write(item, List.of(stronger), ORIGIN, List.of(beam))).isTrue();
     assertThat(beam.getDamagePerSecond()).isEqualTo(2000.0);
     verifyNoInteractions(repository);
   }
@@ -244,7 +244,7 @@ class GameItemWeaponModeWriterTest {
             null,
             null);
 
-    assertThat(writer.write(item, List.of(farther), ORIGIN, List.of(beam), false)).isTrue();
+    assertThat(writer.write(item, List.of(farther), ORIGIN, List.of(beam))).isTrue();
     assertThat(beam)
         .extracting(GameItemWeaponMode::getFullDamageRange, GameItemWeaponMode::getZeroDamageRange)
         .containsExactly(60.0, 200.0);
@@ -257,7 +257,7 @@ class GameItemWeaponModeWriterTest {
     FireMode unstated =
         new FireMode(0, WeaponFireModeKind.BEAM, null, null, null, null, null, null, null, null);
 
-    assertThat(writer.write(item, List.of(unstated), ORIGIN, List.of(beam), false)).isTrue();
+    assertThat(writer.write(item, List.of(unstated), ORIGIN, List.of(beam))).isTrue();
     assertThat(beam)
         .extracting(
             GameItemWeaponMode::getDamagePerSecond,
@@ -269,7 +269,7 @@ class GameItemWeaponModeWriterTest {
 
   @Test
   void aNewWeapon_insertsEveryEntryInListOrder() {
-    boolean changed = writer.write(item, List.of(PLASMA, SLUG, CHARGED), ORIGIN, List.of(), false);
+    boolean changed = writer.write(item, List.of(PLASMA, SLUG, CHARGED), ORIGIN, List.of());
 
     assertThat(changed).isTrue();
     ArgumentCaptor<GameItemWeaponMode> saved = ArgumentCaptor.forClass(GameItemWeaponMode.class);
@@ -310,7 +310,7 @@ class GameItemWeaponModeWriterTest {
   void anUnchangedList_changesNothing() {
     List<GameItemWeaponMode> rows = List.of(stored(1, SLUG), stored(0, PLASMA));
 
-    boolean changed = writer.write(item, List.of(PLASMA, SLUG), ORIGIN, rows, true);
+    boolean changed = writer.write(item, List.of(PLASMA, SLUG), ORIGIN, rows);
 
     assertThat(changed).isFalse();
     verifyNoInteractions(repository);
@@ -332,7 +332,7 @@ class GameItemWeaponModeWriterTest {
             null,
             null);
 
-    boolean changed = writer.write(item, List.of(faster), ORIGIN, List.of(plasma), false);
+    boolean changed = writer.write(item, List.of(faster), ORIGIN, List.of(plasma));
 
     assertThat(changed).isTrue();
     assertThat(plasma.getFireRate()).isEqualTo(400.0);
@@ -344,7 +344,7 @@ class GameItemWeaponModeWriterTest {
     GameItemWeaponMode plasma = stored(0, PLASMA);
 
     boolean changed =
-        writer.write(item, List.of(PLASMA), P4kValueOrigin.ENCRYPTED, List.of(plasma), false);
+        writer.write(item, List.of(PLASMA), P4kValueOrigin.ENCRYPTED, List.of(plasma));
 
     assertThat(changed).isTrue();
     assertThat(plasma.getP4kValueOrigin()).isEqualTo(P4kValueOrigin.ENCRYPTED);
@@ -357,7 +357,7 @@ class GameItemWeaponModeWriterTest {
     GameItemWeaponMode plasma = stored(0, PLASMA);
     GameItemWeaponMode slug = stored(1, SLUG);
 
-    boolean changed = writer.write(item, List.of(PLASMA), ORIGIN, List.of(slug, plasma), false);
+    boolean changed = writer.write(item, List.of(PLASMA), ORIGIN, List.of(slug, plasma));
 
     assertThat(changed).isTrue();
     verify(repository).delete(slug);
@@ -365,14 +365,22 @@ class GameItemWeaponModeWriterTest {
   }
 
   @Test
-  void anEmptyList_removesTheStoredEntriesOnlyWhenTheItemsAreComplete() {
+  void anEmptyList_removesTheStoredEntries() {
     GameItemWeaponMode plasma = stored(0, PLASMA);
 
-    assertThat(writer.write(item, List.of(), ORIGIN, List.of(plasma), false)).isFalse();
-    verifyNoInteractions(repository);
+    assertThat(writer.write(item, List.of(), ORIGIN, List.of(plasma))).isTrue();
 
-    assertThat(writer.write(item, List.of(), ORIGIN, List.of(plasma), true)).isTrue();
     verify(repository).delete(plasma);
+  }
+
+  @Test
+  void aListTheCatalogueDoesNotConfirm_losesItsOrigin() {
+    GameItemWeaponMode plasma = stored(0, PLASMA);
+
+    assertThat(writer.write(item, List.of(PLASMA), null, List.of(plasma))).isTrue();
+
+    assertThat(plasma.getP4kValueOrigin()).isNull();
+    assertThat(plasma.getFireRate()).isEqualTo(385.0);
   }
 
   @Test
@@ -383,8 +391,8 @@ class GameItemWeaponModeWriterTest {
         new FireMode(0, WeaponFireModeKind.BURST, null, 1, 40.0, 900.0, null, null, null, details);
     GameItemWeaponMode row = stored(0, burst);
 
-    assertThat(writer.write(item, List.of(burst), ORIGIN, List.of(row), false)).isTrue();
+    assertThat(writer.write(item, List.of(burst), ORIGIN, List.of(row))).isTrue();
     assertThat(row.getDetails()).isEqualTo(details);
-    assertThat(writer.write(item, List.of(burst), ORIGIN, List.of(row), false)).isFalse();
+    assertThat(writer.write(item, List.of(burst), ORIGIN, List.of(row))).isFalse();
   }
 }

@@ -78,7 +78,7 @@ const STUBS = {
  */
 const LINK_ADMIN_AS_IMPORTED = [
     'const $ = (id) => document.getElementById(id);',
-    'const dictionaryLabels = () => (key) => key;',
+    'const dictionaryLabels = () => (key) => __ui.labels[key] ?? key;',
     'const filterValue = (id) => ($(id) ? $(id).value.trim() : "");',
     'const idOf = (entry) => entry.id || "";',
     'const jsonReader = () => (url, target) => krtFetch.getJson(url, { key: target });',
@@ -173,6 +173,7 @@ function load(entry, elements, read = () => new Promise(() => {}), extraStubs = 
         linkChanges: [],
         confirms: [],
         confirmAnswer: true,
+        labels: {},
     };
     const net = { read, writes: [] };
     const live = { sections: [], notified: [] };
@@ -427,17 +428,6 @@ const LINK_QUESTIONS = {
     joinText: '{0} on {1} takes {2}.',
 };
 
-/** The starmap page's stand-ins with the placeholders of the link's questions. */
-const RELINK_STUBS = Object.fromEntries(
-    Object.entries(STARMAP_STUBS).map(([path, source]) => [
-        path,
-        source.replace(
-            'const dictionaryLabels = () => (key) => key;',
-            `const dictionaryLabels = () => (key) => (${JSON.stringify(LINK_QUESTIONS)}[key] ?? key);`,
-        ),
-    ]),
-);
-
 /** A button of the storage-place choice, as a click's target. */
 class ChoiceButton extends FakeElement {
     /** @param {string} choice what the button decides */
@@ -481,8 +471,9 @@ async function pickerPage(reads = []) {
                 ],
             });
         },
-        RELINK_STUBS,
+        STARMAP_STUBS,
     );
+    page.ui.labels = LINK_QUESTIONS;
     page.fn('bindLinkChoice')();
     page.fn('loadCandidates')();
     await settled();
@@ -552,7 +543,7 @@ await test('a row can leave its storage place where it is', async () => {
     assert.equal(change.payload.storagePlaceChange, 'LEAVE');
     assert.equal('joinsStoragePlace' in change.payload, false);
     assert.equal(change.labels.saved, 'toastLeft');
-    assert.equal(change.labels.conflict, 'conflict');
+    assert.equal(change.labels.conflict, 'linkConflict');
 });
 
 await test('a link to an object with a storage place asks first and names the place', async () => {
@@ -573,7 +564,7 @@ await test('a link to an object with a storage place asks first and names the pl
     assert.equal(change.payload.joinsStoragePlace, true);
     assert.equal('storagePlaceChange' in change.payload, false);
     assert.equal(change.labels.saved, 'toastLinked');
-    assert.equal(change.labels.conflict, 'conflict');
+    assert.equal(change.labels.conflict, 'linkConflict');
 });
 
 await test('a row with a storage place only leaves it for an object that carries another one', async () => {
@@ -642,7 +633,8 @@ await test('a link that touches no storage place is sent without asking', async 
     page.ui.linkChanges.forEach((change) => {
         assert.equal('expectedStoragePlaceId' in change.payload, false);
         assert.equal('joinsStoragePlace' in change.payload, false);
-        assert.equal(change.labels, undefined);
+        assert.equal(change.labels.conflict, 'linkConflict');
+        assert.equal('saved' in change.labels, false, 'a plain link keeps the toast of its action');
     });
 });
 
@@ -1314,7 +1306,7 @@ await test("a correction's case offers KEEP and LIFT but never HIDE", async () =
 
 /** The link-admin stand-ins with a dictionary that reads the page's labels. */
 const LINK_ADMIN_WITH_LABELS = LINK_ADMIN_AS_IMPORTED.replace(
-    'const dictionaryLabels = () => (key) => key;',
+    'const dictionaryLabels = () => (key) => __ui.labels[key] ?? key;',
     'const dictionaryLabels = (read) => (key) => (read() || {})[key] ?? key;',
 );
 

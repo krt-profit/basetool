@@ -53,16 +53,16 @@ public class ReputationLadderService implements ReputationLadders {
 
   @Override
   public @NotNull @Unmodifiable List<ReputationFactionLadder> factions() {
-    Map<UUID, ReputationLadderStep> steps = new HashMap<>();
+    Map<UUID, ReputationStanding> listedStandings = new HashMap<>();
     for (ReputationStanding standing : standings.findAll()) {
       if (listed(standing.getP4kDeletedAt(), standing.getP4kHiddenAt())
           && standing.getName() != null) {
-        steps.put(standing.getId(), step(standing));
+        listedStandings.put(standing.getId(), standing);
       }
     }
     Map<UUID, ReputationScopeLadder> ladders = new HashMap<>();
     for (ReputationScope scope : scopes.findAll()) {
-      ReputationScopeLadder ladder = ladder(scope, steps);
+      ReputationScopeLadder ladder = ladder(scope, listedStandings);
       if (ladder != null) {
         ladders.put(scope.getId(), ladder);
       }
@@ -114,31 +114,36 @@ public class ReputationLadderService implements ReputationLadders {
   }
 
   /**
-   * Builds a scope's ladder when the scope is shown.
+   * Builds a scope's ladder, lowest standing first, when the scope is shown.
    *
    * @param scope the scope
-   * @param steps the listed, named standings, by id
+   * @param listedStandings the listed, named standings, by id
    * @return the ladder, or {@code null} when the scope is stamped, hidden, unnamed, without
    *     standings or holds a standing that is not listed or not named
    */
   private static @Nullable ReputationScopeLadder ladder(
-      @NotNull ReputationScope scope, @NotNull Map<UUID, ReputationLadderStep> steps) {
+      @NotNull ReputationScope scope, @NotNull Map<UUID, ReputationStanding> listedStandings) {
     String name = scope.getName();
     if (name == null
         || !listed(scope.getP4kDeletedAt(), scope.getP4kHiddenAt())
         || scope.getStandingIds().isEmpty()) {
       return null;
     }
-    List<ReputationLadderStep> ladder = new ArrayList<>();
+    List<ReputationStanding> ladder = new ArrayList<>();
     for (UUID standingId : scope.getStandingIds()) {
-      ReputationLadderStep step = steps.get(standingId);
-      if (step == null) {
+      ReputationStanding standing = listedStandings.get(standingId);
+      if (standing == null) {
         return null;
       }
-      ladder.add(step);
+      ladder.add(standing);
     }
+    ladder.sort(ReputationStanding.LOWEST_FIRST);
     return new ReputationScopeLadder(
-        scope.getId(), scope.getP4kUuid(), name, scope.getNameDe(), ladder);
+        scope.getId(),
+        scope.getP4kUuid(),
+        name,
+        scope.getNameDe(),
+        ladder.stream().map(ReputationLadderService::step).toList());
   }
 
   /**

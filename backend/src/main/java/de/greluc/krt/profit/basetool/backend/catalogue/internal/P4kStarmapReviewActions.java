@@ -54,7 +54,7 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
 
   private final StarmapPlaceRows placeRows;
   private final StarmapObjectRepository objectRepository;
-  private final StarmapAdminService starmapAdmin;
+  private final StarmapLinkChanger linkChanger;
   private final StoragePlaceRelinker storagePlaceRelinker;
   private final LocationRepository locationRepository;
   private final UexStoragePlaceRows uexStoragePlaceRows;
@@ -174,7 +174,7 @@ class P4kStarmapReviewActions implements P4kReviewActionProvider {
               row.manual()));
       return;
     }
-    starmapAdmin.changeLink(
+    linkChanger.change(
         new StarmapLinkChange(
             row.kind(),
             row.id(),

@@ -23,6 +23,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogue
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCatalogueHead;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kKind;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kLoadoutDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kUnreadKeys;
 import jakarta.persistence.EntityManager;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
@@ -97,7 +98,9 @@ class P4kLoadoutReconciler {
             entityManager,
             itemPortRepository,
             itemDigestRepository);
+    P4kUnreadKeys unread = new P4kUnreadKeys();
     loadouts.forEach(loadout -> {
+      watchKeys(loadout, unread);
       if (loadout.isShip()) {
         ships.accept(loadout);
       } else if (loadout.isItem()) {
@@ -106,14 +109,15 @@ class P4kLoadoutReconciler {
     });
     ships.finish();
     itemTrees.finish();
+    unread.counted().forEach(context.getReport()::unreadableKey);
     if (!context.isApply()) {
       return;
     }
     P4kCatalogueHead head = catalogue.head();
-    if (head.isComplete(P4kCatalogue.LOADOUTS)) {
+    if (unread.isEmpty() && head.isComplete(P4kCatalogue.LOADOUTS)) {
       ships.sweep();
     }
-    if (head.isComplete(P4kCatalogue.ITEM_LOADOUTS)) {
+    if (unread.isEmpty() && head.isComplete(P4kCatalogue.ITEM_LOADOUTS)) {
       itemTrees.sweep();
     }
     log.info(
@@ -123,5 +127,22 @@ class P4kLoadoutReconciler {
         ships.stored().size() - ships.rewritten(),
         itemTrees.rewritten(),
         itemTrees.stored().size() - itemTrees.rewritten());
+  }
+
+  /**
+   * Counts a loadout that does not tell whose it is, which keeps the run from removing the trees of
+   * owners it finds no loadout of (REQ-P4K-003).
+   *
+   * @param loadout the loadout
+   * @param unread receives the key it lacks
+   */
+  private static void watchKeys(@NotNull P4kLoadoutDto loadout, @NotNull P4kUnreadKeys unread) {
+    P4kKind kind = loadout.isItem() ? P4kKind.ITEM : P4kKind.SHIP;
+    if (loadout.entityGuid() == null) {
+      unread.add(kind, P4kCatalogue.LOADOUTS, "entityGuid");
+    }
+    if (loadout.entityKind() == null) {
+      unread.add(kind, P4kCatalogue.LOADOUTS, "entityKind");
+    }
   }
 }

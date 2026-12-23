@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.api;
 
 import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A row of a table that holds one set of catalogue values per item, written by the P4K import only.
@@ -48,8 +49,9 @@ public interface GameItemValueRow<V> {
   /**
    * Returns the origin of the values.
    *
-   * @return the strictest origin of the cells the values were read from (REQ-P4K-085)
+   * @return the strictest origin of the cells the values were read from, or {@code null} for a row
+   *     the last APPLY did not confirm (REQ-P4K-085)
    */
-  @NotNull
+  @Nullable
   P4kValueOrigin getP4kValueOrigin();
 }

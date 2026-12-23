@@ -71,36 +71,42 @@ class P4kLoadoutValueReconciler {
     tables =
         List.of(
             new P4kItemValueReconciler<>(
+                GameItemCargoGrid.class,
                 cargoGrids,
                 entityManager,
                 P4kCatalogue.CARGO_GRIDS,
                 P4kItemLoadoutValues::cargoGrid,
                 GameItemCargoGrid::new),
             new P4kItemValueReconciler<>(
+                GameItemMissile.class,
                 missiles,
                 entityManager,
                 P4kCatalogue.MISSILES,
                 P4kItemLoadoutValues::missile,
                 GameItemMissile::new),
             new P4kItemValueReconciler<>(
+                GameItemResourceOutput.class,
                 outputs,
                 entityManager,
                 P4kCatalogue.RESOURCE_OUTPUT,
                 P4kItemLoadoutValues::resourceOutput,
                 GameItemResourceOutput::new),
             new P4kItemValueReconciler<>(
+                GameItemSignature.class,
                 signatures,
                 entityManager,
                 P4kCatalogue.SIGNATURES,
                 P4kItemLoadoutValues::signature,
                 GameItemSignature::new),
             new P4kItemValueReconciler<>(
+                GameItemFlightController.class,
                 controllers,
                 entityManager,
                 P4kCatalogue.FLIGHT_CONTROLLERS,
                 P4kItemLoadoutValues::flight,
                 GameItemFlightController::new),
             new P4kItemValueReconciler<>(
+                GameItemPilotControl.class,
                 pilotControls,
                 entityManager,
                 P4kCatalogue.PILOT_CONTROL,

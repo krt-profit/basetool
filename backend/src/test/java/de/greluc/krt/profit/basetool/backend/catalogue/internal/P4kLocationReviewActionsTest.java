@@ -42,8 +42,8 @@ class P4kLocationReviewActionsTest {
   void aPlaceBecomesActionableAfterItsParentIsLinked() {
     StarmapPlaceRows placeRows = mock(StarmapPlaceRows.class);
     StarmapObjectRepository objects = mock(StarmapObjectRepository.class);
-    StarmapAdminService admin = mock(StarmapAdminService.class);
-    P4kStarmapReviewActions actions = withoutStoragePlaces(placeRows, objects, admin);
+    StarmapLinkChanger changer = mock(StarmapLinkChanger.class);
+    P4kStarmapReviewActions actions = withoutStoragePlaces(placeRows, objects, changer);
     StarmapObject star = object("Stanton", "Star", null);
     StarmapObject planet = object("Hurston", "Planet", star.getId());
     StarmapObject depot = object("Depot", "Manmade", planet.getId());
@@ -87,8 +87,8 @@ class P4kLocationReviewActionsTest {
                   P4kReviewEvidence.PARENT_LINK);
           actions.apply(review, candidate, UUID.randomUUID());
         });
-    verify(admin)
-        .changeLink(
+    verify(changer)
+        .change(
             new StarmapLinkChange(
                 terminal.kind(),
                 terminal.id(),
@@ -109,12 +109,7 @@ class P4kLocationReviewActionsTest {
     UexStoragePlaceRows storagePlaces = mock(UexStoragePlaceRows.class);
     P4kStarmapReviewActions actions =
         new P4kStarmapReviewActions(
-            placeRows,
-            objects,
-            mock(StarmapAdminService.class),
-            relinker,
-            locations,
-            storagePlaces);
+            placeRows, objects, mock(StarmapLinkChanger.class), relinker, locations, storagePlaces);
     StarmapObject planet = object("Hurston", "Planet", null);
     StarmapObject current = object("Everus Harbor", "Manmade", planet.getId());
     current.setVersion(7L);
@@ -176,13 +171,13 @@ class P4kLocationReviewActionsTest {
   void aStationWithoutAPlace_namesTheStoragePlaceThatCanTakeIt() {
     StarmapPlaceRows placeRows = mock(StarmapPlaceRows.class);
     StarmapObjectRepository objects = mock(StarmapObjectRepository.class);
-    StarmapAdminService admin = mock(StarmapAdminService.class);
+    StarmapLinkChanger changer = mock(StarmapLinkChanger.class);
     LocationRepository locations = mock(LocationRepository.class);
     P4kStarmapReviewActions actions =
         new P4kStarmapReviewActions(
             placeRows,
             objects,
-            admin,
+            changer,
             mock(StoragePlaceRelinker.class),
             locations,
             mock(UexStoragePlaceRows.class));
@@ -216,8 +211,8 @@ class P4kLocationReviewActionsTest {
           actions.apply(review, candidate, UUID.randomUUID());
         });
 
-    verify(admin)
-        .changeLink(
+    verify(changer)
+        .change(
             new StarmapLinkChange(
                 station.kind(),
                 station.id(),
@@ -290,7 +285,7 @@ class P4kLocationReviewActionsTest {
     StarmapPlaceRows rows = mock(StarmapPlaceRows.class);
     StarmapObjectRepository objects = mock(StarmapObjectRepository.class);
     P4kStarmapReviewActions actions =
-        withoutStoragePlaces(rows, objects, mock(StarmapAdminService.class));
+        withoutStoragePlaces(rows, objects, mock(StarmapLinkChanger.class));
     StarmapObject planet = object("Hurston", "Planet", null);
     StarmapObject depot = object("Depot", "Manmade", planet.getId());
     StarmapPlaceRow exact =
@@ -374,15 +369,15 @@ class P4kLocationReviewActionsTest {
    *
    * @param rows the UEX rows
    * @param objects the starmap objects
-   * @param admin the admin service that sets a link
+   * @param changer the component that sets a link
    * @return the actions
    */
   private static P4kStarmapReviewActions withoutStoragePlaces(
-      StarmapPlaceRows rows, StarmapObjectRepository objects, StarmapAdminService admin) {
+      StarmapPlaceRows rows, StarmapObjectRepository objects, StarmapLinkChanger changer) {
     return new P4kStarmapReviewActions(
         rows,
         objects,
-        admin,
+        changer,
         mock(StoragePlaceRelinker.class),
         mock(LocationRepository.class),
         mock(UexStoragePlaceRows.class));

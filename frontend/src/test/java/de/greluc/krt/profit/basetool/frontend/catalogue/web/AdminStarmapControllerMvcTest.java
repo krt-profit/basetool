@@ -64,6 +64,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -346,22 +347,30 @@ class AdminStarmapControllerMvcTest {
             "/objects/" + OBJECT + "/storage-place",
             "{\"name\":\"Lager\",\"hidden\":false,\"homeLocation\":false}",
             "/places/CITY/" + ROW + "/link",
-            "{\"action\":\"SET\",\"starmapObjectId\":\"" + OBJECT + "\",\"expectedManual\":false}",
-            "/storage-proposals/" + OBJECT + "/dismissal",
-            "{}");
+            "{\"action\":\"SET\",\"starmapObjectId\":\"" + OBJECT + "\",\"expectedManual\":false}");
     for (Map.Entry<String, String> write : writes.entrySet()) {
-      mockMvc
-          .perform(
-              post("/admin/starmap" + write.getKey())
-                  .with(csrf())
-                  .locale(Locale.GERMAN)
-                  .contentType(MediaType.APPLICATION_JSON)
-                  .content(write.getValue()))
-          .andExpect(status().isBadRequest())
-          .andExpect(jsonPath("$.code").value("OUTDATED_PAGE"))
-          .andExpect(jsonPath("$.detail").value(containsString("Lade sie neu")));
+      assertAsksToReload(
+          post("/admin/starmap" + write.getKey())
+              .contentType(MediaType.APPLICATION_JSON)
+              .content(write.getValue()));
     }
+    assertAsksToReload(post("/admin/starmap/storage-proposals/" + OBJECT + "/dismissal"));
     verifyNoInteractions(backendApiClient);
+  }
+
+  /**
+   * Asserts that a write is refused with the message to reload the page, under a status the page's
+   * scripts read as neither a refused name nor a conflict.
+   *
+   * @param write the write as an outdated page sends it
+   */
+  private void assertAsksToReload(@NotNull MockHttpServletRequestBuilder write) throws Exception {
+    mockMvc
+        .perform(write.with(csrf()).locale(Locale.GERMAN))
+        .andExpect(status().isUnprocessableContent())
+        .andExpect(jsonPath("$.status").value(422))
+        .andExpect(jsonPath("$.code").value("OUTDATED_PAGE"))
+        .andExpect(jsonPath("$.detail").value(containsString("Lade sie neu")));
   }
 
   @Test

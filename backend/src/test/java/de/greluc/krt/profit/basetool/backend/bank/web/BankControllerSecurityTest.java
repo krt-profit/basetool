@@ -26,6 +26,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import de.greluc.krt.profit.basetool.backend.bank.internal.BankAccountService;
@@ -339,6 +340,25 @@ class BankControllerSecurityTest {
                 .content(body)
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_BANK_EMPLOYEE"))))
         .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void deposit_amountBeyondTheNumberLimit_isRefusedAsAnUnreadableBody() throws Exception {
+    when(bankSecurityService.canDeposit(any(UUID.class))).thenReturn(true);
+    String body =
+        "{\"accountId\":\""
+            + UUID.randomUUID()
+            + "\",\"holderId\":\""
+            + UUID.randomUUID()
+            + "\",\"amount\":1E+326}";
+    mockMvc
+        .perform(
+            post("/api/v1/bank/deposits")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body)
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_BANK_EMPLOYEE"))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("BAD_REQUEST"));
   }
 
   @Test

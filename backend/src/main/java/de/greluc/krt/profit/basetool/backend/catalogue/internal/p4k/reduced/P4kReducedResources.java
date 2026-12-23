@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kCommodityDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kGap;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceGroupDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeCargoContainer;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kResourceTypeDto;
@@ -182,10 +183,12 @@ final class P4kReducedResources {
    * Builds the resource groups in the order of {@code definitions.resourceGroups}.
    *
    * @param texts the text tables
+   * @param complete whether the catalogue lists the parent of every group
    * @return the resource groups
    */
   @NotNull
-  List<P4kResourceGroupDto> groups(@NotNull P4kReducedTexts texts) {
+  List<P4kResourceGroupDto> groups(@NotNull P4kReducedTexts texts, boolean complete) {
+    P4kSourced<String> unlisted = P4kSourced.missing(complete ? P4kGap.UNSTATED : P4kGap.UNKNOWN);
     return groups.stream()
         .map(group ->
             new P4kResourceGroupDto(
@@ -194,9 +197,7 @@ final class P4kReducedResources {
                 group.recordPath(),
                 group.origin(),
                 texts.resolve(group.nameId()),
-                group.guid() == null
-                    ? P4kSourced.<String>absent()
-                    : parents.getOrDefault(group.guid(), P4kSourced.absent())))
+                group.guid() == null ? unlisted : parents.getOrDefault(group.guid(), unlisted)))
         .toList();
   }
 

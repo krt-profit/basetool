@@ -1295,7 +1295,8 @@ write while a press of the primary pointer's main button that began inside the c
 progress**, and writes once the press has ended:
 
 - the press starts on `pointerdown` and ends on `pointerup`, `pointercancel` or `blur` of the
-  window;
+  window, and a press on a native `<select>` also on that select's `change`, because its dropdown can
+  consume the `pointerup`;
 - an ended press settles in the macrotask after its `click`, so the pressed control's click
   handlers run against the markup the user pressed; a press without a `click` settles a short
   grace period after its `pointerup`;
@@ -1309,6 +1310,8 @@ progress**, and writes once the press has ended:
 - [ ] A press on a control inside a container, held while a swap of that container receives its
   fragment, still fires its `click` on release (an order's money dialog opens), and the container is
   re-rendered right after.
+- [ ] A choice in a pressed native `<select>` ends the press without a `pointerup`; a `change` of
+  another control does not.
 - [ ] A press outside the container does not hold its swap.
 - [ ] A swap superseded during the hold performs no write and no `krt:swapped` dispatch.
 

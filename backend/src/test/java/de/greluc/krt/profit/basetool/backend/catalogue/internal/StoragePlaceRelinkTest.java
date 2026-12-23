@@ -47,6 +47,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -426,6 +427,28 @@ class StoragePlaceRelinkTest {
 
   @Test
   void aMoveWhileAnImportRuns_isAConflict() throws Exception {
+    assertRefusedWhileAnImportRuns(this::relink);
+    assertUnmoved();
+  }
+
+  @Test
+  void aLinkChangeWhileAnImportRuns_isAConflict() throws Exception {
+    SpaceStation gate = station("Krt Gate", targetId);
+
+    assertRefusedWhileAnImportRuns(() -> setStation(gate, placeId));
+
+    assertThat(linkOf(StarmapPlaceKind.SPACE_STATION, gate.getId())).isEqualTo(targetId);
+    assertThat(placeRows.row(StarmapPlaceKind.SPACE_STATION, gate.getId()).orElseThrow().manual())
+        .isFalse();
+    assertThat(locationRepository.findById(placeId).orElseThrow().getSpaceStation()).isNull();
+  }
+
+  /**
+   * Asserts that an admin's write is refused while another thread applies an import.
+   *
+   * @param write the write
+   */
+  private void assertRefusedWhileAnImportRuns(@NotNull ThrowingCallable write) throws Exception {
     CountDownLatch held = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     Thread apply =
@@ -440,12 +463,13 @@ class StoragePlaceRelinkTest {
     try {
       assertThat(held.await(10, TimeUnit.SECONDS)).isTrue();
 
-      assertThatThrownBy(this::relink).isInstanceOf(BusinessConflictException.class);
+      assertThatThrownBy(write)
+          .isInstanceOf(BusinessConflictException.class)
+          .hasMessageContaining("is running");
     } finally {
       release.countDown();
       apply.join();
     }
-    assertUnmoved();
   }
 
   @Test
@@ -584,6 +608,52 @@ class StoragePlaceRelinkTest {
     leave(StarmapPlaceKind.CITY, city.getId(), false, false);
 
     assertThat(locationRepository.findById(placeId).orElseThrow().getCity()).isEqualTo(next);
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_SET))
+        .filteredOn(event -> city.getId().equals(event.subjectId()))
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.details())
+                .contains("leftStoragePlaceId=" + placeId)
+                .endsWith("leftStoragePlaceTakenBy=" + next.getId()));
+  }
+
+  @Test
+  void aStationThatTakesThePlaceWithTheJoiningCity_isNamedInItsAuditEvent() {
+    storagePlace(targetId, "Krt Second Depot", null, null);
+    SpaceStation gate = station("Krt Gate", targetId);
+
+    leave(StarmapPlaceKind.CITY, city.getId(), false, true);
+
+    assertThat(locationRepository.findById(targetId).orElseThrow().getSpaceStation())
+        .isEqualTo(gate);
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_SET))
+        .filteredOn(event -> city.getId().equals(event.subjectId()))
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.details())
+                .contains(" storagePlaceId=" + targetId)
+                .contains("storagePlaceTakenBy=" + gate.getId())
+                .doesNotContain("leftStoragePlaceTakenBy"));
+  }
+
+  @Test
+  void aStationThatReplacesTheOneUexNoLongerReports_namesItInTheAuditEvent() {
+    SpaceStation gone = station("Krt Old Gate", placeId);
+    referenceStation(gone);
+    gone.setIsAvailableLive(false);
+    stationRepository.saveAndFlush(gone);
+    SpaceStation next = station("Krt New Gate", targetId);
+
+    setStation(next, targetId);
+
+    assertThat(events(CatalogueAuditEventType.CATALOGUE_STARMAP_LINK_SET))
+        .filteredOn(event -> next.getId().equals(event.subjectId()))
+        .singleElement()
+        .satisfies(event ->
+            assertThat(event.details())
+                .contains(" storagePlaceId=" + placeId)
+                .endsWith("replacedRowIds=" + gone.getId())
+                .doesNotContain("TakenBy"));
   }
 
   @Test

@@ -63,6 +63,22 @@ final class P4kReducedItemStats {
           Paths.MODIFIERS,
           Paths.DURABILITY);
 
+  /** The datasets whose rows name the item they belong to. */
+  static final Set<String> OWNED =
+      Set.of(
+          Paths.WEAPON_ACTIONS,
+          Paths.AMMO_SELECTIONS,
+          Paths.COMBAT_BASES,
+          Paths.SHIELDS,
+          Paths.QUANTUM_DRIVES,
+          Paths.RESOURCE_COMPONENTS,
+          Paths.SUIT_ARMOR,
+          Paths.CLOTHING,
+          Paths.RADARS,
+          Paths.MODIFIERS,
+          Paths.DURABILITY,
+          Paths.VEHICLE_ARMOR);
+
   /** The ammunition selections that state a weapon fires no ammunition of its own. */
   private static final Set<String> NO_AMMUNITION = Set.of("noAdmittedOwnContainer", "noAmmunition");
 
@@ -281,7 +297,7 @@ final class P4kReducedItemStats {
       return;
     }
     if (Paths.RESISTANCE_MACROS.equals(path)) {
-      String guid = P4kReducedCells.text(P4kReducedCells.value(row.get("source")).get("guid"));
+      String guid = macroGuid(row);
       if (guid != null) {
         resistances.computeIfAbsent(guid, _ -> resistance(row));
         itemFacts.acceptMacro(guid, row);
@@ -335,6 +351,17 @@ final class P4kReducedItemStats {
           throw new IllegalStateException(NOT_A_STAT_SOURCE + path);
       case null -> throw new IllegalStateException(NOT_A_STAT_SOURCE + path);
     }
+  }
+
+  /**
+   * Reads the GUID of a damage resistance macro.
+   *
+   * @param row the {@code definitions.damageResistanceMacros} row
+   * @return the GUID, or {@code null} when it cannot be read
+   */
+  @Nullable
+  static String macroGuid(@NotNull JsonNode row) {
+    return P4kReducedCells.text(P4kReducedCells.value(row.get("source")).get("guid"));
   }
 
   /**

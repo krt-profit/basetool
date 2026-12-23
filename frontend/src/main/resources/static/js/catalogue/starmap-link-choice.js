@@ -47,7 +47,7 @@ const CHOICE_DIALOG = 'starmap-relink-modal';
 const PLACED_KINDS = ['CITY', 'SPACE_STATION'];
 
 /** The toasts of a link that leaves the row's storage place on its object. */
-const LEAVE_LABELS = { saved: 'toastLeft', conflict: 'conflict' };
+const LEAVE_LABELS = { saved: 'toastLeft', conflict: 'linkConflict' };
 
 /**
  * The button the admin pressed in the open choice dialog.
@@ -154,7 +154,7 @@ function askJoin(row, to, leaves) {
         if (!confirmed) return null;
         return {
             payload: { ...(leaves ? ownPlacePayload(row, 'LEAVE') : {}), joinsStoragePlace: true },
-            labels: leaves ? LEAVE_LABELS : { saved: 'toastLinked', conflict: 'conflict' },
+            labels: leaves ? LEAVE_LABELS : { saved: 'toastLinked', conflict: 'linkConflict' },
         };
     });
 }

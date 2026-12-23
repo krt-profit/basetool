@@ -39,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -122,7 +123,35 @@ class P4kReducedItemPortsTest {
 
     assertThat(ports.ports(ITEM, RECORD + 1, texts)).isNull();
     assertThat(ports.ports("00000000-0000-0000-0000-000000000001", RECORD, texts)).isNull();
-    assertThat(ports.ports(ITEM, null, texts)).isNull();
+  }
+
+  @Test
+  void anItemWithoutARecordIndex_hasAnUnknownReading() throws IOException {
+    ports.accept(fixture());
+
+    assertThat(ports.ports(ITEM, null, texts))
+        .isEqualTo(new P4kItemPorts(List.of(), Set.of("recordIndex")));
+  }
+
+  @Test
+  void aPortWithAnUnreadableValue_keepsItsIndex_withWhatCouldBeRead() throws IOException {
+    ObjectNode row = fixture();
+    restrictions(row, 0).set("minSize", json(cell("{'sourceText':'big'}")));
+    ports.accept(row);
+
+    assertThat(ports.ports(ITEM, RECORD, texts).ports())
+        .extracting(P4kItemPort::ordinal, P4kItemPort::minSize, P4kItemPort::maxSize)
+        .containsExactly(tuple(0, null, 3), tuple(1, TURRET.minSize(), TURRET.maxSize()));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"name", "portOrdinal"})
+  void aPortWithoutACertainPlace_leavesNoIndexToCorrect(String field) throws IOException {
+    ObjectNode row = fixture();
+    port(row, 0).remove(field);
+    ports.accept(row);
+
+    assertThat(ports.ports(ITEM, RECORD, texts).ports()).isEmpty();
   }
 
   @Test

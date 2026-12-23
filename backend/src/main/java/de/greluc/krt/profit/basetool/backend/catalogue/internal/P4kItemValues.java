@@ -22,6 +22,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Manufacturer;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipComponentClass;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.P4kItemDto;
 import de.greluc.krt.profit.basetool.backend.kernel.StringNormalization;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -97,6 +98,27 @@ record P4kItemValues(
   @Nullable
   String gradeLetter() {
     return P4kGradeMapping.letter(type, gradeRaw);
+  }
+
+  /**
+   * Completes the values with the stored ones the record does not tell about: an attribute the
+   * catalogue cannot read or does not list keeps the P4K value the row holds.
+   *
+   * @param item the record these values are read from
+   * @param stored the row's P4K values
+   * @return the values to store
+   */
+  @NotNull
+  P4kItemValues orStored(@NotNull P4kItemDto item, @NotNull P4kItemValues stored) {
+    return new P4kItemValues(
+        name,
+        item.manufacturerGuid().keepsStored() ? stored.manufacturer : manufacturer,
+        item.type().keepsStored() ? stored.type : type,
+        item.subType().keepsStored() ? stored.subType : subType,
+        item.size().keepsStored() ? stored.size : size,
+        item.grade().keepsStored() ? stored.gradeRaw : gradeRaw,
+        item.itemClass().keepsStored() ? stored.itemClass : itemClass,
+        item.mass().keepsStored() ? stored.mass : mass);
   }
 
   /**

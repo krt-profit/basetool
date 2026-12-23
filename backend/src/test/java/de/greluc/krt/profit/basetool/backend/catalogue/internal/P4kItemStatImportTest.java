@@ -141,7 +141,8 @@ class P4kItemStatImportTest {
     runs.apply(
         P4kTestCatalogues.withChangeNumber(
             String.valueOf(Long.parseLong(P4kTestCatalogues.CHANGE_NUMBER) + 1)),
-        false);
+        false,
+        true);
     assertThat(stats(shield)).doesNotContainKey(BlueprintStatProperty.QUANTUM_SPEED);
   }
 

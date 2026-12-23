@@ -26,6 +26,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiIte
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiMetaDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiResponseDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.scwiki.ScWikiRow;
+import de.greluc.krt.profit.basetool.backend.platform.api.DecimalLimitModule;
 import de.greluc.krt.profit.basetool.backend.platform.api.MetricNames;
 import de.greluc.krt.profit.basetool.backend.platform.api.ResponseSizeLimitInterceptor;
 import de.greluc.krt.profit.basetool.backend.platform.api.RestClientConfig;
@@ -116,10 +117,14 @@ public class ScWikiClient {
 
   /**
    * Jackson mapper that binds pages and details. It reads an empty JSON array as an absent object,
-   * because the Wiki serialises an empty object field such as {@code quality_range} as {@code []}.
+   * because the Wiki serialises an empty object field such as {@code quality_range} as {@code []},
+   * and refuses a decimal beyond the number limit (REQ-API-030).
    */
   private final ObjectMapper objectMapper =
-      JsonMapper.builder().enable(DeserializationFeature.ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT).build();
+      JsonMapper.builder()
+          .addModule(new DecimalLimitModule())
+          .enable(DeserializationFeature.ACCEPT_EMPTY_ARRAY_AS_NULL_OBJECT)
+          .build();
 
   /**
    * Builds the {@link RestClient} once after dependency injection, with the {@link

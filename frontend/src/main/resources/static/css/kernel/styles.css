@@ -1490,33 +1490,35 @@
     .krt-fankit-band {
         display: grid;
         grid-template-columns: auto minmax(0, 1fr);
-        align-items: center;
+        align-items: start;
         gap: var(--space-3);
+        container: krt-fankit-band / inline-size;
         margin-top: var(--space-8);
         padding-top: var(--space-4);
         border-top: var(--border-hairline);
-    }
-    .krt-fankit-logo {
-        width: 2.25rem;
-        height: 2.25rem;
-    }
-    .krt-fankit-trademark {
-        min-width: 0;
         font-size: var(--fs-sm);
         color: var(--color-gray-1);
         line-height: 1.4;
+    }
+    /* The logo is as tall as the notice, which wraps to four lines at the reading measure. */
+    .krt-fankit-logo {
+        width: 4lh;
+        height: 4lh;
+    }
+    /* Between these widths the notice wraps to five lines. */
+    @container krt-fankit-band (37rem <= width < 43rem) {
+        .krt-fankit-logo {
+            width: 5lh;
+            height: 5lh;
+        }
     }
     .krt-fankit-disclaimer {
-        grid-column: 1 / -1;
+        min-width: 0;
         margin: 0;
-        font-size: var(--fs-sm);
-        color: var(--color-gray-1);
-        line-height: 1.4;
     }
     .krt-fankit-official {
         grid-column: 1 / -1;
-        font-size: var(--fs-sm);
-        color: var(--color-gray-1);
+        color: inherit;
     }
     .krt-fankit-official:hover {
         color: var(--color-primary);

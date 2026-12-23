@@ -28,6 +28,8 @@ import java.util.UUID;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
@@ -73,6 +75,39 @@ class V552ClearGameMarkerDescriptionsMigrationTest {
     assertThat(text("game_item", "description_de", real)).isEqualTo(REAL);
     assertThat(attested("game_item", real))
         .containsExactly("description_de", "description_en", "mass");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "$%/3.0_N/A",
+        " $%/4.1.2_N/A\n",
+        "PLACEHOLDER",
+        "PH",
+        "TBD",
+        "<= PLACEHOLDER =>",
+        MISSING,
+        UNTRANSLATED
+      })
+  void clearsEveryFormOfAMarker(@NotNull String marker) throws IOException {
+    UUID marked = item(marker, marker);
+
+    runScript();
+
+    assertThat(text("game_item", "description_en", marked)).isNull();
+    assertThat(text("game_item", "description_de", marked)).isNull();
+    assertThat(attested("game_item", marked)).containsExactly("mass");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"PH - Navy Surplus Description", "tbd", "Placeholder", "N/A", REAL})
+  void keepsATextThatIsNoMarker(@NotNull String description) throws IOException {
+    UUID described = item(description, description);
+
+    runScript();
+
+    assertThat(text("game_item", "description_en", described)).isEqualTo(description);
+    assertThat(text("game_item", "description_de", described)).isEqualTo(description);
   }
 
   @Test
