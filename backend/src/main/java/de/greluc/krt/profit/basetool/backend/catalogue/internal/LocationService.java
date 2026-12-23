@@ -327,6 +327,7 @@ public class LocationService {
       }
     }
     Location location = requireLocation(id);
+    uexStoragePlaceRows.placeDeleted(location);
     locationRepository.delete(location);
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_LOCATION_DELETED, id, location.getName(), null, null);

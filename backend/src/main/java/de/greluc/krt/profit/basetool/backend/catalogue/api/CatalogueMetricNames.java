@@ -112,6 +112,31 @@ public final class CatalogueMetricNames {
       "basetool.catalogue.storage.place.proposals.open";
 
   /**
+   * Gauge {@code basetool_catalogue_uex_places_unconfirmed} — tag {@code state} ({@link
+   * #UEX_PLACE_PROPOSED} or {@link #UEX_PLACE_WAITING}): the live UEX cities and space stations
+   * without a storage place whose proposal was not dismissed (REQ-P4K-086).
+   */
+  public static final String CATALOGUE_UEX_PLACES_UNCONFIRMED =
+      "basetool.catalogue.uex.places.unconfirmed";
+
+  /** Tag of {@link #CATALOGUE_UEX_PLACES_UNCONFIRMED}: what the place waits for. */
+  public static final String TAG_STATE = "state";
+
+  /** {@code state} of {@link #CATALOGUE_UEX_PLACES_UNCONFIRMED}: an open proposal stands for it. */
+  public static final String UEX_PLACE_PROPOSED = "proposed";
+
+  /** {@code state} of {@link #CATALOGUE_UEX_PLACES_UNCONFIRMED}: it links to no starmap object. */
+  public static final String UEX_PLACE_WAITING = "waiting";
+
+  /**
+   * Gauge {@code basetool_catalogue_uex_place_unconfirmed_oldest_age_seconds}: how long the longest
+   * waiting of the {@link #CATALOGUE_UEX_PLACES_UNCONFIRMED} places is without a storage place, 0
+   * while there is none (REQ-P4K-086).
+   */
+  public static final String CATALOGUE_UEX_PLACE_UNCONFIRMED_OLDEST_AGE =
+      "basetool.catalogue.uex.place.unconfirmed.oldest.age";
+
+  /**
    * Gauge {@code basetool_loaner_matrix_flags} — tag {@code kind}: the states of the loaner matrix
    * the page „Loaner-Matrix" flags, such as {@link #LOANER_FLAG_MAPPING_RESTING} (REQ-HANGAR-027).
    */

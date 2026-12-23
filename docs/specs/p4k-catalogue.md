@@ -3128,7 +3128,8 @@ Below the proposals the page lists the live cities and space stations without a 
 ein Kartenobjekt". Once linked, by the import or by hand, they become proposals. The alert
 `StoragePlaceUnconfirmed` (`warning`) fires when a live city or space station has had no storage
 place for more than seven days and its proposal was not dismissed
-([`observability.md`](observability.md)).
+([`observability.md`](observability.md)). The days count from when UEX first reported the place live
+or its last storage place was deleted (`storage_place_missing_since`, V561).
 
 A proposal creates nothing. An admin confirms it through the storage-place dialog of REQ-P4K-036,
 typing the curated name, which for a city or space station opens with the UEX name; the created
@@ -3141,7 +3142,9 @@ registration drops or changes the proposal, and it never deletes a confirmed pla
 
 `GET /api/v1/catalog/admin/starmap/storage-proposals` pages the list;
 `POST /api/v1/catalog/admin/starmap/storage-proposals/{id}/dismissal` dismisses one (`204`, `404`
-for an unknown object, `409` when the object carries no open proposal). Both are admin-only. A
+for an unknown object, `409` when the object carries no open proposal);
+`GET /api/v1/catalog/admin/starmap/waiting-places` pages the waiting cities and stations. All are
+admin-only. A changed link reloads the proposals and the waiting places in place. A
 dismissal and a created place announce the admin room's `starmap` section, so a peer admin's page
 reloads the list (REQ-FE-010). The gauge `basetool_catalogue_storage_place_proposals_open` counts
 the open proposals.
@@ -3161,18 +3164,20 @@ the open proposals.
 - [x] An object with a storage place is not proposed.
 - [x] A live city or station linked to an object without a place is proposed, one without player
   storage included; its dialog opens with the UEX name.
-- [ ] A live city or station without a link is listed as waiting, and becomes a proposal once linked.
-- [ ] The alert fires for a live city without a place after seven days, and not for a dismissed one.
+- [x] A live city or station without a link is listed as waiting, and becomes a proposal once linked.
+- [x] The alert fires for a live city without a place after seven days, and not for a dismissed one.
 - [x] A dismissed proposal does not come back and is audited once; a second dismissal is a `409`.
 - [x] A later APPLY that drops the registration drops the proposal.
 - [x] A dismissal and a place created from a proposal update the list in place.
 
 **Enforced by:** `StarmapStorageProposalsTest`, `StarmapStorageProposalDismissalTest`,
 `P4kStorageRegistrationImportTest`, `StorageProposalBusinessGaugesTest`,
+`UnconfirmedUexPlacesTest`, `UnconfirmedUexPlaceGaugesTest`, `UexSyncStoragePlacesTest`,
 `AdminStarmapControllerMvcTest`, `StarmapBackendClientTest`, `LocationStarmapNodeTest`,
-`catalogue-admin.test.mjs` · **Code:** `StarmapStorageProposals`, `StarmapObjectRepository`,
-`StarmapVisibility`, `UexStoragePlaceRows`, `StorageProposalBusinessGauges`,
-`AdminStarmapController`, `starmap-proposals.js` (V491) · **ADR:**
+`catalogue-admin.test.mjs`, `storage_place_alerts_test.yml` · **Code:** `StarmapStorageProposals`,
+`StarmapObjectRepository`, `StarmapVisibility`, `UexStoragePlaceRows`, `UnconfirmedUexPlaces`,
+`StorageProposalBusinessGauges`, `UnconfirmedUexPlaceGauges`, `AdminStarmapController`,
+`starmap-proposals.js`, `starmap-waiting.js` (V491, V561) · **ADR:**
 [ADR-0450](../adr/0450-the-p4k-import-proposes-storage-places-and-an-admin-confirms-or-dismisses-them.md)
 amendment 2 · **Issues:** #4020
 

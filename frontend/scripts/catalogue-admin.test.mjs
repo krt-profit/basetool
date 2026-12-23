@@ -488,6 +488,68 @@ await test('the proposal list renders its page and shows the empty state only wi
     assert.deepEqual(elements['starmap-proposals'].markup, []);
 });
 
+await test('the waiting list names each UEX place without an object and its empty state', async () => {
+    const answers = [
+        {
+            content: [{ kind: 'CITY', id: 'c-1', name: 'Area 18', starSystem: 'Stanton' }],
+            page: 0,
+            totalPages: 1,
+        },
+        { content: [], page: 0, totalPages: 0 },
+    ];
+    const elements = {
+        'starmap-waiting': new FakeElement('starmap-waiting'),
+        'starmap-waiting-empty': new FakeElement('starmap-waiting-empty'),
+    };
+    const reads = [];
+    const page = load(
+        'catalogue/starmap.js',
+        elements,
+        (url) => {
+            reads.push(url);
+            return Promise.resolve(answers.shift());
+        },
+        STARMAP_STUBS,
+    );
+
+    page.fn('loadWaiting')(0);
+    await settled();
+    assert.deepEqual(reads, ['/admin/starmap/waiting-places?page=0']);
+    assert.equal(elements['starmap-waiting-empty'].hidden, true);
+    const row = rendered(elements['starmap-waiting'].markup[0]);
+    assert.match(row, /cell-title">Area 18</);
+    assert.match(row, /<td>waitingKind.CITY<\/td><td>Stanton<\/td>/);
+
+    page.fn('reloadWaiting')();
+    await settled();
+    assert.equal(elements['starmap-waiting-empty'].hidden, false);
+});
+
+await test('an own link change and a peer change reload the proposals and the waiting places', async () => {
+    const reads = [];
+    const page = load(
+        'catalogue/starmap.js',
+        {},
+        (url) => {
+            reads.push(url);
+            return new Promise(() => {});
+        },
+        STARMAP_STUBS,
+    );
+    const unconfirmed = [
+        '/admin/starmap/storage-proposals?page=0',
+        '/admin/starmap/waiting-places?page=0',
+    ];
+
+    page.fn('changeLink')({ id: 'c-1', kind: 'CITY' }, 'SET', 'o-1', null);
+    page.ui.linkChanges[0].show({ id: 'c-1', kind: 'CITY', starmapObjectId: 'o-1' });
+    assert.deepEqual(reads, unconfirmed);
+
+    reads.length = 0;
+    page.live.sections[0].receiver.refresh();
+    assert.deepEqual(reads.slice(0, 2), unconfirmed);
+});
+
 await test('a confirmed dismissal posts once, toasts and reloads the proposals', async () => {
     const { page, reads, writes } = proposalPage({ ok: true });
     const button = new FakeElement('dismiss');

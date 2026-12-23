@@ -41,6 +41,7 @@ import java.util.Objects;
 import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -114,6 +115,9 @@ public class UexUniverseSyncService {
             entity.setIdCity(dto.id());
             entity.setName(dto.name());
             entity.setCode(dto.code());
+            if (goesLive(entity.getIsAvailableLive(), dto.checkIsAvailableLive())) {
+              entity.setStoragePlaceMissingSince(Instant.now());
+            }
             entity.setIsAvailableLive(dto.checkIsAvailableLive());
             entity.setIsAvailable(UexValues.asBooleanOrFalse(dto.isAvailable()));
             entity.setIsVisible(UexValues.asBooleanOrFalse(dto.isVisible()));
@@ -595,6 +599,9 @@ public class UexUniverseSyncService {
             SpaceStation entity = index.resolve(dto.id(), dto.name(), SpaceStation::new);
             entity.setIdSpaceStation(dto.id());
             entity.setName(dto.name());
+            if (goesLive(entity.getIsAvailableLive(), dto.checkIsAvailableLive())) {
+              entity.setStoragePlaceMissingSince(Instant.now());
+            }
             entity.setIsAvailableLive(dto.checkIsAvailableLive());
             entity.setIsAvailable(UexValues.asBooleanOrFalse(dto.isAvailable()));
             entity.setIsVisible(UexValues.asBooleanOrFalse(dto.isVisible()));
@@ -771,5 +778,16 @@ public class UexUniverseSyncService {
         refineryStations.size(),
         refineryCities.size(),
         changed);
+  }
+
+  /**
+   * Whether a feed makes a row available live that was not.
+   *
+   * @param before the stored flag, {@code null} for a new row
+   * @param after the feed's flag
+   * @return {@code true} when the row goes live
+   */
+  private static boolean goesLive(@Nullable Boolean before, @Nullable Boolean after) {
+    return Boolean.TRUE.equals(after) && !Boolean.TRUE.equals(before);
   }
 }

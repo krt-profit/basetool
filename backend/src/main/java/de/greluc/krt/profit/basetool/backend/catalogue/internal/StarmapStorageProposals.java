@@ -100,6 +100,19 @@ public class StarmapStorageProposals {
   }
 
   /**
+   * Lists the live cities and space stations that open proposals stand for.
+   *
+   * @return the UEX rows
+   */
+  @NotNull
+  public List<StarmapPlaceRow> proposedUexPlaces() {
+    Map<UUID, List<StarmapPlaceRow>> uexPlaces = uexPlaceRows.liveByObject();
+    return open(visibility.liveSystems(), uexPlaces.keySet()).stream()
+        .flatMap(object -> uexPlaces.getOrDefault(object.getId(), List.of()).stream())
+        .toList();
+  }
+
+  /**
    * Whether an object carries an open proposal, so that a storage place may sit on it even though
    * it is not visible (REQ-P4K-036).
    *
@@ -227,9 +240,7 @@ public class StarmapStorageProposals {
         o.getNameDe(),
         hiddenInStarmap,
         StarmapStorageDto.of(o),
-        uexPlaces.stream()
-            .map(row -> new StarmapUexPlaceDto(row.kind(), row.id(), row.name(), row.starSystem()))
-            .toList(),
+        uexPlaces.stream().map(StarmapUexPlaceDto::of).toList(),
         sharedBy);
   }
 

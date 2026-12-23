@@ -129,6 +129,15 @@ class StarmapBackendClientTest {
   }
 
   @Test
+  void theWaitingList_readsItsPage() {
+    backend.answerJson(EMPTY_PAGE);
+
+    client.waitingPlaces(1, 25);
+
+    backend.expect("GET", BASE + "/waiting-places?page=1&size=25");
+  }
+
+  @Test
   void aDismissal_isPostedOnItsObject_withoutABody() {
     backend.answerEmpty();
 

@@ -24,11 +24,15 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Location;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.LocationRepository.StationStoragePlaceRow;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.SpaceStationRepository;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -85,6 +89,64 @@ public class UexStoragePlaceRows {
         .collect(
             Collectors.groupingBy(
                 StarmapPlaceRow::starmapObjectId, Collectors.toUnmodifiableList()));
+  }
+
+  /**
+   * Reads the live cities and space stations that link to no starmap object and have no storage
+   * place.
+   *
+   * @return the rows, cities before space stations
+   */
+  @NotNull
+  public List<StarmapPlaceRow> liveWithoutObject() {
+    Set<UUID> placed = storagePlacesByStation().keySet();
+    return rows()
+        .filter(row -> isLive(row) && row.starmapObjectId() == null && !placed.contains(row.id()))
+        .toList();
+  }
+
+  /**
+   * Reads since when the longest waiting of some cities and space stations is without a storage
+   * place.
+   *
+   * @param rows the rows
+   * @return the earliest time, empty without rows
+   */
+  @NotNull
+  public Optional<Instant> missingSince(@NotNull Collection<StarmapPlaceRow> rows) {
+    Map<StarmapPlaceKind, Set<UUID>> ids =
+        rows.stream()
+            .collect(
+                Collectors.groupingBy(
+                    StarmapPlaceRow::kind,
+                    Collectors.mapping(StarmapPlaceRow::id, Collectors.toSet())));
+    Set<UUID> cities = ids.getOrDefault(StarmapPlaceKind.CITY, Set.of());
+    Set<UUID> stations = ids.getOrDefault(StarmapPlaceKind.SPACE_STATION, Set.of());
+    return Stream.of(
+            cities.isEmpty()
+                ? Optional.<Instant>empty()
+                : cityRepository.findEarliestStoragePlaceMissingSince(cities),
+            stations.isEmpty()
+                ? Optional.<Instant>empty()
+                : spaceStationRepository.findEarliestStoragePlaceMissingSince(stations))
+        .flatMap(Optional::stream)
+        .min(Comparator.naturalOrder());
+  }
+
+  /**
+   * Notes that the city and the space station of a deleted storage place are without one from now
+   * on.
+   *
+   * @param place the place
+   */
+  public void placeDeleted(@NotNull Location place) {
+    Instant now = Instant.now();
+    if (place.getCity() != null) {
+      place.getCity().setStoragePlaceMissingSince(now);
+    }
+    if (place.getSpaceStation() != null) {
+      place.getSpaceStation().setStoragePlaceMissingSince(now);
+    }
   }
 
   /**

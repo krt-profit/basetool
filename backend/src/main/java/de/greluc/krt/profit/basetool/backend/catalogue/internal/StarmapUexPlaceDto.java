@@ -35,4 +35,16 @@ public record StarmapUexPlaceDto(
     @NotNull StarmapPlaceKind kind,
     @NotNull UUID id,
     @Nullable String name,
-    @Nullable String starSystem) {}
+    @Nullable String starSystem) {
+
+  /**
+   * Names a UEX location row.
+   *
+   * @param row the row
+   * @return its DTO
+   */
+  @NotNull
+  static StarmapUexPlaceDto of(@NotNull StarmapPlaceRow row) {
+    return new StarmapUexPlaceDto(row.kind(), row.id(), row.name(), row.starSystem());
+  }
+}

@@ -25,6 +25,7 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexCityDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.uex.UexSpaceStationDto;
 import de.greluc.krt.profit.basetool.backend.testcontext.LeafServiceMockTest;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -40,6 +41,11 @@ class UexSyncStoragePlacesTest {
 
   /** A UEX id no other test uses. */
   private static final int UEX_ID = 1400050001;
+
+  private static final OffsetDateTime LONG_AGO = OffsetDateTime.parse("2001-01-01T00:00:00Z");
+
+  private static final String MISSING_SINCE_LONG_AGO =
+      "SELECT count(*) FROM %s WHERE %s = ? AND storage_place_missing_since = ?";
 
   @Autowired private UexClient uexClient;
   @Autowired private UexUniverseSyncService service;
@@ -60,11 +66,7 @@ class UexSyncStoragePlacesTest {
     String name = "Krt Sync " + UUID.randomUUID();
     when(uexClient.getCities()).thenReturn(new UexClient.FetchResult<>(List.of(city(name)), true));
     when(uexClient.getSpaceStations())
-        .thenReturn(
-            new UexClient.FetchResult<>(
-                List.of(
-                    UexSpaceStationDto.builder().id(UEX_ID).name(name).isAvailableLive(1).build()),
-                true));
+        .thenReturn(new UexClient.FetchResult<>(List.of(station(name)), true));
     int before = locations();
 
     service.syncCities();
@@ -105,8 +107,53 @@ class UexSyncStoragePlacesTest {
         });
   }
 
+  @Test
+  void aCityAndAStationThatGoLive_missTheirStoragePlaceFromThenOn_whileALiveOneKeepsItsTime() {
+    String name = "Krt Sync " + UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO city (id, version, name, id_city, is_available_live,"
+            + " storage_place_missing_since) VALUES (?, 0, ?, ?, false, ?)",
+        UUID.randomUUID(),
+        name,
+        UEX_ID,
+        LONG_AGO);
+    jdbc.update(
+        "INSERT INTO space_station (id, version, name, id_space_station, is_available_live,"
+            + " storage_place_missing_since) VALUES (?, 0, ?, ?, false, ?)",
+        UUID.randomUUID(),
+        name,
+        UEX_ID,
+        LONG_AGO);
+    when(uexClient.getCities()).thenReturn(new UexClient.FetchResult<>(List.of(city(name)), true));
+    when(uexClient.getSpaceStations())
+        .thenReturn(new UexClient.FetchResult<>(List.of(station(name)), true));
+
+    service.syncCities();
+    service.syncSpaceStations();
+
+    assertThat(count(MISSING_SINCE_LONG_AGO.formatted("city", "id_city"), UEX_ID, LONG_AGO))
+        .isZero();
+    assertThat(
+            count(
+                MISSING_SINCE_LONG_AGO.formatted("space_station", "id_space_station"),
+                UEX_ID,
+                LONG_AGO))
+        .isZero();
+
+    jdbc.update(
+        "UPDATE city SET storage_place_missing_since = ? WHERE id_city = ?", LONG_AGO, UEX_ID);
+    service.syncCities();
+
+    assertThat(count(MISSING_SINCE_LONG_AGO.formatted("city", "id_city"), UEX_ID, LONG_AGO))
+        .isEqualTo(1);
+  }
+
   private static UexCityDto city(String name) {
     return UexCityDto.builder().id(UEX_ID).name(name).isAvailableLive(1).build();
+  }
+
+  private static UexSpaceStationDto station(String name) {
+    return UexSpaceStationDto.builder().id(UEX_ID).name(name).isAvailableLive(1).build();
   }
 
   private int locations() {

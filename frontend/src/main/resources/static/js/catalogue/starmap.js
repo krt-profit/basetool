@@ -47,6 +47,7 @@ import {
     t,
 } from '/js/catalogue/starmap-common.js';
 import { bindProposals, loadProposals, reloadProposals } from '/js/catalogue/starmap-proposals.js';
+import { bindWaiting, loadWaiting, reloadWaiting } from '/js/catalogue/starmap-waiting.js';
 
 /** @typedef {ApiDto<'StarmapObjectAdminDto'>} StarmapObject */
 /** @typedef {ApiDto<'StarmapPlaceLinkDto'>} StarmapPlace */
@@ -87,12 +88,18 @@ const sections = krtPageSections.create({
     receiver: {
         coalesceMs: 1500,
         refresh() {
-            reloadProposals();
+            reloadUnconfirmed();
             loadObjects(objectsPage);
             loadPlaces(placesPage);
         },
     },
 });
+
+/** Reloads the two lists a link decides on: the proposals and the places without an object. */
+function reloadUnconfirmed() {
+    reloadProposals();
+    reloadWaiting();
+}
 
 /** The object picker of a link row. */
 const picker = createLinkPicker({
@@ -430,8 +437,8 @@ function loadPlaces(page) {
 }
 
 /**
- * Sends a link change as a compare-and-set on the link the row shows and swaps the row in place;
- * a link that changed meanwhile closes the picker and reloads the list.
+ * Sends a link change as a compare-and-set on the link the row shows and swaps the row in place
+ * with the lists the link decides on; a link that changed meanwhile closes the picker and reloads the list.
  *
  * @param {StarmapPlace} p the row as shown
  * @param {LinkAction} action the change
@@ -460,6 +467,7 @@ function changeLink(p, action, objectId, submitter) {
             shownPlaces.set(idOf(updated), updated);
             const row = document.querySelector(`tr[data-place-id="${CSS.escape(idOf(updated))}"]`);
             if (row) swapRow(row, placeRow(updated));
+            reloadUnconfirmed();
         },
     });
 }
@@ -537,8 +545,10 @@ function initStarmap() {
     const storageForm = $('starmap-storage-form');
     if (storageForm) storageForm.addEventListener('submit', onStorageSubmit);
     bindProposals({ sections, createPlace: openStorageDialog });
+    bindWaiting();
 
     loadProposals(0);
+    loadWaiting(0);
     loadObjects(0);
     loadPlaces(0);
 }

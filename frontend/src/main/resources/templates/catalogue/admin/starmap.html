@@ -40,6 +40,30 @@
         </div>
     </section>
 
+    <section class="starmap-section" aria-labelledby="starmap-waiting-title" data-testid="starmap-waiting">
+        <h2 id="starmap-waiting-title" class="starmap-section-title" th:text="#{admin.starmap.waiting.title}">Wartet auf ein Kartenobjekt</h2>
+        <p class="form-hint" th:text="#{admin.starmap.waiting.hint}">Aktive UEX-Städte und -Raumstationen ohne Verknüpfung zur Sternenkarte.</p>
+        <div class="card card--flush">
+            <div class="table-responsive">
+                <table class="data-table data-table--stack">
+                    <thead>
+                    <tr>
+                        <th th:text="#{admin.starmap.col.uexName}">UEX-Name</th>
+                        <th th:text="#{admin.starmap.col.type}">Typ</th>
+                        <th th:text="#{admin.starmap.col.system}">System</th>
+                    </tr>
+                    </thead>
+                    <tbody id="starmap-waiting" aria-busy="true">
+                    </tbody>
+                </table>
+            </div>
+            <div id="starmap-waiting-empty" class="empty-state" data-testid="empty-state" hidden>
+                <th:block th:replace="~{kernel/fragments/components :: emptyStateBody('admin.starmap.waiting.empty.title', 'admin.starmap.waiting.empty', null)}"></th:block>
+            </div>
+            <nav id="starmap-waiting-pager" class="pagination" hidden th:aria-label="#{general.pagination.aria}"></nav>
+        </div>
+    </section>
+
     <section class="starmap-section" aria-labelledby="starmap-objects-title" data-testid="starmap-objects">
         <h2 id="starmap-objects-title" class="starmap-section-title" th:text="#{admin.starmap.objects.title}">Objekte</h2>
         <div class="list-panel">
@@ -216,6 +240,8 @@
         'proposalDismissTitle': /*[[#{admin.starmap.proposals.dismiss.title}]]*/ 'Dismiss the proposal for good?',
         'proposalDismissText': /*[[#{admin.starmap.proposals.dismiss.text}]]*/ 'The proposal for {0} is dismissed for good.',
         'proposalDismissConfirm': /*[[#{admin.starmap.proposals.dismiss.confirm}]]*/ 'Dismiss for good',
+        'waitingKind.CITY': /*[[#{admin.starmap.waiting.kind.CITY}]]*/ 'City',
+        'waitingKind.SPACE_STATION': /*[[#{admin.starmap.waiting.kind.SPACE_STATION}]]*/ 'Space station',
         'unlinked': /*[[#{admin.starmap.unlinked}]]*/ 'not linked',
         'manual': /*[[#{admin.starmap.manual}]]*/ 'manual',
         'storagePlace': /*[[#{admin.starmap.links.storagePlace}]]*/ 'Storage place',

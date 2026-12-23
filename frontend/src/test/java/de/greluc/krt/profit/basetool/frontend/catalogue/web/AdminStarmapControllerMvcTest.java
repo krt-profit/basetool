@@ -139,6 +139,9 @@ class AdminStarmapControllerMvcTest {
             "id=\"starmap-proposals-pager\"",
             "Lagerort-Vorschläge",
             "'proposalDismissText'",
+            "id=\"starmap-waiting\"",
+            "id=\"starmap-waiting-pager\"",
+            "Wartet auf ein Kartenobjekt",
             "id=\"starmap-objects\"",
             "id=\"starmap-objects-pager\"",
             "id=\"starmap-links\"",
@@ -160,6 +163,7 @@ class AdminStarmapControllerMvcTest {
     mockMvc.perform(get("/admin/starmap")).andExpect(status().isForbidden());
     mockMvc.perform(get("/admin/starmap/objects")).andExpect(status().isForbidden());
     mockMvc.perform(get("/admin/starmap/storage-proposals")).andExpect(status().isForbidden());
+    mockMvc.perform(get("/admin/starmap/waiting-places")).andExpect(status().isForbidden());
     mockMvc
         .perform(post("/admin/starmap/storage-proposals/" + OBJECT + "/dismissal").with(csrf()))
         .andExpect(status().isForbidden());
@@ -388,6 +392,20 @@ class AdminStarmapControllerMvcTest {
         .andExpect(jsonPath("$.content[0].storage.slots").value(2))
         .andExpect(jsonPath("$.content[0].uexPlaces[0].name").value("Rest Stop City"))
         .andExpect(jsonPath("$.content[0].sharedBy[0].name").value("Apron"));
+  }
+
+  @Test
+  @WithMockUser(roles = "ADMIN")
+  void theWaitingList_relaysItsPage() throws Exception {
+    when(backendApiClient.get(eq(BASE + "/waiting-places" + PAGING), anyTypeRef(), eq(1), eq(25)))
+        .thenReturn(
+            page(List.of(new StarmapUexPlaceDto("CITY", ROW, "Rest Stop City", "Stanton")), 1));
+
+    mockMvc
+        .perform(get("/admin/starmap/waiting-places").param("page", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].kind").value("CITY"))
+        .andExpect(jsonPath("$.content[0].name").value("Rest Stop City"));
   }
 
   @Test
