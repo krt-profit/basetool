@@ -5089,6 +5089,7 @@ shows on its own. The import stores each kind in a table of its own, written by 
 | Missile and torpedo | `game_item_missile` (`V543`) | `configurations.explosives` | `missiles` |
 | Generated power and coolant | `game_item_resource_output` (`V543`) | `configurations.resourceComponents` | `resourceOutput` |
 | Signature | `game_item_signature` (`V544`) | `configurations.resourceComponents` | `signatures` |
+| Flight controller | `game_item_flight_controller` (`V545`) | `configurations.ifcs` | `flightControllers` |
 | Power pools of a ship | `ship_type.power_pools` (`V544`, JSON) | `declarations.resourceNetworkLinks` | the ships' |
 | Fire mode | `game_item_weapon_mode.details` (`V543`, JSON) | the stat sources of REQ-P4K-030 | the items' |
 
@@ -5109,6 +5110,11 @@ shows on its own. The import stores each kind in a table of its own, written by 
 - **Signature.** The nominal electromagnetic and infrared signature of the resource component while
   `Online` and while `Travelling`, the only states with one; the first state of a name counts. The
   decay rate is not stored, since no value is calculated from it.
+- **Flight controller.** Its speed limits in metres per second (`scmSpeed`, `maxSpeed`,
+  `boostSpeedForward`, `boostSpeedBackward`) and its highest rotation rate per axis
+  (`maxAngularVelocity`), whose unit and assignment to pitch, yaw and roll the game does not state.
+  A ship's values are those of the controller its loadout mounts. The two afterburner blocks are not
+  stored: the catalogue states both and not which one the game uses.
 - **Power pools of a ship.** Whether the ship distributes power at most by default and its pools in
   slot order: the kind (`FixedPowerPool`, `DynamicPowerPool`), the item type it feeds, a fixed
   pool's size and a dynamic pool's most items, negative for no limit. An empty slot has no pool; the
@@ -5140,6 +5146,7 @@ shows on its own. The import stores each kind in a table of its own, written by 
   type are reported.
 - [x] What a component generates keeps its unit; a zero is a value, an unknown unit is reported.
 - [x] The signature online and travelling is stored, a zero included; other states have none.
+- [x] A flight controller's speed and rotation limits are stored; a missing one is unstated.
 - [x] A ship's power pools are stored in slot order with their origin; an unknown kind is reported
   and keeps the stored pools.
 - [x] A burst's and a charge's timing and the damage per type are stored with the fire mode, at full
@@ -5154,8 +5161,8 @@ shows on its own. The import stores each kind in a table of its own, written by 
 `GameItemWeaponModeWriterTest` · **Code:** `P4kItemLoadoutValues`, `P4kReducedLoadoutValues`,
 `P4kReducedFields`, `P4kReducedComponents`, `P4kItemValueReconciler`, `P4kLoadoutValueReconciler`,
 `P4kReducedPowerPools`, `GameItemCargoGrid`, `GameItemMissile`, `GameItemResourceOutput`,
-`GameItemSignature`, `ShipPowerPools`, `WeaponModeDetails`, V542–V544 · **Issues:** #4447, #4448,
-#4449
+`GameItemSignature`, `GameItemFlightController`, `ShipPowerPools`, `WeaponModeDetails`, V542–V545 ·
+**Issues:** #4447, #4448, #4449, #4450
 
 ## Out of scope
 

@@ -371,6 +371,7 @@ exempt-table|game_item
 exempt-table|game_item_cargo_grid
 exempt-table|game_item_default_mount
 exempt-table|game_item_fact
+exempt-table|game_item_flight_controller
 exempt-table|game_item_fuel_capacity
 exempt-table|game_item_loadout_digest
 exempt-table|game_item_loadout_port

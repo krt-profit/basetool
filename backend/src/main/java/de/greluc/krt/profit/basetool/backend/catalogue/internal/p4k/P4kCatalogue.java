@@ -158,6 +158,12 @@ public record P4kCatalogue(
   public static final String SIGNATURES = "signatures";
 
   /**
+   * The completeness key of the speed and rotation limits ({@link P4kItemLoadoutValues#flight()}):
+   * complete when the catalogue lists every flight control component (REQ-P4K-119).
+   */
+  public static final String FLIGHT_CONTROLLERS = "flightControllers";
+
+  /**
    * The completeness key of the starmap objects' storage registrations (REQ-P4K-083), which only
    * the reduced catalogue states.
    */

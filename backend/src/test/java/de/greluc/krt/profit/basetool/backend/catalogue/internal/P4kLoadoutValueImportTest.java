@@ -23,9 +23,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.FlightValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItem;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGrid;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemCargoGridRepository;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemFlightControllerRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemMissileRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.GameItemResourceOutputRepository;
@@ -72,6 +74,7 @@ class P4kLoadoutValueImportTest {
   @Autowired private GameItemMissileRepository missiles;
   @Autowired private GameItemResourceOutputRepository outputs;
   @Autowired private GameItemSignatureRepository signatures;
+  @Autowired private GameItemFlightControllerRepository controllers;
   @Autowired private P4kLoadoutValueReconciler reconciler;
   @Autowired private EntityManager entityManager;
 
@@ -109,6 +112,34 @@ class P4kLoadoutValueImportTest {
         .isEqualTo(new ResourceOutputValues(20.0, ResourceFlowUnit.POWER_SEGMENT, null, null));
     assertThat(signatures.findById(itemId(SALVAGE_HEAD)).orElseThrow().getValues())
         .isEqualTo(new SignatureValues(700.0, 700.0, null, null));
+  }
+
+  @Test
+  void anApply_storesTheLimitsOfAFlightController() {
+    ObjectNode root = P4kTestCatalogues.reducedTree();
+    String rates =
+        P4kCells.object(
+            "x", P4kCells.number(38), "y", P4kCells.number(110), "z", P4kCells.number(32));
+    P4kReducedRecords.rows(root, "configurations.ifcs")
+        .add(
+            P4kCells.component(
+                CANNON.toString(),
+                4,
+                "scmSpeed",
+                P4kCells.number(212),
+                "maxSpeed",
+                P4kCells.number(1200),
+                "boostSpeedForward",
+                P4kCells.number(450),
+                "boostSpeedBackward",
+                P4kCells.number(240),
+                "maxAngularVelocity",
+                P4kCells.cell(rates)));
+
+    apply(root);
+
+    assertThat(controllers.findById(itemId(CANNON)).orElseThrow().getValues())
+        .isEqualTo(new FlightValues(212.0, 1200.0, 450.0, 240.0, 38.0, 110.0, 32.0));
   }
 
   @Test

@@ -31,6 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.FlightValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceFlowUnit;
@@ -154,6 +155,52 @@ class P4kReducedLoadoutValuesTest {
         states(state("Idle", number(1), number(1)), state("Online", UNREADABLE, number(2))));
     assertThat(other.of(ITEM, null).signature().unreadable())
         .containsExactly("states.1.signatureParams.EMSignature.nominalSignature");
+  }
+
+  @Test
+  void aFlightController_statesItsSpeedAndRotationLimits() {
+    values.accept(
+        P4kReducedLoadoutValues.FLIGHT_CONTROL,
+        component(
+            ITEM,
+            4,
+            "scmSpeed",
+            number(212),
+            "maxSpeed",
+            number(1200),
+            "boostSpeedForward",
+            number(450),
+            "boostSpeedBackward",
+            ABSENT,
+            "maxAngularVelocity",
+            cell(object("x", number(38), "y", number(110), "z", number(0)))));
+
+    assertThat(read().flight())
+        .isEqualTo(stated(new FlightValues(212.0, 1200.0, 450.0, null, 38.0, 110.0, 0.0)));
+  }
+
+  @Test
+  void aFlightControllerWithoutALimit_statesNothing_andALackingFieldIsReported() {
+    values.accept(
+        P4kReducedLoadoutValues.FLIGHT_CONTROL,
+        component(
+            ITEM,
+            4,
+            "scmSpeed",
+            ABSENT,
+            "maxSpeed",
+            ABSENT,
+            "boostSpeedForward",
+            ABSENT,
+            "boostSpeedBackward",
+            ABSENT,
+            "maxAngularVelocity",
+            ABSENT));
+    assertThat(read().flight()).isEqualTo(stated(null));
+
+    P4kReducedLoadoutValues other = new P4kReducedLoadoutValues();
+    other.accept(P4kReducedLoadoutValues.FLIGHT_CONTROL, component(ITEM, 4));
+    assertThat(other.of(ITEM, null).flight().unreadable()).contains("scmSpeed");
   }
 
   @Test

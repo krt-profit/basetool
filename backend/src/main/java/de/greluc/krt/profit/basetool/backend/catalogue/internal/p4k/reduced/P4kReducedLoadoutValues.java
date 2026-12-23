@@ -21,6 +21,7 @@ package de.greluc.krt.profit.basetool.backend.catalogue.internal.p4k.reduced;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.CargoGridValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.DamageByType;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.FlightValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MissileValues;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.P4kValueOrigin;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ResourceOutputValues;
@@ -44,8 +45,11 @@ final class P4kReducedLoadoutValues {
   /** The selection p4kx gives the explosives: every one of an exported missile. */
   static final String EXPLOSIVES_SELECTION = "missileItems";
 
+  /** The flight control components. */
+  static final String FLIGHT_CONTROL = "configurations.ifcs";
+
   /** The datasets only this part reads. */
-  @Unmodifiable static final Set<String> PATHS = Set.of(EXPLOSIVES);
+  @Unmodifiable static final Set<String> PATHS = Set.of(EXPLOSIVES, FLIGHT_CONTROL);
 
   /** The explosive configuration of a missile or torpedo. */
   private static final String MISSILE = "missile";
@@ -61,6 +65,13 @@ final class P4kReducedLoadoutValues {
 
   /** The field of a state's signature holding the infrared one. */
   private static final String INFRARED = "IRSignature";
+
+  /** The field of a flight controller holding its rotation rates per axis. */
+  private static final String ANGULAR_VELOCITY = "maxAngularVelocity";
+
+  /** The limits of a flight controller that states none. */
+  private static final FlightValues NO_LIMITS =
+      new FlightValues(null, null, null, null, null, null, null);
 
   /** The field of an explosive holding its tagged configuration. */
   private static final String CONFIGURATION = "configuration";
@@ -85,6 +96,9 @@ final class P4kReducedLoadoutValues {
   private final P4kReducedComponents<P4kComponentValue<SignatureValues>> signatures =
       new P4kReducedComponents<>();
 
+  private final P4kReducedComponents<P4kComponentValue<FlightValues>> flight =
+      new P4kReducedComponents<>();
+
   /**
    * Takes one component row.
    *
@@ -95,6 +109,7 @@ final class P4kReducedLoadoutValues {
   void accept(@NotNull String path, @NotNull JsonNode row) {
     switch (path) {
       case EXPLOSIVES -> missiles.accept(row, missile(row));
+      case FLIGHT_CONTROL -> flight.accept(row, flight(row));
       case P4kReducedItemStats.Paths.RESOURCE_COMPONENTS -> {
         outputs.accept(row, output(row));
         signatures.accept(row, signature(row));
@@ -114,7 +129,7 @@ final class P4kReducedLoadoutValues {
   P4kItemLoadoutValues of(
       @NotNull String guid, @Nullable P4kComponentValue<CargoGridValues> cargoGrid) {
     return new P4kItemLoadoutValues(
-        cargoGrid, missiles.of(guid), outputs.of(guid), signatures.of(guid));
+        cargoGrid, missiles.of(guid), outputs.of(guid), signatures.of(guid), flight.of(guid));
   }
 
   /**
@@ -192,6 +207,27 @@ final class P4kReducedLoadoutValues {
         P4kReducedFields.anyStated(onlineEm, onlineIr, travellingEm, travellingIr)
             ? new SignatureValues(onlineEm, onlineIr, travellingEm, travellingIr)
             : null);
+  }
+
+  /**
+   * Reads the limits of a flight controller.
+   *
+   * @param row the {@code configurations.ifcs} row
+   * @return the speed and rotation limits
+   */
+  @NotNull
+  private static P4kComponentValue<FlightValues> flight(@NotNull JsonNode row) {
+    P4kReducedFields fields = new P4kReducedFields(row);
+    FlightValues limits =
+        new FlightValues(
+            fields.number("scmSpeed"),
+            fields.number("maxSpeed"),
+            fields.number("boostSpeedForward"),
+            fields.number("boostSpeedBackward"),
+            fields.number(ANGULAR_VELOCITY, "x"),
+            fields.number(ANGULAR_VELOCITY, "y"),
+            fields.number(ANGULAR_VELOCITY, "z"));
+    return fields.reading(NO_LIMITS.equals(limits) ? null : limits);
   }
 
   /**
