@@ -213,7 +213,8 @@ const { updateRegion, krtHtml } = load('starmap-region.js', ['updateRegion', 'kr
     });
     const region = new FakeRegion();
     region.contains = (el) => el === page.activeElement;
-    region.querySelectorAll = () => region.buttons;
+    region.querySelectorAll = (selector) =>
+        region.buttons.filter(({ tag = 'button' }) => selector.includes(tag));
 
     page.activeElement = button({ mapId: 'hurston' });
     region.buttons = [button({ mapId: 'sun' }), button({ mapId: 'hurston' })];
@@ -225,6 +226,14 @@ const { updateRegion, krtHtml } = load('starmap-region.js', ['updateRegion', 'kr
     region.buttons = [button({ mapId: 'sun' }), button({ mapId: 'arial' }, true)];
     updateRegion(region, krtHtml`<p>b</p>`);
     assert.deepEqual(focused.pop(), { mapId: 'arial' }, 'else it goes to the current entry');
+
+    page.activeElement = button({ detailsTitle: '' });
+    region.buttons = [
+        button({ detailsClose: '' }),
+        { ...button({ detailsTitle: '' }), tag: '[tabindex]' },
+    ];
+    updateRegion(region, krtHtml`<h2>a</h2>`);
+    assert.deepEqual(focused.pop(), { detailsTitle: '' }, 'a heading keeps it like a button');
 
     page.activeElement = null;
     updateRegion(region, krtHtml`<p>c</p>`);
@@ -324,4 +333,53 @@ function sheet() {
     h.fire('pointerup');
     h.fire('click', { detail: 0 });
     assert.equal(h.panel.dataset.sheet, 'peek', 'Enter after a drag without a click steps');
+}
+
+{
+    const { SidePanels } = load('starmap-panels.js', ['SidePanels']);
+    const focused = [];
+    const target = (name, extra = {}) => ({ focus: () => focused.push(name), ...extra });
+    const row = target('row', { dataset: { mapId: 'lorville' }, offsetParent: {} });
+    const panel = (hidden) => ({
+        hidden,
+        dataset: {},
+        offsetParent: {},
+        querySelector: () => ({ addEventListener() {}, setPointerCapture() {} }),
+        querySelectorAll: () => [row],
+        contains: (element) => element.within === panels.parts[hidden ? 'details' : 'list'],
+    });
+    const parts = {
+        page: {},
+        stage: {},
+        canvas: target('canvas'),
+        list: panel(false),
+        details: panel(true),
+    };
+    const [inList, inDetails] = [{ within: parts.list }, { within: parts.details }];
+    page.getElementById = () => target('title');
+    const panels = new SidePanels(parts);
+
+    page.activeElement = inList;
+    panels.follow('lorville');
+    assert.equal(parts.details.hidden, false);
+    assert.equal(panels.front, parts.details);
+    assert.deepEqual(focused, [], 'beside the details the list keeps the focus');
+    page.activeElement = inDetails;
+    panels.follow(null);
+    assert.equal(panels.front, parts.list);
+    assert.equal(focused.pop(), 'row', 'closing goes back to the row of the place');
+
+    page.activeElement = inList;
+    parts.list.offsetParent = null;
+    panels.follow('lorville');
+    assert.equal(focused.pop(), 'title', 'details in place of the list take the focus');
+    page.activeElement = inDetails;
+    row.offsetParent = null;
+    panels.follow(null);
+    assert.equal(focused.pop(), 'canvas', 'without a row the map takes it');
+
+    page.activeElement = {};
+    panels.follow('lorville');
+    panels.follow(null);
+    assert.deepEqual(focused, [], 'a focus elsewhere stays');
 }

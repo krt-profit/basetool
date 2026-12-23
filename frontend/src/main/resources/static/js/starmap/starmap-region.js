@@ -35,13 +35,15 @@ const shownMarkup = new WeakMap();
  * @returns {HTMLElement | undefined} the same entry, else the current one, else the first
  */
 function heirOf(region, held) {
-    const buttons = /** @type {HTMLElement[]} */ ([...region.querySelectorAll('button')]);
-    const same = (/** @type {HTMLElement} */ button) =>
-        Object.entries(held).some(([key, value]) => button.dataset[key] === value);
+    const entries = /** @type {HTMLElement[]} */ ([
+        ...region.querySelectorAll('button, a[href], [tabindex]'),
+    ]);
+    const same = (/** @type {HTMLElement} */ entry) =>
+        Object.entries(held).some(([key, value]) => entry.dataset[key] === value);
     return (
-        buttons.find(same) ||
-        buttons.find((button) => button.hasAttribute('aria-current')) ||
-        buttons[0]
+        entries.find(same) ||
+        entries.find((entry) => entry.hasAttribute('aria-current')) ||
+        entries[0]
     );
 }
 

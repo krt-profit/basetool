@@ -200,6 +200,11 @@ export class MapArea {
         this.act(() => this.navigator.open(id, this.stage.size()));
     }
 
+    /** Forgets the chosen object. */
+    deselect() {
+        this.act(() => this.navigator.deselect());
+    }
+
     /**
      * Lets the navigator do something: within a level the view glides, another level appears at once.
      *

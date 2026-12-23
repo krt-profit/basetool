@@ -5,4 +5,22 @@
         max-width: none;
         padding: 0;
     }
+    .place-facts {
+        margin: 0;
+        padding: var(--space-1) var(--space-3) var(--space-3);
+    }
+    .place-facts__text {
+        overflow-wrap: anywhere;
+        white-space: pre-line;
+    }
+    .place-facts__origins > summary {
+        padding-block: calc((var(--touch-target) - 1lh) / 2);
+        color: var(--color-gray-1);
+        font-size: var(--fs-sm);
+        cursor: pointer;
+    }
+    .place-facts__origins > summary:focus-visible {
+        outline: 2px solid var(--color-primary);
+        outline-offset: 2px;
+    }
 }

@@ -11,3 +11,5 @@
   nennt die Liste. Sie wird erst geladen, wenn man sie wählt, und braucht WebGL 2.
 - Die Sternenkarte hat eine Suche über alle Systeme. Sie findet Orte nach deutschem und englischem
   Namen, UEX-Name und -Code sowie nach ihren Terminals und Shops.
+- Ein Ort auf der Sternenkarte zeigt seine Details: Lage, Waffenruhe, Überwachung und Fraktion, seine
+  Ausrüstung mit der Herkunft jeder Angabe, die Raffinerieausbeute und die Beschreibung des Spiels.

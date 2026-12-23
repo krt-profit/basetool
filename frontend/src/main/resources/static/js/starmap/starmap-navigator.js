@@ -126,7 +126,7 @@ export class MapNavigator {
 
     /**
      * Does what a tap on a node or Enter does: enters a system or body, chooses a star or place, zooms
-     * into a group or lists its places when it cannot be zoomed further.
+     * into a group, or lists its places in place of the chosen object when it cannot be zoomed further.
      *
      * @param {MapNode | null} node the node, or null for the empty map, which clears the selection
      * @param {MapSize} size the map area
@@ -139,6 +139,7 @@ export class MapNavigator {
             if (nearer) this.view.zoom(STEP.group, [node.x, node.y], size, this.place.focus);
             this.place = {
                 ...this.place,
+                selected: nearer ? this.place.selected : null,
                 cursor: node.id,
                 listed: nearer ? null : node.members,
             };
@@ -258,6 +259,11 @@ export class MapNavigator {
         }
     }
 
+    /** Forgets the chosen object and the places of an opened group. */
+    deselect() {
+        this.place = { ...this.place, selected: null, listed: null };
+    }
+
     /**
      * Does what Escape does: clears the selection, else goes one level up.
      *
@@ -265,7 +271,7 @@ export class MapNavigator {
      */
     escape() {
         if (this.place.selected === null && this.place.listed === null) return this.up();
-        this.place = { ...this.place, selected: null, listed: null };
+        this.deselect();
         return true;
     }
 }

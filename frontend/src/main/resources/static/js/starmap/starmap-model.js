@@ -47,6 +47,7 @@ import { BODY_KIND } from '/js/starmap/starmap-kinds.js';
  * @property {string | null} mark what the map says about it
  * @property {boolean} shownAtFirst whether it shows before the member switches its kind
  * @property {string | null} tone the planet tone of a planet or moon
+ * @property {boolean} linked whether UEX has a place for it
  * @property {string[]} aliases its German name, the name of its storage place, and how UEX names it
  * @property {NamedPart[]} terminals its terminals
  * @property {NamedPart[]} shops its shops
@@ -148,6 +149,7 @@ function toMapObject(dto, answer) {
         mark: dto.mark || null,
         shownAtFirst: dto.shownAtFirst === true,
         tone: answer.tones[id] || null,
+        linked: (dto.uexNames ?? []).length > 0,
         aliases: aliasesOf(dto),
         terminals: namedParts(dto.terminals),
         shops: namedParts(dto.shops),

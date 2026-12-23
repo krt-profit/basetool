@@ -131,6 +131,7 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 /** Opens the page over one system and hands out its parts and what a member does with them. */
 async function open({
     readSystem = () => Promise.resolve(SYSTEM),
+    readPlace = () => Promise.resolve({}),
     loadGlobe = null,
     stored = null,
 } = {}) {
@@ -157,8 +158,12 @@ async function open({
     };
     const element = (id) => (elements[id] ??= new PagePart(id));
     document.getElementById = element;
+    document.documentElement = { lang: 'de' };
     document.createElement = () => new PagePart();
     document.createElementNS = () => new PagePart();
+    element('starmap-details').hidden = true;
+    element('starmap-places').dataset.sheet = 'half';
+    element('starmap-details').dataset.sheet = 'half';
     const waiting = { frames: [], timers: [] };
     /** @type {string[]} */
     const asked = [];
@@ -179,7 +184,9 @@ async function open({
                           ],
                           connections: [],
                       })
-                    : readSystem(url);
+                    : url.includes('/places/')
+                      ? readPlace(url.split('/').at(-1))
+                      : readSystem(url);
             },
         },
         requestAnimationFrame: (step) => waiting.frames.push(step),
@@ -455,4 +462,93 @@ async function open({
     await page.rest();
     assert.match(page.list(), /failedStanton/);
     assert.doesNotMatch(page.list(), /noHits/);
+}
+
+{
+    const answers = [];
+    const page = await open({
+        readPlace: (id) => new Promise((resolve, reject) => answers.push({ id, resolve, reject })),
+    });
+    const [panel, body] = [page.element('starmap-details'), page.element('starmap-details-body')];
+    const head = () => page.element('starmap-details-head').markup;
+    const tabs = () => page.element('starmap-details-tabs').markup;
+    await page.click('starmap-list', { mapId: 'lorville' });
+    assert.equal(panel.hidden, false, 'choosing a place opens its details');
+    assert.match(
+        head(),
+        /place-head__title[^>]*>lorville<[^]*kind\.STATION\{0\} · hurston · Stanton/,
+    );
+    assert.match(body.markup, /details\.loading/, 'the head is there before the rest');
+
+    answers[0].resolve({
+        armistice: true,
+        monitored: false,
+        faction: 'UEE',
+        equipment: [
+            { equipment: 'CLINIC', origin: 'UEX' },
+            { equipment: 'FREIGHT_ELEVATOR', origin: 'GAME' },
+        ],
+        furtherAmenities: ['Zoo'],
+        refineryYields: [
+            { materialId: 'gold', name: 'Gold', percent: 4, weekAveragePercent: 3 },
+            { materialId: 'iron', name: 'Iron', percent: -2 },
+        ],
+        description: 'A <b>big</b> city',
+    });
+    await page.rest();
+    assert.match(head(), /armistice\{0\}<[^]*UEE</);
+    assert.doesNotMatch(head(), /monitored/);
+    assert.match(body.markup, /title="origin\.UEX\{0\}">equipment\.CLINIC/);
+    assert.match(body.markup, /title="origin\.GAME\{0\}">equipment\.FREIGHT_ELEVATOR/);
+    assert.match(body.markup, /kv-key">equipment\.CLINIC\{0\}<[^]*kv-val">origin\.UEX/);
+    assert.match(body.markup, /title="origin\.GAME\{0\}">Zoo</);
+    assert.match(body.markup, /href="\/materials\/gold"[^]*Gold<[^]*\+4 %[^]*yields\.week\+3 %/);
+    assert.match(body.markup, /-2 %/);
+    assert.match(
+        body.markup,
+        /A &lt;b&gt;big&lt;&#x2F;b&gt; city/,
+        'the description comes last and is text',
+    );
+    assert.doesNotMatch(body.markup, /unlinked/);
+    assert.equal((tabs().match(/data-details-tab/g) || []).length, 1, 'nothing else to show');
+
+    [panel.scrollTop, body.scrollTop] = [120, 300];
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    assert.deepEqual([panel.scrollTop, body.scrollTop], [0, 0], 'another place starts at its top');
+    await page.click('starmap-list', { mapId: 'lorville' });
+    answers[1].resolve({ faction: 'late' });
+    await page.rest();
+    assert.doesNotMatch(head(), /late/, 'an answer for a place that is left is dropped');
+
+    answers[2].reject(new Error('down'));
+    await page.rest();
+    assert.match(body.markup, /details\.failed[^]*data-details-retry/);
+    await page.click('starmap-details-body', { detailsRetry: '' });
+    answers[3].resolve({});
+    await page.rest();
+    assert.doesNotMatch(body.markup, /details\.failed/);
+
+    await page.click('starmap-details-head', { detailsClose: '' });
+    assert.equal(panel.hidden, true, 'closing brings the list back');
+    assert.doesNotMatch(page.list(), /is-active/, 'and forgets the choice');
+}
+
+{
+    const lost = object('ruin', 'OUTPOST', [0, 5_000_000, 0], {
+        drawn: false,
+        mark: 'NOT_IN_GAME',
+    });
+    const page = await open({
+        readSystem: () => Promise.resolve({ ...SYSTEM, objects: [...SYSTEM.objects, lost] }),
+    });
+    await page.click('starmap-list', { mapId: 'twin-a' });
+    assert.match(
+        page.element('starmap-details-body').markup,
+        /unlinked/,
+        'UEX has no place for it',
+    );
+    await page.click('starmap-list', { mapId: 'ruin' });
+    assert.equal(page.element('starmap-details-tabs').hidden, true, 'only the head is left');
+    assert.match(page.element('starmap-details-head').markup, /mark\.NOT_IN_GAME/);
+    assert.equal(page.element('starmap-details-body').markup, '');
 }

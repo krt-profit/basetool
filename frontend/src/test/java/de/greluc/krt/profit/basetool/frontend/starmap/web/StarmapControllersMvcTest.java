@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.starmap.web;
 
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.HURSTON;
+import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.LORVILLE;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.PYRO;
 import static de.greluc.krt.profit.basetool.frontend.starmap.web.StarmapFixtures.STANTON;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,7 +37,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendServiceException;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.MapEquipmentFact;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +65,8 @@ import org.springframework.web.filter.ShallowEtagHeaderFilter;
 class StarmapControllersMvcTest {
 
   private static final String SYSTEM = "/starmap/systems/{id}";
+  private static final String PLACE = "/starmap/places/{id}";
+  private static final String BACKEND_PLACE = "/api/v1/starmap/places/{id}";
 
   @Autowired private WebApplicationContext context;
 
@@ -181,6 +187,42 @@ class StarmapControllersMvcTest {
     mockMvc
         .perform(get("/starmap/overview").with(oidcLogin()).accept(MediaType.APPLICATION_JSON))
         .andExpect(status().isServiceUnavailable());
+  }
+
+  @Test
+  void aPlaceIsReadFreshWithItsEquipment() throws Exception {
+    when(backendApiClient.get(BACKEND_PLACE, StarmapPlaceDto.class, LORVILLE))
+        .thenReturn(
+            new StarmapPlaceDto(
+                LORVILLE,
+                true,
+                null,
+                "UEE",
+                null,
+                null,
+                null,
+                List.of(new MapEquipmentFact("CLINIC", "UEX")),
+                List.of(),
+                List.of()));
+
+    mockMvc
+        .perform(get(PLACE, LORVILLE).with(oidcLogin()))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+        .andExpect(jsonPath("$.armistice").value(true))
+        .andExpect(jsonPath("$.equipment[0].equipment").value("CLINIC"))
+        .andExpect(jsonPath("$.equipment[0].origin").value("UEX"));
+    mockMvc
+        .perform(get(PLACE, LORVILLE).accept(MediaType.TEXT_HTML))
+        .andExpect(status().is3xxRedirection());
+  }
+
+  @Test
+  void aPlaceTheBackendDoesNotKnowIsNotFound() throws Exception {
+    when(backendApiClient.get(BACKEND_PLACE, StarmapPlaceDto.class, LORVILLE))
+        .thenThrow(new BackendServiceException("missing", null, 404));
+
+    mockMvc.perform(get(PLACE, LORVILLE).with(oidcLogin())).andExpect(status().isNotFound());
   }
 
   @Test

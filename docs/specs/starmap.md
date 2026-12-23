@@ -165,9 +165,11 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 #### REQ-MAP-015 — A place has a fixed head and up to four tabs
 
 - **Head:** name, kind, location (system › planet › moon), armistice, monitoring, faction,
-  jurisdiction and the marks of REQ-MAP-009.
+  jurisdiction and the marks of REQ-MAP-009. Name, kind and location show at once; armistice and
+  monitoring show only where the source states them.
 - **Tabs with a count:** *Überblick · Handel · Läden · Bestand*. An empty tab is left out. The details
-  open on *Überblick* unless a link names a tab.
+  open on *Überblick* unless a link names a tab. Each tab loads on its own, so a failed one leaves
+  the others usable and offers to be read again. *Überblick* has no count.
 - **Überblick:** the equipment, the refinery yields with their 7- and 30-day averages
   (REQ-REFINERY-026) and, at the very bottom, the game's description.
 - A place without a UEX link says „Keine Handelsdaten verknüpft". One no longer in the game shows head
@@ -182,7 +184,7 @@ The kind comes from the object's type, its `navIcon` (REQ-P4K-034) and its UEX l
 
 | Fact | Rule |
 | --- | --- |
-| Equipment | the archive's `amenities` lead; UEX adds what they do not name and never removes one; the origin stands in a tooltip, on a phone in the expanded row |
+| Equipment | the archive's `amenities` lead; UEX adds what they do not name and never removes one; the origin stands in a tooltip and, for a member without a pointer, in the list *Herkunft der Angaben* below the equipment. An amenity the map does not know shows under its English name |
 | Loading dock | an admin's override beats both |
 | Refinery | REQ-REFINERY-020 only, so the map names the refineries a refinery order offers |
 | Faction, jurisdiction | the name UEX gives; the archive states only the key of the record (REQ-P4K-034), which is not shown |
@@ -193,9 +195,9 @@ accepted this.
 
 **Acceptance**
 
-- [ ] A clinic only UEX names and a freight elevator only the archive names both show, each with its
+- [x] A clinic only UEX names and a freight elevator only the archive names both show, each with its
   origin.
-- [ ] A station the archive calls a refinery without a live UEX refinery terminal is not shown as one.
+- [x] A station the archive calls a refinery without a live UEX refinery terminal is not shown as one.
 
 #### REQ-MAP-017 — *Handel* lists the commodity terminals with prices and ages
 

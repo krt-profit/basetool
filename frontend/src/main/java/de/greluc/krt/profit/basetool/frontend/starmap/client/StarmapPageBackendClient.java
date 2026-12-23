@@ -21,8 +21,11 @@ package de.greluc.krt.profit.basetool.frontend.starmap.client;
 
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
+import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapPlaceDto;
 import de.greluc.krt.profit.basetool.frontend.starmap.model.StarmapResponse;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -30,6 +33,8 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class StarmapPageBackendClient {
+
+  private static final String PLACE = "/api/v1/starmap/places/{id}";
 
   /** Sends every call through the one filter chain and error mapping. */
   private final BackendApiClient backendApiClient;
@@ -42,5 +47,16 @@ public class StarmapPageBackendClient {
   @Nullable
   public StarmapResponse starmap() {
     return backendApiClient.getCached(CachedCatalog.STARMAP, StarmapResponse.class);
+  }
+
+  /**
+   * Reads the head and the overview of a place.
+   *
+   * @param id the starmap object
+   * @return the place, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public StarmapPlaceDto place(@NotNull UUID id) {
+    return backendApiClient.get(PLACE, StarmapPlaceDto.class, id);
   }
 }

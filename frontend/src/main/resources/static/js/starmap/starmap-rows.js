@@ -40,12 +40,12 @@ import { mapText } from '/js/starmap/starmap-text.js';
  */
 
 /**
- * Renders a symbol.
+ * Renders the symbol of a row.
  *
  * @param {ListRow} row the row
  * @returns {KrtHtml} the symbol
  */
-function rowSymbol(row) {
+export function rowSymbol(row) {
     const classes = row.body ? 'map-symbol map-body' : 'map-symbol';
     return krtHtml`<svg class="${classes}" aria-hidden="true"${
         row.tone ? krtHtml` data-map-tone="${row.tone}"` : ''

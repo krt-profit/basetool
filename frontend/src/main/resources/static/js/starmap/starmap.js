@@ -19,21 +19,24 @@
 
 /**
  * The starmap page (REQ-MAP-013, REQ-MAP-025, REQ-MAP-031, REQ-MAP-032): loads the systems one after
- * the other and keeps breadcrumb, place list, notes and menu in step with the map.
+ * the other and keeps breadcrumb, place list, details, notes and menu in step with the map.
  */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { GLOBE_VIEW, MapArea } from '/js/starmap/starmap-area.js';
 import { readChoices, storeChoices } from '/js/starmap/starmap-choices.js';
 import { renderCrumbs } from '/js/starmap/starmap-crumbs.js';
+import { PlaceDetails } from '/js/starmap/starmap-details.js';
 import { LayerRegistry } from '/js/starmap/starmap-layers.js';
 import { levelHeading, listHeading, renderPlaceList } from '/js/starmap/starmap-list.js';
 import { StarmapLoader } from '/js/starmap/starmap-loader.js';
 import { bindMenu, renderMenu } from '/js/starmap/starmap-menu.js';
 import { StarmapModel } from '/js/starmap/starmap-model.js';
 import { renderNotes, RETRY_ALL, RETRY_GLOBE } from '/js/starmap/starmap-notes.js';
+import { overviewTab } from '/js/starmap/starmap-overview-tab.js';
+import { SidePanels } from '/js/starmap/starmap-panels.js';
 import { findPlaces } from '/js/starmap/starmap-search.js';
-import { bindSheet, lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
+import { lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { describeStep } from '/js/starmap/starmap-voice.js';
 
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
@@ -67,6 +70,7 @@ function initStarmap() {
     const crumbs = pageElement('starmap-crumbs');
     const menu = pageElement('starmap-menu');
     const panel = pageElement('starmap-places');
+    const detailsPanel = pageElement('starmap-details');
     const heading = pageElement('starmap-list-heading');
     const grip = pageElement('starmap-list-grip');
     const list = pageElement('starmap-list');
@@ -118,6 +122,25 @@ function initStarmap() {
             onGlobe: applyChoices,
         },
     );
+
+    const details = new PlaceDetails(
+        {
+            panel: detailsPanel,
+            head: pageElement('starmap-details-head'),
+            tabs: pageElement('starmap-details-tabs'),
+            body: pageElement('starmap-details-body'),
+        },
+        model,
+        [overviewTab],
+        () => map.deselect(),
+    );
+    const panels = new SidePanels({
+        page: pageElement('starmap'),
+        stage: pageElement('starmap-stage'),
+        canvas: pageElement('starmap-canvas'),
+        list: panel,
+        details: detailsPanel,
+    });
 
     /**
      * Finds the star system of a level.
@@ -180,6 +203,8 @@ function initStarmap() {
         heading.textContent = listHeading(state);
         grip.textContent = heading.textContent;
         renderPlaceList(list, state);
+        details.show(state.selected);
+        panels.follow(state.selected);
         renderNotes(regions, loader, model, map.globe);
         map.render(levelHeading(state));
     }
@@ -195,7 +220,7 @@ function initStarmap() {
         if (entered) {
             onScreen = null;
             loader.want(systemOf(focus));
-            if (listState().loading === 'failed') lowerFullSheet(panel);
+            if (listState().loading === 'failed') lowerFullSheet(panels.front);
         }
         if (listed) {
             clearSearch();
@@ -288,7 +313,6 @@ function initStarmap() {
             applyChoices();
         },
     });
-    bindSheet(pageElement('starmap'), panel, pageElement('starmap-stage'));
     applyChoices();
     wantGlobe();
     loader.start();

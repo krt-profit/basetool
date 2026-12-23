@@ -53,6 +53,12 @@
                 <div class="map-page__head"><div th:replace="~{kernel/fragments/components :: toolbarSearch('starmap-search', 'q', '', 'starmap.page.search')}"></div></div>
                 <div class="map-page__body map-page__body--flush" id="starmap-list" aria-busy="true"></div>
             </aside>
+            <aside class="map-page__panel map-page__panel--detail" id="starmap-details" data-sheet="half" aria-labelledby="starmap-details-title" hidden>
+                <button type="button" class="map-page__grip"><span class="visually-hidden" th:text="#{starmap.page.details.grip}">Höhe der Details ändern</span></button>
+                <header class="map-page__head place-head" id="starmap-details-head"></header>
+                <nav class="tab-nav" id="starmap-details-tabs" th:aria-label="#{starmap.page.details.tabs}"></nav>
+                <div class="map-page__body map-page__body--flush" id="starmap-details-body"></div>
+            </aside>
         </div>
     </div>
 </main>
@@ -104,7 +110,54 @@
         'mark.HIDDEN_IN_GAME': /*[[#{starmap.page.mark.HIDDEN_IN_GAME}]]*/ 'Im Spiel ausgeblendet',
         'mark.POSITION_UNKNOWN': /*[[#{starmap.page.mark.POSITION_UNKNOWN}]]*/ 'Position unbekannt',
         'mark.HIDDEN_BY_ADMIN': /*[[#{starmap.page.mark.HIDDEN_BY_ADMIN}]]*/ 'Auf der Karte ausgeblendet',
-        'mark.NOT_IN_GAME': /*[[#{starmap.page.mark.NOT_IN_GAME}]]*/ 'Nicht mehr im Spiel'
+        'mark.NOT_IN_GAME': /*[[#{starmap.page.mark.NOT_IN_GAME}]]*/ 'Nicht mehr im Spiel',
+        'details.close': /*[[#{starmap.page.details.close}]]*/ 'Details schließen',
+        'details.loading': /*[[#{starmap.page.details.loading}]]*/ 'Die Details werden geladen',
+        'details.failed': /*[[#{starmap.page.details.failed}]]*/ 'Die Details konnten nicht geladen werden.',
+        'tab.overview': /*[[#{starmap.page.tab.overview}]]*/ 'Überblick',
+        'armistice': /*[[#{starmap.page.armistice}]]*/ 'Waffenruhe',
+        'monitored': /*[[#{starmap.page.monitored}]]*/ 'Überwacht',
+        'unlinked': /*[[#{starmap.page.unlinked}]]*/ 'Keine Handelsdaten verknüpft',
+        'equipment': /*[[#{starmap.page.equipment}]]*/ 'Ausrüstung',
+        'origins': /*[[#{starmap.page.origins}]]*/ 'Herkunft der Angaben',
+        'origin.GAME': /*[[#{starmap.page.origin.GAME}]]*/ 'aus dem Spielarchiv',
+        'origin.UEX': /*[[#{starmap.page.origin.UEX}]]*/ 'von UEX',
+        'origin.ADMIN': /*[[#{starmap.page.origin.ADMIN}]]*/ 'von einem Admin festgelegt',
+        'yields': /*[[#{starmap.page.yields}]]*/ 'Raffinerieausbeute',
+        'yields.week': /*[[#{starmap.page.yields.week}]]*/ 'Ø 7 Tage: {0}',
+        'yields.month': /*[[#{starmap.page.yields.month}]]*/ 'Ø 30 Tage: {0}',
+        'description': /*[[#{starmap.page.description}]]*/ 'Beschreibung',
+        'equipment.REFINERY': /*[[#{starmap.page.equipment.REFINERY}]]*/ 'Raffinerie',
+        'equipment.HOSPITAL': /*[[#{starmap.page.equipment.HOSPITAL}]]*/ 'Krankenhaus',
+        'equipment.CLINIC': /*[[#{starmap.page.equipment.CLINIC}]]*/ 'Klinik',
+        'equipment.REFUEL': /*[[#{starmap.page.equipment.REFUEL}]]*/ 'Tanken',
+        'equipment.REPAIR': /*[[#{starmap.page.equipment.REPAIR}]]*/ 'Reparatur',
+        'equipment.VEHICLE_SERVICES': /*[[#{starmap.page.equipment.VEHICLE_SERVICES}]]*/ 'Fahrzeugservice',
+        'equipment.FREIGHT_ELEVATOR': /*[[#{starmap.page.equipment.FREIGHT_ELEVATOR}]]*/ 'Frachtaufzug',
+        'equipment.LOADING_DOCK': /*[[#{starmap.page.equipment.LOADING_DOCK}]]*/ 'Ladedock',
+        'equipment.HANGAR_S': /*[[#{starmap.page.equipment.HANGAR_S}]]*/ 'Hangar S',
+        'equipment.HANGAR_M': /*[[#{starmap.page.equipment.HANGAR_M}]]*/ 'Hangar M',
+        'equipment.HANGAR_L': /*[[#{starmap.page.equipment.HANGAR_L}]]*/ 'Hangar L',
+        'equipment.HANGAR_XL': /*[[#{starmap.page.equipment.HANGAR_XL}]]*/ 'Hangar XL',
+        'equipment.LANDING_PAD_S': /*[[#{starmap.page.equipment.LANDING_PAD_S}]]*/ 'Landeplatz S',
+        'equipment.LANDING_PAD_M': /*[[#{starmap.page.equipment.LANDING_PAD_M}]]*/ 'Landeplatz M',
+        'equipment.LANDING_PAD_L': /*[[#{starmap.page.equipment.LANDING_PAD_L}]]*/ 'Landeplatz L',
+        'equipment.LANDING_PAD_XL': /*[[#{starmap.page.equipment.LANDING_PAD_XL}]]*/ 'Landeplatz XL',
+        'equipment.DOCKING': /*[[#{starmap.page.equipment.DOCKING}]]*/ 'Andockstelle',
+        'equipment.GARAGE': /*[[#{starmap.page.equipment.GARAGE}]]*/ 'Garage',
+        'equipment.VEHICLE_DEALER': /*[[#{starmap.page.equipment.VEHICLE_DEALER}]]*/ 'Fahrzeughändler',
+        'equipment.VEHICLE_RENTAL': /*[[#{starmap.page.equipment.VEHICLE_RENTAL}]]*/ 'Fahrzeugverleih',
+        'equipment.SHIP_ITEMS': /*[[#{starmap.page.equipment.SHIP_ITEMS}]]*/ 'Schiffskomponenten',
+        'equipment.WEAPONS': /*[[#{starmap.page.equipment.WEAPONS}]]*/ 'Waffenladen',
+        'equipment.ARMOR': /*[[#{starmap.page.equipment.ARMOR}]]*/ 'Rüstungsladen',
+        'equipment.CLOTHING': /*[[#{starmap.page.equipment.CLOTHING}]]*/ 'Bekleidung',
+        'equipment.FOOD_COURT': /*[[#{starmap.page.equipment.FOOD_COURT}]]*/ 'Gastronomie',
+        'equipment.ACADEMY_OF_SCIENCES': /*[[#{starmap.page.equipment.ACADEMY_OF_SCIENCES}]]*/ 'Academy of Sciences',
+        'equipment.INTERSTELLAR_TRANSPORT_GUILD': /*[[#{starmap.page.equipment.INTERSTELLAR_TRANSPORT_GUILD}]]*/ 'Interstellar Transport Guild',
+        'equipment.MERCENARY_GUILD': /*[[#{starmap.page.equipment.MERCENARY_GUILD}]]*/ 'Mercenary Guild',
+        'equipment.UNITED_RESOURCE_WORKERS': /*[[#{starmap.page.equipment.UNITED_RESOURCE_WORKERS}]]*/ 'United Resource Workers',
+        'equipment.NOTICE_BOARD': /*[[#{starmap.page.equipment.NOTICE_BOARD}]]*/ 'Schwarzes Brett',
+        'equipment.SPECIAL_EVENT': /*[[#{starmap.page.equipment.SPECIAL_EVENT}]]*/ 'Sonderveranstaltung'
     };
 </script>
 <script type="module" th:src="@{/js/starmap/starmap.js}" th:attr="nonce=${cspNonce}"></script>
