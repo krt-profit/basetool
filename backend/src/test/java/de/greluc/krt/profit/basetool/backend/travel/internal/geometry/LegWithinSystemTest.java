@@ -248,6 +248,59 @@ class LegWithinSystemTest {
   }
 
   @Test
+  @DisplayName("a terminal at a hidden place keeps the position and never names the object")
+  void aTerminalNeverNamesAHiddenPlace() {
+    TravelFactsBuilder map =
+        new TravelFactsBuilder()
+            .station("hidden", 10, 0)
+            .hide("hidden")
+            .station("b", 0, 0)
+            .moon("moon", MOON, null, null)
+            .unplaced("lost", null, "moon")
+            .hide("lost")
+            .terminal("desk", null, List.of("hidden"), List.of("moon"))
+            .terminal("lost desk", null, List.of("lost"), List.of("moon"))
+            .terminal("adrift", null, "lost");
+    PathPoint gap = new PathPoint.UnlinkedTerminal(id("desk"));
+
+    TravelLeg.Known there = known(map, object("b"), terminal("desk"));
+
+    assertThat(there.path()).containsExactly(point("b"), gap);
+    assertThat(there.metres()).isEqualTo(10);
+    assertThat(there.estimates()).isEmpty();
+    assertThat(known(map, terminal("desk"), object("b")).path()).containsExactly(gap, point("b"));
+    assertThat(known(map, object("b"), terminal("lost desk")).path())
+        .containsExactly(point("b"), new PathPoint.UnlinkedTerminal(id("lost desk")));
+    assertThat(leg(map, terminal("adrift"), terminal("desk"), TravelConditions.WITHOUT_SHIP))
+        .isEqualTo(
+            new TravelLeg.Unknown(
+                new PathPoint.UnlinkedTerminal(id("adrift")), gap, TravelGap.NO_DISTANCE));
+  }
+
+  @Test
+  @DisplayName("two terminals of one hidden place are one place too")
+  void oneHiddenPlaceNeedsNoJump() {
+    TravelFactsBuilder map =
+        new TravelFactsBuilder()
+            .station("hidden", 0, 0)
+            .hide("hidden")
+            .moon("moon", MOON, null, null)
+            .hide("moon")
+            .terminal("t1", null, "hidden")
+            .terminal("t2", null, "hidden")
+            .terminal("on moon", null, "moon")
+            .terminal("near moon", null, List.of(), List.of("moon"));
+
+    TravelLeg.Known leg = (TravelLeg.Known) leg(map, terminal("t1"), terminal("t2"), WITH_TS_2);
+
+    assertThat(leg.path()).containsExactly(new PathPoint.UnlinkedTerminal(id("t1")));
+    assertThat(leg.metres()).isZero();
+    assertThat(leg.seconds()).isZero();
+    assertThat(leg(map, terminal("on moon"), terminal("near moon"), WITH_TS_2))
+        .isInstanceOf(TravelLeg.Unknown.class);
+  }
+
+  @Test
   @DisplayName("two outposts on opposite sides of a moon are half its circumference apart")
   void oppositeOutpostsAreHalfTheCircumferenceApart() {
     TravelFactsBuilder map =

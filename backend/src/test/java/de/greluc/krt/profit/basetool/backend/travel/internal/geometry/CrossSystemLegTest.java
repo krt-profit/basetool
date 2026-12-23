@@ -246,6 +246,41 @@ class CrossSystemLegTest {
   }
 
   @Test
+  @DisplayName(
+      "a terminal at a hidden gateway station crosses at once and is avoided with the gate")
+  void aTerminalAtAHiddenGatewayStation() {
+    TravelFactsBuilder map =
+        new TravelFactsBuilder()
+            .tunnel("stanton", "nyx")
+            .gateway(gate("stanton", "nyx"), null, "station")
+            .gateway(gate("nyx", "stanton"), null, "far station")
+            .station("station", GM, 0)
+            .hide("station")
+            .terminal("desk", null, "station")
+            .in("nyx")
+            .station("far station", 0, 0)
+            .station("b", 3, 4);
+    StarmapGeometry geometry = StarmapGeometry.of(map.build(), TIMES);
+    TravelPlace desk = new TravelPlace.Terminal(id("desk"));
+    TravelPlace end = new TravelPlace.MapObject(id("b"));
+    PathPoint gap = new PathPoint.UnlinkedTerminal(id("desk"));
+    TravelConditions avoiding =
+        TravelConditions.WITHOUT_SHIP.withAvoided(avoiding("stanton", "nyx"));
+
+    assertThat(geometry.leg(desk, end, TravelConditions.WITHOUT_SHIP))
+        .isInstanceOfSatisfying(
+            TravelLeg.Known.class,
+            leg -> {
+              assertThat(leg.path()).containsExactly(gap, point("far station"), point("b"));
+              assertThat(leg.metres()).isEqualTo(5);
+            });
+    assertThat(geometry.leg(desk, end, avoiding))
+        .isEqualTo(
+            new TravelLeg.Unreachable(gap, point("b"), Set.of(ClosureReason.AVOIDED_CONNECTION)));
+    assertThat(geometry.avoidedTerminals(avoiding("stanton", "nyx"))).containsExactly(id("desk"));
+  }
+
+  @Test
   @DisplayName("a gateway without a position and an orbit distance leaves the leg unknown")
   void aGatewayWithoutADistanceLeavesTheLegUnknown() {
     TravelFactsBuilder map =

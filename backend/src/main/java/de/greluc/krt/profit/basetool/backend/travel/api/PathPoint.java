@@ -34,7 +34,7 @@ public sealed interface PathPoint {
   record MapObject(@NotNull UUID starmapObjectId) implements PathPoint {}
 
   /**
-   * A gap at an end: a terminal no starmap object stands for.
+   * A gap at an end: a terminal without an object players see on the starmap.
    *
    * @param terminalId the terminal
    */

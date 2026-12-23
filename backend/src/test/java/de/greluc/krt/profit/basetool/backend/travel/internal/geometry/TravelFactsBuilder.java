@@ -299,6 +299,32 @@ public final class TravelFactsBuilder {
   }
 
   /**
+   * Hides an object added before from the players.
+   *
+   * @param name the object's name
+   * @return this builder
+   */
+  public TravelFactsBuilder hide(String name) {
+    objects.replaceAll(object ->
+        object.id().equals(id(name))
+            ? new TravelObjectFacts(
+                object.id(),
+                object.parentId(),
+                object.kind(),
+                object.starSystemId(),
+                object.orbitId(),
+                object.surroundingObjectIds(),
+                object.position(),
+                object.obstructionRadius(),
+                object.arrivalRadius(),
+                false,
+                false,
+                object.largestShipSize())
+            : object);
+    return this;
+  }
+
+  /**
    * Adds a terminal.
    *
    * @param name the terminal's name

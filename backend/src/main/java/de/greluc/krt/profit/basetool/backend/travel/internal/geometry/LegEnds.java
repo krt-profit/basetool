@@ -118,9 +118,7 @@ final class LegEnds {
   @NotNull
   LegEnd ofGateway(@NotNull JumpGateway gateway, @NotNull JumpConnection connection) {
     List<TravelObjectFacts> known =
-        objectsAt(gateway.orbitId()).stream()
-            .map(objects::get)
-            .filter(Objects::nonNull)
+        known(objectsAt(gateway.orbitId()))
             .filter(object -> gateway.starSystemId().equals(object.starSystemId()))
             .toList();
     List<TravelObjectFacts> placed = known.stream().filter(LegEnds::isPlaced).toList();
@@ -133,6 +131,7 @@ final class LegEnds {
         shown == null
             ? new PathPoint.UnlinkedGateway(connection, gateway.orbitId())
             : new PathPoint.MapObject(shown.id()),
+        positioned == null ? null : positioned.id(),
         gateway.starSystemId(),
         gateway.orbitId(),
         positioned == null ? null : positioned.position(),
@@ -182,72 +181,74 @@ final class LegEnds {
     PathPoint point = new PathPoint.MapObject(objectId);
     TravelObjectFacts object = objects.get(objectId);
     return object == null
-        ? LegEnd.unplaced(point, null, null)
-        : placed(
-            List.of(objectId),
-            object.surroundingObjectIds(),
-            LegEnd.unplaced(point, object.starSystemId(), object.orbitId()));
+        ? new LegEnd(point, null, null, null, null, null, null)
+        : located(
+            point, object, object.surroundingObjectIds(), object.starSystemId(), object.orbitId());
   }
 
+  /** Never names an object players do not see, but keeps its position. */
   @NotNull
   private LegEnd ofTerminal(@NotNull UUID terminalId) {
+    PathPoint unlinked = new PathPoint.UnlinkedTerminal(terminalId);
     TravelTerminalFacts terminal = terminals.get(terminalId);
     if (terminal == null) {
-      return LegEnd.unplaced(new PathPoint.UnlinkedTerminal(terminalId), null, null);
+      return new LegEnd(unlinked, null, null, null, null, null, null);
     }
-    PathPoint point =
-        terminal.placeObjectIds().stream()
-            .filter(objects::containsKey)
-            .findFirst()
-            .<PathPoint>map(PathPoint.MapObject::new)
-            .orElseGet(() -> new PathPoint.UnlinkedTerminal(terminalId));
-    return placed(
-        terminal.placeObjectIds(),
+    TravelObjectFacts place =
+        firstPlaced(terminal.placeObjectIds())
+            .or(() -> known(terminal.placeObjectIds()).findFirst())
+            .orElse(null);
+    return located(
+        place == null || !place.visible() ? unlinked : new PathPoint.MapObject(place.id()),
+        place,
         terminal.surroundingObjectIds(),
-        LegEnd.unplaced(point, terminal.starSystemId(), terminal.orbitId()));
+        terminal.starSystemId(),
+        terminal.orbitId());
   }
 
   /**
    * Gives an end its position (REQ-TRADE-010): that of its place, else of what surrounds it.
    *
-   * @param placeIds the objects that are its place, the nearest first
+   * @param point what stands for the end in the leg's path
+   * @param place the object that is its place, or {@code null} without one
    * @param surroundingIds the objects its place lies at, the nearest first
-   * @param unplaced the end without a position
-   * @return the end, unchanged when none of the objects has a position
+   * @param starSystemId the star system UEX names, or {@code null}
+   * @param orbitId the orbit UEX names, or {@code null}
+   * @return the end, without a position when none of the objects has one
    */
   @NotNull
-  private LegEnd placed(
-      @NotNull List<UUID> placeIds, @NotNull List<UUID> surroundingIds, @NotNull LegEnd unplaced) {
-    TravelObjectFacts place = firstPlaced(placeIds);
-    if (place != null) {
+  private LegEnd located(
+      @NotNull PathPoint point,
+      @Nullable TravelObjectFacts place,
+      @NotNull List<UUID> surroundingIds,
+      @Nullable UUID starSystemId,
+      @Nullable UUID orbitId) {
+    UUID placeId = place == null ? null : place.id();
+    if (place != null && isPlaced(place)) {
       return new LegEnd(
-          new PathPoint.MapObject(place.id()),
-          place.starSystemId(),
-          unplaced.orbitId(),
-          place.position(),
-          groundOf(place),
-          null);
+          point, placeId, place.starSystemId(), orbitId, place.position(), groundOf(place), null);
     }
-    TravelObjectFacts around = firstPlaced(surroundingIds);
-    return around == null
-        ? unplaced
-        : new LegEnd(
-            unplaced.point(),
-            around.starSystemId(),
-            unplaced.orbitId(),
-            around.position(),
-            null,
-            around.id());
+    return firstPlaced(surroundingIds)
+        .map(around ->
+            new LegEnd(
+                point,
+                placeId,
+                around.starSystemId(),
+                orbitId,
+                around.position(),
+                null,
+                around.id()))
+        .orElseGet(() -> new LegEnd(point, placeId, starSystemId, orbitId, null, null, null));
   }
 
-  @Nullable
-  private TravelObjectFacts firstPlaced(@NotNull List<UUID> objectIds) {
-    return objectIds.stream()
-        .map(objects::get)
-        .filter(Objects::nonNull)
-        .filter(LegEnds::isPlaced)
-        .findFirst()
-        .orElse(null);
+  @NotNull
+  private Optional<TravelObjectFacts> firstPlaced(@NotNull List<UUID> objectIds) {
+    return known(objectIds).filter(LegEnds::isPlaced).findFirst();
+  }
+
+  @NotNull
+  private Stream<TravelObjectFacts> known(@NotNull List<UUID> objectIds) {
+    return objectIds.stream().map(objects::get).filter(Objects::nonNull);
   }
 
   /**
