@@ -270,11 +270,16 @@ cd /    # sudo -u keeps the working directory, and neither deploy nor basetool c
 BASETOOL_UID=$(id -u basetool)
 PODMAN="sudo -u basetool XDG_RUNTIME_DIR=/run/user/${BASETOOL_UID} podman"
 SYSTEMCTL="sudo -u basetool XDG_RUNTIME_DIR=/run/user/${BASETOOL_UID} systemctl --user"
-# No deploy tick may bring stopped services back mid-restore, and no backup may run before the
-# data is back (see the danger box above).
-systemctl stop basetool-deploy.timer basetool-backup.timer
-flock /run/lock/basetool-deploy.lock true      # returns once no deploy is running
+# No deploy may touch the host mid-restore, and no backup may run before the data is back (see the
+# danger box above). Disabled, not only stopped: a reboot starts an enabled timer.
+systemctl disable --now basetool-deploy.timer basetool-backup.timer
+# returns once no deploy and no backup is running
+while systemctl is-active basetool-deploy.service basetool-backup.service | grep -qx activating; do sleep 5; done
+flock /run/lock/basetool-deploy.lock true
 ```
+
+**A reboot before step 8 starts the containers by itself.** Stop the four services of step 5 again then,
+and repeat step 6 if the backend ran on a half-restored database.
 
 1. **Fetch the snapshot** (by id when restoring a specific night; `latest` otherwise) from the
    repository of its month. After a suspected compromise take a night from before it: whoever held the
@@ -295,8 +300,8 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    denied` per entry. Verify the payload instead — every expected file present and non-empty, and
    `gzip -t` on each archive.
 
-   Step 6 needs `scripts/db-owner-migration.sql` and `scripts/db-runtime-role.sql` of the deployed
-   release, which no host script carries. Copy them from a checkout of that release tag
+   Step 6 needs `scripts/db-owner-migration.sql` and `scripts/db-runtime-role.sql` of the release that
+   step 5 names, which no host script carries. Copy them from a checkout of that release tag
    (`scp scripts/db-owner-migration.sql scripts/db-runtime-role.sql greluc@<host>:`), then
    `install -m 0644 /home/greluc/db-owner-migration.sql /home/greluc/db-runtime-role.sql /var/lib/basetool/backup/restore/`.
 
@@ -375,23 +380,38 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
    `grafana.db` into their respective directories under `/var/lib/basetool/monitoring` with
    their translated owners before monitoring starts. Dashboards are provisioned from the config bundle.
 
-5. **If the stack has never been deployed on this host, deploy it first.** The Quadlet units
-   (`db-backend.service`, …) only exist after the first deploy generates them:
-   `systemctl start basetool-deploy.service`. It starts everything against empty databases, which is
-   harmless — step 6 replaces them. `realm-export.json` and `keycloak/providers` from step 2 are
-   start prerequisites for that deploy.
-
-6. **Restore the databases**, with everything that talks to them stopped. First save the erasure
-   register of the database you are about to replace, when it is still readable (a rollback or a
-   corruption rather than a lost disk) — it knows the deletions made after the snapshot
-   (REQ-DATA-048):
+5. **Install the release that wrote the snapshot, and start nothing** (REQ-OPS-075). It brings the
+   Quadlet units (`db-backend.service`, …) that a new host does not have yet, and holds the deploys:
 
    ```bash
-   ${SYSTEMCTL} stop frontend.service backend.service ingest.service keycloak.service
+   ${SYSTEMCTL} stop frontend.service ingest.service backend.service keycloak.service   # a new host has none: "not loaded"
+   sudo -u deploy /opt/basetool/scripts/deploy.sh --tag <version> --install-only
+   ```
+
+   Go on only after `the release is installed and recorded, nothing was started`. When it refuses an older
+   release because of the host scripts (`HOST SCRIPTS: […]`) or of another Keycloak line or PostgreSQL
+   image, repeat it with `--force`; another PostgreSQL **major** first needs
+   [`postgres-major-upgrade.md`](postgres-major-upgrade.md). From here until step 7 no timer and no plain
+   `deploy.sh` starts anything.
+
+6. **Restore the databases**, with everything that talks to them stopped. First save the erasure
+   register of the database you are about to replace — it knows the deletions made after the snapshot
+   (REQ-DATA-048), and `dropdb` destroys it:
+
+   ```bash
    ${SYSTEMCTL} start db-backend.service db-keycloak.service
-   ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -Atc "SELECT id, erased_at FROM erased_account"' \
-     > "${R}/erased-accounts.current.txt" || echo "current database unreadable -- use the other sources of step 7"
-   ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" dropdb   -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --if-exists "$POSTGRES_DB"'
+   reg() { ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" psql -X -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -Atc "$1"' sh "$1"; }
+   reg 'SELECT id, erased_at FROM erased_account' > "${R}/erased-accounts.current.txt"
+   reg 'SELECT count(*) FROM erased_account'; wc -l < "${R}/erased-accounts.current.txt"
+   ```
+
+   **Go on only when no error was printed and both numbers are the same.** Otherwise the register was
+   not read: delete the file and collect the deletions from the other sources of step 7 first. On a new
+   host the table does not exist, and those sources are all there is.
+
+   ```bash
+   # --force ends the sessions of the postgres exporters, which keep running
+   ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" dropdb   -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --if-exists --force "$POSTGRES_DB"'
    ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" createdb -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 "$POSTGRES_DB"'
    ${PODMAN} exec -i db-backend sh -c 'for f in /docker-entrypoint-initdb.d/*.sql; do PGPASSWORD="$POSTGRES_PASSWORD" psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 -d "$POSTGRES_DB" -f "$f" || exit 1; done'
    ${PODMAN} exec -i db-backend sh -c 'PGPASSWORD="$POSTGRES_PASSWORD" pg_restore -U "$POSTGRES_USER" -h 127.0.0.1 -p 15432 --no-owner -d "$POSTGRES_DB"' < "${R}/krt_basetool.dump"
@@ -441,20 +461,29 @@ flock /run/lock/basetool-deploy.lock true      # returns once no deploy is runni
 
    The backend's start runs the `backend-migrate` step first, which finds nothing to migrate on a
    dump of the deployed release. The backend's `erasure_register` job runs at startup: it deletes every registered account row
-   again, with every module's part, and the account's Keycloak user (REQ-DATA-048). Wait for the
-   backend log line `Erasure register: … deleted again` and for
-   `basetool_erasure_register_pending_count` to read `0` (or
-   `SELECT count(*) FROM erased_account e JOIN app_user u ON u.id = e.id` to answer `0`), then
-   start the rest:
+   again, with every module's part, and the account's Keycloak user (REQ-DATA-048). It is done when all
+   three hold; `basetool_erasure_register_pending_count` alone proves nothing, since it starts at `0`:
 
    ```bash
-   ${SYSTEMCTL} start ingest.service frontend.service
+   # the container is new at every start, so its log is this start's: the first line, none of the second
+   ${PODMAN} logs backend 2>&1 | grep -E 'Erasure register:|Re-applying the deletion of account'
+   reg 'SELECT count(*) FROM erased_account e JOIN app_user u ON u.id = e.id'   # 0
    ```
+
+   On `Re-applying the deletion of account … failed`, fix the cause in that log line, `restart
+   backend.service` and check again. Then start the rest, behind the health gate:
+
+   ```bash
+   sudo -u deploy /opt/basetool/scripts/deploy.sh --reapply      # with --force where step 5 needed it
+   ```
+
+   Expected: `deploy successful`. A failure rolls nothing back: fix the unit it names and repeat it.
 
 8. **Verify and clean up.** Compare the Flyway row count and latest version, and the realm's
    users/clients, against what you expect; confirm the `redis-requires-auth` and blackbox probes
    are green in Grafana. Then `rm -rf /var/lib/basetool/backup/restore` — it holds plaintext secrets and
-   PII. Only now start the timers again: `systemctl start basetool-deploy.timer basetool-backup.timer`.
+   PII. Only now enable the timers again: `systemctl enable --now basetool-deploy.timer basetool-backup.timer`.
+   The next tick deploys what `:stable` names. To stay on the restored release, promote it first.
 
 Sessions are not restored, so every member logs in again; that is expected.
 
