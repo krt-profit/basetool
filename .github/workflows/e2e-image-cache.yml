@@ -1,0 +1,56 @@
+name: E2E Image Cache
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/build.gradle.kts'
+      - '**/build-settings.properties'
+      - build-logic/**
+      - settings.gradle.kts
+      - gradle.properties
+      - gradle/**
+      - gradlew
+      - lombok.config
+      - keycloak-spi/lombok.config
+      - .dockerignore
+      - docker/app/**
+      - docker/keycloak-server/**
+      - .github/actions/build-e2e-images/**
+      - .github/actions/setup-buildx/**
+      - .github/scripts/build_e2e_images.sh
+      - .github/workflows/e2e-image-cache.yml
+
+concurrency:
+  group: e2e-image-cache
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  refresh:
+    name: Refresh the E2E image cache
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      BACKEND_IMAGE: ghcr.io/krt-profit/basetool-backend:e2e-local
+      FRONTEND_IMAGE: ghcr.io/krt-profit/basetool-frontend:e2e-local
+      INGEST_IMAGE: ghcr.io/krt-profit/basetool-ingest:e2e-local
+      KEYCLOAK_IMAGE: ghcr.io/krt-profit/basetool-sandbox-keycloak:e2e-local
+      CACHE_REPO: ghcr.io/krt-profit/basetool-e2e-cache
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Build the E2E images and write their layer cache
+        uses: ./.github/actions/build-e2e-images
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          cache-write: 'true'
+          upload: 'false'

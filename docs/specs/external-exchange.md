@@ -2392,7 +2392,7 @@ it is counted per client, and the service document lists it under `deprecations`
 `sunset`. The 12-month parallel run above stays the rule for every other breaking change.
 
 **The release baseline is mandatory in CI.** The *Fetch the previous release's exchange schemas*
-step of `ci.yml` copies the newest `vX.Y.Z` tag's v1 schemas to `ingest/build/exchange-baseline/`,
+step of `ci.yml` (`.github/scripts/fetch_exchange_baseline.sh`) copies the newest `vX.Y.Z` tag's v1 schemas to `ingest/build/exchange-baseline/`,
 which `ingest/build.gradle.kts` passes to the tests as `-Dexchange.baseline`. The step fails the job
 when it finds no such tag, cannot fetch it or finds no schema in it, so a green build has compared
 the schemas with the last release. The tag is read anonymously from the public repository, which
@@ -2659,8 +2659,8 @@ The E2E stack runs the same Keycloak image and the ingest gateway (ADR-0225): th
 writes the E2E realm (`frontend/src/e2e/resources/realm-export.e2e.json`) from the same base with the
 E2E accounts, production's realm settings and login theme, and the third-party client
 `e2e-exchange-client`; `E2eStackExtension` starts `ingest-dev` beside the other six services, and
-`ExchangeRoundTripE2eTest` runs the exchange round trip of REQ-XCH-032 in every browser × device
-cell of `e2e.yml` (two device classes on a pull request, all six nightly, ADR-0312). `ExchangeConnectionsE2eTest` (installation revoke, reconnect, account check,
+`ExchangeRoundTripE2eTest` runs the exchange round trip of REQ-XCH-032 on Chromium in every run of
+`e2e.yml` and on all three engines every night (ADR-0498). `ExchangeConnectionsE2eTest` (installation revoke, reconnect, account check,
 admin suspension), `ExchangeSyncE2eTest` (corpus round trip, confirmed mass change) and
 `ExchangeDepartureE2eTest` run the same way, each as its own account (`test-exchange-2`,
 `test-exchange-3`, `test-exchange-departed`), with the steps they share in `ExchangeE2eSupport`.

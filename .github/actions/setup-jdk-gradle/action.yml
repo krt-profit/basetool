@@ -7,9 +7,9 @@ description: >
 inputs:
   cache-read-only:
     description: >
-      Passed to setup-gradle. 'true' restores the Gradle caches without writing them. The default
-      is the safe one; a workflow that is meant to keep the caches warm (a `main` push) passes an
-      expression that evaluates to 'false' there.
+      Passed to setup-gradle. 'true' restores the Gradle caches without writing them. Only ci.yml's
+      push to `main` passes 'false': it resolves everything any other job needs, and a job without
+      an entry of its own restores the newest entry of the runner's operating system (REQ-OPS-074).
     required: false
     default: 'true'
   cache-disabled:

@@ -44,6 +44,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * scroll made while its fragment loaded (REQ-FE-039), on the money section of an aUEC order.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class FragmentSwapPressE2eTest {
 
   @RegisterExtension static final E2eStackExtension STACK = new E2eStackExtension();

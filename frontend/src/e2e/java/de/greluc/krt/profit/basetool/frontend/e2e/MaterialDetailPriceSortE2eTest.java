@@ -40,6 +40,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 
 /** The material detail price table sorts in place by clicking its column headers (REQ-UI-015). */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class MaterialDetailPriceSortE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */

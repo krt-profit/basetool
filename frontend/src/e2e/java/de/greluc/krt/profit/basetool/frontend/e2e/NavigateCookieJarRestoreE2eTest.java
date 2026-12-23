@@ -40,6 +40,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
  * whole cookie jar was wiped, which is what WebKit does to a context when a navigation crashes.
  */
 @Tag("e2e")
+@Tag("browser-sensitive")
 class NavigateCookieJarRestoreE2eTest {
 
   /** Provisions (or, in staging mode, targets) the stack for the whole run. */
