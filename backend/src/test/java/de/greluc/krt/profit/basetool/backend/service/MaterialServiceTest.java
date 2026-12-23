@@ -49,12 +49,14 @@ import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialMatrixIt
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.TradingCategoryService;
 import de.greluc.krt.profit.basetool.backend.kernel.BadRequestException;
 import de.greluc.krt.profit.basetool.backend.kernel.NotFoundException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -75,6 +77,8 @@ class MaterialServiceTest {
   @Mock private MaterialPriceRepository materialPriceRepository;
 
   @Mock private MaterialCategoryRepository materialCategoryRepository;
+
+  @Mock private TradingCategoryService tradingCategoryService;
 
   @Mock private MaterialMapper materialMapper;
 
@@ -197,31 +201,37 @@ class MaterialServiceTest {
   }
 
   @Test
-  void getMatrixItems_passesFilterArgumentsThrough() {
+  void getMatrixItems_passesFilterArgumentsThrough_theCategoryWithItsSubgroups() {
     PageRequest pageRequest = PageRequest.of(0, 100000);
+    UUID categoryId = UUID.randomUUID();
+    Set<UUID> withSubgroups = Set.of(categoryId, UUID.randomUUID());
     Page<MaterialMatrixItemDto> expected = new PageImpl<>(List.of());
+    when(tradingCategoryService.withSubgroups(categoryId)).thenReturn(withSubgroups);
     when(materialPriceRepository.findMatrixItems(
-            List.of("Aluminum"), List.of("Stanton"), Boolean.TRUE, null, pageRequest))
+            List.of("Aluminum"),
+            List.of("Stanton"),
+            Boolean.TRUE,
+            null,
+            withSubgroups,
+            pageRequest))
         .thenReturn(expected);
 
     Page<MaterialMatrixItemDto> result =
         materialService.getMatrixItems(
-            List.of("Aluminum"), List.of("Stanton"), Boolean.TRUE, null, pageRequest);
+            List.of("Aluminum"), List.of("Stanton"), Boolean.TRUE, null, categoryId, pageRequest);
 
     assertSame(expected, result);
-    verify(materialPriceRepository)
-        .findMatrixItems(List.of("Aluminum"), List.of("Stanton"), Boolean.TRUE, null, pageRequest);
   }
 
   @Test
   void getMatrixItems_normalisesEmptyCollectionsToNull() {
     PageRequest pageRequest = PageRequest.of(0, 100000);
-    when(materialPriceRepository.findMatrixItems(null, null, null, null, pageRequest))
+    when(materialPriceRepository.findMatrixItems(null, null, null, null, null, pageRequest))
         .thenReturn(new PageImpl<>(List.of()));
 
-    materialService.getMatrixItems(List.of(), List.of(), null, null, pageRequest);
+    materialService.getMatrixItems(List.of(), List.of(), null, null, null, pageRequest);
 
-    verify(materialPriceRepository).findMatrixItems(null, null, null, null, pageRequest);
+    verify(materialPriceRepository).findMatrixItems(null, null, null, null, null, pageRequest);
   }
 
   @Test

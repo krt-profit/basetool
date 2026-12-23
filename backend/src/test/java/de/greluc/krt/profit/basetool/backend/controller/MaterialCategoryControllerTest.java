@@ -24,6 +24,8 @@ import static org.mockito.Mockito.*;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategoryService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.TradingCategoryDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.TradingCategoryService;
 import de.greluc.krt.profit.basetool.backend.catalogue.web.MaterialCategoryController;
 import java.util.Arrays;
 import java.util.List;
@@ -46,6 +48,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 class MaterialCategoryControllerTest {
 
   @Mock private MaterialCategoryService service;
+  @Mock private TradingCategoryService tradingCategoryService;
 
   @InjectMocks private MaterialCategoryController controller;
 
@@ -61,6 +64,14 @@ class MaterialCategoryControllerTest {
     assertEquals(2, result.size());
     assertSame(mineralsDto, result.get(0));
     assertSame(gasesDto, result.get(1));
+  }
+
+  @Test
+  void getTradingCategories_returnsTheOptionsOfTheTradingFilter() {
+    List<TradingCategoryDto> options = List.of(new TradingCategoryDto(UUID.randomUUID(), "Gas", 0));
+    when(tradingCategoryService.findOptions()).thenReturn(options);
+
+    assertSame(options, controller.getTradingCategories());
   }
 
   @Test

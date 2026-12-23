@@ -21,6 +21,7 @@ import { krtFetch } from '/js/kernel/krt-fetch.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { krtI18nText } from '/js/kernel/krt-i18n.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
+import { chosenCategory, restoreCategory } from '/js/catalogue/category-filter.js';
 
 function initMaterialsMatrix() {
     /**
@@ -213,6 +214,10 @@ function initMaterialsMatrix() {
         if (isChecked('filterAutoLoad')) {
             parts.push('autoLoad=true');
         }
+        const category = chosenCategory();
+        if (category) {
+            parts.push(`category=${encodeURIComponent(category)}`);
+        }
         return parts.length ? `?${parts.join('&')}` : '';
     }
 
@@ -290,6 +295,7 @@ function initMaterialsMatrix() {
         writeFilterPref({
             materials: selectedValues('matCheck'),
             systems: selectedValues('sysCheck'),
+            category: chosenCategory(),
             loadingDock: isChecked('filterLoadingDock'),
             autoLoad: isChecked('filterAutoLoad'),
             hasBuy: isChecked('filterHasBuy'),
@@ -302,6 +308,7 @@ function initMaterialsMatrix() {
         if (saved && typeof saved === 'object') {
             applySavedSelection('matCheck', 'matAll', saved.materials);
             applySavedSelection('sysCheck', 'sysAll', saved.systems);
+            restoreCategory(saved.category);
             setCheckedById('filterLoadingDock', saved.loadingDock);
             setCheckedById('filterAutoLoad', saved.autoLoad);
             setCheckedById('filterHasBuy', saved.hasBuy);
@@ -883,7 +890,7 @@ function initMaterialsMatrix() {
             });
         });
 
-        document.querySelectorAll('.mtx-bool-filter').forEach((b) => {
+        document.querySelectorAll('.mtx-bool-filter, #categoryFilter').forEach((b) => {
             b.addEventListener('change', scheduleRefetch);
         });
 

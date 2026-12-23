@@ -38,6 +38,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialMatrixItem
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialPriceDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialPriceOverviewDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.TerminalDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
@@ -66,6 +67,12 @@ import org.springframework.web.context.WebApplicationContext;
  */
 @SpringBootTest
 class MaterialsPageControllerMvcTest {
+
+  private static final UUID METAL = UUID.fromString("5b0c9a6e-0f1d-4a53-8f39-6a4c7f1a2b10");
+  private static final UUID ALLOY = UUID.fromString("5b0c9a6e-0f1d-4a53-8f39-6a4c7f1a2b11");
+
+  /** The no-break spaces a category option is indented by for each level of the tree. */
+  private static final int SPACES_PER_LEVEL = 3;
 
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
@@ -518,6 +525,11 @@ class MaterialsPageControllerMvcTest {
   @Test
   @WithMockUser
   void getMatrixOverview_rendersTheDataViewPattern() throws Exception {
+    when(backendApiClient.get(eq("/api/v1/material-categories/trading"), anyTypeRef()))
+        .thenReturn(
+            List.of(
+                new TradingCategoryDto(METAL, "Metal", 0),
+                new TradingCategoryDto(ALLOY, "Alloy", 1)));
     when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
         .thenReturn(
             new PageResponse<>(
@@ -590,6 +602,17 @@ class MaterialsPageControllerMvcTest {
         .containsPattern(
             "<label class=\"krt-switch\"[^>]*>\\s*<input type=\"checkbox\" role=\"switch\""
                 + " id=\"filterGroupByCategory\"")
+        .containsPattern("<label for=\"categoryFilter\" class=\"visually-hidden\">Kategorie<")
+        .containsPattern(
+            "<select id=\"categoryFilter\"[^>]*data-testid=\"materials-filter-category\"")
+        .containsPattern("<option value=\"\">Alle Kategorien</option>")
+        .contains("<option value=\"" + METAL + "\">Metal</option>")
+        .contains(
+            "<option value=\""
+                + ALLOY
+                + "\">"
+                + "\u00a0".repeat(SPACES_PER_LEVEL)
+                + "Alloy</option>")
         .contains("data-testid=\"materials-matrix-legend\"")
         .contains(">bester Verkauf<")
         .contains(">bester Einkauf<")

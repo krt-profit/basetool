@@ -45,6 +45,7 @@
       "catalogue/admin-squadrons.js",
       "catalogue/catalogue-link-admin.js",
       "catalogue/catalogue-list.js",
+      "catalogue/category-filter.js",
       "catalogue/catalogue-pager.js",
       "catalogue/catalogue-time.js",
       "catalogue/factions.js",

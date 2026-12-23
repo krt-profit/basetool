@@ -365,6 +365,7 @@ GET /api/v1/manufacturers | ManufacturerController#getAllManufacturers | pre=isA
 GET /api/v1/manufacturers/{id} | ManufacturerController#getManufacturer | pre=isAuthenticated() | url=anyRequest -> authenticated
 PUT /api/v1/manufacturers/{id}/visibility | ManufacturerController#updateManufacturerVisibility | pre=hasAnyAuthority('CATALOGUE_CORRECT','ROLE_ADMIN') | url=anyRequest -> authenticated
 GET /api/v1/material-categories | MaterialCategoryController#getAll | pre=isAuthenticated() | url=anyRequest -> authenticated
+GET /api/v1/material-categories/trading | MaterialCategoryController#getTradingCategories | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/material-categories/{id} | MaterialCategoryController#getById | pre=isAuthenticated() | url=anyRequest -> authenticated
 GET /api/v1/material-exchange/counts | MaterialExchangeController#counts | pre=hasRole('KRT_MEMBER') | url=anyRequest -> authenticated
 POST /api/v1/material-exchange/item-offers | MaterialExchangeController#releaseItem | pre=hasRole('KRT_MEMBER') | url=anyRequest -> authenticated

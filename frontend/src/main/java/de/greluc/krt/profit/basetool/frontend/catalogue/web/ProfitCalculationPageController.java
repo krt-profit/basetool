@@ -56,8 +56,8 @@ public class ProfitCalculationPageController {
    * Renders the profit-calculation page; a backend failure renders an empty form with a page-level
    * error.
    *
-   * @param model model populated with {@code shipTypes}, {@code defaultShipId} and {@code
-   *     starSystems}
+   * @param model model populated with {@code shipTypes}, {@code defaultShipId}, {@code starSystems}
+   *     and {@code tradingCategories}
    * @return the {@code materials-profit-calculation} view name
    */
   @NotNull
@@ -68,6 +68,7 @@ public class ProfitCalculationPageController {
     if (!SectionFallback.run(log, "profit-calculation", () -> addCalculationSources(model))) {
       model.addAttribute("error", "error.profit_calculation.load");
     }
+    TradingCategoryOptions.addTo(model, catalogueClient);
 
     return "catalogue/materials-profit-calculation";
   }

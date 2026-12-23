@@ -796,9 +796,23 @@ The commodity × terminal matrix `/materials/overview` (REQ-UI-014) and the sing
 filter commodities by P4K resource group, a group including its subgroups, and group their rows by
 it. The selection persists per browser with the other filters (REQ-UI-016, REQ-UI-017).
 
+- **The choice.** One select offers the groups that hold a commodity a visible terminal trades, in
+  the group itself or in a subgroup, each followed by its subgroups and indented below it. A group
+  the P4K sweep removed or hid (REQ-P4K-013) is not offered; its subgroups move up in its place.
+- **The filter runs in the backend.** `GET /api/v1/materials/matrix` and
+  `GET /api/v1/materials/profit-calculation` take an optional `categoryId`, which stands for the
+  group and every subgroup, at any depth; `GET /api/v1/material-categories/trading` lists the
+  choice.
+- **Grouping.** The matrix groups by its existing switch (REQ-UI-010). The calculator has the same
+  switch, on by default: each category's rows stand under one head row, the categories in the order
+  of their best row under the chosen sort (REQ-UI-030).
+
 **Acceptance**
 
-- [ ] Choosing a group shows only its commodities and its subgroups' commodities, grouped.
+- [x] Choosing a group shows only its commodities and its subgroups' commodities, grouped.
+
+**Enforced by:** `MaterialCategoryTreeTest`, `MaterialMatrixQueryDataTest`,
+`ProfitCalculationServiceTest`, `:frontend:testTableSort`, `:frontend:testCategoryFilterJs`
 
 ### Editing a route
 

@@ -211,6 +211,7 @@ public class MaterialController {
    * @param starSystems exact star-system names to keep (repeatable), or absent for all
    * @param hasLoadingDock {@code true} to keep only terminals with a loading dock
    * @param isAutoLoad {@code true} to keep only terminals with automatic cargo loading
+   * @param categoryId commodity category to keep with its subgroups, or absent for all
    * @return paged (filtered) matrix items
    */
   @GetMapping("/matrix")
@@ -221,7 +222,8 @@ public class MaterialController {
       @RequestParam(required = false) List<String> materialNames,
       @RequestParam(required = false) List<String> starSystems,
       @RequestParam(required = false) Boolean hasLoadingDock,
-      @RequestParam(required = false) Boolean isAutoLoad) {
+      @RequestParam(required = false) Boolean isAutoLoad,
+      @RequestParam(required = false) UUID categoryId) {
     Pageable pageable =
         PaginationUtil.createPageRequest(
             page,
@@ -232,7 +234,7 @@ public class MaterialController {
             PageCeiling.LOAD_ALL);
     Page<MaterialMatrixItemDto> p =
         materialService.getMatrixItems(
-            materialNames, starSystems, hasLoadingDock, isAutoLoad, pageable);
+            materialNames, starSystems, hasLoadingDock, isAutoLoad, categoryId, pageable);
     return PageResponse.of(p);
   }
 

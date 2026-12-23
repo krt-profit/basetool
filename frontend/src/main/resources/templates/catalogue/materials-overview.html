@@ -90,6 +90,13 @@
             </div>
         </div>
 
+        <div class="mtx-category">
+            <label for="categoryFilter" class="visually-hidden" th:text="#{filter.category}">Kategorie</label>
+            <select id="categoryFilter" data-testid="materials-filter-category" data-filter-ignore>
+                <th:block th:replace="~{catalogue/fragments/category-options :: categoryOptions(${tradingCategories})}"></th:block>
+            </select>
+        </div>
+
         <th:block th:replace="~{kernel/fragments/components :: filterPopover(panelId='materials-filter-panel',
             testid='materials-filter-toggle', panelName='materials-overview', body=~{::materials-filter-body})}">
             <th:block th:ref="materials-filter-body">

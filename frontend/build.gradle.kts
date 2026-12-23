@@ -1048,6 +1048,19 @@ val testTableSort =
     )
   }
 
+val testCategoryFilterJs =
+  registerNodeScriptTest(
+    "testCategoryFilterJs",
+    "Regression tests for the category filter of the trading lists (REQ-TRADE-047).",
+    "scripts/category-filter.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.file(layout.projectDirectory.file("scripts/flatten-module.mjs"))
+    inputs.file(
+      layout.projectDirectory.file("src/main/resources/static/js/catalogue/category-filter.js"),
+    )
+  }
+
 val testReorderJs =
   registerNodeScriptTest(
     "testReorderJs",
@@ -1748,6 +1761,7 @@ tasks.named("check").configure {
     testClientErrorCspJs,
     testSafeUrl,
     testTableSort,
+    testCategoryFilterJs,
     testReorderJs,
     testShortcutsJs,
     testNavRailJs,

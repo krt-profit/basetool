@@ -18,8 +18,8 @@
  */
 
 /**
- * Regression tests for the shared sortable table headers: the value order, the click cycle, and
- * the row order and `aria-sort` marks a sorter writes into a table (REQ-UI-030).
+ * Regression tests for the shared sortable table headers: the value order, the click cycle, the
+ * row groups, and the row order and `aria-sort` marks a sorter writes into a table (REQ-UI-030).
  */
 
 import assert from 'node:assert/strict';
@@ -51,6 +51,13 @@ class FakeElement {
         child.parent = this;
         this.children.push(child);
         return child;
+    }
+
+    remove() {
+        if (this.parent) {
+            this.parent.children = this.parent.children.filter((c) => c !== this);
+            this.parent = null;
+        }
     }
 
     matches(selector) {
@@ -259,6 +266,71 @@ test('set adopts a stored order only when it names a sortable column', () => {
     assert.equal(sorter.set({ key: 'name', dir: 'desc' }), true);
     assert.equal(t.order(), 'n,c,b,a');
     assert.equal(t.marks(), 'name:descending profit:none');
+});
+
+/**
+ * Grouping by the `data-kind` attribute, each head named after its group.
+ *
+ * @param {() => boolean} active whether the rows are grouped
+ */
+function kindGroups(active) {
+    return {
+        keyOf: (row) => (active() ? row.getAttribute('data-kind') : null),
+        headOf: (key) => new FakeElement('tr', { 'data-id': `[${key}]` }),
+    };
+}
+
+const KINDS = { a: 'Metal', b: 'Gas', c: 'Metal', n: 'Gas' };
+const KIND_RECORDS = RECORDS.map((record) => ({
+    ...record,
+    'data-kind': KINDS[record['data-id']],
+}));
+
+test('groups stand in the order of their first row, each under one head', () => {
+    const t = buildTable(COLUMNS, KIND_RECORDS);
+    krtTableSort.attach(t.table, {
+        initial: { key: 'profit', dir: 'desc' },
+        valueOf,
+        tiebreak: byRank,
+        groups: kindGroups(() => true),
+    });
+    assert.equal(t.order(), '[Metal],a,c,[Gas],b,n');
+    t.click('profit');
+    assert.equal(t.order(), '[Gas],b,n,[Metal],c,a');
+    t.click('name');
+    assert.equal(t.order(), '[Metal],a,c,[Gas],b,n');
+});
+
+test('apply drops the heads when the rows are no longer grouped', () => {
+    const t = buildTable(COLUMNS, KIND_RECORDS);
+    let grouped = true;
+    const sorter = krtTableSort.attach(t.table, {
+        initial: { key: 'profit', dir: 'desc' },
+        valueOf,
+        tiebreak: byRank,
+        groups: kindGroups(() => grouped),
+    });
+    grouped = false;
+    sorter.apply();
+    assert.equal(t.order(), 'a,b,c,n');
+    grouped = true;
+    sorter.apply();
+    assert.equal(t.order(), '[Metal],a,c,[Gas],b,n');
+});
+
+test('heads of replaced rows do not come back', () => {
+    const t = buildTable(COLUMNS, KIND_RECORDS);
+    const sorter = krtTableSort.attach(t.table, {
+        initial: { key: 'profit', dir: 'desc' },
+        valueOf,
+        tiebreak: byRank,
+        groups: kindGroups(() => true),
+    });
+    const body = t.table.tBodies[0];
+    body.children = [];
+    body.appendChild(new FakeElement('tr', KIND_RECORDS[0]));
+    sorter.apply();
+    assert.equal(t.order(), '[Gas],b');
 });
 
 test('a click outside a sort button changes nothing', () => {

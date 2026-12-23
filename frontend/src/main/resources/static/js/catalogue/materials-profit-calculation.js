@@ -22,6 +22,7 @@ import { krtEvents } from '/js/kernel/event-delegation.js';
 import { krtHtml } from '/js/kernel/krt-html.js';
 import { localisedName } from '/js/kernel/krt-localised-name.js';
 import { krtTableSort } from '/js/kernel/krt-table-sort.js';
+import { chosenCategory, restoreCategory } from '/js/catalogue/category-filter.js';
 
 /** @typedef {ApiDto<'ProfitCalculationDto'>} ProfitRow */
 
@@ -177,6 +178,37 @@ function attr(value) {
     return value == null || !isFinite(Number(value)) ? '' : String(Number(value));
 }
 
+/** @returns {HTMLInputElement | null} the switch that groups the rows by category */
+function groupSwitch() {
+    return /** @type {HTMLInputElement | null} */ (
+        document.getElementById('profitGroupByCategory')
+    );
+}
+
+/** @returns {boolean} whether the rows stand under category heads */
+function isGrouped() {
+    const box = groupSwitch();
+    return !!(box && box.checked);
+}
+
+/**
+ * The head row above the commodities of one category.
+ *
+ * @param {string} category the category's name
+ * @returns {HTMLTableRowElement} the row
+ */
+function groupHead(category) {
+    const row = document.createElement('tr');
+    row.className = 'profit-group';
+    row.setAttribute('data-testid', 'profit-group');
+    const cell = document.createElement('th');
+    cell.scope = 'rowgroup';
+    cell.colSpan = resultsTable && resultsTable.tHead ? resultsTable.tHead.rows[0].cells.length : 1;
+    cell.textContent = category;
+    row.appendChild(cell);
+    return row;
+}
+
 const resultsTable = /** @type {HTMLTableElement | null} */ (
     document.getElementById('resultsTable')
 );
@@ -187,6 +219,10 @@ const sorter = resultsTable
           valueOf: (row, key) =>
               key === 'material' ? row.getAttribute('data-material') || '' : numberOf(row, key),
           tiebreak: (a, b) => (numberOf(a, 'rank') || 0) - (numberOf(b, 'rank') || 0),
+          groups: {
+              keyOf: (row) => (isGrouped() ? row.getAttribute('data-category') : null),
+              headOf: groupHead,
+          },
           onChange: () => {
               persistProfitFilters();
           },
@@ -218,7 +254,7 @@ function renderRows(data) {
             rank === 1 ? ' profit-row--top' : ''
         }" data-testid="profit-row" data-rank="${rank}" data-material="${
             item.materialName || ''
-        }" data-per-scu="${attr(item.profitPerScu)}" data-margin="${attr(
+        }" data-category="${item.categoryName || label('unsorted')}" data-per-scu="${attr(item.profitPerScu)}" data-margin="${attr(
             item.marginPercent,
         )}" data-capital="${attr(item.fullLoadCost)}" data-profit="${attr(
             item.maxProfitFullLoad,
@@ -253,7 +289,7 @@ function renderRows(data) {
 
 let requestToken = 0;
 
-/** Fetches and renders the calculation for the chosen ship and systems. */
+/** Fetches and renders the calculation for the chosen ship, systems and category. */
 async function updateProfitCalculation() {
     const select = shipSelect();
     const body = document.getElementById('profitBody');
@@ -270,6 +306,8 @@ async function updateProfitCalculation() {
     systemChecks().forEach((c) => {
         if (c.checked) params.append('starSystemNames', c.value);
     });
+    const category = chosenCategory();
+    if (category) params.append('categoryId', category);
     try {
         const data = await krtFetch.getJson(
             `/api/proxy/materials/profit-calculation?${params.toString()}`,
@@ -290,7 +328,7 @@ async function updateProfitCalculation() {
 }
 
 /**
- * The saved ship and systems (REQ-UI-017).
+ * The saved ship, systems, category, grouping and order (REQ-UI-017).
  *
  * @returns {any} the parsed object, or `null`
  */
@@ -304,7 +342,7 @@ function readProfitFilterPref() {
     }
 }
 
-/** Saves the ship, the systems (all systems as `null`) and the table order. */
+/** Saves the inputs, all systems and all categories as `null`, and the table order. */
 function persistProfitFilters() {
     const select = shipSelect();
     const checks = systemChecks();
@@ -321,16 +359,21 @@ function persistProfitFilters() {
             JSON.stringify({
                 shipId: select && select.value !== '' ? select.value : null,
                 systems: picked.length === 0 || picked.length === checks.length ? null : picked,
+                category: chosenCategory(),
+                grouped: isGrouped(),
                 sort: sorter ? sorter.state() : null,
             }),
         );
     } catch (_e) {}
 }
 
-/** Restores the last chosen ship, systems and order; stale values fall back to the defaults. */
+/** Restores the last chosen inputs and order; stale values fall back to the defaults. */
 function restoreProfitFilters() {
     const saved = readProfitFilterPref();
     if (!saved) return;
+    restoreCategory(saved.category);
+    const box = groupSwitch();
+    if (box && typeof saved.grouped === 'boolean') box.checked = saved.grouped;
     if (sorter) sorter.set(saved.sort);
     const select = shipSelect();
     if (select && typeof saved.shipId === 'string' && saved.shipId !== '') {
@@ -376,3 +419,7 @@ krtEvents.on('change', 'profit-toggle-all', (el) => {
     onInputChanged();
 });
 krtEvents.on('change', 'profit-update-state', onInputChanged);
+krtEvents.on('change', 'profit-group', () => {
+    persistProfitFilters();
+    if (sorter) sorter.apply();
+});

@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 /** Spring Data repository for the commodity categories (resource groups). */
@@ -71,4 +72,20 @@ public interface MaterialCategoryRepository extends JpaRepository<MaterialCatego
    * @return the groups with a P4K GUID, neither stamped nor hidden
    */
   List<MaterialCategory> findByP4kUuidIsNotNullAndP4kDeletedAtIsNullAndP4kHiddenAtIsNull(Sort sort);
+
+  /**
+   * Lists every category with its place in the tree, the stamped and the hidden ones included.
+   *
+   * @return one node per category, in no particular order
+   */
+  @Query(
+      """
+      SELECT new de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategoryNode(
+          c.id, c.name, parent.id,
+          CASE WHEN c.p4kDeletedAt IS NULL AND c.p4kHiddenAt IS NULL THEN true ELSE false END
+      )
+      FROM MaterialCategory c
+      LEFT JOIN c.parent parent
+      """)
+  List<MaterialCategoryNode> findNodes();
 }

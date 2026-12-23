@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.catalogue.web;
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient;
+import de.greluc.krt.profit.basetool.frontend.catalogue.client.MatrixFilter;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialMatrixItemDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialPriceDto;
@@ -223,8 +224,8 @@ public class MaterialsPageController {
    * star-system filter lists; the grid itself comes from {@link #getMatrixData}.
    *
    * @param model Thymeleaf model populated with the {@code materialLabels} (material name to shown
-   *     name, sorted by name) and {@code starSystems} filter sources and the {@code uexAge}
-   *     freshness hint
+   *     name, sorted by name), {@code starSystems} and {@code tradingCategories} filter sources and
+   *     the {@code uexAge} freshness hint
    * @return the {@code materials-overview} view name
    */
   @NotNull
@@ -236,6 +237,7 @@ public class MaterialsPageController {
       model.addAttribute("starSystems", new TreeSet<>());
       model.addAttribute("materialLabels", new TreeMap<>());
     }
+    TradingCategoryOptions.addTo(model, catalogueClient);
     return "catalogue/materials-overview";
   }
 
@@ -265,7 +267,7 @@ public class MaterialsPageController {
   }
 
   /**
-   * Returns the trade matrix as a {@link MatrixGridDto} for the virtual-scroll grid, with the four
+   * Returns the trade matrix as a {@link MatrixGridDto} for the virtual-scroll grid, with the five
    * filters applied server-side (REQ-UI-014). The unfiltered matrix is cached; filtered requests
    * are uncached and throttled by {@link #filteredMatrixFetchGuard}.
    *
@@ -273,6 +275,7 @@ public class MaterialsPageController {
    * @param systems star-system names to keep, or empty/absent for all
    * @param loadingDock {@code true} to keep only terminals with a loading dock
    * @param autoLoad {@code true} to keep only terminals with automatic cargo loading
+   * @param category commodity category to keep with its subgroups, or absent for all
    * @return the reshaped (possibly filtered) grid, or an empty grid if the backend fetch fails
    */
   @GetMapping("/overview/data")
@@ -281,17 +284,15 @@ public class MaterialsPageController {
       @RequestParam(required = false) List<String> materials,
       @RequestParam(required = false) List<String> systems,
       @RequestParam(defaultValue = "false") boolean loadingDock,
-      @RequestParam(defaultValue = "false") boolean autoLoad) {
-    boolean unfiltered =
-        isEmptySelection(materials) && isEmptySelection(systems) && !loadingDock && !autoLoad;
+      @RequestParam(defaultValue = "false") boolean autoLoad,
+      @RequestParam(required = false) UUID category) {
+    MatrixFilter filter = new MatrixFilter(materials, systems, loadingDock, autoLoad, category);
     return SectionFallback.load(
         log,
         "materials-matrix-data",
         () ->
             buildGrid(
-                unfiltered
-                    ? fetchMatrixItems()
-                    : fetchFilteredMatrixItems(materials, systems, loadingDock, autoLoad)),
+                filter.isUnfiltered() ? fetchMatrixItems() : fetchFilteredMatrixItems(filter)),
         new MatrixGridDto(List.of(), List.of(), List.of()));
   }
 
@@ -312,15 +313,11 @@ public class MaterialsPageController {
   /**
    * Fetches a filtered matrix slice across all backend pages, uncached (REQ-UI-014).
    *
-   * @param materials material names to keep (non-empty)
-   * @param systems star-system names to keep (may be empty)
-   * @param loadingDock {@code true} to keep only terminals with a loading dock
-   * @param autoLoad {@code true} to keep only terminals with automatic cargo loading
+   * @param filter the slice's filters
    * @return the matching matrix rows, never {@code null}
    */
   @NotNull
-  private List<MaterialMatrixItemDto> fetchFilteredMatrixItems(
-      List<String> materials, List<String> systems, boolean loadingDock, boolean autoLoad) {
+  private List<MaterialMatrixItemDto> fetchFilteredMatrixItems(@NotNull MatrixFilter filter) {
     try {
       filteredMatrixFetchGuard.acquire();
     } catch (InterruptedException _) {
@@ -329,8 +326,6 @@ public class MaterialsPageController {
       return new ArrayList<>();
     }
     try {
-      CatalogueBackendClient.MatrixFilter filter =
-          new CatalogueBackendClient.MatrixFilter(materials, systems, loadingDock, autoLoad);
       CatalogPages.CompleteCatalog<MaterialMatrixItemDto> walked =
           CatalogPages.fetchAll(page -> catalogueClient.filteredMatrixPage(filter, page));
       if (walked.truncated()) {
@@ -343,17 +338,6 @@ public class MaterialsPageController {
     } finally {
       filteredMatrixFetchGuard.release();
     }
-  }
-
-  /**
-   * Whether a multi-select filter dimension carries no effective selection ({@code null} or empty
-   * list), i.e. the dimension is unconstrained.
-   *
-   * @param values the selected values of one filter dimension
-   * @return {@code true} when the dimension applies no filter
-   */
-  private static boolean isEmptySelection(List<String> values) {
-    return values == null || values.isEmpty();
   }
 
   /**

@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.TerminalDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.PageResponse;
@@ -48,6 +49,12 @@ import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest
 class ProfitCalculationPageControllerMvcTest {
+
+  private static final UUID METAL = UUID.fromString("5b0c9a6e-0f1d-4a53-8f39-6a4c7f1a2b10");
+  private static final UUID ALLOY = UUID.fromString("5b0c9a6e-0f1d-4a53-8f39-6a4c7f1a2b11");
+
+  /** The no-break spaces a category option is indented by for each level of the tree. */
+  private static final int SPACES_PER_LEVEL = 3;
 
   private MockMvc mockMvc;
 
@@ -114,8 +121,9 @@ class ProfitCalculationPageControllerMvcTest {
 
   /**
    * The page renders on the calculator pattern: page head, the inputs in one card with the ship
-   * select (Hull C ships marked), the systems dropdown and the hidden Hull C chip, and the result
-   * table with its state line instead of a colspan message row.
+   * select (Hull C ships marked), the systems dropdown, the category filter with its grouping
+   * switch and the hidden Hull C chip, and the result table with its state line instead of a
+   * colspan message row.
    */
   @Test
   @WithMockUser(roles = "KRT_MEMBER")
@@ -128,6 +136,11 @@ class ProfitCalculationPageControllerMvcTest {
             UUID.randomUUID(), "Avenger Titan", null, "Titan", new BigDecimal("8"), false);
     when(backendApiClient.getCached(eq(CachedCatalog.SHIP_TYPES_SORTED), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(hullC, titan), 0, 10, 2, 1, List.of()));
+    when(backendApiClient.get(eq("/api/v1/material-categories/trading"), anyTypeRef()))
+        .thenReturn(
+            List.of(
+                new TradingCategoryDto(METAL, "Metal", 0),
+                new TradingCategoryDto(ALLOY, "Alloy", 1)));
     when(backendApiClient.getCached(eq(CachedCatalog.TERMINALS), anyTypeRef()))
         .thenReturn(new PageResponse<>(List.of(stantonTerminal()), 0, 10, 1, 1, List.of()));
 
@@ -154,6 +167,20 @@ class ProfitCalculationPageControllerMvcTest {
         .containsPattern("data-hull-c=\"false\"[^>]*>Avenger Titan · 8 SCU<")
         .containsPattern("id=\"systemHeader\"[^>]*aria-controls=\"systemOptions\"")
         .containsPattern("id=\"systemOptions\"[^>]*data-filter-transient")
+        .containsPattern("<label for=\"categoryFilter\">Kategorie<")
+        .containsPattern("<select id=\"categoryFilter\"[^>]*data-trigger=\"profit-update\"")
+        .containsPattern("<option value=\"\">Alle Kategorien</option>")
+        .contains("<option value=\"" + METAL + "\">Metal</option>")
+        .contains(
+            "<option value=\""
+                + ALLOY
+                + "\">"
+                + "\u00a0".repeat(SPACES_PER_LEVEL)
+                + "Alloy</option>")
+        .containsPattern(
+            "<label class=\"krt-switch[^>]*>\\s*<input type=\"checkbox\" role=\"switch\""
+                + " id=\"profitGroupByCategory\" checked")
+        .contains("data-label-unsorted=\"Unsortiert\"")
         .containsPattern("id=\"profitHullC\"[^>]*hidden")
         .contains("id=\"resultsTable\" class=\"data-table data-table--stack profit-table\"")
         .contains("<tbody id=\"profitBody\"></tbody>")

@@ -21,7 +21,6 @@ package de.greluc.krt.profit.basetool.frontend.catalogue.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient.MatrixFilter;
 import de.greluc.krt.profit.basetool.frontend.catalogue.client.CatalogueBackendClient.UexEntity;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.FrequencyTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.JobTypeDto;
@@ -32,6 +31,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.MaterialExternalAl
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.P4kApplyChoices;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.QualityTierWriteDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.TerminalDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendClientHarness;
 import de.greluc.krt.profit.basetool.frontend.orgunit.model.SquadronDto;
 import java.nio.charset.StandardCharsets;
@@ -90,8 +90,8 @@ class CatalogueBackendClientTest {
     client.materialPriceOverview();
     client.materialsMatrix();
     client.filteredMatrixPage(
-        new MatrixFilter(List.of("Gold", "Agricium"), List.of("Stanton"), true, true), 2);
-    client.filteredMatrixPage(new MatrixFilter(null, List.of(), false, false), 0);
+        new MatrixFilter(List.of("Gold", "Agricium"), List.of("Stanton"), true, true, OTHER), 2);
+    client.filteredMatrixPage(new MatrixFilter(null, List.of(), false, false, null), 0);
     client.material(ID);
     client.materialPricePage(ID, 1);
     assertThat(client.terminalCatalogue().content())
@@ -108,13 +108,32 @@ class CatalogueBackendClientTest {
     backend.expect(
         "GET",
         "/api/v1/materials/matrix?size=100000&materialNames=Gold&materialNames=Agricium"
-            + "&starSystems=Stanton&hasLoadingDock=true&isAutoLoad=true&page=2");
+            + "&starSystems=Stanton&hasLoadingDock=true&isAutoLoad=true&categoryId="
+            + OTHER
+            + "&page=2");
     backend.expect("GET", "/api/v1/materials/matrix?size=100000&page=0");
     backend.expect("GET", "/api/v1/materials/" + ID);
     backend.expect(
         "GET", "/api/v1/materials/" + ID + "/prices?size=10000&sort=terminal.name,asc&page=1");
     backend.expect("GET", "/api/v1/terminals?size=10000&page=0");
     backend.expect("GET", "/api/v1/ship-types?size=1000&sort=name,asc&page=0");
+  }
+
+  /** The options of the trading lists' category filter keep the backend's order and depth. */
+  @Test
+  void tradingCategoriesAreReadInTreeOrder() {
+    backend.answerJson(
+        "[{\"id\":\""
+            + ID
+            + "\",\"name\":\"Metal\",\"depth\":0},{\"id\":\""
+            + OTHER
+            + "\",\"name\":\"Alloy\",\"depth\":1}]");
+
+    assertThat(client.tradingCategories())
+        .containsExactly(
+            new TradingCategoryDto(ID, "Metal", 0), new TradingCategoryDto(OTHER, "Alloy", 1));
+
+    backend.expect("GET", "/api/v1/material-categories/trading");
   }
 
   @Test
@@ -128,8 +147,8 @@ class CatalogueBackendClientTest {
     assertThat(client.materialSellingTerminals(ID))
         .singleElement()
         .satisfies(t -> assertThat(t.terminalName()).isEqualTo("TDD"));
-    client.profitCalculation(ID, List.of("Stanton", "Pyro"));
-    client.profitCalculation(ID, null);
+    client.profitCalculation(ID, List.of("Stanton", "Pyro"), OTHER);
+    client.profitCalculation(ID, null, null);
     client.searchMaterials("lara", true, false, 26);
     client.searchLocations("", 101);
 
@@ -138,7 +157,8 @@ class CatalogueBackendClientTest {
         "GET",
         "/api/v1/materials/profit-calculation?shipId="
             + ID
-            + "&starSystemNames=Stanton&starSystemNames=Pyro");
+            + "&starSystemNames=Stanton&starSystemNames=Pyro&categoryId="
+            + OTHER);
     backend.expect("GET", "/api/v1/materials/profit-calculation?shipId=" + ID);
     backend.expect(
         "GET",

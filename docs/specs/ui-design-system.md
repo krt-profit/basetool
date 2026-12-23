@@ -1255,7 +1255,7 @@ scope, and per view min quality, min amount, sort and „Ohne gestohlene"; key
 „Gestohlen", the „Alle · Persönlich · Gemeinsam" segment stored as the two personal flags, per
 view), Raffinerie (the segment „Läuft · Abholbereit · Abgeschlossen · Alle" + only-mine, key
 `refinery_orders_filter`; a stored status list of the former checkboxes maps onto a segment),
-Profitberechnung (ship + systems), Missionen/Operationen (the period segment „Kommend · Vergangen ·
+Profitberechnung (ship, systems, category, grouping and order), Missionen/Operationen (the period segment „Kommend · Vergangen ·
 Alle"; a stored `showPast` migrates), Aufträge scope „Meine · Zu bearbeiten · Alle" (`orders_scope_filter`,
 REQ-ORDERS-040), Benachrichtigungen „Ungelesen · Alle" (`notifications_filter`, REQ-NOTIF-022),
 Persönliche Blueprints (refinery + craftable toggles), Bank-Freigaben (view + account /
@@ -2540,7 +2540,10 @@ instead of a page's own copy.
 
 The profit calculation sorts by Material, je SCU, Marge, Kapital and Max. Profit (default Max.
 Profit descending; Kapital starts ascending, Material A–Z, the others descending); its rank number
-`#` stays the profit rank of each material whatever the order, so a re-sort never renumbers it. The
+`#` stays the profit rank of each material whatever the order, so a re-sort never renumbers it. Its
+rows may stand grouped by category (REQ-TRADE-047): the helper's `groups` option then keeps each
+group's rows together under one head row, sorts inside the group, and orders the groups by their
+first row. The
 material detail price table sorts by Terminal, Ort, Verkauf and Einkauf (default Verkauf
 descending; Verkauf starts descending, the others ascending; ties by terminal name, REQ-UI-015). The
 material-demand page keeps its own three-step cycle (REQ-ORDERS-034)

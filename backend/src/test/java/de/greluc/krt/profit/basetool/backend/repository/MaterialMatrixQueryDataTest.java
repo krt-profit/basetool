@@ -23,11 +23,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPriceOverviewDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategoryNode;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategoryRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialMatrixItemDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
@@ -38,7 +41,10 @@ import jakarta.persistence.EntityManager;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,6 +70,7 @@ class MaterialMatrixQueryDataTest {
 
   @Autowired private MaterialPriceRepository materialPriceRepository;
   @Autowired private MaterialRepository materialRepository;
+  @Autowired private MaterialCategoryRepository materialCategoryRepository;
   @Autowired private TerminalRepository terminalRepository;
   @Autowired private EntityManager entityManager;
 
@@ -111,7 +118,7 @@ class MaterialMatrixQueryDataTest {
   @Test
   void materialNamesFilter_keepsOnlyNamedMaterials_andExcludesHiddenTerminal() {
     Page<MaterialMatrixItemDto> page =
-        materialPriceRepository.findMatrixItems(List.of(aluminum), null, null, null, PAGE);
+        materialPriceRepository.findMatrixItems(List.of(aluminum), null, null, null, null, PAGE);
 
     assertThat(page.getContent())
         .extracting(MaterialMatrixItemDto::terminalName)
@@ -127,7 +134,7 @@ class MaterialMatrixQueryDataTest {
   @Test
   void starSystemsFilter_restrictsToNamedSystems() {
     Page<MaterialMatrixItemDto> page =
-        materialPriceRepository.findMatrixItems(null, List.of(pyro), null, null, PAGE);
+        materialPriceRepository.findMatrixItems(null, List.of(pyro), null, null, null, PAGE);
 
     assertThat(page.getContent())
         .extracting(MaterialMatrixItemDto::terminalName)
@@ -141,7 +148,7 @@ class MaterialMatrixQueryDataTest {
   void hasLoadingDockFilter_keepsOnlyDockTerminals() {
     Page<MaterialMatrixItemDto> page =
         materialPriceRepository.findMatrixItems(
-            null, List.of(stanton, pyro), Boolean.TRUE, null, PAGE);
+            null, List.of(stanton, pyro), Boolean.TRUE, null, null, PAGE);
 
     assertThat(page.getContent())
         .extracting(MaterialMatrixItemDto::terminalName)
@@ -155,7 +162,7 @@ class MaterialMatrixQueryDataTest {
   void isAutoLoadFilter_keepsOnlyAutoLoadTerminals() {
     Page<MaterialMatrixItemDto> page =
         materialPriceRepository.findMatrixItems(
-            null, List.of(stanton, pyro), null, Boolean.TRUE, PAGE);
+            null, List.of(stanton, pyro), null, Boolean.TRUE, null, PAGE);
 
     assertThat(page.getContent())
         .extracting(MaterialMatrixItemDto::terminalName)
@@ -169,17 +176,64 @@ class MaterialMatrixQueryDataTest {
   void combinedFilters_intersectAcrossEveryDimension() {
     Page<MaterialMatrixItemDto> page =
         materialPriceRepository.findMatrixItems(
-            List.of(aluminum), List.of(stanton), Boolean.TRUE, null, PAGE);
+            List.of(aluminum), List.of(stanton), Boolean.TRUE, null, null, PAGE);
 
     assertThat(page.getContent()).hasSize(1);
     assertThat(page.getContent().get(0).terminalName()).isEqualTo(area18);
     assertThat(page.getContent().get(0).materialName()).isEqualTo(aluminum);
   }
 
+  /** The category filter keeps the materials of the given groups only (REQ-TRADE-047). */
+  @Test
+  void categoryFilter_keepsOnlyTheMaterialsOfTheGroups() {
+    MaterialCategory metal = persistCategory("Metal-" + uid, null);
+    MaterialCategory alloy = persistCategory("Alloy-" + uid, metal);
+    material(aluminum).setCategory(metal);
+    material(titanium).setCategory(alloy);
+
+    assertThat(matrixMaterials(Set.of(metal.getId()))).containsOnly(aluminum);
+    assertThat(matrixMaterials(Set.of(metal.getId(), alloy.getId()))).contains(aluminum, titanium);
+    assertThat(matrixMaterials(Set.of(UUID.randomUUID()))).isEmpty();
+  }
+
+  /** The tree nodes carry the parent, and whether a picker offers the group (REQ-P4K-013). */
+  @Test
+  void categoryNodes_carryTheParentAndWhetherTheGroupIsOffered() {
+    MaterialCategory metal = persistCategory("Metal-" + uid, null);
+    MaterialCategory hidden = persistCategory("Hidden-" + uid, metal);
+    hidden.setP4kHiddenAt(Instant.parse("2026-12-01T00:00:00Z"));
+    MaterialCategory stamped = persistCategory("Stamped-" + uid, metal);
+    stamped.setP4kDeletedAt(Instant.parse("2026-12-01T00:00:00Z"));
+
+    assertThat(materialCategoryRepository.findNodes())
+        .contains(
+            new MaterialCategoryNode(metal.getId(), "Metal-" + uid, null, true),
+            new MaterialCategoryNode(hidden.getId(), "Hidden-" + uid, metal.getId(), false),
+            new MaterialCategoryNode(stamped.getId(), "Stamped-" + uid, metal.getId(), false));
+  }
+
+  /** A group counts as traded when a visible terminal trades one of its materials. */
+  @Test
+  void tradedCategories_areThoseWithARowInTheMatrix() {
+    MaterialCategory traded = persistCategory("Traded-" + uid, null);
+    MaterialCategory hiddenOnly = persistCategory("HiddenOnly-" + uid, null);
+    MaterialCategory untraded = persistCategory("Untraded-" + uid, null);
+    material(aluminum).setCategory(traded);
+    Material secret = persistMaterial("Secret-" + uid);
+    secret.setCategory(hiddenOnly);
+    persistSellPrice(secret, persistTerminal("Secret-" + uid, stanton, false, false, true), 100);
+    persistMaterial("Unpriced-" + uid).setCategory(untraded);
+
+    assertThat(materialPriceRepository.findTradedCategoryIds())
+        .contains(traded.getId())
+        .doesNotContain(hiddenOnly.getId(), untraded.getId());
+  }
+
   @Test
   void noFilters_returnsEveryActiveSeededRow_butNeverTheHiddenTerminal() {
     Page<MaterialMatrixItemDto> page =
-        materialPriceRepository.findMatrixItems(null, List.of(stanton, pyro), null, null, PAGE);
+        materialPriceRepository.findMatrixItems(
+            null, List.of(stanton, pyro), null, null, null, PAGE);
 
     assertThat(page.getContent())
         .extracting(MaterialMatrixItemDto::terminalName)
@@ -192,14 +246,15 @@ class MaterialMatrixQueryDataTest {
   @Test
   void neutralisedPrice_isExcludedByActiveSidePredicate_notByHiddenOrFilter() {
     Page<MaterialMatrixItemDto> unfiltered =
-        materialPriceRepository.findMatrixItems(null, List.of(stanton, pyro), null, null, PAGE);
+        materialPriceRepository.findMatrixItems(
+            null, List.of(stanton, pyro), null, null, null, PAGE);
     assertThat(unfiltered.getContent())
         .extracting(MaterialMatrixItemDto::terminalName)
         .doesNotContain(staleDock);
 
     Page<MaterialMatrixItemDto> matchingFilter =
         materialPriceRepository.findMatrixItems(
-            List.of(aluminum), List.of(stanton), Boolean.TRUE, Boolean.TRUE, PAGE);
+            List.of(aluminum), List.of(stanton), Boolean.TRUE, Boolean.TRUE, null, PAGE);
     assertThat(matchingFilter.getContent())
         .extracting(MaterialMatrixItemDto::terminalName)
         .doesNotContain(staleDock);
@@ -277,7 +332,7 @@ class MaterialMatrixQueryDataTest {
             tuple("OutOfStock-" + uid, 1, 0), tuple("FullStock-" + uid, 0, 7));
     assertThat(
             materialPriceRepository
-                .findMatrixItems(List.of("Tin-" + uid), null, null, null, PAGE)
+                .findMatrixItems(List.of("Tin-" + uid), null, null, null, null, PAGE)
                 .getContent())
         .extracting(MaterialMatrixItemDto::terminalName)
         .containsExactlyInAnyOrder("OutOfStock-" + uid, "FullStock-" + uid);
@@ -389,6 +444,48 @@ class MaterialMatrixQueryDataTest {
         .containsExactly(
             tuple(priced.getId(), prefix + "Alpha", BigDecimal.valueOf(250)),
             tuple(priced.getId(), prefix + "Bravo", BigDecimal.valueOf(300)));
+  }
+
+  /**
+   * The materials of the matrix rows in the seeded systems, limited to some groups.
+   *
+   * @param categoryIds the groups
+   * @return one name per row
+   */
+  private @NotNull List<String> matrixMaterials(@NotNull Set<UUID> categoryIds) {
+    return materialPriceRepository
+        .findMatrixItems(null, List.of(stanton, pyro), null, null, categoryIds, PAGE)
+        .map(MaterialMatrixItemDto::materialName)
+        .getContent();
+  }
+
+  /**
+   * A seeded material.
+   *
+   * @param name its name
+   * @return the managed row
+   */
+  private @NotNull Material material(@NotNull String name) {
+    return entityManager
+        .createQuery("SELECT m FROM Material m WHERE m.name = :name", Material.class)
+        .setParameter("name", name)
+        .getSingleResult();
+  }
+
+  /**
+   * Persists a commodity category.
+   *
+   * @param name its name
+   * @param parent the group above it, or {@code null}
+   * @return the managed row
+   */
+  private @NotNull MaterialCategory persistCategory(
+      @NotNull String name, @Nullable MaterialCategory parent) {
+    MaterialCategory category = new MaterialCategory();
+    category.setName(name);
+    category.setParent(parent);
+    entityManager.persist(category);
+    return category;
   }
 
   private Material persistMaterial(String name) {

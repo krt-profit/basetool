@@ -43,6 +43,7 @@ import de.greluc.krt.profit.basetool.frontend.catalogue.model.QualityTierWriteDt
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.ShipTypeDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.SpaceStationDto;
 import de.greluc.krt.profit.basetool.frontend.catalogue.model.TerminalDto;
+import de.greluc.krt.profit.basetool.frontend.catalogue.model.TradingCategoryDto;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.BackendApiClient;
 import de.greluc.krt.profit.basetool.frontend.kernel.backend.CachedCatalog;
 import de.greluc.krt.profit.basetool.frontend.kernel.model.LocationReferenceDto;
@@ -109,6 +110,9 @@ public class CatalogueBackendClient {
   private static final ParameterizedTypeReference<List<MaterialCategoryDto>>
       MATERIAL_CATEGORY_LIST = new ParameterizedTypeReference<>() {};
 
+  private static final ParameterizedTypeReference<List<TradingCategoryDto>> TRADING_CATEGORY_LIST =
+      new ParameterizedTypeReference<>() {};
+
   private static final ParameterizedTypeReference<List<MaterialExternalAliasDto>> ALIAS_LIST =
       new ParameterizedTypeReference<>() {};
 
@@ -166,20 +170,6 @@ public class CatalogueBackendClient {
   }
 
   /**
-   * The four filters of a materials-matrix slice (REQ-UI-014).
-   *
-   * @param materials material names to keep, or {@code null}/empty for all
-   * @param systems star-system names to keep, or {@code null}/empty for all
-   * @param loadingDock {@code true} to keep only terminals with a loading dock
-   * @param autoLoad {@code true} to keep only terminals with automatic cargo loading
-   */
-  public record MatrixFilter(
-      @Nullable List<String> materials,
-      @Nullable List<String> systems,
-      boolean loadingDock,
-      boolean autoLoad) {}
-
-  /**
    * Reads the materials price overview behind the {@code /materials} accordion.
    *
    * @return the overview page, or {@code null} when the backend sent no body
@@ -212,16 +202,20 @@ public class CatalogueBackendClient {
   public PageResponse<MaterialMatrixItemDto> filteredMatrixPage(
       @NotNull MatrixFilter filter, int page) {
     List<Object> uriVariables = new ArrayList<>();
-    String template =
-        filteredMatrixTemplate(
-                filter.materials(),
-                filter.systems(),
-                filter.loadingDock(),
-                filter.autoLoad(),
-                uriVariables)
-            + "&page={page}";
+    String template = filteredMatrixTemplate(filter, uriVariables) + "&page={page}";
     uriVariables.add(page);
     return backendApiClient.get(template, MATERIAL_MATRIX_PAGE, uriVariables.toArray());
+  }
+
+  /**
+   * Reads the categories the trading lists filter by, each followed by its subgroups
+   * (REQ-TRADE-047).
+   *
+   * @return the categories, or {@code null} when the backend sent no body
+   */
+  @Nullable
+  public List<TradingCategoryDto> tradingCategories() {
+    return backendApiClient.get("/api/v1/material-categories/trading", TRADING_CATEGORY_LIST);
   }
 
   /**
@@ -288,11 +282,12 @@ public class CatalogueBackendClient {
    *
    * @param shipId the ship type whose capacity is used
    * @param starSystemNames the star systems to keep, or {@code null} for all
+   * @param categoryId the commodity category to keep with its subgroups, or {@code null} for all
    * @return the rows, or {@code null} when the backend sent no body
    */
   @Nullable
   public List<ProfitCalculationDto> profitCalculation(
-      @NotNull UUID shipId, @Nullable List<String> starSystemNames) {
+      @NotNull UUID shipId, @Nullable List<String> starSystemNames, @Nullable UUID categoryId) {
     StringBuilder uriTemplate =
         new StringBuilder("/api/v1/materials/profit-calculation?shipId={shipId}");
     List<Object> uriVariables = new ArrayList<>();
@@ -302,6 +297,10 @@ public class CatalogueBackendClient {
         uriTemplate.append("&starSystemNames={starSystemName}");
         uriVariables.add(starSystemName);
       }
+    }
+    if (categoryId != null) {
+      uriTemplate.append("&categoryId={categoryId}");
+      uriVariables.add(categoryId);
     }
     return backendApiClient.get(
         uriTemplate.toString(), PROFIT_CALCULATION_LIST, uriVariables.toArray());
@@ -983,41 +982,38 @@ public class CatalogueBackendClient {
   }
 
   /**
-   * Builds the matrix URI template of a filtered slice, with one placeholder per material or star
-   * system, appending the values to {@code uriVariables} in placeholder order.
+   * Builds the matrix URI template of a filtered slice, with one placeholder per value, appending
+   * the values to {@code uriVariables} in placeholder order.
    *
-   * @param materials material names to keep, or {@code null}/empty for all
-   * @param systems star-system names to keep, or {@code null}/empty for all
-   * @param loadingDock {@code true} to keep only terminals with a loading dock
-   * @param autoLoad {@code true} to keep only terminals with automatic cargo loading
+   * @param filter the slice's filters
    * @param uriVariables the sink the placeholder values are appended to
    * @return the URI template carrying the filters
    */
   @NotNull
   private static String filteredMatrixTemplate(
-      @Nullable List<String> materials,
-      @Nullable List<String> systems,
-      boolean loadingDock,
-      boolean autoLoad,
-      @NotNull List<Object> uriVariables) {
+      @NotNull MatrixFilter filter, @NotNull List<Object> uriVariables) {
     StringBuilder uri = new StringBuilder(CachedCatalog.MATERIALS_MATRIX.getUri());
-    if (materials != null && !materials.isEmpty()) {
-      for (String material : materials) {
+    if (filter.materials() != null) {
+      for (String material : filter.materials()) {
         uri.append("&materialNames={materialName}");
         uriVariables.add(material);
       }
     }
-    if (systems != null && !systems.isEmpty()) {
-      for (String system : systems) {
+    if (filter.systems() != null) {
+      for (String system : filter.systems()) {
         uri.append("&starSystems={starSystem}");
         uriVariables.add(system);
       }
     }
-    if (loadingDock) {
+    if (filter.loadingDock()) {
       uri.append("&hasLoadingDock=true");
     }
-    if (autoLoad) {
+    if (filter.autoLoad()) {
       uri.append("&isAutoLoad=true");
+    }
+    if (filter.categoryId() != null) {
+      uri.append("&categoryId={categoryId}");
+      uriVariables.add(filter.categoryId());
     }
     return uri.toString();
   }

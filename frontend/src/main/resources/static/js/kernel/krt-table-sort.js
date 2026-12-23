@@ -22,12 +22,20 @@
 /** @typedef {number | string | null} KrtSortValue */
 
 /**
+ * @typedef {object} KrtRowGroups
+ * @property {(row: HTMLTableRowElement) => string | null} keyOf the group of a row; `null` leaves
+ *     the row without a group head
+ * @property {(key: string) => HTMLTableRowElement} headOf builds the head row of a group
+ */
+
+/**
  * @typedef {object} KrtTableSortOptions
  * @property {KrtSortState} initial the order the table starts in
  * @property {(row: HTMLTableRowElement, key: string) => KrtSortValue} valueOf a row's raw value
  *     for a column; `null` when the row has none
  * @property {(a: HTMLTableRowElement, b: HTMLTableRowElement) => number} [tiebreak] the order of
  *     rows with equal values
+ * @property {KrtRowGroups} [groups] keeps the rows of a group together under one head
  * @property {(state: KrtSortState) => void} [onChange] called after a header click changed the order
  */
 
@@ -77,6 +85,29 @@ export function nextSortState(state, key, firstDir) {
 }
 
 /**
+ * Splits sorted rows into their groups, ordered by each group's first row.
+ *
+ * @template T
+ * @param {T[]} rows the rows in their order
+ * @param {(row: T) => string | null} keyOf the group of a row
+ * @returns {Map<string | null, T[]>} the rows of each group, still in their order
+ */
+function groupInOrder(rows, keyOf) {
+    /** @type {Map<string | null, T[]>} */
+    const groups = new Map();
+    rows.forEach((row) => {
+        const key = keyOf(row);
+        const members = groups.get(key);
+        if (members) {
+            members.push(row);
+        } else {
+            groups.set(key, [row]);
+        }
+    });
+    return groups;
+}
+
+/**
  * Makes a table's column headers sort its body rows (REQ-UI-030). A sortable header is a
  * `th[data-sort-col]` holding a `button.sort-header[data-sort-key]`; `data-sort-first="desc"` on
  * the button starts that column descending.
@@ -87,6 +118,8 @@ export function nextSortState(state, key, firstDir) {
  */
 function attach(table, options) {
     let current = options.initial;
+    /** @type {HTMLTableRowElement[]} */
+    let heads = [];
 
     /**
      * Whether a column of this table is sortable.
@@ -101,10 +134,36 @@ function attach(table, options) {
         );
     }
 
+    /**
+     * Writes the sorted rows into the body, each group under its head.
+     *
+     * @param {HTMLTableSectionElement} body the table body
+     * @param {HTMLTableRowElement[]} rows the rows in their order
+     */
+    function place(body, rows) {
+        const rowGroups = options.groups;
+        groupInOrder(rows, (row) => (rowGroups ? rowGroups.keyOf(row) : null)).forEach(
+            (members, key) => {
+                if (rowGroups && key !== null) {
+                    const head = rowGroups.headOf(key);
+                    heads.push(head);
+                    body.appendChild(head);
+                }
+                members.forEach((row) => {
+                    body.appendChild(row);
+                });
+            },
+        );
+    }
+
     /** Reorders the body rows by the current order and marks every sortable header. */
     function apply() {
         const body = table.tBodies[0];
         if (body) {
+            heads.forEach((head) => {
+                head.remove();
+            });
+            heads = [];
             const rows = /** @type {HTMLTableRowElement[]} */ (Array.from(body.rows));
             rows.sort((a, b) => {
                 const cmp = compareSortValues(
@@ -114,9 +173,7 @@ function attach(table, options) {
                 );
                 return cmp !== 0 || !options.tiebreak ? cmp : options.tiebreak(a, b);
             });
-            rows.forEach((row) => {
-                body.appendChild(row);
-            });
+            place(body, rows);
         }
         table.querySelectorAll('th[data-sort-col]').forEach((th) => {
             const active = th.getAttribute('data-sort-col') === current.key;

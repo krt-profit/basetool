@@ -24,6 +24,7 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.PairKeyRef;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jetbrains.annotations.Nullable;
 import org.springframework.data.domain.Page;
@@ -170,6 +171,7 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
    * @param starSystems exact star-system names to keep, or {@code null} for all
    * @param hasLoadingDock {@code TRUE} to keep only loading-dock terminals, {@code null} for all
    * @param isAutoLoad {@code TRUE} to keep only auto-load terminals, {@code null} for all
+   * @param categoryIds the commodity categories to keep, or {@code null} for all
    * @param pageable the page request
    * @return the matching (material, terminal, price) matrix rows
    */
@@ -199,24 +201,46 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
       AND (:starSystems IS NULL OR t.starSystemName IN :starSystems)
       AND (:hasLoadingDock IS NULL OR t.hasLoadingDock = :hasLoadingDock)
       AND (:isAutoLoad IS NULL OR t.isAutoLoad = :isAutoLoad)
+      AND (:categoryIds IS NULL OR c.id IN :categoryIds)
       """)
   Page<MaterialMatrixItemDto> findMatrixItems(
       @Param("materialNames") @Nullable Collection<String> materialNames,
       @Param("starSystems") @Nullable Collection<String> starSystems,
       @Param("hasLoadingDock") @Nullable Boolean hasLoadingDock,
       @Param("isAutoLoad") @Nullable Boolean isAutoLoad,
+      @Param("categoryIds") @Nullable Collection<UUID> categoryIds,
       Pageable pageable);
 
   /**
+   * Returns the categories with a commodity that {@link #findMatrixItems} lists, subgroups counted
+   * only for themselves.
+   *
+   * @return the category ids
+   */
+  @Query(
+      """
+      SELECT DISTINCT m.category.id
+      FROM MaterialPrice p
+      JOIN p.material m
+      JOIN p.terminal t
+      WHERE m.category IS NOT NULL
+      AND (t.hidden = false OR t.hidden IS NULL)
+      AND (p.inventoryGradeBuy > 0 OR p.inventoryGradeSell > 0
+           OR p.priceBuy > 0 OR p.priceSell > 0)
+      """)
+  Set<UUID> findTradedCategoryIds();
+
+  /**
    * Returns every price row whose terminal supports cargo auto-load (i.e. usable as a profit-run
-   * destination), eagerly joining material and terminal so the profit calculator can iterate
-   * without N+1 queries.
+   * destination), eagerly joining material, its category and terminal so the profit calculator can
+   * iterate without N+1 queries.
    */
   @Query(
       """
           SELECT p
           FROM MaterialPrice p
           JOIN FETCH p.material m
+          LEFT JOIN FETCH m.category
           JOIN FETCH p.terminal t
           WHERE (t.hidden = false OR t.hidden IS NULL)
           AND t.isAutoLoad = true
@@ -232,6 +256,7 @@ public interface MaterialPriceRepository extends JpaRepository<MaterialPrice, UU
           SELECT p
           FROM MaterialPrice p
           JOIN FETCH p.material m
+          LEFT JOIN FETCH m.category
           JOIN FETCH p.terminal t
           WHERE (t.hidden = false OR t.hidden IS NULL)
           AND t.isAutoLoad = true

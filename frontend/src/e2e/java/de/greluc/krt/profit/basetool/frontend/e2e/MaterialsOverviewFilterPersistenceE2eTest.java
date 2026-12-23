@@ -20,6 +20,7 @@
 package de.greluc.krt.profit.basetool.frontend.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -28,6 +29,7 @@ import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.Request;
 import com.microsoft.playwright.assertions.LocatorAssertions;
+import com.microsoft.playwright.options.SelectOption;
 import java.nio.file.Path;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -72,8 +74,9 @@ class MaterialsOverviewFilterPersistenceE2eTest {
   }
 
   /**
-   * Sets the boolean filters (plus a material subset where the catalogue has one), reloads, and
-   * asserts the selection is restored into the widgets and carried by the first data request.
+   * Sets the boolean filters (plus a material subset and a category where the catalogue has them),
+   * reloads, and asserts the selection is restored into the widgets and carried by the first data
+   * request.
    */
   @Test
   void filterSelectionSurvivesReload() {
@@ -92,6 +95,8 @@ class MaterialsOverviewFilterPersistenceE2eTest {
             .isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(15_000));
 
         boolean narrowMaterials = page.locator("input.matCheck").count() > 1;
+        Locator category = page.locator("#categoryFilter");
+        boolean chooseCategory = category.locator("option").count() > 1;
 
         page.waitForResponse(
             response -> isFilteredDataUrl(response.url()),
@@ -99,6 +104,9 @@ class MaterialsOverviewFilterPersistenceE2eTest {
               page.locator("#filterLoadingDock").check();
               page.locator("#filterAutoLoad").check();
               page.locator("#filterHasBuy").check();
+              if (chooseCategory) {
+                category.selectOption(new SelectOption().setIndex(1));
+              }
               if (narrowMaterials) {
                 page.locator("#materialHeader").click();
                 page.locator("input.matCheck").first().uncheck();
@@ -119,6 +127,13 @@ class MaterialsOverviewFilterPersistenceE2eTest {
                   + initialFetch.url());
         }
 
+        if (chooseCategory) {
+          String categoryId = category.locator("option").nth(1).getAttribute("value");
+          assertThat(category).hasValue(categoryId);
+          assertTrue(
+              initialFetch.url().contains("category=" + categoryId),
+              "the first request after a reload carries the category: " + initialFetch.url());
+        }
         assertThat(page.locator("#filterLoadingDock")).isChecked();
         assertThat(page.locator("#filterAutoLoad")).isChecked();
         assertThat(page.locator("#filterHasBuy")).isChecked();

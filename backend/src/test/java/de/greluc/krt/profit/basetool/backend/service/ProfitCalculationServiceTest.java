@@ -32,6 +32,7 @@ import static org.mockito.Mockito.when;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverride;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ConceptOverrideFixtures;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.Material;
+import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategory;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialPrice;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipType;
 import de.greluc.krt.profit.basetool.backend.catalogue.api.ShipTypeNotOfferedException;
@@ -40,10 +41,12 @@ import de.greluc.krt.profit.basetool.backend.catalogue.api.Terminal;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialPriceRepository;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ProfitCalculationDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.ProfitCalculationService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.TradingCategoryService;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -57,6 +60,8 @@ class ProfitCalculationServiceTest {
   @Mock private MaterialPriceRepository materialPriceRepository;
 
   @Mock private ShipTypeRepository shipTypeRepository;
+
+  @Mock private TradingCategoryService tradingCategoryService;
 
   @InjectMocks private ProfitCalculationService profitCalculationService;
 
@@ -106,7 +111,8 @@ class ProfitCalculationServiceTest {
     when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(p1, p2, p3));
 
-    List<ProfitCalculationDto> result = profitCalculationService.calculateProfit(shipId, null);
+    List<ProfitCalculationDto> result =
+        profitCalculationService.calculateProfit(shipId, null, null);
 
     assertNotNull(result);
     assertEquals(3, result.size());
@@ -123,8 +129,47 @@ class ProfitCalculationServiceTest {
 
     assertThrows(
         IllegalArgumentException.class,
-        () -> profitCalculationService.calculateProfit(shipId, null));
+        () -> profitCalculationService.calculateProfit(shipId, null, null));
     verify(materialPriceRepository, never()).findAllAutoLoadPrices();
+  }
+
+  /** A chosen group keeps its own and its subgroups' commodities (REQ-TRADE-047). */
+  @Test
+  void aChosenCategory_keepsItsAndItsSubgroupsCommodities_andEachRowNamesItsGroup() {
+    UUID shipId = UUID.randomUUID();
+    MaterialCategory metal = newCategory("Metal");
+    MaterialCategory alloy = newCategory("Alloy");
+    Material gold = newMaterial("Gold");
+    gold.setCategory(metal);
+    Material steel = newMaterial("Steel");
+    steel.setCategory(alloy);
+    Material hydrogen = newMaterial("Hydrogen");
+    hydrogen.setCategory(newCategory("Gas"));
+    Material scrap = newMaterial("Scrap");
+    Terminal terminal = newTerminal(true);
+    when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(newShip(shipId, "C2", 696)));
+    when(materialPriceRepository.findAllAutoLoadPrices())
+        .thenReturn(
+            List.of(
+                newPrice(gold, terminal, 10, 20),
+                newPrice(steel, terminal, 10, 20),
+                newPrice(hydrogen, terminal, 10, 20),
+                newPrice(scrap, terminal, 10, 20)));
+    when(tradingCategoryService.withSubgroups(metal.getId()))
+        .thenReturn(Set.of(metal.getId(), alloy.getId()));
+
+    List<ProfitCalculationDto> filtered =
+        profitCalculationService.calculateProfit(shipId, null, metal.getId());
+    List<ProfitCalculationDto> all = profitCalculationService.calculateProfit(shipId, null, null);
+
+    assertEquals(
+        List.of("Gold", "Steel"),
+        filtered.stream().map(ProfitCalculationDto::materialName).toList());
+    assertEquals(
+        List.of("Metal", "Alloy"),
+        filtered.stream().map(ProfitCalculationDto::categoryName).toList());
+    assertEquals(4, all.size());
+    assertNull(all.get(2).categoryName(), "Scrap has no category");
   }
 
   @Test
@@ -141,10 +186,10 @@ class ProfitCalculationServiceTest {
 
     assertThrows(
         ShipTypeNotOfferedException.class,
-        () -> profitCalculationService.calculateProfit(conceptId, null));
+        () -> profitCalculationService.calculateProfit(conceptId, null, null));
     assertThrows(
         ShipTypeNotOfferedException.class,
-        () -> profitCalculationService.calculateProfit(droppedId, null));
+        () -> profitCalculationService.calculateProfit(droppedId, null, null));
     verify(materialPriceRepository, never()).findAllAutoLoadPrices();
   }
 
@@ -157,7 +202,7 @@ class ProfitCalculationServiceTest {
     when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(price));
 
-    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null).get(0);
+    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null, null).get(0);
 
     assertEquals(new BigDecimal("8"), row.fullLoadCost(), "10 aUEC × 0.8 SCU at the price's scale");
     assertEquals(new BigDecimal("8"), row.maxProfitFullLoad());
@@ -175,7 +220,8 @@ class ProfitCalculationServiceTest {
     when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(price));
 
-    List<ProfitCalculationDto> result = profitCalculationService.calculateProfit(shipId, null);
+    List<ProfitCalculationDto> result =
+        profitCalculationService.calculateProfit(shipId, null, null);
 
     assertEquals(1, result.size());
     assertEquals(0, BigDecimal.ZERO.compareTo(result.get(0).fullLoadCost()));
@@ -190,7 +236,7 @@ class ProfitCalculationServiceTest {
         .thenReturn(Optional.of(newShip(shipId, "Cutlass", 46)));
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of());
 
-    profitCalculationService.calculateProfit(shipId, Collections.emptyList());
+    profitCalculationService.calculateProfit(shipId, Collections.emptyList(), null);
 
     verify(materialPriceRepository).findAllAutoLoadPrices();
     verify(materialPriceRepository, never()).findAllAutoLoadPricesInSystems(any());
@@ -204,7 +250,7 @@ class ProfitCalculationServiceTest {
     when(materialPriceRepository.findAllAutoLoadPricesInSystems(List.of("Stanton")))
         .thenReturn(List.of());
 
-    profitCalculationService.calculateProfit(shipId, List.of("Stanton"));
+    profitCalculationService.calculateProfit(shipId, List.of("Stanton"), null);
 
     verify(materialPriceRepository).findAllAutoLoadPricesInSystems(List.of("Stanton"));
     verify(materialPriceRepository, never()).findAllAutoLoadPrices();
@@ -224,7 +270,8 @@ class ProfitCalculationServiceTest {
     when(materialPriceRepository.findAllAutoLoadPrices())
         .thenReturn(List.of(atDock, atOutpost, atUnknown));
 
-    List<ProfitCalculationDto> result = profitCalculationService.calculateProfit(shipId, null);
+    List<ProfitCalculationDto> result =
+        profitCalculationService.calculateProfit(shipId, null, null);
 
     assertEquals(1, result.size());
     assertEquals(0, BigDecimal.valueOf(10).compareTo(result.get(0).minBuyPrice()));
@@ -243,7 +290,8 @@ class ProfitCalculationServiceTest {
     when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(hullC));
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(atDock, atOutpost));
 
-    List<ProfitCalculationDto> result = profitCalculationService.calculateProfit(shipId, null);
+    List<ProfitCalculationDto> result =
+        profitCalculationService.calculateProfit(shipId, null, null);
 
     assertEquals(
         1,
@@ -263,7 +311,8 @@ class ProfitCalculationServiceTest {
     when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(anywhere));
 
-    List<ProfitCalculationDto> result = profitCalculationService.calculateProfit(shipId, null);
+    List<ProfitCalculationDto> result =
+        profitCalculationService.calculateProfit(shipId, null, null);
 
     assertEquals(1, result.size());
   }
@@ -283,7 +332,8 @@ class ProfitCalculationServiceTest {
     when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(nullBuy));
 
-    List<ProfitCalculationDto> result = profitCalculationService.calculateProfit(shipId, null);
+    List<ProfitCalculationDto> result =
+        profitCalculationService.calculateProfit(shipId, null, null);
 
     assertTrue(
         result.isEmpty(), "material with no positive buy price must NOT appear in the result");
@@ -305,7 +355,7 @@ class ProfitCalculationServiceTest {
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(zeroBuy));
 
     assertTrue(
-        profitCalculationService.calculateProfit(shipId, null).isEmpty(),
+        profitCalculationService.calculateProfit(shipId, null, null).isEmpty(),
         "zero buy price means the material is not actually available — must skip");
   }
 
@@ -324,7 +374,7 @@ class ProfitCalculationServiceTest {
     when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(nullSell));
 
-    assertTrue(profitCalculationService.calculateProfit(shipId, null).isEmpty());
+    assertTrue(profitCalculationService.calculateProfit(shipId, null, null).isEmpty());
   }
 
   @Test
@@ -342,7 +392,7 @@ class ProfitCalculationServiceTest {
     when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(zeroSell));
 
-    assertTrue(profitCalculationService.calculateProfit(shipId, null).isEmpty());
+    assertTrue(profitCalculationService.calculateProfit(shipId, null, null).isEmpty());
   }
 
   @Test
@@ -360,7 +410,8 @@ class ProfitCalculationServiceTest {
     when(materialPriceRepository.findAllAutoLoadPrices())
         .thenReturn(List.of(cheapBuy, midBuy, bestSell));
 
-    List<ProfitCalculationDto> result = profitCalculationService.calculateProfit(shipId, null);
+    List<ProfitCalculationDto> result =
+        profitCalculationService.calculateProfit(shipId, null, null);
 
     assertEquals(1, result.size());
     ProfitCalculationDto row = result.get(0);
@@ -388,7 +439,8 @@ class ProfitCalculationServiceTest {
     when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(price));
 
-    List<ProfitCalculationDto> result = profitCalculationService.calculateProfit(shipId, null);
+    List<ProfitCalculationDto> result =
+        profitCalculationService.calculateProfit(shipId, null, null);
 
     BigDecimal margin = result.get(0).marginPercent();
     assertEquals(
@@ -409,7 +461,7 @@ class ProfitCalculationServiceTest {
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(price));
 
     BigDecimal margin =
-        profitCalculationService.calculateProfit(shipId, null).get(0).marginPercent();
+        profitCalculationService.calculateProfit(shipId, null, null).get(0).marginPercent();
 
     assertEquals(
         0,
@@ -428,7 +480,8 @@ class ProfitCalculationServiceTest {
     when(shipTypeRepository.findById(shipId)).thenReturn(Optional.of(ship));
     when(materialPriceRepository.findAllAutoLoadPrices()).thenReturn(List.of(price));
 
-    List<ProfitCalculationDto> result = profitCalculationService.calculateProfit(shipId, null);
+    List<ProfitCalculationDto> result =
+        profitCalculationService.calculateProfit(shipId, null, null);
 
     assertEquals(
         1, result.size(), "a loss-making material must NOT be dropped — loss rows are shown");
@@ -469,7 +522,7 @@ class ProfitCalculationServiceTest {
                 newPrice(material, buyAt, 20, 22),
                 newPrice(material, sellAt, 0, 31)));
 
-    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null).get(0);
+    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null, null).get(0);
 
     assertEquals("TDD Lorville", row.buyTerminalName());
     assertEquals("Hurston · Lorville", row.buyTerminalLocation());
@@ -500,7 +553,7 @@ class ProfitCalculationServiceTest {
                 newPrice(material, zulu, 10, 30),
                 newPrice(material, alpha, 10, 30)));
 
-    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null).get(0);
+    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null, null).get(0);
 
     assertEquals("Alpha", row.buyTerminalName(), "ties break by name, case-insensitively");
     assertEquals("Alpha", row.sellTerminalName(), "a nameless terminal never wins a tie");
@@ -520,7 +573,7 @@ class ProfitCalculationServiceTest {
         .thenReturn(
             List.of(newPrice(material, samePlace, 10, 0), newPrice(material, nowhere, 0, 30)));
 
-    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null).get(0);
+    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null, null).get(0);
 
     assertEquals("Pyro", row.buyTerminalLocation());
     assertEquals("Lost", row.sellTerminalName());
@@ -539,7 +592,7 @@ class ProfitCalculationServiceTest {
     when(materialPriceRepository.findAllAutoLoadPrices())
         .thenReturn(List.of(newPrice(material, outpost, 10, 30)));
 
-    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null).get(0);
+    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null, null).get(0);
 
     assertEquals("Shubin SAL-2", row.buyTerminalLocation());
     assertEquals("Shubin SAL-2", row.sellTerminalLocation());
@@ -560,7 +613,7 @@ class ProfitCalculationServiceTest {
     when(materialPriceRepository.findAllAutoLoadPrices())
         .thenReturn(List.of(newPrice(material, dock, 10, 20), newPrice(material, outpost, 5, 25)));
 
-    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null).get(0);
+    ProfitCalculationDto row = profitCalculationService.calculateProfit(shipId, null, null).get(0);
 
     assertEquals("Dock", row.buyTerminalName());
     assertEquals("Dock", row.sellTerminalName());
@@ -593,6 +646,13 @@ class ProfitCalculationServiceTest {
     s.setName(name);
     s.setScu(scu == null ? null : BigDecimal.valueOf(scu));
     return s;
+  }
+
+  private static MaterialCategory newCategory(String name) {
+    MaterialCategory category = new MaterialCategory();
+    category.setId(UUID.randomUUID());
+    category.setName(name);
+    return category;
   }
 
   private static Material newMaterial(String name) {

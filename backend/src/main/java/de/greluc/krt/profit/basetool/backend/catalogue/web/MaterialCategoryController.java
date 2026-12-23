@@ -21,6 +21,8 @@ package de.greluc.krt.profit.basetool.backend.catalogue.web;
 
 import de.greluc.krt.profit.basetool.backend.catalogue.api.MaterialCategoryDto;
 import de.greluc.krt.profit.basetool.backend.catalogue.internal.MaterialCategoryService;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.TradingCategoryDto;
+import de.greluc.krt.profit.basetool.backend.catalogue.internal.TradingCategoryService;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class MaterialCategoryController {
 
   private final MaterialCategoryService service;
+  private final TradingCategoryService tradingCategoryService;
 
   /**
    * Returns the live categories sorted alphabetically.
@@ -50,6 +53,16 @@ public class MaterialCategoryController {
   @GetMapping
   public List<MaterialCategoryDto> getAll() {
     return service.findAll();
+  }
+
+  /**
+   * Returns the categories the trading lists filter by (REQ-TRADE-047).
+   *
+   * @return the categories with a traded commodity in them or below, each followed by its subgroups
+   */
+  @GetMapping("/trading")
+  public List<TradingCategoryDto> getTradingCategories() {
+    return tradingCategoryService.findOptions();
   }
 
   /**

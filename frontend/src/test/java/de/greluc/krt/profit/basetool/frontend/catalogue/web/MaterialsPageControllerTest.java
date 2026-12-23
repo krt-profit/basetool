@@ -302,7 +302,7 @@ class MaterialsPageControllerTest {
     when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
         .thenReturn(matrixPage());
 
-    MatrixGridDto grid = controller.getMatrixData(null, null, false, false);
+    MatrixGridDto grid = controller.getMatrixData(null, null, false, false, null);
 
     assertNotNull(grid);
     Map<String, String> classByTerminal = new java.util.HashMap<>();
@@ -327,7 +327,7 @@ class MaterialsPageControllerTest {
     when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
         .thenThrow(new RuntimeException("backend down"));
 
-    MatrixGridDto grid = controller.getMatrixData(null, null, false, false);
+    MatrixGridDto grid = controller.getMatrixData(null, null, false, false, null);
 
     assertNotNull(grid);
     assertTrue(grid.terminals().isEmpty());
@@ -345,7 +345,7 @@ class MaterialsPageControllerTest {
         .thenReturn(matrixPage());
 
     MatrixGridDto grid =
-        controller.getMatrixData(List.of("Aluminum"), List.of("Stanton"), true, false);
+        controller.getMatrixData(List.of("Aluminum"), List.of("Stanton"), true, false, null);
 
     assertNotNull(grid);
     ArgumentCaptor<String> uriCaptor = ArgumentCaptor.captor();
@@ -357,7 +357,45 @@ class MaterialsPageControllerTest {
     assertTrue(template.contains("hasLoadingDock=true"), template);
     assertTrue(template.contains("page={page}"), template);
     assertFalse(template.contains("isAutoLoad"), template);
+    assertFalse(template.contains("categoryId"), template);
     verify(backendApiClient, never()).getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef());
+  }
+
+  @Test
+  void getMatrixData_withOnlyACategory_readsTheFilteredSlice() {
+    BackendApiClient backendApiClient = mock(BackendApiClient.class);
+    MaterialsPageController controller =
+        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+    UUID categoryId = UUID.randomUUID();
+    when(backendApiClient.<PageResponse<MaterialMatrixItemDto>>get(
+            anyString(), anyTypeRef(), any(Object[].class)))
+        .thenReturn(matrixPage());
+
+    MatrixGridDto grid = controller.getMatrixData(null, null, false, false, categoryId);
+
+    assertFalse(grid.groups().isEmpty());
+    ArgumentCaptor<String> uriCaptor = ArgumentCaptor.captor();
+    verify(backendApiClient).get(uriCaptor.capture(), anyTypeRef(), eq(categoryId), eq(0));
+    assertTrue(uriCaptor.getValue().contains("categoryId={categoryId}"), uriCaptor.getValue());
+    verify(backendApiClient, never()).getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef());
+  }
+
+  @Test
+  void getMatrixOverview_whenTheCategoriesCannotBeRead_keepsTheOtherFilters() {
+    BackendApiClient backendApiClient = mock(BackendApiClient.class);
+    MaterialsPageController controller =
+        new MaterialsPageController(new CatalogueBackendClient(backendApiClient));
+    Model model = new ConcurrentModel();
+    when(backendApiClient.getCached(eq(CachedCatalog.MATERIALS_MATRIX), anyTypeRef()))
+        .thenReturn(matrixPage());
+    when(backendApiClient.get(eq("/api/v1/material-categories/trading"), anyTypeRef()))
+        .thenThrow(new RuntimeException("backend down"));
+
+    controller.getMatrixOverview(model);
+
+    assertEquals(List.of(), model.getAttribute("tradingCategories"));
+    assertFalse(model.containsAttribute("error"));
+    assertFalse(((Collection<String>) model.getAttribute("starSystems")).isEmpty());
   }
 
   @Test
