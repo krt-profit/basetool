@@ -23,7 +23,8 @@
  * Where a view looks.
  *
  * @typedef {object} ViewPoint
- * @property {{ x: number, y: number }} centre the centre of the screen
+ * @property {Record<string, number>} centre the centre of the screen as `x` and `y`, and for the globe
+ *     how it is turned as `yaw` and `pitch`
  * @property {number} scale the zoom
  */
 
@@ -75,8 +76,7 @@ export class Glide {
         const to = this.view.look();
         const moved =
             from.scale !== to.scale ||
-            from.centre.x !== to.centre.x ||
-            from.centre.y !== to.centre.y;
+            Object.keys(to.centre).some((axis) => from.centre[axis] !== to.centre[axis]);
         if (!same || !moved || this.clock.still()) {
             this.draw();
             return;
@@ -106,10 +106,12 @@ export class Glide {
  */
 function between(from, to, share) {
     return {
-        centre: {
-            x: from.centre.x + (to.centre.x - from.centre.x) * share,
-            y: from.centre.y + (to.centre.y - from.centre.y) * share,
-        },
+        centre: Object.fromEntries(
+            Object.entries(to.centre).map(([axis, end]) => [
+                axis,
+                from.centre[axis] + (end - from.centre[axis]) * share,
+            ]),
+        ),
         scale: from.scale * (to.scale / from.scale) ** share,
     };
 }

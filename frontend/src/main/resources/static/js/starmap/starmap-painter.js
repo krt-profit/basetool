@@ -35,18 +35,26 @@ const PAINTED_SIZE = 320;
 const STEPS = [1, 2, 3, 4];
 
 /**
+ * Reads a colour from the design tokens.
+ *
+ * @param {string} token the token, whose value is a hex colour of six digits
+ * @returns {[number, number, number]} its red, green and blue
+ */
+export function colourOf(token) {
+    const style = window.getComputedStyle(document.documentElement);
+    const hex = style.getPropertyValue(token).trim();
+    const channel = (/** @type {number} */ at) => parseInt(hex.slice(at, at + 2), 16);
+    return [channel(1), channel(3), channel(5)];
+}
+
+/**
  * Reads the four colours of a surface type from the design tokens.
  *
  * @param {string} surface the surface type
  * @returns {[number, number, number][]} their red, green and blue
  */
 export function paletteOf(surface) {
-    const style = window.getComputedStyle(document.documentElement);
-    return STEPS.map((step) => {
-        const hex = style.getPropertyValue(`--krt-body-${surface}-${step}`).trim();
-        const channel = (/** @type {number} */ at) => parseInt(hex.slice(at, at + 2), 16);
-        return [channel(1), channel(3), channel(5)];
-    });
+    return STEPS.map((step) => colourOf(`--krt-body-${surface}-${step}`));
 }
 
 /**
@@ -83,8 +91,9 @@ export class SurfacePainter {
     provide(nodes) {
         const idle = this.waiting.length === 0;
         for (const node of nodes) {
-            const { id, surface } = node;
-            if (surface === null || !isLarge(node) || this.known.has(surfaceKey(node))) continue;
+            const { id, surface, solid } = node;
+            if (surface === null || solid || !isLarge(node)) continue;
+            if (this.known.has(surfaceKey(node))) continue;
             this.known.add(surfaceKey(node));
             this.waiting.push({ id, surface });
         }

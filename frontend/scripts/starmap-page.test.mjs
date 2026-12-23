@@ -151,6 +151,9 @@ function list(state) {
     assert.equal((system.markup.match(/aria-current/g) || []).length, 1);
     assert.match(system.markup, /kind\.OUTPOST\{0\} · mark\.POSITION_UNKNOWN/);
     assert.match(system.markup, /data-map-tone="hurston"/);
+    const turned = list({ focus: 'stanton', loading: 'ready', behind: new Set(['lorville']) });
+    assert.match(turned.markup, /kind\.LANDING_ZONE\{0\} · behind\{0\}/);
+    assert.equal(turned.markup.match(/behind/g).length, 1);
     assert.equal(
         (system.markup.match(/<button type="button"/g) || []).length,
         3,

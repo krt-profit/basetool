@@ -387,12 +387,18 @@ accepted this.
 - three.js loads only when the member chooses 3D (ADR-0484). A browser without WebGL 2 is not offered
   the view; a remembered 3D choice then opens *Aufsicht*.
 - The globe hides its far side. Choosing a place there, in the list too, turns the globe to it.
+- While it loads, the view on screen stays and a note says so. When loading fails, the note offers to
+  try again.
+- Dragging turns the globe about its pole and tilts it up to 85° either way; the star field turns with
+  it. Zoom works as in *Aufsicht*. In the overview dragging moves the map.
 - The view draws only when something changes, and restores itself after a lost WebGL context.
 
 **Acceptance**
 
-- [ ] The page in *Aufsicht* requests no file of three.js.
+- [x] The page in *Aufsicht* requests no file of three.js.
 - [ ] The view runs under the enforced Trusted Types policy without a violation.
+- [x] A place on the far side has no marker, is named so in the list and comes to the front when it is
+  chosen.
 
 #### REQ-MAP-029 — The map is drawn with own graphics only
 

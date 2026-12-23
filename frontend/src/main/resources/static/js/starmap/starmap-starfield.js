@@ -78,3 +78,39 @@ export function starfieldMarkup(width, height) {
             )}" opacity="${opacity.toFixed(2)}"></circle>`,
     )}`;
 }
+
+/**
+ * Counts the stars around the viewer that leave about one on every 5,200 square pixels of the map area.
+ *
+ * @param {{ width: number, height: number }} size the map area in pixels
+ * @param {number} angle the angle it is seen under from top to bottom, in radians
+ * @returns {number} the number of stars on the whole sphere
+ */
+export function starsInView({ width, height }, angle) {
+    const across = Math.atan((Math.tan(angle / 2) * width) / height);
+    const seen = 4 * Math.asin(Math.sin(angle / 2) * Math.sin(across));
+    return Math.round(((width * height) / AREA_PER_STAR) * ((4 * Math.PI) / seen));
+}
+
+/**
+ * Scatters stars evenly around the viewer.
+ *
+ * @param {number} count how many stars
+ * @param {[number, number, number]} colour their red, green and blue from 0 to 1
+ * @returns {{ places: Float32Array<ArrayBuffer>, colours: Float32Array<ArrayBuffer> }} three
+ *     coordinates per star on the unit sphere, and its colour with its opacity
+ */
+export function scatterOnSphere(count, colour) {
+    const places = new Float32Array(count * 3);
+    const colours = new Float32Array(count * 4);
+    for (let index = 0; index < count; index++) {
+        const angle = fraction(index, KEYS.x) * 2 * Math.PI;
+        const z = fraction(index, KEYS.y) * 2 - 1;
+        const around = Math.sqrt(1 - z * z);
+        const opacity =
+            OPACITY.least + (OPACITY.most - OPACITY.least) * fraction(index, KEYS.opacity);
+        places.set([around * Math.cos(angle), around * Math.sin(angle), z], index * 3);
+        colours.set([...colour, opacity], index * 4);
+    }
+    return { places, colours };
+}

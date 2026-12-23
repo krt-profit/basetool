@@ -166,6 +166,9 @@
     .map-starfield {
         fill: var(--color-gray-2);
     }
+    .map-body--solid > .map-body__disc {
+        display: none;
+    }
     @media (forced-colors: active) {
         .map-symbol,
         .map-stock {
@@ -213,6 +216,10 @@
 
         .map-starfield {
             display: none;
+        }
+
+        .map-body--solid > .map-body__disc {
+            display: inline;
         }
     }
 
@@ -460,6 +467,14 @@
         overflow: hidden;
         touch-action: none;
         user-select: none;
+    }
+    .map-page__canvas[hidden] {
+        display: none;
+    }
+    @media (forced-colors: active) {
+        .map-page__canvas--globe {
+            display: none;
+        }
     }
     .map-page__canvas:focus-visible {
         outline: 2px solid var(--color-primary);

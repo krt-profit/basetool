@@ -107,8 +107,8 @@ export class SchemaView {
      *
      * @param {ViewPoint} point the corner and zoom
      */
-    lookAt({ centre, scale }) {
-        this.centre = centre;
+    lookAt({ centre: { x, y }, scale }) {
+        this.centre = { x, y };
         this.scale = scale;
     }
 
@@ -200,6 +200,7 @@ export class SchemaView {
             equator: null,
             nameWidth:
                 columnWidth * this.scale - TREE.branch * this.scale - MARKER_RADIUS - NAME_GAP,
+            globe: null,
         };
     }
 

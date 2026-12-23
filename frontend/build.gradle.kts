@@ -1582,6 +1582,18 @@ val testStarmapSceneJs =
     )
   }
 
+val testStarmapGlobeJs =
+  registerNodeScriptTest(
+    "testStarmapGlobeJs",
+    "Tests of the starmap's view 3D: turning, hiding the far side, and the scene three.js is given.",
+    "scripts/starmap-globe.test.mjs",
+    "npmSetup",
+  ) {
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/starmap"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/kernel"))
+    inputs.dir(layout.projectDirectory.dir("src/main/resources/static/js/vendor"))
+  }
+
 val testStarmapSurfaceJs =
   registerNodeScriptTest(
     "testStarmapSurfaceJs",
@@ -1979,6 +1991,7 @@ tasks.named("check").configure {
     testRefineryOrdersFilterJs,
     testReputationUnitJs,
     testStarmapDataJs,
+    testStarmapGlobeJs,
     testStarmapMenuJs,
     testStarmapMovesJs,
     testStarmapPageJs,

@@ -50,6 +50,8 @@ import { placeOverlay } from '/js/starmap/starmap-overlay.js';
  * @property {MapFrame['lines']} lines the lines
  * @property {MapFrame['orbits']} orbits the rings of planets and moons
  * @property {MapFrame['equator']} equator the equator of the own body
+ * @property {Set<string>} behind the objects the level's own body hides
+ * @property {MapFrame['globe']} globe what the 3D drawing shows behind the nodes
  * @property {MapOverlay} overlay the placed data of the layers
  * @property {SceneState} state what the member chose
  */
@@ -93,6 +95,8 @@ export function composeScene(frame, size, { selected, cursor }, { layers, model 
         lines: frame.lines,
         orbits: frame.orbits,
         equator: frame.equator,
+        behind: frame.behind ?? new Set(),
+        globe: frame.globe,
         overlay: placeOverlay(layers, nodes, model),
         state: { selected, cursor, front },
     };

@@ -1,6 +1,6 @@
 # ADR-0482 — The starmap draws three views from one scene
 
-- **Status:** Accepted, not implemented
+- **Status:** Accepted (partly implemented: scene, three views and place list)
 - **Date:** 2026-12-22
 - **Deciders:** Repository owner (@greluc)
 - **Related:** spec [`starmap.md`](../specs/starmap.md) (REQ-MAP-025…030) · #4351 · #4341 ·

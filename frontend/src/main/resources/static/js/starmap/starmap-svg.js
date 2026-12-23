@@ -96,20 +96,23 @@ function toneAttribute(tone) {
 }
 
 /**
- * Draws a star, planet or moon around the origin. Its disc shows until its surface is painted.
+ * Draws a star, planet or moon around the origin. Its disc shows until its surface is painted. Where
+ * the 3D drawing shows a sphere, the disc is there for forced colours only.
  *
  * @param {MapNode} node the body
  * @returns {KrtHtml} the body
  */
 function bodyMark(node) {
-    return krtHtml`<g class="map-body map-body--${node.type}"${toneAttribute(node.tone)}>${
+    return krtHtml`<g class="map-body map-body--${node.type}${node.solid ? ' map-body--solid' : ''}"${toneAttribute(node.tone)}>${
         node.type === 'star' ? circle('map-body__glow', node.r + 5) : ''
     }${circle('map-body__disc', node.r)}${
         isLarge(node)
             ? [
-                  krtHtml`<circle class="map-body__surface" r="${px(node.r)}" fill="url(#${surfaceKey(
-                      node,
-                  )})"></circle>`,
+                  node.solid
+                      ? ''
+                      : krtHtml`<circle class="map-body__surface" r="${px(node.r)}" fill="url(#${surfaceKey(
+                            node,
+                        )})"></circle>`,
                   circle('map-body__ring', node.r + 1.5),
                   circle('map-body__edge', node.r + 3.5),
               ]

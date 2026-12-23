@@ -26,16 +26,20 @@
 import { nodeAt } from '/js/starmap/starmap-crowding.js';
 import { bindGestures } from '/js/starmap/starmap-gestures.js';
 import { Glide } from '/js/starmap/starmap-glide.js';
+import { loadGlobe, offersGlobe } from '/js/starmap/starmap-globe-loader.js';
 import { keyAction } from '/js/starmap/starmap-keys.js';
 import { MapNavigator } from '/js/starmap/starmap-navigator.js';
 import { MapStage } from '/js/starmap/starmap-stage.js';
 import { mapText } from '/js/starmap/starmap-text.js';
+import { GlobeView } from '/js/starmap/starmap-view-globe.js';
 import { SchemaView } from '/js/starmap/starmap-view-schema.js';
 import { TopView } from '/js/starmap/starmap-view-top.js';
 import { describeNode } from '/js/starmap/starmap-voice.js';
 
 /** @import { MapView, ScreenPoint } from '/js/starmap/starmap-frame.js' */
 /** @import { KeyAction } from '/js/starmap/starmap-keys.js' */
+/** @import { LoadState } from '/js/starmap/starmap-loader.js' */
+/** @import { ShownObjects } from '/js/starmap/starmap-stage.js' */
 /** @import { LayerRegistry } from '/js/starmap/starmap-layers.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 /** @import { MapPlace } from '/js/starmap/starmap-navigator.js' */
@@ -45,6 +49,7 @@ import { describeNode } from '/js/starmap/starmap-voice.js';
  *
  * @typedef {object} MapParts
  * @property {SVGSVGElement} canvas the drawing
+ * @property {HTMLCanvasElement} backdrop the canvas of the 3D drawing behind it
  * @property {HTMLElement} controls the buttons on the map
  * @property {HTMLElement} up the button that goes one level up
  * @property {HTMLElement} voice the live region that says where the keyboard stands
@@ -55,7 +60,8 @@ import { describeNode } from '/js/starmap/starmap-voice.js';
  *
  * @typedef {object} MapHandlers
  * @property {(before: MapPlace) => void} onStep hears a step of the member and where they were before
- * @property {(shown: Set<string>) => void} onShown hears which objects are on screen when they change
+ * @property {(shown: ShownObjects) => void} onShown hears which objects are on screen when they change
+ * @property {() => void} onGlobe hears of every change of the loading state of the 3D drawing
  */
 
 /** Matches a member who wants no movement. */
@@ -63,6 +69,9 @@ const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
 /** The view a member sees who chose none. */
 const FIRST_VIEW = 'top';
+
+/** The view that needs the 3D drawing. */
+export const GLOBE_VIEW = 'globe';
 
 /** Runs the map area. */
 export class MapArea {
@@ -72,16 +81,25 @@ export class MapArea {
      * @param {LayerRegistry} layers the layers
      * @param {MapHandlers} handlers hears the steps
      */
-    constructor(parts, model, layers, { onStep, onShown }) {
+    constructor(parts, model, layers, { onStep, onShown, onGlobe }) {
         this.parts = parts;
         this.onStep = onStep;
+        this.onGlobe = onGlobe;
         /** @type {Record<string, MapView>} */
-        this.views = { [FIRST_VIEW]: new TopView(), schema: new SchemaView() };
+        this.views = {
+            [FIRST_VIEW]: new TopView(),
+            schema: new SchemaView(),
+            ...(offersGlobe() ? { [GLOBE_VIEW]: new GlobeView() } : {}),
+        };
+        this.viewName = FIRST_VIEW;
+        /** @type {LoadState} */
+        this.globe = 'waiting';
         const first = this.views[FIRST_VIEW];
         this.model = model;
         this.navigator = new MapNavigator(model, first);
         this.stage = new MapStage(
             parts.canvas,
+            parts.backdrop,
             first,
             () => ({ model, ...this.navigator.place, layers: layers.collect(model) }),
             onShown,
@@ -108,18 +126,40 @@ export class MapArea {
      * Shows a view, which keeps level, selection and layers.
      *
      * @param {string | null} wanted the view, or null when none was chosen
-     * @returns {string} the view on screen: *Aufsicht* when the wanted one is not on offer
+     * @returns {string} the view on screen, which stays while the wanted one is not on offer or not
+     *     loaded
      */
     show(wanted) {
-        const name = wanted !== null && Object.hasOwn(this.views, wanted) ? wanted : FIRST_VIEW;
+        const ready =
+            wanted !== null &&
+            Object.hasOwn(this.views, wanted) &&
+            (wanted !== GLOBE_VIEW || this.globe === 'ready');
+        const name = ready ? wanted : this.viewName;
         const view = this.views[name];
         if (view === this.navigator.view) return name;
+        this.viewName = name;
         this.glide.finish();
         view.reset();
         for (const user of [this.navigator, this.stage, this.glide]) user.view = view;
         const { focus, selected } = this.place;
         if (selected !== null) view.bringIntoView(selected, this.model, focus, this.stage.size());
         return name;
+    }
+
+    /** Loads the 3D drawing unless it is there, under way or not on offer; also tries again. */
+    async loadGlobe() {
+        if (!Object.hasOwn(this.views, GLOBE_VIEW)) return;
+        if (this.globe === 'ready' || this.globe === 'loading') return;
+        this.globe = 'loading';
+        this.onGlobe();
+        try {
+            const { GlobeDrawing } = await loadGlobe();
+            this.stage.globe = new GlobeDrawing(this.parts.backdrop);
+            this.globe = 'ready';
+        } catch (_e) {
+            this.globe = 'failed';
+        }
+        this.onGlobe();
     }
 
     /**

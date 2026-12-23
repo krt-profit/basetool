@@ -30,6 +30,7 @@ import { sceneMarkup } from '/js/starmap/starmap-svg.js';
 import { applyTones } from '/js/starmap/starmap-tones.js';
 
 /** @import { MapNode, MapSize, MapView } from '/js/starmap/starmap-frame.js' */
+/** @import { GlobeDrawing } from '/js/starmap/starmap-globe.js' */
 /** @import { LayerView } from '/js/starmap/starmap-layers.js' */
 /** @import { MapScene } from '/js/starmap/starmap-scene.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
@@ -45,6 +46,14 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @property {LayerView} layers the data of the layers
  */
 
+/**
+ * What of the level is on screen.
+ *
+ * @typedef {object} ShownObjects
+ * @property {Set<string>} seen the systems and objects on screen
+ * @property {Set<string>} behind the objects the level's own body hides
+ */
+
 /** Matches a device that is used by finger. */
 const COARSE_POINTER = '(pointer: coarse)';
 
@@ -53,13 +62,15 @@ export class MapStage {
     /**
      * @param {SVGSVGElement} canvas the map area, with `defs` for the surfaces and a group each for the
      *     star field and the scene
+     * @param {HTMLCanvasElement} backdrop what the 3D drawing draws on, behind the map area
      * @param {MapView} view the view that places the level
      * @param {() => StageState} read what to draw
-     * @param {(shown: Set<string>) => void} onDrawn hears which systems and objects are on screen
-     *     after a drawing that changed them
+     * @param {(shown: ShownObjects) => void} onDrawn hears what is on screen after a drawing that
+     *     changed it
      */
-    constructor(canvas, view, read, onDrawn) {
+    constructor(canvas, backdrop, view, read, onDrawn) {
         this.canvas = canvas;
+        this.backdrop = backdrop;
         this.stars = /** @type {SVGGElement} */ (canvas.querySelector('.map-starfield'));
         this.drawing = /** @type {SVGGElement} */ (canvas.querySelector('[data-map-scene]'));
         this.painter = new SurfacePainter(
@@ -70,13 +81,21 @@ export class MapStage {
         this.onDrawn = onDrawn;
         /** @type {MapScene | null} */
         this.scene = null;
-        /** @type {Set<string>} */
-        this.shown = new Set();
+        /** @type {ShownObjects} */
+        this.shown = { seen: new Set(), behind: new Set() };
+        /**
+         * The 3D drawing, once it is loaded.
+         *
+         * @type {GlobeDrawing | null}
+         */
+        this.globe = null;
+        this.starry = true;
         this.queued = false;
         new ResizeObserver(() => {
             this.scatter();
             this.redraw();
         }).observe(canvas);
+        backdrop.addEventListener('webglcontextrestored', () => this.redraw());
     }
 
     /**
@@ -103,7 +122,8 @@ export class MapStage {
      * @param {boolean} on whether it shows
      */
     showStars(on) {
-        this.stars.toggleAttribute('hidden', !on);
+        this.starry = on;
+        this.redraw();
     }
 
     /** Asks for a drawing with the next frame; several requests share one. */
@@ -140,9 +160,34 @@ export class MapStage {
         krtHtml.set(this.drawing, sceneMarkup(this.scene));
         applyTones(this.drawing);
         this.painter.provide(this.scene.nodes);
-        const shown = shownIn(this.scene);
-        if (shown.size === this.shown.size && [...shown].every((id) => this.shown.has(id))) return;
+        this.drawBackdrop(size);
+        const shown = { seen: shownIn(this.scene), behind: this.scene.behind };
+        if (sameIds(shown.seen, this.shown.seen) && sameIds(shown.behind, this.shown.behind))
+            return;
         this.shown = shown;
         this.onDrawn(shown);
     }
+
+    /**
+     * Draws what lies behind the nodes: the 3D drawing in the view *3D*, else the star field alone.
+     *
+     * @param {MapSize} size the map area
+     */
+    drawBackdrop(size) {
+        const scene = this.globe === null ? null : (this.scene?.globe ?? null);
+        this.backdrop.hidden = scene === null;
+        this.stars.toggleAttribute('hidden', !this.starry || scene !== null);
+        if (scene) this.globe?.draw(scene, size, this.starry);
+    }
+}
+
+/**
+ * Whether two sets hold the same ids.
+ *
+ * @param {Set<string>} a a set
+ * @param {Set<string>} b another one
+ * @returns {boolean} true for the same ids
+ */
+function sameIds(a, b) {
+    return a.size === b.size && [...a].every((id) => b.has(id));
 }

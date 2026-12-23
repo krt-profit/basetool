@@ -27,7 +27,7 @@
 const DIMMED = 0.62;
 
 /** Brightness a body keeps at its limb when seen from above. */
-const LIMB = 0.55;
+export const LIMB = 0.55;
 
 /** Weight and frequency of the layers of noise. */
 const NOISE_LAYERS = [
@@ -197,7 +197,7 @@ export function surfaceSteps(surface, seed) {
  * @param {string} surface the surface type
  * @returns {number} a share from 0 to 1
  */
-export function brightnessOf(surface) {
+function brightnessOf(surface) {
     return surface === 'star' ? 1 : DIMMED;
 }
 
@@ -227,6 +227,36 @@ export function paintDisc({ id, surface }, palette, size) {
             pixels[at] = red * light;
             pixels[at + 1] = green * light;
             pixels[at + 2] = blue * light;
+            pixels[at + 3] = 255;
+        }
+    }
+    return pixels;
+}
+
+/**
+ * Paints a body all around, in the layout of a sphere's texture: columns run eastwards from the
+ * negative x axis, rows from the south pole to the north pole. The light is left to the scene.
+ *
+ * @param {{ id: string, surface: string }} body the body
+ * @param {Colour[]} palette the four colours of its surface type
+ * @param {{ width: number, height: number }} size the width and height in pixels
+ * @returns {Uint8ClampedArray<ArrayBuffer>} the pixels, four channels each
+ */
+export function paintGlobe({ id, surface }, palette, { width, height }) {
+    const pixels = new Uint8ClampedArray(width * height * CHANNELS);
+    const stepAt = surfaceSteps(surface, seedOf(id));
+    const brightness = brightnessOf(surface);
+    for (let row = 0; row < height; row++) {
+        const polar = (1 - (row + 0.5) / height) * Math.PI;
+        const [around, z] = [Math.sin(polar), Math.cos(polar)];
+        for (let column = 0; column < width; column++) {
+            const angle = ((column + 0.5) / width) * 2 * Math.PI;
+            const step = stepAt(-Math.cos(angle) * around, -Math.sin(angle) * around, z);
+            const at = (row * width + column) * CHANNELS;
+            const [red, green, blue] = palette[step];
+            pixels[at] = red * brightness;
+            pixels[at + 1] = green * brightness;
+            pixels[at + 2] = blue * brightness;
             pixels[at + 3] = 255;
         }
     }

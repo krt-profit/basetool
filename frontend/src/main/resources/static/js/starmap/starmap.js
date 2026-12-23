@@ -23,7 +23,7 @@
  */
 
 import { krtFetch } from '/js/kernel/krt-fetch.js';
-import { MapArea } from '/js/starmap/starmap-area.js';
+import { GLOBE_VIEW, MapArea } from '/js/starmap/starmap-area.js';
 import { readChoices, storeChoices } from '/js/starmap/starmap-choices.js';
 import { renderCrumbs } from '/js/starmap/starmap-crumbs.js';
 import { LayerRegistry } from '/js/starmap/starmap-layers.js';
@@ -31,11 +31,12 @@ import { listHeading, renderPlaceList } from '/js/starmap/starmap-list.js';
 import { StarmapLoader } from '/js/starmap/starmap-loader.js';
 import { bindMenu, renderMenu } from '/js/starmap/starmap-menu.js';
 import { StarmapModel } from '/js/starmap/starmap-model.js';
-import { renderNotes, RETRY_ALL } from '/js/starmap/starmap-notes.js';
+import { renderNotes, RETRY_ALL, RETRY_GLOBE } from '/js/starmap/starmap-notes.js';
 import { bindSheet, lowerFullSheet, raiseSheet } from '/js/starmap/starmap-sheet.js';
 import { describeStep } from '/js/starmap/starmap-voice.js';
 
 /** @import { ListState } from '/js/starmap/starmap-list.js' */
+/** @import { ShownObjects } from '/js/starmap/starmap-stage.js' */
 /** @import { MapPlace } from '/js/starmap/starmap-navigator.js' */
 
 /** The page's path, also the base of its reads. */
@@ -75,7 +76,7 @@ function initStarmap() {
     Object.entries(choices.layers).forEach(([id, on]) => layers.switchTo(id, on));
 
     const model = new StarmapModel();
-    /** @type {Set<string> | null} */
+    /** @type {ShownObjects | null} */
     let onScreen = null;
     let listTimer = 0;
 
@@ -91,6 +92,7 @@ function initStarmap() {
             canvas: /** @type {SVGSVGElement} */ (
                 /** @type {unknown} */ (pageElement('starmap-canvas'))
             ),
+            backdrop: /** @type {HTMLCanvasElement} */ (pageElement('starmap-globe')),
             controls: pageElement('starmap-controls'),
             up: pageElement('starmap-up'),
             voice: pageElement('starmap-voice'),
@@ -104,6 +106,7 @@ function initStarmap() {
                 window.clearTimeout(listTimer);
                 listTimer = window.setTimeout(() => renderPlaceList(list, listState()), LIST_DELAY);
             },
+            onGlobe: applyChoices,
         },
     );
 
@@ -133,7 +136,13 @@ function initStarmap() {
             loading: system === null ? loader.overview : (loader.systems.get(system) ?? 'waiting'),
             lists: layers.collect(model).lists,
             visible: ({ id, drawn }) =>
-                listed ? listed.includes(id) : !drawn || onScreen === null || onScreen.has(id),
+                listed
+                    ? listed.includes(id)
+                    : !drawn ||
+                      onScreen === null ||
+                      onScreen.seen.has(id) ||
+                      onScreen.behind.has(id),
+            behind: onScreen?.behind,
         };
     }
 
@@ -144,7 +153,7 @@ function initStarmap() {
         heading.textContent = listHeading(state);
         grip.textContent = heading.textContent;
         renderPlaceList(list, state);
-        renderNotes(regions, loader, model);
+        renderNotes(regions, loader, model, map.globe);
         map.render(heading.textContent);
     }
 
@@ -191,6 +200,11 @@ function initStarmap() {
         render();
     }
 
+    /** Loads the 3D drawing when the member chose the view that needs it. */
+    function wantGlobe() {
+        if (choices.view === GLOBE_VIEW) map.loadGlobe();
+    }
+
     crumbs.addEventListener('click', (event) => {
         const step = /** @type {Element} */ (event.target).closest('[data-map-level]');
         if (step instanceof HTMLElement) map.go(step.dataset.mapLevel || null);
@@ -205,6 +219,7 @@ function initStarmap() {
         const what = action instanceof HTMLElement ? action.dataset.mapRetry : undefined;
         if (!what) return;
         if (what === RETRY_ALL) loader.start();
+        else if (what === RETRY_GLOBE) map.loadGlobe();
         else loader.retry(what);
         /** @type {HTMLElement | null} */ (crumbs.querySelector('[aria-current]'))?.focus();
     });
@@ -212,6 +227,7 @@ function initStarmap() {
         onView: (id) => {
             choices.view = id;
             applyChoices();
+            wantGlobe();
         },
         onLayer: (id, on) => {
             choices.layers[id] = on;
@@ -225,6 +241,7 @@ function initStarmap() {
     });
     bindSheet(pageElement('starmap'), panel, pageElement('starmap-stage'));
     applyChoices();
+    wantGlobe();
     loader.start();
 }
 

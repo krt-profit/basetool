@@ -110,8 +110,8 @@ export class TopView {
      *
      * @param {ViewPoint} point the centre and zoom
      */
-    lookAt({ centre, scale }) {
-        this.centre = centre;
+    lookAt({ centre: { x, y }, scale }) {
+        this.centre = { x, y };
         this.scale = scale;
     }
 
@@ -149,6 +149,31 @@ export class TopView {
     }
 
     /**
+     * Tells how much a body has grown with the zoom.
+     *
+     * @returns {number} the factor
+     */
+    growth() {
+        return Math.min(MAX_GROWTH, Math.sqrt(this.scale));
+    }
+
+    /**
+     * Prepares the way from unit space to the screen.
+     *
+     * @param {string | null} focus the level, or null for the overview
+     * @param {MapSize} size the map area
+     * @returns {(at: ScreenPoint) => ScreenPoint} turns a point, y downwards, into its place on screen
+     */
+    placer(focus, size) {
+        const { x: cx, y: cy } = this.centre;
+        const units = this.units(focus, size);
+        return ([x, y]) => [
+            size.width / 2 + (x - cx) * units.x,
+            size.height / 2 + (y - cy) * units.y,
+        ];
+    }
+
+    /**
      * Places a level.
      *
      * @param {StarmapModel} model the loaded objects
@@ -157,18 +182,12 @@ export class TopView {
      * @returns {MapFrame} the level on screen
      */
     frame(model, focus, size) {
-        const { x: cx, y: cy } = this.centre;
-        const units = this.units(focus, size);
-        const place = (/** @type {ScreenPoint} */ [x, y]) =>
-            /** @type {ScreenPoint} */ ([
-                size.width / 2 + (x - cx) * units.x,
-                size.height / 2 + (y - cy) * units.y,
-            ]);
+        const place = this.placer(focus, size);
         if (focus === null) return overviewFrame(model, place, size, this.scale);
-        const unit = units.x;
+        const unit = this.units(focus, size).x;
         const laid = layOutLevel(model, focus);
         const [ox, oy] = place([0, 0]);
-        const zoom = Math.min(MAX_GROWTH, Math.sqrt(this.scale));
+        const zoom = this.growth();
         return {
             nodes: laid.objects.map(({ object, at, surface }) => {
                 const own = object.id === focus;
@@ -186,6 +205,7 @@ export class TopView {
                 .filter(({ r }) => r > 0),
             equator: laid.radius > 0 ? { x: ox, y: oy, r: laid.radius * unit * EQUATOR } : null,
             nameWidth: null,
+            globe: null,
         };
     }
 
@@ -198,6 +218,18 @@ export class TopView {
      * @param {string | null} focus the level, or null for the overview
      */
     pan(dx, dy, size, focus) {
+        this.shift(dx, dy, size, focus);
+    }
+
+    /**
+     * Moves the centre of the screen, never past the edge of the level.
+     *
+     * @param {number} dx to the right in pixels
+     * @param {number} dy down in pixels
+     * @param {MapSize} size the map area
+     * @param {string | null} focus the level, or null for the overview
+     */
+    shift(dx, dy, size, focus) {
         const units = this.units(focus, size);
         this.centre = {
             x: clamp(this.centre.x - dx / units.x, -PAN_LIMIT, PAN_LIMIT),
@@ -218,7 +250,8 @@ export class TopView {
         const scale = clamp(this.scale * factor, 1, MAX_ZOOM);
         if (scale === this.scale) return false;
         if (scale === 1) {
-            this.reset();
+            this.centre = { x: 0, y: 0 };
+            this.scale = 1;
             return true;
         }
         const offset = [x - size.width / 2, y - size.height / 2];
@@ -229,7 +262,7 @@ export class TopView {
             x: this.centre.x + offset[0] / before.x - offset[0] / after.x,
             y: this.centre.y + offset[1] / before.y - offset[1] / after.y,
         };
-        this.pan(0, 0, size, focus);
+        this.shift(0, 0, size, focus);
         return true;
     }
 
@@ -248,6 +281,6 @@ export class TopView {
         const growth = Math.max(1, CENTRED_ZOOM / this.scale);
         this.scale *= growth;
         const [dx, dy] = [size.width / 2 - node.x, size.height / 2 - node.y];
-        this.pan(dx * growth, dy * growth, size, focus);
+        this.shift(dx * growth, dy * growth, size, focus);
     }
 }

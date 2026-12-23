@@ -27,7 +27,10 @@ import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -113,6 +116,48 @@ class StarmapE2eTest {
         assertThat(row(page, SYSTEM)).isVisible();
       } catch (RuntimeException | AssertionError failure) {
         E2eSupport.dump(page, "starmap");
+        throw failure;
+      }
+    }
+  }
+
+  /** Requests three.js only once the member chooses 3D, and keeps the level in the new view. */
+  @Test
+  void theGlobeIsLoadedOnDemandAndKeepsTheLevel() {
+    String baseUrl = STACK.baseUrl();
+    Path storageState = E2eSupport.authenticatedStorageState(browser, baseUrl, USERNAME, PASSWORD);
+    try (BrowserContext context =
+        browser.newContext(
+            new Browser.NewContextOptions()
+                .setIgnoreHTTPSErrors(true)
+                .setStorageStatePath(storageState))) {
+      Page page = context.newPage();
+      List<String> library = new CopyOnWriteArrayList<>();
+      page.onRequest(request -> {
+        if (request.url().contains("/js/vendor/")) {
+          library.add(request.url());
+        }
+      });
+      try {
+        E2eSupport.navigate(page, baseUrl + "/starmap");
+        row(page, SYSTEM).click();
+        row(page, PLANET).click();
+        assertThat(page.locator("#starmap-crumbs [aria-current]"))
+            .containsText("E2E Starmap Planet");
+        Assertions.assertEquals(List.of(), library);
+
+        page.locator("#starmap-menu [aria-controls]").click();
+        page.locator("[data-map-view='globe']").click();
+        assertThat(page.locator("[data-map-view='globe']")).hasAttribute("aria-pressed", "true");
+        assertThat(page.locator("#starmap-globe")).isVisible();
+        assertThat(page.locator("#starmap-crumbs [aria-current]"))
+            .containsText("E2E Starmap Planet");
+        Assertions.assertTrue(
+            library.stream().allMatch(url -> url.matches(".*/three(-core)?-[0-9a-f]{32}\\.js")),
+            () -> "unhashed: " + library);
+        Assertions.assertEquals(2, library.size());
+      } catch (RuntimeException | AssertionError failure) {
+        E2eSupport.dump(page, "starmap-globe");
         throw failure;
       }
     }

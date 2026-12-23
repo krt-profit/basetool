@@ -47,9 +47,9 @@ const PACKAGE = {
 test('every specifier becomes the asset path of a vendored script', () => {
     assert.equal(
         rewriteSpecifiers(
-            "import {\n\tRay\n} from 'three';\nexport { Ray } from './three.core.js';\nconst from = 'three';\n",
+            "import {\n\tRay\n} from './three.core.js';\nexport { Ray } from './three.core.js';\nconst from = 'three';\n",
         ),
-        "import {\n\tRay\n} from '/js/vendor/three.js';\nexport { Ray } from '/js/vendor/three-core.js';\nconst from = 'three';\n",
+        "import {\n\tRay\n} from '/js/vendor/three-core.js';\nexport { Ray } from '/js/vendor/three-core.js';\nconst from = 'three';\n",
     );
 });
 

@@ -29,6 +29,8 @@ import { flattenModule } from './flatten-module.mjs';
 
 const source = flattenModule('starmap/starmap.js', {
     '/js/kernel/krt-fetch.js': 'const krtFetch = window.krtFetch;',
+    '/js/starmap/starmap-globe-loader.js':
+        'const offersGlobe = () => window.loadGlobe !== null; const loadGlobe = () => window.loadGlobe();',
 });
 
 /** The map area of the page, in pixels. */
@@ -118,7 +120,11 @@ const SYSTEM = {
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 /** Opens the page over one system and hands out its parts and what a member does with them. */
-async function open({ readSystem = () => Promise.resolve(SYSTEM) } = {}) {
+async function open({
+    readSystem = () => Promise.resolve(SYSTEM),
+    loadGlobe = null,
+    stored = null,
+} = {}) {
     const { document, globals } = fakePage({ path: '/starmap' });
     const menu = Object.fromEntries(
         [
@@ -169,7 +175,8 @@ async function open({ readSystem = () => Promise.resolve(SYSTEM) } = {}) {
         matchMedia: (query) => ({ matches: query.includes('reduced-motion') }),
         setTimeout: (run) => waiting.timers.push(run),
         clearTimeout: () => waiting.timers.splice(0),
-        localStorage: { getItem: () => null, setItem: () => {} },
+        localStorage: { getItem: () => JSON.stringify(stored), setItem: () => {} },
+        loadGlobe,
     });
     const clock = { now: 0 };
     const context = vm.createContext({
@@ -204,6 +211,15 @@ async function open({ readSystem = () => Promise.resolve(SYSTEM) } = {}) {
         drawing,
         rest,
         click,
+        choose: async (view) => {
+            const target = new PagePart();
+            target.dataset = { mapView: view };
+            target.closest = () => target;
+            menu['.map-menu__panel'].fire('click', { target });
+            await rest();
+        },
+        view: () => menu['[data-map-view-name]'].textContent,
+        views: () => menu['[data-map-views]'].markup,
         voice: () => element('starmap-voice').textContent,
         list: () => element('starmap-list').markup,
         crumbs: () => element('starmap-crumbs').markup,
@@ -301,4 +317,80 @@ async function open({ readSystem = () => Promise.resolve(SYSTEM) } = {}) {
     assert.match(page.list(), /data-map-id="hurston"/);
     assert.equal(page.element('starmap-alerts').markup, '');
     assert.match(page.drawing.markup, /map-body--planet/, 'the map draws what came late');
+}
+
+{
+    const drawn = [];
+    let answer = () => Promise.reject(new Error('offline'));
+    let loads = 0;
+    const page = await open({
+        loadGlobe: () => {
+            loads += 1;
+            return answer();
+        },
+    });
+    const backdrop = page.element('starmap-globe');
+    await page.click('starmap-list', { mapId: 'stanton' });
+    assert.equal(loads, 0, 'the flat views load no 3D drawing');
+    assert.match(page.views(), /data-map-view="globe" aria-pressed="false"/);
+
+    await page.choose('globe');
+    assert.equal(page.view(), 'view.top{0}', 'a drawing that failed to load changes no view');
+    assert.match(page.element('starmap-alerts').markup, /failedglobe.*data-map-retry="globe"/s);
+
+    let arrive = () => {};
+    answer = () => new Promise((resolve) => (arrive = resolve));
+    await page.click('starmap-alerts', { mapRetry: 'globe' });
+    assert.match(page.element('starmap-status').markup, /loadingglobe/);
+    assert.equal(page.element('starmap-alerts').markup, '');
+    assert.equal(page.view(), 'view.top{0}', 'the view on screen stays while the 3D drawing loads');
+    await page.choose('globe');
+    assert.equal(loads, 2, 'a second choice does not load twice');
+    arrive({
+        GlobeDrawing: class {
+            draw(scene, _size, stars) {
+                drawn.push({ scene, stars });
+            }
+        },
+    });
+    await page.rest();
+    assert.equal(page.view(), 'view.globe{0}');
+    assert.equal(page.element('starmap-status').markup, '');
+    assert.equal(backdrop.hidden, false);
+    assert.equal(drawn.at(-1).stars, true);
+    assert.match(page.crumbs(), /aria-current="true">Stanton/, 'a new view keeps the level');
+
+    const count = drawn.length;
+    await page.rest();
+    assert.equal(drawn.length, count, 'nothing is drawn while nothing changes');
+    backdrop.fire('webglcontextrestored', {});
+    await page.rest();
+    assert.equal(drawn.length, count + 1, 'a restored context is drawn again');
+
+    await page.choose('schema');
+    assert.equal(backdrop.hidden, true);
+    assert.equal(drawn.length, count + 1);
+}
+
+{
+    const page = await open({ stored: { view: 'globe' } });
+    assert.equal(page.view(), 'view.top{0}', 'without WebGL 2 a remembered 3D opens Aufsicht');
+    assert.doesNotMatch(page.views(), /data-map-view="globe"/);
+}
+
+{
+    let loads = 0;
+    const page = await open({
+        stored: { view: 'globe' },
+        loadGlobe: () => {
+            loads += 1;
+            return Promise.resolve({
+                GlobeDrawing: class {
+                    draw() {}
+                },
+            });
+        },
+    });
+    assert.equal(loads, 1);
+    assert.equal(page.view(), 'view.globe{0}', 'a remembered 3D is loaded with the page');
 }

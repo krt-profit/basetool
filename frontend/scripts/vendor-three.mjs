@@ -42,10 +42,7 @@ export const SCRIPTS = {
 export const LICENSE_FILE = 'three.LICENSE.txt';
 
 /** What the sources import, and the vendored script each specifier stands for. */
-const VENDORED_SPECIFIERS = new Map([
-    ['three', 'three.js'],
-    ['./three.core.js', 'three-core.js'],
-]);
+const VENDORED_SPECIFIERS = new Map([['./three.core.js', 'three-core.js']]);
 
 /** An import or re-export statement up to its specifier, which is group 2. */
 const IMPORT_FROM = /^((?:import|export)\b[^;'"]*?\bfrom\s*)'([^']+)'/gm;

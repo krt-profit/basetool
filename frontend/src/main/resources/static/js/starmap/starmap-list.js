@@ -44,6 +44,7 @@ import { applyTones } from '/js/starmap/starmap-tones.js';
  * @property {string | null} selected the chosen object
  * @property {LoadState} loading the loading state of the focused system, or of the overview
  * @property {(object: MapObject) => boolean} [visible] whether a member of the level is on screen
+ * @property {Set<string>} [behind] the objects on the far side of the globe
  * @property {LayerView['lists']} [lists] the lists of the layers, shown above the places
  */
 
@@ -96,17 +97,21 @@ function rowItem(row, selected) {
 /**
  * Describes a map object as a row.
  *
- * @param {StarmapModel} model the loaded objects
+ * @param {ListState} state what the list shows
  * @param {MapObject} object the object
  * @returns {ListRow} the row
  */
-function objectRow(model, object) {
+function objectRow({ model, behind }, object) {
     const kind = isPlace(object) ? mapText(`kind.${object.kind}`) : mapText(`body.${object.body}`);
     return {
         id: object.id,
         symbol: isPlace(object) ? symbolOf(object.kind) : 'body',
         name: object.name,
-        sub: object.mark ? `${kind} · ${mapText(`mark.${object.mark}`)}` : kind,
+        sub: [
+            kind,
+            ...(object.mark ? [mapText(`mark.${object.mark}`)] : []),
+            ...(behind?.has(object.id) ? [mapText('behind')] : []),
+        ].join(' · '),
         tone: object.tone,
         body: !isPlace(object),
         count: isEnterable(object) ? model.placesOn(object.id) : undefined,
@@ -173,7 +178,7 @@ function placeLists(state, focus) {
         return krtHtml`<h3 class="place-list__title">${
             group.body ? group.body.name : mapText('free')
         }</h3><ul class="place-list">${rows.map((object) =>
-            rowItem(objectRow(state.model, object), state.selected),
+            rowItem(objectRow(state, object), state.selected),
         )}</ul>`;
     })}`;
 }

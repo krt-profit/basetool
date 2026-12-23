@@ -26,6 +26,7 @@ import { layOutOverview } from '/js/starmap/starmap-layout.js';
 import { symbolOf } from '/js/starmap/starmap-kinds.js';
 import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
 
+/** @import { GlobeScene } from '/js/starmap/starmap-globe-space.js' */
 /** @import { ViewPoint } from '/js/starmap/starmap-glide.js' */
 /** @import { MapObject, StarmapModel } from '/js/starmap/starmap-model.js' */
 
@@ -55,6 +56,7 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
  * @property {string} symbol the sprite symbol of a place, else empty
  * @property {string | null} tone the planet tone of a body
  * @property {string | null} surface how a body looks when it is shown large, else null
+ * @property {boolean} solid whether the 3D drawing shows it as a sphere behind the node
  * @property {number | null} count how many places a system, planet or moon holds
  * @property {string[]} members the places of a group
  * @property {ScreenPoint | null} from its true spot when it was pushed aside
@@ -81,6 +83,8 @@ import { isEnterable, isPlace } from '/js/starmap/starmap-model.js';
  * @property {{ x: number, y: number, r: number } | null} equator the equator of the own body
  * @property {number | null} nameWidth the room of a name right of its node when the view arranges the
  *     nodes itself; null when crowded markers are grouped and names look for room
+ * @property {Set<string>} [behind] the objects the level's own body hides
+ * @property {GlobeScene | null} globe what the 3D drawing shows behind the nodes, or null in a flat view
  */
 
 /**
@@ -149,6 +153,7 @@ function mapNode(known) {
         symbol: '',
         tone: null,
         surface: null,
+        solid: false,
         count: null,
         members: [],
         from: null,
@@ -247,7 +252,7 @@ export function overviewFrame(model, place, size, zoom = 1) {
         const to = spots.get(secondSystemId || '');
         return from && to ? [jumpLine(from, to, r + JUMP_GAP)] : [];
     });
-    return { nodes, lines, orbits: [], equator: null, nameWidth: null };
+    return { nodes, lines, orbits: [], equator: null, nameWidth: null, globe: null };
 }
 
 /**

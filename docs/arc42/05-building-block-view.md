@@ -508,9 +508,11 @@ is drawn in the browser by `/js/starmap/` ([ADR-0482](../adr/0482-the-starmap-dr
 [ADR-0483](../adr/0483-the-starmap-draws-stock-route-and-measurement-as-layers-that-supply-data-only.md)). Dependencies
 point one way: `starmap.js` (page) → `starmap-area.js` (input and views) → `starmap-navigator.js`
 (level, selection, cursor) and `starmap-stage.js` → `starmap-scene.js`, which composes what a view
-(`starmap-view-top.js`, `starmap-view-schema.js`) placed and what the layers (`starmap-layers.js`)
-supplied → `starmap-svg.js`. Layout, scene, navigator, views and layers know no DOM and are tested
-directly in Node.
+(`starmap-view-top.js`, `starmap-view-schema.js`, `starmap-view-globe.js`) placed and what the layers
+(`starmap-layers.js`) supplied → `starmap-svg.js`. The view *3D* adds a canvas behind the SVG with the
+spheres, rings and stars, drawn by `starmap-globe.js` with three.js; `starmap-globe-loader.js` loads
+both on demand ([ADR-0484](../adr/0484-three-js-is-the-frontends-first-third-party-library-minified-by-us-and-loaded-for-3d-only.md)).
+Layout, scene, navigator, views and layers know no DOM and are tested directly in Node.
 
 The kernel still reaches into three domains in ten places, frozen by `KernelDomainReachTest` in a
 list that may only shrink (§11.9): the layout advices and loader read `orgunit.model`

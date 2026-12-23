@@ -24,11 +24,14 @@ import { missingText } from '/js/starmap/starmap-list.js';
 import { updateRegion } from '/js/starmap/starmap-region.js';
 import { mapText } from '/js/starmap/starmap-text.js';
 
-/** @import { StarmapLoader } from '/js/starmap/starmap-loader.js' */
+/** @import { LoadState, StarmapLoader } from '/js/starmap/starmap-loader.js' */
 /** @import { StarmapModel } from '/js/starmap/starmap-model.js' */
 
 /** The `data-map-retry` value that stands for the overview. */
 export const RETRY_ALL = 'all';
+
+/** The `data-map-retry` value that stands for the 3D drawing. */
+export const RETRY_GLOBE = 'globe';
 
 /**
  * Renders the notice of something that failed to load.
@@ -47,29 +50,39 @@ function failureNote(name, retry) {
 }
 
 /**
+ * Renders the notice of something that still loads.
+ *
+ * @param {string | null} name what loads, or null for the whole map
+ * @returns {KrtHtml} the notice
+ */
+function loadingNote(name) {
+    return krtHtml`<p class="map-note"><span class="krt-spinner" aria-hidden="true"></span>${missingText(
+        name,
+        false,
+    )}</p>`;
+}
+
+/**
  * Shows the loading states.
  *
  * @param {{ status: HTMLElement, alerts: HTMLElement }} regions the live regions for what loads and
  *     for what failed
  * @param {StarmapLoader} loader the loading states
  * @param {StarmapModel} model the names of the systems
+ * @param {LoadState} globe the loading state of the 3D drawing
  */
-export function renderNotes(regions, loader, model) {
+export function renderNotes(regions, loader, model, globe) {
     const nameOf = (/** @type {string} */ id) => model.systems.get(id)?.name ?? '';
-    const loading = loader.overview === 'loading' ? RETRY_ALL : (loader.in('loading')[0] ?? '');
-    const name = loading === RETRY_ALL ? null : nameOf(loading);
-    updateRegion(
-        regions.status,
-        loading === ''
-            ? krtHtml``
-            : krtHtml`<p class="map-note"><span class="krt-spinner" aria-hidden="true"></span>${missingText(
-                  name,
-                  false,
-              )}</p>`,
-    );
+    /** @type {(string | null)[]} */
+    const loading =
+        loader.overview === 'loading' ? [null] : loader.in('loading').slice(0, 1).map(nameOf);
+    if (globe === 'loading') loading.push(mapText('globe'));
+    updateRegion(regions.status, krtHtml`${loading.map(loadingNote)}`);
     const failed = loader.overview === 'failed' ? [RETRY_ALL] : loader.in('failed');
     updateRegion(
         regions.alerts,
-        krtHtml`${failed.map((id) => failureNote(id === RETRY_ALL ? null : nameOf(id), id))}`,
+        krtHtml`${failed.map((id) => failureNote(id === RETRY_ALL ? null : nameOf(id), id))}${
+            globe === 'failed' ? failureNote(mapText('globe'), RETRY_GLOBE) : ''
+        }`,
     );
 }
