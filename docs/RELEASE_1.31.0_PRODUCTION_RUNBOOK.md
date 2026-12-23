@@ -25,7 +25,7 @@ nothing else.
 |---|---|---|
 | The storage-place check finds nothing that stops `V562` | REQ-P4K-115 | each host, days before the promotion and again right before it |
 | No UEX sync, P4K APPLY or starmap edit between the last check and the update | REQ-P4K-115 | each host, from the last check until 1.31.0 serves |
-| A verified backup directly before the update | this runbook, section 4 | each host, right before its promotion |
+| A fresh backup directly before the update, its restore checked | this runbook, section 4 | each host, right before its promotion |
 
 ## 1. The storage-place check
 
@@ -74,10 +74,13 @@ Resolve a finding in the app, as an admin, never with SQL. Afterwards run the ch
      Do not restart the backend inside the window.
    - **P4K APPLY.** Nobody applies a P4K catalogue from here on. `/admin/p4k-import` shows no running import.
    - **Admin edits.** Nobody edits `/admin/starmap` or the storage places.
-3. **The restore point**: start `basetool-backup.service` and wait for `backup complete` in
-   `/var/log/basetool/backup.log`; note its time. Verify it as in
-   [`backup.md` → Verify](backup.md#7-verify). Do not use a backup mode that stops and starts the
-   backend: its start runs a UEX sync.
+3. **The restore point**: take a fresh backup with the host's current backup procedure, and note its
+   time. Go on only when all of this is true:
+   - The snapshot is younger than the start of the pause of step 2, so it holds the last state.
+   - It holds the backend database.
+   - A restore of this snapshot has been checked: the database came back complete in a place that is
+     not the live one. A backup that only reported success is no proof.
+   - Taking it did not restart the backend, because a start runs a UEX sync.
 4. **The last check**: section 1 again. It must be clean. If the backend restarted or anything of
    step 2 ran since the backup, repeat steps 3 and 4.
 5. **Promote**, directly after the check: testing with
@@ -119,9 +122,9 @@ row that is not `success`.
   transaction, so nothing of it is in the database, but the migrations before it are. Expect the
   automatic rollback to fail, since 1.30.4 validates a schema it does not know. The app is down until
   one of these is done; the owner chooses:
-  - **Restore** the backup of step 3 together with 1.30.4
-    ([`backup.md` → Restoring](backup.md#restoring-disaster-recovery)), resolve the finding in the
-    app, and start again at section 2. Nothing is lost when no one wrote since the backup.
+  - **Restore** the snapshot of step 3 together with 1.30.4, the way its restore was checked,
+    resolve the finding in the app, and start again at section 2. Nothing is lost when no one wrote
+    since the snapshot.
   - **Forward fix**: resolve the named rows with SQL that a second person read, in one transaction,
     as an owner-approved write, then `deploy.sh --force`. This is the one case in which SQL replaces
     the app, which does not run.
