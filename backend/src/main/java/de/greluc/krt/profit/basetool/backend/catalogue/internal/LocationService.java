@@ -278,6 +278,7 @@ public class LocationService {
           locationDto.name(),
           null,
           changed.toDetails());
+      adminLiveSync.starmapChanged();
     }
     location.setName(locationDto.name());
     location.setDescription(locationDto.description());
@@ -336,6 +337,7 @@ public class LocationService {
     locationRepository.delete(location);
     auditRecorder.record(
         CatalogueAuditEventType.CATALOGUE_LOCATION_DELETED, id, location.getName(), null, null);
+    adminLiveSync.starmapChanged();
   }
 
   /**

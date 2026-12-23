@@ -3568,8 +3568,8 @@ survives re-imports and is an audit event (REQ-P4K-046).
 - [x] An object in a linked live system with a position and `hideInStarmap` `false` is visible; the
   same object with `hideInStarmap` `null` or `true`, or without a position, is hidden.
 - [x] An admin override to visible survives the next APPLY.
-- [ ] An override, a link and a storage-place change announce the room `catalogue` beside
-  `catalogue-admin` (REQ-MAP-014).
+- [x] An override, a link and a storage-place change announce the room `catalogue` beside
+  `catalogue-admin` (REQ-MAP-014). *`CatalogueAdminLiveSyncTest`, `LocationServiceTest`.*
 
 The object's `system` is the folder of its star system (`stanton`); it is linked to the UEX star
 system whose normalised name equals it. An object the sweep stamped or an admin hid through a review
@@ -3578,7 +3578,9 @@ case is never visible. The override is `starmap_object.visibility_override` (`VI
 object's version and audited `CATALOGUE_STARMAP_VISIBILITY_OVERRIDDEN` (`visibility=VISIBLE|HIDDEN|RULE`).
 The admin page `/admin/starmap` lists the objects with their visibility and the UEX rows with their
 links; a peer admin's link, visibility or storage-place change and an APPLY reload both lists in
-place through the `catalogue-admin` room's `starmap` section (REQ-FE-010). Every list read of the admin
+place through the `catalogue-admin` room's `starmap` section (REQ-FE-010), and each announces the
+`catalogue` room's `starmap` section for the open starmaps, as a UEX sync does. A dismissed
+storage-place proposal stays with the admins. Every list read of the admin
 starmap, shops and P4K import pages names its render target (`catalogue-link-admin.js`,
 `readJson`): a later read of the target aborts the earlier one through the `krtFetch` supersede
 key, and an answer that still arrives after it is dropped (REQ-FE-013). A link change refused as

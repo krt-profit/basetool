@@ -221,6 +221,7 @@ class LocationServiceTest {
     verify(shipUsage).isUsed(locId);
     verify(orderUsage).isUsed(locId);
     verify(locationRepository).delete(location);
+    verify(adminLiveSync).starmapChanged();
   }
 
   @Test
@@ -296,6 +297,24 @@ class LocationServiceTest {
     Location result = locationService.updateLocation(id, dto);
 
     assertTrue(result.getHomeLocation(), "updateLocation must copy the homeLocation flag from DTO");
+    verify(adminLiveSync).starmapChanged();
+  }
+
+  @Test
+  void updateLocation_WithoutAChange_AnnouncesNothing() {
+    UUID id = UUID.randomUUID();
+    Location existing = new Location();
+    existing.setId(id);
+    existing.setName("Lorville");
+    existing.setVersion(1L);
+    existing.setHidden(false);
+    existing.setHomeLocation(false);
+    when(locationRepository.findById(id)).thenReturn(Optional.of(existing));
+
+    locationService.updateLocation(
+        id, new LocationDto(id, "Lorville", null, false, false, 1L, null, null, null));
+
+    verify(adminLiveSync, never()).starmapChanged();
   }
 
   /**

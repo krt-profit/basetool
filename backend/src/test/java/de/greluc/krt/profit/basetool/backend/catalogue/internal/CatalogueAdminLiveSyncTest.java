@@ -42,28 +42,52 @@ class CatalogueAdminLiveSyncTest {
   private static final LiveSyncTopic ROOM =
       LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE_ADMIN);
 
+  private static final LiveSyncTopic MEMBERS_ROOM =
+      LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE);
+
   private LiveSyncPublisher publisher;
   private CatalogueAdminLiveSync liveSync;
 
   @BeforeEach
   void setUp() {
     publisher = mock(LiveSyncPublisher.class);
-    liveSync = new CatalogueAdminLiveSync(publisher);
+    liveSync = new CatalogueAdminLiveSync(publisher, new CatalogueLiveSync(publisher));
   }
 
   @Test
-  void aStarmapChange_announcesTheStarmapSectionAfterCommit() {
+  void aStarmapChange_announcesTheStarmapSectionToAdminsAndMembersAfterCommit() {
     liveSync.starmapChanged();
+
+    verify(publisher).publishAfterCommit(ROOM, List.of("starmap"));
+    verify(publisher).publishAfterCommit(MEMBERS_ROOM, List.of("starmap"));
+    verifyNoMoreInteractions(publisher);
+  }
+
+  @Test
+  void aPlaceLinkChange_announcesTheReviewSectionToAdminsAndTheStarmapToMembersToo() {
+    liveSync.starmapLinksChanged();
+
+    verify(publisher).publishAfterCommit(ROOM, List.of("starmap", "review"));
+    verify(publisher).publishAfterCommit(MEMBERS_ROOM, List.of("starmap"));
+    verifyNoMoreInteractions(publisher);
+  }
+
+  @Test
+  void aDismissedStorageProposal_staysWithTheAdmins() {
+    liveSync.storageProposalsChanged();
 
     verify(publisher).publishAfterCommit(ROOM, List.of("starmap"));
     verifyNoMoreInteractions(publisher);
   }
 
   @Test
-  void aPlaceLinkChange_announcesTheStarmapAndReviewSectionsAfterCommit() {
-    liveSync.starmapLinksChanged();
+  void aStarmapChange_reachesTheMembersRoomUnclipped() {
+    LiveSyncFanout fanout = mock(LiveSyncFanout.class);
 
-    verify(publisher).publishAfterCommit(ROOM, List.of("starmap", "review"));
+    new CatalogueLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry()))
+        .starmapChanged();
+
+    verify(fanout).publish(MEMBERS_ROOM, List.of("starmap"));
   }
 
   @Test
@@ -84,8 +108,9 @@ class CatalogueAdminLiveSyncTest {
   @Test
   void anItemsChange_reachesTheFanoutUnclipped() {
     LiveSyncFanout fanout = mock(LiveSyncFanout.class);
+    LiveSyncPublisher toFanout = new LiveSyncPublisher(fanout, new SimpleMeterRegistry());
     CatalogueAdminLiveSync realPublishing =
-        new CatalogueAdminLiveSync(new LiveSyncPublisher(fanout, new SimpleMeterRegistry()));
+        new CatalogueAdminLiveSync(toFanout, new CatalogueLiveSync(toFanout));
 
     realPublishing.itemsChanged();
 

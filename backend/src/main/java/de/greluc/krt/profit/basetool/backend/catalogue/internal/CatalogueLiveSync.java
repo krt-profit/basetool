@@ -31,30 +31,54 @@ import org.springframework.stereotype.Component;
  * (REQ-FE-010, REQ-DATA-007, REQ-DATA-011): one frame to the global {@link
  * LiveSyncTopicClass#CATALOGUE} room, on which each frontend evicts its source catalogues. The
  * visibility toggles and the sync runs announce after their commit; a P4K write announces at once
- * from its own after-commit step, behind its cache eviction.
+ * from its own after-commit step, behind its cache eviction. A write that can change map objects
+ * names the section {@link #STARMAP} too, on which an open starmap compares its checksums
+ * (REQ-MAP-014).
  */
 @Component
 @RequiredArgsConstructor
 public class CatalogueLiveSync {
 
+  /** Section of the room: the source catalogues. */
+  public static final String CATALOGUE = "catalogue";
+
+  /** Section of the room: the map objects of the starmap. */
+  public static final String STARMAP = "starmap";
+
   /** The global catalogue room. */
   private static final LiveSyncTopic ROOM = LiveSyncTopic.global(LiveSyncTopicClass.CATALOGUE);
-
-  /** The room's one section. */
-  private static final List<String> SECTIONS = List.of("catalogue");
 
   private final LiveSyncPublisher publisher;
 
   /**
    * Publishes the catalogue frame once the current transaction commits, at once outside one, and
-   * never for a rolled-back transaction.
+   * never for a rolled-back transaction; for a write that leaves the map objects alone.
    */
   public void announceAfterCommit() {
-    publisher.publishAfterCommit(ROOM, SECTIONS);
+    publisher.publishAfterCommit(ROOM, List.of(CATALOGUE));
   }
 
-  /** Publishes the catalogue frame at once, for a caller that already runs after its commit. */
-  public void announceNow() {
-    publisher.publish(ROOM, SECTIONS);
+  /**
+   * Publishes the catalogue frame with the map objects once the current transaction commits, for a
+   * source sync that writes places.
+   */
+  public void announceWithStarmapAfterCommit() {
+    publisher.publishAfterCommit(ROOM, List.of(CATALOGUE, STARMAP));
+  }
+
+  /**
+   * Publishes the catalogue frame with the map objects at once, for a P4K write that already runs
+   * after its commit.
+   */
+  public void announceWithStarmapNow() {
+    publisher.publish(ROOM, List.of(CATALOGUE, STARMAP));
+  }
+
+  /**
+   * Publishes the map objects alone once the current transaction commits, for an admin's change of
+   * an object's visibility, a place link or a storage place.
+   */
+  public void starmapChanged() {
+    publisher.publishAfterCommit(ROOM, List.of(STARMAP));
   }
 }

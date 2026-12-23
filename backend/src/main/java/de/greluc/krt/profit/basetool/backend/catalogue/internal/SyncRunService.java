@@ -224,7 +224,11 @@ public class SyncRunService {
       recordSummary(run);
       liveSync.syncStatusChanged();
       if (key.aggregate() == SyncAggregate.CATALOGUE && snapshot.getApplied() > 0) {
-        catalogueLiveSync.announceAfterCommit();
+        if (key.source() == SyncSourceSystem.UEX) {
+          catalogueLiveSync.announceWithStarmapAfterCommit();
+        } else {
+          catalogueLiveSync.announceAfterCommit();
+        }
       }
     });
     registry
